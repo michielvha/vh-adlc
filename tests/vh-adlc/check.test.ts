@@ -504,8 +504,10 @@ describe("README", () => {
 
 // Workstream orchestration (docs/specs/workstream-orchestration.md). The tests read the
 // required sentences and the glossary from the accepted feature document, so the reference
-// cannot drift from it without a test failing.
+// cannot drift from it without a test failing. docs/specs/orchestration-archive-rules.md
+// amends that list: a sentence there replaces the one with the same ID, a new ID adds one.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
+const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
   "Ledger location",
@@ -530,8 +532,19 @@ function specSection(text: string, heading: string): string {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
+// requiredSentences merges the amending document's sentences into the earlier list by ID.
 function requiredSentences(): RequiredSentence[] {
-  const block = specSection(read(ORCHESTRATION_SPEC), "### Required sentences");
+  const merged = sentencesFrom(ORCHESTRATION_SPEC);
+  for (const s of sentencesFrom(ARCHIVE_RULES_SPEC)) {
+    const i = merged.findIndex((m) => m.id === s.id);
+    if (i < 0) merged.push(s);
+    else merged[i] = s;
+  }
+  return merged;
+}
+
+function sentencesFrom(spec: string): RequiredSentence[] {
+  const block = specSection(read(spec), "### Required sentences");
   const out: RequiredSentence[] = [];
   let section = "";
   for (const line of block.split("\n")) {
@@ -602,6 +615,29 @@ describe("workstream orchestration reference", () => {
     const changed = reference.replace("Start at most three new sub-sessions", "Start at most five new sub-sessions");
     expect(changed).not.toBe(reference);
     expect(missingSentences(changed, sentences)).toEqual(["S-09"]);
+  });
+
+  test("the archive rules replace and add sentences by ID (archive rules AC-01)", () => {
+    const amended = sentencesFrom(ARCHIVE_RULES_SPEC);
+    const s56 = amended.find((s) => s.id === "S-56")?.text ?? "";
+    const s36 = amended.find((s) => s.id === "S-36")?.text ?? "";
+    const oldS36 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-36")?.text ?? "";
+    expect(s56).not.toBe("");
+    expect(oldS36).not.toBe(s36);
+    const withoutS56 = reference.replace(s56, "");
+    expect(withoutS56).not.toBe(reference);
+    expect(missingSentences(withoutS56, sentences)).toEqual(["S-56"]);
+    const withOldS36 = reference.replace(s36, oldS36);
+    expect(withOldS36).not.toBe(reference);
+    expect(missingSentences(withOldS36, sentences)).toEqual(["S-36"]);
+  });
+
+  test("incident 13 names S-55, which holds the cleanup condition (archive rules AC-01)", () => {
+    const row = incidentRows(reference).find((r) => r.n === 13);
+    expect(row?.ids).toContain("S-55");
+    const reverted = reference.replace(/^(\| 13 \|.*\|) S-36, S-55, S-37 \|$/m, "$1 S-36, S-37 |");
+    expect(reverted).not.toBe(reference);
+    expect(incidentRows(reverted).find((r) => r.n === 13)?.ids).not.toContain("S-55");
   });
 
   test("carries the feature document's glossary table verbatim (AC-16)", () => {
