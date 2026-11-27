@@ -722,6 +722,17 @@ describe("workstream orchestration authority", () => {
       expect(missingGrants(without)).toContain(write);
     }
   });
+
+  test("the row limits archiving to the workstream under the Close-out rules (archive rules AC-03)", () => {
+    const row = normalise(orchestrationRows(authority)[0] ?? "");
+    expect(row).toContain(normalise("under the Close-out rules"));
+    expect(row).toContain(normalise("outside the workstream"));
+    expect(row).not.toContain(normalise("once each is done"));
+  });
+
+  test("the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)", () => {
+    expect(normalise(read(ORCHESTRATE))).not.toContain(normalise("once each is done"));
+  });
 });
 
 describe("coordination operations", () => {
