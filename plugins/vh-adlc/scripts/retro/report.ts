@@ -1,0 +1,70 @@
+// The retro-report block: the machine-readable end of every saved report, as references/retro.md defines it.
+
+export const FORMAT = 1;
+export const CATEGORIES = ["navigation", "deterministic-checks", "review-standards", "instructions", "tool-economy", "information-access"] as const;
+export const HOME_CLASSES = ["vh-adlc", "repository", "user"] as const;
+export const SEVERITIES = ["high", "medium", "low"] as const;
+export const STATUSES = ["new", "recurring", "fix-not-held", "covered"] as const;
+const FIELDS = ["key", "category", "home", "home_class", "severity", "status", "recurs", "summary"] as const;
+
+export type Candidate = {
+  key: string; category: string; home: string; home_class: string;
+  severity: string; status: string; recurs: string[]; summary: string;
+};
+
+export type Parsed = { ok: true; candidates: Candidate[] } | { ok: false; reason: string; newer: boolean };
+
+function refuse(reason: string, newer = false): Parsed {
+  return { ok: false, reason, newer };
+}
+
+function oneOf(value: unknown, allowed: readonly string[]): value is string {
+  return typeof value === "string" && allowed.includes(value);
+}
+
+// Takes the last retro-report block in the text and checks it field by field. Anything it cannot
+// confirm is refused, so a report history can always read what save wrote.
+export function parseReport(text: string): Parsed {
+  const blocks = [...text.matchAll(/^```retro-report[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)];
+  const last = blocks.at(-1);
+  if (!last) return refuse("the report has no retro-report block");
+  let data: unknown;
+  try {
+    data = Bun.YAML.parse(last[1]);
+  } catch (error) {
+    return refuse(`the retro-report block does not parse: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) return refuse("the retro-report block is not a mapping");
+  const block = data as Record<string, unknown>;
+  if (typeof block.format === "number" && block.format > FORMAT) return refuse(`the retro-report block has format ${block.format}, newer than ${FORMAT}`, true);
+  if (block.format !== FORMAT) return refuse(`the retro-report block must have format: ${FORMAT}`);
+  const extra = Object.keys(block).filter((field) => field !== "format" && field !== "candidates");
+  if (extra.length) return refuse(`the retro-report block has unknown fields: ${extra.join(", ")}`);
+  if (!Array.isArray(block.candidates)) return refuse("the retro-report block needs a candidates list");
+  const candidates: Candidate[] = [];
+  for (const [index, entry] of block.candidates.entries()) {
+    const where = `candidate ${index + 1}`;
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return refuse(`${where} is not a mapping`);
+    const item = entry as Record<string, unknown>;
+    const missing = FIELDS.filter((field) => !(field in item));
+    if (missing.length) return refuse(`${where} misses ${missing.join(", ")}`);
+    const unknown = Object.keys(item).filter((field) => !(FIELDS as readonly string[]).includes(field));
+    if (unknown.length) return refuse(`${where} has unknown fields: ${unknown.join(", ")}`);
+    if (!oneOf(item.category, CATEGORIES)) return refuse(`${where} has category ${JSON.stringify(item.category)}, not one of ${CATEGORIES.join(", ")}`);
+    if (!oneOf(item.home_class, HOME_CLASSES)) return refuse(`${where} has home_class ${JSON.stringify(item.home_class)}, not one of ${HOME_CLASSES.join(", ")}`);
+    if (!oneOf(item.severity, SEVERITIES)) return refuse(`${where} has severity ${JSON.stringify(item.severity)}, not one of ${SEVERITIES.join(", ")}`);
+    if (!oneOf(item.status, STATUSES)) return refuse(`${where} has status ${JSON.stringify(item.status)}, not one of ${STATUSES.join(", ")}`);
+    const key = new RegExp(`^${item.category}:${item.home_class}:[a-z0-9]+(?:-[a-z0-9]+)*$`);
+    if (typeof item.key !== "string" || !key.test(item.key)) return refuse(`${where} key must be ${item.category}:${item.home_class}:<kebab-case slug>`);
+    if (typeof item.home !== "string" || item.home.trim() === "") return refuse(`${where} needs a home`);
+    if (typeof item.summary !== "string" || item.summary.trim() === "" || item.summary.includes("\n")) return refuse(`${where} needs a one-line summary`);
+    if (!Array.isArray(item.recurs) || !item.recurs.every((name) => typeof name === "string" && /^[^/\\]+\.md$/.test(name))) {
+      return refuse(`${where} recurs must list earlier report file names`);
+    }
+    candidates.push({
+      key: item.key, category: item.category, home: item.home, home_class: item.home_class,
+      severity: item.severity, status: item.status, recurs: item.recurs as string[], summary: item.summary,
+    });
+  }
+  return { ok: true, candidates };
+}

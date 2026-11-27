@@ -2,12 +2,13 @@
 // Session retrospective helper: locate the report folder, read report history, save a redacted report.
 import { parseArgs } from "node:util";
 import { reportFolder } from "./folder";
+import { save } from "./save";
 
-const USAGE = "usage: cli.ts folder --repo PATH";
+const USAGE = "usage: cli.ts folder --repo PATH | save --dir PATH < report.md";
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
-    repo: { type: "string" },
+    repo: { type: "string" }, dir: { type: "string" },
   } });
   const [command] = parsed.positionals;
   if (parsed.positionals.length !== 1) throw Error(USAGE);
@@ -16,11 +17,17 @@ function main(argv: string[]): number {
     console.log(JSON.stringify({ status: "ok", folder: reportFolder(parsed.values.repo) }));
     return 0;
   }
+  if (command === "save") {
+    if (!parsed.values.dir) throw Error(USAGE);
+    const result = save(parsed.values.dir, await Bun.stdin.text());
+    console.log(JSON.stringify(result));
+    return result.status === "saved" ? 0 : 3;
+  }
   throw Error(USAGE);
 }
 
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   console.log(JSON.stringify({ status: "error", reason: error instanceof Error ? error.message : String(error) }));
   process.exitCode = 2;
