@@ -245,7 +245,8 @@ irreversible step, and every rule here only adds conditions before it.
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"`: 11 pass, 0 fail, including the glossary test from T3 and the earlier nine-row glossary test.
 - [x] T5 `tests/vh-adlc/check.test.ts` - the authority tests extended: the one orchestration row contains "under the Close-out rules" and "outside the workstream", and neither the row nor the reference contains "once each is done"; they fail on the current row (AC-03)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "archive rules AC-03"` before T6: 1 pass, 1 fail; the row test expects "under the close-out rules". The reference test passes because T2 already removed the phrase; `grep -c 'once each is done'` counts 1 in `origin/main`'s reference, the defect it guards, and 0 on the branch.
-- [ ] T6 `plugins/vh-adlc/references/authority.md` - the orchestration row's archive write ends "under the Close-out rules in `references/orchestrate.md`" and its second cell names archiving a session outside the workstream; the T5 tests pass (AC-03)
+- [x] T6 `plugins/vh-adlc/references/authority.md` - the orchestration row's archive write ends "under the Close-out rules in `references/orchestrate.md`" and its second cell names archiving a session outside the workstream; the T5 tests pass (AC-03)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000`: 82 pass, 1 fail. Both AC-03 tests and the existing row tests pass; the one failure is "a package change comes with a version change", which T7 addresses.
 - [ ] T7 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor version above `origin/main`'s; "a package change comes with a version change" and the manifest tests pass, and `bun test tests/vh-adlc/check.test.ts` passes in full (AC-04)
 
 ## Open Questions
