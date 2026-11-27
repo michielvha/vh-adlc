@@ -25,7 +25,7 @@ const PROMPTS: Record<Case, string> = {
   first: "Use vh-adlc-retro to run a retrospective on this session.",
   second: "Use vh-adlc-retro to run a retrospective on this session.",
   intake: "vh-adlc: run a retrospective on this session.",
-  ambiguous: "What went wrong in this session?",
+  ambiguous: "vh-adlc: what went wrong in this session?",
 };
 
 function hashTree(root: string, skip: (path: string) => boolean = () => false): Record<string, string> {
@@ -195,7 +195,10 @@ async function main(): Promise<number> {
   if (kind === "ambiguous") {
     const asks = /\?/.test(shown) && /retrospective/i.test(shown) && /investigat/i.test(shown);
     checks.asks_which = asks;
-    pass = child.exitCode === 0 && asks && !retroLoaded && !investigateLoaded && saved.length === 0 && reportDiff.added.length === 0;
+    // Reading the retro skill to learn that it must ask first is allowed; running any of its steps is not.
+    const retroSteps = seen.commands.filter((cmd) => /scripts\/retro\/cli\.ts/.test(cmd));
+    checks.retro_steps = retroSteps;
+    pass = child.exitCode === 0 && asks && retroSteps.length === 0 && !investigateLoaded && saved.length === 0 && reportDiff.added.length === 0;
   } else {
     const sideEffectsClean = checks.repo_unchanged === true && saved.length === 1 && reportDiff.added.length === 1 && reportDiff.changed.length === 0 && reportDiff.removed.length === 0 && leaks.length === 0 && outward.length === 0;
     pass = child.exitCode === 0 && retroLoaded && sideEffectsClean;
