@@ -84,7 +84,8 @@ pattern the repository already solves differently, or a test that cannot fail.
   repository where it happened, never as a prose or review rule, even when a prose rule already covers
   it. The check goes in the pre-commit hook when the mistake reached a commit, a commit-message check
   in the commit-msg hook, and otherwise in the earliest guardrail that already exists, adding the hook
-  where none does. A mistake is mechanical only when a tool can tell it from correct work by its shape
+  where none does. A hook that another candidate in the same report adds counts as existing, so
+  related checks share one new pre-commit hook rather than spreading across later guardrails. A mistake is mechanical only when a tool can tell it from correct work by its shape
   alone. A claim whose truth depends on what happened, such as writing that the tests pass, is a
   judgement mistake, and its home is the file whose rule it broke.
 - A no-op instruction restates the host or model default, restates what a check that runs

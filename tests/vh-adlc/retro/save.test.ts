@@ -36,6 +36,7 @@ const survivors = [
   "The secretary filed it.", "a lone sk here", `AKIA${token("", 15).toUpperCase()} is too short`,
   "task-list", "risk-free", "disk-usage", "DB_PASSWORD=<REDACTED>", "Bearer <REDACTED>",
   "The curl call passed a bearer credential to the server.", "Send a Bearer token in the header.",
+  "The request sent an `Authorization:` header with a token from an unknown source.", "- **Access token:** not needed here.",
 ];
 
 function patterns(): RegExp[] {
