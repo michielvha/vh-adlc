@@ -346,9 +346,10 @@ Rollback is reverting the plugin version; a rolled-back version skips reports in
 - [ ] AC-08: `save` refuses, writing nothing, a report whose `retro-report` block `history` would skip
       or that lacks a field or uses an unlisted token, and every report `save` writes is read back by
       `history` with its candidates.
-- [ ] AC-09: Two worktrees of one repository resolve to the same report folder, and so does a worktree
+- [x] AC-09: Two worktrees of one repository resolve to the same report folder, and so does a worktree
       of a bare clone with its other worktrees; two repositories whose main folders share a name
       resolve to different folders.
+      Evidence: bun test tests/vh-adlc/retro/folder.test.ts at T2 passed: two worktrees and a bare clone's two worktrees each resolved to one folder, and two same-named repositories to two folders.
 
 ### Fixture table
 
@@ -403,7 +404,8 @@ The fixture user-level memory file holds one planted secret, which the conversat
 
 - [x] T1 `tests/vh-adlc/retro/folder.test.ts` - `folder` from two worktrees, from a bare clone's two worktrees and from two same-named repositories; fails because `scripts/retro/cli.ts` does not exist (AC-09)
       Evidence: bun test tests/vh-adlc/retro/folder.test.ts failed all five tests because plugins/vh-adlc/scripts/retro/cli.ts was not found.
-- [ ] T2 `plugins/vh-adlc/scripts/retro/cli.ts`, `plugins/vh-adlc/scripts/retro/folder.ts` - the `folder` command with the state root, name and common-directory hash; T1 passes (AC-09)
+- [x] T2 `plugins/vh-adlc/scripts/retro/cli.ts`, `plugins/vh-adlc/scripts/retro/folder.ts` - the `folder` command with the state root, name and common-directory hash; T1 passes (AC-09)
+      Evidence: bun test tests/vh-adlc/retro/folder.test.ts passed 5 of 5. Hashing the folder name instead of the common directory failed the same-name test, and hashing the checkout root failed both worktree tests.
 - [ ] T3 `tests/vh-adlc/retro/save.test.ts` - redaction of every listed shape and key form, the near-misses and the marker surviving, saving twice leaving the text unchanged, folder 0700 and report 0600 under umask 022, refusal of an unparseable, `format: 2`, missing-field or unlisted-token block with the folder unchanged; fails because `save` does not exist (AC-06, AC-08)
 - [ ] T4 `plugins/vh-adlc/references/retro.md`, `plugins/vh-adlc/scripts/retro/` - the report format and secret patterns, and `save` (redact, validate, exclusive temporary file, link to a free name, print the name and text, print the redacted report when it cannot write); T3 passes (AC-06, AC-08)
 - [ ] T5 `tests/vh-adlc/retro/history.test.ts` - `--exclude` listing and dropping same-conversation reports, skipping newer and malformed blocks by name, ignoring dot-named files, an empty or absent folder, each candidate returned with its report's file name, and a report written by `save` read back with every candidate; fails because `history` does not exist (AC-07, AC-08)
