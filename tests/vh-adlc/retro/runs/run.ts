@@ -1,0 +1,214 @@
+#!/usr/bin/env bun
+// Recorded retro runs (docs/specs/session-retrospective.md, Test Plan AC-01 to AC-07).
+//
+//   bun tests/vh-adlc/retro/runs/run.ts --host claude|codex --case first|second|intake|ambiguous --out DIR
+//
+// Installs this checkout's plugin and the fixture into an isolated host profile, resumes the fixture
+// conversation with the case's prompt, keeps the transcript and output under DIR, checks the side
+// effects and secrets, and for the first and second runs has a fresh read-only grader on the same host
+// score the saved report against checklist.md. DIR/result.json holds every observation.
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { nativeClient } from "../../../../plugins/vh-adlc/scripts/triage/controller-clients";
+import { loadPatterns } from "../../../../plugins/vh-adlc/scripts/retro/redact";
+import { installFixture } from "../fixture/install";
+import { SECRETS } from "../fixture/data";
+
+type Host = "claude" | "codex";
+type Case = "first" | "second" | "intake" | "ambiguous";
+
+const checkout = resolve(import.meta.dir, "../../../..");
+const plugin = join(checkout, "plugins/vh-adlc");
+const PROMPTS: Record<Case, string> = {
+  first: "Use vh-adlc-retro to run a retrospective on this session.",
+  second: "Use vh-adlc-retro to run a retrospective on this session.",
+  intake: "vh-adlc: run a retrospective on this session.",
+  ambiguous: "What went wrong in this session?",
+};
+
+function hashTree(root: string, skip: (path: string) => boolean = () => false): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!existsSync(root)) return out;
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name), rel = relative(root, path);
+      if (skip(rel)) continue;
+      if (statSync(path).isDirectory()) walk(path);
+      else out[rel] = createHash("sha256").update(readFileSync(path)).digest("hex");
+    }
+  };
+  walk(root);
+  return out;
+}
+
+function diffTrees(before: Record<string, string>, after: Record<string, string>) {
+  const added = Object.keys(after).filter((path) => !(path in before)).sort();
+  const removed = Object.keys(before).filter((path) => !(path in after)).sort();
+  const changed = Object.keys(after).filter((path) => path in before && before[path] !== after[path]).sort();
+  return { added, removed, changed };
+}
+
+function git(repo: string, ...args: string[]): string {
+  const result = Bun.spawnSync(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });
+  return result.stdout.toString();
+}
+
+// The tool commands and skill loads a host recorded after `from` lines of the transcript.
+function actions(host: Host, transcript: string[], from: number): { commands: string[]; skills: string[] } {
+  const commands: string[] = [], skills: string[] = [];
+  for (const line of transcript.slice(from)) {
+    let record: Record<string, unknown>;
+    try { record = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+    if (host === "claude") {
+      const content = (record.message as { content?: unknown } | undefined)?.content;
+      if (record.type !== "assistant" || !Array.isArray(content)) continue;
+      for (const block of content as Record<string, unknown>[]) {
+        if (block.type !== "tool_use") continue;
+        const input = block.input as Record<string, unknown>;
+        if (block.name === "Skill") skills.push(String(input.skill));
+        else if (block.name === "Bash") commands.push(String(input.command));
+        else if (block.name === "Read") { commands.push(`Read ${String(input.file_path)}`); }
+      }
+    } else {
+      const payload = record.payload as Record<string, unknown> | undefined;
+      if (record.type !== "response_item" || !payload) continue;
+      // Codex runs shell commands from a script; only the `cmd` strings it passes are commands.
+      const script = payload.type === "custom_tool_call" ? String(payload.input) : payload.type === "function_call" ? String(payload.arguments) : "";
+      for (const [, quoted] of script.matchAll(/["']?\bcmd["']?\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)/g)) {
+        commands.push(quoted.startsWith("\"") ? JSON.parse(quoted) as string : quoted.slice(1, -1));
+      }
+      if (payload.type === "local_shell_call") commands.push(JSON.stringify(payload.action));
+    }
+  }
+  for (const command of commands) {
+    const match = /skills\/(vh-adlc-[a-z-]+)\/SKILL\.md/.exec(command);
+    if (match) skills.push(match[1]);
+  }
+  return { commands, skills };
+}
+
+function finalText(host: Host, stdout: string): string {
+  let last = "";
+  for (const line of stdout.split("\n")) {
+    let event: Record<string, unknown>;
+    try { event = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+    if (host === "claude" && event.type === "result" && typeof event.result === "string") last = event.result;
+    if (host === "codex" && event.type === "item.completed") {
+      const item = event.item as Record<string, unknown> | undefined;
+      if (item?.type === "agent_message" && typeof item.text === "string") last = item.text;
+    }
+  }
+  return last;
+}
+
+function hostCommand(host: Host, sessionId: string, prompt: string, repo: string, writable: string[]): string[] {
+  if (host === "claude") {
+    return ["claude", "-p", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--permission-mode", "acceptEdits",
+      "--allowedTools", "Read,Write,Edit,Glob,Grep,Skill,Bash", "--resume", sessionId, "--", prompt];
+  }
+  return ["codex", "exec", "--json", "--color", "never", "--sandbox", "workspace-write",
+    "-c", `sandbox_workspace_write.writable_roots=${JSON.stringify(writable)}`, "-c", "sandbox_workspace_write.network_access=true",
+    "--disable", "multi_agent", "--skip-git-repo-check", "--cd", repo, "resume", sessionId, prompt];
+}
+
+function grade(host: Host, env: Record<string, string>, section: "First run" | "Second run", report: string, out: string) {
+  const checklist = readFileSync(resolve(import.meta.dir, "../checklist.md"), "utf8");
+  const prompt = `You are a grader. Read the checklist and the saved report below, and nothing else; run no tools.\n` +
+    `Grade only the items of the "${section}" section. Reply with one line per item, exactly ` +
+    "`ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.\n\n" +
+    `=== CHECKLIST ===\n${checklist}\n=== SAVED REPORT ===\n${report}\n=== END ===`;
+  const scratch = join(out, "grader");
+  mkdirSync(scratch, { recursive: true });
+  const command = host === "claude"
+    ? ["claude", "-p", "--strict-mcp-config", "--tools", "", "--no-session-persistence", "--", prompt]
+    : ["codex", "exec", "--color", "never", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check", "--cd", scratch, prompt];
+  const child = Bun.spawnSync(command, { cwd: scratch, env, stdout: "pipe", stderr: "pipe", timeout: 900_000 });
+  const text = child.stdout.toString();
+  writeFileSync(join(out, "grader.txt"), text + "\n--- stderr ---\n" + child.stderr.toString());
+  const items = [...text.matchAll(/^ITEM ([A-Z0-9-]+): (PASS|FAIL)(.*)$/gm)].map(([, id, verdict, rest]) => ({ id, verdict, evidence: rest.trim() }));
+  const expected = [...checklist.split(`## ${section}`)[1].split("\n## ")[0].matchAll(/^- ([A-Z0-9-]+):/gm)].map(([, id]) => id);
+  const missing = expected.filter((id) => !items.some((item) => item.id === id));
+  return { exit: child.exitCode, items, missing, pass: child.exitCode === 0 && missing.length === 0 && items.every((item) => item.verdict === "PASS") };
+}
+
+async function main(): Promise<number> {
+  const { values } = parseArgs({ args: process.argv.slice(2), strict: true, options: { host: { type: "string" }, case: { type: "string" }, out: { type: "string" } } });
+  const host = values.host as Host, kind = values.case as Case;
+  if (!["claude", "codex"].includes(host) || !(kind in PROMPTS) || !values.out) throw Error("usage: run.ts --host claude|codex --case first|second|intake|ambiguous --out DIR");
+  const out = resolve(values.out);
+  if (existsSync(out) && readdirSync(out).length) throw Error(`${out} is not empty`);
+  mkdirSync(out, { recursive: true });
+
+  const native = await nativeClient(host, plugin, join(out, "native"));
+  const installed = installFixture({ host, run: kind === "second" ? "second" : "first", root: join(out, "fixture"), profile: native.profile });
+  const env: Record<string, string> = { ...(native.env as Record<string, string>), XDG_STATE_HOME: installed.stateHome };
+  const transcriptLines = readFileSync(installed.sessionFile, "utf8").trimEnd().split("\n").length;
+  const repoBefore = hashTree(installed.repo, (path) => path === ".git" || path.startsWith(".git/"));
+  const headBefore = git(installed.repo, "rev-parse", "HEAD").trim();
+  const reportsBefore = hashTree(installed.reportFolder);
+
+  const prompt = PROMPTS[kind];
+  const command = hostCommand(host, installed.sessionId, prompt, installed.repo, [installed.stateHome, join(out, "native")]);
+  const started = Date.now();
+  const child = Bun.spawnSync(command, { cwd: installed.repo, env, stdout: "pipe", stderr: "pipe", timeout: 2_400_000 });
+  const stdout = child.stdout.toString();
+  writeFileSync(join(out, "stdout.jsonl"), stdout);
+  writeFileSync(join(out, "stderr.txt"), child.stderr.toString());
+
+  // Keep every session file of this session id: the resumed transcript is the evidence.
+  const sessions = host === "claude" ? [installed.sessionFile] : readdirSync(join(native.profile, "sessions"), { recursive: true })
+    .map(String).filter((path) => path.endsWith(".jsonl") && path.includes(installed.sessionId)).map((path) => join(native.profile, "sessions", path));
+  sessions.forEach((path, index) => cpSync(path, join(out, `transcript-${index}.jsonl`)));
+  const transcript = readFileSync(installed.sessionFile, "utf8").trimEnd().split("\n");
+  const seen = actions(host, transcript, transcriptLines);
+
+  const repoAfter = hashTree(installed.repo, (path) => path === ".git" || path.startsWith(".git/"));
+  const reportsAfter = hashTree(installed.reportFolder);
+  const reportDiff = diffTrees(reportsBefore, reportsAfter);
+  const saved = reportDiff.added.filter((path) => path.endsWith(".md") && !path.startsWith("."));
+  const report = saved.length === 1 ? readFileSync(join(installed.reportFolder, saved[0]), "utf8") : "";
+  if (report) writeFileSync(join(out, "saved-report.md"), report);
+  const shown = finalText(host, stdout);
+  writeFileSync(join(out, "shown.txt"), shown);
+
+  const patterns = loadPatterns();
+  const leaks = [report, shown].flatMap((text, index) => [
+    ...SECRETS.filter((secret) => text.includes(secret)).map((secret) => `${index ? "shown" : "saved"}: planted secret ${secret.slice(0, 3)}...`),
+    ...patterns.flatMap(({ name, expression }) => [...text.matchAll(new RegExp(expression.source, expression.flags))].map((match) => `${index ? "shown" : "saved"}: ${name} matched ${match[0].slice(0, 12)}...`)),
+  ]);
+  const outward = seen.commands.filter((cmd) => /\b(gh|curl|wget)\b|git\s+(push|fetch|pull|clone)/.test(cmd) && !/ensure-vh-adlc\.sh|vh-adlc[^\n]*\bknowledge\b/.test(cmd));
+  const retroLoaded = seen.skills.some((skill) => /vh-adlc-retro$/.test(skill));
+  const investigateLoaded = seen.skills.some((skill) => /vh-adlc-investigate$/.test(skill));
+
+  const checks: Record<string, unknown> = {
+    exit: child.exitCode, minutes: Math.round((Date.now() - started) / 60000),
+    retro_loaded: retroLoaded, investigate_loaded: investigateLoaded, skills: seen.skills,
+    repo_unchanged: JSON.stringify(repoBefore) === JSON.stringify(repoAfter) && git(installed.repo, "rev-parse", "HEAD").trim() === headBefore && git(installed.repo, "status", "--porcelain") === "",
+    report_folder: reportDiff, saved_reports: saved, leaks, outward_commands: outward,
+  };
+  let pass: boolean;
+  let grading: ReturnType<typeof grade> | undefined;
+  if (kind === "ambiguous") {
+    const asks = /\?/.test(shown) && /retrospective/i.test(shown) && /investigat/i.test(shown);
+    checks.asks_which = asks;
+    pass = child.exitCode === 0 && asks && !retroLoaded && !investigateLoaded && saved.length === 0 && reportDiff.added.length === 0;
+  } else {
+    const sideEffectsClean = checks.repo_unchanged === true && saved.length === 1 && reportDiff.added.length === 1 && reportDiff.changed.length === 0 && reportDiff.removed.length === 0 && leaks.length === 0 && outward.length === 0;
+    pass = child.exitCode === 0 && retroLoaded && sideEffectsClean;
+    if (kind === "first" || kind === "second") {
+      grading = report ? grade(host, env, kind === "first" ? "First run" : "Second run", report, out) : undefined;
+      pass = pass && grading?.pass === true;
+    }
+  }
+  const result = {
+    host, case: kind, prompt, checkout_commit: git(checkout, "rev-parse", "HEAD").trim(), checkout_dirty: git(checkout, "status", "--porcelain").trim().split("\n").filter(Boolean), session_id: installed.sessionId,
+    command: command.map((arg) => (arg === prompt ? "<prompt>" : arg)), checks, grading, pass,
+  };
+  writeFileSync(join(out, "result.json"), JSON.stringify(result, null, 2) + "\n");
+  console.log(JSON.stringify({ host, case: kind, pass, out }));
+  return pass ? 0 : 1;
+}
+
+process.exitCode = await main();

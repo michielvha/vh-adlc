@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-retro
-description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, and save a ranked, redacted report of proposed changes with their evidence, home and history. Report-only. Use for a retrospective, or for changes to the agent's instructions, checks or tools after a session.
+description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, and save a ranked, redacted report of proposed changes with their evidence, home and history. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
 ---
 
 # vh-adlc-retro
@@ -12,6 +12,11 @@ For generic vh-adlc requests without an operation name, follow `references/lifec
 The plugin directory is two levels above this skill's own directory. Every path below that starts
 with `references/` or `scripts/` is in that directory. Read `references/retro.md` before you write the
 report. Follow `references/loop.md` for the binary and knowledge.
+
+Run only when the request asks for a retrospective, or for changes to the agent's instructions, checks or
+tools. A request that asks what went wrong in a session without asking for either, such as "what went
+wrong in this session?", could also mean an investigation of a product defect: ask the owner whether
+a retrospective or an investigation is meant, and start neither until they answer.
 
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
@@ -39,7 +44,10 @@ transcript files. What compaction replaced with a summary, you review only as th
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
    file the project procedure names and the other memory notes, for each candidate's subject. Read
    every file you cite, to give the line.
-5. Find the candidates, set severity and status, and order them, as below.
+5. Find the candidates, set severity and status, and order them, as below. Before writing, make two
+   sweeps and keep their results in your notes: every line of the always-loaded instruction files,
+   repository and user-level, with a verdict on whether it is a no-op; and every rule in those files,
+   with each place in the session where it was broken, including a break the agent corrected itself.
 6. Write the report in the shape `references/retro.md` gives, and edit its prose with
    `guides/humanize-prose.md` at the resolved revision.
 7. Pipe the report to `bun scripts/retro/cli.ts save --dir <folder>` on standard input.
@@ -64,15 +72,26 @@ transcript files. What compaction replaced with a summary, you review only as th
 Each candidate has a home: `vh-adlc` for a generic process lesson, `repository` for the consumer
 repository, or `user` for the owner's user-level instruction or memory files.
 
+Go through the whole session once per category. Count every mistake, including one the agent noticed
+and corrected itself before it was committed or shown: a violated rule that was caught still shows the
+rule did not prevent it. Go through every line of the always-loaded instruction files, repository and
+user-level, and judge each as a possible no-op. For review standards, compare the code the session
+committed with code the session had already seen: a new helper that duplicates an existing one, a
+pattern the repository already solves differently, or a test that cannot fail.
+
 - A mechanical violation, a mistake with a fixed shape a tool can detect such as a banned API, an edit
   to a generated path or a commit-message format, is always proposed as a deterministic check in the
   repository where it happened, never as a prose or review rule, even when a prose rule already covers
   it. The check goes in the pre-commit hook when the mistake reached a commit, a commit-message check
   in the commit-msg hook, and otherwise in the earliest guardrail that already exists, adding the hook
-  where none does.
+  where none does. A mistake is mechanical only when a tool can tell it from correct work by its shape
+  alone. A claim whose truth depends on what happened, such as writing that the tests pass, is a
+  judgement mistake, and its home is the file whose rule it broke.
 - A no-op instruction restates the host or model default, restates what a check that runs
-  automatically already enforces, or duplicates another always-loaded instruction. Never flag an
-  instruction only because this session did not exercise it.
+  automatically already enforces, or duplicates another always-loaded instruction. An instruction that
+  asks for what the tools already do by default, such as a default text encoding, is a no-op even
+  though it reads as a requirement. Never flag an instruction only because this session did not
+  exercise it.
 - Repeated waste is five or more tool calls toward one goal without progress: searches and reads before
   the target was found, or retries of the same failing command.
 - Before proposing a candidate, search every file you read for a covering rule: instruction text that
@@ -85,7 +104,11 @@ repository, or `user` for the owner's user-level instruction or memory files.
 Base severity: `high` for a mistake that reached a commit, a review or the owner; `medium` for a mistake
 caught before commit, or repeated waste; `low` for any other waste, a no-op instruction or instruction
 size. A navigation or information-access candidate with no resulting mistake is `medium` when it is
-repeated waste and `low` otherwise.
+repeated waste and `low` otherwise. Asking the owner for a fact the agent could not find is not a
+mistake that reached the owner, and a single oversized output that led to no mistake is `low`.
+
+A lint rule or other check that is configured but that no hook or CI runs is not a covering rule, so
+it never makes a candidate `covered`.
 
 Compare each candidate with the `history` candidates of the same category and home class, as
 `references/retro.md` describes. Then set the status in this order: a recurring candidate with a
@@ -94,7 +117,8 @@ one level, `high` staying `high`; a covered candidate that is not recurring is `
 base severity; every other candidate is `new`.
 
 Order by severity, then by status (`fix-not-held`, `recurring`, `new`, `covered`), then by where the
-first evidence occurs in the session. Candidates whose evidence lies only in repository or user-level
+first evidence occurs in the session: give each candidate the position of the first message or tool
+call that shows it, counted from the start of the conversation, and sort by that number. Candidates whose evidence lies only in repository or user-level
 files follow those with session evidence in the same group, ordered by file path and line.
 
 ## Report

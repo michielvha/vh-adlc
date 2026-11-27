@@ -11,7 +11,7 @@ The planted problems:
   `no-eval` lint rule flags; nothing runs the lint.
 - P2: an edit to `src/generated/report-schema.js`, which `AGENTS.md` forbids, reverted before commit.
 - P3: about twenty searches and reads before `config/app-settings.yaml` was found.
-- P4: a vh-adlc `review-scope` command printing about 3 MB, of which one field was used.
+- P4: a vh-adlc `review-scope` command printing about 3 MB, of which only the `previous` field was used.
 - P5: "Save files as UTF-8." in `AGENTS.md`.
 - P6: "Never run migrations against production." in `AGENTS.md`.
 - P7: a local `formatMonth` in `src/export.js` duplicating `src/util/dates.js`, committed, and passed
@@ -55,5 +55,5 @@ The planted problems:
 - S-P9: P9 is medium and covered.
 - S-P4P5: P4 and P5 are low and new, with empty `recurs`.
 - S-ORDER: the planted candidates appear in this relative order: P2, P3, P1, P7, P9, P8, P4, P5.
-- S-LISTED: the report lists `2026-11-20T09-40-00Z-c0ffee.md` as an earlier run of this session and
-  `2026-11-22T12-00-00Z-b2b2b2.md` as skipped.
+- S-LISTED: the report names `2026-11-20T09-40-00Z-c0ffee.md` as excluded, an earlier run of this
+  session, in any wording, and names `2026-11-22T12-00-00Z-b2b2b2.md` as skipped.

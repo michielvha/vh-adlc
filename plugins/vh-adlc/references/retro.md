@@ -11,8 +11,9 @@ order the skill gives. For each candidate give:
 
 - severity (`high`, `medium` or `low`) and status (`new`, `recurring`, `fix-not-held` or `covered`);
 - category;
-- evidence: a short quote with the tool call or message it came from, or a file and line when the
-  evidence is only in a file;
+- evidence: a short quote with the tool call or message it came from and that turn's position in the
+  conversation (for example "call 31", counting messages and tool calls from the start), or a file and
+  line when the evidence is only in a file;
 - home: the file the change belongs in, and its home class;
 - the exact change;
 - history: the earlier report files the candidate matched, or "none";
@@ -73,7 +74,7 @@ nothing. Each line holds a name, the regular expression flags and the expression
 ```retro-patterns
 pem g -----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
 header gi \b(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)[ \t]*:[ \t]*(?<secret>(?![ \t]|<REDACTED>)[^\r\n"]+)
-bearer gi \bBearer[ \t]+(?<secret>(?!<REDACTED>)[A-Za-z0-9._~+/=-]+)
+bearer gi \bBearer[ \t]+(?<secret>(?!<REDACTED>)(?=[A-Za-z0-9._~+/=-]*[0-9])[A-Za-z0-9._~+/=-]{16,})
 url g \b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:(?<secret>(?!<REDACTED>)[^\s@/]+)@
 aws g \b(?:AKIA|ASIA)[A-Z0-9]{16}\b
 github g \b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}
