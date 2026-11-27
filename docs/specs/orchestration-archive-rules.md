@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Claimed for implementation on feat/orchestration-archive-rules; no task done yet."
+status_description: "T1 to T7 done on feat/orchestration-archive-rules; waiting for the implementation review."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when the forge shows its work finished, or when another session takes its feature over, or the owner has approved its replacement, and its worktree is kept, and archives nothing outside its workstream that the owner has not picked."
@@ -212,17 +212,21 @@ irreversible step, and every rule here only adds conditions before it.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every required sentence of
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every required sentence of
       `docs/specs/workstream-orchestration.md`, with S-02 and S-36 replaced by this document's text, and
       every sentence this document adds, each under the section its heading names, and the incident
       table's row 13 names S-55.
-- [ ] AC-02: The reference's glossary carries this document's two glossary rows verbatim, so work
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: "states every required sentence under the section its heading names" on the merged list, the merge-proof test (`["S-56"]` and `["S-36"]`) and the incident 13 test pass. Limitations: macOS only; the full suite has not run.
+- [x] AC-02: The reference's glossary carries this document's two glossary rows verbatim, so work
       finished and taken over are defined side by side.
-- [ ] AC-03: The orchestration row in `plugins/vh-adlc/references/authority.md` limits the archive
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: the archive rules glossary test passes, alongside the earlier nine-row glossary test. Limitations: macOS only; the full suite has not run.
+- [x] AC-03: The orchestration row in `plugins/vh-adlc/references/authority.md` limits the archive
       write to the workstream's sub-sessions under the Close-out rules, and neither it nor the reference
       grants archiving a sub-session "once each is done".
-- [ ] AC-04: Both plugin manifests carry the same version, and it differs from the version on the
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: both archive rules AC-03 tests and the existing authority row tests pass; `origin/main`'s reference still contains "once each is done", the branch's does not. Limitations: macOS only; the full suite has not run.
+- [x] AC-04: Both plugin manifests carry the same version, and it differs from the version on the
       default branch.
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: "a package change comes with a version change" and the manifest tests pass with both manifests at 0.34.0 against 0.33.0 on `origin/main`. Limitations: other branches also target 0.34.0, so whoever merges later rebumps.
 
 ## Test Plan
 
@@ -247,7 +251,8 @@ irreversible step, and every rule here only adds conditions before it.
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "archive rules AC-03"` before T6: 1 pass, 1 fail; the row test expects "under the close-out rules". The reference test passes because T2 already removed the phrase; `grep -c 'once each is done'` counts 1 in `origin/main`'s reference, the defect it guards, and 0 on the branch.
 - [x] T6 `plugins/vh-adlc/references/authority.md` - the orchestration row's archive write ends "under the Close-out rules in `references/orchestrate.md`" and its second cell names archiving a session outside the workstream; the T5 tests pass (AC-03)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000`: 82 pass, 1 fail. Both AC-03 tests and the existing row tests pass; the one failure is "a package change comes with a version change", which T7 addresses.
-- [ ] T7 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor version above `origin/main`'s; "a package change comes with a version change" and the manifest tests pass, and `bun test tests/vh-adlc/check.test.ts` passes in full (AC-04)
+- [x] T7 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor version above `origin/main`'s; "a package change comes with a version change" and the manifest tests pass, and `bun test tests/vh-adlc/check.test.ts` passes in full (AC-04)
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail; `bun test tests/vh-adlc/triage/discovery.test.ts --timeout 60000`, 5 pass, 0 fail. The full plugin-checker suite has not run.
 
 ## Open Questions
 
