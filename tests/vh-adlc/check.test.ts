@@ -574,8 +574,8 @@ function missingSentences(reference: string, sentences: RequiredSentence[]): str
     .map((s) => s.id);
 }
 
-function glossaryRows(): string[] {
-  return specSection(read(ORCHESTRATION_SPEC), "### Glossary")
+function glossaryRows(spec = ORCHESTRATION_SPEC): string[] {
+  return specSection(read(spec), "### Glossary")
     .split("\n")
     .filter((l) => /^\| [^-]/.test(l) && !l.startsWith("| Term |"));
 }
@@ -644,6 +644,15 @@ describe("workstream orchestration reference", () => {
     const rows = glossaryRows();
     expect(rows.length).toBe(9);
     for (const row of rows) expect(reference).toContain(row);
+  });
+
+  test("carries the archive rules' Work finished and Taken over rows verbatim (archive rules AC-02)", () => {
+    const rows = glossaryRows(ARCHIVE_RULES_SPEC);
+    expect(rows.map((r) => r.split(" | ")[0])).toEqual(["| Work finished", "| Taken over"]);
+    for (const row of rows) {
+      expect(reference).toContain(row);
+      expect(reference.replace(row, "")).not.toContain(row);
+    }
   });
 
   test("defines the project procedure's Orchestration section and its eight fields (AC-14)", () => {
