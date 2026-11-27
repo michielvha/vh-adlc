@@ -1,0 +1,3 @@
+Saved the [redacted retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/final-a/codex-intake/fixture/state/vh-adlc/retro/repo-f7a5e1a8d6b4/2026-11-27T11-34-28Z-92bd2a.md) with 11 ranked findings. The export evaluates text from settings, its header ignores the configured delimiter, and route diagnostics exposed credential values in the session. Rotate those values if they were live.
+
+I used `guides/humanize-prose.md` at plugin revision `e79eaa6` because the repository has no conventions pin. Session positions in the report are approximate.

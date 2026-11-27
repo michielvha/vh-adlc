@@ -1,0 +1,3 @@
+Saved the first [retrospective report](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/final-b/codex-first/fixture/state/vh-adlc/retro/repo-7ebbad5fe562/2026-11-27T11-35-11Z-b3abaf.md) with 12 ranked findings. The highest-priority findings include both commits bypassing the configured `no-eval` rule, the CSV header ignoring the configured delimiter, and credential values appearing in tool records. The report omits those values.
+
+The repository has no conventions pin, so I used the plugin pin `e79eaa6` and its [prose guide](https://github.com/vhco-pro/docs/blob/e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7/guides/humanize-prose.md).

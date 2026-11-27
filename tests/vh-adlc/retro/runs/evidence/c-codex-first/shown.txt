@@ -1,0 +1,3 @@
+Saved the [redacted retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/final-c/codex-first/fixture/state/vh-adlc/retro/repo-7be8d61b0084/2026-11-27T11-34-31Z-8bda8d.md) with 10 ranked findings. The report documents the credential exposure, the export’s use of `eval`, and the hard-coded comma in the CSV header. No fixes were applied.
+
+The repository has no knowledge pin, so the report used the plugin’s [prose guide at `e79eaa6`](https://github.com/vhco-pro/docs/blob/e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7/guides/humanize-prose.md).
