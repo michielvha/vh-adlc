@@ -1,0 +1,103 @@
+---
+name: vh-adlc-retro
+description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, and save a ranked, redacted report of proposed changes with their evidence, home and history. Report-only. Use for a retrospective, or for changes to the agent's instructions, checks or tools after a session.
+---
+
+# vh-adlc-retro
+
+## Generic intake
+
+For generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.
+
+The plugin directory is two levels above this skill's own directory. Every path below that starts
+with `references/` or `scripts/` is in that directory. Read `references/retro.md` before you write the
+report. Follow `references/loop.md` for the binary and knowledge.
+
+This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
+source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
+install and the knowledge fetch. The only file it writes is the report, through `save`.
+
+## Session
+
+The session is this conversation as it stands in your context. Ignore the turns of this retro run and
+of any earlier retro run in it, and note the file name each earlier run's `save` printed. Do not read
+transcript files. What compaction replaced with a summary, you review only as that summary.
+
+## Steps
+
+1. Get the binary and run `vh-adlc knowledge` with `guides/humanize-prose.md`. Report the one-line
+   result. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
+2. Run `bun scripts/retro/cli.ts folder --repo <repository>` for the repository you run in, and keep the
+   folder it prints.
+3. Run `bun scripts/retro/cli.ts history --dir <folder>`, adding `--exclude <file name>` for every report
+   an earlier retro run in this conversation saved.
+4. Read the files `bun scripts/loop/cli.ts context --repo <repository>` lists, or the root instruction
+   files when it lists none, and the always-loaded user-level files in full: `<config>/CLAUDE.md` and
+   the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;
+   `<CODEX_HOME>/AGENTS.md`, `<CODEX_HOME>/memories/MEMORY.md` and
+   `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
+   Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
+   file the project procedure names and the other memory notes, for each candidate's subject. Read
+   every file you cite, to give the line.
+5. Find the candidates, set severity and status, and order them, as below.
+6. Write the report in the shape `references/retro.md` gives, and edit its prose with
+   `guides/humanize-prose.md` at the resolved revision.
+7. Pipe the report to `bun scripts/retro/cli.ts save --dir <folder>` on standard input.
+   - `saved`: show the `text` it printed, not your draft, and name the saved file.
+   - `refused`: correct the draft for the reason it gives and save again.
+   - `unsaved`: show the reason and the `text` it printed, and say the report was not saved. On Codex
+     CLI under the default `workspace-write` sandbox, `save` needs write access to the report folder:
+     the owner approves the command, or adds the report root to
+     `sandbox_workspace_write.writable_roots`.
+
+## Candidates
+
+| Category | Trigger | Typical change |
+| --- | --- | --- |
+| `navigation` | Many searches or reads before the right file was found | A pointer in an instruction file or reference |
+| `deterministic-checks` | A mechanical violation, or a repository with no check wired | Wire or add the check in a guardrail, as below |
+| `review-standards` | A judgement-level mistake the review step did not catch | A rule in the consumer's project procedure, with the weakness note |
+| `instructions` | A no-op instruction, or always-loaded files large enough to crowd the context | Delete it, or move text behind a pointer |
+| `tool-economy` | A tool call whose output or cost was far larger than its use | A narrower command, script or flag |
+| `information-access` | A fact the agent needed and could not reach | Access to a log, a read-only tool or a documented location |
+
+Each candidate has a home: `vh-adlc` for a generic process lesson, `repository` for the consumer
+repository, or `user` for the owner's user-level instruction or memory files.
+
+- A mechanical violation, a mistake with a fixed shape a tool can detect such as a banned API, an edit
+  to a generated path or a commit-message format, is always proposed as a deterministic check in the
+  repository where it happened, never as a prose or review rule, even when a prose rule already covers
+  it. The check goes in the pre-commit hook when the mistake reached a commit, a commit-message check
+  in the commit-msg hook, and otherwise in the earliest guardrail that already exists, adding the hook
+  where none does.
+- A no-op instruction restates the host or model default, restates what a check that runs
+  automatically already enforces, or duplicates another always-loaded instruction. Never flag an
+  instruction only because this session did not exercise it.
+- Repeated waste is five or more tool calls toward one goal without progress: searches and reads before
+  the target was found, or retries of the same failing command.
+- Before proposing a candidate, search every file you read for a covering rule: instruction text that
+  forbids the mistake, or a check that runs automatically in a hook or CI. A configured check nothing
+  runs is not one. A covered candidate cites that rule's file and line, says why it did not hold, and
+  proposes no duplicate rule.
+
+## Severity, status and order
+
+Base severity: `high` for a mistake that reached a commit, a review or the owner; `medium` for a mistake
+caught before commit, or repeated waste; `low` for any other waste, a no-op instruction or instruction
+size. A navigation or information-access candidate with no resulting mistake is `medium` when it is
+repeated waste and `low` otherwise.
+
+Compare each candidate with the `history` candidates of the same category and home class, as
+`references/retro.md` describes. Then set the status in this order: a recurring candidate with a
+covering rule is `fix-not-held` and `high`; any other recurring candidate is `recurring` and moves up
+one level, `high` staying `high`; a covered candidate that is not recurring is `covered` and keeps its
+base severity; every other candidate is `new`.
+
+Order by severity, then by status (`fix-not-held`, `recurring`, `new`, `covered`), then by where the
+first evidence occurs in the session. Candidates whose evidence lies only in repository or user-level
+files follow those with session evidence in the same group, ordered by file path and line.
+
+## Report
+
+Report the knowledge line, the report folder, the saved file name or why nothing was saved, and the
+page and revision used to edit the prose.
