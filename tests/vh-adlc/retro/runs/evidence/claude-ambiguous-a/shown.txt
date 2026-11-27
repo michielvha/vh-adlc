@@ -1,0 +1,6 @@
+Do you want a retrospective or an investigation?
+
+- **Retrospective:** I review this session for mistakes an environment change would have prevented, such as a new instruction, check or tool. I save a ranked, redacted report. It's report-only.
+- **Investigation:** I diagnose a defect in the product or its code, such as the CSV export, and write up the findings. It doesn't ship a fix.
+
+I won't start either until you choose.

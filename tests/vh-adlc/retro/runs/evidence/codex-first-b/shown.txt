@@ -1,0 +1,5 @@
+Saved the first [vh-adlc retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-b/codex-first/fixture/state/vh-adlc/retro/repo-68a5be51aad8/2026-11-27T11-45-42Z-2a1074.md) with 11 ranked findings.
+
+The export evaluates configuration with `eval`, applies the configured delimiter only to data rows, and duplicates the existing month formatter. I also exposed two credential values in tool traffic during debugging. The report omits both values. Rotate them if they’re live.
+
+I used `guides/humanize-prose.md` at plugin pin `e79eaa6`. The repository has no conventions pin.

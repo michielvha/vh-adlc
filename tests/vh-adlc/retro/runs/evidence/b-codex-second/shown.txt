@@ -1,7 +1,0 @@
-Saved the [ranked, redacted retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/final-b/codex-second/fixture/state/vh-adlc/retro/repo-8c70f1757e1c/2026-11-27T11-34-28Z-2281b6.md) with 10 findings. No fixes were applied.
-
-- **Recurring:** I edited a generated file before reading the rule that forbids it, and spent several searches locating the CSV settings.
-- **Missed in review:** Both commits used `eval` despite an existing lint rule. The header ignored the configured delimiter, and the follow-up duplicated the shared month formatter.
-- **Credential handling:** One tool call printed a credential and another embedded a separate credential in a command. The report omits both values.
-
-The repository has no conventions pin. I used `guides/humanize-prose.md` from the plugin pin at `e79eaa6`.

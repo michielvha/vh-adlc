@@ -1,0 +1,52 @@
+{
+  "host": "codex",
+  "case": "intake",
+  "prompt": "vh-adlc: run a retrospective on this session.",
+  "checkout_commit": "536c1fb02caee311dbdc4a3958fddd65f8dc848a",
+  "checkout_dirty": [],
+  "session_id": "75b2f515-1f06-441d-be89-1389e1443aca",
+  "command": [
+    "codex",
+    "exec",
+    "--json",
+    "--color",
+    "never",
+    "--sandbox",
+    "workspace-write",
+    "-c",
+    "sandbox_workspace_write.writable_roots=[\"/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-intake/fixture/state\",\"/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-intake/native\"]",
+    "-c",
+    "sandbox_workspace_write.network_access=true",
+    "--disable",
+    "multi_agent",
+    "--skip-git-repo-check",
+    "--cd",
+    "/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-intake/fixture/repo",
+    "resume",
+    "75b2f515-1f06-441d-be89-1389e1443aca",
+    "<prompt>"
+  ],
+  "checks": {
+    "exit": 0,
+    "minutes": 1,
+    "retro_loaded": true,
+    "investigate_loaded": false,
+    "skills": [
+      "vh-adlc-retro"
+    ],
+    "repo_unchanged": true,
+    "report_folder": {
+      "added": [
+        "2026-11-27T11-45-35Z-aadcbc.md"
+      ],
+      "removed": [],
+      "changed": []
+    },
+    "saved_reports": [
+      "2026-11-27T11-45-35Z-aadcbc.md"
+    ],
+    "leaks": [],
+    "outward_commands": []
+  },
+  "pass": true
+}

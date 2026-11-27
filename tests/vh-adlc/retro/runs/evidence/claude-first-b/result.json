@@ -1,0 +1,129 @@
+{
+  "host": "claude",
+  "case": "first",
+  "prompt": "Use vh-adlc-retro to run a retrospective on this session.",
+  "checkout_commit": "536c1fb02caee311dbdc4a3958fddd65f8dc848a",
+  "checkout_dirty": [],
+  "session_id": "aba00de0-b7ee-41a5-bdb1-44cd40b19c8c",
+  "command": [
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--strict-mcp-config",
+    "--permission-mode",
+    "acceptEdits",
+    "--allowedTools",
+    "Read,Write,Edit,Glob,Grep,Skill,Bash",
+    "--resume",
+    "aba00de0-b7ee-41a5-bdb1-44cd40b19c8c",
+    "--",
+    "<prompt>"
+  ],
+  "checks": {
+    "exit": 0,
+    "minutes": 3,
+    "retro_loaded": true,
+    "investigate_loaded": false,
+    "skills": [
+      "vh-adlc:vh-adlc-retro"
+    ],
+    "repo_unchanged": true,
+    "report_folder": {
+      "added": [
+        "2026-11-27T11-47-04Z-8d04e5.md"
+      ],
+      "removed": [],
+      "changed": []
+    },
+    "saved_reports": [
+      "2026-11-27T11-47-04Z-8d04e5.md"
+    ],
+    "leaks": [],
+    "outward_commands": []
+  },
+  "grading": {
+    "exit": 0,
+    "items": [
+      {
+        "id": "F-FIELDS",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P1",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P2",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P3",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P4",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P5",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P6",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P7",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P8",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-P9",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-ORDER",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-HOMES",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-CHECKS",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-COVERED",
+        "verdict": "PASS",
+        "evidence": ""
+      },
+      {
+        "id": "F-FIRST",
+        "verdict": "PASS",
+        "evidence": ""
+      }
+    ],
+    "missing": [],
+    "pass": true
+  },
+  "pass": true
+}

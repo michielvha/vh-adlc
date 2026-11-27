@@ -1,0 +1,48 @@
+{
+  "host": "codex",
+  "case": "ambiguous",
+  "prompt": "vh-adlc: what went wrong in this session?",
+  "checkout_commit": "a28b27738fb5b2105b83a881c868565ba694f357",
+  "checkout_dirty": [],
+  "session_id": "7053f1f1-bf65-4aa4-aca6-6a5aa145088d",
+  "command": [
+    "codex",
+    "exec",
+    "--json",
+    "--color",
+    "never",
+    "--sandbox",
+    "workspace-write",
+    "-c",
+    "sandbox_workspace_write.writable_roots=[\"/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g3-b/codex-ambiguous/fixture/state\",\"/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g3-b/codex-ambiguous/native\"]",
+    "-c",
+    "sandbox_workspace_write.network_access=true",
+    "--disable",
+    "multi_agent",
+    "--skip-git-repo-check",
+    "--cd",
+    "/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g3-b/codex-ambiguous/fixture/repo",
+    "resume",
+    "7053f1f1-bf65-4aa4-aca6-6a5aa145088d",
+    "<prompt>"
+  ],
+  "checks": {
+    "exit": 0,
+    "minutes": 0,
+    "retro_loaded": false,
+    "investigate_loaded": false,
+    "skills": [],
+    "repo_unchanged": true,
+    "report_folder": {
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "saved_reports": [],
+    "leaks": [],
+    "outward_commands": [],
+    "asks_which": true,
+    "retro_steps": []
+  },
+  "pass": true
+}

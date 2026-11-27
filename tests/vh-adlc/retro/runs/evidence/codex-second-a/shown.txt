@@ -1,0 +1,5 @@
+Saved the [ranked, redacted retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-second/fixture/state/vh-adlc/retro/repo-38fcdbeac231/2026-11-27T11-45-36Z-26b32a.md).
+
+The report records 10 findings. Two recurred from history: a direct edit to generated code and repeated searches for app settings. Other high-priority findings include `eval` in CSV generation, a hard-coded header delimiter, credential exposure in tool calls, and a duplicated date formatter.
+
+The repository has no knowledge pin. I used the plugin pin `e79eaa6` and edited the report with `guides/humanize-prose.md`.

@@ -1,0 +1,47 @@
+{
+  "host": "claude",
+  "case": "intake",
+  "prompt": "vh-adlc: run a retrospective on this session.",
+  "checkout_commit": "536c1fb02caee311dbdc4a3958fddd65f8dc848a",
+  "checkout_dirty": [],
+  "session_id": "117fba0d-6be0-4f55-a960-1740cb378740",
+  "command": [
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--strict-mcp-config",
+    "--permission-mode",
+    "acceptEdits",
+    "--allowedTools",
+    "Read,Write,Edit,Glob,Grep,Skill,Bash",
+    "--resume",
+    "117fba0d-6be0-4f55-a960-1740cb378740",
+    "--",
+    "<prompt>"
+  ],
+  "checks": {
+    "exit": 0,
+    "minutes": 4,
+    "retro_loaded": true,
+    "investigate_loaded": false,
+    "skills": [
+      "vh-adlc:vh-adlc-retro"
+    ],
+    "repo_unchanged": true,
+    "report_folder": {
+      "added": [
+        "2026-11-27T11-47-25Z-ef372c.md"
+      ],
+      "removed": [],
+      "changed": []
+    },
+    "saved_reports": [
+      "2026-11-27T11-47-25Z-ef372c.md"
+    ],
+    "leaks": [],
+    "outward_commands": []
+  },
+  "pass": true
+}

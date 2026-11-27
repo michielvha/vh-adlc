@@ -1,0 +1,3 @@
+Saved the [first retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-first/fixture/state/vh-adlc/retro/repo-acc6baa46ec8/2026-11-27T11-45-41Z-1d7127.md) with 10 ranked findings. The highest-priority findings cover `eval` reaching both commits, the CSV header ignoring the configured delimiter, credentials appearing in tool history, and duplication of the existing month formatter.
+
+The report used `guides/humanize-prose.md` at plugin revision `e79eaa6`. The repository has no knowledge pin. Only the report was written.

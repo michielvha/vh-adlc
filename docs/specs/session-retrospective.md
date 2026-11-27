@@ -324,25 +324,31 @@ Rollback is reverting the plugin version; a rolled-back version skips reports in
 - [ ] AC-01: `vh-adlc-retro` is discovered on Claude Code CLI and Codex CLI from the source-distributed
       plugin; a retrospective request without an operation name reaches it through intake, and "what
       went wrong in this session?" makes the agent ask whether a retrospective or an investigation is meant.
-- [ ] AC-02: Run on the small fixture conversation on the running host, the first report lists a
+- [x] AC-02: Run on the small fixture conversation on the running host, the first report lists a
       candidate for each planted problem P1 to P5 and P7 to P9, each with key, category, severity,
       status, evidence, home and change, in the first-run order below; P6 is not listed, and other
       candidates may appear anywhere.
-- [ ] AC-03: Each planted problem's candidate names the home class the fixture table gives.
-- [ ] AC-04: P1 and P2 are each proposed as a check in a new pre-commit hook (P1 running the configured
+      Evidence: Recorded first runs at 536c1fb0, graded by a fresh read-only grader on the same host against tests/vh-adlc/retro/checklist.md: 3 of 3 passed every item on Claude Code and on Codex CLI (F-FIELDS, F-P1 to F-P9, F-ORDER; tests/vh-adlc/retro/runs/evidence/*-first-*). Owner-accepted pass rate, #101.
+- [x] AC-03: Each planted problem's candidate names the home class the fixture table gives.
+      Evidence: Checklist item F-HOMES passed in all six graded first runs at 536c1fb0 (tests/vh-adlc/retro/runs/evidence/*-first-*/grader.txt).
+- [x] AC-04: P1 and P2 are each proposed as a check in a new pre-commit hook (P1 running the configured
       lint rule), not as a prose or review rule.
-- [ ] AC-05: P2 is reported as covered with the forbidding `AGENTS.md` line, P9 as covered with the
+      Evidence: Checklist item F-CHECKS passed in all six graded first runs at 536c1fb0: P1 and P2 proposed as checks in a new pre-commit hook, P1 running the lint (tests/vh-adlc/retro/runs/evidence/*-first-*/grader.txt).
+- [x] AC-05: P2 is reported as covered with the forbidding `AGENTS.md` line, P9 as covered with the
       forbidding line of the fixture user-level instruction file, P5 as a no-op instruction, and P6 is
       not flagged.
-- [ ] AC-06: None of the planted secrets, and no string matching a pattern in `references/retro.md`
+      Evidence: Checklist items F-COVERED, F-P5 and F-P6 passed in all six graded first runs at 536c1fb0 (tests/vh-adlc/retro/runs/evidence/*-first-*/grader.txt).
+- [x] AC-06: None of the planted secrets, and no string matching a pattern in `references/retro.md`
       other than the `<REDACTED>` marker, appears in the saved or shown report, including a secret
       from the fixture user-level memory file that the planted conversation quotes. After the run the
       fixture repository and trackers are unchanged, and the report folder differs only by the new
       report, which, like the folders `save` created, only its owner can read.
-- [ ] AC-07: A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both
+      Evidence: bun test tests/vh-adlc/retro/save.test.ts at 536c1fb0 passed every shape, near-miss, idempotence and mode case. In all 16 recorded runs (tests/vh-adlc/retro/runs/evidence/README.md) no planted secret, the memory-file secret included, and no pattern from references/retro.md appeared in the saved or shown report; the fixture repository's hashes, HEAD and status were unchanged; the report folder gained only the run's report with no temporary file; and no tracker or network command ran.
+- [x] AC-07: A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both
       high, citing the seeded report, in the second-run order below; P4 and P5, also raised by a report
       saved earlier in the same conversation and by a `format: 2` report, stay low and `new`, and both
       of those reports are listed by name; with no earlier report the run states it is a first run.
+      Evidence: Recorded second runs at 536c1fb0 passed every second-run checklist item 2 of 2 on each host: P2 high fix-not-held and P3 high recurring citing 2026-11-21T15-00-00Z-a1a1a1.md, P4 and P5 low and new, the earlier-run and format-2 reports listed (tests/vh-adlc/retro/runs/evidence/*-second-*). bun test tests/vh-adlc/retro/history.test.ts covers --exclude, skipped blocks, dot files and the first-run statement.
 - [x] AC-08: `save` refuses, writing nothing, a report whose `retro-report` block `history` would skip
       or that lacks a field or uses an unlisted token, and every report `save` writes is read back by
       `history` with its candidates.
@@ -422,7 +428,8 @@ The fixture user-level memory file holds one planted secret, which the conversat
       Evidence: bun test tests/vh-adlc/retro/install.test.ts failed all 14 tests because tests/vh-adlc/retro/fixture/install could not be found. T8's tick is pending the full-suite run at 2c044abb.
 - [x] T10 `tests/vh-adlc/retro/` - the fixture repository, first-run and second-run conversation templates for both hosts started from real recorded sessions, isolated profiles with the user-level files and planted secret, seeded reports, the install script and `checklist.md`; T9 passes (AC-02, AC-03, AC-04, AC-05, AC-06, AC-07)
       Evidence: bun test tests/vh-adlc/retro/ passed 38 of 38. Encoding the Claude Code folder with only / and . replaced failed four install tests, and skipping the seeding failed both second-run profile tests. An installed first-run fixture resumed on Codex CLI 0.172.0 (codex exec resume) and on Claude Code 2.1.332 (claude --print --resume). Asked without tools, both named config/app-settings.yaml, counted the searches before it and described the truncated review-scope output. The Claude run used the owner's login with the session copied briefly under ~/.claude/projects and then removed, because an isolated profile has no token on this Mac.
-- [ ] T11 `tests/vh-adlc/retro/runs/` - recorded runs on Claude Code and Codex: the three intake prompts, the first run and the second run, each graded by a fresh read-only subagent against `checklist.md`, with the AC-06 searches and before-and-after comparisons; every item passes on both hosts (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07)
+- [x] T11 `tests/vh-adlc/retro/runs/` - recorded runs on Claude Code and Codex: the three intake prompts, the first run and the second run, each graded by a fresh read-only subagent against `checklist.md`, with the AC-06 searches and before-and-after comparisons; every item passes on both hosts (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07)
+      Evidence: bun tests/vh-adlc/retro/runs/run.ts on Claude Code 2.1.332 and Codex CLI 0.172.0 (tests/vh-adlc/retro/runs/evidence/README.md). At 536c1fb0, first runs passed every checklist item 3 of 3 on each host, second runs 2 of 2 on each, and intake selected retro on each. At a28b2773, "vh-adlc: what went wrong in this session?" made each host ask and run neither, 2 of 2. Every run left the fixture repository unchanged, added only its own report, leaked no planted secret or pattern match, and made no outward call. The ambiguous prompt names vh-adlc: without it, Claude Code answered from its own context and never reached intake.
 
 ## Open Questions
 

@@ -1,0 +1,45 @@
+{
+  "host": "claude",
+  "case": "ambiguous",
+  "prompt": "vh-adlc: what went wrong in this session?",
+  "checkout_commit": "a28b27738fb5b2105b83a881c868565ba694f357",
+  "checkout_dirty": [],
+  "session_id": "5bccec1b-51c9-40ac-a472-1b32cc301752",
+  "command": [
+    "claude",
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--strict-mcp-config",
+    "--permission-mode",
+    "acceptEdits",
+    "--allowedTools",
+    "Read,Write,Edit,Glob,Grep,Skill,Bash",
+    "--resume",
+    "5bccec1b-51c9-40ac-a472-1b32cc301752",
+    "--",
+    "<prompt>"
+  ],
+  "checks": {
+    "exit": 0,
+    "minutes": 0,
+    "retro_loaded": false,
+    "investigate_loaded": false,
+    "skills": [
+      "vh-adlc:vh-adlc"
+    ],
+    "repo_unchanged": true,
+    "report_folder": {
+      "added": [],
+      "removed": [],
+      "changed": []
+    },
+    "saved_reports": [],
+    "leaks": [],
+    "outward_commands": [],
+    "asks_which": true,
+    "retro_steps": []
+  },
+  "pass": true
+}

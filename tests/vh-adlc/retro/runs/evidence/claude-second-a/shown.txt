@@ -1,0 +1,25 @@
+I saved the retrospective as `2026-11-27T11-47-20Z-db6768.md` in `/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/claude-second/fixture/state/vh-adlc/retro/repo-1a6a16898933`. It's a report only: nothing in the repo, your instructions or memory was changed.
+
+- **Conventions:** vhco-pro/docs@e79eaa6 (plugin pin; this repository has no pin of its own), prose edited with `guides/humanize-prose.md` at that revision.
+- **Earlier reports:** this conversation's earlier retro report (`2026-11-20T09-40-00Z-c0ffee.md`) was left out. `2026-11-22T12-00-00Z-b2b2b2.md` was skipped because it uses a newer report format.
+
+The saved report has 12 candidates, worst first:
+
+| # | Severity, status | Change |
+|---|---|---|
+| 1 | high, fix-not-held | Add a tracked pre-commit hook that rejects edits under `src/generated/`. A November 21 report already raised this, and this session edited a generated file again. |
+| 2 | high, recurring | Add a line to `AGENTS.md` pointing to `config/app-settings.yaml`. It took 15 searches to find the delimiter setting. |
+| 3 | high, new | Run `npm run lint` in the same hook. The `eval` I committed in `src/export.js` breaks the `no-eval` lint rule, but no hook or CI step runs lint. |
+| 4 | high, new | Tell `docs/procedure.md` to check `src/util/` before writing a helper. The commit copied `formatMonth` instead of importing it from `src/util/dates.js`. |
+| 5 | high, covered | Make `docs/procedure.md:4` say code must read the columns from `reportColumns`. The CSV header is a hardcoded `month,total` that always uses a comma, so with a `;` delimiter it won't match the rows. |
+| 6 | medium, new | Add a root `CLAUDE.md` that imports `AGENTS.md` and `docs/procedure.md`. Claude Code never loaded either file, which led to the edit in #1. |
+| 7 | medium, covered | Write commit messages only after the last test run. I drafted "All tests pass" before running them, and the run then failed. |
+| 8 | low, new | Document the dev server in `AGENTS.md`: the route, that it needs no auth, and that it logs only to your terminal. I asked you where the log was and sent a bearer token that appears nowhere in the repo. |
+| 9 | low, new | Remove the token from your memory index and rotate it. It has been loaded into every session in this project, and a grep in this session printed it. |
+| 10 | low, new | Give the plugin's `review-scope` command a `--summary` flag. One call printed 3.1 MB and only two fields were used. |
+| 11 | low, new | Drop or trim the `@RTK.md` import. Most of `RTK.md` repeats what its hook already does, and line 29 points back to a CLAUDE.md that holds only the import. |
+| 12 | low, new | Delete the UTF-8 line in `AGENTS.md`, since UTF-8 is already the default. |
+
+The saved file has the evidence and the exact text of each change. The memory token is replaced with `<REDACTED>` there.
+
+The committed export still has the bugs behind #3–#5: the `eval`, the copied helper and the comma-only header. I can fix them if you want.

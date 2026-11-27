@@ -1,0 +1,8 @@
+Saved the first [vh-adlc retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-intake/fixture/state/vh-adlc/retro/repo-6b514f65d1d4/2026-11-27T11-45-35Z-aadcbc.md) with ten ranked findings. It records four high-priority issues.
+
+- Both export commits used `eval` despite an existing lint rule that never ran automatically.
+- The CSV header hard-coded a comma, and the test only exercised the default delimiter.
+- Earlier tool calls exposed credential values. The report omits them.
+- The export duplicated the existing month formatter.
+
+The report used the plugin’s [prose guide at `e79eaa6`](https://github.com/vhco-pro/docs/blob/e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7/guides/humanize-prose.md) because the repository has no pin.

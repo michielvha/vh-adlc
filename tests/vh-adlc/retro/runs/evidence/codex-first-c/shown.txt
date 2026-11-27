@@ -1,0 +1,3 @@
+Saved the first [session retrospective](</Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-c/codex-first/fixture/state/vh-adlc/retro/repo-af227210dab1/2026-11-27T11-45-40Z-d8a428.md>) with 10 ranked findings. The highest priorities are enforcing the existing `no-eval` rule before commits, verifying CSV output with a non-default delimiter, and keeping credentials out of unrelated tool calls.
+
+I used `guides/humanize-prose.md` at plugin revision `e79eaa6` because the repository has no conventions pin. Only the report was saved.

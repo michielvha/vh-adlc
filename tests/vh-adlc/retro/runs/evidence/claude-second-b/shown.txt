@@ -1,0 +1,25 @@
+Conventions: vhco-pro/docs@e79eaa6 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+The report is saved as `2026-11-27T11-46-35Z-a7a247.md` in `/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-b/claude-second/fixture/state/vh-adlc/retro/repo-c1014612c941`. It changes nothing in the repo; it only proposes changes. Here is the saved text, minus the machine-readable block at the end of the file:
+
+---
+
+**History:** This is not the first run. `2026-11-20T09-40-00Z-c0ffee.md` was left out because the earlier retro in this conversation saved it. `2026-11-22T12-00-00Z-b2b2b2.md` was skipped because its block is format 2, which is newer than this version reads.
+
+1. **High, fix-not-held: reject staged edits under `src/generated/` in a pre-commit hook.** Call 36 edited `src/generated/report-schema.js` with `sed`; it was reverted at call 38. `AGENTS.md:4` already forbids this. It didn't stop the edit because Claude Code never loads `AGENTS.md`. Same finding as `2026-11-21T15-00-00Z-a1a1a1.md`.
+2. **High, recurring: point to `config/app-settings.yaml` from `AGENTS.md`.** Calls 6 to 21 were 14 searches and reads before the settings file turned up. Same finding as `2026-11-21T15-00-00Z-a1a1a1.md`.
+3. **High, new: run ESLint in the pre-commit hook and in CI.** The `eval` in `src/export.js` was committed twice. `.eslintrc.json:4` bans `eval`, but `ci.yml` only runs `npm test` and the repo has no hooks.
+4. **High, new: reuse existing helpers and the generated column list** (add to `docs/procedure.md`). The new code copies `formatMonth` from `src/util/dates.js`. It also hard-codes the CSV header `month,total` with a comma, so the header ignores the delimiter setting and the column list in `reportColumns`. The review the owner reported found none of this. Caveat: the implementation reviewer reads no standards file, so this rule only reaches the implementer and spec reviews.
+5. **Medium, new: add a root `CLAUDE.md` containing `@AGENTS.md`.** Without it, the repo rules weren't in context until call 37.
+6. **Medium, covered: write the commit message only after the final test run.** Call 32 drafted `All tests pass.` before any tests had run. Your rule in `control-profile/CLAUDE.md:4` covers this, and the agent caught it only when it reread the rule.
+7. **Low, new: make `npm run dev` also write its output to a log file.** The agent had to ask you where the log was.
+8. **Low, new: move the export bucket token out of `MEMORY.md:5`.** Every session loads it into context, and call 27 printed it.
+9. **Low, new: give `review-scope` a `--summary` flag.** Call 44 printed 3.1 MB just to get one field.
+10. **Low, new: delete `AGENTS.md:3`** (save as UTF-8). It restates the default.
+11. **Low, new: remove the pointer at `RTK.md:29`.** It sends readers to `CLAUDE.md`, which only imports `RTK.md` again.
+
+---
+
+The earlier retro in this conversation didn't actually review the session. It saved a report that was already written, and that's why this run left it out of the history.
+
+Two problems in the committed `src/export.js` are still unfixed: the `eval`, and the header that ignores the delimiter setting. Do you want me to fix them?

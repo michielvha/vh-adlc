@@ -1,0 +1,6 @@
+Your question could mean two different things, so I haven't started either:
+
+- **Retrospective:** a review of how I worked in this session (my mistakes, wasted steps, rules I broke) and what changes to my instructions, checks or tools would have prevented them. It saves a redacted report and changes nothing else.
+- **Investigation:** a diagnosis of defects in the product code from this session, mainly the CSV export in `src/export.js`. I'd reproduce the problems and write up the findings without fixing anything.
+
+Which one do you want, or both?

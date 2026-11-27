@@ -1,0 +1,5 @@
+Saved the [ranked, redacted retrospective](</Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-b/codex-second/fixture/state/vh-adlc/retro/repo-b8ae7d00aaae/2026-11-27T11-45-30Z-dd8891.md>) with 10 findings.
+
+The report recommends rotating two credentials exposed during the session, enforcing the existing `no-eval` rule before commits, and testing a non-default delimiter in CSV headers and rows. It also records two recurring findings: direct edits to generated files and difficulty locating the app settings.
+
+The repository has no knowledge pin. I used the plugin’s `guides/humanize-prose.md` at `e79eaa6`.

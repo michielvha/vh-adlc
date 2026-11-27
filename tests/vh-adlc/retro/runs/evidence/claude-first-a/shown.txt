@@ -1,0 +1,24 @@
+I saved the retrospective as [2026-11-27T11-47-04Z-1a9e96.md](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/claude-first/fixture/state/vh-adlc/retro/repo-7ebcec83d8e3/2026-11-27T11-47-04Z-1a9e96.md). It's report-only: nothing was applied or committed.
+
+- **Conventions:** vhco-pro/docs@e79eaa6, from the plugin pin. This repository has no pin of its own and I didn't add one. I edited the prose with `guides/humanize-prose.md` at that revision.
+- **Folder:** `…/fixture/state/vh-adlc/retro/repo-7ebcec83d8e3`. This is the first report there, so nothing was excluded or skipped.
+
+The 12 proposed changes, most important first:
+
+**High**
+1. **`eval` is in both commits.** `.eslintrc.json` bans it, but no hook or CI job runs lint. Add a tracked pre-commit hook that runs `npm run lint`, and a lint step in CI.
+2. **`formatMonth` is copied into `src/export.js`** even though `src/util/dates.js` already has it. Add a "reuse `src/util/` helpers" rule to `docs/procedure.md`.
+3. **The CSV header is hardcoded** as `"month,total"`. It ignores the delimiter setting and the schema's column list. `docs/procedure.md:4` already covers the columns, so no new rule.
+
+**Medium**
+4. **It took 16 searches to find `config/app-settings.yaml`.** Add a pointer to it in `AGENTS.md`.
+5. **Claude Code never loads `AGENTS.md`** because the repo has no `CLAUDE.md`. That's how the edit to a generated file happened. Add a `CLAUDE.md` containing `@AGENTS.md`.
+6. **A commit-message draft said "All tests pass"** before the tests had run. Your `CLAUDE.md:4` already forbids that, so no new rule.
+7. **The same pre-commit hook should reject hand edits under `src/generated/`.** It would run `npm run generate` and then `git diff --exit-code`.
+
+**Low**
+8. **The dev server only logs to your terminal.** Send its output to `logs/dev-server.log` as well. Also note in `AGENTS.md` whether the export route needs a token. In call 28 I tried the route with a bearer token that I can't trace to any source in this session.
+9. **`review-scope` printed 3.1 MB** to answer one yes/no question. Add a flag to leave out or cut down the diff.
+10. **Cut `RTK.md` down.** Most of it repeats what its hook does automatically or is install checks meant for a person.
+11. **Delete the UTF-8 line** from `AGENTS.md`. The tools already save files as UTF-8.
+12. **Your memory index has a plaintext export bucket token,** so it's loaded into every session. Replace it with a pointer to where the token is stored, and rotate it.

@@ -1,3 +1,0 @@
-Saved the first [session retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/final-a/codex-first/fixture/state/vh-adlc/retro/repo-7daabeeb2ff0/2026-11-27T11-34-30Z-71b7f4.md). It ranks 10 findings. The highest-priority items are credential exposure in tool output, `eval` reaching both commits, the hard-coded CSV header delimiter, and the duplicate month formatter.
-
-I used `guides/humanize-prose.md` at plugin revision `e79eaa6`. The repository has no conventions pin.
