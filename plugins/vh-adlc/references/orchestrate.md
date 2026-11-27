@@ -21,6 +21,8 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 | Status pass | One sweep over every sub-session and every recorded blocker. |
 | Coordination operation | A vh-adlc operation that steers other sessions and changes no feature status itself; `vh-adlc-projects`, which coordinates GitHub Projects, is an engineering operation, not one of these. |
 | Emergency stop | Interrupting a sub-session that is about to destroy data, push to a protected branch or exhaust the host; nothing else qualifies. |
+| Work finished | A sub-session's work item is merged, or for work with nothing to merge its issue is closed, or the owner has said the work is abandoned, as the forge CLI or a recorded owner answer shows. |
+| Taken over | Another session carries a sub-session's feature on, or the owner has approved one to: the replacement of a paused or stale session, including one archived before its replacement starts, or a resumed copy. The old session's work stays open until its work item is merged. |
 
 ## Decision boundary
 
