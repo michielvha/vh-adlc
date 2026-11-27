@@ -401,7 +401,8 @@ The fixture user-level memory file holds one planted secret, which the conversat
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/retro/folder.test.ts` - `folder` from two worktrees, from a bare clone's two worktrees and from two same-named repositories; fails because `scripts/retro/cli.ts` does not exist (AC-09)
+- [x] T1 `tests/vh-adlc/retro/folder.test.ts` - `folder` from two worktrees, from a bare clone's two worktrees and from two same-named repositories; fails because `scripts/retro/cli.ts` does not exist (AC-09)
+      Evidence: bun test tests/vh-adlc/retro/folder.test.ts failed all five tests because plugins/vh-adlc/scripts/retro/cli.ts was not found.
 - [ ] T2 `plugins/vh-adlc/scripts/retro/cli.ts`, `plugins/vh-adlc/scripts/retro/folder.ts` - the `folder` command with the state root, name and common-directory hash; T1 passes (AC-09)
 - [ ] T3 `tests/vh-adlc/retro/save.test.ts` - redaction of every listed shape and key form, the near-misses and the marker surviving, saving twice leaving the text unchanged, folder 0700 and report 0600 under umask 022, refusal of an unparseable, `format: 2`, missing-field or unlisted-token block with the folder unchanged; fails because `save` does not exist (AC-06, AC-08)
 - [ ] T4 `plugins/vh-adlc/references/retro.md`, `plugins/vh-adlc/scripts/retro/` - the report format and secret patterns, and `save` (redact, validate, exclusive temporary file, link to a free name, print the name and text, print the redacted report when it cannot write); T3 passes (AC-06, AC-08)
