@@ -343,9 +343,10 @@ Rollback is reverting the plugin version; a rolled-back version skips reports in
       high, citing the seeded report, in the second-run order below; P4 and P5, also raised by a report
       saved earlier in the same conversation and by a `format: 2` report, stay low and `new`, and both
       of those reports are listed by name; with no earlier report the run states it is a first run.
-- [ ] AC-08: `save` refuses, writing nothing, a report whose `retro-report` block `history` would skip
+- [x] AC-08: `save` refuses, writing nothing, a report whose `retro-report` block `history` would skip
       or that lacks a field or uses an unlisted token, and every report `save` writes is read back by
       `history` with its candidates.
+      Evidence: bun test tests/vh-adlc/retro/save.test.ts and history.test.ts at T6 passed: save refused unparseable, format 2, missing-field, unlisted-token, key-mismatch and non-list recurs blocks with the folder unchanged, and history read back every candidate of a report save wrote.
 - [x] AC-09: Two worktrees of one repository resolve to the same report folder, and so does a worktree
       of a bare clone with its other worktrees; two repositories whose main folders share a name
       resolve to different folders.
@@ -412,7 +413,8 @@ The fixture user-level memory file holds one planted secret, which the conversat
       Evidence: bun test tests/vh-adlc/retro/ passed 20 of 20. Removing the redaction call failed the redaction and unsaved-report tests, loosening the modes to 0644 and 0755 failed the mode test, and dropping the key check failed the key-mismatch refusal.
 - [x] T5 `tests/vh-adlc/retro/history.test.ts` - `--exclude` listing and dropping same-conversation reports, skipping newer and malformed blocks by name, ignoring dot-named files, an empty or absent folder, each candidate returned with its report's file name, and a report written by `save` read back with every candidate; fails because `history` does not exist (AC-07, AC-08)
       Evidence: bun test tests/vh-adlc/retro/history.test.ts failed all four tests with exit 2, the CLI's usage error, because history did not exist.
-- [ ] T6 `plugins/vh-adlc/scripts/retro/` - the `history` command; T5 passes (AC-07, AC-08)
+- [x] T6 `plugins/vh-adlc/scripts/retro/` - the `history` command; T5 passes (AC-07, AC-08)
+      Evidence: bun test tests/vh-adlc/retro/ passed 24 of 24. Ignoring --exclude, reading dot-named files and dropping the report name each failed history tests.
 - [ ] T7 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts` - `retro` as a content operation, in triage discovery's exclusion list, twenty skills, and "twenty skills" and "six content operations" in the guides; fails because the skill and the page changes do not exist (AC-01)
 - [ ] T8 `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/loop.md`, `docs/get-started/installation.md`, `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `docs/reference/marketplace.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.json` - the skill, intake row, unpinned entry, pages, Codex write-access row and version bumps; T7 and `bun test tests/vh-adlc` pass (AC-01)
 - [ ] T9 `tests/vh-adlc/retro/install.test.ts` - installing each host's fixture makes a Git repository whose commits and files match the conversation, and writes the filled session where that host looks for it, the Claude Code folder encoded from the copy's real path; fails because the fixtures and install script do not exist (AC-02, AC-07)
