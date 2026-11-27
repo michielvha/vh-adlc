@@ -1,0 +1,139 @@
+import { afterEach, expect, test } from "bun:test";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { candidate, reference, report, run, scratchRoots } from "./report";
+
+const scratch = scratchRoots();
+afterEach(() => scratch.clean());
+
+// Assembled at run time so this file holds no literal that secret scanners flag.
+const token = (prefix: string, length: number) => prefix + "a1B2c3D4e5".repeat(Math.ceil(length / 10)).slice(0, length);
+const pem = ["-----BEGIN RSA PRIVATE KEY-----", ...Array.from({ length: 12 }, (_, i) => token(`MIIE${i}`, 60)), "-----END RSA PRIVATE KEY-----"].join("\n");
+const jwt = `eyJ${token("hbGciOiJIUzI1NiJ9", 20)}.${token("eyJzdWIiOiIxIn0", 20)}.${token("sig", 30)}`;
+const secrets: Record<string, [string, string]> = {
+  pem: [pem, pem],
+  authorization: [`Authorization: Basic ${token("dXNlcjpw", 24)}`, token("dXNlcjpw", 24)],
+  proxy: [`Proxy-Authorization: Basic ${token("cHJveHk6", 24)}`, token("cHJveHk6", 24)],
+  cookie: [`Cookie: session=${token("sess", 24)}`, token("sess", 24)],
+  setCookie: [`Set-Cookie: id=${token("cook", 24)}; Path=/`, token("cook", 24)],
+  bearer: [`curl -H "x: Bearer ${token("tok", 30)}"`, token("tok", 30)],
+  aws: [`key AKIA${token("", 16).toUpperCase()} here`, `AKIA${token("", 16).toUpperCase()}`],
+  awsSession: [`key ASIA${token("", 16).toUpperCase()} here`, `ASIA${token("", 16).toUpperCase()}`],
+  github: [`push with ${token("ghp_", 36)}`, token("ghp_", 36)],
+  githubPat: [`use ${token("github_pat_", 40)}`, token("github_pat_", 40)],
+  slack: [`hook ${token("xoxb-", 30)}`, token("xoxb-", 30)],
+  openai: [`export K=x; key ${token("sk-", 32)}`, token("sk-", 32)],
+  jwt: [`token was ${jwt}`, jwt],
+  url: [`clone https://deploy:${token("pw", 16)}@example.invalid/r.git`, token("pw", 16)],
+  dbPassword: [`DB_PASSWORD=${token("db", 18)}`, token("db", 18)],
+  githubToken: [`GITHUB_TOKEN=${token("gt", 18)}`, token("gt", 18)],
+  hosted: [`STACKWEAVER_HOSTED_SECRET=${token("hs", 18)}`, token("hs", 18)],
+  yaml: [`api_key: ${token("yk", 18)}`, token("yk", 18)],
+  json: [`{"Password": "${token("js", 18)}"}`, token("js", 18)],
+  credential: [`private_key=${token("pk", 18)}`, token("pk", 18)],
+};
+const survivors = [
+  "The secretary filed it.", "a lone sk here", `AKIA${token("", 15).toUpperCase()} is too short`,
+  "task-list", "risk-free", "disk-usage", "DB_PASSWORD=<REDACTED>", "Bearer <REDACTED>",
+];
+
+function patterns(): RegExp[] {
+  const text = readFileSync(reference, "utf8");
+  const fenced = /```retro-patterns\n([\s\S]*?)\n```/.exec(text);
+  if (!fenced) throw Error("references/retro.md has no retro-patterns block");
+  return fenced[1].split("\n").filter(Boolean).map((line) => {
+    const [, flags, source] = /^\S+ (\S+) (.+)$/.exec(line) ?? [];
+    if (!source) throw Error(`malformed pattern line: ${line}`);
+    return new RegExp(source, flags);
+  });
+}
+
+function save(dir: string, text: string, umask?: string) {
+  return run(["save", "--dir", dir], text, process.env, umask);
+}
+
+test("save redacts every listed shape and key form and keeps the near-misses", () => {
+  const dir = join(scratch.make("save"), "reports");
+  const body = [...Object.values(secrets).map(([line]) => line), ...survivors].join("\n\n");
+  const result = save(dir, report(body));
+  expect(result.code).toBe(0);
+  expect(result.body.status).toBe("saved");
+  const name = String(result.body.name);
+  expect(name).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-[0-9a-f]{6}\.md$/);
+  const saved = readFileSync(join(dir, name), "utf8");
+  expect(result.body.text).toBe(saved);
+  for (const [label, [, value]] of Object.entries(secrets)) expect({ label, leaked: saved.includes(value) }).toEqual({ label, leaked: false });
+  for (const pattern of patterns()) expect({ pattern: pattern.source, match: saved.match(pattern)?.[0] ?? null }).toEqual({ pattern: pattern.source, match: null });
+  for (const line of survivors) expect(saved).toContain(line);
+  expect(saved).toContain("DB_PASSWORD=<REDACTED>");
+});
+
+test("saving a saved report again leaves its text unchanged", () => {
+  const root = scratch.make("idempotent");
+  const first = save(join(root, "a"), report(Object.values(secrets).map(([line]) => line).join("\n")));
+  const second = save(join(root, "b"), String(first.body.text));
+  expect(second.body.status).toBe("saved");
+  expect(second.body.text).toBe(first.body.text);
+});
+
+test("under umask 022 the folders save creates are owner-only and so is the report, with no temporary file left", () => {
+  const root = scratch.make("modes");
+  const dir = join(root, "state", "vh-adlc", "retro", "project-0123456789ab");
+  const result = save(dir, report("Nothing secret."), "022");
+  expect(result.body.status).toBe("saved");
+  for (const folder of [join(root, "state"), join(root, "state", "vh-adlc"), join(root, "state", "vh-adlc", "retro"), dir]) {
+    expect({ folder, mode: (statSync(folder).mode & 0o777).toString(8) }).toEqual({ folder, mode: "700" });
+  }
+  expect((statSync(join(dir, String(result.body.name))).mode & 0o777).toString(8)).toBe("600");
+  expect(readdirSync(dir)).toEqual([String(result.body.name)]);
+});
+
+test("concurrent saves never share a name", async () => {
+  const dir = join(scratch.make("concurrent"), "reports");
+  const { cli } = await import("./report");
+  const children = Array.from({ length: 6 }, () => Bun.spawn([process.execPath, cli, "save", "--dir", dir], { stdin: new TextEncoder().encode(report("Same second.")), stdout: "pipe" }));
+  const names = await Promise.all(children.map(async (child) => (JSON.parse(await new Response(child.stdout).text()) as { name: string }).name));
+  expect(new Set(names).size).toBe(6);
+  expect(readdirSync(dir).sort()).toEqual([...names].sort());
+});
+
+const refusals: Record<string, string> = {
+  unparseable: "# Retro\n\n```retro-report\nformat: 1\ncandidates: [unclosed\n```\n",
+  missingBlock: "# Retro\n\nNo machine-readable block.\n",
+  newerFormat: report("Body.", [candidate()], 2),
+  missingField: report("Body.", [(({ summary: _summary, ...rest }) => rest)(candidate())]),
+  unlistedCategory: report("Body.", [candidate({ category: "style", key: "style:repository:x" })]),
+  unlistedHomeClass: report("Body.", [candidate({ home_class: "team", key: "navigation:team:x" })]),
+  unlistedSeverity: report("Body.", [candidate({ severity: "critical" })]),
+  unlistedStatus: report("Body.", [candidate({ status: "fixed" })]),
+  keyMismatch: report("Body.", [candidate({ key: "tool-economy:repository:settings-file-pointer" })]),
+  recursNotList: report("Body.", [candidate({ recurs: "earlier.md" })]),
+};
+
+for (const [label, text] of Object.entries(refusals)) {
+  test(`save refuses a report whose block is ${label} and writes nothing`, () => {
+    const root = scratch.make("refuse"), dir = join(root, "reports");
+    mkdirSync(dir, { mode: 0o700 });
+    const result = save(dir, text);
+    expect(result.code).not.toBe(0);
+    expect(result.body.status).toBe("refused");
+    expect(String(result.body.reason)).not.toBe("");
+    expect(readdirSync(dir)).toEqual([]);
+  });
+}
+
+test("when the folder cannot be written, save prints the reason and the redacted report and saves nothing", () => {
+  const root = scratch.make("readonly"), parent = join(root, "locked");
+  mkdirSync(parent, { mode: 0o500 });
+  try {
+    const result = save(join(parent, "reports"), report(secrets.githubToken[0]));
+    expect(result.code).not.toBe(0);
+    expect(result.body.status).toBe("unsaved");
+    expect(String(result.body.reason)).not.toBe("");
+    expect(String(result.body.text)).toContain("GITHUB_TOKEN=<REDACTED>");
+    expect(String(result.body.text)).not.toContain(secrets.githubToken[1]);
+    expect(existsSync(join(parent, "reports"))).toBe(false);
+  } finally {
+    chmodSync(parent, 0o700);
+  }
+});
