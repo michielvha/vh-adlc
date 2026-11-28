@@ -41,10 +41,12 @@ to it is itself recorded in the session.
 1. Get the binary and run `vh-adlc knowledge` with `conventions/feature-documents.md` and
    `guides/humanize-prose.md`, the pages `references/loop.md` requires on every call. Report the
    one-line result, and stop when it reports `invalid-pin`, `missing-page` or `unreachable`. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
-2. Run `bun scripts/retro/cli.ts folder --repo <repository>` for the repository you run in, and keep the
-   folder it prints.
-3. Run `bun scripts/retro/cli.ts history --dir <folder>`, adding `--exclude <file name>` for every report
-   an earlier retro run in this conversation saved.
+2. Run `bun scripts/retro/cli.ts folder --repo '<repository>'` for the repository you run in, and keep
+   the folder it prints. Put every path you pass to a command in single quotes: the macOS default
+   folder contains a space, and double quotes would still expand `$` and backticks.
+3. Run `bun scripts/retro/cli.ts history --dir '<folder>'`, adding `--exclude '<file name>'` for every
+   report an earlier retro run in this conversation saved. If `history` returns an error, for example
+   because the folder cannot be read, report it and stop: an unreadable history is not a first run.
 4. Read the files `bun scripts/loop/cli.ts context --repo <repository>` lists, and the root instruction
    files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
    in full: `<config>/CLAUDE.md` and
@@ -64,7 +66,7 @@ to it is itself recorded in the session.
 7. Run `bun scripts/retro/cli.ts delimiter` and confirm that the delimiter it prints does not occur as a
    line of the report. Pipe the report to `save` through a heredoc with that delimiter, quoted, so the
    report stays data and nothing in it runs:
-   `bun scripts/retro/cli.ts save --dir <folder> <<'<delimiter>'`, the report, then the delimiter alone
+   `bun scripts/retro/cli.ts save --dir '<folder>' <<'<delimiter>'`, the report, then the delimiter alone
    on its last line. Never use a fixed delimiter such as `EOF`: the report quotes the session, and a
    quoted line equal to it would end the heredoc and run the rest as shell.
    - `saved`: show the whole `text` it printed, not your draft and not a summary of it, and name the

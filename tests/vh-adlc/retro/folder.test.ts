@@ -102,6 +102,17 @@ test("a sibling worktree whose path contains a newline is still protected (R-10 
   expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "error" });
 });
 
+test("a repository name holding shell syntax or spaces reaches the folder only as safe characters (R-12 F-01)", () => {
+  const root = scratch(), env = { ...baseEnv, XDG_STATE_HOME: join(root, "state") };
+  const source = repository(join(root, "source"));
+  const hostile = "x$(touch PWNED) `id` y.git";
+  git(root, "clone", "-q", "--bare", source, join(root, hostile));
+  const result = folder(join(root, hostile), env);
+  const name = result.slice(join(root, "state", "vh-adlc", "retro").length + 1);
+  expect(name).toMatch(/^[A-Za-z0-9._-]+-[0-9a-f]{12}\/?$/);
+  expect(name.startsWith("x--touch-PWNED---id--y-")).toBe(true);
+});
+
 test("a relative XDG_STATE_HOME is ignored, as the XDG specification requires (R-8 F-01)", () => {
   const root = scratch(), home = join(root, "home");
   mkdirSync(home);

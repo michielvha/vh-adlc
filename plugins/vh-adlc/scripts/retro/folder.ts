@@ -45,7 +45,11 @@ function within(path: string, root: string): boolean {
 export function reportFolder(repo: string, env: Environment = process.env, platform: NodeJS.Platform = process.platform): string {
   const common = readGit(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").toString().trim();
   if (!common) throw Error(`${repo} is not inside a Git repository`);
-  const name = basename(common) === ".git" ? basename(dirname(common)) : basename(common).replace(/\.git$/, "");
+  // The name is only for reading, and the hash keeps folders distinct, so anything outside a safe set
+  // becomes "-": a repository or submodule name nobody chose locally never reaches a shell command
+  // (R-12 F-01).
+  const raw = basename(common) === ".git" ? basename(dirname(common)) : basename(common).replace(/\.git$/, "");
+  const name = raw.replace(/[^A-Za-z0-9._-]/g, "-");
   const hash = createHash("sha256").update(common).digest("hex").slice(0, 12);
   const folder = join(stateRoot(env, platform), "vh-adlc", "retro", `${name}-${hash}`);
   const target = resolved(folder);
