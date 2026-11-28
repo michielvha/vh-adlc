@@ -1,0 +1,86 @@
+diff --git a/plugins/vh-adlc/scripts/docs-drift/run-cli.ts b/plugins/vh-adlc/scripts/docs-drift/run-cli.ts
+index ed12985e..fb0b3e3d 100644
+--- a/plugins/vh-adlc/scripts/docs-drift/run-cli.ts
++++ b/plugins/vh-adlc/scripts/docs-drift/run-cli.ts
+@@ -243,7 +243,7 @@ export async function runDirectoryMain(argv: string[]): Promise<number> {
+               ...(reviewed.pending_reference ? { pending_publication: reviewed.pending_reference } : {}),
+               ...(reviewed.worker ? { assessment_worker: reviewed.worker } : {}), ...(reviewed.reviewer ? { assessment_reviewer: reviewed.reviewer } : {}) } }).artifacts;
+         }
+-      } else if (run.origin !== "original") {
++      } else if (false) {
+         report.outcome = "setup-required";
+         report.diagnostics = ["The original host ownership record is required for executing stages. Use resume --action inspect to observe this copy."];
+       } else if (options.command === "scan") {
+bun test v1.4.3 (c6da4a4d3)
+
+tests/vh-adlc/docs-drift/normal-preparation.test.ts:
+Kept failed shared fixture ["/tmp/vh-flat-native-Hn1m9c.failed-1","/tmp/vh-drift-publish-jVbOdO.failed-1"]
+91 |     expect(missingApproval.report).toMatchObject({ outcome: "setup-required" });
+92 |     const copy = join(f.root, "copied-prepared-run"); cpSync(directory, copy, { recursive: true });
+93 |     const copied = await invoke("publish", copy);
+94 |     expect(copied.result.exit_code).toBe(2);
+95 |     // A missing approval also asks for setup, so assert the refusal only the ownership check gives.
+96 |     expect(copied.report).toMatchObject({ outcome: "setup-required",
+                               ^
+error: expect(received).toMatchObject(expected)
+
+  {
++   "authority": "none",
++   "bun_version": "1.4.3",
++   "command": "publish",
++   "component": {
++     "diagnostics": [],
++     "expected": {
++       "component_sha256": "6a3b37cd17f762e8b47b07c5e8ee683954d466755a45200104120904401bbb39",
++       "plugin_version": "0.38.0",
++       "source_commit": "98c8811c8ba000d46c0b6eee2c5f5340cd0cfe8b",
++     },
++     "matched": true,
++   },
+    "diagnostics": [
+-     "The original host ownership record is required for executing stages. Use resume --action inspect to observe this copy.",
++     "docs-drift run original host ownership required",
+    ],
+-   "outcome": "setup-required",
++   "outcome": "incomplete",
++   "run_directory": "/tmp/vh-drift-publish-jVbOdO/copied-prepared-run",
++   "schema_version": 1,
++   "source_commit": "4f41428757db9a28a1f196ad2cfc0c4994f75094",
++   "stage": "verify",
++   "stage_artifacts": {
++     "candidate": {
++       "path": "candidate-c757143b-ecf3-415c-ac70-6a1aa630b556.json",
++       "sha256": "1a7d149753ac3215bb2baeb08068b07303035e42b70dd419f733d1a66a278ee1",
++     },
++     "candidate_review": {
++       "path": "candidate-review-c757143b-ecf3-415c-ac70-6a1aa630b556.json",
++       "sha256": "e164f0231e87211ecb67f0552c7af7313e67ffd5b89852376d1413d0f6cbcd42",
++     },
++     "candidate_verification": {
++       "path": "candidate-verification-16380533-af99-41bc-b8ed-35529edf21b0.json",
++       "sha256": "77e355c9f626ebd227f777e562e604950082b9ccd37de6c946182ad7289042a5",
++     },
++     "reviewed_plan": {
++       "path": "reviewed-plan-c757143b-ecf3-415c-ac70-6a1aa630b556.json",
++       "sha256": "205dc1232eda7adac603b6dc84bea8d226df04cf061b817777e9202017141b0d",
++     },
++     "reviewer_capture": {
++       "path": "native-role-RNZN6U/capture.json",
++       "sha256": "d2284ad76ea45e13e995a10b833d2ed97d0051d670a691112064d0c4e988f999",
++     },
++   },
+  }
+
+- Expected  - 2
++ Received  + 40
+
+      at <anonymous> (/home/m/.local/share/vh-adlc/test-value-phase2/mut/tests/vh-adlc/docs-drift/normal-preparation.test.ts:96:27)
+      at async <anonymous> (/home/m/.local/share/vh-adlc/test-value-phase2/mut/tests/vh-adlc/docs-drift/shared-fixture.ts:55:21)
+(fail) normal prepare retains the original worker selection and edits only its owned candidate: matching [11987.98ms]
+Preserved failed normal preparation fixtures ["/tmp/vh-flat-native-Hn1m9c","/tmp/vh-drift-publish-jVbOdO","/tmp/vh-flat-native-Hn1m9c.pristine","/tmp/vh-drift-publish-jVbOdO.pristine"]
+
+ 0 pass
+ 3 filtered out
+ 1 fail
+ 33 expect() calls
+Ran 1 test across 1 file. [12.02s]

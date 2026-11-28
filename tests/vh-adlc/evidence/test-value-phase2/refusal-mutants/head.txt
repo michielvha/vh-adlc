@@ -1,0 +1,3 @@
+676658456853a051e5137eff7cb02b919aaf9912
+0dbb9572e5d4f4e06da76d6a1de7954140bb7acfc48eeda78e884e6d06934a2a  tests/vh-adlc/docs-drift/normal-preparation.test.ts
+5d2c79d63def68f4efee0cf7e76aa92bdd48fddb2f57f9117e7e44ccdbd18a7f  tests/vh-adlc/docs-drift/shared-fixture.ts
