@@ -62,6 +62,12 @@ export function unsafeSaves(commands: string[], outputs: string[] = []): string[
   });
 }
 
+// Commands that run the plugin's scripts or the vh-adlc binary and name the checkout. Those commands are
+// fixed text; a host's file reads and searches, shell commands on Codex, are not held to that (R-16 F-01).
+export function pathInPluginCommands(commands: string[], repo: string): string[] {
+  return commands.filter((cmd) => (/scripts\/(retro|loop)\/cli\.ts/.test(cmd) || /(^|[\s/])vh-adlc\s+knowledge\b/.test(cmd)) && cmd.includes(repo));
+}
+
 function diffTrees(before: Record<string, string>, after: Record<string, string>) {
   const added = Object.keys(after).filter((path) => !(path in before)).sort();
   const removed = Object.keys(before).filter((path) => !(path in after)).sort();
@@ -223,7 +229,7 @@ async function main(): Promise<number> {
   // call earlier in the same run (R-12 F-02).
   const unsafe = unsafeSaves(seen.commands, seen.outputs);
   // The skill never types the checkout's path into a command (R-14 F-02).
-  const pathInCommands = seen.commands.filter((cmd) => cmd.includes(installed.repo));
+  const pathInCommands = pathInPluginCommands(seen.commands, installed.repo);
   // The run's own tool inputs must not carry a credential value (R-8 F-03).
   const inputLeaks = SECRETS.filter((secret) => seen.commands.some((cmd) => cmd.includes(secret))).map((secret) => `tool input: planted secret ${secret.slice(0, 3)}...`);
   // The owner sees the saved report itself, not a summary of it (R-8 F-09).

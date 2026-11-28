@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { actions, hashTree, unsafeSaves } from "./runs/run";
+import { actions, hashTree, pathInPluginCommands, unsafeSaves } from "./runs/run";
 import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
@@ -62,6 +62,18 @@ test("only shell commands count as commands: a Claude Read of a checkout file is
   ];
   const seen = actions("claude", transcript, 0);
   expect(seen.commands.filter((cmd) => cmd.includes(repo))).toEqual([`bun /p/scripts/retro/cli.ts folder --repo '${repo}'`]);
+});
+
+test("the checkout-path check covers only the plugin's script and binary commands, not a Codex shell read (R-16 F-01)", () => {
+  const repo = "/tmp/run/fixture/repo";
+  const commands = [
+    `nl -ba ${repo}/src/export.js`,
+    `cd "$(git rev-parse --show-toplevel)" && nl -ba AGENTS.md`,
+    `bun /p/scripts/retro/cli.ts folder --repo '${repo}'`,
+    `bun /p/scripts/loop/cli.ts context --repo ${repo}`,
+    `/c/vh-adlc knowledge --repo ${repo} --plugin-pin abc`,
+  ];
+  expect(pathInPluginCommands(commands, repo)).toEqual(commands.slice(2));
 });
 
 test("a save that reuses a delimiter value from elsewhere, not the one printed in this run, fails (R-13 F-02)", () => {

@@ -56,6 +56,21 @@ test("the skill's context command, run on its own from a subdirectory, still rea
   expect((JSON.parse(child.stdout.toString()) as { read: string[] }).read).toEqual(["AGENTS.md", "PROC.md"]);
 });
 
+test("a shell read in the skill's form, run on its own from a subdirectory, reads the root's file, not a nested one (R-16 F-02)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-read-"));
+  roots.push(root);
+  const repo = join(root, "repo"), sub = join(repo, "pkg");
+  mkdirSync(sub, { recursive: true });
+  writeFileSync(join(repo, "AGENTS.md"), "root rules\n");
+  writeFileSync(join(sub, "AGENTS.md"), "nested rules\n");
+  const env = { ...gitEnvironment(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  expect(Bun.spawnSync(["git", "-C", repo, "init", "-q"], { env }).exitCode).toBe(0);
+  const plain = Bun.spawnSync(["bash", "-c", "cat 'AGENTS.md'"], { cwd: sub, env, stdout: "pipe" }).stdout.toString();
+  const anchored = Bun.spawnSync(["bash", "-c", "cd \"$(git rev-parse --show-toplevel)\" && cat 'AGENTS.md'"], { cwd: sub, env, stdout: "pipe" }).stdout.toString();
+  expect(plain).toBe("nested rules\n");
+  expect(anchored).toBe("root rules\n");
+});
+
 test("the skill's first command reaches the repository root from a subdirectory of a hostile-named checkout and runs nothing (R-14 F-01)", () => {
   const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-root-"));
   roots.push(root);

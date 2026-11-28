@@ -18,17 +18,16 @@ tools. A request that asks what went wrong in a session without asking for eithe
 wrong in this session?", could also mean an investigation of a product defect: ask the owner whether
 a retrospective or an investigation is meant, and start neither until they answer.
 
-Every shell command this skill runs is fixed text: the commands shown below, exactly as written. No
-path, name, report text or other value from the repository, a report or the session ever goes into a
-command line, so there is nothing to quote or escape. The only values are the random delimiter
+Every command that runs the plugin's scripts or the vh-adlc binary is fixed text: the commands shown
+below, exactly as written. No path, name, report text or other value from the repository, a report or
+the session ever goes into one of them, so there is nothing to quote or escape. The only values are the random delimiter
 `delimiter` prints, the report names `save` printed, and the plugin pin. A script path below means the
 plugin's own installed script and `vh-adlc` the verified binary `scripts/ensure-vh-adlc.sh` prints;
 those two locations come from the host and the plugin's installer.
 
 First run `cd "$(git rev-parse --show-toplevel)"` to reach the repository root without typing its
 path, and run every later command from there. On a host where each command starts afresh in the
-session's folder, a `cd` does not carry over; the one command that depends on the folder, `context`,
-therefore carries the same fixed `cd` itself. Before any write, run
+session's folder, a `cd` does not carry over, so `context` carries the same fixed `cd` itself. Before any write, run
 `cd "$(git rev-parse --show-toplevel)" && bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is true, stop and report its
 `warning`; if it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh`
 prints.
@@ -69,7 +68,10 @@ to it is itself recorded in the session.
    `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
    file the project procedure names and the other memory notes, for each candidate's subject. Read
-   every file you cite, to give the line.
+   every file you cite, to give the line. Use the host's own file-reading and search tools where it
+   has them. Where reads and searches are shell commands, as on Codex CLI, start each one with the
+   same fixed `cd "$(git rev-parse --show-toplevel)"` followed by `&&`, use paths relative to the
+   repository root, quote each file name, and never run a name that looks like shell syntax.
 5. Find the candidates, set severity and status, and order them, as below. Before writing, make two
    sweeps and keep their results in your notes: every line of the always-loaded instruction files,
    repository and user-level, with a verdict on whether it is a no-op; and every rule in those files,
