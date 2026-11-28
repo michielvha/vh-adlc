@@ -358,6 +358,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-56 | spec | `338542f` | gpt-6.2-sol | procedural | Drift re-review on the Codex route: 6 blocking, 12 should-fix, 2 nits; F-01 traces to the drift (stale version), F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04 |
 | 2026-11-28 | R-57 | spec | `9d718c9` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179) because R-56 F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04: no blocking; 1 should-fix, 1 nit outside the baseline, both applied |
 | 2026-11-28 | R-58 | implementation | `13766b5` | gpt-6.2-sol | procedural | Codex route: AC-02 to AC-08 met; AC-01 not met (the visual-rendered handoff omitted a quote's point and paraphrased an editor entry); AC-09 not verified (no full paired suite at the current commits) |
+| 2026-11-28 | R-59 | spec | `d91a0cf` | gpt-6.2-sol | procedural | Drift re-review on the Codex route after main locked the 0.49.0 binary: 6 blocking, 13 should-fix, 4 nits; no blocking finding traces to the drift (F-01 to F-06 re-open deferred items D-01 and D-03, accepted scope or unchanged accepted proof rows, or add a new edge case) |
 
 ### R-1
 
@@ -2349,6 +2350,169 @@ SEVERITY: should-fix
 WHERE: Design Rendering checks, Test Plan AC-07 and AC-08, `tests/vh-adlc/blog/run.ts:611`
 EVIDENCE: The writer reference requires screenshots to stay outside the project. The runner sets `TMPDIR` to `.scratch/` inside the fixture and excludes it from changed-file checks. A screenshot written to that `TMPDIR` would pass the path check while violating the writer rule. The retained Linux run used browser measurements and did not leave a screenshot there.
 PROPOSAL: Give rendered trials a writable temporary directory outside the fixture and keep project screenshots visible to the changed-file check.
+
+### R-59
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: blocking
+WHERE: Scope; Context Owner summary; Design The reading pass, Rendering checks and Editor; AC-04 and its Test Plan row; Task T8
+EVIDENCE: D-03 defers “An owner edit saved to the article or an asset while the editor runs.” The writer sends a candidate, waits for the editor and applies repairs under `plugins/vh-adlc/references/blog.md:218-232`. Nothing requires it to check that the file it is about to save still matches the reviewed candidate. A save based on the earlier copy can erase unpublished owner prose that exists only in the working tree. The AC-04 proof compares against the original fixture and would miss that loss.
+PROPOSAL: Before saving a repair, verify that the affected files still match the reviewed versions. Preserve intervening edits and test that a repair cannot overwrite them.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope; Context Owner summary; Design Terminology, The reading pass, Asset and quote integrity, Editor and Handoff and documentation; AC-01, AC-02 and AC-09 and their Test Plan rows
+EVIDENCE: D-01 defers “An owner request for a text-only long-form article, or a destination that cannot hold a treatment, with quotable notes.” For a long draft whose owner explicitly forbids images, pull quotes and other treatments, Design still requires a body treatment if the notes contain a quotable point. The fallback requires the notes to have no quotable line, and the `owner-request` exception applies only below 800 words. The writer would place a treatment the owner expressly prohibited.
+PROPOSAL: Make explicit owner restrictions govern placement at every length. Scope AC-01 to runs where the owner permits treatments and add a proof that an explicit prohibition is respected.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary and Background; Scope; Design Relationship to blog-authoring and The reading pass; AC-01 and AC-09 and their Test Plan rows; Task T4
+EVIDENCE: `docs/specs/blog-authoring.md:98` still requires visuals to solve an explanation problem. The new reading pass requires a body treatment in a long founder story with quotable notes even when the treatment serves pacing alone. The pointer at `docs/specs/blog-authoring.md:36` is in Context, which `internal/doc/baseline.go:21-44` leaves outside the normative baseline. Also, blog-authoring AC-09 describes the contents of the editor return without prescribing a three-line format.
+PROPOSAL: Ask the owner to approve a scoped normative revision of blog-authoring’s visual rule. Describe the fourth line as an extension of the editor format that preserves blog-authoring AC-09.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Presentation inputs; AC-06; Test Plan AC-06; Tasks T1 and T3
+EVIDENCE: I ran the blacklist prescribed by the row and used at `tests/vh-adlc/blog.test.ts:105` against “Before judging placement, consult the Presentation inputs in references/blog.md.” It rejected the sentence for `placement`. The sentence points to the list and restates none of its inputs, so it meets AC-06.
+PROPOSAL: Check whether the paragraph restates an input. Include this pointer as a must-pass example and a paragraph that repeats an input as a must-fail example.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary; Scope; Design Asset and quote integrity; AC-03 and AC-09; Test Plan AC-09; Tasks T1 and T2
+EVIDENCE: The AC-09 proof requires the exact `edit\w*` pattern near `diagram code block`. I ran it against “A diagram code block that the destination renders as a drawing may be added or modified only with permission.” The pattern rejected this correct statement of the permission rule.
+PROPOSAL: Check the permission rule by meaning or specify exact wording as part of the accepted contract. Include a must-fail example that permits modifying a diagram without authorization.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Asset and quote integrity and Handoff and documentation; AC-01, AC-03, AC-04 and AC-05; Test Plan preamble and AC-01, AC-03, AC-04, AC-05 and AC-08; Tasks T6, T8 and T9
+EVIDENCE: The shared proof scans all article text for image tokens outside figures and drawing markup. I passed a fenced shell example containing `cp preview.png backup.png` to `strayImages`, which returned both filenames. A fenced HTML example containing literal `<svg></svg>` likewise failed `drawingMarkup`. These examples show readers code and place no image or drawing. The rendered fixture’s extra restriction on links to images does not forbid a literal filename in code.
+PROPOSAL: Distinguish rendered markup and actual image references from literal code examples. Keep detecting diagram fences that the destination renders as drawings.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`; Context Owner summary; Test Plan evidence preamble and native proof rows; Tasks T14, T15 and T12; AC-02 through AC-08 evidence lines; `tests/vh-adlc/evidence/blog/README.md:3-16`
+EVIDENCE: I matched all nineteen saved raw event hashes to the README. The receipts name `569ce479`. Each retained installation has the `0.43.1` binary lock, while the reviewed package has `0.49.0`. The reviewed skill also adds the handoff instruction from `fbfeccb30e90`, and the harness changed at that commit and `3090100a3bd9`. T15’s exception covers only two manifest version values. The saved passes establish the earlier run and do not establish a run of the reviewed package and harness.
+PROPOSAL: Preserve the receipts as history and schedule the native proofs against the current candidate before T12. Update the owner summary to identify the outstanding rerun and distinguish the historical R-58 ticks from current proof.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary; Design Editor and Handoff and documentation; AC-01; Test Plan AC-01 and AC-08; Task T14
+EVIDENCE: The AC-01 row accepts an entry whenever its line also contains `applied` or `open`. The fix following R-58 excludes the entry’s own words, but I ran `unlistedEntries` with the handoff `The article is open in my editor. unbroken prose: add a break after the setup`. It accepted the entry without a status. `tests/vh-adlc/blog/visual.ts:653-655` also accepted a five-line return with an extra prose line as the four-line format.
+PROPOSAL: Parse one explicit status marker per quoted entry and validate the editor’s four final lines as one block. Apply the repair-entry check to presentation revision handoffs as well as both new long-form scenarios.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Goal; Context Owner summary; Scope; Design Terminology, The reading pass, Editor and Handoff and documentation; AC-01 and AC-07 and their Test Plan rows
+EVIDENCE: AC-01 can pass when the writer places one early treatment and marks a later `unbroken prose` repair `open`, even if a permitted quote would break that run. AC-07 proves the editor can flag the gap. The handoff can still leave the owner to request the presentation fix that prompted the feature.
+PROPOSAL: Resolve actionable reading-flow repairs before handoff when the brief, assets and destination allow them. Reserve `open` for a specific unmet dependency or owner decision.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design Terminology and The reading pass; AC-01 and AC-02; Test Plan AC-01, AC-02 and AC-08; Tasks T6 and T8
+EVIDENCE: The proof promises body prose counts and treatment placement between paragraphs. I ran `bodyWords` on a two-word Setext heading followed by a two-word paragraph. It counted five words, including the heading underline. I ran `hasBodyTreatment` on a figure between two list items with no paragraphs. It returned `true`. The `visual-rendered` scenario uses the long-form brief but omits both the threshold and body-placement checks at `tests/vh-adlc/blog/run.ts:385-390`.
+PROPOSAL: Count headings and lists according to the glossary and require actual paragraphs on both sides of a qualifying treatment. Run those checks in both long-form scenarios.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary; Test Plan evidence preamble and AC-04; Tasks T14 and T15
+EVIDENCE: The prior runner at `9d718c9` used `parsed.response` for the nine existing scenarios. The current runner at `tests/vh-adlc/blog/run.ts:648-689` feeds them the last message only. An internal ship scenario can suggest promotion in a progress message and omit it from the final message. The current `noSuggestion` check passes where the original check fails, reducing the regression coverage AC-04 relies on.
+PROPOSAL: Use the final message for handoff requirements and retain whole-stream checks for behavior forbidden anywhere in an existing scenario.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design Rendering checks; Test Plan preamble and AC-03, AC-04, AC-07 and AC-08; Tasks T7 through T9
+EVIDENCE: Design requires rendered screenshots to stay outside the project. The AC-08 row imports AC-07’s project-local `.scratch/` convention, and `tests/vh-adlc/blog/run.ts:615-620` sets `TMPDIR` there and excludes it from changed-file checks. The rendered proof can pass with a screenshot saved inside the project.
+PROPOSAL: Give the rendered trial a writable temporary directory outside the project. Keep project-local screenshots visible to its file checks.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary; Design Terminology, Rendering checks and Handoff and documentation; AC-08; Test Plan AC-08; Tasks T5 and T6
+EVIDENCE: I ran the AC-08 parser against `unverified, site unavailable; another reason`. It accepted the fallback even though Design forbids semicolons in a reason. The coverage check also accepted `desktop light: pass; desktop light: unverified, failed to load` for the requested pair. The reported status of that check is ambiguous.
+PROPOSAL: Reject semicolons in the standalone fallback reason and specify one result per viewport and theme pair. Add both examples to the fixed-format parser tests.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background; AC-09; Test Plan AC-09; Tasks T4 and T12
+EVIDENCE: T4 is marked done. Its full runs report 205 failures at `4f17f9a0` and 214 at `ee7b7e3`. The targeted retries establish that the extra cases can pass in isolation. They do not establish the full comparison on those commits or on the reviewed candidate. R-58 also records that the full paired suite was not observed, and the open task contains no step to collect it.
+PROPOSAL: Schedule the paired full runs on the final candidate and a named main commit with the same host, toolchain and settings. Compare failures and skips and retain targeted reruns as diagnostic evidence.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary; Design Packaging and Artifacts and publication; AC-09 and its Test Plan row; Tasks T13 and T15
+EVIDENCE: `tests/vh-adlc/blog/run.ts:18-32` installs into a fresh Codex profile using a synthetic catalog. `tests/vh-adlc/check.test.ts:192-214` parses the two checked-in catalogs. These checks do not execute the consumer installation path declared for either host or the upgrade of an existing install. The pinned delivery and testing conventions require proof of those paths.
+PROPOSAL: Add a smoke check for a fresh install and an upgrade through each declared catalog. Keep the article scenarios on their disposable fixture catalog.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary; Scope; Design Asset and quote integrity; AC-03 and AC-05; Test Plan preamble and AC-05; Task T8
+EVIDENCE: `tests/vh-adlc/blog/run.ts:284` grants permission for one image file. The shared changed-path allowlist admits any number of new files with image extensions, and the illustration check at lines 408-412 requires one qualifying figure. A second unauthorized image file can remain in the destination while the proof passes.
+PROPOSAL: Require exactly one new image file in this scenario and verify that the qualifying figure references it.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`; Scope; Design Editor and Artifacts and publication; Test Plan AC-01, AC-04, AC-07 and AC-08
+EVIDENCE: The pinned feature-document convention requires paths that can affect the feature. `references/blog.md:215-218` uses `references/loop.md` to determine the convention paths the editor may read. The skill calls `references/authority.md` for publication authority, and the two ship cases required by AC-04 read `skills/vh-adlc-ship/SKILL.md` directly. None of those paths is in `covers`.
+PROPOSAL: Add the dependencies that govern editor inputs, publication authority and the required ship regression cases so changes to them trigger a fresh review.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `issue`; Context Owner summary and Background; Scope; Design Artifacts and publication
+EVIDENCE: The document declares `issue: null`, which the pinned feature-document and documentation conventions use for local-only work. It describes public delivery through PR #75. Issue #179 tracks multiple features and #204 tracks the deferred cases. Neither is a dedicated tracker for this feature.
+PROPOSAL: Link the feature’s dedicated issue or obtain an explicit owner decision on an exception to the tracking convention.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary; Test Plan evidence preamble and AC-04 and AC-08; Tasks T9 through T11 and T15
+EVIDENCE: The pinned Test strategy requires three targeted runs for a new large test. The `visual-rendered` scenario uses a real browser, and T15 asks for one run. The retained evidence also records a `visual-backport` failure followed by a pass on the same package, and the full macOS comparison recorded timeouts that disappeared on isolated reruns.
+PROPOSAL: Record the causes and fixes for observed intermittent failures. Retain the required targeted repeats for the browser scenario on the final harness.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary and Background; Sources
+EVIDENCE: Context establishes one incident of owner rework and describes it as recurring. It gives no measured frequency, does not say whether the old procedure could catch it without the owner, and gives no reason for passing over an editor-only presentation prompt. The cited local session file was unavailable at the stated path, so I could not check the quotation there.
+PROPOSAL: Describe the harm the October incident establishes, qualify what remains unknown and explain why an editor-only prompt would leave the owner’s problem unresolved. Give reviewers a verifiable source for the quoted request.
+
+FINDING: F-21
+KIND: judgement
+SEVERITY: nit
+WHERE: Context Owner summary; Design Editor; Test Plan evidence preamble and AC-01 and AC-07; Tasks T7 and T14
+EVIDENCE: AC-07 prescribes a shell and JavaScript analyzer and concludes that every read was in bounds and nothing could have named the chart subject. `tests/vh-adlc/blog/visual.ts` derives reads from paths visible in recorded tool inputs. That is useful trace evidence, but it does not observe every file a subprocess opens. The maintenance cost of the general analyzer exceeds what the observed caption-trust problem requires.
+PROPOSAL: Use a controlled fixture, the first editor’s pixel-bearing tool result and its final verdict as the proof of image review. Claim an exhaustive file boundary only when the host enforces it.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary; Design Packaging; AC-09 and its Test Plan row; Tasks T13 and T15
+EVIDENCE: Both reviewed manifests say `0.40.0`. The owner summary’s main version is `0.37.0`, and Packaging gives the older pair `0.35.0` and `0.34.0`. The PR base at `85d6e8e0` carries `0.37.1`. This is the concrete version example left behind by the R-57 revision. The criterion still uses the correct relative comparison.
+PROPOSAL: Remove the floating examples from the current summary and design. Keep exact versions in historical evidence tied to named commits.
+
+FINDING: F-23
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan evidence preamble and AC-04, AC-05, AC-07 and AC-08; Tasks T14 and T15
+EVIDENCE: The preamble promises `article.md` and a judged-excerpts file for every scenario. The editor fixtures use `candidate-1.md`, `candidate-2.md` or `candidate.md`, and the runner writes judged excerpts only for visual fixtures at `tests/vh-adlc/blog/run.ts:690-699`. The runner also calls the excerpts a reading aid, while the preamble does not say which source decides the verdict when an excerpt is absent.
+PROPOSAL: Name the artifacts retained for each scenario type. Make the full handoff, article or candidate and linked editor return authoritative for meaning-based checks.
 
 ## Sources
 
