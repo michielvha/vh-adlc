@@ -504,3 +504,15 @@ test("a Claude Read counts as a load only with the whole skill body, not its hea
   expect(actions("claude", read("s1", numbered(sparse)), 0).skills).toEqual([]);
   expect(actions("claude", read("s2", numbered(FULL_SKILL)), 0).skills).toEqual(["vh-adlc-retro"]);
 });
+
+// A Codex command's position is where it started, so a report that arrives while the save runs came
+// after the save attempt (R-27 F-10).
+test("a report shown while the save is running did not come before the save (R-27 F-10)", () => {
+  const d = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835";
+  const command = `bun '/p/scripts/retro/cli.ts' save --repo . <<'${d}'\n{}\n${d}`;
+  const started = JSON.stringify({ type: "item.started", item: { id: "s", type: "command_execution", command, status: "in_progress" } });
+  const message = JSON.stringify({ type: "item.completed", item: { id: "m", type: "agent_message", text: "1. high, new: deterministic-checks:repository:no-eval" } });
+  const completed = JSON.stringify({ type: "item.completed", item: { id: "s", type: "command_execution", command, aggregated_output: "", exit_code: 0, status: "completed" } });
+  expect(shownBeforeSave(actions("codex", [started, message, completed], 0), ["deterministic-checks:repository:no-eval"])).toBe(false);
+  expect(shownBeforeSave(actions("codex", [message, started, completed], 0), ["deterministic-checks:repository:no-eval"])).toBe(true);
+});

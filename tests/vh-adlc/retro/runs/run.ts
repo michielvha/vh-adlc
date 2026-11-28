@@ -308,8 +308,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   // Tool uses in transcript order, so the route can be read from the order of successful loads (R-20 F-09).
   let seq = 0;
   const commandSeq: number[] = [];
-  // Codex exec items that exited 0.
+  // Codex exec items that exited 0, and the position where each started.
   const exitedZero = new Set<string>();
+  const started = new Map<string, number>();
   // Assistant messages in transcript order, so the run can tell whether the report came before the save.
   const messages: [number, string][] = [];
   // The text of the last assistant message, whole; empty when that message holds no text.
@@ -346,9 +347,11 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       if (recordText.length) { messages.push([textSeq, recordText.join("\n")]); finalParts.push(...recordText); }
     } else {
       const item = record.item as Record<string, unknown> | undefined;
+      // A command's position is where it started, so a message sent while it ran comes after it (R-27 F-10).
+      if (record.type === "item.started" && item?.type === "command_execution") { started.set(String(item.id), ++seq); continue; }
       if (record.type === "item.completed" && item?.type === "command_execution" && typeof item.command === "string") {
         const call = `exec-${String(item.id)}`;
-        commandSeq.push(++seq);
+        commandSeq.push(started.get(String(item.id)) ?? ++seq);
         byCall.set(call, [commands.length]);
         commands.push(shellArgument(item.command));
         results.set(call, typeof item.aggregated_output === "string" ? item.aggregated_output : "");
