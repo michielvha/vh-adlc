@@ -147,6 +147,8 @@ Verify every fact and link before relaying it.
 
 Batch owner questions into one message, each with the decision, the options and a recommendation.
 
+In the table that ends each status pass, give every open owner question as `references/loop.md` (Link the work you refer to) lays it out, and when nothing waits on the owner, say so in one line, so the owner never has to look back at an earlier message.
+
 Relay each interface contract from the producing session to every consumer when it changes, and record it in the workstream ledger.
 
 Each shared code area has one owning session at a time.

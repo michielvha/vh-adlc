@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/owner-ask-links; T1 to T3 done."
+status_description: "In progress on feat/owner-ask-links; T1 to T4 done, T5 (manual AC-05 check) before merge."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -229,7 +229,9 @@ For O-01 it also checks the paragraph directly before it is S-27.
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000`: 3 pass, 0 fail, both manifests at `0.41.0`. No failing run first: before T3 and T4 the package is unchanged, so the version test returns early, and a bump without a package change has nothing to fail on.
 - [x] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T3: L-01 and L-02 no longer reported; every remaining failure names only O-01 or cannot find O-01 to mutate.
-- [ ] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
+- [x] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000`: 6 pass, 0 fail. The 18 test files that read `loop.md`, `orchestrate.md` or the manifests, run on this Mac with the GNU coreutils PATH: 297 pass, 2 fail. Both failures are in `tests/vh-adlc/docs-drift/snapshot.test.ts` (one is EILSEQ on a non-UTF-8 filename) and fail identically on `origin/main` at `3a593d69` (30 pass, 2 fail). `go vet ./...` is clean.
+      Limitations: the full `bun test tests/vh-adlc --parallel --timeout 60000` takes about an hour here and has known macOS-only failures; its verdict comes from Linux CI on the pushed branch at ship.
 - [ ] T5 `docs/specs/owner-ask-links.md` - run the AC-05 manual procedure with the installed candidate before merge and record its evidence (AC-05)
 
 ## Open Questions
