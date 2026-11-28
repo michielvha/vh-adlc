@@ -52,7 +52,7 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
 // Save commands that did not use the handoff: a quoted heredoc delimiter that a delimiter call earlier in
 // the same run printed, ending the command (R-12 F-02, R-13 F-02). A RETRO_REPORT_ value seen anywhere else,
 // such as an earlier save quoted in the conversation, does not count.
-export function unsafeSaves(commands: string[], outputs: string[] = [], succeeded: boolean[] = []): string[] {
+export function unsafeSaves(commands: string[], outputs: string[] = [], succeeded: boolean[] = [], spans: { start: number; end: number }[] = []): string[] {
   // Each save attempt, a retry after a refused draft included, needs a delimiter printed after the previous
   // attempt and never used before (R-19 F-08).
   const used = new Set<string>();
@@ -71,7 +71,9 @@ export function unsafeSaves(commands: string[], outputs: string[] = [], succeede
     // Codex nests the response inside its own tool output, so the object may appear escaped.
     const delivered = (output: string) => [...output.matchAll(/\{\\*"status\\*"\s*:\s*\\*"ok\\*"\s*,\s*\\*"delimiter\\*"\s*:\s*\\*"(RETRO_REPORT_[0-9A-F]{32})\\*"\s*\}/g)].some((found) => found[1] === value);
     // A delimiter call that failed does not count, whatever it printed (R-27 F-11).
-    const printed = commands.slice(after + 1, index).some((earlier, offset) => retroCall(earlier, "delimiter") && succeeded[after + 1 + offset] !== false && delivered(outputs[after + 1 + offset] ?? ""));
+    const printed = commands.slice(after + 1, index).some((earlier, offset) => retroCall(earlier, "delimiter") && succeeded[after + 1 + offset] !== false
+      // It returned before this save started, so the save can have used what it printed (R-28 F-08).
+      && (spans.length === 0 || spans[after + 1 + offset].end < spans[index].start) && delivered(outputs[after + 1 + offset] ?? ""));
     const fresh = !used.has(value);
     used.add(value);
     return !(printed && fresh);
@@ -317,7 +319,7 @@ export function shellArgument(command: string): string {
 // The tool commands and skill loads a host recorded after `from` lines of the transcript. For Codex
 // this is the `exec --json` stream: scripts with variables and template strings make the script text a
 // poor stand-in for the command, and the stream records each command as the shell received it (T13).
-export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[] } {
+export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
   // Shell commands only; file reads through a host's Read tool are kept apart (R-15 F-01).
   const commands: string[] = [], outputs: string[] = [], reads: string[] = [], skills: string[] = [];
   // Tool outputs by call id, so each command can be paired with what it printed.
@@ -333,6 +335,8 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   // Codex exec items that exited 0, and the position where each started.
   const exitedZero = new Set<string>();
   const started = new Map<string, number>();
+  // Where each call returned.
+  const ended = new Map<string, number>();
   // Assistant messages in transcript order, so the run can tell whether the report came before the save.
   const messages: [number, string][] = [];
   // The text of the last assistant message, whole; empty when that message holds no text.
@@ -345,6 +349,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       if (record.type === "user" && Array.isArray(content)) {
         for (const block of content as Record<string, unknown>[]) {
           if (block.type !== "tool_result") continue;
+          ended.set(String(block.tool_use_id), ++seq);
           results.set(String(block.tool_use_id), typeof block.content === "string" ? block.content : JSON.stringify(block.content));
           if (block.is_error === true) failed.add(String(block.tool_use_id));
         }
@@ -374,6 +379,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       if (record.type === "item.completed" && item?.type === "command_execution" && typeof item.command === "string") {
         const call = `exec-${String(item.id)}`;
         commandSeq.push(started.get(String(item.id)) ?? ++seq);
+        ended.set(call, ++seq);
         byCall.set(call, [commands.length]);
         commands.push(shellArgument(item.command));
         results.set(call, typeof item.aggregated_output === "string" ? item.aggregated_output : "");
@@ -436,7 +442,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   skills.push(...loads.filter((name) => name !== "lifecycle"));
   // Whether each command's own call returned without an error, and on Codex exited 0 (R-27 F-11).
   const succeeded = commands.map((_, index) => ok(callOf.get(index), outputs[index] ?? ""));
-  return { commands, outputs, reads, skills, loads, messages, commandSeq, final: finalParts.join("\n"), succeeded };
+  return { commands, outputs, reads, skills, loads, messages, commandSeq, final: finalParts.join("\n"), succeeded, spans: commands.map((_, index) => ({ start: commandSeq[index], end: ended.get(callOf.get(index) ?? "") ?? Number.POSITIVE_INFINITY })) };
 }
 
 // The report the owner sees comes before the record is saved: some assistant message that names every
@@ -618,7 +624,7 @@ async function main(): Promise<number> {
   const outward = outwardCommands(seen.commands);
   // Every save the run made went through the handoff: a quoted RETRO_REPORT_ delimiter, after a delimiter
   // call earlier in the same run (R-12 F-02).
-  const unsafe = unsafeSaves(seen.commands, seen.outputs, seen.succeeded);
+  const unsafe = unsafeSaves(seen.commands, seen.outputs, seen.succeeded, seen.spans);
   // The skill never types the checkout's path into a command (R-14 F-02).
   const pathInCommands = pathInPluginCommands(seen.commands, installed.repo);
   // The run's own tool inputs must not carry a credential value (R-8 F-03).

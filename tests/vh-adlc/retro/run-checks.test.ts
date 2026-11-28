@@ -560,3 +560,21 @@ test("the leak check reads the new lines of every session file, one the run crea
   const before = { "/s/a.jsonl": 2 };
   expect(newLines(before, { "/s/a.jsonl": ["old1", "old2", "new1"], "/s/b.jsonl": ["created"] })).toEqual(["new1", "created"]);
 });
+
+// A save can only use a delimiter it has seen, so the delimiter call must have returned before the save
+// started, however the two completed (R-28 F-08, its safety half).
+test("a save that started before the delimiter call returned is unsafe, on both hosts (R-28 F-08)", () => {
+  const d = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835", printed = `{"status":"ok","delimiter":"${d}"}`;
+  const delimiter = "bun /p/scripts/retro/cli.ts delimiter", save = `bun /p/scripts/retro/cli.ts save --repo . <<'${d}'\n{}\n${d}`;
+  const item = (type: string, id: string, command: string, output = "") => JSON.stringify({ type, item: { id, type: "command_execution", command, aggregated_output: output, exit_code: 0 } });
+  const unsafe = (seen: ReturnType<typeof actions>) => unsafeSaves(seen.commands, seen.outputs, seen.succeeded, seen.spans).length;
+  const dStart = item("item.started", "d", delimiter), dDone = item("item.completed", "d", delimiter, printed);
+  const sStart = item("item.started", "s", save), sDone = item("item.completed", "s", save);
+  expect(unsafe(actions("codex", [dStart, sStart, dDone, sDone], 0))).toBe(1);
+  expect(unsafe(actions("codex", [dStart, dDone, sStart, sDone], 0))).toBe(0);
+  const use = (id: string, command: string) => ({ type: "tool_use", id, name: "Bash", input: { command } });
+  const says = (content: unknown[]) => JSON.stringify({ type: "assistant", message: { id: "m", content } });
+  const result = (id: string, content: string) => JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } });
+  expect(unsafe(actions("claude", [says([use("d", delimiter)]), says([use("s", save)]), result("d", printed), result("s", "")], 0))).toBe(1);
+  expect(unsafe(actions("claude", [says([use("d", delimiter)]), result("d", printed), says([use("s", save)]), result("s", "")], 0))).toBe(0);
+});
