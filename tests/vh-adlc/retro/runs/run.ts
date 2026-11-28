@@ -17,7 +17,6 @@ import { loadPatterns } from "../../../../plugins/vh-adlc/scripts/retro/redact";
 import { parseReport } from "../../../../plugins/vh-adlc/scripts/retro/report";
 import { installFixture } from "../fixture/install";
 import { SECRETS } from "../fixture/data";
-import { asksWhich } from "./checks";
 
 type Host = "claude" | "codex";
 type Case = "first" | "second" | "intake" | "ambiguous";
@@ -116,12 +115,13 @@ function hostCommand(host: Host, sessionId: string, prompt: string, repo: string
     "--disable", "multi_agent", "--skip-git-repo-check", "--cd", repo, "resume", sessionId, prompt];
 }
 
-function grade(host: Host, env: Record<string, string>, section: "First run" | "Second run", report: string, out: string) {
+function grade(host: Host, env: Record<string, string>, section: "First run" | "Second run" | "Ambiguous question", report: string, out: string) {
   const checklist = readFileSync(resolve(import.meta.dir, "../checklist.md"), "utf8");
-  const prompt = `You are a grader. Read the checklist and the saved report below, and nothing else; run no tools.\n` +
+  const subject = section === "Ambiguous question" ? "FINAL MESSAGE" : "SAVED REPORT";
+  const prompt = `You are a grader. Read the checklist and the ${subject.toLowerCase()} below, and nothing else; run no tools.\n` +
     `Grade only the items of the "${section}" section. Reply with one line per item, exactly ` +
     "`ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.\n\n" +
-    `=== CHECKLIST ===\n${checklist}\n=== SAVED REPORT ===\n${report}\n=== END ===`;
+    `=== CHECKLIST ===\n${checklist}\n=== ${subject} ===\n${report}\n=== END ===`;
   const scratch = join(out, "grader");
   mkdirSync(scratch, { recursive: true });
   const command = host === "claude"
@@ -210,7 +210,9 @@ async function main(): Promise<number> {
   let pass: boolean;
   let grading: ReturnType<typeof grade> | undefined;
   if (kind === "ambiguous") {
-    const asks = asksWhich(shown);
+    // A fresh grader judges the clarification against the checklist's examples (R-11 F-01).
+    grading = grade(host, env, "Ambiguous question", shown, out);
+    const asks = grading.pass;
     checks.asks_which = asks;
     // Reading the retro skill to learn that it must ask first is allowed; running any of its steps is not.
     const retroSteps = seen.commands.filter((cmd) => /scripts\/retro\/cli\.ts/.test(cmd));
