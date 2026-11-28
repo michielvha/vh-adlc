@@ -580,6 +580,7 @@ None.
 | 2026-11-28 | R-11 | spec | `cb823c4b0c6f11e2c50aaff33def3edc8adf5a8f` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation (2026-11-28, ledger #179) after R-10 fired the convergence trigger: two blocking, five should-fix and three nit findings |
 | 2026-11-28 | R-12 | spec | `70f9f1af6e3614445beade2252922dd912a3afb6` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, four should-fix and two nit findings |
 | 2026-11-28 | R-13 | spec | `e6bb986ab590dc0bb34da1d8820d54014e249913` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, two should-fix and one nit finding |
+| 2026-11-28 | R-14 | spec | `3f2eacf6651d0674f60f564805ce517a63cc4d0a` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): two should-fix and two nit findings |
 
 ### R-1
 
@@ -1660,6 +1661,38 @@ SEVERITY: nit
 WHERE: Context, Owner summary (second paragraph, "It also reads the repository's root instruction files and the files its loop settings list"; review paragraph, "Spec reviews R-1 to R-11 have run")
 EVIDENCE: The Design reads the root `AGENTS.md` and `CLAUDE.md` only "when that list names none of them" (Design, Analysis), but the summary says it always reads them. At X, R-12 has also run and is stored (Review Log row R-12), and the same paragraph goes on to describe R-12's finding.
 PROPOSAL: Say the root instruction files are read when the loop list names none, and "Spec reviews R-1 to R-12 have run".
+
+### R-14
+
+TARGET: 3f2eacf6651d0674f60f564805ce517a63cc4d0a
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Session and report folder ("The skill runs its commands from the repository and passes it as `--repo .`"); Design, Analysis (`bun scripts/loop/cli.ts context --repo <dir>`, "plus the root `AGENTS.md` and `CLAUDE.md` when that list names none of them"); Design, Knowledge and invocation (`bun scripts/loop/cli.ts context`); Context, Owner summary (second paragraph, "It also reads the files its loop settings list, or the repository's root instruction files when that list names none")
+EVIDENCE: This revision answers R-13 F-01 by having the skill run every command "from the repository" with `--repo .` (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:21-22`, `:45`, `:52`). Before this change the skill passed the repository itself. Neither the Design nor the skill says the commands must run from the repository root. A session often has a subdirectory as its working directory: Claude Code keeps a `cd` across Bash calls, and a session can start in a subfolder of a monorepo. `folder` is unaffected, because Git finds the common directory from anywhere inside the checkout. `context` is affected: `loadLoopSettings` treats `--repo` as the root and reads `.vh-adlc/loop.yaml` relative to it (`plugins/vh-adlc/scripts/loop/settings.ts:211-214`). In a scratch folder with `.vh-adlc/loop.yaml` naming `project_procedure: PROC.md` and `instruction_files: [AGENTS.md]`, `bun plugins/vh-adlc/scripts/loop/cli.ts context --repo .` printed `"read":["AGENTS.md","PROC.md"]` from the root and `"read":[]` from its `sub/` folder, with no error. From a subdirectory the skill would then miss the project procedure, which is the home of review-standards candidates and names the lessons file, and the root fallback would look for `AGENTS.md` in the wrong folder. The covered check would then report a covered candidate as `new` or propose a rule that already exists. The recorded runs always start at the fixture root, so no proof reaches this path.
+PROPOSAL: State in the Design and the skill that commands run from the repository root, reached without typing its path, for example `cd "$(git rev-parse --show-toplevel)"` before the first command, or have `context` resolve the top level of the Git checkout it is given. Add a test or recorded-run case started in a subdirectory.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-09 ("`folder --repo .` run from a checkout whose path holds a quote, `$(...)` and a backtick resolves its folder and runs nothing"); Design, Session and report folder ("so the checkout's path never appears in a command"); Tasks T19 and T13
+EVIDENCE: The safety R-13 F-01 asked for lives in what the skill types into the shell, not in `folder`. The new test (`tests/vh-adlc/retro/folder.test.ts:116-124`) builds its own safe command, `cd -- "$1" && ... folder --repo .`, with the path passed as `$1`. It would pass with the old skill text `folder --repo '<repository>'` too, because `folder` never evaluated its argument as shell. No package check holds SKILL.md to `--repo .`: `tests/vh-adlc/check.test.ts` only lists `retro` among the content operations (`:23`). The recorded runs check the save handoff (`tests/vh-adlc/retro/runs/run.ts:55-62`, `:223`) but no command for the checkout path, and the fixture checkout path holds no quote. A skill that went back to typing the checkout path into `folder` or `context` would pass every listed proof. R-12 F-02 found the same gap for the delimiter step and was rated should-fix.
+PROPOSAL: Add a recorded-run check that fails a run when any shell command contains the fixture checkout's absolute path, or a package check that every `--repo` in the retro SKILL.md is `--repo .`, and name it in the AC-09 or AC-06 row.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (review paragraph, "Gating review R-13 is next, then your re-acceptance")
+EVIDENCE: The same paragraph says "Spec reviews R-1 to R-13 have run" and describes R-13's finding. The Review Log stores R-13, and `status_description` says "gating review R-14 is next". The sentence was not updated in this revision.
+PROPOSAL: Say "Gating review R-14 is next".
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T13 ("with the checks through R-12")
+EVIDENCE: T19 added an R-13 run check: a save passes only with the delimiter value that this run's `delimiter` call printed, matched by pairing commands with their outputs (`tests/vh-adlc/retro/runs/run.ts:55-62`, `:80-118`). The repeated runs will carry that check, so "through R-12" understates it. R-12 F-07 raised the same drift for an earlier revision.
+PROPOSAL: Say "with the checks through R-13" in T13.
 
 ## Sources
 
