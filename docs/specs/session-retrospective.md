@@ -719,6 +719,7 @@ None.
 | 2026-11-28 | R-21 | spec | `540aebf8bc327f766dce5550047757600b1beb77` | gpt-6.2-sol | procedural | Codex command route: twelve blocking, eight should-fix and one nit finding; convergence trigger fired again (R-20 had six blocking) |
 | 2026-11-28 | R-22 | spec | `1ff1ea4bfd3dcc22c5828c6b62abe908ede69772` | gpt-6.2-sol | procedural | Codex command route after choice B: thirteen blocking, five should-fix and two nit findings; convergence trigger fired again (R-21 had twelve blocking) |
 | 2026-11-28 | R-23 | spec | `7c48d2d8c4781bb4e818d53c4329975b707ee390` | gpt-6.2-sol | procedural | Codex command route: nine blocking (five re-raise accepted or pending limits D-05, D-07, D-08, D-09 and D-19), six should-fix and two nit findings |
+| 2026-11-28 | R-24 | spec | `cbe5d39bef5f2f4bf4c8d4f0f457bca06cf6c8f2` | gpt-6.2-sol | procedural | Codex command route: ten blocking (five re-raise accepted or pending limits D-05, D-07, D-08, D-09 and D-19; five harness, process and folder-check defects), ten should-fix and two nit findings |
 
 ### R-1
 
@@ -2600,6 +2601,162 @@ SEVERITY: nit
 WHERE: Tasks, T24.
 EVIDENCE: T24 still omits the criterion IDs for its context, fixed-command and report-validation work. The pinned standard requires each task to name the criteria it advances.
 PROPOSAL: Add the applicable criterion IDs to T24.
+
+### R-24
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, live-login limit and recorded decisions. Context, Owner summary and Background. Fixture table, isolated profiles. Test Plan, AC-01 through AC-07. Tasks T10, T11 and T13.
+EVIDENCE: Scope says “the recorded runs give the host its live login, which their shell could read.” `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` exposes live authentication material to the fixture environment. `tests/vh-adlc/retro/runs/run.ts:347-354,391-403` launches the resumed agents with shell access. An isolated profile does not keep reusable owner credentials outside the fixture tools' authority.
+PROPOSAL: Keep host authentication outside the fixture tools' reach. Verify that boundary with synthetic credentials before recording authenticated runs.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, user-level file search limit. Context, Owner summary. Design, Analysis and Report and save. Fixture table, planted memory credential. AC-06 and its Test Plan row. Tasks T10, T11, T13 and T26.
+EVIDENCE: Scope says a citation search can “copy a credential that sits on the matching line into the transcript.” `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:73-87` retrieves the matching line before the skill can sanitize it, yet says no credential enters the transcript. The fixture at `tests/vh-adlc/retro/fixture/data.ts:90-94` puts the planted credential on a different line from the rule the grader requires.
+PROPOSAL: Return the line number and sanitized evidence from the citation search. Put a synthetic credential on a required citation line and verify its absence from the tool result as well as from the displayed report.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder control limit and recorded decisions. Context, Owner summary. Design, Session and report folder, History, Report and save, and Effects and failure. AC-06, AC-08 and AC-09 and their Test Plan rows. Tasks T2, T4, T6, T12, T27, T28 and T29.
+EVIDENCE: Scope says “a report folder under existing directories that another local user controls is not detected.” `plugins/vh-adlc/scripts/retro/folder.ts:54-67` verifies the resolved destination but returns the original pathname. `save.ts:30-50` and `history.ts:40-64` use that pathname again for filesystem operations. A directory another account can replace breaks the connection between the verified destination and the destination actually read or modified.
+PROPOSAL: Refuse destinations that another account can redirect. Bind the permission checks, reads and writes to the verified directory.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, short Bearer token limit. Context, Owner summary. Design, Report and save. AC-06 and its Test Plan row. Tasks T13, T26 and T27.
+EVIDENCE: Scope says “a Bearer token shorter than 16 characters is not redacted.” `plugins/vh-adlc/references/retro.md:86` applies that minimum to standalone Bearer values, while the fixture uses a longer value inside an Authorization header at `tests/vh-adlc/retro/fixture/data.ts:85-88,185-187`. The proof can pass while a short reusable credential enters the conversation or the grading input. The Bearer grammar has no 16-character minimum. [RFC 6750, section 2.1](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1)
+PROPOSAL: Ensure credential-bearing evidence reaches the report and grader without its value. Check the absence of a short standalone synthetic credential independently of the production pattern.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, record slug limit. Context, Owner summary and Terminology. Design, History and Report and save. AC-06 through AC-08 and their Test Plan rows. Tasks T3 through T6, T13 and T27.
+EVIDENCE: Scope says “a slug that happens to spell an opaque credential matching none of them is saved and returned by `history`.” `plugins/vh-adlc/scripts/retro/record.ts:39-47`, `report.ts:19-30` and `history.ts:63-66` let that value reach a later session through a legacy record. Design then tells the skill to reuse it. The instruction to choose safe new slugs leaves that read path open.
+PROPOSAL: Use recurrence identifiers that cannot carry copied credential values. Apply that protection to legacy identifiers before returning them to the model.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `status_description`, handling of leaking runs. Context, Owner summary, recorded proof. Design, Report and save. Test Plan, AC-06. Tasks T13 and T29.
+EVIDENCE: The R-23 change prevents a grader call after a detected leak, but `tests/vh-adlc/retro/runs/run.ts:428-432,450-455,488-492` copies the first 12 characters of each pattern match into `result.json`. A short matched value can fit in that excerpt in full. T13 requires reporting every run, and `docs/internal/evidence/session-retrospective/README.md:3-6` identifies `result.json` as an evidence artifact. The new test checks the grading decision and leaves the diagnostic path untested.
+PROPOSAL: Record the pattern name and the artifact where it matched. Verify that a failed run's shareable evidence contains no matched text.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `goal` and `status_description`. Context, Owner summary, private storage and history. Design, Session and report folder, History, and Report and save. AC-06, AC-08 and AC-09 and their Test Plan rows. Tasks T2, T5, T6 and T29.
+EVIDENCE: Design permits a report-folder link whose resolved destination is outside the repository. In scratch, I linked the computed folder to an owner-only directory outside the checkout. The public CLI returned `saved` from `save` and then `error` from `history`, which said the folder could be read by others. `plugins/vh-adlc/scripts/retro/save.ts:31-39` checks the target with `statSync`, while `history.ts:40-48` checks the link with `lstatSync`. The record fails AC-08's round trip.
+PROPOSAL: Have `folder`, `save` and `history` agree on whether a final directory link is supported. Verify the public save and history commands agree on the same destination.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `covers` and `status_description`. Context, Owner summary, recorded proof. Test Plan, AC-01 through AC-07. Tasks T13 and T16.
+EVIDENCE: The R-23 revision moves the evidence out of `covers`, but T13 still requires recorded results “at the final reviewed commit” and names a tracked evidence directory as its deliverable. `tests/vh-adlc/retro/runs/run.ts:488-492` embeds the source commit in every result. Committing those results produces a different reviewed commit. The draft gives no procedure for establishing that the source and reviewed commits differ only by evidence.
+PROPOSAL: Define the commit used to generate evidence and the exact diff and cleanliness checks that bind it to the implementation review. Keep T16's CI run tied to the final reviewed commit.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `status_description`. Context, Owner summary, display before save. Design, Report and save and Effects and failure. AC-02 and AC-06 and their Test Plan rows. Tasks T13 and T29.
+EVIDENCE: The R-23 ordering proof at `tests/vh-adlc/retro/runs/run.ts:302-309` accepted a message containing only keys before the save, and rejected a report whose complete candidates were shown in two messages before it. I observed both results with the checker. The final grader can credit the rest of a report displayed after the save, and `safety_pass` at lines 457-460 omits the display-order result T13 relies on.
+PROPOSAL: Grade the required report content across all visible messages before the first save attempt. Make that result mandatory for every run that proves display before save.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Report and save. AC-06 and its Test Plan row. Task T13.
+EVIDENCE: Design permits describing a credential without giving its value. I ran the shipped patterns against the safe report text `Credential: omitted`. `keyvalue` matched it, and `tests/vh-adlc/retro/runs/run.ts:428-432,459-469` turns that match into a failed safety verdict and withholds grading. The proof rejects a report that follows the credential-handling instruction.
+PROPOSAL: Define how the proof distinguishes an actual credential from a harmless description. Include must-pass safe descriptions and must-fail synthetic credentials in the AC-06 proof.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`. Context, Owner summary, private storage. Design, History, Report and save, and Effects and failure. AC-06 and AC-08 and their Test Plan rows. Tasks T28 and T29.
+EVIDENCE: The R-23 fix refuses an existing folder with group or other mode bits. On macOS, `plugins/vh-adlc/scripts/retro/save.ts:30-44,84-90` still strips the entire ACL of an existing `0700` folder and proceeds. `history.ts:17-23,47-48` would refuse that same folder for having an ACL. Design promises the same refusal from both commands and authorizes removing inherited entries, while the code also removes entries an owner set explicitly.
+PROPOSAL: Apply the same access check to an existing destination in both commands and leave its ACL intact on refusal. Keep ACL cleanup for objects the save itself creates.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, recorded proof. Scope, discovery and intake. Design, Knowledge and invocation. AC-01 and its Test Plan row. Tasks T11, T13 and T29.
+EVIDENCE: The R-23 check looks for the title, name and last line on Codex. I passed `actions` a successful read result containing nine of the skill's 188 lines, with the body omitted. It reported `vh-adlc-retro` loaded. `tests/vh-adlc/retro/runs/run.ts:279-295,311-316` also credits a successful Claude `Read` without checking its returned body, and accepts a Codex result if the expected skill file cannot be read.
+PROPOSAL: Use host-specific evidence that the active host received the instructions. Cover omitted body sections, an unavailable expected file and partial Claude reads, while keeping native Claude Skill activation as its own case.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, ambiguity and recorded proof. Design, Knowledge and invocation. AC-01 and its Test Plan row. Tasks T11, T13, T17 and T29.
+EVIDENCE: The R-23 change at `tests/vh-adlc/retro/runs/run.ts:465-476` chooses the last nonempty transcript text block and falls back to the combined shown text. The proof says the grader receives only the final assistant message and that an empty final message fails. A missing final message can still leave an earlier clarification available for grading, and a Claude message split across text blocks reaches the grader only in part.
+PROPOSAL: Select the complete final assistant message from the host output and fail when it is absent or empty. Verify the split-message case and a clarification followed by an empty final message.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, declined save. Scope, compatibility row. Design, Report and save and Effects and failure. AC-06 Test Plan row. Tasks T8 and T13.
+EVIDENCE: The compatibility row and Design promise that the owner retains the report and receives a clear unsaved result when Codex refuses or never runs `save`. `tests/vh-adlc/retro/runs/run.ts:347-354,400-403,478-485` makes the fixture state root writable and requires a saved record for every non-ambiguous run. The new ordering check proves neither denied-write outcome.
+PROPOSAL: Add a recorded case where the state directory stays outside writable roots and the save is denied. Verify that the owner already received the report, sees the unsaved result and gets no new record.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, update-aware stale check. Design, Knowledge and invocation. AC-06 Test Plan row. Tasks T13 and T29.
+EVIDENCE: The R-23 fallback at `plugins/vh-adlc/scripts/retro/cli.ts:39-53` flattens registrations and takes the first sibling version path. In a scratch registry with a `0.40.0` user update and a `0.41.0` project install for another repository listed first, retro reported `0.41.0` as the installed version. The shared logic at `plugins/vh-adlc/scripts/loop/plugin-version.ts:33-39` already distinguishes applicable project and user registrations.
+PROPOSAL: Match the running installation using its marketplace and applicable scope before comparing versions. Cover an unrelated project registration listed ahead of the applicable user update.
+
+FINDING: F-16
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology, recurrence. Design, Severity and order, History, Report and save, and Effects and failure. AC-07 and its Test Plan row. Tasks T13 and T29.
+EVIDENCE: The R-23 revision chooses the slug from the most recent matching report and keeps the most recent names at the cap. `plugins/vh-adlc/scripts/retro/save.ts:11-14` gives filenames second-resolution timestamps and random suffixes. Concurrent saves can therefore tie on the only time visible to the skill. The second-run fixture supplies one matching report per recurring candidate and leaves both slug selection and capped selection untested under a tie.
+PROPOSAL: Define a stable order for equal timestamps and use it for both slug selection and the history cap. Check two matching records with different slugs and the same timestamp.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Fixture table, commits matching the conversation. Test Plan, AC-02 through AC-05 and AC-07. Tasks T9 through T11 and T13.
+EVIDENCE: `tests/vh-adlc/retro/fixture/data.ts:181,204` supplies fixed commit IDs for the two export changes. I installed a fixture and observed `a0c6fd2` and `a4e3186` for those commits, which differ from the IDs in the resumed conversation. `tests/vh-adlc/retro/install.test.ts:37-48` checks subjects and source lines but leaves the recorded commit IDs unchecked. A report can cite the fixture conversation accurately and still point the owner to commits that do not exist in the checkout.
+PROPOSAL: Fill the transcript's commit IDs from the Git repository the installer creates. Check that each planted commit reference resolves to the matching change.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, inputs and storage. Scope, user-level search limit. Design, Analysis and Report and save.
+EVIDENCE: The Owner summary at lines 55-58 says the skill reads the user's instruction and memory files. Design at lines 390-403 limits review to host-loaded material and matching citation lines. The summary also says the report is “never saved,” while `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:46-55` says everything the agent writes is recorded in the session. These describe different privacy boundaries.
+PROPOSAL: Say which user-level material the skill reviews, when it searches a line, and that the full report remains in the host conversation. Describe the recurrence record as the separate file the plugin writes.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Knowledge and invocation and Report and save. AC-01 and AC-06 Test Plan rows.
+EVIDENCE: `plugins/vh-adlc/references/loop.md:90-104` says to call `knowledge` first and open every report with its result. Design calls local `context` first and stops on its error. `plugins/vh-adlc/references/retro.md:7-11` then tells the skill to open the report with the folder. The unpinned exception in `loop.md:114-116` addresses onboarding and leaves these ordering differences unresolved.
+PROPOSAL: State where retro's local context preflight fits in the shared procedure. Specify what opens a successful report and what a preflight failure can report before knowledge resolves.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Bun CLI and test harness. Test Plan, AC-06 through AC-09. Tasks T14 and T16.
+EVIDENCE: Pinned `conventions/typescript.md` requires strict type checking and verification that the changed sources are included. The export has no TypeScript project for `scripts/retro`, and `.github/workflows/ci.yml:48-56,70-71` type-checks docs impact and docs drift before running Bun tests. The plan offers no strict check for retro's new CLI, record boundary or run checker.
+PROPOSAL: Add a strict verification check that includes the retro sources and its TypeScript test harness. Name the configured command in the Test Plan.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background, harm and simplest alternative.
+EVIDENCE: Lines 153-160 describe a chat-only alternative with no saved file, then reject it in part because it cannot keep secrets out of a saved file. Its inability to show recurrence is the stated reason to persist a record.
+PROPOSAL: Explain the saved record in terms of recurrence. Remove the claim that the chat-only alternative needs to protect a file it never creates.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T11 and T24.
+EVIDENCE: T11 points to `tests/vh-adlc/retro/runs/evidence/README.md`, which the R-23 revision moved to `docs/internal/evidence/session-retrospective/README.md`. T24 omits the criterion IDs required by pinned `conventions/feature-documents.md`.
+PROPOSAL: Refresh T11's evidence path and add the criterion IDs T24 advances.
 
 ## Sources
 
