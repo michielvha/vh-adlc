@@ -50,6 +50,11 @@ outside recorded evidence and specs still names `e79eaa6` except `COMPANION_DOCS
 Baseline at the task base `d0deac94` (macOS, Bun 1.4.5, 2026-11-28): `vh-adlc knowledge` at the old pin `e79eaa6`
 returns `missing-page` for `conventions/test-strategy.md`, and the same six test files pass (138 tests).
 
+After #189 and #192 merged, main moved to 0.36.0 and was merged in again (merge `837aec0e`, 2026-11-28). The only
+conflicts were the two plugin version lines, resolved to 0.37.0; the task's own diff against main is still the same six
+paths, with no change to the pins, `AGENTS.md` wording or the fixture comment. The six pin-reading test files pass
+(138 tests).
+
 ### After review R-1
 
 F-01. The version bump touches `plugins/vh-adlc/plugin.json`, which `docs/specs/instruction-freshness.md` and
