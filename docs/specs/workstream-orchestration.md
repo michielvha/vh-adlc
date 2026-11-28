@@ -55,6 +55,8 @@ The feature adds one skill and one reference, a procedure rather than a framewor
 - **Status passes.** Before every admission, after every sub-session report and at least every two
   hours, or at the interval the project procedure sets, list every session's state and check every
   recorded blocker against its PR or issue. A read that fails counts as unknown, never as clear.
+  The ledger holds the current work and open owner decisions. Routine messages give only material
+  changes and new or changed questions. On `status`, the orchestrator gives the full overview in chat.
 - **Communication.** Steer by message; interrupt only for an emergency stop and tell the owner at once.
   Owner answers are recorded, dated, as comments on the work item's issue, or in the ledger when the
   work item has none, where the sub-session reads them. Facts are verified before they are relayed, owner questions are batched with recommendations,
@@ -400,8 +402,10 @@ reference may add explanation around them but never softens one. The Test Plan a
 **Status pass** (`## Status pass`):
 
 - S-18: Run a status pass before every admission, after every sub-session report, and at least every 2 hours while any sub-session is active, unless the project procedure sets another interval.
-- S-19: Each status pass lists every sub-session's state and last report and updates the workstream ledger.
-- S-38: Each status pass ends with one table of every sub-session and every open owner question.
+- S-19: Each status pass records every sub-session's state and last report in the workstream ledger.
+- S-38: When the owner asks for `status`, refresh the ledger and reply in the orchestrator chat with one row per work item showing `Work | State | Blocker | Next step`, followed by all open owner questions.
+- S-60: On a routine status pass, tell the owner only about material changes to work or blockers and new or materially changed owner questions. Stay quiet when nothing changed.
+- S-61: Keep open owner questions near the top of the ledger. Keep one entry per decision and update it in place. Remove it from the open list when answered or withdrawn, and keep the decision record.
 - S-39: Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
 - S-51: Each status pass first re-runs `bun scripts/loop/cli.ts context`; when the orchestrator's own `plugin.stale` is true, it follows the stale-orchestrator rule under Plugin upgrades before anything else.
 - S-40: Without a ledger location in the project procedure, ask the owner where the ledger lives before the first batch.
@@ -416,7 +420,7 @@ reference may add explanation around them but never softens one. The Test Plan a
 - S-24: Record each owner answer, dated, as a comment on the work item's issue, or in the workstream ledger when the work item has no issue, and point the sub-session there.
 - S-25: A feature handoff needs the owner to say it in the receiving session.
 - S-26: Verify every fact and link before relaying it.
-- S-27: Batch owner questions into one message, each with the decision, the options and a recommendation.
+- S-27: Batch new or changed owner questions into one message. Summarize each in the orchestrator chat with the work name, decision and exact revision or action, options, recommendation, what the answer allows, and the reply to give. Link the evidence so the owner can verify it if needed.
 - S-28: Relay each interface contract from the producing session to every consumer when it changes, and record it in the workstream ledger.
 - S-29: Each shared code area has one owning session at a time.
 
@@ -459,7 +463,7 @@ Around the sentences, the reference explains:
   S-40, S-47), so updating it needs no commit. If no such issue exists, the orchestrator asks the
   owner to create or name one.
 - **Status pass states.** Working, idle, pending, failed and archived, as the host shows them, plus
-  which sessions report `plugin.stale` and the release each waits for (S-38).
+  which sessions report `plugin.stale` and the release each waits for (S-19).
 - **Stops.** A message is recoverable by the orchestrator. An interrupt makes the session treat itself
   as stopped by the owner, and it may refuse a peer's resume message. Archiving is final.
 - **Emergency stop.** The glossary defines it; anything else is steered by message.

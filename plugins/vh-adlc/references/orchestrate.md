@@ -111,12 +111,18 @@ Run a status pass before every admission, after every sub-session report, and at
 
 Each status pass first re-runs `bun scripts/loop/cli.ts context`; when the orchestrator's own `plugin.stale` is true, it follows the stale-orchestrator rule under Plugin upgrades before anything else.
 
-Each status pass lists every sub-session's state and last report and updates the workstream ledger.
+Each status pass records every sub-session's state and last report in the workstream ledger.
 
 Record the state each sub-session shows on the host: working, idle, pending, failed or archived.
 Also record which sessions report `plugin.stale` and the release each one waits for.
 
-Each status pass ends with one table of every sub-session and every open owner question.
+Keep open owner questions near the top of the ledger. Keep one entry per decision and update it in place. Remove it from the open list when answered or withdrawn, and keep the decision record.
+
+On a routine status pass, tell the owner only about material changes to work or blockers and new or materially changed owner questions. Stay quiet when nothing changed.
+
+When the owner asks for `status`, refresh the ledger and reply in the orchestrator chat with one row per work item showing `Work | State | Blocker | Next step`, followed by all open owner questions.
+
+Summarize the work and blockers from the ledger and the sub-sessions' reports. Give the owner enough context to act from the orchestrator chat. Use the same question format as in Communication and stops for the full snapshot.
 
 Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
 
@@ -149,7 +155,7 @@ A feature handoff needs the owner to say it in the receiving session.
 
 Verify every fact and link before relaying it.
 
-Batch owner questions into one message, each with the decision, the options and a recommendation.
+Batch new or changed owner questions into one message. Summarize each in the orchestrator chat with the work name, decision and exact revision or action, options, recommendation, what the answer allows, and the reply to give. Link the evidence so the owner can verify it if needed.
 
 Relay each interface contract from the producing session to every consumer when it changes, and record it in the workstream ledger.
 
