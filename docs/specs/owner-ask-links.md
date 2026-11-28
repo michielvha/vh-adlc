@@ -421,6 +421,7 @@ None.
 | 2026-11-28 | R-12 | spec | `7e4f7c0e` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; convergence trigger fired, no revision |
 | 2026-11-28 | R-13 | spec | `5fdf3959` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-14 | spec | `627a5642` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; taken to the orchestrator before any revision |
+| 2026-11-28 | R-15 | spec | `e78f0d83` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 
 ### R-1
 
@@ -1031,6 +1032,24 @@ EVIDENCE: Design doesn't say where the temporary directory is created, and the r
 PROPOSAL: Say that the runner creates its temporary directory under `$TMPDIR` (for example with `mktemp -d`), and have the test set `TMPDIR` to an empty temporary folder and check that it is still empty after the refusal.
 
 R-13 resolution: F-01 resolved, apart from the new defect in F-01 above. Design now names a seam, the `--scan <dir>` mode. It runs the guard and the token-file check before anything else, so neither refusal needs `claude` or `codex`, and it fixes the token path at `$HOME/.config/vh-adlc/claude-token`. That matches the default in `plugins/vh-adlc/scripts/triage/controller-clients.ts:21`, which also accepts a `VH_ADLC_CLAUDE_TOKEN_FILE` override that the runner doesn't use. The Test Plan runs the test with `HOME` in a temporary folder and neither CLI on `PATH`, so it fits the Linux CI job. The unobservable "only the files it wrote" case is gone. Scope, Design, the Test Plan and T11 agree. F-02 resolved: comment 7243671667 on #207 (michielvha, 2026-11-28T18:17:00Z) records the orchestrator's keep-going decision under the owner's delegation, the summary cites it, and the R-11 and R-12 sentences now close the R-9 paragraph. Checks at the target: `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7` passes; `next` returns `spec review` (baseline-changed). Scope: scoped re-review since 5fdf3959 as `review-scope` reported (full false); only the document changed between the two commits (`git diff --stat 5fdf3959 627a5642`). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Token handling ("A full run's output folder is new, empty and outside the checkout, so a hit leaves the token only on the owner's local disk"); Design / AC-05 runner paragraph (the guard: "refuses to start unless the output directory is new or empty ... such as the evidence folder"); Test Plan / AC-05 ("with a new, empty `<out>`"); Tasks / T11 and T12; Context / Owner summary ("refuses an output folder that already holds anything, deletes nothing else")
+EVIDENCE: The no-deletion design depends on the claim that a full run's output folder is "outside the checkout". Nothing enforces that. The only guard is "new or empty", copied from `plugins/vh-adlc/scripts/triage/controller-clients.ts:4` (`if(fs.existsSync(output)&&fs.readdirSync(output).length)throw ...`), which never checks where the folder is. The Test Plan asks only for "a new, empty `<out>`". The guard paragraph gives the evidence folder as an example of a folder it protects, but `docs/internal/evidence/owner-ask-links/` does not exist before T12, so the runner accepts it as `<out>`. Before this revision, a token hit emptied the output folder. With that removed, a run whose `<out>` is the evidence folder or any other path inside the checkout leaves a token-bearing transcript as an untracked file in the repository, and the T12 step that commits that folder, or a broad `git add`, could commit and push it. The runner does exit non-zero and list the files, so this takes a second mistake. That is why I rate it should-fix rather than always-blocking. The gap traces to this revision: the deletion removed in response to R-14 F-01 used to cover this path. The product profile puts the user's repositories and credentials at stake.
+PROPOSAL: Have the guard also refuse an output directory inside the candidate checkout, or inside any Git work tree (`git -C <out-parent> rev-parse --show-toplevel` succeeds), before anything else. Add a test case to the AC-05 row: an empty `<out>` inside a Git repository is refused and left untouched.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks / T11 ("the test, run with `HOME` in a temporary folder and neither CLI on `PATH`"); Test Plan / AC-05 ("with `HOME` and `TMPDIR` set to empty temporary folders")
+EVIDENCE: This revision adds `TMPDIR` to the AC-05 test conditions to resolve R-14 F-02. T11 still names only `HOME`. T11 also says it "passes the cases the AC-05 row names", so an implementer would still set `TMPDIR`, but the two places now state different conditions.
+PROPOSAL: Change T11 to "with `HOME` and `TMPDIR` in empty temporary folders".
+
+R-14 resolution: F-01 resolved. The runner now "deletes nothing except its own temporary directory". On a hit, a full run or `--scan` "lists the matching file names, never the value, exits non-zero and leaves every file in place". The Test Plan's `--scan` case now requires that the folder's files stay untouched, and "empties that folder" is gone. The Owner summary, Design, the Test Plan and the cited record agree. The record is comment 7243710921 on #207 (michielvha, 2026-11-28T18:20:04Z), and it corrects the earlier "delete only files the runner wrote". F-02 resolved: Install now makes the directory "with `mktemp -d` under `$TMPDIR`", and the test checks that `TMPDIR` is still empty after the token-file refusal. That check can observe a runner that creates a profile and then removes it only if removal leaves `TMPDIR` empty, which is acceptable. Check at the target: `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7` passes. Scope: scoped re-review since 627a5642, as `review-scope` reported (full false). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
