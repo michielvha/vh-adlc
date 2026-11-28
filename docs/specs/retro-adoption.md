@@ -404,6 +404,7 @@ None.
 | 2026-11-28 | R-2 | spec | `2eb9d74d` | gpt-6.2-sol | procedural | 10 blocking, 9 should-fix, 1 nit |
 | 2026-11-28 | R-3 | spec | `69ae9cc8` | gpt-6.2-sol | procedural | 11 blocking, 8 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-28 | R-4 | spec | `792f8b28` | gpt-6.2-sol | procedural | 5 blocking, 8 should-fix |
+| 2026-11-28 | R-5 | spec | `b4982d75` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator under the owner's delegation, because R-4 F-01 is #101's accepted D-07 and F-04 and F-05 only #101 can clear: no blocking, 2 should-fix, 2 nits |
 
 ### R-1
 
@@ -902,6 +903,39 @@ SEVERITY: should-fix
 WHERE: Context (Owner summary, rollback); Design (Delivery, compatibility and rollback); Test Plan (AC-01 and AC-03)
 EVIDENCE: The rollback paragraph says earlier plugin versions ignore events because their names fail `REPORT_NAME`, then says the older and newer readers are the same code. The 0.38.0 plugin at `792f8b28` has no retro skill or history reader. The #101-only build at `0cb9e689` does have that reader, but this design keeps that build out of the published catalog. Comparing one reader before and after a write proves event-file invisibility for that reader, not what the previous published plugin will offer after rollback.
 PROPOSAL: Describe rollback to the previous published plugin separately from use of the #101-only reader. Verify that existing reports and events remain available when the combined version is reinstalled.
+
+### R-5
+
+MODEL: claude-opus-5-5
+TARGET: b4982d75
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Delivery, compatibility and rollback, "the one commit both features' checks cover"); Context (Owner summary, last paragraph, "runs its implementation review and gates on the combined branch")
+EVIDENCE: The revision says #101's session brings main into its branch, "resolves the conflicts in both manifests and `docs/user-guides/workflows.md`", and then runs "its implementation review, verification and completion gate at the combined branch head, the one commit both features' checks cover". This document's `covers` lists both manifests and `docs/user-guides/workflows.md`. `internal/fresh/fresh.go:165-181` marks an implementation review stale when a covered path changes between the reviewed commit and HEAD. #220's implementation review runs at the `feat/retro-adoption` head, before the main merge and conflict resolution. No step reruns #220's review or its AC-05 recorded runs at the combined head, so nothing supports the claim that #220's checks cover that commit. The sentence was added in this revision for R-4 F-04.
+PROPOSAL: Either add a step that reruns #220's implementation review at the combined head, or drop the claim and say that only #101's checks run there and that #220's evidence comes from its own branch head.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria (AC-05); Test Plan (AC-05); Design (Skill, recording outcomes and showing messages)
+EVIDENCE: The revised AC-05 requires the reply to state "the outcome `adopt` returned ... and that nothing, or nothing confirmed, was recorded", and to mark an unreadable latest entry "with whether a last readable decision exists". The AC-05 row's fixture only reaches `saved` and one `refused` (the schema pointer). It has no key with `basis: "earlier"`. A skill that reports `unconfirmed`, `unsaved` or `error` as recorded would pass, and so would one that shows every unreadable key as "no readable decision". R-4 F-03 asked for proof of how these results are reported, and R-4 F-10 asked for both messages in the proofs. The revision added only the schema pointer refusal and the `none` message.
+PROPOSAL: Add a fixture key whose sequence 2 is unreadable over a readable sequence 1 to the usefulness run, and grade the "last readable decision" wording. Either prove how `unconfirmed` and a failed write are reported, for example with an injected failure, or state their absence as a limit.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria (AC-05, "otherwise the reply states the outcome ... and that nothing, or nothing confirmed, was recorded"); Design (Skill, recording); Context (Owner summary, retry sentence)
+EVIDENCE: For an `unchanged` result the event already exists and its folder sync succeeded. Design has the skill report "the unchanged event", but read literally, AC-05's "otherwise" branch would require a reply saying nothing was recorded. The summary also says `adopt` reports unchanged "when the only event since is the one the same request wrote". Step 4 compares only the sequence and the state, so it cannot tell which request wrote the event. The Skill section does not say that a retry keeps the original `after`, and a fresh recording starts from `usefulness` and would write a new event instead.
+PROPOSAL: Make AC-05 treat `unchanged` as an existing matching event, and word the summary's retry sentence as step 4 decides it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Owner summary, planned proof paragraph)
+EVIDENCE: The summary lists recorded runs that "record an applied proposal, a correction, an ambiguous request, and ... show the report". The revised AC-05 row adds a fifth run, "I applied the schema pointer proposal.", which must leave the folder unchanged and report that the latest entry can't be read. The summary does not mention it.
+PROPOSAL: Add the refused unreadable-entry run to the summary's planned proof.
 
 ## Sources
 
