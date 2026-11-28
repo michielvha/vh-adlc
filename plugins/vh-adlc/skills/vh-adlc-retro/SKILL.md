@@ -93,8 +93,10 @@ limit (R-21 F-15).
 6. Write the report in the shape `references/retro.md` gives, edit its prose with
    `guides/humanize-prose.md` at the resolved revision, and show it to the owner in full, here in the
    conversation. The report is shown, never saved. Do not quote a credential value in it: describe it
-   instead, for example "the curl command passed a bearer token".
-7. Save the structured record: JSON with `format` 2 and one entry per candidate holding exactly its
+   instead, for example "the curl command passed a bearer token". Send the whole report as its own
+   message and end that message before step 7 runs `delimiter` or `save`: a record saved before the
+   owner saw the report it records is a failed run, even if the report follows.
+7. Only after the report is shown, save the structured record: JSON with `format` 2 and one entry per candidate holding exactly its
    `key`, `category`, `home_class`, `severity`, `status` and `recurs`, from the fixed values
    `references/retro.md` lists. It holds no prose, path or quote. Write each slug in plain words that
    name the problem, such as `settings-file-pointer`; never copy a value from the session or a file into
@@ -160,9 +162,11 @@ pattern the repository already solves differently, or a test that cannot fail.
 - Before proposing a candidate, search every file you read for a covering rule: instruction text that
   forbids the mistake, or a check that runs automatically in a hook or CI. A configured check nothing
   runs is not one. A covered candidate cites that rule's file and line, says why it did not hold, and
-  proposes no duplicate rule. Its change makes the rule hold where it failed: for example, moving the
-  rule to the step it governs, or adding the moment it applies, such as "before drafting a commit
-  message". "Keep the rule", "no change" or a restatement of the rule is not a change.
+  proposes no duplicate rule. Its change adds what the rule lacked when it failed, so the same mistake
+  cannot happen the same way: a check that refuses it, or the fact the rule depends on made available
+  where the agent acts, such as a record of the last test run that a commit-msg hook compares with a
+  claim that the tests pass. Moving or rewording the rule, "keep the rule" and "no change" are
+  restatements, not changes.
 - A candidate names only the instruction line it is about. The no-op sweep's verdicts on other lines
   stay in your notes and never appear in a candidate.
 
