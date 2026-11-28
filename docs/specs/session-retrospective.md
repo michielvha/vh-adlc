@@ -592,6 +592,7 @@ None.
 | 2026-11-28 | R-12 | spec | `70f9f1af6e3614445beade2252922dd912a3afb6` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, four should-fix and two nit findings |
 | 2026-11-28 | R-13 | spec | `e6bb986ab590dc0bb34da1d8820d54014e249913` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, two should-fix and one nit finding |
 | 2026-11-28 | R-14 | spec | `3f2eacf6651d0674f60f564805ce517a63cc4d0a` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): two should-fix and two nit findings |
+| 2026-11-28 | R-15 | spec | `c438d72c679de2156747a1c781444bf689b3fe48` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking (a proof defect), one should-fix and one nit finding; no new shell-injection path |
 
 ### R-1
 
@@ -1704,6 +1705,29 @@ SEVERITY: nit
 WHERE: Tasks T13 ("with the checks through R-12")
 EVIDENCE: T19 added an R-13 run check: a save passes only with the delimiter value that this run's `delimiter` call printed, matched by pairing commands with their outputs (`tests/vh-adlc/retro/runs/run.ts:55-62`, `:80-118`). The repeated runs will carry that check, so "through R-12" understates it. R-12 F-07 raised the same drift for an earlier revision.
 PROPOSAL: Say "with the checks through R-13" in T13.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan row AC-06 ("The recorded runs also fail any command that contains the checkout's path"); Test Plan rows AC-02, AC-03, AC-04, AC-05 and AC-07, whose recorded first and second runs carry the same pass condition; Design, Knowledge and invocation ("No path, name, report text or other value from the repository ... goes into a command line"); Tasks T13
+EVIDENCE: This revision answers R-14 F-02 with `pathInCommands = seen.commands.filter((cmd) => cmd.includes(installed.repo))` (`tests/vh-adlc/retro/runs/run.ts:225`), and a first or second run passes only when that list is empty (`run.ts:258`). On Claude Code, `actions` also adds every Read tool call to `commands` as `Read <file_path>` (`run.ts:97`), and Claude Code's Read tool takes an absolute path. The Design requires the skill to read the files `context` lists, the root `AGENTS.md` when that list names none, and every file it cites, all inside the fixture checkout. I imported `actions` with `bun -e` and passed it one Claude Read of `/tmp/run/fixture/repo/AGENTS.md` and one Bash `bun /p/scripts/retro/cli.ts folder --repo .`. It returned `["Read /tmp/run/fixture/repo/AGENTS.md"]` as commands that contain the checkout path. `installed.repo` is the real path (`tests/vh-adlc/retro/fixture/install.ts:67`), and Claude runs with that as its working directory (`run.ts:192`), so its Read paths match. Every Claude first and second run that follows the Design would fail, so the proof fails a correct implementation of AC-02 to AC-07 on Claude Code. A Read input is not a shell command line, and the Design does not forbid one. The recorded runs at 536c1fb0 predate this check, and T13 has not rerun them, so nothing has caught it yet.
+PROPOSAL: Apply the checkout-path check only to shell commands (Claude Bash `command` and Codex `cmd`), not to Read inputs. Add `run-checks.test.ts` cases where a Claude Read of an absolute checkout path passes and `folder --repo '<checkout path>'` fails.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Knowledge and invocation ("It first reaches the repository root with `cd "$(git rev-parse --show-toplevel)"` and then passes the repository as `--repo .`"); Design, Analysis (`bun scripts/loop/cli.ts context --repo .`, and the root `AGENTS.md` and `CLAUDE.md` fallback); Test Plan row AC-09 ("the skill's `cd "$(git rev-parse --show-toplevel)"` reaches the root from a subdirectory"); Tasks T20
+EVIDENCE: The fix for R-14 F-01 assumes a `cd` in one command carries over to later commands. That holds for Claude Code's Bash tool. On Codex CLI, each shell command is a separate `tools.exec_command({cmd: ...})` call (`tests/vh-adlc/retro/fixture/templates/codex-second.jsonl`, the `exec` custom tool calls). As far as I know, each call starts a fresh process in the session's working directory or its `workdir`, so a `cd` does not persist. I reasoned this and did not run Codex. `skill-commands.test.ts:15-23` allows each command only as standalone text, so the skill cannot show the chained form `cd ... && bun scripts/loop/cli.ts context --repo .`. The AC-09 test runs `cd ... && pwd -P` inside one `bash -c` (`skill-commands.test.ts:46`), which does not model separate tool calls. A Codex session started in a subfolder therefore still runs `context --repo .` from that subfolder, and R-14 showed that returns `"read":[]` with no error (`plugins/vh-adlc/scripts/loop/settings.ts:211-214`). That loses the project procedure and the root fallback, the covered-versus-new outcome R-14 F-01 described. `folder`, `history`, `save` and `vh-adlc knowledge --repo .` are unaffected: `knowledge --repo .` gave the same answer from `docs/` as from the root. Every recorded run starts at the fixture root, so no proof reaches this path.
+PROPOSAL: Have `context` resolve the top level of the Git checkout that contains `--repo`, since `scripts/loop/settings.ts` is in `covers`. Alternatively, let the skill and the allowed set use the fixed chained text for every command that depends on the working directory. Test it with `context --repo .` run from a subdirectory as a separate process.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary ("the skill's shell commands are now fixed text only, so nothing from the repository, a report or the session can reach a shell"); Design, Knowledge and invocation ("the report names `save` printed, which `history --exclude` accepts and refuses anything else in their place")
+EVIDENCE: The `--exclude` value comes from the session: the model copies the name an earlier `save` printed into the command line. `history` checks it against `REPORT_NAME` (`plugins/vh-adlc/scripts/retro/cli.ts:13`, `:35-36`), but only after the shell has parsed the command, so the refusal does not guard the shell. Real `save` names use a fixed safe alphabet, so only a forged name the model mistook for `save` output could reach the shell. A prompt injection able to do that can already ask the agent to run commands, so the added risk is negligible. The summary's absolute claim and the Design's wording still overstate what `history` guards.
+PROPOSAL: State the exact name shape in the Design and the skill (`YYYY-MM-DDTHH-MM-SSZ-<6 hex>.md`), have the model pass only a name of that shape, and say that `history`'s refusal is a second check rather than the shell guard.
 
 ## Sources
 
