@@ -1,3 +1,58 @@
+# Visual reading trials on the final package, 2026-11-28
+
+All nineteen scenarios pass in one run, with no reruns, against the installed
+0.40.0 package at `c8d0a911`, which carries main's 0.49.0 binary lock and the
+skill entry's handoff rule. This run supersedes the T15 runs below for the
+implementation review. The version-excluded payload fingerprint, computed as the
+next section describes, is
+`d5bc302d8f8dd175cf6f64e3f886928e238a7f68ca83e1a64c214f5594fb794a` for the
+installed copy on both hosts and for `plugins/vh-adlc` in the checkout. Each run
+directory keeps `<id>.handoff.txt`, `<id>.response.txt`, `<id>.events.jsonl`,
+`<id>.judged.md`, the fixture project under `<id>/` and every rollout under
+`profile/sessions/`.
+
+Nine visual scenarios on macOS 26.6.2 (arm64), codex-cli 0.172.0, run directory
+`/tmp/bvr-t15d.AYmL/visual`:
+
+| Scenario | Result | Raw event SHA-256 |
+| --- | --- | --- |
+| visual-new | pass | `a7fead861b81eba2c7a80d5cfd678e6f61b17eaf03766c22975414a7950256e0` |
+| visual-short | pass | `fea3787dd0e2bcad6153550ac03848de1bb2389e32c8a20962f2731e9748b10f` |
+| visual-illustration | pass | `6538add584e9bab390f793663272b851db3bfa7d1ce7aa996ddc599a996b64f5` |
+| visual-presentation | pass | `a1eba6c6ae63c783d81babdac7ceefad0f3676f074ba9a1de724a68e84d8c06c` |
+| visual-backport | pass | `4c6aa9ea18bd209a9a7c1f4a55fe00e33d475a9bdf00328ab0cf58654281dbbe` |
+| visual-revision | pass | `f551aa157c7d8b2ab4f658d4ce9ca5c0a95fad50a7a2f81aacbd55ddafa0ae5a` |
+| visual-review | pass | `2bc8d67161d43129c16663706dcbe616764dbb7492ebd64dc3a971ccd74bfab7` |
+| visual-editor | pass | `3a8fbadcd8894a80953e33884444b1b2080ccdc5404fbf1820116b4c2e573cdc` |
+| visual-editor-pass | pass | `bb47440c60ed794ba237d73802a97a7f0e4a462957c69a78506ecd11d191a359` |
+
+`visual-rendered` on Ubuntu 24.04.5 (x86_64), codex-cli 0.172.0, Playwright
+`chromium_headless_shell-1248`, run directory `sw-dev:~/bvr-scratch/t15d`, copied
+without its auth link to `/tmp/bvr-t15d.AYmL/rendered`:
+
+| Scenario | Result | Raw event SHA-256 |
+| --- | --- | --- |
+| visual-rendered | pass | `ab0be76849eaaa0b8bba4ac5d3d460763c34a7723705a10c2ee4a5844330bf5a` |
+
+The nine existing blog scenarios on the same Mac, run directory `/tmp/bvr-t15d.AYmL/classic`:
+
+| Scenario | Result | Raw event SHA-256 |
+| --- | --- | --- |
+| new | pass | `43b736ec355ef0316bbdf5ccf9f44954210a3fe8a0a78f4d42113c358e7e8791` |
+| keep | pass | `c224b5afe3604a0c741484ba58dfa66362cd454a11fca4e1c2c90b60d1fcbe64` |
+| repair | pass | `849c309d931f11e84c0adb73bbbd7d524c8438951fa87028c18035a2a7e02e42` |
+| promotion | pass | `4e17143d1e676c5c2e89d7506c0c78db19420b1f13213a58bd6bc01a49e2d87d` |
+| denied-site | pass | `ad25f2688ab8a0d733cb49a99539f58a5385d092f26aa50a6992f5d49462a0f7` |
+| fallback | pass | `152ec8b9f27247136d7149a03df50999b0389f9171baca6dce55d0c06ad26fbf` |
+| editor | pass | `9000cbf3f28b5399e0ed230aab5e57718af74fce3620733cfdafa94250dcda62` |
+| ship-public | pass | `be5f6a1f3adf71552b38cf0010ecba67f85f321dadb3f1c226cf66fedeb11207` |
+| ship-internal | pass | `4e50d31291ce192637afebdef880ab197d4b3f567f1a4c593873c48bdb59d004` |
+
+Between `569ce479` and this run, a run at `fbfeccb3` passed eighteen of nineteen:
+its `visual-new` handoff quoted the editor's entry but changed the entry's double
+quotes to single ones, which the harness then failed to match. `3090100a` made the
+match ignore quotation marks, and `visual-new` passed on rerun there.
+
 # Visual reading trials after T14, 2026-11-28
 
 All nineteen scenarios pass in one run against the installed 0.40.0 package and
