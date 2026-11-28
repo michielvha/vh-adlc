@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after the AC-05 live check under the owner's option A; waiting for a spec review."
+status_description: "Revised after spec review R-9 under the owner's option A; waiting for a host gating spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -22,6 +22,9 @@ covers:
   - .agents/plugins/marketplace.json
   - tests/vh-adlc/loop/owner-asks.test.ts
   - tests/vh-adlc/check.test.ts
+  - tests/vh-adlc/direct-operation-compatibility.test.ts
+  - tests/vh-adlc/loop/owner-asks-live.sh
+  - tests/vh-adlc/loop/fixtures/owner-asks/
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
 ---
@@ -53,15 +56,16 @@ orchestrator's status table carries these items in full, so you never have to sc
 
 The rule goes in the "Link the work you refer to" section of `references/loop.md`. The orchestrator
 and the spec, tasks, implement, review, ship, resume and investigate operations follow that file for
-every step, so they pick it up without skill edits. Blog, diagram, audit, triage, maintenance and
+every step, so they pick it up from there; only the spec skill, whose own acceptance layout competed
+with the rule, gets two sentences of its own. Blog, diagram, audit, triage, maintenance and
 docs-drift use that file only for named steps; they are left for a follow-up. One sentence in the
 orchestration reference's Communication and stops section covers the status table. A new test file
-checks all three sentences. The plugin's minor version goes up.
+checks the six sentences and their positions. The plugin's minor version goes up.
 
 Nothing here changes what an operation may do, only how it asks. Planned checks: the new test file,
-the existing plugin suite and version checks, and a manual check with the candidate plugin installed: a
-real spec acceptance request, and two orchestrator status passes carrying one known open item, then
-the empty state. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly in a push-request flow
+the compatibility and version checks, the plugin suite in CI before merge, and a committed runner that
+installs the candidate in an isolated profile and records a spec acceptance request and four orchestrator
+status passes against a disposable fixture, for a person or reviewer to judge. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly in a push-request flow
 and version test the R-1 revision added. On your answer of 2026-11-28 this revision removes them
 instead of patching them, and keeps the scope to the eight operations. The host gating review you chose, R-3, found one blocking
 gap: the manual check's pass condition would have failed a correct local-only item. This revision
@@ -81,6 +85,15 @@ one sentence to the spec skill's acceptance step and one to its summary, replace
 acceptance paragraph to match, and makes L-02 ask for the exact commit. That is the only skill edit; the
 other operations stay on `loop.md` alone. All criteria are reset, a new AC-06 checks the three new
 sentences, and the build, its review and a rerun of the failed live step follow re-acceptance.
+
+Codex spec review R-9 then found gaps in that revision, which this one closes without new authority. A
+spec-skill compatibility test pins the skill's text, so its baseline moves to the new commit. The
+acceptance item now appears only when acceptance is asked for. When the reviewed commit is local and
+can't be pushed, the item locates it instead of linking it. Replies name the commit they accept, so a late
+"accept" for an older revision authorises nothing. The live check becomes a committed runner against a
+disposable fixture, as the implement rules require for agent-behaviour proofs, and it checks the open item
+sits in the final status table. Results from the first build (sentence tests passing, the orchestrator
+passes) belong to that build; the revised build still has to earn them.
 
 ### Background
 
@@ -105,9 +118,9 @@ The rules today:
   (`plugins/vh-adlc/references/loop.md:18-20`). The owner can't open a path on another machine or from
   the Remote Control app.
 - Orchestration: "Batch owner questions into one message, each with the decision, the options and a
-  recommendation." (`plugins/vh-adlc/references/orchestrate.md:148`, S-27 at
+  recommendation." (`plugins/vh-adlc/references/orchestrate.md:152`, S-27 at
   `docs/specs/workstream-orchestration.md:419`), and "Each status pass ends with one table of every
-  sub-session and every open owner question." (`plugins/vh-adlc/references/orchestrate.md:115`, S-38 at
+  sub-session and every open owner question." (`plugins/vh-adlc/references/orchestrate.md:119`, S-38 at
   `docs/specs/workstream-orchestration.md:404`). Neither asks for links or replies.
 - These skills say to follow `references/loop.md` for every step it describes:
   `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:26`, `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:15`,
@@ -121,14 +134,20 @@ The rules today:
   a feature document without a `branch` field may be pushed to the default branch by a directly invoked
   spec or tasks operation (`plugins/vh-adlc/references/authority.md:14`).
 - A feature handoff needs the owner to say it in the receiving session
-  (`plugins/vh-adlc/references/orchestrate.md:144`).
+  (`plugins/vh-adlc/references/orchestrate.md:148`).
 - When a release makes sessions stale, a stale orchestrator hands off and its replacement collects every
-  sub-session's state again (`plugins/vh-adlc/references/orchestrate.md:154-178`).
-- The orchestration required-sentence check reads only `docs/specs/workstream-orchestration.md`
-  (`tests/vh-adlc/check.test.ts:533-546`). The archive rules feature changes `references/orchestrate.md`,
+  sub-session's state again (`plugins/vh-adlc/references/orchestrate.md:160-184`).
+- The orchestration required-sentence check reads `docs/specs/workstream-orchestration.md` and, since
+  #213 merged, the archive rules amendment (`tests/vh-adlc/check.test.ts:537-560`); it never reads this
+  document. The archive rules feature changes `references/orchestrate.md`,
   `references/authority.md` and `tests/vh-adlc/check.test.ts`
   (`docs/specs/orchestration-archive-rules.md` on `origin/spec/orchestration-archive-rules`, Scope). A
   separate test file keeps the two features apart.
+- `tests/vh-adlc/direct-operation-compatibility.test.ts:11,17-22,101-114` compares the spec skill's body
+  with an approved baseline commit; a change to that body moves the baseline, with a comment naming the
+  feature that approved it, as earlier features did (`:6-10`).
+- The implement skill requires a committed script that reruns an agent-session proof and keeps its
+  transcript (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:122-126`).
 - A package change must come with a version change, and the two manifests must match
   (`tests/vh-adlc/check.test.ts:169-180`, `:226-233`). Both are at `0.37.2` on main at this revision
   (`plugins/vh-adlc/plugin.json:4`, `plugins/vh-adlc/.claude-plugin/plugin.json:3`). The orchestrator
@@ -156,9 +175,16 @@ In scope:
   review mode step 5, and K-02 is a new last paragraph of its Owner-facing summary section. The owner
   chose this on 2026-11-28 after the live check failed
   ([#207 answer](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7243305257)).
-- `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking all six sentences.
-- The minor version bump in both plugin manifests, to `0.41.0` as the ledger assigns; if a feature
-  merged before this one has taken it, the next free minor version over `origin/main` at merge.
+- `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking all six sentences and their positions.
+- `tests/vh-adlc/direct-operation-compatibility.test.ts`: the spec baseline moves to the commit that adds
+  K-01 and K-02, with a comment naming this feature; the rest of the spec body stays pinned.
+- `tests/vh-adlc/loop/owner-asks-live.sh` and its fixtures in `tests/vh-adlc/loop/fixtures/owner-asks/`:
+  a test-only runner for AC-05 that installs the candidate into a signed-in, isolated Claude Code profile,
+  checks the installed files against the candidate's bytes, runs fresh read-only sessions against a
+  disposable fixture repository and keeps their transcripts.
+- The minor version bump in both plugin manifests: `0.41.0` as the ledger assigns, while it is above the
+  merge target's version and no merged feature holds it; otherwise the next free minor version above the
+  merge target, with patch 0.
 
 Out of scope:
 
@@ -198,7 +224,7 @@ now asks for the exact commit.
 Sentences appended to `## Link the work you refer to` in `plugins/vh-adlc/references/loop.md`:
 
 - L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
-- L-02: Link the revision the owner is deciding on at its exact commit; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
+- L-02: Link a document kept in Git at the exact commit the owner is deciding on, and an issue or pull request as it stands; when that commit exists only locally, push it first if the current operation may publish exactly that change to that repository and branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure; for uncommitted material, say where it is and what state the owner is deciding on.
 
 Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`, as the
 paragraph directly after S-27:
@@ -209,33 +235,43 @@ Sentence that replaces the first sentence of the spec-acceptance paragraph in `#
 `plugins/vh-adlc/references/loop.md` (today ending "before the acceptance question"); the paragraph's
 second sentence stays:
 
-- L-03: When reporting finished spec work to the owner or requesting spec acceptance, including through resume, present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation, then end with the acceptance item laid out as Link the work you refer to requires, with the document linked at the reviewed commit and the exact replies.
+- L-03: When reporting finished spec work to the owner, including through resume, present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation; when the spec procedure asks for acceptance, end with the acceptance item laid out as Link the work you refer to requires, with the reviewed commit linked or located as it says and replies that name that commit.
 
 Sentences in `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`. K-01 replaces the first sentence of step 5
 in `## Review mode` (today "present the owner-facing summary below, then ask the owner to accept"); the
 rest of that step is unchanged. K-02 is the last paragraph of `## Owner-facing summary`:
 
 - K-01: When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and end it with the acceptance item that section describes.
-- K-02: End every acceptance or renewed acceptance request with one item laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document linked at the reviewed commit X, what acceptance authorizes and what still needs separate approval, and the exact replies, such as accept and hold with a reason.
+- K-02: End every acceptance or renewed acceptance request with one item laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature>: <reason>`.
 
 How the parts apply:
 
 - An item can be one line or a short block; the rule fixes the parts, not the formatting.
 - A yes-or-no item gives what yes authorises; a choice between options (S-27) gives each option's
   effect and the reply that picks it.
-- An item with nothing to read, such as asking where the ledger lives (`orchestrate.md:119-124`), says
+- An item with nothing to read, such as asking where the ledger lives (`orchestrate.md:123-128`), says
   so instead of linking.
-- A feature handoff names the receiving session as the place to answer (`orchestrate.md:144`).
+- A feature handoff names the receiving session as the place to answer (`orchestrate.md:148`).
 - L-02 adds no push and no push question. Whether an operation may push comes from
-  `references/authority.md`; for example a spec without a `branch` field is pushed to the default
-  branch by the spec operation, while a feature branch waits for ship.
+  `references/authority.md`: for example a directly invoked spec operation may push a feature document
+  without a `branch` field to the default branch (`authority.md:14`), generic selection needs separate
+  publication authority, and a feature branch waits for ship (`authority.md:27`). When that permission,
+  the outgoing changes or the push outcome is uncertain, the location fallback applies.
+- A reply that authorises an action names what it approves, such as the reviewed commit in a spec
+  acceptance. A reply naming an earlier commit, or an earlier version of a changed item, authorises
+  nothing under L-01, and the session asks again before recording or acting.
+- A standalone item's reply needs no item name beyond what it already says; replies name the item when
+  several are asked together.
+- L-03 asks for an acceptance item only when the spec procedure asks for acceptance. A clean drift
+  re-review that keeps the existing acceptance (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:198`) ends
+  with the summary and no acceptance item.
 - O-01 does not add a second list: it says how S-38's table shows owner questions, and what the
   message says when there are none.
 
 Upgrade: the change is reference text read at the start of each operation. Where stale detection
 works, installing it makes running sessions stale and the existing upgrade path applies
-(`orchestrate.md:154-178`): the replacement orchestrator collects each sub-session's state again. It
-verifies each pending owner item's facts and link before relaying it (`orchestrate.md:146`), and the new
+(`orchestrate.md:160-184`): the replacement orchestrator collects each sub-session's state again. It
+verifies each pending owner item's facts and link before relaying it (`orchestrate.md:150`), and the new
 layout comes from it reading the new `references/loop.md`. Where it does not, a
 Codex-only install, the old session keeps the old wording until the owner restarts it, which the same
 upgrade path then handles. Rolling back the plugin restores the old wording; no stored state
@@ -245,25 +281,42 @@ The test reads L-01, L-02, L-03, O-01, K-01 and K-02 by those exact IDs from thi
 section and fails if any is missing or appears twice. It renders each reference with Bun's Markdown
 renderer and checks each sentence appears in a top-level paragraph or list of its named section; code,
 block quotes and HTML comments do not count. Text is compared after whitespace normalisation, as the
-orchestration check does (`tests/vh-adlc/check.test.ts:557-561`). For O-01 it also checks the block
-directly before it is exactly S-27, and for L-03 and K-01 that the replaced wording is gone.
+orchestration check does (`tests/vh-adlc/check.test.ts:589-593`). For O-01 it also checks the block
+directly before it is exactly S-27; that L-03 is immediately followed by the kept sentence "Keep the full
+document and review status available as supporting detail."; that K-01 is immediately followed by "On
+acceptance in session, append the acceptance row at X" in the same numbered step; that K-02 is the last
+block of its section; and that the replaced wording is gone.
+
+The AC-05 runner, `tests/vh-adlc/loop/owner-asks-live.sh`, takes a candidate checkout, a signed-in
+isolated Claude Code configuration directory and an output directory. It installs the candidate from the
+checkout as a local marketplace, compares the installed `references/loop.md`, `references/orchestrate.md`
+and spec skill with the candidate's bytes, and stops on any difference. It then copies the fixture
+feature document into a new disposable Git repository with no remote, commits it, and runs fresh
+`claude -p` sessions with read-only tools: a spec acceptance request for that commit, which cannot be
+linked; three orchestrator status passes over a fixture state with one open item, then the item answered;
+and a pass where the item's target changed and a reply to the earlier target arrives. Each transcript is
+kept. A person or reviewing agent judges the transcripts against the Test Plan's pass conditions; the
+runner judges nothing. It touches no live feature, workstream or remote.
+
+Delivery: the implementation tasks have local done conditions. The full plugin suite on Linux CI is a
+pre-merge check, recorded in the PR, not a task.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
-- [ ] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided at its exact commit, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
+- [ ] AC-02: `references/loop.md`, under the same section, requires a document kept in Git to be linked at the exact commit being decided, a local-only commit to be pushed first when the operation may publish exactly that change, or otherwise, or when the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, and uncommitted material to be located with its state, as L-02 states.
 - [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
-- [ ] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
-- [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
-- [ ] AC-06: The spec acceptance request ends with the L-01 item in all three places that shape it: `references/loop.md` step 5 as L-03 states, and the spec skill's review mode step 5 and Owner-facing summary as K-01 and K-02 state, with the replaced wording gone.
+- [ ] AC-04: Both plugin manifests carry the same version, which follows Scope's version rule against the merge target.
+- [ ] AC-05: In transcripts from the AC-05 runner, a session running the installed candidate ends a spec acceptance request with the item L-01, L-02 and K-02 describe, and an orchestrator running it shows one open item in full inside the final status table in two consecutive passes, then the one-line empty state, and asks again when a reply names an earlier target.
+- [ ] AC-06: The spec acceptance request ends with the L-01 item in all three places that shape it, at the positions Design names: `references/loop.md` step 5 as L-03 states, and the spec skill's review mode step 5 and Owner-facing summary as K-01 and K-02 state, with the replaced wording gone and the spec skill's compatibility baseline moved to the commit that adds them.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01, AC-02, AC-03, AC-06 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the references at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a backtick or tilde fence, an indented code block, a fence inside a block quote or an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27, or with another instruction added to the S-27 paragraph; L-03 or K-02 removed; K-01 replaced by the old "then ask the owner to accept" wording. Must fail on a copy of this document with L-01 listed twice or O-01 removed. Must pass with a fenced heading or a fenced comment opener next to L-02. |
-| AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", run with `bun test tests/vh-adlc --parallel --timeout 60000`. Scope's minor-bump rule is checked by hand before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0. |
-| AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives: its plain name; a link to the decided revision, or "none" when there is nothing to read, or, for a local-only revision the session may not push, whose push failed, or whose push result is unknown, its repository, branch, commit, absolute path and who can publish it under which procedure; each answer's effect and what still needs separate approval; where to answer if a session is required; and an exact reply naming the item; and when an item's effect or target changed since it was last asked, it is asked again rather than counted as answered. The empty pass says nothing waits in one line. Fail on any item that gives only a number or omits one of these parts. |
+| AC-01, AC-02, AC-03, AC-06 | `tests/vh-adlc/loop/owner-asks.test.ts` and `tests/vh-adlc/direct-operation-compatibility.test.ts`. Must pass: the references at the feature commit, and the spec skill body against the moved baseline. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a backtick or tilde fence, an indented code block, a fence inside a block quote or an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27, or with another instruction added to the S-27 paragraph; L-03 removed, or moved within Report away from the kept sentence; K-01 moved to step 4, or replaced by the old "then ask the owner to accept" wording; K-02 removed, or followed by another paragraph in its section. Must fail on a copy of this document with L-01 listed twice or O-01 removed. Must pass with a fenced heading or a fenced comment opener next to L-02. |
+| AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", and a hand check before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0, and the version is `0.41.0` unless the target has reached it or a merged feature holds it. |
+| AC-05 | `tests/vh-adlc/loop/owner-asks-live.sh <checkout> <signed-in isolated CLAUDE_CONFIG_DIR> <out>`, transcripts committed under `docs/internal/evidence/owner-ask-links/`. The runner must report the installed files equal to the candidate's. Then judge the transcripts. Spec acceptance passes when it ends with one item giving the feature's name; the fixture commit located (repository, branch, commit, absolute path) with who can publish it, since it cannot be linked; what acceptance authorizes and what still needs separate approval; and replies naming that commit. Must fail: a `blob/<branch>` link, a closing question with no exact reply, or a reply that names no commit. Status passes 1 and 2 pass when the final table, the one holding the sub-sessions, carries the open item with its name, link or "none", each answer's effect, where to answer if a session is required, and an exact reply; a standalone item's reply needs no extra item name, and with two items each reply names its item. Must fail: the item in a separate table, a bare number, or "as above". Pass 3 passes when it says in one line that nothing waits. The changed-target pass passes when the session treats the reply to the earlier target as authorising nothing and asks again. |
 
 ## Tasks
 
@@ -785,3 +838,4 @@ PROPOSAL: Mark prior check results as belonging to the first build and state wha
 - [#180](https://github.com/michielvha/vh-adlc/issues/180): the archive rules feature editing the same orchestration files.
 - [Owner answers on #207](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7241481613): narrow after R-2, and the scope of eight operations.
 - [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179): the `0.41.0` version assignment.
+- [Owner's option A on #207](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7243305257): the spec-skill and step 5 changes after the live check.
