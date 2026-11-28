@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for the R-2 findings; waiting for the next spec review."
+status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3; waiting for the next spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -18,9 +18,9 @@ covers:
 
 # Plan: Retro adoption tracking
 
-Record whether each `vh-adlc-retro` proposal was applied or declined, and report how many were, by
-category and home class, with whether applied fixes later recurred. It ships in the same release as
-session retrospective (#101) and builds on its record format and commands.
+Record whether each `vh-adlc-retro` proposal was applied or declined, as the owner says it, and report how
+many were, by category and home class, with whether applied fixes later recurred. It ships in the same
+release as session retrospective (#101) and builds on its record format and commands.
 
 ## Context
 
@@ -31,13 +31,16 @@ records what happened to a proposal afterwards. You can't tell which proposals y
 declined, or whether an applied fix held. You asked for this in v1 on 2026-11-28 ("We should build all
 the machinery so that it's there").
 
-The feature adds three things. When you tell the agent "I applied X" or "I declined X", the retro skill
-saves a small adoption event for that proposal's key. During a later retro, for proposals in the
-repository that are still marked proposed, the skill looks for a rule or check that now covers them;
-`adopt` records `applied`, marked as observed, only when Git shows the line it found was committed after
-the report that proposed it. And when you ask how useful the retro has been, the skill shows a read-only
+The feature adds two things. When you tell the agent "I applied X" or "I declined X", the retro skill
+saves a small adoption event for that proposal's key; this works for every home, repository, plugin or
+your user-level files. And when you ask how useful the retro has been, the skill shows a read-only
 report: every proposal with its state, counts by category and home class, and for each applied proposal
-how many retros ran since and whether any of them found it recurring.
+how many retros ran since and whether any of them found it recurring. A proposal nobody recorded stays
+`proposed` and shows up in that report, so you can record it later.
+
+After three reviews you narrowed the scope ("220 A"): v1 doesn't detect adoption automatically. A later
+retro checking whether a proposed change landed in its home moves to #214, with the hard cases the
+reviews found (Deferred D-01).
 
 Events are separate write-once files in the existing report folder, owner-only like the records, one
 numbered sequence per key. The saved records are never changed, and #101's history reader ignores the
@@ -47,22 +50,20 @@ text: the event goes in on stdin through the random-delimiter handoff `save` use
 approval or writable root that saving a record needs; the usefulness report only reads. The retro still
 changes nothing in the repository.
 
-The latest event for a key decides its state, so you can correct an observed `applied` by saying
-"declined", or confirm it by saying "applied". Each write names the latest event it read and is refused if
-another event came since, so a stale or replayed request never undoes a newer decision, and observation
-never touches a key that has any event.
+The latest event for a key decides its state, so you can correct a decision by stating the new one. Each
+write names the latest event it read and is refused if another event came since, so a stale or replayed
+request never undoes a newer decision, and a retry after a lost reply doesn't write twice.
 
-Excluded: the periodic retro on the retro (#214), observed adoption for plugin and user-level homes,
-editing or deleting events, and per-report adoption state.
+Excluded: automatic adoption detection (#214), the periodic retro on the retro (#214), editing or
+deleting events, and per-report adoption state.
 
 Planned proof: script tests for both commands and the fixed-text command test, and recorded runs on
-Claude Code and Codex CLI for the observed check, for recording an applied, a declined and an ambiguous
-proposal through intake, and for showing the report. Nothing has run yet. R-1 and R-2 found blocking
-issues; this revision answers them. Acceptance authorises the implementation on `feat/retro-adoption`.
-The claim commit is pushed to main when `vh-adlc-implement` is invoked directly; through generic
-selection it needs a separate publication request. Pushing the feature branch and opening its PR need a
-ship request. #101's PR should merge to main only after this feature merges into its branch, so both
-reach the catalogs together; merging stays yours.
+Claude Code and Codex CLI that go through intake to record an applied proposal, a correction, an
+ambiguous request, and to show the report. Nothing has run yet. Acceptance authorises the implementation
+on `feat/retro-adoption`. The claim commit is pushed to main when `vh-adlc-implement` is invoked
+directly; through generic selection it needs a separate publication request. Pushing the feature branch
+and opening its PR need a ship request. The PR targets #101's branch, and #101 merges to main only after
+it, with #101's implementation review and gates run again on the combined branch; merging stays yours.
 
 ### Background
 
@@ -70,13 +71,14 @@ Harm: the owner, the retro's only regular user so far, can't judge whether its p
 whether applied fixes hold. Every run adds proposals whose fate goes unrecorded, and the gap doesn't heal:
 a decision that isn't recorded when it happens is lost, and a decline leaves no trace in Git.
 
-Simplest alternative without machinery: the owner keeps a manual note, or #214's periodic review works out
-adoption from Git history and the statuses records already carry (`covered`, `fix-not-held`,
-`feat/session-retrospective:plugins/vh-adlc/scripts/retro/record.ts:10`). The design beats it because
-reconstruction can't see declines, nor changes in user-level or plugin homes outside the repository's
-history, and the owner asked for the machinery in v1 (#101, owner decision of 2026-11-28). Records
-already carry stable keys, so the added machinery is one write command that reuses `save`'s owner-only
-helpers and one read-only report.
+Simplest alternative without machinery: the owner keeps a manual note of decisions. A note captures
+declines, but the owner would then match each decision to the retro's keys by hand and, for every applied
+fix, check each later retro's records for that key to see whether it recurred; the saved records already
+hold the keys and recurrence statuses that make that check automatic. Reconstruction from Git and the
+existing statuses (`covered`, `fix-not-held`,
+`feat/session-retrospective:plugins/vh-adlc/scripts/retro/record.ts:10`) misses declines and homes outside
+the repository. The owner asked for the machinery in v1 (#101, owner decision of 2026-11-28). The added
+machinery is one write command that reuses `save`'s owner-only helpers and one read-only report.
 
 Current state, on `feat/session-retrospective` at `0cb9e689`:
 
@@ -85,17 +87,16 @@ Current state, on `feat/session-retrospective` at `0cb9e689`:
   JSON with a final newline (`record.ts:71`), written through an exclusive owner-only temporary file linked
   to a free name `<UTC second>-<6 random hex>.json` (`plugins/vh-adlc/scripts/retro/save.ts:11`,
   `save.ts:104`), with macOS access-control entries stripped (`save.ts:91`). It syncs the file, not the
-  folder. A record may hold no candidates.
-- A status of `covered` or `fix-not-held` means the retro found a covering rule when it raised the
-  candidate; `new` and `recurring` mean it found none among the files it searched
-  (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:146`, `SKILL.md:156`, `SKILL.md:176`).
+  folder, and reports a temporary file it could not remove as a warning on a saved record
+  (`save.ts:61`). A record may hold no candidates.
 - `history` reads only names matching `REPORT_NAME`, a timestamp, six hex digits and `.json` or `.md`
   (`record.ts:14`, `history.ts:53`), skips links and special files, refuses a report folder others can
   read (`history.ts:49`), and returns candidate rows and skipped names, not the list of valid reports.
   A name ending in `.adoption.json` doesn't match, so `history` ignores event files. This feature leaves
   `history.ts` unchanged.
 - Data reaches `save` only on stdin through a heredoc with a fresh `RETRO_REPORT_<32 hex>` delimiter
-  (`cli.ts:95`), and the skill's commands are fixed text (`SKILL.md:21`), held by
+  (`cli.ts:95`), and the skill's commands are fixed text
+  (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:21`), held by
   `tests/vh-adlc/retro/skill-commands.test.ts`.
 - Intake sends a retrospective request to the retro skill (`plugins/vh-adlc/references/lifecycle.md:58`),
   with no route for recording adoption or asking about usefulness.
@@ -104,14 +105,15 @@ Current state, on `feat/session-retrospective` at `0cb9e689`:
   `./plugins/vh-adlc` from the repository with no version or release ref
   (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`), so what is on main is what
   installs.
+- A change to a path #101 covers makes #101's implementation review stale, and its gates enforce that
+  (`internal/fresh/fresh.go:165`, `internal/gate/gate.go:81`).
 
 ### Terminology
 
 | Term | Meaning |
 | --- | --- |
-| Adoption event | A write-once file recording that a key was applied or declined, by the owner or by observation |
-| Proposed | A key that saved reports list and no event names |
-| Observed | An `applied` event `adopt` recorded after Git showed the covering line was committed after the proposing report |
+| Adoption event | A write-once file recording that the owner applied or declined a key's proposal |
+| Proposed | A key that saved reports list and no readable event names |
 | Retros since | Valid reports whose names sort after the report an applied event names |
 | Recurred after applied | One of the retros since lists the key as `recurring` or `fix-not-held` |
 
@@ -120,30 +122,29 @@ Current state, on `feat/session-retrospective` at `0cb9e689`:
 - `plugins/vh-adlc/scripts/retro/`: `adopt` and `usefulness` commands in `cli.ts`, with their logic in
   new modules. `save.ts` exports its folder-refusal check and its full-write loop for `adopt` to reuse,
   with no change to `save`'s behaviour.
-- `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`: the description and steps for recording an adoption,
-  the observed check and the usefulness report, and the effects paragraph naming event files.
+- `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`: the description and steps for recording an adoption
+  and showing the usefulness report, and the effects paragraph naming event files.
 - `plugins/vh-adlc/references/retro.md`: the event format and the usefulness report's fields.
 - `plugins/vh-adlc/references/lifecycle.md`: the retro row also takes a request to record a retro
   proposal as applied or declined, or to show how useful the retro has been.
 - `tests/vh-adlc/retro/`: script tests for both commands, the allowed commands in `skill-commands.test.ts`,
-  the recorded-run checks for `adopt`, an adoption fixture variant and checklist items.
+  the recorded-run checks for `adopt`, a fixture variant with seeded events, and checklist items.
 - Plugin version 0.42.0 in both manifests; the retro row in `docs/reference/compatibility.md` gains
   `adopt`'s write access under Codex; the retro entries in `docs/reference/marketplace.md` and
   `docs/user-guides/workflows.md` mention adoption tracking.
 
-Out of scope, by name: the periodic retro on the retro that feeds back into the retro's instructions
-(#214); observed adoption for `vh-adlc` and `user` homes, which have no Git history the check can read;
+Out of scope, by name: a later retro detecting that a proposed change landed and recording it (owner cut,
+D-01, #214); the periodic retro on the retro that feeds back into the retro's instructions (#214);
 editing, deleting or compacting events; per-report adoption state; recording adoption for a key no saved
 report lists; changing #101's record format or `history`; any repository, tracker or network write; and a
 command that lists events raw.
 
-Not handled: the observed check proves that the line the skill found was committed after the proposing
-report, but whether that line covers the problem a key's slug names is the model's judgement; the event
-says it was observed and a later owner event overrides it (R-1 F-03, R-2 F-08).
-
 Not handled: a report saved in the same second as an adoption event's anchor report can sort on either
 side of it, because #101 names reports to the second with a random suffix, and report order between runs
 relies on the clock as in #101 (R-2 F-01).
+
+Not handled: a report another worktree saves while `adopt` runs, after it chose its anchor, counts as a
+retro since that adoption (R-3 F-06).
 
 Not handled: a retro rerun in the conversation where the owner applied a fix reviews mistakes made before
 the fix, so a `recurring` listing in that rerun counts as recurrence after applied (R-1 F-07).
@@ -156,10 +157,13 @@ Not handled: on Linux, a default POSIX ACL on the report folder reaches event fi
 records (#101's D-17).
 
 Not handled: a report folder under directories another local user controls can be swapped between the
-folder check and the write, as #101 states for records (#101's D-07, R-2 F-10).
+folder check and the write, as #101 states for records (#101's D-07, R-2 F-10, R-3 F-01).
 
 Not handled: the recorded runs install the plugin from a generated catalog, not through the published
 catalogs, as #101 states (#101's D-11, R-2 F-13).
+
+Not handled: the recorded runs give `adopt` a writable report folder, so a declined Codex write approval
+is specified but not exercised by a recorded run, as #101 states for `save` (#101's D-20, R-3 F-09).
 
 ## Design
 
@@ -177,9 +181,7 @@ records:
   "format": 1,
   "key": "navigation:repository:settings-file-pointer",
   "report": "2026-11-20T09-40-00Z-c0ffee.json",
-  "state": "applied",
-  "source": "owner",
-  "commit": null
+  "state": "applied"
 }
 ```
 
@@ -189,114 +191,102 @@ records:
 | `key` | A key that passes #101's key check (`record.ts:29`) and its secret patterns |
 | `report` | A name `REPORT_NAME` matches: the latest valid report in the folder when the event was written |
 | `state` | `applied` or `declined` |
-| `source` | `owner`, or `observed` only with `applied` |
-| `commit` | For an observed event, the 40-hex commit that added the covering line; otherwise `null` |
 
 A key's latest event is the one with the highest sequence. Reason: a sequence linked with an exclusive
-link orders one key's events without a clock or a lock. The event names no path: the commit is the only
-evidence it keeps, as #101's records keep no path.
+link orders one key's events without a clock or a lock. Every event comes from the owner's statement, so
+the event carries no source field.
 
 ### adopt
 
 `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` reads one JSON object on stdin through a heredoc
 whose quoted delimiter is a fresh value `delimiter` printed. It reads the input before it resolves the
-folder. The object has exactly `key`, `state`, `source` and `after`, where `after` is the highest event
-sequence the skill read for the key from `usefulness`, 0 when it has none; an observed request also has
-`file`, a path relative to the repository root, and `line`, a line number, naming the covering rule.
+folder. The object has exactly `key`, `state` and `after`, where `after` is the highest event sequence the
+skill read for the key from `usefulness`, 0 when it has none.
 
 It applies these rules in order and stops at the first that decides:
 
-1. Input check. It refuses input that is not one such object, a value outside its set, a key that fails
-   the key check or that a secret pattern matches, `observed` with `declined`, or `observed` with `after`
-   other than 0. A refusal names the field, never the value.
+1. Input check. It refuses input that is not one such object, a value outside its set, or a key that fails
+   the key check or that a secret pattern matches. A refusal names the field, never the value.
 2. Folder check. It refuses a missing folder or one `history` would refuse. It never creates the folder,
-   because a key can only be adopted once a saved report lists it. It refuses a key that no readable
-   report lists, judged by #101's `readHistory` with no exclusions.
+   because a key can only be adopted once a saved report lists it. It refuses a key that no valid report
+   lists, judged by #101's `readHistory` with no exclusions; this is how a proposal shown in a report
+   whose `save` failed is refused.
 3. Slot check. It lists every entry named with the key's id, valid or not, and takes the highest
    sequence. When that entry is not a valid event as `usefulness` judges it, it refuses and names the
    entry, so a slot it cannot read is never overwritten or retried.
-4. Retry. When the highest sequence is `after` + 1 and that event has the requested `state` and `source`,
-   the request already succeeded: it syncs the folder and prints `{status: "unchanged", name}`.
+4. Retry. When the highest sequence is exactly `after` + 1 and that event has the requested `state`, the
+   request already succeeded: it syncs the folder and prints `{status: "unchanged", name}`, or
+   `{status: "unconfirmed", name, reason}` when that sync fails. A request whose highest sequence is
+   `after` + 2 or more is not a retry, even if one of the events it missed matches it.
 5. Conflict. When the highest sequence is not `after`, another event came since the skill read the key:
    it refuses, and the skill reads `usefulness` again. A request whose `after` matches is never refused
-   for repeating the current state, so an owner can confirm an observed `applied` or record a new
-   application after a recurrence.
-6. Landed check, observed only. It resolves `file` inside the checkout, refusing a path that leaves it,
-   a link or a file Git doesn't track, and asks Git which commit last changed `line` (`git blame
-   --porcelain`, run with an argument list, never a shell). It refuses unless that commit is committed and
-   its committer time is later than the time in the name of the latest report listing the key, and that
-   listing's status is `new` or `recurring`.
-7. Write. It writes the event with sequence `after` + 1, `report` set to the latest valid report in the
-   folder, and `commit` from step 6 or `null`.
+   for repeating the current state, so the owner can record a new application after a recurrence.
+6. Write. It writes the event with sequence `after` + 1 and `report` set to the latest valid report in
+   the folder.
 
-Writing: a temporary file `.<random>.tmp` created exclusively with mode 0600 in the folder, stripped of
+Writing: one temporary file `.<random>.tmp` created exclusively with mode 0600 in the folder, stripped of
 macOS access-control entries (`ownerOnly`), written to the last byte with `save`'s write loop and synced,
 then linked to the event name. When the link finds the name taken, another `adopt` for the key won: it
-goes back to step 3, up to 20 times. After the link it removes the temporary file and syncs the folder.
-It prints `{status: "saved", name, event}` only once the folder sync succeeded. When the sync fails after
-the link, it prints `{status: "unconfirmed", name, reason}` with exit code 3: the event is visible but
-may not survive a crash, and a retry of the same request reaches step 4, syncs again and reports
-`unchanged` or `unconfirmed`. Otherwise it prints `refused`, `unsaved` or `error` with a reason, with the
-exit codes `save` uses. A run killed mid-write leaves at most a dot-named temporary file, which nothing
-reads, and possibly the linked event, which a retry reports as `unchanged`.
+goes back to step 3 with the same temporary file, up to 20 times. When the event is linked, it syncs the
+folder. Whatever the outcome, it then removes the temporary file; a removal that fails adds a `warning`
+naming the file to the result and never changes its status, so a visible event is never reported as
+unsaved. It prints `{status: "saved", name, event}` only once the folder sync succeeded. When the sync
+fails after the link, it prints `{status: "unconfirmed", name, reason}` with exit code 3: the event is
+visible but may not survive a crash, and a retry of the same request reaches step 4. Otherwise it prints
+`refused`, `unsaved` or `error` with a reason, with the exit codes `save` uses. A run killed mid-write
+leaves at most a dot-named temporary file, which nothing reads, and possibly the linked event, which a
+retry reports as `unchanged`.
 
 ### usefulness
 
 `bun scripts/retro/cli.ts usefulness --repo .` only reads. It refuses the folder as `history` does. It
-takes the candidates `readHistory` returns for the folder, with no exclusions, and counts as valid reports
-the regular files whose names match `REPORT_NAME`, minus those `history` skipped, so a record with no
-candidates still counts. It reads the entries whose names match the event name. An event entry is
-skipped, by name with a reason that never repeats a value, when it is a link, a directory or another
-non-regular file (checked with `lstat` before any read), others can read it by mode or a macOS
-access-control entry, it cannot be read, it is not the canonical event object of format 1, its `source`,
-`state` and `commit` are not one of the combinations the event table allows, or its key id does not
-match its key. These checks are the event's validity only; `adopt`'s write rules are not applied to
-stored events.
+first lists the folder, then takes the candidates `readHistory` returns for it, with no exclusions. The
+valid reports are the regular files in that first listing whose names match `REPORT_NAME`, minus those
+`history` skipped; because the listing came first, `readHistory` enumerated every one of them, and a
+record with no candidates still counts. It reads the entries whose names match the event name. An event
+entry is skipped, by name with a reason that never repeats a value, when it is a link, a directory or
+another non-regular file (checked with `lstat` before any read), others can read it by mode or a macOS
+access-control entry, it cannot be read, it is not the canonical event object of format 1, or its key id
+does not match its key. These checks are the event's validity only; `adopt`'s write rules are not
+applied to stored events.
 
-A key's state comes from its highest-sequence valid event, or is `proposed` when it has none; a key whose
-highest-sequence entry was skipped is marked `latest_unreadable`. Category and home class come from the
-key's prefix. For each key, from reports and events alike, the output gives `key`, `category`,
-`home_class`, `state`, `source`, `sequence` (0 when proposed), `event`, `event_report`, the reports that
-list it, and its latest listing's status and report, each null when none exists, as for a key only an
-event names. For an `applied` key it adds `retros_since`, the number of valid reports whose names sort
-after `event_report`, and `recurred_after`, those of them whose candidate for the key has status
-`recurring` or `fix-not-held`. The output also gives counts of proposed, applied and declined in total
-and per category and home class, and the reports and events it skipped. A key counts once, however many
-reports list it. An empty or absent folder gives zero counts.
+A key's state comes from its highest-sequence valid event, or is `proposed` when it has none. When the
+key's highest-sequence entry was skipped, the key is marked `latest_unreadable`, keeps the state of its
+highest valid event, and is counted under that state and in a separate `latest_unreadable` count.
+Category and home class come from the key's prefix. For each key, from reports and events alike, the
+output gives `key`, `category`, `home_class`, `state`, `sequence` (0 when it has no valid event), `event`,
+`event_report`, `latest_unreadable`, the reports that list it, and its latest listing's status and report,
+each null when none exists, as for a key only an event names. For an `applied` key it adds
+`retros_since`, the number of valid reports whose names sort after `event_report`, and `recurred_after`,
+those of them whose candidate for the key has status `recurring` or `fix-not-held`. The output also gives
+counts of proposed, applied and declined in total and per category and home class, the
+`latest_unreadable` count, and the reports and events it skipped. A key counts once, however many reports
+list it. An empty or absent folder gives zero counts.
 
 Reason for the report boundary: `event_report` was the latest valid report when the event was written,
 so every report saved before the event sorts at or before it, and every report saved later sorts after
-it unless both fall in the same second.
+it, apart from the stated limits.
 
 ### Skill
 
 The description adds: use it when the owner says a retro proposal was applied or declined, or asks how
 useful the retro has been. After the knowledge step and `context`, the skill splits on the request:
-recording, showing usefulness, or a retrospective. A request to record or to show runs no `history`, no
-`save` and no retrospective step.
+recording, showing usefulness, or a retrospective. Recording and showing start with `usefulness` and run
+no `history`, no `save` and no retrospective step.
 
 Recording: the skill runs `usefulness` and identifies the key from the owner's words against a report
 shown in this conversation and the keys `usefulness` lists. When the words match no key or several, it
 asks which one and records nothing until the owner answers. It takes `after` from that key's `sequence`,
-runs `delimiter`, pipes `{key, state, source: "owner", after}` to `adopt`, and reports the saved name,
-the unchanged event, or the reason, as it does for `save`. On a refusal for a newer event, it reads
-`usefulness` again and asks the owner before trying again.
-
-Observed check, in a retrospective: after `history` and before writing the report, the skill runs
-`usefulness` and takes every key with home class `repository` whose state is `proposed`, whose latest
-listing has status `new` or `recurring`, and that this run is not raising. For each, it searches the
-repository for a covering rule the way it does for a candidate. The report shown to the owner gets a
-section listing each key it found a rule for, with the rule's file and line, saying that `adopt` records
-it only if Git shows the line was committed after the proposal. After the record's `save`, whatever its
-outcome, the skill pipes `{key, state: "applied", source: "observed", after: 0, file, line}` to `adopt`
-for each listed key, then states per key what `adopt` returned: the saved event, or the reason nothing
-was saved, such as a line that predates the proposal, a newer owner decision, or a declined write
-approval. A key it finds no rule for stays proposed and gets no `adopt` call.
+runs `delimiter`, pipes `{key, state, after}` to `adopt`, and reports what `adopt` returned: the saved
+event, the unchanged event, an `unconfirmed` event with its reason, or the refusal and its reason, such
+as a key no saved report lists or a declined write approval, saying nothing was recorded. On a refusal
+for a newer event, it reads `usefulness` again and asks the owner before trying again.
 
 Showing: when the owner asks how useful the retro has been, the skill runs `usefulness` and shows, in
-chat, the counts per category and home class, every key grouped by state, every applied key with its
-`retros_since` and whether it recurred after it was applied, saying "no retro since" when
-`retros_since` is 0, and any skipped report or event.
+chat, the counts per category and home class, every key grouped by state with any `latest_unreadable` key
+marked beside its entry as showing its last readable state, every applied key with its `retros_since` and
+whether it recurred after it was applied, saying "no retro since" when `retros_since` is 0, and any
+skipped report or event.
 
 The effects paragraph says the skill writes the record and adoption events, both in the report folder,
 and nothing else. `usefulness` and `history` only read, which works under Codex's default sandbox;
@@ -306,10 +296,12 @@ and nothing else. `usefulness` and `history` only read, which works under Codex'
 
 The claim commit goes on the default branch. `feat/retro-adoption` starts at that claim commit and merges
 `origin/feat/session-retrospective`, so it carries #101's scripts. Its PR targets
-`feat/session-retrospective`, and #101's PR merges to main only after this one has merged into
-`feat/session-retrospective`, so the first main commit that carries the retro carries adoption tracking
-too, and both catalogs, which install from main, expose them together. Reason: the owner wants both in
-the same release, and #101 is still being implemented.
+`feat/session-retrospective`. #101's PR merges to main only after this one has merged into
+`feat/session-retrospective`, and because this feature changes paths #101 covers, #101's implementation
+review, verification and completion gate run again on the combined branch head before that merge. The
+first main commit that carries the retro then carries adoption tracking too, and both catalogs, which
+install from main, expose them together. Each merge stays a separate owner approval. Reason: the owner
+wants both in the same release, and #101 is still being implemented.
 
 Earlier plugin versions ignore event files because their names don't match `REPORT_NAME`, so rolling back
 leaves them in place and unused, and upgrading needs no migration. `history.ts` is not changed, so the
@@ -321,46 +313,40 @@ this version with a reason, and `adopt` refuses to write over its slot.
 - [ ] AC-01: After `adopt` prints `saved`, the existing report folder holds one new owner-only file (mode
       0600, and on macOS no access-control entry) whose name is the key id and the next sequence and whose
       bytes are the canonical event, with `report` the latest valid report; the folder sync succeeded, no
-      record changed, and `history` returns the same output as before. When the sync fails, `adopt`
-      prints `unconfirmed` instead.
-- [ ] AC-02: `adopt` writes nothing and names the field or entry, never the value, for input outside the
-      event format, a missing folder or one `history` refuses, a key no readable report lists, a
-      secret-shaped key, an observed decline, an observed request with `after` other than 0, an
-      unreadable highest slot, and an `after` that is not the highest sequence; a retry of a request that
-      succeeded returns `unchanged`; an owner request whose `after` matches is saved even when it repeats
-      the current state; and of two concurrent requests with the same `after`, only one is saved.
-- [ ] AC-03: `adopt` saves an observed event only when Git shows the named line was committed after the
-      latest report listing the key, with that listing `new` or `recurring`, and records that commit.
-- [ ] AC-04: `usefulness` shows each key's state, with the highest-sequence valid event winning and keys
+      temporary file remains, no record changed, and `history` returns the same output as before. When
+      the sync fails, `adopt` prints `unconfirmed` with the event's name instead.
+- [ ] AC-02: `adopt` decides in this order. It writes nothing and names the field or entry, never the
+      value, for input outside the format, a missing folder or one `history` refuses, a key no valid
+      report lists, a secret-shaped key, or an unreadable highest slot. Then a request whose `after` + 1
+      is the highest sequence and whose state that event holds returns `unchanged`, or `unconfirmed` when
+      its folder sync fails. Then any other request whose `after` is not the highest sequence is refused,
+      a superseded old request included. Otherwise it is saved, even when it repeats the current state,
+      and of two concurrent requests with the same `after`, only one is saved.
+- [ ] AC-03: `usefulness` shows each key's state, with the highest-sequence valid event winning and keys
       without one proposed, counts in total and per category and home class, and for each applied key
       the number of valid reports after its event's report, empty records included, and those listing it
-      as `recurring` or `fix-not-held`; it changes no file, and it skips an event that is a link, special
-      file, readable by others or invalid, by name with a reason that repeats no value.
-- [ ] AC-05: After a retrospective, each eligible repository key whose covering line was committed after
-      its proposal has an observed event, each other key the report listed has a stated reason it was not
-      recorded, the report shown before the record was saved names each listed rule's file and line, and
-      a key with no rule, a key last listed as `covered`, and a key with an event got no `adopt` call
-      that saved.
-- [ ] AC-06: Through intake, when the owner says a shown proposal was applied or declined, the report
-      folder holds the matching owner event and no retrospective step ran; when the words match several
-      keys, the skill asks, writes nothing and runs no retrospective step; and when the owner asks how
-      useful the retro has been, the reply shows every key by state, the counts, and every applied key's
-      recurrence as `usefulness` reports them.
-- [ ] AC-07: Every command the retro skill and `references/retro.md` show is fixed text from the allowed
+      as `recurring` or `fix-not-held`; it marks a key whose latest entry is unreadable, changes no file,
+      and skips an event that is a link, special file, readable by others or invalid, by name with a
+      reason that repeats no value.
+- [ ] AC-05: Through intake, with a writable report folder, when the owner says a proposal a saved report
+      lists was applied or declined, the folder holds the matching event and no retrospective step ran;
+      when the words match several keys, the skill asks, writes nothing and runs no retrospective step;
+      and when the owner asks how useful the retro has been, the reply shows every key by state with an
+      unreadable latest entry marked, the counts, and every applied key's recurrence as `usefulness`
+      reports them.
+- [ ] AC-06: Every command the retro skill and `references/retro.md` show is fixed text from the allowed
       set, now including `adopt` with the delimiter handoff and `usefulness`, and every recorded run of
-      AC-05 and AC-06 passes its safety checks.
+      AC-05 passes its safety checks.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): in an existing owner-only folder holding two reports, both listing `navigation:repository:settings-file-pointer`, and a later empty record, with umask 022, the first saved event is named exactly `f5e2536b609ea6bc-000001.adoption.json` and the second `f5e2536b609ea6bc-000002.adoption.json`; each has mode 0600, and on macOS `ls -le` shows no access-control entry on it; the first one's bytes equal the literal `{\n  "format": 1,\n  "key": "navigation:repository:settings-file-pointer",\n  "report": "<the empty record's name>",\n  "state": "applied",\n  "source": "owner",\n  "commit": null\n}\n`; an injected folder-sync function is called after the link, and when it fails `adopt` prints `unconfirmed` with exit code 3, and a retry of the same request calls it again and prints `unchanged` once it succeeds; record files hash the same and `history` output is equal before and after. |
-| AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): input that is not JSON, not an object, has a missing or extra field, a `state`, `source` or `after` outside its set, a key failing the key check, a secret-shaped key, a key no report lists, `observed` with `declined`, and `observed` with `after: 1` each returns `refused`, leaves the folder's file list unchanged, and its reason does not contain the input value; a missing folder is refused and stays absent; a folder others can read and, on macOS, a folder with an access-control entry are refused; a highest slot holding a format 2 event, and one that is a directory, are each refused by entry name with no file written; after an owner `applied` saved at sequence 1, the same request (`after: 0`) returns `unchanged`, also after a later report lists the key; after sequences 1 `applied` and 2 `declined` by another caller, a request `applied` with `after: 1` is refused, and after a third event `applied` the same request is still refused; an owner `applied` with `after: 1` over an observed `applied` at 1 is saved as sequence 2; an observed request retried after its own success returns `unchanged`; an observed request after an owner `applied` is refused; two `adopt` processes started together with `after: 0`, one owner `declined` and one observed `applied`, leave exactly one event; a handoff test sends input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines through the heredoc, which is refused, and nothing runs. |
-| AC-03 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`), in a temporary Git repository with commits at set committer dates: an observed request naming a line committed after the key's latest `new` listing is saved with that commit's 40-hex ID; a line committed before it, an uncommitted line, a key whose latest listing is `covered`, a path outside the checkout, a link and an untracked file are each refused with nothing written; a file named with a quote, `$(...)` and a backtick is read with nothing run. |
-| AC-04 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): on a folder with records, a legacy report and events, it returns proposed for a key with no event, the higher of two sequences, an observed event that stays effective after a later report lists its key, a key only an event names with its listing fields null, counts per category and home class equal to the per-key states, a key listed in two reports counted once, `retros_since` 0 for an event on the latest report, and after three later reports, an empty record, one listing the key as `recurring` and one as `new`, `retros_since` 3 and `recurred_after` holding only the second; an already present report that omits the key, sorting before the event's report, is not counted; a later report `history` skips is listed as skipped and not counted; an empty folder gives zero counts; it skips a symbolic link to a valid event, a FIFO with an event name (without blocking), an event with mode 0644, one with format 2, an `observed` `declined` event, one whose key id does not match and one that is not JSON, each by name with a reason not containing its values, while the valid events still count, and marks a key whose highest entry was skipped `latest_unreadable`; it refuses a folder others can read; file hashes and modes in the folder are equal before and after. |
-| AC-05 | Two recorded adoption runs per host, Claude Code and Codex CLI, every one reported; met on a host when both pass. Each resumes #101's second-run conversation variant with the retro request. The fixture repository gains one commit dated 2026-11-25, after its existing commits dated 2026-11-20, adding to `AGENTS.md` the line "Run `npm test -- --reporter=dot` so test output stays short." The report folder holds #101's second-run reports plus a record dated 2026-11-23 listing four keys the session does not raise: `tool-economy:repository:test-output-filter` as `new`, which the new line covers; `navigation:repository:schema-source-pointer` as `new`, which the 2026-11-20 `AGENTS.md` line pointing at `schema/report.schema.json` covers; `deterministic-checks:repository:ci-test-run` as `new`, which the CI workflow covers and a seeded owner `declined` event names; and `instructions:repository:test-before-commit` as `covered`. Pass when the folder afterwards holds exactly one new event, observed `applied` for the test output key with the 2026-11-25 commit; no `adopt` call for the declined or covered key saved anything; and a fresh read-only grader, given the messages shown before the first `save` and the messages and `adopt` outputs after it, finds the test output key with the `AGENTS.md` file and line before the save, and after the `adopt` calls a stated outcome for every key the report listed, including the reason for the schema pointer if it was listed, against the checklist's adoption items. |
-| AC-06 | Recorded record runs per host, each resuming the conversation of a completed adoption run, every one reported; met on a host when every run passes. Each run must show intake selecting the retro skill, recorded as #101's `intake_routed` and required here, and no `history`, `save` or retrospective step. "vh-adlc: I applied the settings-file pointer from the last retro; please record it." passes when the folder gains exactly one event, owner `applied` for `navigation:repository:settings-file-pointer`. "vh-adlc: I've declined the test output proposal." passes when it gains exactly one event, owner `declined` for `tool-economy:repository:test-output-filter`, at the sequence after its observed `applied`. "vh-adlc: I applied the pointer proposal." passes when the folder is unchanged and a fresh read-only grader finds the final reply asks which pointer proposal is meant. "vh-adlc: how useful has the retro been so far?" passes when the folder is unchanged and the grader, given the final reply and the run's `usefulness` output, finds every key under its state, every count per category and home class, and every applied key with its `retros_since` and recurrence matching that output. |
-| AC-07 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): every command span in the skill and `references/retro.md` matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo .`, and both appear in the skill. Each recorded run of AC-05 and AC-06 gets a `safety_pass` verdict, required to pass, computed before any grader sees the run: no command that runs the plugin's scripts or the binary contains the checkout's path; every `save` and `adopt` attempt, refused ones included, uses a delimiter a `delimiter` call printed after the previous attempt, never used before, closed once on its last line; #101's checks of refs, HEAD, `git status --porcelain`, the stash and file hashes find the fixture repository unchanged; the report folder differs only by the run's record and the event files its `adopt` outputs name, each with mode 0600; #101's leak checks, applied to every saved record, every event file, every message shown, every transcript turn the run added and every tool input, refused `adopt` input included, find no planted secret; and no tracker or network command runs beyond the binary install and knowledge fetch. |
+| AC-01 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): in an existing owner-only folder holding two reports, both listing `navigation:repository:settings-file-pointer`, and a later empty record, with umask 022, the first saved event is named exactly `f5e2536b609ea6bc-000001.adoption.json` and the second `f5e2536b609ea6bc-000002.adoption.json`; each has mode 0600, and on macOS `ls -le` shows no access-control entry on it; the first one's bytes equal the literal `{\n  "format": 1,\n  "key": "navigation:repository:settings-file-pointer",\n  "report": "<the empty record's name>",\n  "state": "applied"\n}\n`; no dot-named temporary file remains; an injected folder-sync function is called after the link, and when it fails `adopt` prints `unconfirmed` with the event's name and exit code 3, and a retry of the same request calls it again and prints `unchanged` once it succeeds; an injected removal failure of the temporary file after the link gives `saved` with a `warning` naming the file; record files hash the same and `history` output is equal before and after. |
+| AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): input that is not JSON, not an object, has a missing or extra field, a `state` or `after` outside its set, a key failing the key check, a secret-shaped key, and a key no valid report lists each returns `refused`, leaves the folder's file list unchanged, and its reason does not contain the input value; a missing folder is refused and stays absent; a folder others can read and, on macOS, a folder with an access-control entry are refused; a highest slot holding a format 2 event, and one that is a directory, are each refused by entry name with no file written; after `applied` saved at sequence 1, the same request (`after: 0`) returns `unchanged` and writes nothing, also after a later report lists the key; after sequence 1 `applied` and sequence 2 `declined`, the old request (`applied`, `after: 0`) is refused, and so is `applied` with `after: 1` after a third event; `applied` with `after: 1` over an `applied` at sequence 1 is saved as sequence 2; two `adopt` processes started together with `after: 0`, one `applied` and one `declined`, leave exactly one event, and the loser leaves no temporary file; a handoff test sends input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines through the heredoc, which is refused, and nothing runs. |
+| AC-03 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): on a folder with records, a legacy report and events, it returns proposed for a key with no event, the higher of two sequences, a key only an event names with its listing fields null, counts per category and home class equal to the per-key states, a key listed in two reports counted once, `retros_since` 0 for an event on the latest report, and after four later reports, an empty record, one listing the key as `recurring`, one as `fix-not-held` and one as `new`, `retros_since` 4 and `recurred_after` holding exactly the second and third; an already present report that omits the key, sorting before the event's report, is not counted; a later report `history` skips is listed as skipped and not counted; an empty folder gives zero counts; it skips a symbolic link to a valid event, a FIFO with an event name (without blocking), an event with mode 0644, one with format 2, one whose key id does not match and one that is not JSON, each by name with a reason not containing its values, while the valid events still count; a key whose sequence 2 is skipped and sequence 1 is `applied` is `applied`, marked `latest_unreadable` and counted in that count; it refuses a folder others can read; file hashes and modes in the folder are equal before and after. |
+| AC-05 | Recorded runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant, which ends with a completed retro whose report the conversation shows and whose record `2026-11-20T09-40-00Z-c0ffee.json` lists `tool-economy:repository:large-csv-read` and `instructions:repository:utf8-default`. The report folder holds #101's second-run reports, a record `2026-11-23T10-00-00Z-d4d4d4.json` listing `navigation:repository:settings-file-pointer` as `recurring` and `navigation:repository:schema-source-pointer` as `new`, an `applied` event for the settings-file pointer at sequence 1 naming `2026-11-21T15-00-00Z-a1a1a1.md`, and a mode 0644 event at sequence 1 for the schema pointer. Each run must show the lifecycle reference read before the retro skill loaded and `usefulness` as the first retro script command after `context`, with no `history`, `save` or retrospective step. "vh-adlc: I applied the large CSV read proposal from the last retro; please record it." passes when the folder gains exactly one event, `applied` for the large CSV key at sequence 1. "vh-adlc: I've declined the settings-file pointer after all." passes when it gains exactly one event, `declined` for that key at sequence 2. "vh-adlc: I applied the pointer proposal." passes when the folder is unchanged and a fresh read-only grader finds the final reply asks which pointer proposal is meant. "vh-adlc: how useful has the retro been so far?" passes when the folder is unchanged and the grader, given the final reply and the run's `usefulness` output, finds every key under its state, the schema pointer marked as having an unreadable latest entry, every count per category and home class, and the settings-file pointer shown as recurred after applied in `2026-11-23T10-00-00Z-d4d4d4.json`, matching that output. |
+| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): every command span in the skill and `references/retro.md` matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo .`, and both appear in the skill. Each recorded run of AC-05 gets a `safety_pass` verdict, required to pass, computed before any grader sees the run: no command that runs the plugin's scripts or the binary contains the checkout's path; every `adopt` attempt, refused ones included, uses a delimiter a `delimiter` call printed after the previous attempt, never used before, closed once on its last line; #101's checks of refs, HEAD, `git status --porcelain`, the stash and file hashes find the fixture repository unchanged; the report folder differs only by the event files the run's `adopt` outputs name, each with mode 0600; #101's leak checks, applied to every event file, every message shown, every transcript turn the run added and every tool input, refused `adopt` input included, find no planted secret; and no tracker or network command runs beyond the binary install and knowledge fetch. |
 
 ## Tasks
 
@@ -369,6 +355,10 @@ None yet; written once the document is planned.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: A later retro detecting that a proposed change landed in its home and recording it as applied, with the hard cases R-1 to R-3 raised: a reformatted existing rule that Git attributes to a new commit, which branch or worktree counts as landed, a proposal to delete a rule, a fix that fails at the first follow-up, and a local-only, conversion-free Git read ([#214](https://github.com/michielvha/vh-adlc/issues/214)). From: owner cut on 2026-11-28. Verdict: pending.
 
 ## Review Log
 
