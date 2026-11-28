@@ -69,6 +69,8 @@ to it is itself recorded in the session.
      CLI under the default `workspace-write` sandbox, `save` needs write access to the report folder:
      the owner approves the command, or adds the report root to
      `sandbox_workspace_write.writable_roots`.
+   - If the `save` command does not run at all, for example because its approval was declined, say that
+     nothing was saved; do not show your unredacted draft.
 
 ## Candidates
 
