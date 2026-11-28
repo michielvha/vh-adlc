@@ -1,4 +1,5 @@
 /** Owned full-input/native API fixtures only; eligibility is not current verification or delivery. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,4 +1,5 @@
 /** Exercise normal preparation through owned native processes. No actual provider or remote writes. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

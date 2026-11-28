@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { runtimePolicyBinding } from "../../../plugins/vh-adlc/scripts/docs-drift/bootstrap";
 /** Original role-capture controls use synthetic model records and an owned native service. */
 import { afterAll, expect, test } from "bun:test";

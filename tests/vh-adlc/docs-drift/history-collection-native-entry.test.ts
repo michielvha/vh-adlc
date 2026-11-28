@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { randomUUID } from "node:crypto";
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";

@@ -7,6 +7,7 @@ const O = (await import(oldModule)).nativeServiceProgram, N = (await import(newM
 const root = mkdtempSync(join(tmpdir(), "diff-"));
 const g = (...a: string[]) => { const r = Bun.spawnSync(["git", ...a]); if (r.exitCode) throw Error(r.stderr.toString()); return r.stdout.toString().trim(); };
 const repo = join(root, "r"); g("init", "-q", "-b", "main", repo); writeFileSync(join(repo, "big.txt"), "é\0\n".repeat(Number(process.env.BIG ?? 200000))); g("-C", repo, "add", "."); g("-C", repo, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "-m", "x ü");
+const bigBytes = readFileSync(join(repo, "big.txt"));
 const head = g("-C", repo, "rev-parse", "HEAD"), tree = g("-C", repo, "rev-parse", "HEAD^{tree}"), blob = g("-C", repo, "rev-parse", "HEAD:big.txt"), origin = join(root, "o.git");
 g("clone", "-q", "--bare", repo, origin);
 const z = "f".repeat(40);
@@ -26,7 +27,7 @@ const gh: string[][] = [get("user"), get("user/20"), get(R), get(R + "/git/commi
 const url = "https://github.com/fixture/docs.git";
 const push = (...u: string[]) => ["-C", repo, "push", "--porcelain", ...u.map(x => "--force-with-lease=" + x.split(":")[1] + ":" + (x.split(":")[2] ?? "")), "--", url, ...u.map(x => x.split(":").slice(0, 2).join(":"))];
 const git: string[][] = [["-C", repo, "ls-remote", url], ["-C", repo, "ls-remote", "https://evil.example/x"], ["-C", repo, "fetch", url, "refs/heads/main"], push(head + ":refs/heads/new"), push(head + ":refs/heads/main:" + z), push(":refs/heads/main:" + head), ["-C", repo, "push", "--", url, head + ":refs/heads/unleased"]];
-let n = 0, bad = 0, biggest = 0;
+let n = 0, bad = 0, truncated = 0, biggest = 0;
 const codes: Record<string, number> = {};
 function run(program: (s: string, c: string) => string, name: string, argv: string[], state: any) {
   const d = join(root, "w"); rmSync(d, { recursive: true, force: true }); mkdirSync(d); rmSync(origin, { recursive: true, force: true }); g("clone", "-q", "--bare", repo, origin);
@@ -38,7 +39,15 @@ function run(program: (s: string, c: string) => string, name: string, argv: stri
 for (const [label, state] of Object.entries(states)) for (const [name, list] of [["gh", gh], ["git", git]] as const) for (const argv of list) {
   const a = run(O, name, argv, state), b = run(N, name, argv, state); n++;
   codes[name + " " + a.code] = (codes[name + " " + a.code] ?? 0) + 1; biggest = Math.max(biggest, a.out.length);
-  if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; console.log("DIFF", label, name, argv.join(" ").slice(0, 120), a.code, b.code, a.out.length, b.out.length, a.err.slice(0, 80), b.err.slice(0, 80)); }
+  if (JSON.stringify(a) === JSON.stringify(b)) continue;
+  // The only allowed difference: the old fake cut its output short, and the new one returned the whole blob.
+  const body = b.out.slice(b.out.indexOf("\r\n\r\n") + 4);
+  const complete = argv.at(-1) === R + "/git/blobs/" + blob && (() => {
+    try { return Buffer.from(JSON.parse(body).content, "base64").equals(bigBytes); } catch { return false; }
+  })();
+  if (complete && a.out.length < b.out.length && b.out.startsWith(a.out) && JSON.stringify({ ...a, out: "" }) === JSON.stringify({ ...b, out: "" })) truncated++;
+  else { bad++; console.log("DIFF", label, name, argv.join(" ").slice(0, 120), a.code, b.code, a.out.length, b.out.length, a.err.slice(0, 80), b.err.slice(0, 80)); }
 }
-console.log(n, "comparisons", bad, "differences; largest stdout", biggest, JSON.stringify(codes));
+console.log(n, "comparisons,", bad, "unexpected differences,", truncated, "old truncations where the new fake returned the whole blob; largest stdout", biggest, JSON.stringify(codes));
 rmSync(root, { recursive: true, force: true });
+process.exit(bad ? 1 : 0);

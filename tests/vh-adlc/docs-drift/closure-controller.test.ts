@@ -1,4 +1,5 @@
 /** Synthetic exact permissions and native API, with owned local Git only. No live effect. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
