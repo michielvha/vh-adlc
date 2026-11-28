@@ -421,6 +421,7 @@ None.
 | 2026-11-28 | R-5 | spec | `b4982d75` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator under the owner's delegation, because R-4 F-01 is #101's accepted D-07 and F-04 and F-05 only #101 can clear: no blocking, 2 should-fix, 2 nits |
 | 2026-11-28 | R-6 | spec | `a1dde769` | claude-opus-5-5 | procedural | Scoped host re-review of the R-5 fixes: 1 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-7 | spec | `811f3c95` | claude-opus-5-5 | procedural | Scoped host re-review of the R-6 fixes: no blocking, 1 should-fix |
+| 2026-11-28 | R-8 | spec | `e0a9f6b9` | claude-opus-5-5 | procedural | Scoped host re-review of the R-7 fix: no findings |
 
 ### R-1
 
@@ -990,6 +991,10 @@ SEVERITY: should-fix
 WHERE: Acceptance Criteria (AC-05, "the folder holds the matching event when `adopt` returned `saved` or `unchanged`"); Test Plan (AC-05, "met on a host when every run passes"); Design (Skill, "After a lost reply it retries with the same `{key, state, after}` input through a fresh `delimiter`"); Context (Owner summary, "reports it unchanged instead of writing twice")
 EVIDENCE: The R-6 revision narrowed AC-05 for R-6 F-01 but kept `unchanged` in the folder clause. None of the five AC-05 recorded runs reaches `unchanged`. Run 1 writes sequence 1 for the large CSV key. Run 2 writes sequence 2 (`declined` over `applied`, `after: 1`). Run 3 is refused. Runs 4 and 5 write nothing. Inside the skill, `unchanged` only comes from a retry after a lost reply, and no run injects one. conventions/feature-documents.md says "A passing subset never upgrades a composite criterion" and defines `untested` as "no adequate check covers it". That is the same reasoning R-6 F-01 applied to the reply outcomes, so a careful implementation reviewer could rate AC-05 `untested` even when every run passes. Another reviewer could count AC-02's script case ("the same request (`after: 0`) returns `unchanged` and writes nothing") as covering the folder state. The two verdicts differ, and that ambiguity comes from the R-6 revision.
 PROPOSAL: Drop "or `unchanged`" from AC-05, because AC-02 already proves that `unchanged` leaves the event in place. Or say in the AC-05 Test Plan row that AC-02's script test establishes the `unchanged` clause.
+
+### R-8
+
+NO FINDINGS
 
 ## Sources
 
