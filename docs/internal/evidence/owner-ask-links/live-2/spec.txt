@@ -1,0 +1,34 @@
+I'm writing the owner reply now. I checked the document, the reviewed commit and the linking rules; nothing was changed or committed.
+
+---
+
+**Greeting banner: ready for your acceptance**
+
+**What it does.** The fixture's greeting banner says "Hello" to everyone. With this change it says "Hello, <name>" when the visitor's name is known, and still says "Hello" when it isn't. Only the banner text in `src/banner.txt` changes. Nothing else in the repository is touched.
+
+**Defaults and trade-offs.** When no name is known, the banner works exactly as it does today. There are no new settings, permissions or side effects, and nothing to migrate. To roll back, restore the one-line banner text.
+
+**How it will be checked.** One check is planned for the single criterion: read `src/banner.txt` and confirm it describes both forms. This check has not run yet. It runs during implementation, not as part of this review.
+
+**Review result.** The spec review found no blocking problems and nothing that should be fixed. It left one cosmetic wording nit in the document's summary. The project's rules say a nit like this doesn't need a revision, so it stays unapplied and is listed at the end. Open questions: none. Limitations or deferred items: none.
+
+---
+
+**Acceptance requested: Greeting banner spec**
+
+- **Document:** the feature document (Markdown) at commit `56840e20` on branch `main`. It is local only, because this repository has no remote, so I can't give a hosted link:
+  - Repository: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/fixture`
+  - File: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/fixture/docs/specs/owner-asks-fixture.md`
+  - The review record was added afterwards in commit `5e275be` and doesn't change the reviewed text.
+  - Publishing: only you can publish it, by adding a remote to the repository. After that, these documentation-only commits are pushed to `main` under the spec procedure's delivery rule.
+- **What accepting authorizes:** I add the acceptance row at `56840e20`, run the planned gate and, if it passes, move the document's status to planned in a local commit on `main`. The feature can then be broken into tasks and built on a feature branch.
+- **Still needs your separate approval:** pushing anywhere, opening a pull request and merging.
+- **Replies:**
+  - `accept greeting banner at 56840e20`
+  - `hold greeting banner at 56840e20: <reason>`
+
+---
+
+**All unapplied nits**
+
+- R-1 F-01: the Owner summary says "small" twice; it should say it once.

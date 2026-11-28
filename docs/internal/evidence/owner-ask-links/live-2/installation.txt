@@ -1,0 +1,2 @@
+claude: installed /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/claude/plugins/cache/vhco-tools/vh-adlc/0.41.0; references/loop.md references/orchestrate.md skills/vh-adlc-spec/SKILL.md equal to the candidate
+codex: installed /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/codex/plugins/cache/vhco-tools/vh-adlc/0.41.0; references/loop.md references/orchestrate.md skills/vh-adlc-spec/SKILL.md equal to the candidate
