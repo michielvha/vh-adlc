@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted again at R-55; drift re-review R-56 and gating pass R-57 leave that acceptance standing."
+status: in-progress
+status_description: "Re-entered after the R-55 acceptance held through R-57; implementing T14 and T15."
 branch: feat/blog-visual-reading
 issue: null
 goal: "Long-form articles reach the owner with a checked visual reading pass, and the editor reviews presentation as well as prose."
