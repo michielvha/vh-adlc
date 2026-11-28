@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after spec review R-1; waiting for the next spec review."
+status_description: "Spec review R-2 had more blocking findings than R-1; waiting on the owner's proportionality answer."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
@@ -216,6 +216,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 | R-1 | spec | `92079848` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 2 nits |
+| 2026-11-28 | R-2 | spec | `f98331e1` | gpt-6.2-sol | procedural | 5 blocking, 6 should-fix, 1 nit; convergence trigger fired, no revision |
 
 ### R-1
 
@@ -323,6 +324,92 @@ SEVERITY: nit
 WHERE: Context / Owner summary, Scope / New test file, Design / Sentence comparison, Test Plan / AC-01 to AC-03
 EVIDENCE: The summary says the test checks that both sentences are present. Scope, Design and the test row call for two loop sentences and one orchestration sentence.
 PROPOSAL: Say the new test checks all three sentences.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope / Push authority, Design / L-02 and How the parts apply, Acceptance Criteria / AC-02, Test Plan / AC-01 to AC-03
+EVIDENCE: The R-1 revision adds “then push only that commit” and says a yes authorises the push. This directs the session that asked to publish, including an orchestrator or a tasks session. `plugins/vh-adlc/references/authority.md:27,37,104-129,213-219` requires the applicable publication authority and preserves writer ownership and handoff. `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:85-86` directs tasks to stop before pushing a claimed feature branch. The proposed wording lets an answer to the shared prompt bypass those rules.
+PROPOSAL: Make the push item name who can publish, where the owner gives the required authorization, and which existing procedure governs the write. Keep the asking session read-only unless that procedure authorizes it to act.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary and Background, Scope / Push authority, Design / L-01, L-02, How the parts apply and Upgrade, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 to AC-03 and AC-05
+EVIDENCE: The R-1 revision binds the push to a local branch, path and commit. It leaves the approved destination and outgoing history unspecified. A fixed commit can make earlier local commits reachable, and the same local branch and commit can be sent to a different repository if the effective push remote changes. The branch-movement check catches neither case. `plugins/vh-adlc/references/authority.md:68-73` requires repository and account verification, and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:95-104` checks the outgoing range. [Git push reference](https://git-scm.com/docs/git-push)
+PROPOSAL: Bind the request and reply to the verified destination repository and ref, the source commit, and the history the push would publish. Recheck that scope and the current authority before acting, resolve an uncertain result against that same destination, and require fresh approval if the effect changes.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope / New test file and Minor version bump, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The R-1 revision puts a strict `origin/main` comparison in the permanent plugin suite. On the first `main` build after merge, the checkout and `origin/main` contain the same version, so the higher-minor assertion fails on the correct release. The workflow runs the suite on pushes to `main` at `.github/workflows/ci.yml:3-5,24-30,70-71`. The existing check at `tests/vh-adlc/check.test.ts:226-233` only compares versions when the package differs.
+PROPOSAL: Make the live minor-version comparison a pre-merge check against the exact target commit. Keep permanent checks valid on `main`, and name `plugins/vh-adlc/.claude-plugin/plugin.json` as the comparison path on both refs.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / Minor version bump, Acceptance Criteria / AC-04 and AC-05, Test Plan / AC-04 and AC-05, Sources
+EVIDENCE: The R-1 revision allows a replacement minor version when another feature takes `0.41.0`. The AC-05 procedure requires the host to report `0.41.0`, so a correct replacement version fails. The workstream ledger records the assignment and says later merges re-bump. [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Use the exact candidate's manifest version in the host check. State the same rule for selecting a replacement version in Scope and AC-04, and cite the ledger for the initial assignment.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Design / L-01 and O-01, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The manual proof added after R-1 inspects an implementation-review request addressed to the orchestrator. AC-05 requires a candidate session to put a decision to the owner. The normal review path dispatches to the reviewer, and its owner handoff is a fallback when dispatch fails (`plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:52-64`). The proposed next status table can also contain zero open questions and satisfy its pass condition without showing a single owner item.
+PROPOSAL: Trigger a real owner decision through a named candidate operation and carry a known open decision through two candidate orchestrator status passes. Verify the full item on both passes, then resolve it and check the empty state. 
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background / Marketplace routes, Design / Upgrade, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The delivery proof added after R-1 uses `--plugin-dir` for Claude Code, which loads the source directory directly. For both hosts, the command is run from the feature checkout, and `plugins/vh-adlc/scripts/loop/plugin-version.ts:42-44` reads the manifest relative to that command's script. It can report the candidate version even when the active session loaded an older installation. The pinned `conventions/delivery.md:111-115` requires the real delivery path to be exercised before merge. [Claude Code plugin loading](https://code.claude.com/docs/en/plugins/overview)
+PROPOSAL: Install the exact candidate from its marketplace in an isolated profile for each host. Run the version check and a named operation from the plugin root resolved by the active session, and verify the installed reference it reads.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Background, Scope / Push authority, Design / L-01, L-02 and How the parts apply, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 to AC-03 and AC-05
+EVIDENCE: The R-1 revision makes a push request the mandatory fallback for a local-only document. `plugins/vh-adlc/references/authority.md:114-123` explicitly supports private drafts without a remote and requests that forbid pushes. The proposed request gives the owner no valid action in either case. The rule also leaves the exact-revision check inside the push path, so a published link to an older draft can appear to satisfy L-01 while the version awaiting acceptance remains local.
+PROPOSAL: Require a link to the revision being decided. When publication is unavailable or forbidden, identify the pending decision and its local revision, explain the blocker, and name an available next action if one exists.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Background, Design / L-01, O-01, How the parts apply and Upgrade, Acceptance Criteria / AC-01, AC-03 and AC-05, Test Plan / AC-05
+EVIDENCE: The R-1 revision requires an exact reply for each answer but allows several items in one S-27 batch to offer the same reply, such as “yes” or “A”. It also leaves the effect of an answer to an earlier version of a repeated item undefined. The orchestrator can apply an owner decision only to the case it names (`plugins/vh-adlc/references/orchestrate.md:25-34,142-148`).
+PROPOSAL: Make each offered reply identify the decision within the batch. When the decision's effect or target changes, keep it pending until the owner answers the updated item, and exercise both cases in the manual proof.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Background, Scope, Design / O-01, Upgrade and Sentence check, Acceptance Criteria / AC-03 to AC-05, Test Plan / AC-01 to AC-05
+EVIDENCE: The R-1 revision adds the skills and authority reference to `covers`, but leaves out other paths it now relies on. `docs/specs/workstream-orchestration.md:404,419` defines S-38 and S-27. Both marketplace manifests select the package exercised by AC-05, and `plugins/vh-adlc/scripts/loop/plugin-version.ts` supplies the version and stale status the design relies on. `tests/vh-adlc/check.test.ts:169-180,226-233` supplies part of the AC-04 proof. Changes to these paths can affect the result without triggering covered-path drift.
+PROPOSAL: Add the direct dependencies of the placement, publication, upgrade and proof rules to `covers`. Keep Scope's edit list distinct from the files whose changes require review.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background / Stale sessions, Design / Upgrade, Test Plan / AC-05
+EVIDENCE: The upgrade paragraph added after R-1 says installing the plugin makes running sessions stale and triggers the handoff. `plugins/vh-adlc/scripts/loop/plugin-version.ts:42-56` reads Claude's installation record and returns `stale: false` when it finds no applicable record. The status pass branches on that flag at `plugins/vh-adlc/references/orchestrate.md:104-108`. A Codex-only installation can leave the old orchestrator producing the old layout without triggering the stated recovery.
+PROPOSAL: Describe when automatic stale detection is available and how the owner starts a replacement when it is unavailable. Have the replacement verify the running package and recover pending questions before it sends the next status table.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary, Scope / In-scope operations, Design / Shared rule and L-01, Acceptance Criteria / AC-01 and AC-05, Open Questions, Sources
+EVIDENCE: The scope comment added after R-1 gives the owner's request to fix the orchestrator and put the rule in vh-adlc. It attributes the extension to standalone operation questions to the orchestrator's reading. Both a rule for orchestration and the requests it relays, and a rule for all direct questions from the named operations, address the incident. They impose different day-to-day requirements, and `plugins/vh-adlc/references/orchestrate.md:25-34` reserves scope decisions to the owner. [Scope comment](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7239635275)
+PROPOSAL: Cite an owner decision that includes standalone questions from the named operations, or put that scope choice in Open Questions before acceptance.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: nit
+WHERE: Introduction, Context / Owner summary, Scope / In-scope operations, Design / Shared rule and How the parts apply, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The revised introduction and summary say “every” owner question without qualifying the operation, while the goal and Scope enumerate the operations. The summary also promises a manual check of this feature's acceptance request, while AC-05's proof names an implementation-review request. These are mismatches between the summary and the detailed plan.
+PROPOSAL: Name the covered operations and the link exception in the summary. Describe the same owner decision and status passes there as in the final Test Plan.
 
 ## Sources
 
