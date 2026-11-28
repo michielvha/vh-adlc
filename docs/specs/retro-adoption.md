@@ -271,6 +271,135 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-28 | R-1 | spec | `fc4a6efe` | gpt-6.2-sol | procedural | 12 blocking, 6 should-fix |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, lines 55-57
+EVIDENCE: The summary says acceptance authorises a PR. `plugins/vh-adlc/references/authority.md:15,27` grants implementation under accepted scope and requires an explicit ship request to push the feature branch or create or update its PR. Following the summary would allow publication beyond the authority acceptance grants.
+PROPOSAL: State that acceptance authorises implementation and that opening the PR requires a separate ship request.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Introduction, lines 20-22; Context, Owner summary, lines 55-57; Context, Background, lines 73-89; Open Questions
+EVIDENCE: The draft starts the feature branch from `feat/session-retrospective` and targets that branch with its PR. Pinned `conventions/delivery.md:96-105` starts a feature branch at its claim commit on the default branch. The dependency at `0cb9e689` and the reviewed default-branch commit have diverged. [GitHub comparison](https://github.com/michielvha/vh-adlc/compare/fc4a6efe...0cb9e689)
+PROPOSAL: Specify a delivery sequence that starts at the default-branch claim and brings in #101 while preserving both reviews. If the stacked base requires an exception to the recorded rule, raise that decision in Open Questions.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary and Terminology; Scope, observed judgement limit; Design, Event and Skill; AC-04; Test Plan, AC-04
+EVIDENCE: Scope says, “Not handled: the observed check is the model's judgement of whether a rule covers the problem a key's slug names.” Even a correct judgement of coverage can falsely record adoption. #101 already saves `covered` and `fix-not-held` for proposals whose rule existed when the problem was reported. Its machine records contain neither the exact proposed change nor its home path. AC-04's positive fixture uses a pointer that is already present in the fixture's initial `AGENTS.md`, so it rewards the same false positive. The owner's decision calls for checking whether the proposed change landed in its home. [#101 owner decision](https://github.com/michielvha/vh-adlc/issues/101#issuecomment-7243266463) [#101 record fields](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/scripts/retro/record.ts#L6-L16) [Fixture](https://github.com/michielvha/vh-adlc/blob/0cb9e689/tests/vh-adlc/retro/fixture/data.ts#L47-L79)
+PROPOSAL: Define what evidence shows that the specific proposed change landed and leave the key proposed when that evidence is missing. Prove both a change made after the proposal and a rule that was already present.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, lines 34-36 and 46-48; Design, Skill, lines 203-210; AC-04; Test Plan, AC-04
+EVIDENCE: AC-04 requires an event for each covered proposed key. The design omits keys raised in the current run and checks at most 20 others. A covered key ranked 21st fails the criterion even when the implementation follows the design. Older keys can also remain unchecked indefinitely if the same 20 newer keys stay proposed.
+PROPOSAL: State the eligibility rules and cap in AC-04. Define how older proposals get a turn and add a proof with more than 20 eligible keys across successive runs.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, lines 34-36 and 53-55; Design, Skill, lines 203-218; AC-04; Test Plan, AC-04
+EVIDENCE: The skill first selects and inspects candidates after it shows and saves the report, yet the same paragraph requires the report to name each selected key and its evidence before saving. The grader checks only that the evidence appeared before the first `adopt`, so a post-save message can pass. The design also leaves the outcome unclear when the record save fails or only some event writes succeed.
+PROPOSAL: Specify when the skill selects candidates, shows evidence, saves the record and attempts the events. Grade the stated message order and require the skill to report which events actually saved when a write fails.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Introduction, lines 20-21; Context, Owner summary and Terminology; Design, Event, usefulness and Skill; AC-03 and AC-05; Test Plan, AC-03 and AC-05
+EVIDENCE: An event at `17:45:42.123Z` followed by a report saved at `17:45:42.456Z` produces a report name stamped `17:45:42Z`. Comparing it with the event time truncated to the second drops that later report. A clock step back can also make a later report sort before the event because only event names compensate for clock changes. [#101 report naming](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/scripts/retro/save.ts#L11-L14)
+PROPOSAL: Define a report boundary that can distinguish both sides of an adoption, including when writes share a second or the clock moves back. Make those cases part of the recurrence proof.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Introduction, lines 20-21; Context, Owner summary and Terminology; Design, usefulness and Skill; AC-03 and AC-05; Test Plan, AC-03 and AC-05
+EVIDENCE: The design treats any later listing as recurrence. #220 calls for a later record that lists the key as recurring, and #101 excludes earlier records from the same conversation so reruns do not manufacture recurrence. A rerun can save the same key as `new` or `covered`, which `usefulness` would count anyway. An empty recurrence list also gives the chat report no way to distinguish a fix with no follow-up from a fix that went unraised in later retros. [Issue #220](https://github.com/michielvha/vh-adlc/issues/220) [#101 history rules](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/scripts/retro/history.ts#L30-L35)
+PROPOSAL: Define recurrence using the saved recurrence evidence and preserve the distinction between no follow-up and no recurrence seen in later reports. Test a same-conversation rerun and a later record that genuinely marks the key as recurring.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Terminology; Design, Event, adopt and usefulness; AC-03 and AC-05; Test Plan, AC-03 and AC-05
+EVIDENCE: The draft says retrying a saved owner event “changes no result.” If the first `applied` write succeeds, a later report raises the key and the owner retries the original request after losing the acknowledgement, the duplicate becomes the latest event and removes the intervening report from `recurred_after`. Replaying an old `applied` request after a newer `declined` also changes the effective decision.
+PROPOSAL: Define how a replay keeps the original result and how the owner records a genuinely new application or correction. Prove a lost acknowledgement followed by a later report and a replay after a correction.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, simultaneous calls limit; Context, Owner summary, lines 46-48; Design, Event, adopt and usefulness; AC-02 and AC-03; Test Plan, AC-02 and AC-03
+EVIDENCE: Scope says, “Not handled: two `adopt` calls for the same key that run at the same moment can be ordered either way.” An observed call can see no event, an owner call can finish saving `declined`, and the observed call can then publish a later-sorting `applied`. Linking to a free filename keeps both files but does not enforce AC-02's refusal or the summary's promise that observation never overrides an existing decision.
+PROPOSAL: Make the observed eligibility check and publication enforce the same rule under concurrency. Limit arbitrary ordering to cases where either order preserves the owner's decision authority, and prove the owner-versus-observed interleaving.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Background, lines 61-63; Scope, shared writer; Design, adopt, lines 165-175; AC-01; Test Plan, AC-01
+EVIDENCE: The specified writer syncs the temporary file, links the final name and reports `saved`. Syncing the file does not ensure its final directory entry survives a crash. On Linux a crash after acknowledgement can lose the only saved copy of the owner's decision. [Linux `fsync(2)` manual](https://man7.org/linux/man-pages/man2/fsync.2.html#DESCRIPTION)
+PROPOSAL: Specify the durability step for the published directory entry before `adopt` reports success. Define what the caller sees if publication succeeds but that step fails, and test that failure path.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, shared writer and unlisted keys; Design, adopt, lines 156-168; AC-01 and AC-02; Test Plan, AC-01 and AC-02
+EVIDENCE: AC-01's proof demands that `adopt` successfully save into a new folder and create it with the required mode and ACL handling. `adopt` must refuse unless a readable report in that same folder already lists the key. A correct implementation therefore refuses the new-folder fixture.
+PROPOSAL: Prove event permissions against an existing owner-only folder seeded with a readable report. Exercise folder creation and inherited ACL removal through `save` or the shared writer, and prove that `adopt` leaves a missing folder absent.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Event, adopt and usefulness; AC-02 and AC-03; Test Plan, AC-02 and AC-03
+EVIDENCE: `usefulness` skips an event that “fails `adopt`'s checks.” One of those checks rejects an observed event when the key already has an event. Applied literally on read, the stored event itself satisfies that rejection. The draft also leaves open whether the saved `report` must contain the key now and whether a newer report can invalidate an older event. AC-03's proof never requires a saved `observed` event to survive a read.
+PROPOSAL: Separate event-file validation from write-time eligibility. Define how the reader treats the stored report reference and prove that an observed event remains effective after a later report lists the same key.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, usefulness; AC-03; Test Plan, AC-03
+EVIDENCE: #101's owner-only mode and ACL check is separate from its `lstat` and regular-file check. The draft copies the owner-only check and tests an overly permissive regular file, but never requires a matching symlink or special file to be skipped. A reader that follows links or blocks on a FIFO could pass the listed proof. [#101 history reader](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/scripts/retro/history.ts#L49-L66)
+PROPOSAL: Require event entries to be regular files and skip links and special files before reading. Add a proof that a matching linked event is skipped while valid events still count.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, lines 33-38 and 46-48; Design, Skill, lines 197-214; AC-05; Test Plan, AC-05
+EVIDENCE: The only owner prompt tested combines an unambiguous `applied` with a report request. The grader checks for the presence of counts and recurrence for one key. An implementation that ignores declines, writes on an ambiguous match, or invents counts and omits other applied keys can pass.
+PROPOSAL: Include owner decline, correction and ambiguity in AC-05 and prove the expected writes or absence of writes. Compare a standalone usefulness reply with the actual CLI result, including every fixture applied key and any skipped entries.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, lines 40-44 and 53-55; Scope, skill and recorded-run checks; Design, Skill, lines 192-218; AC-05; Test Plan, AC-05
+EVIDENCE: The draft changes the skill description and then tests a generic `vh-adlc:` request. The existing entry point sends generic requests through `references/lifecycle.md`, whose retro route covers reviewing a session and proposing changes, with no adoption or usefulness route. The proof can pass through direct skill selection and miss what happens through intake. The owner summary also omits the existing write preflight and the Codex writable-root or approval requirement. [#101 skill entry and preflight](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L8-L38) [Lifecycle routes](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/references/lifecycle.md#L50-L60)
+PROPOSAL: Define intake and the early split between recording, showing usefulness and running a retro. Prove generic intake on both hosts and state the write preflight and Codex permission boundary in the owner summary.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, recorded-run checks; Design, Skill effects; AC-06; Test Plan, AC-04 through AC-06
+EVIDENCE: #101's runner recognises only `save` in its delimiter checker, checks the saved record and shown text against leak patterns, and expects exactly one added record on its normal path. Adoption introduces runs with a record plus an event and runs with only an event. The new proof names delimiter and folder checks but leaves event-file pattern scans and Git ref and stash checks implicit. A run can pass the listed file-hash and status comparisons after changing a ref. [#101 recorded-run checker](https://github.com/michielvha/vh-adlc/blob/0cb9e689/tests/vh-adlc/retro/runs/run.ts#L458-L502)
+PROPOSAL: Specify the safety checks for each new run type, including event bytes, per-attempt delimiter provenance and the Git state checks already used by #101. Require the safety checks to pass for every recorded run.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, same-release promise; Context, Owner summary, lines 40-44 and 53-57; Scope, manifest and documentation changes; Design, Compatibility and rollback; AC-01; Test Plan, AC-01 and AC-03
+EVIDENCE: The plan increments the manifests and compares `history` before and after writing an event with the same reader. It never runs an older plugin against a folder containing events, or installs the combined source package through its delivery path. Pinned `conventions/testing.md` calls for upgrade proof from representative previous state, and `conventions/delivery.md:111-117` calls for proof through the real artifact path. The package is distributed through two repository catalogs. [Marketplace sources](https://github.com/michielvha/vh-adlc/blob/fc4a6efe/docs/reference/marketplace.md#L13-L22)
+PROPOSAL: Name how both catalogs receive one release containing #101 and #220. Prove that the resulting package reads representative existing records and that the earlier reader returns the same history after events have been added.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Event; AC-01; Test Plan, AC-01
+EVIDENCE: The event design specifies field order, while the proof requires exact canonical bytes. Compact JSON, indented JSON and a trailing newline are all compatible with the stated field order and produce different bytes.
+PROPOSAL: Give the canonical byte representation, including whitespace and the final newline, and make the proof compare against an independently stated expected value.
 
 ## Sources
 
