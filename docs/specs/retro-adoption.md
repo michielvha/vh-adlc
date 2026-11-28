@@ -376,6 +376,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 | R-1 | spec | `fc4a6efe` | gpt-6.2-sol | procedural | 12 blocking, 6 should-fix |
 | 2026-11-28 | R-2 | spec | `2eb9d74d` | gpt-6.2-sol | procedural | 10 blocking, 9 should-fix, 1 nit |
+| 2026-11-28 | R-3 | spec | `69ae9cc8` | gpt-6.2-sol | procedural | 11 blocking, 8 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 
 ### R-1
 
@@ -646,6 +647,141 @@ SEVERITY: nit
 WHERE: Scope / observed judgement, clock order and rerun limits
 EVIDENCE: The revised `Not handled` entries omit the review and finding IDs required by `conventions/feature-documents.md` under Review log.
 PROPOSAL: Attach each limit to the review finding it answers using the prescribed citation form.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder and repository-write limits; Context, Owner summary; Design, adopt, usefulness and Skill; AC-01, AC-04 and AC-07; Test Plan, AC-01, AC-04 and AC-07
+EVIDENCE: The revision answers R-2 F-10 with “Not handled: a report folder under directories another local user controls can be swapped between the folder check and the write, as #101 states for records (#101's D-07, R-2 F-10).” At `0cb9e689`, `folder.ts:45-67` checks the resolved target but returns the original path. The new writer uses that path for later file operations. Another local user who controls an ancestor can redirect those operations outside the directory the owner authorized.
+PROPOSAL: Keep event reads and writes bound to the verified directory and file identities, or refuse paths whose identities cannot be held through the operation. Prove that changing the path after validation neither reads nor touches the replacement.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, repository and network effects; Design, adopt and Skill; AC-03 and AC-07; Test Plan, AC-03 and AC-07
+EVIDENCE: The new landed check specifies `git blame --porcelain` with an argument list. Git enables text conversion for blame by default, can run configured filters when reading worktree contents, and can fetch missing objects in a partial clone. The recorded-run check sees the outer command and cannot establish that its Git subprocess stayed within the stated effects. The repository already disables lazy fetch and strips inherited Git repository selectors in `plugins/vh-adlc/scripts/git-read.ts:41-64`. [Git blame implementation](https://github.com/git/git/blob/v2.54.0/builtin/blame.c#L1001) [Git worktree blame implementation](https://github.com/git/git/blob/v2.54.0/blame.c#L257-L277) [Git offline option](https://git-scm.com/docs/git#Documentation/git.txt---no-lazy-fetch)
+PROPOSAL: Define a local-only Git read that disables executable conversions, uses the intended checkout, and refuses when the evidence is unavailable locally. Exercise the subprocess boundary and verify that the Git directory stays unchanged.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Introduction; Context, Owner summary, Background and Terminology; Scope, observed judgement limit; Design, Event, adopt and Skill; AC-03 and AC-05; Test Plan, AC-03 and AC-05
+EVIDENCE: The new limit says, “Not handled: the observed check proves that the line the skill found was committed after the proposing report, but whether that line covers the problem a key's slug names is the model's judgement; the event says it was observed and a later owner event overrides it (R-1 F-03, R-2 F-08).” In a temporary repository, adding a Markdown bullet marker to an existing rule made `git blame --porcelain` attribute the line to the newer commit. The parent already held the same rule. A correct judgement that the rule covers the proposal can still create a false adoption.
+PROPOSAL: Require evidence that the relevant change was absent at the proposal baseline and present afterwards. Leave observations qualified or proposed when the baseline cannot establish that, and test a reformatted existing rule.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary and Terminology; Scope, observed adoption; Design, Event, adopt, usefulness and Skill; AC-03 through AC-06; Test Plan, AC-03 through AC-06; Open Questions
+EVIDENCE: The new landed check reads the current checkout, while `folder.ts:41-67` at `0cb9e689` shares reports and events across all worktrees. A rule committed only on an experimental branch can therefore create a repository-wide `applied` event that remains effective after the branch is discarded. The one-branch tests cannot distinguish this from a change that landed in the repository's intended home.
+PROPOSAL: Define which Git ref or worktree can establish adoption for a repository-wide key. If the owner's rules leave that choice open, ask the owner and prove the chosen behavior with two worktrees.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Terminology; Scope, observed home classes; Design, Event, adopt, usefulness and Skill; AC-03 and AC-05; Test Plan, AC-03 and AC-05
+EVIDENCE: The revision excludes observed adoption for `vh-adlc` and `user` homes. The skill filters those keys, but the CLI's input and landed checks accept any valid key with an eligible listing and a qualifying repository line. The stored event rules also accept that combination. The CLI can therefore record either excluded home as observed.
+PROPOSAL: Enforce the repository home restriction in the writer and define how the reader treats an observed event for another home. Test direct CLI calls for both excluded classes.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Introduction; Context, Owner summary and Terminology; Scope, report ordering; Design, Event, adopt, usefulness and Skill; AC-01, AC-04 and AC-06; Test Plan, AC-01, AC-04 and AC-06
+EVIDENCE: The revision promises the latest valid report at the time `adopt` writes, but the report scan and event link have no common boundary with `save`. Another worktree can save a report after `adopt` selects its anchor and before it links the event. That already-saved report can count as a follow-up even with distinct timestamps and a steady clock. The separate `usefulness` listing can also include a file created after `readHistory` enumerated the directory, so absence from `skipped` does not establish that the file was validated. `history.ts:36-68` and `save.ts:23,57,100-105` at `0cb9e689`.
+PROPOSAL: Define when a report becomes part of the adoption baseline and use one validated report set for counts and listings. Prove overlapping `save` and `adopt` calls with distinct timestamps.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Introduction; Context, Owner summary and Terminology; Design, Event, adopt, usefulness and Skill; AC-03 through AC-06; Test Plan, AC-03 through AC-06
+EVIDENCE: If the first retro after a rule lands finds the same problem again, #101 marks it `fix-not-held` when it finds the covering rule. The new observation step excludes keys the current run raises. After saving that report, the latest listing is `fix-not-held`, which `adopt` also excludes. The system can permanently leave the key proposed in the case where the first follow-up finds that the applied fix failed. `SKILL.md:174-178` at `0cb9e689`.
+PROPOSAL: Specify how the first follow-up can establish both adoption and recurrence, including which report anchors the result. Prove the case where the rule landed and the next retro found the problem again.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Event, adopt and Skill; AC-01 and AC-02; Test Plan, AC-01 and AC-02
+EVIDENCE: The revised AC-02 requires refusal when `after` differs from the highest sequence and requires `unchanged` on retry of a successful request. The ordinary successful retry has `after: 0` and highest sequence 1, so both clauses apply. An older successful request replayed after another decision is also a retry of a successful request, but Design and the proof require conflict.
+PROPOSAL: Put the retry exception and its precedence in AC-02. State the results for an immediate retry, a superseded request, a missing readable listing and a failed retry sync.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, write permissions and unlisted keys; Design, adopt and Skill; AC-01, AC-05 and AC-06; Test Plan, AC-01, AC-05 and AC-06
+EVIDENCE: The revision still requires an event for every eligible observed key and every unambiguous shown owner proposal. A declined write approval, a concurrent owner decision or an unconfirmed folder sync can prevent those outcomes. A shown proposal can also lack a saved listing after `save` fails, in which case `adopt` must refuse it. The recorded proofs require successful writes and do not distinguish a visible `unconfirmed` event from a refused write.
+PROPOSAL: Condition event creation on the stated write prerequisites and require the skill to report the actual outcome for each key. Prove a partial batch, a denied write and a visible event whose durability is unconfirmed.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Skill observed check; AC-05; Test Plan, AC-05
+EVIDENCE: The replacement positive fixture says `npm test -- --reporter=dot` covers the test-output proposal. The fixture maps `test` to `node --test` in `tests/vh-adlc/retro/fixture/data.ts:66` at `0cb9e689`. With that mapping in a temporary fixture, the specified command exited 9 with `node: bad option: --reporter=dot`. `npm test -- --test-reporter=dot` exited 0 and printed dot output. [Node test reporter option](https://nodejs.org/api/cli.html#--test-reporter)
+PROPOSAL: Commit a working covering rule in the positive fixture and verify it against the fixture's actual test runner before recording either host run.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction; Context, Owner summary and Background; Scope, overlapping covered paths; Design, Delivery, compatibility and rollback; Test Plan; Open Questions
+EVIDENCE: The new delivery order puts #220 into #101's branch before #101 merges to `main`. #220 changes paths covered by #101, including the retro scripts, skill, tests and manifests. `internal/fresh/fresh.go:165-181` marks #101's earlier implementation review stale when those paths change, and `internal/gate/gate.go:81-90` enforces that result. A green #101 review from before the stacked merge cannot establish that the combined head is ready.
+PROPOSAL: Make the combined branch head the target of #101's fresh implementation review, verification and completion gate before the main merge. State how the two pending PRs remain within the recorded delivery and merge authority.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Event, adopt and Skill; AC-02 and AC-03; Test Plan, AC-02 and AC-03
+EVIDENCE: The new retry rule checks only sequence, state and source. Two different observed requests for the same key at `after: 0` can cite different files or lines. After one succeeds, the second returns `unchanged` before its Git evidence is checked, even when its line could never pass the landed check. The response therefore claims the second request already succeeded without evidence that it did.
+PROPOSAL: Define what makes an observed request a retry. If a distinct request can reuse an existing result, report it as an existing observation without claiming the new evidence passed.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, adopt and Skill; AC-01, AC-02 and AC-07; Test Plan, AC-01, AC-02 and AC-07
+EVIDENCE: The revised write order removes the temporary file after the final name is linked and before syncing the folder. It specifies `unconfirmed` when sync fails but leaves the outcome undefined if temporary-file removal fails. It also gives no cleanup rule for a losing attempt that returns from the retry loop as `unchanged` or refused. `save.ts:61-69` at `0cb9e689` already distinguishes a published record with failed cleanup.
+PROPOSAL: Define cleanup and the reported outcome on both sides of the link. Prove that a losing writer carries no temporary file into its next attempt and that a cleanup failure cannot hide an already-visible event.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal; Context, Owner summary and Terminology; Design, Event, usefulness and Skill; AC-04 and AC-06; Test Plan, AC-04 and AC-06
+EVIDENCE: The revision adds `latest_unreadable`, but the chat contract still groups every key by state and presents normal totals. If sequence 2 is unreadable and sequence 1 says `applied`, the owner can see an ordinary applied key and a separate skipped filename without knowing that the applied state is only the last readable one. AC-06 can pass with that reply.
+PROPOSAL: Show the unreadable latest slot beside the affected key and say how fallback states contribute to the totals. Prove the chat output as well as the CLI flag.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria, AC-03 through AC-07; Test Plan, AC-03 through AC-07
+EVIDENCE: The revision inserts the Git check as AC-03 and shifts the existing usefulness, observed retro, intake and safety criteria to AC-04 through AC-07. The same IDs now name different behaviors in the previous reviewed commit and in this one. The pinned feature-document standard says criterion IDs are never reused.
+PROPOSAL: Keep the existing IDs with their revised behaviors and give the added Git check a new ID. Update the current cross-references and leave the historical records verbatim.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Scope, intake and recorded-run checks; Design, Skill; AC-06; Test Plan, AC-06
+EVIDENCE: The revised proof requires #101's `intake_routed` flag. `tests/vh-adlc/retro/runs/run.ts:366-369` at `0cb9e689` sets that flag when a lifecycle read precedes a retro load. It does not establish that intake selected the adoption or usefulness route. The proof can pass when a host reads lifecycle guidance and then selects retro directly from its skill description.
+PROPOSAL: Define an observable result that identifies the route intake selected. Check it for recording, clarification and showing usefulness on both hosts.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, adopt, usefulness and Skill; AC-04 and AC-05; Test Plan, AC-04 and AC-05
+EVIDENCE: The revised AC-05 fixture drops the explicit eligible key with no covering rule and makes the old schema pointer refusal conditional on the model listing it. The run can pass without exercising either negative path. The revised AC-04 fixture also has no later `fix-not-held` listing, so it can pass if the reader counts only `recurring`.
+PROPOSAL: Require an explicit no-rule outcome and a known pre-existing covering rule in the observed proof. Add a later `fix-not-held` report to the usefulness fixture and assert that it appears in `recurred_after`.
+
+FINDING: F-18
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology; Scope, observed adoption; Design, adopt and Skill; AC-03 and AC-05; Test Plan, AC-03 and AC-05; Open Questions
+EVIDENCE: The new observed path requires a covering line. #101 can propose removing a rule, such as deleting the instruction that restates UTF-8 as the default in `tests/vh-adlc/retro/fixture/data.ts:119-122` at `0cb9e689`. That proposal can land in the repository with no line for `adopt` to check. The owner decision describes checking whether the proposed change landed in its home. [Owner decision on #101](https://github.com/michielvha/vh-adlc/issues/101#issuecomment-7243266463)
+PROPOSAL: Ask whether observation should cover deletions or whether those proposals are recorded through owner confirmation. State the choice in the summary, scope and criteria.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background, harm and simplest alternative
+EVIDENCE: The harm statement names a manual note as the simplest alternative, then explains why reconstruction from Git and earlier reports misses declines. That reason does not address a manual note, which can capture a decline when the owner makes it. The draft gives no reason to reject the simplest option for its one regular user.
+PROPOSAL: Explain what the keyed workflow provides that the owner would lose or have to maintain by hand with a note.
 
 ## Sources
 
