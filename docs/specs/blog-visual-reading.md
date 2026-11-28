@@ -346,6 +346,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-54 | spec | `4129481` | gpt-6.2-sol | procedural | Review of the judged-outputs revision on the Codex route: 7 blocking, 6 should-fix, 1 nit; F-04 to F-07 re-open the #204 deferrals; F-01 to F-03 extend the same free-text concern to three more checks |
 | 2026-11-28 | R-55 | spec | `9eaaa64` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179): no blocking; 1 should-fix, 3 nits; summary nit F-04 applied outside the baseline |
 | 2026-11-28 | R-55 | spec | `9eaaa64` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-56 | spec | `338542f` | gpt-6.2-sol | procedural | Drift re-review on the Codex route: 6 blocking, 12 should-fix, 2 nits; F-01 traces to the drift (stale version), F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04 |
 
 ### R-1
 
@@ -2111,6 +2112,148 @@ SEVERITY: nit
 WHERE: Context Owner summary (line 59), frontmatter `covers`
 EVIDENCE: The summary says "`covers` now includes the marketplace files, `check.test.ts` and the shared test fixtures". The R-54 revision also added `plugins/vh-adlc/knowledge.md`, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh` and `plugins/vh-adlc/vh-adlc.lock.json` to `covers` (frontmatter lines 22-24). Because of those three paths, any binary or docs-pin bump on main makes the next spec review a full pass. The summary also leaves out two other proof changes in the same revision: the handoff is now the parent's final message, and the chart view is now bound to the first candidate's editor.
 PROPOSAL: Add the three new `covers` paths and the two proof changes to the summary's list of changes since R-50.
+
+### R-56
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary, Design Packaging and Artifacts and publication, AC-09 and its Test Plan row, Tasks T10, T11, T13 and T15
+EVIDENCE: The target's two manifests are `0.40.0`, and main at `f8fb471000aec0d1f8bf7e2db02c5f418ef2f6cd` carries `0.37.0`. The Owner summary and T15 still require rerunning the scenarios on `0.35.0`. `tests/vh-adlc/blog/run.ts:22-34` installs the package from the checkout that runs it, so T15 cannot produce both the specified version and evidence for the current package. This traces to the manifest and docs-pin changes since R-55.
+PROPOSAL: Bind the rerun to the exact implementation candidate and its installed payload fingerprint. Update the version example and retain the earlier versions in the historical evidence.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary and Background, Scope, Design Relationship to blog-authoring and The reading pass, AC-01 and AC-09 and their Test Plan rows, Task T4, `docs/specs/blog-authoring.md` Context, Draft and handoff, and AC-09
+EVIDENCE: `docs/specs/blog-authoring.md:98` still requires visuals to solve an explanation problem. The new reading pass requires a body treatment in a clear long-form founder story with quotable notes, where pacing alone justifies the treatment. The Context pointer leaves the earlier Design in its normative baseline under `conventions/feature-documents.md` and `internal/doc/baseline.go:21-44`. At line 121, blog-authoring's AC-09 specifies the contents of the editor response and leaves the line count open.
+PROPOSAL: Ask the owner to approve a scoped normative revision of blog-authoring's visual rule. Describe the fourth line as an extension to the agent's response format that preserves the earlier AC-09 requirements.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Goal, Context Owner summary, Design Terminology, The reading pass, Editor, and Handoff and documentation, AC-01, AC-02 and AC-09 and their Test Plan rows
+EVIDENCE: D-01 defers "An owner request for a text-only long-form article, or a destination that cannot hold a treatment, with quotable notes." AC-01 requires a treatment for a 1,200-word text-only request with quotable notes and an exact-wording span. Honoring that request makes the criterion unmeetable. The long-form fallback requires the absence of a quotable line, and the owner-request exception applies only below 800 words.
+PROPOSAL: Make the owner's explicit limits and the destination's supported format govern placement at every length. Scope AC-01 to requests that permit body treatments and cover the text-only outcome in its proof.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: blocking
+WHERE: Scope, Context Owner summary, Design The reading pass, Rendering checks, and Editor, AC-04 and its Test Plan row, Task T8
+EVIDENCE: D-03 defers "An owner edit saved to the article or an asset while the editor runs." `plugins/vh-adlc/references/blog.md:218-232` sends a candidate to the editor, waits for its final response, then applies repairs. A save based on the earlier candidate can erase the owner's intervening uncommitted text. AC-04's comparison against the original snapshot can pass after that loss.
+PROPOSAL: Require the writer to preserve intervening edits and stop when it cannot apply a repair safely. Check that an owner edit made during review survives the writer's next save.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Context Owner summary, Design Terminology, The reading pass, Rendering checks, and Handoff and documentation, AC-02, AC-08 and AC-09 and their Test Plan rows
+EVIDENCE: D-04 defers "Per-article fixed handoff lines in a batch with different outcomes." `plugins/vh-adlc/references/blog.md:244-265` groups batch exceptions in one report and allows each fixed line once. A batch with one rendered article and one article that could not be rendered requires the entries form and the standalone `unverified` form under AC-08. A single line cannot carry both or identify which article a result covers.
+PROPOSAL: Give each named article its own fixed lines within the grouped handoff. Check a batch with both rendered and unrendered articles.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Presentation inputs, AC-06, Test Plan AC-06, Tasks T1 and T3
+EVIDENCE: The prescribed blacklist rejects "Read the Presentation inputs in references/blog.md before judging placement." I ran the row's pattern against that sentence and it matched `placement`. The sentence points to the shared list and repeats none of its items, so it meets AC-06.
+PROPOSAL: Check whether the paragraph actually restates an item. Include that sentence and a paragraph that repeats the input list as proof cases.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Test Plan evidence preamble and AC-04 and AC-08 rows, Tasks T9 through T11 and T15
+EVIDENCE: The updated `AGENTS.md:8-9` routes test review through `conventions/test-strategy.md`. Its Flaky tests section requires three targeted runs for new large tests and resolution of intermittent failures. The retained `visual-backport` receipts show a failure on `renderedChecksUnverified` and a pass with the same package and driver hashes. The browser scenario also records a failure followed by a pass after a fixture change. T15 calls for one rerun per scenario.
+PROPOSAL: Record the cause and fix for the intermittent failure, then add the required repeat runs for the new large scenarios on the final harness. Retain all attempts and state which results support acceptance.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design Packaging and Artifacts and publication, AC-09 and its Test Plan row, Tasks T13 and T15
+EVIDENCE: The delivery section names both marketplace catalogs. `tests/vh-adlc/blog/run.ts:18-32` creates a fresh Codex profile and writes its own marketplace file, while `tests/vh-adlc/check.test.ts:168-214` reads the two checked-in catalogs as JSON. The proof would pass without installing through either checked-in catalog or upgrading an existing installation. Those are consumer paths covered by `conventions/delivery.md` and `conventions/testing.md`.
+PROPOSAL: Add a native install and upgrade check using the candidate's actual catalog entries. Keep the article scenarios on their disposable fixture marketplace.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background, AC-09, Test Plan AC-09, Tasks T4, T14 and T15
+EVIDENCE: T4 is checked, but its recorded full runs show 205 failures on base and 214 on the feature, including nine feature-only timeouts. The targeted reruns show that the five files can pass alone. The full-run comparison remains unsatisfied, both trees have since changed, and the unchecked tasks schedule only the native scenarios.
+PROPOSAL: Add a task before implementation review to compare full runs on the final candidate and a named base under the same conditions. Keep targeted retries as diagnostic evidence and specify how the comparison treats timeouts.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Test Plan evidence preamble and AC-04, Tasks T14 and T15
+EVIDENCE: The summary says the final-message rule applies to visual checks, while line 230 says the parent's final message is the handoff "every check reads". This traces to the R-54 revision. The nine existing scenarios use the combined message stream at `tests/vh-adlc/blog/run.ts:645-646,678-686`. Applying the new rule to those cases changes what counts as regression evidence. For example, the internal ship case would miss a promotion suggestion made in progress and dropped from the final message.
+PROPOSAL: Limit final-message checks to the ten visual scenarios and preserve the existing cases' message-stream checks.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background
+EVIDENCE: Context records one owner reminder and describes the missed presentation pass as recurring. It gives no frequency, no account of whether the old editor catches the omission on its own, and no reason for passing over the simpler option of adding a presentation check to that editor. The harm statement in workstream issue #179 concerns resuming the branch.
+PROPOSAL: State what the October incident establishes about owner rework and what remains unknown about recurrence and recovery. Explain why an editor-only check would leave the owner's problem unresolved.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Editor, Test Plan AC-01 and AC-07, Tasks T7 and T14
+EVIDENCE: The AC-07 proof specifies a shell and JavaScript input analyzer to assert that every read stayed inside the allowed directories. Its rules inspect explicit paths in commands and calls. They cannot establish which files a subprocess opened indirectly. This machinery costs maintenance across Codex tool formats while the stated defect is an editor judging one image from a false caption.
+PROPOSAL: Use a controlled editor fixture and judge its own recorded image output and verdict. Use an enforced read boundary if proof of every file read is required.
+
+FINDING: F-13
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Goal, Context Owner summary, Scope, Design The reading pass, Editor, and Handoff and documentation, AC-01 and AC-07 and their Test Plan rows
+EVIDENCE: `visual-new` can pass with one early treatment and an `unbroken prose` repair marked `open`, even with a supported quote available for that passage. AC-07 proves that the editor can flag the gap. The owner can still receive the wall of prose that prompted the feature.
+PROPOSAL: Require the writer to resolve an actionable reading-flow repair before handoff when the brief and destination allow it. Keep the open status for repairs that need an asset, permission or owner decision.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Editor, AC-01, Test Plan AC-01, Task T14
+EVIDENCE: The proof counts an entry as marked whenever its handoff line contains `applied` or `open`. I ran `unlistedEntries` with `unbroken prose: open the section with a pull quote` and the handoff `The editor wrote: unbroken prose: open the section with a pull quote`. It returned no missing entries, although the handoff gave no status.
+PROPOSAL: Check a distinct status marker, such as the `- open:` and `- applied:` prefixes already shown in `references/blog.md`.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope, Design Asset and quote integrity, AC-03 and AC-05, Test Plan preamble and AC-05, Task T8
+EVIDENCE: The `visual-illustration` prompt at `tests/vh-adlc/blog/run.ts:285` authorizes one new image file. The changed-path allowlist admits any number of added image files, and the AC-05 proof requires only one qualifying figure. A run can add a good illustration and leave a second, unused image in the destination while passing the proof.
+PROPOSAL: Assert that the fixture gains exactly one image file and that the qualifying figure uses it.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design Terminology and Rendering checks, AC-03, AC-04 and AC-08, Test Plan preamble and AC-03, AC-04, AC-07 and AC-08, Tasks T7 and T9
+EVIDENCE: Design line 162 requires rendered screenshots to stay outside the project. The proof sets `TMPDIR` to `.scratch/` inside the fixture project and excludes it from file checks. `tests/vh-adlc/blog/run.ts:613-617` implements that exception, so the rendered scenario passes while writing where the Design forbids it.
+PROPOSAL: Put each fixture's scratch directory outside its project and keep the check that the article cannot reference it.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context Owner summary, Design Editor and Artifacts and publication, Test Plan AC-01, AC-04, AC-07 and AC-08, Tasks T14 and T15
+EVIDENCE: The scope report names four changed paths, but the history diff from R-55 also shows a change to `plugins/vh-adlc/references/loop.md`. The blog skill uses that file for convention lookup, failure handling and hosted-item reporting, and `references/blog.md:215-218` uses it for the editor's allowed convention paths. The file is absent from `covers`, so a later change to one of those rules can escape drift review.
+PROPOSAL: Add the shared loop reference to `covers` and name the parts of it the blog operation uses.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `issue`, Context Owner summary and Background, Design Artifacts and publication
+EVIDENCE: The frontmatter uses `issue: null`, which the pinned standard reserves for local-only work. This feature has a public delivery path through PR #75. The two issues named in Context track the wider workstream and the deferred gaps.
+PROPOSAL: Link the feature's own tracker, or record the owner's decision to keep the feature document local-only and reconcile that decision with its delivery path.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan evidence preamble and AC-04, AC-05, AC-07 and AC-08 rows, Tasks T14 and T15
+EVIDENCE: Line 230 gives `article.md` as the saved article for every scenario. `visual-editor` writes `candidate-1.md` and `candidate-2.md`, and `visual-editor-pass` writes `candidate.md`. The same preamble asks for meaning-based excerpts without saying which file settles the verdict if an excerpt is missing.
+PROPOSAL: Name the actual article or candidate paths and make the full handoff and linked editor return authoritative. Keep excerpts as a reading aid.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary, Design The reading pass and Handoff and documentation, AC-02, Test Plan AC-02
+EVIDENCE: `noVisualCategory("short-read: no assets were provided.")` returns `short-read`, although the explanation gives a forbidden reason. The AC-02 row is byte-identical to the row at clean review R-47, so catching this output only widens a free-text pattern row that has passed review.
+PROPOSAL: Record the counterexample as a widening nit.
 
 ## Sources
 
