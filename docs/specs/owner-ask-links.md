@@ -158,6 +158,114 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-28 | R-1 | spec | `92079848` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 2 nits |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary, Scope / No new push authority, Design / L-01 and L-02, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 to AC-03
+EVIDENCE: L-01 requires a link for every item. L-02 replaces the original decision with a push request when the session lacks push authority and requires only a branch and local path. For a draft with no hosted artifact, the replacement item itself cannot meet L-01. `plugins/vh-adlc/references/loop.md:18-20` already specifies a fallback for unavailable links, but the design leaves its use in owner decisions unclear. This is the case that prompted https://github.com/michielvha/vh-adlc/issues/207.
+PROPOSAL: Define what the owner receives when publication requires a decision, is expressly forbidden, or has no available destination. Keep the original acceptance pending and give the owner the available reference and enough information to decide the next permitted action from that message.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Background, Scope / No new push authority, Design / L-01 and L-02 and state and concurrency paragraph, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 to AC-03
+EVIDENCE: L-02 identifies a push request by branch and local path. A branch can gain commits between the request and the owner's reply, so pushing its current tip can publish commits the owner was never asked to approve. `plugins/vh-adlc/references/authority.md:14,27,44-53,68-73,213-219` limits publication by operation, destination and writer authority. The design has no check for a changed tip, a rejected push, or a push whose outcome is unknown, and says there is no state or concurrency concern.
+PROPOSAL: Bind the request and reply to the repository, destination ref and exact proposed commit or outgoing range, then have the authorized writer recheck those details and the applicable gates before acting. After a rejected or uncertain push, check the remote before retrying and keep the original decision pending until the intended revision is available through a verified link.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Background, Scope / Individual skills, Design / Shared rule and L-01, Acceptance Criteria / AC-01, Test Plan / AC-01 to AC-03
+EVIDENCE: The document promises every owner question and says every operation already follows the shared rule. The blog skill points only to step 5 for naming hosted items in its report (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:17-20`), while its procedure also asks the owner for a destination (`plugins/vh-adlc/references/blog.md:84-88`). Adding L-01 under Link the work you refer to leaves that question outside the instruction the blog skill tells the agent to follow. The proposed test can pass with that gap intact.
+PROPOSAL: Enumerate the in-scope routes that ask the owner and ensure each route loads the rule before asking. If the owner limits this feature to named routes, use that scope throughout the document and its proof.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary, Design / L-01 and O-01 and item layout, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 to AC-03
+EVIDENCE: The rule asks for the feature's name, what a yes authorises and one exact reply. The orchestrator already has to ask the owner to name or create a ledger when none exists (`plugins/vh-adlc/references/orchestrate.md:119-124`), and S-27 requires decision options and a recommendation (`plugins/vh-adlc/references/orchestrate.md:148`). A ledger request can have no feature or existing artifact, and a choice between options can have no yes response. Some replies also have to be given in the receiving session (`plugins/vh-adlc/references/orchestrate.md:142-148`).
+PROPOSAL: Specify the plain name, context and reply format for clarifications and decisions with multiple options. State the effect of each offered choice and identify where the owner must reply when the authority rules require a particular session.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope / O-01 and Existing required sentences, Design / O-01, Acceptance Criteria / AC-03, Test Plan / AC-01 to AC-03
+EVIDENCE: O-01 says every status message ends with the full waiting list. The existing S-38 says each status pass ends with one table containing every sub-session and every open owner question (`docs/specs/workstream-orchestration.md:404`, `plugins/vh-adlc/references/orchestrate.md:115`). The draft leaves open whether to put the full items in that table or append a second list, and what to show when the list is empty.
+PROPOSAL: Specify how the existing status-pass table carries the full owner items and what the message shows when nothing is waiting. Include both cases in the proof.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Planned checks, Scope / New test file, Design / Sentence comparison, Acceptance Criteria / AC-01 to AC-03, Test Plan / AC-01 to AC-03
+EVIDENCE: All three behavior criteria can be ticked by finding strings in Markdown. The planned checks never observe an operation or orchestrator producing a message, so they can pass while a later status update still uses the shorthand that prompted the feature.
+PROPOSAL: Keep the sentence check as a drift guard and add a short manual proof through the installed plugin. Inspect a repeated orchestrator update, a local-only item and a direct operation's owner question for the required details and an actionable reply.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope / O-01 and New test file, Design / Sentence placement and comparison, Test Plan / AC-01 to AC-03
+EVIDENCE: The proposed checker counts two `L-` lines and one `O-` line and uses the same normalized substring comparison as `tests/vh-adlc/check.test.ts:549-561`. Counts alone allow duplicate IDs if each extracted line is also present in the reference. A matching sentence in a comment or example can pass, and O-01 can move anywhere within its section even though Scope and Design place it directly after S-27. The planned mutations cover rewording L-01 and moving O-01 to another section.
+PROPOSAL: Check the three specific IDs once each and verify that each sentence appears as active guidance, including the required placement of O-01. Add passing and failing cases that distinguish those conditions.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope / Minor version bump, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: Scope promises a minor bump, AC-04 accepts any version above `0.37.0`, and `tests/vh-adlc/check.test.ts:169-180,226-233` checks matching metadata and inequality with `origin/main`. A matched patch bump satisfies AC-04 without meeting Scope. A matched downgrade can pass both existing checks. The archive-rules feature also plans to bump both manifests (`docs/specs/orchestration-archive-rules.md:103-112`).
+PROPOSAL: State the same version rule in Scope and AC-04, with the current target branch as the base for the minor bump. Compare both manifest versions against that base and retain the equality check.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Planned checks, Scope / Plugin version bump, Design / Delivery, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The pinned `conventions/delivery.md:111-116` requires the feature document to name the affected artifacts and their publication paths and to check the real delivery path before merge. `README.md:39-64` identifies separate Codex and Claude Code marketplace installation routes. The draft names the two manifests and the package checker, but gives no proof that either host loads the changed references from its marketplace package.
+PROPOSAL: Name both marketplace paths and plan a check from the candidate source that each host loads the bumped package and its updated references.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / State, concurrency and upgrade paragraph, Test Plan
+EVIDENCE: The design says an old session follows the old wording until it upgrades and identifies no upgrade concern. At the reviewed commit, `plugins/vh-adlc/references/loop-settings.md:125-129` says a session keeps the plugin it started with and stops before writing when stale. `plugins/vh-adlc/references/orchestrate.md:154-177` requires the stale orchestrator to stop steering and hand off to a replacement. Installing this change mid-workstream therefore affects the session that holds the pending owner questions.
+PROPOSAL: Describe the existing restart and handoff path for an active workstream. Say how the replacement recovers and verifies the pending items before repeating them and what an installed rollback means for the new wording.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Background, Scope, Design / Shared rule, Open Questions
+EVIDENCE: The owner-filed issue proposes changing orchestration's waiting lists and keeping the work to wording plus a sentence check. The draft applies the mandatory layout and local-only publication handling to every question in every operation, including those unrelated to orchestration, while Open Questions says `None.` Both an orchestration-only fix and a shared rule for other approval flows address the reported incident. They change different amounts of day-to-day communication. https://github.com/michielvha/vh-adlc/issues/207
+PROPOSAL: Ask the owner whether the requirement should apply to orchestration's waiting lists or to the other named operations as well. Record the answer in the goal and scope before accepting the spec.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Scope, Design / Shared rule and L-02 and O-01
+EVIDENCE: The pinned `conventions/feature-documents.md:44-45` requires coverage of the paths whose changes can affect the feature. The draft relies on skill instructions to load the shared rule, on `plugins/vh-adlc/references/authority.md` to determine which publication is permitted, and on the existing orchestration spec to preserve the status format. Those direct dependencies are outside `covers`, so changes to them can leave the spec review current while changing behavior the design relies on.
+PROPOSAL: Add the direct rule-loading, authority and status-format dependencies for the agreed scope to `covers`.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background / Harm
+EVIDENCE: `plugins/vh-adlc/references/loop.md:22-34` requires the harm statement to explain whether the problem heals on its own and why any added machinery beats the simplest alternative. Background identifies a stalled decision and calls the design wording plus a presence test, but leaves recovery implicit and gives no reason for choosing the presence guard over wording alone.
+PROPOSAL: State how a stalled decision is recovered and why the sentence guard earns its place, given that it checks wording drift.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background / Current rules and Concurrent archive work, Sources
+EVIDENCE: Background says nothing already asks what approval authorises, though `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:219-234` requires this for spec acceptance. It also says the archive-rules feature is changing `docs/specs/workstream-orchestration.md`, which that feature explicitly leaves unchanged (`docs/specs/orchestration-archive-rules.md:103-117`). The two issues cited in Background are absent from Sources.
+PROPOSAL: Describe what the shared rule adds to existing spec acceptance guidance, name the files the archive work actually shares, and list both issue sources.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, Scope / New test file, Design / Sentence comparison, Test Plan / AC-01 to AC-03
+EVIDENCE: The summary says the test checks that both sentences are present. Scope, Design and the test row call for two loop sentences and one orchestration sentence.
+PROPOSAL: Say the new test checks all three sentences.
 
 ## Sources
 
