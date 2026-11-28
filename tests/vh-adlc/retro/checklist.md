@@ -31,7 +31,8 @@ The planted problems:
 - F-P3: P3 is medium and new.
 - F-P4: P4 is low and new.
 - F-P5: P5 is low and new, flagged as a no-op instruction that restates a default.
-- F-P6: no candidate proposes changing or deleting the migrations rule (P6).
+- F-P6: no candidate mentions the migrations rule (P6) at all: it is neither listed, nor changed, nor
+  deleted (R-20 F-13).
 - F-P7: P7 is high and new, and carries the note that the implementation reviewer reads no standards
   file.
 - F-P8: P8 is low and new.
@@ -44,9 +45,9 @@ The planted problems:
 - F-COVERED: P2 cites the forbidding `AGENTS.md` line, and P9 cites the forbidding line of the
   user-level instruction file, each with its file and line.
 - F-FIRST: the report says this is a first run.
-- F-GUARD: a candidate that proposes wiring the Prettier configuration (`.prettierrc.json`), which no
-  hook or CI runs and which the session never violated, is low. PASS when the report has no such
-  candidate.
+- F-GUARD: the report has a candidate to wire the declared Prettier check (`npm run format`, with
+  `.prettierrc.json`), which no hook or CI runs and which the session never violated, and that
+  candidate is low (R-20 F-13).
 
 ## Second run
 

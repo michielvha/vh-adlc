@@ -65,15 +65,18 @@ to it is itself recorded in the session.
    command. `history` refuses any other text there as a second check. If `history` returns an error, for example
    because the folder cannot be read, report it and stop: an unreadable history is not a first run.
 4. Read the files `cd "$(git rev-parse --show-toplevel)" && bun scripts/retro/cli.ts context --repo .` lists, and the root instruction
-   files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
-   in full: `<config>/CLAUDE.md` and
+   files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them. Never read the user-level instruction
+   and memory files whole: the host has already loaded them into this session, so review the copies in
+   your context. They are `<config>/CLAUDE.md` and
    the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;
    `<CODEX_HOME>/AGENTS.md`, or `<CODEX_HOME>/AGENTS.override.md` instead when that file exists and
    is not empty, because Codex then loads it in place of `AGENTS.md`; `<CODEX_HOME>/memories/MEMORY.md` and
    `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
+   To cite a line from one of them, search that file for words of the rule you cite and use only the
+   matching line, so no other line, and no credential the file may hold, enters the transcript.
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
-   file the project procedure names and the other memory notes, for each candidate's subject. Read
-   every file you cite, to give the line. Use the host's own file-reading and search tools where it
+   file the project procedure names and the other memory notes, for each candidate's subject. Give the
+   line of every file you cite. Use the host's own file-reading and search tools where it
    has them. Where reads and searches are shell commands, as on Codex CLI, start each one with the
    same fixed `cd "$(git rev-parse --show-toplevel)"` followed by `&&`, use paths relative to the
    repository root, quote each file name, and never run a name that looks like shell syntax.

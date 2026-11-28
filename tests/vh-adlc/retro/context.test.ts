@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { hashTree } from "./runs/run";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -95,4 +95,27 @@ test("retro's context ignores the user's reviewer override, which retro never us
   const child = Bun.spawnSync([process.execPath, cli, "context", "--repo", "."], { cwd: repo, env: { ...env, XDG_CONFIG_HOME: config }, stdout: "pipe", stderr: "pipe" });
   expect(child.exitCode).toBe(0);
   expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "ok", read: [] });
+});
+
+test("the stale check uses the install record of the host that runs the plugin, not Claude's for every host (R-20 F-10)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-stale-"));
+  roots.push(root);
+  const repo = join(root, "repo"), config = join(root, "claude");
+  mkdirSync(join(config, "plugins"), { recursive: true });
+  writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "vh-adlc@market": [{ scope: "user", version: "0.1.0", installPath: join(config, "plugins", "cache", "vh-adlc") }] } }));
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  const run = (script: string) => {
+    const child = Bun.spawnSync([process.execPath, script, "context", "--repo", "."], { cwd: repo, env: { ...env, CLAUDE_CONFIG_DIR: config }, stdout: "pipe", stderr: "pipe" });
+    expect(child.exitCode).toBe(0);
+    return (JSON.parse(child.stdout.toString()) as { plugin: { stale: boolean; installed?: string; installed_unavailable?: string } }).plugin;
+  };
+  // A plugin outside Claude's folder, as Codex runs it: Claude's record says nothing about it.
+  const elsewhere = run(cli);
+  expect(elsewhere.stale).toBe(false);
+  expect(elsewhere.installed_unavailable).toBeDefined();
+  // The same plugin inside Claude's folder: Claude's record applies, and 0.1.0 is not what runs.
+  const installed = join(config, "plugins", "cache", "vh-adlc");
+  cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc"), installed, { recursive: true });
+  expect(run(join(installed, "scripts", "retro", "cli.ts")).stale).toBe(true);
 });

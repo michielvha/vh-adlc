@@ -3,6 +3,9 @@
 // The skill calls it with fixed text only (`--repo .` from the repository root); the script works out
 // every path itself, so nothing from the repository, a report or the session reaches a command line.
 import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { loopContext } from "../loop/procedure";
 import { pluginStatus } from "../loop/plugin-version";
@@ -22,6 +25,19 @@ function target(values: { repo?: string; dir?: string }): string {
   throw Error(USAGE);
 }
 
+// The stale check compares the running plugin with Claude Code's install record. That record speaks only
+// for a plugin Claude Code installed, under its config folder; a plugin another host runs, such as Codex,
+// would otherwise be called stale whenever the Claude install has another version (R-20 F-10).
+function hostPluginStatus(repo: string): ReturnType<typeof pluginStatus> & { installed_unavailable?: string } {
+  const status = pluginStatus(repo);
+  const config = process.env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), ".claude");
+  const real = (path: string) => { try { return realpathSync(path); } catch { return resolve(path); } };
+  const plugin = real(resolve(import.meta.dir, "../..")), claude = real(config);
+  if (plugin === claude || plugin.startsWith(claude + sep)) return status;
+  const { installed: _installed, warning: _warning, ...rest } = status as ReturnType<typeof pluginStatus> & { installed?: string; warning?: string };
+  return { ...rest, stale: false, installed_unavailable: "no install record for the host running this plugin; the stale check does not apply" };
+}
+
 async function main(argv: string[]): Promise<number> {
   const parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
     repo: { type: "string" }, dir: { type: "string" }, exclude: { type: "string", multiple: true },
@@ -35,7 +51,7 @@ async function main(argv: string[]): Promise<number> {
     if (!parsed.values.repo) throw Error(USAGE);
     // Retro dispatches no reviewer, so the per-user override of reviewer executables is not read (R-19 F-06).
     const settings = loadLoopSettings(parsed.values.repo, { overridePath: null });
-    console.log(JSON.stringify({ status: "ok", ...loopContext(settings), plugin: pluginStatus(settings.root) }));
+    console.log(JSON.stringify({ status: "ok", ...loopContext(settings), plugin: hostPluginStatus(settings.root) }));
     return 0;
   }
   if (command === "folder") {

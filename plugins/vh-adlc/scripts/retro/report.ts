@@ -34,8 +34,12 @@ function unsupportedForm(block: string): string | undefined {
     if (/^\s*(?:-\s+)?"(?:[^"\\]|\\.)*\\(?:[^"\\]|\\.)*"\s*:/.test(line)) return "an escaped key";
     if (/^\s*(?:-\s+)?\?(\s|$)/.test(line)) return "a complex key";
     const bare = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, "\"\"");
-    // A flow mapping can start only where a value or item starts; braces inside a plain value are text.
-    if (/(^\s*|:\s+|-\s+|[[,]\s*)\{/.test(bare)) return "a flow mapping";
+    // A tag can change how a key or value decodes, so none is accepted (R-20 F-07).
+    if (/(^|[\s:,[-])!/.test(bare)) return "a YAML tag";
+    // A flow mapping can start only where a value or item starts, or inside a flow sequence; braces and
+    // commas inside a plain value are text (R-20 F-07).
+    const value = /^\s*(?:-\s+)?(?:(?:[A-Za-z_][\w-]*|"")\s*:\s*)?(.*)$/.exec(bare)?.[1] ?? "";
+    if (/^\{/.test(value) || (/^\[/.test(value) && /[[,]\s*\{/.test(value))) return "a flow mapping";
     if (/<<\s*:/.test(bare)) return "a merge key";
     if (/(^|[\s:,[-])[&*][^\s]/.test(bare)) return "an anchor or alias";
   }

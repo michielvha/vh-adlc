@@ -149,6 +149,8 @@ const refusals: Record<string, string> = {
   flowDuplicate: "# Retro\n\n```retro-report\n{format: 2, format: 1, candidates: []}\n```\n",
   quotedDuplicate: report("Body.").replace("format: 1\n", "\"format\": 2\nformat: 1\n"),
   // A key spelled with an escape decodes to the same key (R-19 F-03).
+  // A YAML tag on a key or value is refused, so a tagged key cannot repeat one unseen (R-20 F-07).
+  taggedDuplicate: report("Body.").replace("format: 1\n", "format: 2\n!!str format: 1\n"),
   escapedDuplicate: report("Body.").replace("format: 1\n", "\"form\\u0061t\": 2\nformat: 1\n"),
   duplicateField: report("Body.").replace('    severity: "medium"\n', '    severity: "medium"\n    severity: "low"\n'),
   twoBlocks: report(report("First draft.").replace("# Session retrospective\n\n", "")),
@@ -217,4 +219,12 @@ test.skipIf(process.platform !== "darwin")("an inherited macOS ACL never reaches
   for (const path of [join(parent, "vh-adlc"), join(parent, "vh-adlc", "retro"), dir, join(dir, String(result.body.name))]) {
     expect({ path, acl: acl(path) }).toEqual({ path, acl: [] });
   }
+});
+
+test("a plain home value with a comma before braces is still a plain value (R-20 F-07)", () => {
+  const dir = join(scratch.make("braces-comma"), "reports");
+  const text = report("Body.").replace('    home: "AGENTS.md"\n', "    home: docs/notes, {draft}.md\n");
+  const result = save(dir, text);
+  expect(result.body.status).toBe("saved");
+  expect((run(["history", "--dir", dir]).body.candidates as { home: string }[])[0].home).toBe("docs/notes, {draft}.md");
 });
