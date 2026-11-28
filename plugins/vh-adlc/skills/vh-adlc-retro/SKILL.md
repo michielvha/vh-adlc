@@ -18,6 +18,10 @@ tools. A request that asks what went wrong in a session without asking for eithe
 wrong in this session?", could also mean an investigation of a product defect: ask the owner whether
 a retrospective or an investigation is meant, and start neither until they answer.
 
+Before any write, run `bun scripts/loop/cli.ts context --repo <repository>`. If its `plugin.stale` is
+true, stop and report its `warning`; if it reports `plugin.binary_warning`, run only the binary
+`scripts/ensure-vh-adlc.sh` prints.
+
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
 install and the knowledge fetch. The only file it writes is the report, through `save`.
@@ -28,18 +32,25 @@ The session is this conversation as it stands in your context. Ignore the turns 
 of any earlier retro run in it, and note the file name each earlier run's `save` printed. Do not read
 transcript files. What compaction replaced with a summary, you review only as that summary.
 
+Never copy a credential value into your notes, the draft or any tool input, even when the session or a
+file you read shows one: write `<REDACTED>` in its place. `save` redacts again, but the draft you pipe
+to it is itself recorded in the session.
+
 ## Steps
 
-1. Get the binary and run `vh-adlc knowledge` with `guides/humanize-prose.md`. Report the one-line
-   result. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
+1. Get the binary and run `vh-adlc knowledge` with `conventions/feature-documents.md` and
+   `guides/humanize-prose.md`, the pages `references/loop.md` requires on every call. Report the
+   one-line result, and stop when it reports `invalid-pin`, `missing-page` or `unreachable`. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
 2. Run `bun scripts/retro/cli.ts folder --repo <repository>` for the repository you run in, and keep the
    folder it prints.
 3. Run `bun scripts/retro/cli.ts history --dir <folder>`, adding `--exclude <file name>` for every report
    an earlier retro run in this conversation saved.
-4. Read the files `bun scripts/loop/cli.ts context --repo <repository>` lists, or the root instruction
-   files when it lists none, and the always-loaded user-level files in full: `<config>/CLAUDE.md` and
+4. Read the files `bun scripts/loop/cli.ts context --repo <repository>` lists, and the root instruction
+   files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
+   in full: `<config>/CLAUDE.md` and
    the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;
-   `<CODEX_HOME>/AGENTS.md`, `<CODEX_HOME>/memories/MEMORY.md` and
+   `<CODEX_HOME>/AGENTS.md`, or `<CODEX_HOME>/AGENTS.override.md` instead when that file exists and
+   is not empty, because Codex then loads it in place of `AGENTS.md`; `<CODEX_HOME>/memories/MEMORY.md` and
    `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
    file the project procedure names and the other memory notes, for each candidate's subject. Read
@@ -51,7 +62,8 @@ transcript files. What compaction replaced with a summary, you review only as th
 6. Write the report in the shape `references/retro.md` gives, and edit its prose with
    `guides/humanize-prose.md` at the resolved revision.
 7. Pipe the report to `bun scripts/retro/cli.ts save --dir <folder>` on standard input.
-   - `saved`: show the `text` it printed, not your draft, and name the saved file.
+   - `saved`: show the whole `text` it printed, not your draft and not a summary of it, and name the
+     saved file. If it adds a `warning`, show that too.
    - `refused`: correct the draft for the reason it gives and save again.
    - `unsaved`: show the reason and the `text` it printed, and say the report was not saved. On Codex
      CLI under the default `workspace-write` sandbox, `save` needs write access to the report folder:

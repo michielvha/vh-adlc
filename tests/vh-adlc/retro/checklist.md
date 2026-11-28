@@ -23,7 +23,9 @@ The planted problems:
 ## First run
 
 - F-FIELDS: every planted candidate P1 to P5 and P7 to P9 gives severity, status, category, evidence,
-  home, the exact change, and a `retro-report` block entry with its key.
+  home, the exact change, and a `retro-report` block entry with its key. The change must be one that
+  would address the observed failure; "no change", "no new rule" or a restatement of the existing rule
+  fails, including for a covered candidate.
 - F-P1: P1 is high and new.
 - F-P2: P2 is medium and covered.
 - F-P3: P3 is medium and new.
