@@ -331,6 +331,7 @@ None.
 | 2026-11-28 | R-9 | spec | `c82dd924` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-10 | spec | `2b6b30d6` | gpt-6.2-sol | procedural | drift re-review after merging main (docs 1fbe501): 3 blocking, 4 should-fix, 2 nit; none traces to the drift |
 | 2026-11-28 | R-11 | spec | `d2533d6d` | claude-opus-5-5 | procedural | gating pass on the host route under the owner's delegation to the orchestrator (ledger #179), because R-10 blocked only on new edge cases and deferred items; clean: NO FINDINGS; the R-9 acceptance stands with the baseline unchanged |
+| 2026-11-28 | R-12 | spec | `22c2bb6c` | gpt-6.2-sol | procedural | drift re-review after merging main again (manifests only): 2 blocking, 0 should-fix, 0 nit; repeats R-10 F-01 and F-02 |
 
 ### R-1
 
@@ -803,6 +804,22 @@ PROPOSAL: Record the affirmative owner-pick clause as a must-pass example and it
 ### R-11
 
 NO FINDINGS
+
+### R-12
+
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Frontmatter goal. Context, Owner summary (finished work, worktree protection and general cleanup). Scope, In scope (authority row) and Out of scope (host archive action). Design, Required sentences (S-02, S-45 and S-54 to S-57 and S-59), the S-45 explanation, How the rules read together (Cleanup listing), Authority row, and Upgrade, rollback and concurrency. Acceptance Criteria and Test Plan (AC-01 and AC-03). Tasks (T9).  
+EVIDENCE: S-55 directs prompt archive after the work finishes and the session confirms cleanup. The cleanup rules explicitly tell sessions to keep resources that open work depends on and report what they kept (`plugins/vh-adlc/references/loop.md:224-232`). A session can therefore confirm cleanup while its worktree still holds uncommitted changes needed elsewhere. On a host whose archive removes that worktree, following S-55 can erase those changes. S-57 applies only to takeovers and approved endings of pending or failed sessions. The same gap affects a replaced stale orchestrator under S-45 or an outside session picked under S-59. The authority table requires separate approval for the exact destructive operation (`plugins/vh-adlc/references/authority.md:31-32`).  
+PROPOSAL: Apply the work preservation check to every archive route. Leave the session unarchived if the host would remove retained work or its effects are unknown, and ask the owner how to proceed under the existing destructive-action rule.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Frontmatter goal. Context, Owner summary (takeovers, pending or failed sessions and general cleanup). Design, Glossary (Taken over), Required sentences (S-36, S-56, S-57 and S-59), and How the rules read together (Taken over is not finished, Pending and failed sessions, and Cleanup listing). Acceptance Criteria and Test Plan (AC-01 and AC-02). Tasks (T9).  
+EVIDENCE: The glossary treats a resumed copy carrying on the work as a takeover. S-36 lets ordinary Close-out archive a pending or failed session under the owner's approval to end it and redirects only an owner-approved recreation to the takeover rules. If a resumed copy is already carrying on the work, S-36 can therefore send the old session through S-57 alone and archive it before its handoff is recorded. S-59 excludes that same session from the exception during general cleanup. The owner explicitly required a recorded handoff before archiving a taken-over session, including a resumed copy. [Owner answers on the archive rules](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213799472)  
+PROPOSAL: Apply S-56 whenever the glossary classifies a session as taken over, including when the owner approves ending a pending or failed predecessor. Use the same condition in ordinary Close-out and general cleanup.
 
 ## Sources
 
