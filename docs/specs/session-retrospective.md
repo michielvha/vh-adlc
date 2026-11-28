@@ -610,6 +610,7 @@ None.
 | 2026-11-28 | R-14 | spec | `3f2eacf6651d0674f60f564805ce517a63cc4d0a` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): two should-fix and two nit findings |
 | 2026-11-28 | R-15 | spec | `c438d72c679de2156747a1c781444bf689b3fe48` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking (a proof defect), one should-fix and one nit finding; no new shell-injection path |
 | 2026-11-28 | R-16 | spec | `da6c654b3d4d5e85543bb9de79bff7bc017da831` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): two should-fix findings, no blocking |
+| 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): three should-fix and two nit findings, no blocking |
 
 ### R-1
 
@@ -1761,6 +1762,45 @@ SEVERITY: should-fix
 WHERE: Design, Knowledge and invocation ("A host may start each command afresh in the session's folder, so the one command that depends on the folder, `context`, carries the same fixed `cd` itself"); Design, Analysis ("It reads the files `context` command lists, plus the root `AGENTS.md` and `CLAUDE.md` when that list names none of them"; the searches of build files, hooks and CI workflows); Test Plan row AC-09 ("the skill's `context` command run on its own from a subdirectory reads the root's loop settings"); Tasks T21
 EVIDENCE: `context` prints the reading list as paths relative to the repository root. `skill-commands.test.ts:56` expects `read` to equal `["AGENTS.md","PROC.md"]`, and `plugins/vh-adlc/scripts/loop/cli.ts:106` prints `loopContext(settings)` with no root field. With this revision, `context` now gets the right list from a subdirectory, but the next step is to read those files. On a host where each command starts fresh in the session's folder, the Codex case this revision addresses, those reads are separate shell commands (see F-01). `cat AGENTS.md` or `nl -ba PROC.md` then runs in the subdirectory, so it misses the root files or reads a nested `AGENTS.md`. The root fallback and the searches of `.github/workflows`, hooks and package scripts depend on the folder in the same way. So `context` is not "the one command that depends on the folder". The model cannot use absolute paths instead, because a Codex read holding the checkout path fails the run check (`run.ts:226`). The only Design-consistent read is one that carries the same fixed `cd`, and neither the Design nor SKILL.md says so. The outcome is the one R-14 F-01 and R-15 F-02 described: the project procedure and the root instruction files are missed, so a covered candidate is reported `new` or a duplicate rule is proposed. The AC-09 test runs only the `context` command. It traces to the R-15 F-02 fix in this revision (1173c021).
 PROPOSAL: State in the Design and SKILL.md that every command reading or searching repository files resolves its paths from the root, using the same fixed `cd "$(git rev-parse --show-toplevel)" && ...` prefix on hosts without a persistent working directory. Either drop the claim that `context` is the only folder-dependent command, or add a test that shows a listed file is read from the root when the session starts in a subdirectory.
+
+### R-17
+
+TARGET: f38f02dd2844f3061f571b42f16d55d23dd0b57b
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-06 ("The recorded runs also fail any command that runs the plugin's scripts or the binary and contains the checkout's path (a Codex shell read is not one)"); Tasks T22 (evidence for pathInPluginCommands); Design, Knowledge and invocation ("Every command that runs the plugin's scripts or the vh-adlc binary is fixed text")
+EVIDENCE: `pathInPluginCommands` (`tests/vh-adlc/retro/runs/run.ts:67-69`) recognises the binary only through `/(^|[\s/])vh-adlc\s+knowledge\b/`. That pattern needs whitespace right after `vh-adlc`, so it misses a quoted binary path and a binary held in a variable. I ran a scratch script that imports the function, with repo `/tmp/x/fixture/repo`. Of four commands it returned only `/u/Caches/vh-adlc/bin/0.43.1/darwin_arm64/vh-adlc knowledge --repo /tmp/x/fixture/repo` and `bun "/p/scripts/retro/cli.ts" folder --repo /tmp/x/fixture/repo`. It did not flag `"$HOME/Library/Caches/vh-adlc/bin/0.43.1/darwin_arm64/vh-adlc" knowledge --repo /tmp/x/fixture/repo --plugin-pin p` or `VH=$(sh /p/scripts/ensure-vh-adlc.sh); "$VH" knowledge --repo /tmp/x/fixture/repo`. The quoted form is how Codex usually types the binary. In the kept runs under `/Users/michielvh/.claude/jobs/5752785d/tmp/runs/`, `grep` finds `"$HOME/Library/Caches/vh-adlc/bin/0.43.1/darwin_arm64/vh-adlc" knowledge --repo ...` in dozens of Codex commands. The loop reference itself shows `"$VH_ADLC" knowledge --repo <dir>`. So a run in which Codex passes the checkout path to the binary in its usual quoted form passes the check the row describes. `run-checks.test.ts:67-77` tests only the unquoted `/c/vh-adlc knowledge` form. This traces to the R-16 F-01 change (1da25c95), which narrowed the check to plugin and binary commands.
+PROPOSAL: Match the binary however it is quoted or named, for example any command containing `knowledge --repo` or a `vh-adlc"?\s+knowledge` form, plus a variable that `ensure-vh-adlc.sh` assigned. Add the quoted-path and variable forms to `run-checks.test.ts` as cases that must be flagged.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-09 ("a shell read in the skill's anchored form run from a subdirectory reads the root's `AGENTS.md`, not a nested one"); Tasks T22; Design, Knowledge and invocation ("Where they are shell commands, as on Codex CLI, each starts with the same fixed `cd \"$(git rev-parse --show-toplevel)\"` and `&&`")
+EVIDENCE: The test at `tests/vh-adlc/retro/skill-commands.test.ts:59-72` hard-codes `cd "$(git rev-parse --show-toplevel)" && cat 'AGENTS.md'` and never reads SKILL.md. It proves how bash behaves, not that the skill tells Codex to anchor its reads. The context test above it (`:50`) does take its command from the skill. The required-span list (`:34`) holds `cd "$(git rev-parse --show-toplevel)"`, but SKILL.md:28 already shows that span. So deleting the anchoring sentence at SKILL.md:72-74 fails no test. The recorded runs start in the fixture root (`run.ts:199`, `cwd: installed.repo`), so they never use the subdirectory case either. A skill without the instruction then passes every listed proof and brings back the harm R-16 F-02 described: root instruction files and the procedure are missed, so a covered candidate is reported `new`. This traces to the R-16 F-02 fix in this revision.
+PROPOSAL: Have the test check that SKILL.md's step for shell reads holds the anchored `cd "$(git rev-parse --show-toplevel)" &&` prefix, for example by matching that step's text or a dedicated span, as the context test does. Or reword the AC-09 row so it claims only what the test shows.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (the paragraph "Limits accepted on 2026-11-28 ... New since then, and not yet accepted: ..." and the paragraph "Rather than patch quoting again, every command that runs the plugin's scripts or binary is now fixed text ... on Codex, whose file reads are shell commands, each read starts from the repository root with the same fixed `cd`"); Scope (the R-16 F-01 `Not handled:` line); Deferred D-15
+EVIDENCE: Scope adds a new stated limit: "on Codex CLI, file reads and searches are shell commands that carry repository file names; the skill quotes them and refuses names that look like shell syntax, but they are not held to the fixed-text rule the script and binary commands follow (R-16 F-01)". D-15 records it. The Owner summary's "New since then, and not yet accepted" list names only the R-11 F-05 instruction-file limit. Its other paragraph describes Codex reads only as anchored at the root and never says they still carry repository file names outside the fixed-text rule. The standard asks the summary to cover permissions and trade-offs and to explain material changes since the last accepted scope. This limit is a security-posture trade-off the owner is asked to accept, and it is the only remaining way a repository name can reach a shell. The omission traces to this revision (f38f02dd), which added the Scope line and D-15 without updating that list.
+PROPOSAL: Add the Codex read-and-search limit to the summary's "New since then, and not yet accepted" list in one sentence, naming what is quoted and refused and that those reads are not fixed text.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary ("R-14 to R-16 found no blocking defect in that design, only check and wording details, all fixed")
+EVIDENCE: The Review Log row for R-15 reads "one blocking (a proof defect), one should-fix and one nit finding; no new shell-injection path". The summary's wording reads as if none of R-14 to R-16 had a blocking finding. The previous text said "R-15 found no new way in, only a defect in the run check". This revision changed it.
+PROPOSAL: Say "R-14 to R-16 found no new shell-injection path; R-15's one blocking finding was a run-check defect, and all are fixed."
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter `status_description` ("stated limits D-04 to D-14")
+EVIDENCE: This revision added `D-15: Holding Codex shell reads and searches to fixed text ... From: R-16 F-01, stated limit.`, but `status_description` still says D-04 to D-14.
+PROPOSAL: Change it to "stated limits D-04 to D-15".
 
 ## Sources
 
