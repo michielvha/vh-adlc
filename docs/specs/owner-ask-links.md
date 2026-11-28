@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/owner-ask-links; T4 and T8 to T11 done, T12 (the live run) open."
+status_description: "Built on feat/owner-ask-links; AC-05 is a residual for #224 by the owner's choice; waiting for the implementation review."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -100,7 +100,13 @@ request the item comes last, apart from the full list of unapplied nits that the
 very end. The live check becomes a committed runner against a
 disposable fixture, as the implement rules require for agent-behaviour proofs, and it checks the open item
 sits in the final status table. Results from the first build (sentence tests passing, the orchestrator
-passes) belong to that build; the revised build still has to earn them. Host reviews R-11 and R-12 then
+passes) belong to that build; the revised build then earned them again except as follows. The live
+check ran on the revised build: the spec acceptance request, the empty pass and the changed-target pass
+meet the conditions, but status passes 1 and 2 put the open item in full above the final table in the same
+message and only point to it from the table, so AC-05 is not fully met. You chose to ship as is
+([#207 answer](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7246078934)); AC-05 is a
+residual for #224, which settles the status-message layout. The other criteria are met, with the
+sentences, positions, manifests and compatibility baseline checked by tests. Host reviews R-11 and R-12 then
 found a token path through the runner's logs and a data-loss risk in my fix for it; the convergence rule
 fired, and the orchestrator chose to keep going under your delegation of routine calls
 ([#207 record](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7243671667)). The runner now
@@ -362,12 +368,18 @@ pre-merge check, recorded in the PR, not a task.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
-- [ ] AC-02: `references/loop.md`, under the same section, requires a document kept in Git to be linked at the exact commit being decided, a local-only commit to be pushed first when the operation may publish exactly that change, or otherwise, or when the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, and uncommitted material to be located with its state, as L-02 states.
-- [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
-- [ ] AC-04: Both plugin manifests carry the same version, which follows Scope's version rule against the merge target.
+- [x] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, `1ce7b66e`, 113 pass, 0 fail: L-01 is a top-level paragraph in loop.md's "Link the work you refer to", and rewording its exact-reply clause fails the check, macOS run only
+- [x] AC-02: `references/loop.md`, under the same section, requires a document kept in Git to be linked at the exact commit being decided, a local-only commit to be pushed first when the operation may publish exactly that change, or otherwise, or when the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, and uncommitted material to be located with its state, as L-02 states.
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, `1ce7b66e`, 113 pass, 0 fail: L-02 is a top-level paragraph of the same section in the rendered Markdown, and every fence, code block, block quote and comment case behaves as the Test Plan names, macOS run only
+- [x] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, `1ce7b66e`, 113 pass, 0 fail: O-01 is live in orchestrate.md's Communication and stops directly after S-27, and every moved or reworded placement fails the check, macOS run only
+- [x] AC-04: Both plugin manifests carry the same version, which follows Scope's version rule against the merge target.
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, `1ce7b66e`, 113 pass, 0 fail: both manifests `0.41.0` and equal, changed from main's `0.38.0` at `origin/main` `43db7317` (same major, higher minor, patch 0); the hand check against the merge target is repeated before merge
 - [ ] AC-05: In transcripts from the AC-05 runner, after it found the installed files equal to the candidate's in Claude Code and Codex, a session running the candidate closes a spec acceptance request with the item L-01, L-02 and K-02 describe, followed only by the unapplied nits, and an orchestrator running it shows one open item in full inside the final status table in two consecutive passes, then the one-line empty state, and asks again when a reply names an earlier target.
-- [ ] AC-06: The spec acceptance request closes with the L-01 item, followed only by any `All unapplied nits` section, in all three places that shape it, at the positions Design names: `references/loop.md` step 5 as L-03 states, and the spec skill's review mode step 5 and Owner-facing summary as K-01 and K-02 state, with the replaced wording gone and the spec skill's compatibility baseline moved to the commit that adds them.
+      Residual: https://github.com/michielvha/vh-adlc/issues/224
+- [x] AC-06: The spec acceptance request closes with the L-01 item, followed only by any `All unapplied nits` section, in all three places that shape it, at the positions Design names: `references/loop.md` step 5 as L-03 states, and the spec skill's review mode step 5 and Owner-facing summary as K-01 and K-02 state, with the replaced wording gone and the spec skill's compatibility baseline moved to the commit that adds them.
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, `1ce7b66e`, 113 pass, 0 fail: L-03, K-01 and K-02 sit at the places Design names with the replaced wording gone, and the spec skill's compatibility baseline at `474160df` adds only K-01 and K-02
 
 ## Test Plan
 
@@ -399,7 +411,8 @@ pre-merge check, recorded in the PR, not a task.
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`: before the baseline move the compatibility test failed on the spec body and the K-01 and K-02 cases failed; after `474160df` (K-01, K-02) and the move: 106 pass, 0 fail. `git diff c2eff1d0 474160df` of the spec skill changes only K-01, K-02 and the separately checked Loop routes line.
 - [x] T11 `tests/vh-adlc/loop/owner-asks-live.sh`, `tests/vh-adlc/loop/fixtures/owner-asks/`, `tests/vh-adlc/loop/owner-asks-live.test.ts` - the runner and fixtures Design names, with the token handling and output guards; the test, run with `HOME` and `TMPDIR` in empty temporary folders and neither CLI on `PATH`, passes the cases the AC-05 row names (AC-05)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks-live.test.ts --timeout 60000` before the runner existed: 0 pass, 7 fail; after: 7 pass, 0 fail with `HOME` and `TMPDIR` in empty temporary folders and neither CLI on `PATH` (non-empty output refused with its file untouched; output inside a Git work tree, and inside the checkout before it exists, refused; missing token file named with `TMPDIR` still empty; `--scan` names an `sk-ant-` file and a token-value file without printing either, leaves them in place, and passes a clean folder; fixture `AGENTS.md` carries the feature root and docs pin). `bash -n` passes. Together with owner-asks.test.ts: 21 pass; check.test.ts and the compatibility test: 92 pass. The install and session parts need a token and both CLIs, so T12 exercises them.
-- [ ] T12 `docs/internal/evidence/owner-ask-links/` - run the runner with the token file the orchestrator fills, keep the transcripts and judge them against the AC-05 pass conditions (AC-05)
+- [x] T12 `docs/internal/evidence/owner-ask-links/` - run the runner with the token file the orchestrator fills, keep the transcripts and judge them against the AC-05 pass conditions (AC-05)
+      Evidence: `owner-asks-live.sh` on 2026-11-28 (22:14 to 22:16, token file removed afterwards): installed Claude Code and Codex files equal to the candidate at `0.41.0`, token scan clean, five sessions, transcripts under `docs/internal/evidence/owner-ask-links/live-2/` (9be94574). Judged against the AC-05 pass conditions: spec acceptance, the empty pass and the changed-target pass meet them; status passes 1 and 2 give the open item in full above the final table in the same message, with the table row naming it and pointing to it, so they do not meet the condition that the item sits inside the final table. The owner chose to ship as is, so that part of AC-05 is a residual for #224.
 
 ## Open Questions
 
