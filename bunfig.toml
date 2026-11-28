@@ -1,0 +1,2 @@
+[test]
+preload = ["./tests/vh-adlc/setup.ts"]
