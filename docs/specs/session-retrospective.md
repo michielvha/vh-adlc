@@ -299,10 +299,14 @@ Not handled: the recorded runs give the host its live login, which their shell c
 proof on the owner's machine, not a credential boundary (R-8 F-10).
 
 Not handled: one `history` call can be cut short by the host's tool-output limit when a report folder
-holds many reports, and the comparison then misses the cut part without saying so (R-8 F-12). The cut can look complete. In #220's
-measurement, once per host at default settings, Claude Code 2.1.332 kept only the start of a 32 KB output,
-Codex 0.172.0 lost the middle of a 64 KB output and kept its end, and output up to 23.9 KB arrived whole.
-Past that, a recurring problem can be reported as new with nothing to show that history was missing.
+holds many reports, and the comparison then misses the cut part without saying so (R-8 F-12). The cut
+can look complete, so a recurring problem can be reported as new with nothing to show that history was
+missing. #220's session measured this on 2026-11-28, one call per host and model on one Mac at default
+settings, with the model told to set no output limit, printing JSON rows. Claude Code 2.1.332 received
+23,893 bytes whole, and of 31,978 and of 63,877 bytes only the first 14 rows. Codex CLI 0.172.0 received
+31,978 bytes whole on two models, and of 63,877 bytes lost the middle on both while keeping the end. This
+gives no exact limit and says nothing of other settings or of a model that sets its own output limit, and
+the raw output is not committed.
 
 Not handled: a report folder under existing directories that another local user controls is not
 detected (R-8 F-01).
