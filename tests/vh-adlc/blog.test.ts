@@ -711,3 +711,18 @@ describe("visual reading R-63 checks", async () => {
     expect(readFileSync(join(root, "tests/vh-adlc/blog/run.ts"), "utf8")).toMatch(/if \(id === "ship-internal"\) checks\.noSuggestion = !parsed\.response\.includes\("vh-adlc-blog promote"\)/);
   });
 });
+
+describe("visual reading status leads the entry line", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("a line that starts with its status is marked, other words on the line are not", () => {
+    const split = visual.splitRepairs("unverified render: desktop and phone");
+    const entries = split.ok ? split.entries : [];
+    expect(visual.unlistedEntries(entries, "- Open editor finding — “unverified render: desktop and phone.”").length).toBe(0);
+    expect(visual.unlistedEntries(entries, "- **Applied in prose, open in the image** — “unverified render: desktop and phone.”").length).toBe(0);
+    expect(visual.unlistedEntries(entries, "The article is open in my editor. unverified render: desktop and phone").length).toBe(1);
+    expect(visual.unlistedEntries(entries, "The repair was applied:\n> unverified render: desktop and phone").length).toBe(1);
+  });
+  test("the writer starts each entry's line with its status", () => {
+    expect(fold(raw(REF))).toMatch(/start that line with the status word, never in a heading or on the line above/);
+  });
+});

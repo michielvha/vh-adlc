@@ -263,7 +263,7 @@ Let the editor finish its turn and use its final return; do not interrupt or
 close it after an earlier message. List every entry of the editor's last
 `Presentation repairs` line in the handoff, quoting each entry in the editor's own
 words, label included, on its own line marked `applied` or `open` on that same
-line. Quote every
+line: start that line with the status word, never in a heading or on the line above. Quote every
 entry even when you also summarize them, for example:
 
 ```text

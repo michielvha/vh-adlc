@@ -671,11 +671,11 @@ export function unlistedEntries(entries: Entry[], handoff: string): Entry[] {
     return !lines.some((l) => {
       const at = l.indexOf(entry);
       if (at < 0) return false;
-      // The status sits directly beside the entry: the only word before it, or the first word after it.
+      // The status leads the entry's line, or is the first word after the entry when nothing precedes it.
       const before = l.slice(0, at).split(/[^a-z]+/).filter(Boolean);
       const after = l.slice(at + entry.length).split(/[^a-z]+/).filter(Boolean);
       const status = (w?: string) => w === "applied" || w === "open";
-      return (before.length === 1 && status(before[0])) || (before.length === 0 && status(after[0]));
+      return status(before[0]) || (before.length === 0 && status(after[0]));
     });
   });
 }
