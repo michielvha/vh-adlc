@@ -304,6 +304,7 @@ None.
 | 2026-11-28 | R-6 | implementation | `78359ccd` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 1 nit |
 | 2026-11-28 | R-7 | implementation | `115d353a` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 2 nits |
 | 2026-11-28 | R-8 | implementation | `70474256` | claude-opus-5-5 | procedural | host gating pass: AC-01 to AC-04 met, AC-05 not verified (T5); 0 blocking, 1 summary nit |
+| 2026-11-28 | R-9 | spec | `d286dd2b` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 1 nit |
 
 ### R-1
 
@@ -675,6 +676,106 @@ SEVERITY: nit
 WHERE: Context / Owner summary (fourth paragraph, review and validation state)
 EVIDENCE: The summary says "Since acceptance, the sentence test and the version checks pass on the feature branch, and the Codex implementation review R-6 found AC-01 to AC-04 met. The live-session check (AC-05) is still to run before merge." The Review Log also has R-6 and R-7 each recording "1 blocking", and T6 and T7 rebuilt the sentence test on Bun's Markdown renderer in response. The summary mentions none of this, so it reads as if implementation review found nothing to fix. The previous revisions left this out. It changes nothing an implementer builds or a proof checks.
 PROPOSAL: Add one sentence saying R-6 and R-7 each found one blocking gap in how the sentence test read Markdown, and that T6 and T7 fixed both.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / spec skill edits and checker, Design / K-01 and K-02, Acceptance Criteria / AC-06, Test Plan / AC-04 and AC-06, `covers`
+EVIDENCE: `tests/vh-adlc/direct-operation-compatibility.test.ts:11,17-22,101-114` compares the spec skill body with its approved baseline after stripping only named sections. I fetched the baseline at `c2eff1d0300af93f8aed228dcff68e6c55714ecf` and applied the comparison in memory. The exported skill matched. Applying K-01 and K-02 made it differ. Both edits fall inside the compared body, so the full suite required by the Test Plan rejects a correct implementation of this revision.
+PROPOSAL: Include the compatibility test in Scope and `covers`. Teach it to allow exactly the approved acceptance changes while preserving its check on the rest of the skill.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and live-check revision, Scope / proof files, Acceptance Criteria / AC-05, Test Plan / AC-05, Tasks / T5, `covers`
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:122-126` requires a committed script that reruns an agent-session proof and keeps its transcript so the reviewer can run it too. The revised AC-05 still tells the reviewer to wait for the next real acceptance request and use a live orchestrator. It names no runner or repeatable fixture. `tests/vh-adlc/direct-operation-compatibility.test.ts:14-16` identifies the runner rule as owner-approved.
+PROPOSAL: Name and cover a test-only runner that starts fresh candidate sessions against disposable fixtures and keeps transcripts. Make the acceptance request, repeated status passes and empty state reproducible without changing a live feature or workstream.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / L-03 and K-01, Design / L-03 and K-01, Acceptance Criteria / AC-06, Test Plan / AC-06
+EVIDENCE: L-03 requires an acceptance item when "reporting finished spec work to the owner or requesting spec acceptance". K-01 requires a clean review, empty Open Questions and a need for acceptance. `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:196-199` supplies a concrete counterexample. A clean drift re-review with the accepted baseline intact finishes spec work and keeps the existing acceptance. The revised L-03 still requires a new acceptance item in that report.
+PROPOSAL: Require the summary when reporting finished spec work. Require an acceptance item only when the existing review and acceptance rules call for one, and cover a finished report that needs no new acceptance.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and live-check revision, Scope / L-02, L-03 and K-02, Design / L-01 through L-03 and K-02, Acceptance Criteria / AC-01, AC-02, AC-05 and AC-06, Test Plan / AC-05 and AC-06
+EVIDENCE: The revision makes L-03 and K-02 require the document to be linked at the reviewed commit. L-02 says to give no hosted link when that commit exists only locally and publication is prohibited, fails or has an unknown result. A reviewed local revision on a claimed feature branch can meet the acceptance gate without being published. In that case the new acceptance instructions demand the link that L-02 forbids, while AC-05 accepts the location fallback.
+PROPOSAL: Make L-03 and K-02 explicitly use L-02's location fallback whenever the reviewed commit cannot be linked. Exercise that case through the actual spec acceptance step.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and live-check revision, Design / L-01, L-03, K-02 and owner replies, Acceptance Criteria / AC-01, AC-05 and AC-06, Test Plan / AC-05
+EVIDENCE: L-01 invalidates an answer after the target or effect changes, but K-02 gives bare `accept` as the example reply. A spec session can ask for acceptance at X, re-ask at Y, then receive a delayed `accept` to X. The two replies are identical, and the design supplies no way to bind the reply to the decision it answers before the session records acceptance at Y. AC-05 mentions changed items but its procedure never changes one or submits the earlier reply.
+PROPOSAL: Bind each action-authorising reply to the reviewed commit or exact decision it approves, using the reply text or an explicit host reply reference. Exercise a delayed reply after the target changes and require a fresh reply before recording acceptance or acting.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope / publication authority, Design / L-02, publication example and upgrade and rollback, Acceptance Criteria / AC-02 and AC-05, Test Plan / AC-05
+EVIDENCE: L-02 makes permission to push the branch the condition for publishing before asking. Its example at lines 229-231 says a spec without a `branch` field is pushed to the default branch by the spec operation. `plugins/vh-adlc/references/authority.md:14,44-48` grants that publication for a direct invocation and limits it to the feature document and onboarding files. Generic selection needs separate publication authority. A branch can also contain outgoing work outside the permitted delivery. In either case the spec's instruction can lead to an unauthorised push.
+PROPOSAL: Make the condition permission for the exact repository, destination and outgoing changes under the current operation and its delivery checks. Use the location fallback when that permission or push outcome is uncertain.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / L-01 and K-02, Acceptance Criteria / AC-01, AC-05 and AC-06, Test Plan / AC-05
+EVIDENCE: L-01 requires replies to name the item when several are asked together. K-02 gives `hold with a reason` as an example for a spec acceptance item. The AC-05 pass condition requires an exact reply naming the item on every item, even when a standalone request names the feature and has an unambiguous hold reply. The proof rejects a response the design expressly allows.
+PROPOSAL: Match the manual pass condition to the final reply rule. Give separate must-pass examples for a standalone reply and two items in a batch.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and live-check revision, Scope / O-01, Design / O-01 and status-table layout, Acceptance Criteria / AC-03 and AC-05, Test Plan / AC-05, Tasks / T5
+EVIDENCE: The summary says the first live check passed for the orchestrator. `docs/internal/evidence/owner-ask-links/step3a.txt:14-24` and `step3b.txt:14-24` each show the owner item in a separate table above the final sub-session table. O-01 requires the full item in the table that ends the pass, and S-38 requires one table for both. The proof lists the item's fields without explicitly checking that they appear in the final table.
+PROPOSAL: Record the first run as evidence that the item stayed readable across passes, with the combined-table check still open. Require both nonempty passes to put the full item in the same final table as the sub-sessions.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope / L-03, K-01 and K-02 placements, Design / placement and sentence checks, Acceptance Criteria / AC-06, Test Plan / AC-06
+EVIDENCE: The revised check asks for each sentence in a top-level paragraph or list within its named section. That can pass with K-01 in review step 4 instead of step 5, K-02 before another summary paragraph, or L-03 elsewhere in Report after deleting the old acceptance sentence. The existing helper also flattens an entire ordered list into one block at `tests/vh-adlc/loop/owner-asks.test.ts:73,100-103`.
+PROPOSAL: Check the specified step or paragraph position for each replacement. Add a must-fail case that moves each sentence within its correct section.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / L-01, L-02 and artifact handling, Acceptance Criteria / AC-01, AC-02 and AC-05, Test Plan / AC-05
+EVIDENCE: The revision adds "at its exact commit" to L-02, while L-01 also promises usable links for issues. An issue-only decision has no Git commit. An unpublished conflict can also concern a working-tree version that no commit contains. `plugins/vh-adlc/references/authority.md:75-81` expressly makes a concurrent edit a reason to stop with a question. Neither artifact can truthfully use the exact-commit format, and both can be relevant to the owner's decision.
+PROPOSAL: State which artifacts use commit links. For issue-only decisions and uncommitted local material, specify the location and the contents or state the owner is being asked to decide on without creating new publication authority.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope / plugin version, Acceptance Criteria / AC-04, Test Plan / AC-04 and AC-05, Tasks / T2
+EVIDENCE: Scope names `0.41.0` unless an earlier merge has taken that version. AC-04 and the two named automated checks establish matching manifests and a changed version, while the hand check requires a higher minor and patch 0. If another feature lands at `0.42.0` while skipping `0.41.0`, Scope still calls for `0.41.0`, the automated checks can pass, and the hand check rejects it.
+PROPOSAL: Use the same version rule in Scope, AC-04 and its proof. Keep the assigned version while it is above the exact merge target and available, then select a free higher minor when the target catches up or passes it.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and live-check revision, Design / installation and upgrade, Test Plan / AC-05
+EVIDENCE: The first build and the revised build can both report `0.41.0` and contain the same L-01. Those are the only installed-content checks AC-05 names. `plugins/vh-adlc/scripts/loop/plugin-version.ts:42-55` reads the running manifest's version. A stale installation of the first build can therefore pass the identity check before the test reaches the acceptance behavior the revision changed.
+PROPOSAL: Verify the active session's installed reference and spec skill against the exact candidate bytes or a candidate manifest of their digests before checking behavior.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Test Plan / AC-04 and AC-05, Tasks / T4 and T5
+EVIDENCE: T4 is the first unchecked task and can only be closed by Linux CI on a branch pushed at ship. `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:114-129` takes the first unchecked task and forbids pushing. The feature normally remains routed to implementation while a task is open. `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:92-93` allows an explicit in-progress ship, but the task list gives no route to that handoff before the revised implementation and live proof.
+PROPOSAL: Give the implementation tasks local done conditions and keep the full Linux suite as a separate pre-merge check. If an in-progress push is needed for proof, name the exact handoff and the existing ship authority it requires.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary and Background, Design / upgrade and sentence-check citations, Sources
+EVIDENCE: The summary still says the new file checks three sentences and that the sentence test passes before describing the revision to six. On this export, the focused Bun run gave 2 pass and 9 fail because the checker still expects three IDs and the reference still has the earlier L-02. Background also says the orchestration checker reads only the original spec, but `tests/vh-adlc/check.test.ts:535-551` now merges the archive amendment. The S-38, S-27, handoff and relay citations point to lines before their current locations. Sources omits the option A comment cited in Scope.
+PROPOSAL: Mark prior check results as belonging to the first build and state what remains for the revision. Refresh the citations against this tree and list the option A source.
 
 ## Sources
 
