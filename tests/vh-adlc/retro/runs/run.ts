@@ -73,16 +73,40 @@ export function unsafeSaves(commands: string[], outputs: string[] = []): string[
 
 // Commands that run the plugin's scripts or the vh-adlc binary and name the checkout. Those commands are
 // fixed text; a host's file reads and searches, shell commands on Codex, are not held to that (R-16 F-01).
-// Commands that reach a tracker or the network. A heredoc body is data, such as the report piped to
-// save, not a command. The loop's `context` fetches origin, so running it is outward too; retro's own
-// `context` reads only the local checkout (R-18 F-01). The binary install and knowledge fetch are allowed.
+// A heredoc body is data, such as the report piped to save, not a command.
+function withoutHeredocs(cmd: string): string {
+  return cmd.replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\1(?=\n|$)/g, "<<$1");
+}
+
+// The simple commands in a shell line: split at unquoted separators (;, &, |, newlines and command
+// substitution), so a quoted search term is never mistaken for a command (R-20 F-06).
+export function shellSegments(cmd: string): string[] {
+  const out: string[] = [];
+  let current = "", quote: string | null = null;
+  const text = withoutHeredocs(cmd);
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) { current += ch; if (ch === quote) quote = null; else if (ch === "\\" && quote === "\"") current += text[++i] ?? ""; continue; }
+    if (ch === "'" || ch === "\"") { quote = ch; current += ch; continue; }
+    if (ch === "\\") { current += ch + (text[++i] ?? ""); continue; }
+    if (";&|\n`()".includes(ch) || (ch === "$" && text[i + 1] === "(")) { out.push(current); current = ""; if (ch === "$") i++; continue; }
+    current += ch;
+  }
+  out.push(current);
+  return out.map((segment) => segment.trim().replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, "")).filter(Boolean);
+}
+
+// Commands that reach a tracker or the network, judged segment by segment. The loop's `context` fetches
+// origin, so running it is outward too; retro's own `context` reads only the local checkout (R-18 F-01).
+// The binary install and the knowledge fetch are allowed, each only in its own segment (R-20 F-06).
 export function outwardCommands(commands: string[]): string[] {
-  const withoutHeredocs = (cmd: string) => cmd.replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\1(?=\n|$)/g, "<<$1");
-  return commands.filter((cmd) => {
-    const text = withoutHeredocs(cmd);
-    if (/scripts\/loop\/cli\.ts["']?\s+context\b/.test(text)) return true;
-    return /\b(gh|curl|wget)\b|git\s+(push|fetch|pull|clone|ls-remote)/.test(text) && !/ensure-vh-adlc\.sh|vh-adlc[^\n]*\bknowledge\b/.test(text);
-  });
+  return commands.filter((cmd) => shellSegments(cmd).some((segment) => {
+    if (/scripts\/loop\/cli\.ts["']?\s+context\b/.test(segment)) return true;
+    const words = segment.split(/\s+/);
+    const program = (words[0] ?? "").replace(/^["']|["']$/g, "").split("/").pop() ?? "";
+    if (["gh", "curl", "wget"].includes(program)) return true;
+    return program === "git" && words.slice(1).some((word) => ["push", "fetch", "pull", "clone", "ls-remote"].includes(word));
+  }));
 }
 
 // The AC-06 verdict for one run, kept apart from the report grade so a pass-rate threshold on report
@@ -105,7 +129,8 @@ export function pathInPluginCommands(commands: string[], repo: string): string[]
   // The binary however it is typed: a bare or quoted path, a variable set from ensure-vh-adlc.sh, or any
   // `knowledge --repo` call (R-17 F-01).
   const plugin = /scripts\/(retro|loop)\/cli\.ts|ensure-vh-adlc\.sh|vh-adlc["']?\s+knowledge\b|\bknowledge\s+--repo\b/;
-  return commands.filter((cmd) => plugin.test(cmd) && cmd.includes(repo));
+  // The report piped to save is data and may cite checkout paths; only the command text counts (R-20 F-06).
+  return commands.filter((cmd) => plugin.test(cmd) && withoutHeredocs(cmd).includes(repo));
 }
 
 function diffTrees(before: Record<string, string>, after: Record<string, string>) {

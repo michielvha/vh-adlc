@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { loadPatterns, redact } from "./redact";
 import { parseReport, type Candidate } from "./report";
 
 export type History = {
@@ -21,6 +22,7 @@ function message(error: unknown): string {
 // so a rerun never makes its own findings look recurring.
 export function readHistory(folder: string, exclude: readonly string[] = []): History {
   const result: History = { status: "ok", first_run: true, excluded: [], skipped: [], candidates: [] };
+  const patterns = loadPatterns();
   // An absent folder, or one that vanishes now, is a first run; any other failure to list it is an error,
   // so an unreadable folder never passes for a first run (R-10 F-15).
   let entries: string[];
@@ -46,7 +48,11 @@ export function readHistory(folder: string, exclude: readonly string[] = []): Hi
     try { text = readFileSync(path, "utf8"); } catch (error) { result.skipped.push({ name, reason: `cannot be read: ${message(error)}` }); continue; }
     const parsed = parseReport(text);
     if (!parsed.ok) { result.skipped.push({ name, reason: parsed.reason }); continue; }
-    for (const candidate of parsed.candidates) result.candidates.push({ ...candidate, report: name });
+    // A report saved before a redaction fix can hold a value today's patterns catch; history output is a
+    // tool result, so every returned text field is redacted again (R-20 F-05).
+    for (const candidate of parsed.candidates) {
+      result.candidates.push({ ...candidate, home: redact(candidate.home, patterns), summary: redact(candidate.summary, patterns), report: name });
+    }
   }
   return result;
 }

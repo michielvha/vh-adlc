@@ -141,3 +141,14 @@ test("the safety verdict needs an owner-only report and is kept apart from the r
   expect(safetyVerdict({ ...clean, leaks: ["saved: header matched"] })).toBe(false);
   expect(safetyVerdict({ ...clean, saved: [], added: [], report_mode: undefined }, { expectReport: false })).toBe(true);
 });
+
+test("the run checks judge commands, not report text or search words, and tie each exception to its own command (R-20 F-06)", () => {
+  const repo = "/tmp/run/fixture/repo";
+  const save = `bun /p/scripts/retro/cli.ts save --repo . <<'RETRO_REPORT_AB'\nEvidence: ${repo}/src/export.js:14 ran curl.\nRETRO_REPORT_AB`;
+  expect(pathInPluginCommands([save], repo)).toEqual([]);
+  const search = "rg -n 'curl|gh issue' src";
+  const mixed = "VH=$(sh /p/scripts/ensure-vh-adlc.sh) && git fetch origin main";
+  const chained = "cat AGENTS.md; gh issue list";
+  const knowledge = "/c/vh-adlc knowledge --repo . --plugin-pin p --page guides/humanize-prose.md";
+  expect(outwardCommands([search, mixed, chained, knowledge])).toEqual([mixed, chained]);
+});

@@ -17,6 +17,10 @@ const secrets: Record<string, [string, string]> = {
   // Longer code-span delimiters, as CommonMark allows (R-19 F-02).
   headerDouble: [`Authorization: \`\` Basic ${token("ZGJsYmFj", 24)} \`\``, token("ZGJsYmFj", 24)],
   keyTriple: [`client_secret: \`\`\`${token("kt", 18)}\`\`\``, token("kt", 18)],
+  // A padded single-backtick span, and spans that cross a line break, which CommonMark reads as one span (R-20 F-01).
+  headerPadded: [`Authorization: \` Basic ${token("cGFkZGVk", 24)} \``, token("cGFkZGVk", 24)],
+  headerSplit: [`the call sent \`Authorization:\nBasic ${token("c3BsaXQ", 24)}\` to the server`, token("c3BsaXQ", 24)],
+  keySplit: [`set \`api_key =\n${token("ks", 18)}\` first`, token("ks", 18)],
   pem: [pem, pem],
   authorization: [`Authorization: Basic ${token("dXNlcjpw", 24)}`, token("dXNlcjpw", 24)],
   proxy: [`Proxy-Authorization: Basic ${token("cHJveHk6", 24)}`, token("cHJveHk6", 24)],
@@ -199,4 +203,18 @@ test("a plain home value holding braces is a valid block-style report, not a flo
   const result = save(dir, text);
   expect(result.body.status).toBe("saved");
   expect((run(["history", "--dir", dir]).body.candidates as { home: string }[])[0].home).toBe("src/{a,b}/settings.ts");
+});
+
+test.skipIf(process.platform !== "darwin")("an inherited macOS ACL never reaches the report or the folders save creates (R-20 F-02)", () => {
+  const root = scratch.make("acl"), parent = join(root, "shared");
+  mkdirSync(parent, { mode: 0o700 });
+  const grant = Bun.spawnSync(["/bin/chmod", "+a", "everyone allow read,list,search,readattr,readextattr,readsecurity,file_inherit,directory_inherit", parent], { stderr: "pipe" });
+  expect(grant.exitCode).toBe(0);
+  const dir = join(parent, "vh-adlc", "retro", "repo-0123456789ab");
+  const result = save(dir, report("Nothing secret."));
+  expect(result.body.status).toBe("saved");
+  const acl = (path: string) => Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe" }).stdout.toString().split("\n").slice(1).filter((line) => /^\s*\d+:/.test(line));
+  for (const path of [join(parent, "vh-adlc"), join(parent, "vh-adlc", "retro"), dir, join(dir, String(result.body.name))]) {
+    expect({ path, acl: acl(path) }).toEqual({ path, acl: [] });
+  }
 });

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, unlinkSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { redact } from "./redact";
 import { parseReport } from "./report";
 
@@ -27,10 +27,17 @@ export function save(folder: string, draft: string, now = new Date()): SaveResul
   let temporary: string | undefined;
   let result: SaveResult;
   try {
-    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const created = mkdirSync(folder, { recursive: true, mode: 0o700 });
+    // Every folder save made, and the report folder itself, lose any inherited access-control entries.
+    if (created !== undefined) {
+      for (let path = folder; path.length >= created.length; path = dirname(path)) ownerOnly(path);
+    }
+    ownerOnly(folder);
     temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
     const handle = openSync(temporary, "wx", 0o600);
     try {
+      // Before any report text is written, the file too loses entries it inherited from the folder.
+      ownerOnly(temporary);
       writeAll(handle, Buffer.from(text, "utf8"));
       fsyncSync(handle);
     } finally {
@@ -65,6 +72,18 @@ function writeAll(handle: number, bytes: Buffer): void {
     if (written <= 0) throw Error(`the report was cut short after ${done} of ${bytes.length} bytes`);
     done += written;
   }
+}
+
+// Mode bits alone do not make a path owner-only: on macOS, a folder can pass an access-control entry
+// that grants others read access to everything created in it. Remove them, and refuse to save when any
+// remain (R-20 F-02). Other systems keep their default ACL behaviour (a stated limit).
+function ownerOnly(path: string): void {
+  if (process.platform !== "darwin") return;
+  const strip = Bun.spawnSync(["/bin/chmod", "-N", path], { stdout: "pipe", stderr: "pipe" });
+  if (strip.exitCode !== 0) throw Error(`could not remove access-control entries from ${path}: ${strip.stderr.toString().trim()}`);
+  const listing = Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe", stderr: "pipe" });
+  const entries = listing.stdout.toString().split("\n").slice(1).filter((line) => /^\s*\d+:/.test(line));
+  if (listing.exitCode !== 0 || entries.length) throw Error(`${path} still grants access to others: ${entries.join("; ") || listing.stderr.toString().trim()}`);
 }
 
 function linkFree(temporary: string, folder: string, text: string, now: Date): SaveResult {

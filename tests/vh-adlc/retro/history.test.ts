@@ -113,3 +113,15 @@ test("history reads only regular report files and lists linked or dangling entri
   expect(result.skipped.map((entry) => entry.name)).toEqual(["2026-11-02T10-00-00Z-bbbbbb.md", "2026-11-03T10-00-00Z-cccccc.md"]);
   expect(result.first_run).toBe(false);
 });
+
+test("history redacts candidate text from a report written before the redaction fixes (R-20 F-05)", () => {
+  const dir = scratch.make("history-old");
+  const secret = ["old", "Api", "Key", "Value", "9Z"].join("");
+  writeFileSync(join(dir, "2026-11-01T10-00-00Z-aaaaaa.md"), report("Old.", [candidate({ summary: `Stop pasting api_key=${secret} into commands` })]));
+  const result = run(["history", "--dir", dir]);
+  expect(result.code).toBe(0);
+  expect(result.stdout).not.toContain(secret);
+  const listed = (result.body.candidates as { summary: string; key: string }[]);
+  expect(listed.map((item) => item.key)).toEqual(["navigation:repository:settings-file-pointer"]);
+  expect(listed[0].summary).toContain("<REDACTED>");
+});
