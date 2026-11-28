@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "T1 to T7 done on feat/orchestration-archive-rules; waiting for the implementation review."
+status: draft
+status_description: "Back in draft to revise for Codex drift re-review R-5; implementation on this branch waits for re-acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when the forge shows its work finished, or when another session takes its feature over, or the owner has approved its replacement, and its worktree is kept, and archives nothing outside its workstream that the owner has not picked."
