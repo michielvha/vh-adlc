@@ -1,7 +1,7 @@
 // The AC-05 runner for owner asks (docs/specs/owner-ask-links.md): its output guards, token-file check and
 // scan-only mode, exercised without a real token, a session or either CLI on PATH.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -118,6 +118,85 @@ describe("owner-asks live runner", () => {
     const clean = scratch();
     writeFileSync(join(clean, "ok.txt"), "fine\n");
     expect(run("--scan", clean).code).toBe(0);
+  });
+
+  test.if(process.getuid?.() !== 0)("--scan refuses to call an unreadable file clean", () => {
+    const { run } = setup(false);
+    const dir = scratch();
+    writeFileSync(join(dir, "ok.txt"), "fine\n");
+    const hidden = join(dir, "hidden.txt");
+    writeFileSync(hidden, "anything\n");
+    chmodSync(hidden, 0o000);
+    const result = run("--scan", dir);
+    chmodSync(hidden, 0o600);
+    expect(result.code).not.toBe(0);
+    expect(result.out).not.toContain("scan clean");
+  });
+
+  // Stub hosts: install copies the candidate into the profile, and a session writes one line (or fails when
+  // STUB_FAIL is set), so the runner's own path handling and exit status can be checked without a token or a model.
+  function stubHosts(extra: Record<string, string> = {}) {
+    const root = scratch();
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    for (const tool of ["git", "mktemp", "grep", "find", "ls", "dirname", "cat", "tr", "mkdir", "rm", "env", "cp", "cmp", "date", "sed", "chmod", "bun", "bash", "shasum", "sha256sum", "awk", "head", "sort"]) {
+      const found = Bun.which(tool);
+      if (found) symlinkSync(found, join(bin, tool));
+    }
+    const install = (dest: string) => `mkdir -p "${dest}" && cp -R "$PLUGIN/." "${dest}/" && printf '#!/bin/bash\\necho /bin/echo\\n' >"${dest}/scripts/ensure-vh-adlc.sh"`;
+    writeFileSync(join(bin, "claude"), `#!/bin/bash
+PLUGIN="${CHECKOUT}/plugins/vh-adlc"
+if [[ "$1 $2" == "plugin install" ]]; then
+  d="$CLAUDE_CONFIG_DIR/plugins/cache/vhco-tools/vh-adlc/0.41.0"; ${install("$d")}
+  mkdir -p "$CLAUDE_CONFIG_DIR/plugins"
+  printf '{"plugins":{"vh-adlc@vhco-tools":[{"installPath":"%s"}]}}' "$d" >"$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
+elif [[ "$1" == "-p" ]]; then
+  if [[ -n "$STUB_FAIL" ]]; then exit 7; fi
+  echo "stub transcript"
+fi
+`);
+    writeFileSync(join(bin, "codex"), `#!/bin/bash
+PLUGIN="${CHECKOUT}/plugins/vh-adlc"
+if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '{"installedPath":"%s"}' "$d"; fi
+`);
+    for (const name of ["claude", "codex"]) chmodSync(join(bin, name), 0o755);
+    const home = join(root, "home");
+    mkdirSync(join(home, ".config", "vh-adlc"), { recursive: true });
+    writeFileSync(join(home, ".config", "vh-adlc", "claude-token"), `${FAKE_TOKEN}\n`);
+    const tmp = join(root, "tmp");
+    mkdirSync(tmp);
+    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", ...extra };
+    const run = (cwd: string, ...args: string[]) => {
+      const result = Bun.spawnSync([join(bin, "bash"), RUNNER, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
+      return { code: result.exitCode, out: result.stdout.toString() + result.stderr.toString() };
+    };
+    return { root, run };
+  }
+
+  test("a relative output folder receives every transcript, and the log names the candidate commit and file hashes", () => {
+    const { root, run } = stubHosts();
+    const work = join(root, "work");
+    mkdirSync(work);
+    const result = run(work, CHECKOUT, "out");
+    expect([result.code, result.out.includes("scan clean")]).toEqual([0, true]);
+    const out = join(work, "out");
+    for (const name of ["spec", "status-pass-1", "status-pass-2", "status-pass-3", "status-pass-4"]) expect(readFileSync(join(out, `${name}.txt`), "utf8")).toContain("stub transcript");
+    const log = readFileSync(join(out, "installation.txt"), "utf8");
+    const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: CHECKOUT, stdout: "pipe" }).stdout.toString().trim();
+    expect(log).toContain(`candidate commit ${head}`);
+    for (const file of ["references/loop.md", "references/orchestrate.md", "skills/vh-adlc-spec/SKILL.md"]) {
+      const hash = Bun.spawnSync(["git", "hash-object", join(CHECKOUT, "plugins/vh-adlc", file)], { stdout: "pipe" }).stdout.toString().trim();
+      expect(log).toContain(hash);
+    }
+  });
+
+  test("a failed session fails the run and keeps what was written", () => {
+    const { root, run } = stubHosts({ STUB_FAIL: "1" });
+    const out = join(root, "out");
+    const result = run(root, CHECKOUT, out);
+    expect(result.code).not.toBe(0);
+    expect(result.out).toContain("spec");
+    expect(existsSync(join(out, "installation.txt"))).toBe(true);
   });
 
   test("the fixture holds an AGENTS.md with the feature root and docs pin, and a feature document", () => {

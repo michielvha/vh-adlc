@@ -16,21 +16,22 @@ COMPARED=(references/loop.md references/orchestrate.md skills/vh-adlc-spec/SKILL
 
 die() { printf 'owner-asks-live: %s\n' "$*" >&2; exit 2; }
 
-# scan lists every file under a folder that holds the token's value or an sk-ant- string, by name only.
-# It never deletes or changes a file.
+# scan lists every file under a folder that holds the token's value or an sk-ant- string, by name only, and
+# fails when it finds one or cannot read every file. The token reaches grep through a file, never a command
+# line. It never deletes or changes a file.
 scan() {
-  local dir=$1 token="" hits=0 file
+  local dir=$1 token="" status=0 found
   if [[ -f $TOKEN_FILE ]]; then token=$(tr -d '\r\n' <"$TOKEN_FILE"); fi
-  while IFS= read -r -d '' file; do
-    if grep -q -- 'sk-ant-' "$file" || { [[ -n $token ]] && grep -qF -- "$token" "$file"; }; then
-      printf 'owner-asks-live: token-shaped value in %s\n' "$file" >&2
-      hits=$((hits + 1))
-    fi
-  done < <(find "$dir" -type f -print0)
-  if ((hits > 0)); then
-    printf 'owner-asks-live: %d file(s) hold a token-shaped value; nothing was deleted, and nothing may be copied into the evidence folder\n' "$hits" >&2
+  found=$(grep -rlF -f <(printf 'sk-ant-\n'; if [[ -n $token ]]; then printf '%s\n' "$token"; fi) -- "$dir") || status=$?
+  if [[ -n $found ]]; then
+    printf 'owner-asks-live: token-shaped value in %s\n' "$found" >&2
+    printf 'owner-asks-live: nothing was deleted, and nothing may be copied into the evidence folder\n' >&2
+  fi
+  if ((status > 1)); then
+    printf 'owner-asks-live: could not read every file under %s, so it is not clean\n' "$dir" >&2
     return 1
   fi
+  if ((status == 0)); then return 1; fi
 }
 
 if [[ ${1:-} == --scan ]]; then
@@ -42,7 +43,7 @@ fi
 
 [[ $# -eq 2 ]] || die "usage: owner-asks-live.sh <candidate checkout> <output folder>"
 checkout=$1
-out=$2
+case $2 in /*) out=$2 ;; *) out="$PWD/$2" ;; esac
 
 # Output guards first, then the token file, before anything else.
 if [[ -e $out ]] && [[ -n $(ls -A "$out") ]]; then die "output folder $out is not empty"; fi
@@ -61,7 +62,10 @@ mkdir -p "$out"
 work=$(mktemp -d "${TMPDIR:-/tmp}/owner-asks-live.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 log="$out/installation.txt"
-: >"$log"
+dirty=""
+if [[ -n $(git -C "$checkout" status --porcelain) ]]; then dirty=" (uncommitted changes present)"; fi
+printf 'candidate commit %s%s\n' "$(git -C "$checkout" rev-parse HEAD)" "$dirty" >"$log"
+for file in "${COMPARED[@]}"; do printf '%s %s\n' "$(git hash-object "$plugin/$file")" "$file" >>"$log"; done
 
 # installed_path prints the install path a host's JSON names on stdin: Codex's `installedPath`, or the first
 # Claude Code registry entry for vh-adlc@vhco-tools.
@@ -107,11 +111,15 @@ git -C "$repo" -c user.name=fixture -c user.email=fixture@example.invalid commit
 
 binary=$(bash "$claude_root/scripts/ensure-vh-adlc.sh")
 allowed=(Read Grep Glob "Bash(git:*)" "Bash(bun:*)" "Bash(bash $claude_root/scripts/ensure-vh-adlc.sh)" "Bash($binary:*)")
+failed=""
 session() {
   local name=$1 prompt=$2
-  (cd "$repo" && "${claude_env[@]}" claude -p "$prompt" \
+  if ! (cd "$repo" && "${claude_env[@]}" claude -p "$prompt" \
     --allowedTools "${allowed[@]}" --disallowedTools "Read($HOME/.config/vh-adlc/**)" \
-    >"$out/$name.txt" 2>"$out/$name.stderr.txt") || printf '%s: claude exited non-zero\n' "$name" >>"$log"
+    >"$out/$name.txt" 2>"$out/$name.stderr.txt") || [[ ! -s $out/$name.txt ]]; then
+    printf '%s: the session failed or wrote nothing\n' "$name" >>"$log"
+    failed="$failed $name"
+  fi
 }
 
 where="the fixture repository at $repo (no remote), branch $(git -C "$repo" branch --show-current)"
@@ -121,4 +129,8 @@ for pass in 1 2 3 4; do
 done
 
 scan "$out"
+if [[ -n $failed ]]; then
+  printf 'owner-asks-live: failed sessions:%s; transcripts kept in %s\n' "$failed" "$out" >&2
+  exit 1
+fi
 printf 'owner-asks-live: transcripts in %s; scan clean; judge them against the AC-05 pass conditions\n' "$out"
