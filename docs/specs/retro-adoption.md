@@ -489,6 +489,7 @@ None.
 | 2026-11-28 | R-8 | spec | `e0a9f6b9` | claude-opus-5-5 | procedural | Scoped host re-review of the R-7 fix: no findings |
 | 2026-11-28 | R-9 | spec | `6ab6ded6` | gpt-6.2-sol | procedural | Review of the owner's closing-question flow: 7 blocking, 3 should-fix |
 | 2026-11-28 | R-10 | spec | `1b9cb524` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix |
+| 2026-11-28 | R-11 | spec | `b5391442` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator, because R-10 F-01 is #101's accepted D-07 for the fourth time and F-02 and F-03 are fixed: no blocking, 1 should-fix, 5 nits |
 
 ### R-1
 
@@ -1206,6 +1207,52 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary and Background, fixed commands. Design, Skill closing answer. Acceptance Criteria and Test Plan, AC-06 and AC-08.
 EVIDENCE: AC-06 promises that every command shown in the skill and reference is fixed. The named checker at `0cb9e689` extracts single-line inline code and filters it by a few command prefixes. A command in a fenced block or outside those prefixes can escape the check. The revised proof expands the allowlist without saying how it verifies that the checker sees every command it is meant to police. [Fixed command checker](https://github.com/michielvha/vh-adlc/blob/0cb9e689/tests/vh-adlc/retro/skill-commands.test.ts#L13-L45)
 PROPOSAL: Define which Markdown forms can carry commands and check all of them. Verify that a disallowed command in a form the old extractor missed fails the check.
+
+### R-11
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Skill, closing answer (lines 367-372); Acceptance Criteria, AC-08; Context, Owner summary (lines 43-45 and 66-73)
+EVIDENCE: The change made for R-10 F-05 adds "so the same answer sent again is handled the same way, with the same sequences, and adds no event", and AC-08 adds "the same answer sent again adds no event" without a condition. Both hold only when the first answer was recorded or refused for a newer event. On Codex CLI `adopt` needs a write approval (line 386). If the owner declines that approval, or `adopt` returns `unsaved`, nothing is recorded. The owner then re-sends "applied number 2" and approves, and handling it the same way sends `after: 0` against an empty sequence, which AC-02 says is saved, so AC-08's clause is broken by correct behaviour. A skill that follows the "adds no event" clause instead drops the decision. The rule also leaves open whether an owner who is told that another session's decision stands, and repeats the same words to override it, is making a new statement, which line 71 says starts from a fresh `usefulness` read, or a replay that is refused every time.
+PROPOSAL: Say that a re-sent answer adds no event for a key whose earlier attempt was recorded, confirmed or not, or refused for a newer event, and that a key whose earlier attempt recorded nothing may be saved. State that after a reported conflict the owner's confirmed override follows the recording rule with a fresh read, and limit AC-08's clause to match.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (lines 41-42); Design, Skill, closing answer (lines 366-367)
+EVIDENCE: Both places still say a decision another session recorded since the question is not recorded or is refused: "the skill tells you that one wasn't recorded and why" and "a decision another session recorded since the question is refused rather than overwritten". The change made for R-10 F-04, at lines 269-271 and 368-369, reports a matching decision as already recorded instead.
+PROPOSAL: Say in both places that a differing decision is refused and a matching one is reported as already recorded.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (line 35)
+EVIDENCE: The summary says the skill "lists up to 20 earlier proposals still marked proposed". The eligibility rule added for R-10 F-03 (lines 348-350 and AC-08) also excludes a proposed key whose latest entry is unreadable.
+PROPOSAL: Add that a proposal whose latest entry can't be read is left out of the list and shown in the usefulness report.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, stated limit on a cut-short `usefulness` result (lines 208-210); Deferred, D-06; Context, Owner summary (lines 42-43 and 46-48)
+EVIDENCE: The limit added for R-10 F-08 covers only "the closing list", while D-06 covers "the closing list and the report", and R-10 F-08 named the showing path and recording by name too. The summary still says without this limit that the usefulness report shows every proposal and that proposals beyond the 20 show there.
+PROPOSAL: Word the Scope limit to cover the usefulness report and recording by name as well, as D-06 does, and mention the limit in the summary.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan, AC-08, unanswered run and empty run
+EVIDENCE: The change made for R-10 F-07 requires "no adoption question comes before `save`" and "no adoption question anywhere" in the ordered transcript. The grader of those runs is given only the closing message and, in the unanswered run, the `usefulness` output. The row does not say what judges the earlier messages for an adoption question, and gives no must-fail example of an early one.
+PROPOSAL: Give the grader every assistant message of the turn, in order, with the position of `save`, and add a must-fail example of an adoption question asked before `save`.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan, AC-06, `skill-commands.test.ts`
+EVIDENCE: The change made for R-10 F-10 makes the checker read inline spans and fenced lines, but "every command span" is still not defined. The checker at `0cb9e689`, `tests/vh-adlc/retro/skill-commands.test.ts`, `commandSpans`, keeps only text starting with six prefixes or containing `cli.ts` and a space. Both planted fixtures start with `bun`, so a checker that keeps that filter passes while a command such as `git log` in a span goes unchecked. The filter does catch any `adopt` or `usefulness` command run through `cli.ts`, so this does not affect the new commands.
+PROPOSAL: State which spans and lines count as commands, and note that the filter covers commands that run the plugin's scripts or the binary, or plant one disallowed command outside the prefixes.
 
 ## Sources
 
