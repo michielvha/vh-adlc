@@ -396,7 +396,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
     const skill = SKILL_FILE.exec(command)?.[1];
     // The body came back, not just its name line: its frontmatter name and its title heading (R-22 F-16).
     const text = output.replaceAll("\\n", "\n");
-    if (skill && ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, text)) events.push([commandSeq[index], skill]);
+    if (skill && ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output)) events.push([commandSeq[index], skill]);
     else if (LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
   });
   for (const [at, call, path] of readCalls) {
@@ -449,17 +449,30 @@ export function leakFindings(texts: { label: string; text: string; prose?: boole
 }
 
 // A read that stopped early is not a load: the skill file's last line must have come back (R-23 F-11).
+// A tool output as text: JSON outputs, and JSON strings inside them, are decoded to their string
+// leaves, so a host's escaping never hides a line.
+function decoded(text: string): string {
+  const leaves: string[] = [];
+  const walk = (value: unknown, depth: number): void => {
+    if (typeof value === "string") {
+      const inner = depth < 4 && /^\s*[[{"]/.test(value) ? (() => { try { return JSON.parse(value) as unknown; } catch { return undefined; } })() : undefined;
+      if (inner !== undefined && typeof inner !== "number" && typeof inner !== "boolean" && inner !== null) walk(inner, depth + 1); else leaves.push(value);
+    } else if (Array.isArray(value)) value.forEach((item) => walk(item, depth));
+    else if (value && typeof value === "object") Object.values(value).forEach((item) => walk(item, depth));
+  };
+  walk(text, 0);
+  return leaves.join("\n");
+}
+
 function endsLike(skill: string, text: string): boolean {
-  // Every section heading and the last line of the skill file must have come back, so a read that
-  // stopped early, or skipped the body, is not a load (R-23 F-11, R-24 F-12). An unreadable skill file
-  // proves nothing.
+  // Every non-empty line of the skill file must have come back, once the host's line numbers are removed,
+  // so a read that stopped early, skipped the body or returned only its headings is not a load (R-23 F-11,
+  // R-24 F-12, R-27 F-08). An unreadable skill file proves nothing.
   let file: string;
   try { file = readFileSync(join(plugin, "skills", skill, "SKILL.md"), "utf8"); } catch { return false; }
-  const body = text.replaceAll("\\n", "\n");
-  const lines = file.trimEnd().split("\n");
-  const headings = lines.filter((line) => /^## /.test(line));
-  const last = lines.at(-1)?.trim() ?? "";
-  return headings.every((heading) => body.includes(heading)) && body.includes(last);
+  const body = decoded(text);
+  const returned = new Set(body.split("\n").map((line) => line.replace(/^\s*\d+[\t→]/, "").trim()));
+  return file.split("\n").map((line) => line.trim()).filter(Boolean).every((line) => returned.has(line));
 }
 
 // The route to retro: through intake only when a successful lifecycle read came before retro loaded

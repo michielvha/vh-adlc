@@ -490,3 +490,17 @@ test("the ambiguous run allows plugin reads, counts real retro calls, and flags 
   ];
   expect(ambiguousSteps(actions("claude", [...read("r1", "/p/references/lifecycle.md"), ...read("r2", "/repo/src/export.js")], 0))).toEqual({ retro: [], other: ["read /repo/src/export.js"] });
 });
+
+// A read counts as a skill load only when the whole skill body came back, line for line once the host's
+// line numbers are removed; headings and the last line alone are not a load (R-27 F-08).
+test("a Claude Read counts as a load only with the whole skill body, not its headings and last line (R-27 F-08)", () => {
+  const numbered = (text: string) => text.split("\n").map((line, index) => `${String(index + 1).padStart(6)}\t${line}`).join("\n");
+  const lines = FULL_SKILL.trimEnd().split("\n");
+  const sparse = [...lines.filter((line) => /^## /.test(line)), lines.at(-1) ?? ""].join("\n");
+  const read = (id: string, content: string) => [
+    JSON.stringify({ type: "assistant", message: { id: `m${id}`, content: [{ type: "tool_use", id, name: "Read", input: { file_path: "/p/skills/vh-adlc-retro/SKILL.md" } }] } }),
+    JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } }),
+  ];
+  expect(actions("claude", read("s1", numbered(sparse)), 0).skills).toEqual([]);
+  expect(actions("claude", read("s2", numbered(FULL_SKILL)), 0).skills).toEqual(["vh-adlc-retro"]);
+});
