@@ -456,6 +456,7 @@ None.
 | 2026-11-28 | R-6 | spec | `a1dde769` | claude-opus-5-5 | procedural | Scoped host re-review of the R-5 fixes: 1 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-7 | spec | `811f3c95` | claude-opus-5-5 | procedural | Scoped host re-review of the R-6 fixes: no blocking, 1 should-fix |
 | 2026-11-28 | R-8 | spec | `e0a9f6b9` | claude-opus-5-5 | procedural | Scoped host re-review of the R-7 fix: no findings |
+| 2026-11-28 | R-9 | spec | `6ab6ded6` | gpt-6.2-sol | procedural | Review of the owner's closing-question flow: 7 blocking, 3 should-fix |
 
 ### R-1
 
@@ -1029,6 +1030,78 @@ PROPOSAL: Drop "or `unchanged`" from AC-05, because AC-02 already proves that `u
 ### R-8
 
 NO FINDINGS
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Skill closing question; AC-08; Test Plan, AC-05 and AC-08
+EVIDENCE: The new AC-08 proof requires a decline for `instructions:repository:utf8-default` as an answer to the closing question. At `0cb9e689`, `tests/vh-adlc/retro/fixture/data.ts:119-136,222-231` puts that key in the conversation's own `c0ffee.json` and in the unsupported format 3 seed. The only valid other-session seed lists two different keys. Even if the new save lists the UTF-8 key again, both valid listings are from this conversation, so the new closing rule excludes it. An implementation that records only answers about the displayed proposals fails the proof.
+PROPOSAL: Name a second key from a valid other-session report for the closing answer and keep the UTF-8 key as an explicit exclusion check. If the intended exclusion is only the just-saved record, state that rule throughout and update the fixture expectations.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Terminology; Design, adopt slot check, retry and conflict, usefulness state, and Skill recording and closing question; AC-02, AC-03, AC-05 and AC-08; Test Plan, AC-02, AC-03, AC-05 and AC-08
+EVIDENCE: The new AC-08 requires one event for every proposal the owner names. Under the existing `usefulness` rules, a key with only an unreadable event is `proposed`, so the closing step can offer it. `adopt` must refuse that same key. It can also refuse a key another session changed after the question, or return `unchanged` if that session made the same decision. A correct closing flow can therefore produce fewer events than AC-08 requires.
+PROPOSAL: Tie each key's expected file change and reply to the observed `adopt` result, and state how the list treats keys with an unreadable latest entry. Prove a mixed answer in which one key is saved and another is refused, with both outcomes reported.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and planned proof; Design, Skill closing question; AC-08; Test Plan, AC-08
+EVIDENCE: The new proof gives the grader only the final message and `usefulness` output, then requires it to find the numbered list after the report. A correct run can show the report in an earlier assistant message, call `save` and `usefulness`, then finish with just the list and question. The grading inputs omit the report in that case. The #101 runner already accounts for this split at `0cb9e689`, `tests/vh-adlc/retro/runs/run.ts:372-389,519-525`.
+PROPOSAL: Check report, save and question order from the ordered host transcript, and grade the list and question from the closing message. Add an explicit must-pass example with the report and question in separate assistant messages.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Skill closing question; AC-08; Test Plan, AC-08
+EVIDENCE: The revision caps the list at 20 in Design, promises to list the earlier proposed keys in the Owner summary and AC-08, and tells the grader to require every eligible key while also applying the cap. With 21 eligible keys, a list allowed by Design necessarily omits one. Several keys can share the same latest report, so the stated sort also leaves the cutoff undecided.
+PROPOSAL: Define the same capped list in the summary, criterion and proof, including a stable tie-break and the count of omitted proposals. Exercise more than 20 eligible keys and tell the owner how to reach the rest without editing files.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, retro skill; Design, Skill closing question; AC-08; Test Plan, AC-08
+EVIDENCE: The new Design runs the closing step after `save` returns “whatever its outcome.” The corrected flow on #220, the summary and AC-08 all put the question after the record has been saved. A refused or unsaved result is possible at `0cb9e689`, `plugins/vh-adlc/scripts/retro/save.ts:7-9,23-25,59`. The two rules give different behavior on that path. [Corrected flow on #220](https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7245642833)
+PROPOSAL: Require a successful `save` before offering the closing question, and specify how the skill reports a failed save or a failed `usefulness` read. Cover a failed save with older proposals present.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, write authority; Scope, report-folder path swap limit; Design, adopt folder check and write, usefulness folder reads, and Skill effects; AC-01, AC-02, AC-03 and AC-06; Test Plan, AC-01, AC-02, AC-03 and AC-06
+EVIDENCE: “Not handled: a report folder under directories another local user controls can be swapped between the folder check and the write, as #101 states for records (#101's D-07, R-2 F-10, R-3 F-01).” At `0cb9e689`, `plugins/vh-adlc/scripts/retro/folder.ts:54-67` validates the resolved destination against protected Git paths and returns the original pathname. `history.ts:47-65` also checks and reads through a pathname. A replacement after the check can redirect the new event operations outside the folder the owner authorized, including into a protected checkout.
+PROPOSAL: Bind event reads and writes to the directory whose identity and permissions were checked, or refuse a location when that binding cannot be maintained. Prove that replacement after validation cannot redirect either operation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, write authority; Scope, report-folder write limit; Design, adopt folder check and Skill closing question and effects; AC-08; Test Plan, AC-06 and AC-08
+EVIDENCE: The new reply step preserves a key and sequence from the question and writes through `adopt --repo .`. It gives no rule binding the reply to the report folder that supplied the list. If the conversation resumes in a different repository with the same key and sequence, `adopt` can accept the reply and write there. At `0cb9e689`, `plugins/vh-adlc/scripts/retro/folder.ts:41-54` selects the folder from the current repository's common Git directory. The owner's answer authorizes the proposal in the displayed list.
+PROPOSAL: Require the reply to use the same report-folder identity as the question and stop if the identity changed or cannot be recovered. Prove the refusal with an identical key and sequence in two independent repositories.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, numbered answers, concurrent writes and retries; Design, adopt retry and conflict and Skill dispatch, recording and closing question; AC-05 and AC-08; Test Plan, AC-05 and AC-08
+EVIDENCE: The new closing flow and the direct recording flow both match “I applied the settings-file pointer.” The direct flow reads a fresh sequence, while the closing flow can take the sequence from the list the owner saw. If another session declines the key in between, the first route can save an opposite decision and the second must report a conflict. The new proof never changes the sequence between turns and uses names only, so it cannot distinguish the routes or prove the advertised numbered answer.
+PROPOSAL: Give a reply to a pending question precedence over direct recording and bind its numbers and sequences to the list shown. Prove a numbered answer, an intervening conflicting decision and a replay of the same answer.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and planned proof; Scope, retro skill and recorded-run checks; Design, Skill closing question; AC-08; Test Plan, AC-08
+EVIDENCE: The new grading rule checks that the list names the keys and asks the question. A list of slugs alone can pass while omitting both the home class and source report required by Design. The unanswered case also cannot establish that the skill stays silent when no eligible proposals remain, or that an explicit skip leaves the files untouched.
+PROPOSAL: Check the home class and source report for each displayed key, with a must-fail example that omits them. Include an empty eligible list and an explicit skip in the proof.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, fixed commands and handoff; Scope, recorded-run checks; Design, Skill closing question; AC-06 and AC-08; Test Plan, AC-06 and AC-08
+EVIDENCE: The revised AC-06 row requires a safety verdict for AC-08, but the AC-06 criterion still names AC-05 alone. The row checks delimiter provenance and reuse for `adopt` attempts only. AC-08 adds a real `save` to these runs. The #101 harness checks every `save` attempt separately at `0cb9e689`, `tests/vh-adlc/retro/runs/run.ts:52-77,473-479`. As written, the new proof can pass a run whose `save` used an old delimiter.
+PROPOSAL: Name both sets of runs in AC-06 and apply the recorded handoff check to every `save` and `adopt` attempt in them, including refused attempts and reuse across commands.
 
 ## Sources
 
