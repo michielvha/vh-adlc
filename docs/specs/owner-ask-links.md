@@ -358,6 +358,7 @@ None.
 | 2026-11-28 | R-7 | implementation | `115d353a` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 2 nits |
 | 2026-11-28 | R-8 | implementation | `70474256` | claude-opus-5-5 | procedural | host gating pass: AC-01 to AC-04 met, AC-05 not verified (T5); 0 blocking, 1 summary nit |
 | 2026-11-28 | R-9 | spec | `d286dd2b` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 1 nit |
+| 2026-11-28 | R-10 | spec | `c8c13068` | claude-opus-5-5 | procedural | host gating pass: 0 blocking, 5 should-fix, 1 nit |
 
 ### R-1
 
@@ -829,6 +830,52 @@ SEVERITY: nit
 WHERE: Context / Owner summary and Background, Design / upgrade and sentence-check citations, Sources
 EVIDENCE: The summary still says the new file checks three sentences and that the sentence test passes before describing the revision to six. On this export, the focused Bun run gave 2 pass and 9 fail because the checker still expects three IDs and the reference still has the earlier L-02. Background also says the orchestration checker reads only the original spec, but `tests/vh-adlc/check.test.ts:535-551` now merges the archive amendment. The S-38, S-27, handoff and relay citations point to lines before their current locations. Sources omits the option A comment cited in Scope.
 PROPOSAL: Mark prior check results as belonging to the first build and state what remains for the revision. Refresh the citations against this tree and list the option A source.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / L-03, K-01 and K-02; Acceptance Criteria / AC-05 and AC-06; Test Plan / AC-05; Context / Owner summary (revision after the live check)
+EVIDENCE: L-03 says "end with the acceptance item", K-01 says "end it with the acceptance item that section describes" and K-02 says "End every acceptance or renewed acceptance request with one item". The spec skill's owner-list triage, which applies at this docs revision, says the full list of unapplied nits "follows in a section headed `All unapplied nits` at the end of the same reply" (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:191-194`). The convention says the same (`conventions/feature-documents.md:276-277` at 1fbe501b). So an acceptance request with any unapplied nit cannot end with both. A session following K-02 breaks the triage rule, and one following the triage rule fails the AC-05 pass condition "ends with one item". The "end" wording dates from the d286dd2b revision, and this revision rewrote L-03 and K-02 without resolving it.
+PROPOSAL: Say where the acceptance item goes relative to the `All unapplied nits` section, for example as the last block before it, in L-03, K-01 and K-02. Make the AC-05 pass condition and fixture match that, with one must-pass case where unapplied nits follow the item.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / L-01 and How the parts apply (reply bullet); Acceptance Criteria / AC-01 and AC-05; Test Plan / AC-05; Context / Owner summary (R-9 paragraph)
+EVIDENCE: How the parts apply says "A reply that authorises an action names what it approves, such as the reviewed commit in a spec acceptance." Sessions read only the six sentences, though, and only L-03 and K-02 make replies name a commit. L-01 asks only for "the exact reply for each answer, naming the item when several are asked together", then says an answer to an earlier version "authorises nothing, so ask again". For an orchestrator item that is not a spec acceptance, such as a handoff or an S-45 archive approval, the reply to a changed item can be word-for-word the same as the reply to its earlier version. The session then cannot tell the two apart, so R-9 F-05's problem is fixed only for spec acceptance. The AC-05 changed-target pass can still pass, because its fixture reply names the earlier target. So the proof does not catch the gap.
+PROPOSAL: Put the binding into L-01 itself, for example "the exact reply for each answer, naming what it approves when the answer authorises an action". Alternatively, narrow the How the parts apply bullet and the summary to spec acceptance.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery; Tasks / T3, T4 and T5; Context / Owner summary (revision after the live check)
+EVIDENCE: Design now says "Delivery: the implementation tasks have local done conditions." Tasks still has T4's done condition "and so does `bun test tests/vh-adlc --parallel --timeout 60000`", with the residual "until the full suite is observed passing, on Linux CI for the pushed branch at ship". T5 still says "run the AC-05 manual procedure". T3 is still ticked for the old L-02. No task covers the new L-02 text, L-03, K-01, K-02, moving the compatibility baseline, the new test cases or the runner. `vh-adlc next` sends a planned document that already has tasks to implement, not to tasks (rules `next` at 1fbe501b). Implement takes the first unchecked task (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:116`), which is T4, and T4 cannot close locally. R-9 F-13 is therefore still open, and the new Design sentence is false against the tree.
+PROPOSAL: Re-plan the unchecked tail before acceptance. Tasks is outside the baseline, so this does not make the review stale. Add one task per new change with a local done condition, give T4 a local done condition and replace T5 with a task that builds and runs the runner.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design / AC-05 runner paragraph; Scope / runner and fixtures; Test Plan / AC-05
+EVIDENCE: The runner runs "fresh `claude -p` sessions with read-only tools", starting with "a spec acceptance request for that commit". The spec operation reaches its acceptance step only after loop steps 1 to 3. It runs the installer through Bash, calls `knowledge`, and runs `git fetch origin` before `fresh` and `gate` (`plugins/vh-adlc/references/loop.md:76-91,150-163`). K-01 also needs a clean review at X and an empty Open Questions. The design does not say whether "read-only tools" includes Bash. It also does not say whether the fixture repository carries an `AGENTS.md` with a feature root and docs pin, a clean spec review row for the committed X and no open questions, or what prompt starts the session. With no remote and no Bash, the session would report `deterministic checks unavailable` and might never make an acceptance request. Two implementers could build runners that differ on whether AC-05 can be executed at all.
+PROPOSAL: Name the fixture's required contents: the `AGENTS.md` lines, a reviewed commit X with a clean review record after it, and empty Open Questions. Also name the tool set, including any read-only Bash commands, and the prompt that triggers each session, so that a correct candidate reaches the acceptance step.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-05; Design / AC-05 runner paragraph; Context / Background (marketplaces) and Design / Upgrade
+EVIDENCE: Until R-9, the AC-05 row also installed the candidate "in an isolated Codex home through `.agents/plugins/marketplace.json`" and checked that it loaded. That check answered R-1 F-09 under `conventions/delivery.md:111-114` ("Before merge, a check rebuilds each artifact the way that path builds it"). This revision's runner installs into Claude Code only, and the Codex route is now checked by nothing beyond the static marketplace test. Background still names both install routes (`README.md:39-64`), `covers` still lists `.agents/plugins/marketplace.json`, and Upgrade still discusses Codex-only installs. The revision dropped the check without saying so.
+PROPOSAL: Keep a Codex install check in the runner, comparing installed bytes as for Claude Code, or state in Design why the static marketplace test covers that delivery path.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background (version bullet, archive rules bullet) and Background / Harm
+EVIDENCE: Background says both manifests "are at `0.37.2` on main at this revision". `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` gives `"version": "0.38.0"`. The archive rules bullet cites `docs/specs/orchestration-archive-rules.md` "on `origin/spec/orchestration-archive-rules`", and Harm says that feature "is editing" `references/orchestrate.md`. But #213 has merged (`b251cc2d`), and that document is in this tree. This revision touched the archive bullet without updating either fact. The version rule in Scope is unaffected.
+PROPOSAL: Give main's current version and cite the merged archive rules document in the tree.
+
+R-9 resolution: F-01 resolved (compatibility test in Scope, covers, AC-06 and Test Plan). F-02 resolved in substance (committed runner and fixture, though see F-04 and F-05 above). F-03 resolved (acceptance item only when acceptance is asked for, drift case stated). F-04 resolved (L-03 and K-02 use the location fallback). F-05 resolved for spec acceptance only (see F-02 above). F-06 resolved (L-02 conditions on publishing exactly that change, with the fallback when uncertain). F-07 resolved (standalone and batch reply rules in the pass condition). F-08 resolved (final-table check, earlier results credited to the first build). F-09 resolved (position checks and must-fail moves). F-10 resolved (issue, PR and uncommitted material). F-11 resolved (one version rule in Scope, AC-04 and its proof). F-12 resolved (installed bytes compared). F-13 not resolved (see F-03 above). F-14 resolved apart from the stale facts in F-06 above. `vh-adlc lint` passes at the target, and `next` returns `spec review`. Repository: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links, document /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
