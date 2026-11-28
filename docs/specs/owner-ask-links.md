@@ -1,11 +1,20 @@
 ---
 status: draft
-status_description: "Being written; not yet reviewed."
+status_description: "Revised after spec review R-1; waiting for the next spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/207
-goal: "Every item an operation or orchestrator puts to the owner can be decided from that one message: it names the work in plain words, links what to read, says what a yes authorises and gives the exact reply."
+goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
   - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/references/orchestrate.md
+  - plugins/vh-adlc/references/authority.md
+  - plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-review/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md
   - tests/vh-adlc/loop/owner-asks.test.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
@@ -14,8 +23,8 @@ covers:
 # Plan: Owner asks the owner can act on
 
 This feature makes every question, acceptance request and "waiting on you" list put to the owner
-self-contained: each item says what the work is, links it, says what a yes allows and gives the reply
-to send. It builds on the existing rule for linking artifacts in `references/loop.md`.
+self-contained: each item says what the work is, links it, says what each answer allows and gives the
+reply to send. It builds on the existing rule for linking artifacts in `references/loop.md`.
 
 ## Context
 
@@ -27,60 +36,81 @@ to or where to read them. Two of the specs existed only on local branches, so th
 link. The loop already says to name and link an artifact the first time it comes up, but short,
 repeated status messages drift into shorthand.
 
-After this change, every item put to you gets four things: what it is in plain words (the feature's
-name, not only an issue number), a link to the document, pull request or issue you would read, what a
-yes authorises and what still needs your separate approval, and the exact reply to send. Work whose
-document is only on a local branch is pushed and linked before it is put to you. The rule grants no
-push: when the session may not push that branch, the item becomes the request to push it. The
-orchestrator also repeats the full waiting list, in this layout, in every status message, so you never
-have to scroll back.
+After this change, every item put to you has the same parts, every time it appears: what it is in
+plain words (for a feature, its name, not only an issue number), a link to what you would read, what
+each possible answer authorises and what still needs your separate approval, where to answer when it
+must be a particular session, and the exact reply. Work whose document is only on a local branch is
+pushed and linked first. The rule grants no new push: when the session may not push, the decision
+stays pending and a separate item asks you to push that branch at one named commit. The orchestrator's
+status table carries these items in full, so you never have to scroll back.
 
-The rule goes in one place every operation already reads, the "Link the work you refer to" section of
-`references/loop.md`, so the spec, tasks, implement, review, ship and orchestrate operations all
-pick it up without edits to their skills. One sentence in the orchestration reference's Communication
-and stops section adds the repeat-every-status-message rule. A new test file checks that both
-sentences are present. The plugin's minor version goes up.
+The rule goes in the "Link the work you refer to" section of `references/loop.md`. The orchestrator
+and the spec, tasks, implement, review, ship, resume and investigate operations follow that file for
+every step, so they pick it up without skill edits. Blog, diagram, audit, triage, maintenance and
+docs-drift use that file only for named steps; they are left for a follow-up. One sentence in the
+orchestration reference's Communication and stops section covers the status table. A new test file
+checks all three sentences. The plugin's minor version goes up.
 
-Out of scope: any tool that formats or validates owner messages, and changes to the existing
-orchestration sentences. Nothing here changes what an operation may do, only how it asks.
-
-Planned checks: the new test file, the existing plugin suite, `vh-adlc lint`. No check has run yet,
-and no spec review has happened. Acceptance authorises building the wording and test on a feature
-branch; merging and releasing still need you.
+Nothing here changes what an operation may do, only how it asks. Planned checks: the new test file,
+the plugin suite, and a manual check of this feature's own acceptance request and the next orchestrator
+status message. Spec review R-1 found 3 blocking issues; this revision answers them, and no test has
+run yet. Acceptance authorises building the wording and test on a feature branch; merging and
+releasing still need you.
 
 ### Background
 
 Harm: the owner can't act on a waiting item, or approves without knowing what they approve, and the
 workstream stalls on their questions. It happened on 2026-11-28
-([#207](https://github.com/michielvha/vh-adlc/issues/207)) and recurs whenever a session sends repeated
-short status messages. The simplest alternative without machinery is wording: a rule in the reference
-every operation already follows. This design is that alternative, plus a presence test.
+([#207](https://github.com/michielvha/vh-adlc/issues/207)) and does not heal: each time it costs the owner
+a round trip to ask what an item means, and shorthand returns with every repeated status message. The
+simplest alternative without machinery is wording in the reference every in-scope operation already
+follows. This design is that alternative. The presence test earns its place because the sentences
+sit in files other features edit at the same time (the archive rules feature,
+[#180](https://github.com/michielvha/vh-adlc/issues/180), is editing `references/orchestrate.md`), and a
+lost sentence would otherwise go unnoticed until the next incident.
 
 The rules today:
 
 - "In updates, approval requests and handoffs, name the kind of artifact and link it the first time
-  you refer to it." (`plugins/vh-adlc/references/loop.md:14-15`). Later mentions need no link, and
-  nothing asks for what a yes authorises or the reply to give.
-- "For unpublished work, label it local and link the actual file using its absolute path."
-  (`plugins/vh-adlc/references/loop.md:18`). The owner can't open a path on another machine or from
+  you refer to it." (`plugins/vh-adlc/references/loop.md:14-15`). Later mentions need no link. Only
+  spec acceptance asks for what acceptance authorises
+  (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:219-234`); no rule asks for the reply to give.
+- "For unpublished work, label it local and link the actual file using its absolute path. When a link
+  is unavailable, give the repository and exact path or identifier."
+  (`plugins/vh-adlc/references/loop.md:18-20`). The owner can't open a path on another machine or from
   the Remote Control app.
 - Orchestration: "Batch owner questions into one message, each with the decision, the options and a
-  recommendation." (`plugins/vh-adlc/references/orchestrate.md:148`, sentence S-27 at
-  `docs/specs/workstream-orchestration.md:419`). It says nothing about links or repeating the list.
-- Every operation's skill tells it to follow `references/loop.md`, for example
+  recommendation." (`plugins/vh-adlc/references/orchestrate.md:148`, S-27 at
+  `docs/specs/workstream-orchestration.md:419`), and "Each status pass ends with one table of every
+  sub-session and every open owner question." (`plugins/vh-adlc/references/orchestrate.md:115`, S-38 at
+  `docs/specs/workstream-orchestration.md:404`). Neither asks for links or replies.
+- These skills say to follow `references/loop.md` for every step it describes:
   `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:26`, `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:15`,
   `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:15`,
-  `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md:15`,
-  `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:16` and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:16`.
+  `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md:15`; and to follow it outright:
+  `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:16`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:16`,
+  `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`, `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:15`.
+  The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:20`), as
+  does the diagram skill (`plugins/vh-adlc/skills/vh-adlc-diagram/SKILL.md:14`).
 - Pushing a feature branch needs an explicit ship request (`plugins/vh-adlc/references/authority.md:27`);
   a feature document without a `branch` field may be pushed to the default branch by a directly invoked
   spec or tasks operation (`plugins/vh-adlc/references/authority.md:14`).
+- A feature handoff needs the owner to say it in the receiving session
+  (`plugins/vh-adlc/references/orchestrate.md:144`).
+- When a release makes sessions stale, a stale orchestrator hands off and its replacement collects every
+  sub-session's state again (`plugins/vh-adlc/references/orchestrate.md:154-178`).
 - The orchestration required-sentence check reads only `docs/specs/workstream-orchestration.md`
-  (`tests/vh-adlc/check.test.ts:533-546`), and the orchestration archive rules feature
-  ([#180](https://github.com/michielvha/vh-adlc/issues/180)) is changing that file now. A separate test
-  file keeps the two features apart.
-- A package change must come with a version change (`tests/vh-adlc/check.test.ts:226-233`). The
-  manifests are at `0.37.0` (`plugins/vh-adlc/plugin.json:4`, `plugins/vh-adlc/.claude-plugin/plugin.json:3`).
+  (`tests/vh-adlc/check.test.ts:533-546`). The archive rules feature changes `references/orchestrate.md`,
+  `references/authority.md` and `tests/vh-adlc/check.test.ts`
+  (`docs/specs/orchestration-archive-rules.md` on `origin/spec/orchestration-archive-rules`, Scope). A
+  separate test file keeps the two features apart.
+- A package change must come with a version change, and the two manifests must match
+  (`tests/vh-adlc/check.test.ts:169-180`, `:226-233`). Both are at `0.37.0`
+  (`plugins/vh-adlc/plugin.json:4`, `plugins/vh-adlc/.claude-plugin/plugin.json:3`).
+- Both hosts install the plugin from this repository's marketplace: Claude Code through
+  `.claude-plugin/marketplace.json` (`"source": "./plugins/vh-adlc"`), Codex through
+  `.agents/plugins/marketplace.json`, checked by `tests/vh-adlc/check.test.ts` "native Codex
+  marketplace points to the existing package". README gives both install routes (`README.md:39-64`).
 
 ## Scope
 
@@ -89,62 +119,85 @@ In scope:
 - Two sentences appended to the "Link the work you refer to" section of
   `plugins/vh-adlc/references/loop.md`, given under Design as L-01 and L-02.
 - One sentence added to the Communication and stops section of
-  `plugins/vh-adlc/references/orchestrate.md`, after S-27, given under Design as O-01.
+  `plugins/vh-adlc/references/orchestrate.md`, as the paragraph directly after S-27, given under
+  Design as O-01.
 - `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking those three sentences.
-- The minor version bump in both plugin manifests.
+- The minor version bump in both plugin manifests, to `0.41.0`, the version the orchestrator assigned
+  this feature; if a feature merged before this one has taken it, the next free minor version at merge.
 
 Out of scope:
 
 - Any script, template or hook that formats or checks owner messages.
 - Changes to `docs/specs/workstream-orchestration.md`, its required sentences, or
   `tests/vh-adlc/check.test.ts`.
-- Edits to individual skills' owner-question text. They inherit the rule from `references/loop.md`.
-- New push authority. The rule only decides what an item says when the push isn't allowed.
+- Edits to any skill. The in-scope operations inherit the rule from `references/loop.md`.
+- New push authority. The rule only decides what the owner is asked when a push isn't allowed.
+- Not handled: owner questions from the blog, diagram, audit, triage, maintenance, docs-drift and
+  other operations that use `references/loop.md` only for named steps; reaching them needs edits to
+  those skills, and the blog skill is owned by another session now (R-1 F-03).
 
 ## Design
 
-The rule lives in `references/loop.md`, which every operation follows, so one paragraph covers spec
-acceptance, task and implementation questions, review and ship requests, and orchestrator status
-messages. The existing first-mention rule and the local-path rule stay for ordinary updates; L-01 and
-L-02 are stricter for anything put to the owner to decide.
+The rule lives in `references/loop.md`, which the in-scope operations follow for every step, so one
+paragraph covers spec acceptance, task and implementation questions, review and ship requests, resume
+and investigation questions, and orchestrator status messages. The existing first-mention rule and the
+local-path fallback stay for ordinary updates; L-01 and L-02 are stricter for anything put to the
+owner to decide. The scope follows the owner's 2026-11-28 request and the orchestrator's reading of it, both recorded
+in the [#207 scope comment](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7239635275):
+orchestrator status messages and the owner questions of the operations that follow `references/loop.md`
+for every step. The other operations are a stated limit under Scope.
 
 Sentences appended to `## Link the work you refer to` in `plugins/vh-adlc/references/loop.md`:
 
-- L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these four parts every time, even when you named it earlier: what it is in plain words, with the feature's name and not only a number; a link to the document, pull request or issue they would read to decide; what a yes authorises and what still needs their separate approval; and the exact reply that gives it.
-- L-02: Push and link a document that exists only on a local branch before you put it to the owner; when you may not push that branch, the item asks for the push instead, naming the branch and the local path.
+- L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer.
+- L-02: Push and link a document that exists only on a local branch before you put it to the owner, when your operation may push that branch; otherwise keep the decision pending, label it local with its repository, branch and absolute path, and put the push to the owner as its own item naming the branch, its local path, the exact commit to push and what the owner gets to read once it is pushed, then push only that commit, ask again if the branch has moved, and after a rejected or uncertain push check the remote before trying again.
 
-Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`,
-directly after S-27:
+Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`, as the
+paragraph directly after S-27:
 
-- O-01: End every status message with the full list of what waits on the owner, each item laid out as `references/loop.md` (Link the work you refer to) requires, so the owner never has to look back at an earlier message.
+- O-01: In the table that ends each status pass, give every open owner question as `references/loop.md` (Link the work you refer to) lays it out, and when nothing waits on the owner, say so in one line, so the owner never has to look back at an earlier message.
 
-The test reads these sentences from this document's Design section, by the `L-` and `O-` prefixes,
-and checks each appears in its named section of the reference after whitespace normalisation, the same
-comparison the orchestration check uses (`tests/vh-adlc/check.test.ts:557-561`). A reference that
-rewords a sentence fails the test; a feature document that drops one fails it too, because the test
-expects exactly two `L-` and one `O-` sentence.
+How the parts apply:
 
-An item can be one line or a short block; the rule fixes the parts, not the formatting. "What a yes
-authorises" covers both the grant and its limit, for example "builds it on a feature branch; merging
-still needs you". When the owner has nothing to approve, the item is not a waiting item and needs no
-reply line.
+- An item can be one line or a short block; the rule fixes the parts, not the formatting.
+- A yes-or-no item gives what yes authorises; a choice between options (S-27) gives each option's
+  effect and the reply that picks it.
+- An item with nothing to read, such as asking where the ledger lives (`orchestrate.md:119-124`), says
+  so instead of linking.
+- A feature handoff names the receiving session as the place to answer (`orchestrate.md:144`).
+- The push request in L-02 is an ordinary owner question. A yes authorises pushing that one commit to
+  that branch and nothing else; it grants no pull request, merge or release. The original decision
+  waits until its link to the pushed revision opens.
+- O-01 does not add a second list: it says how S-38's table shows owner questions, and what the
+  message says when there are none.
 
-There is no state, concurrency or upgrade concern: the change is reference text read at the start of
-each operation. A session running the previous plugin follows the old wording until it upgrades.
+Upgrade: the change is reference text read at the start of each operation. Installing it makes running
+sessions stale, and the existing upgrade path applies (`orchestrate.md:154-178`): the replacement
+orchestrator collects each sub-session's state again, rechecks each pending owner item and its link,
+and puts them in the new layout. Rolling back the plugin restores the old wording; no stored state
+changes.
+
+The test reads L-01, L-02 and O-01 by those exact IDs from this document's Design section and fails if
+any is missing or appears twice. It checks each sentence appears in its named section of the reference
+as a plain paragraph or list line, outside code fences and HTML comments, after whitespace
+normalisation, the comparison the orchestration check uses (`tests/vh-adlc/check.test.ts:557-561`).
+For O-01 it also checks the paragraph directly before it is S-27.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link, what a yes authorises, and the exact reply, as L-01 states.
-- [ ] AC-02: `references/loop.md`, under the same section, requires a local-only document to be pushed and linked before it is put to the owner, or the item to ask for that push, as L-02 states.
-- [ ] AC-03: `references/orchestrate.md`, under "Communication and stops", requires every status message to end with the full waiting list in that layout, as O-01 states.
-- [ ] AC-04: Both plugin manifests carry a version above `0.37.0` and equal to each other.
+- [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+- [ ] AC-02: `references/loop.md`, under the same section, requires a local-only document to be pushed and linked before it is put to the owner, or, without push authority, the decision to stay pending while a separate item asks to push one named commit, as L-02 states.
+- [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+- [ ] AC-04: Both plugin manifests carry the same version, a minor bump over `origin/main`'s at merge (`0.41.0` as assigned).
+- [ ] AC-05: A session running the candidate plugin puts an item to the owner with every part L-01 names, and the orchestrator's next status table does the same for each open owner question.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01, AC-02, AC-03 | `tests/vh-adlc/loop/owner-asks.test.ts`: reads L-01, L-02 and O-01 from this document's Design and asserts each appears, normalised, in its named section; a case that rewords "the exact reply" in a copy of loop.md must report L-01 missing, and a case that moves O-01 to another section must report it missing. |
-| AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package" (which requires the two manifests to match), run with `bun test tests/vh-adlc --parallel --timeout 60000`. |
+| AC-01, AC-02, AC-03 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the reference at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a code fence; L-02 inside an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27. Must fail on a copy of this document with L-01 listed twice or O-01 removed. |
+| AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", plus a case in `owner-asks.test.ts` that parses `origin/main`'s `.claude-plugin/plugin.json` and the branch's and asserts the same major, a higher minor and patch 0; all run with `bun test tests/vh-adlc --parallel --timeout 60000`. |
+| AC-05 | Manual procedure: from the feature branch, load the candidate plugin in a Claude Code session with `claude --plugin-dir plugins/vh-adlc`, and in Codex through `.agents/plugins/marketplace.json`; in each, confirm `bun plugins/vh-adlc/scripts/loop/cli.ts context` reports `0.41.0` and the loaded `references/loop.md` holds L-01. Then inspect this feature's own implementation-review request to the orchestrator and the orchestrator's next status table: pass when every item gives plain name, link or "none", each answer's effect, where to answer if a session is required, and the exact reply; fail on any item that gives only a number. |
 
 ## Tasks
 
@@ -153,6 +206,10 @@ None yet; written once the document is planned.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: Owner questions from operations that use `references/loop.md` only for named steps (blog, diagram, audit, triage, maintenance, docs-drift and the others). From: R-1 F-03, stated limit. Verdict: pending.
 
 ## Review Log
 
@@ -271,3 +328,5 @@ PROPOSAL: Say the new test checks all three sentences.
 
 - [Feature documents, at 1fbe501b](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md): sections, statuses, owner summary and test plan format.
 - [Feature document template, at 1fbe501b](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/feature-document-template.md): the document's layout.
+- [#207](https://github.com/michielvha/vh-adlc/issues/207) and its [scope comment](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7239635275): the incident and the owner's scope.
+- [#180](https://github.com/michielvha/vh-adlc/issues/180): the archive rules feature editing the same orchestration files.
