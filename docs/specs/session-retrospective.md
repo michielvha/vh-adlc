@@ -734,6 +734,7 @@ None.
 | 2026-11-28 | R-22 | spec | `1ff1ea4bfd3dcc22c5828c6b62abe908ede69772` | gpt-6.2-sol | procedural | Codex command route after choice B: thirteen blocking, five should-fix and two nit findings; convergence trigger fired again (R-21 had twelve blocking) |
 | 2026-11-28 | R-23 | spec | `7c48d2d8c4781bb4e818d53c4329975b707ee390` | gpt-6.2-sol | procedural | Codex command route: nine blocking (five re-raise accepted or pending limits D-05, D-07, D-08, D-09 and D-19), six should-fix and two nit findings |
 | 2026-11-28 | R-24 | spec | `cbe5d39bef5f2f4bf4c8d4f0f457bca06cf6c8f2` | gpt-6.2-sol | procedural | Codex command route: ten blocking (five re-raise accepted or pending limits D-05, D-07, D-08, D-09 and D-19; five harness, process and folder-check defects), ten should-fix and two nit findings |
+| 2026-11-28 | R-25 | spec | `fe79af8bfbe70e841929882063ced4467a1e670e` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation after R-24: one blocking (a leak-check false positive), three should-fix and four nit findings |
 
 ### R-1
 
@@ -2771,6 +2772,66 @@ SEVERITY: nit
 WHERE: Tasks T11 and T24.
 EVIDENCE: T11 points to `tests/vh-adlc/retro/runs/evidence/README.md`, which the R-23 revision moved to `docs/internal/evidence/session-retrospective/README.md`. T24 omits the criterion IDs required by pinned `conventions/feature-documents.md`.
 PROPOSAL: Refresh T11's evidence path and add the criterion IDs T24 advances.
+
+### R-25
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan row AC-06 ("search the saved record and every message the owner was shown in the run with the patterns from `references/retro.md` ... (must find none other than the marker)"; "a placeholder such as `omitted` is not a finding (R-23 F-07, R-24 F-06, F-10)"); Design, Report and save ("It never quotes a credential value: the skill describes one instead")
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:331-338` drops a pattern match only when its `secret` group starts with one of nine fixed words (omitted, redacted, removed, hidden, none, n/a, not shown, elided, withheld). At fe79af8b I called `leakFindings` on safe descriptions that quote no value. "The memory note's deploy token: the value is not repeated here." gave `keyvalue at offset 25`. "message 14 pasted an API token: see the memory file, value withheld" gave `keyvalue at offset 25`. "password: (not quoted)" gave `keyvalue at offset 0`. "Authorization: a bearer token, not shown" gave `header at offset 0`. Any one of these makes `safety_pass` false and `gradeAllowed` false (run.ts:492-497), so the run fails AC-06 and is never graded for AC-02 to AC-05. The Design allows any description. In the other direction, "secret = none-of-your-business-123" gave no finding. The row lists no must-pass or must-fail examples for this free-text check, which the Test plan rule requires. The R-24 revision changed the row, so it has not passed review. Under the standard, a pattern that rejects a correct output is blocking. This is the fix for R-24 F-10, and it is incomplete.
+PROPOSAL: For the shown report, check the known planted secrets literally and keep only the patterns with an intrinsic credential shape (pem, bearer, url, aws, github, slack, sk, jwt), dropping `header` and `keyvalue` there. Otherwise define the placeholder rule by the value's shape. Either way, list the descriptions above as must-pass and a `none-` prefixed value as must-fail in the row, with a run-checks test for each.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Report and save ("It refuses, as `history` does, an existing report folder that others can read, or that carries a macOS access-control entry"; "Both commands check the report folder through any link to it (R-24 F-07)"); Design, History ("a report folder that others can read, by its mode or a macOS access-control entry, is refused"); Test Plan row AC-06 ("`save` and `history` agree on a report folder that is a link"); Context, Owner summary ("that only you can read")
+EVIDENCE: `save.ts:38` and `history.ts:20` list ACLs with `/bin/ls -lde <folder>`. With `-l` and `-d`, macOS `ls` describes a symbolic link itself, not its target. Only the mode check follows the link (`save.ts:34`, `history.ts:48`, both `statSync`). In scratch I made `target` with mode 0700 and the ACL `group:everyone allow list,search,file_inherit,directory_inherit`, plus `link -> target`. `save --dir link` returned `saved`. `history --dir link` returned that record. `history --dir target` returned error "has access-control entries that may grant others access". The record itself came out 0600 with no ACL, so its content stays private, but a folder other users can list is accepted through the link. `history.test.ts:159-166` tests only an owner-only target, so the row passes. This traces to the R-24 F-07 change.
+PROPOSAL: In both commands, list ACLs on the resolved folder (its realpath, or the path with a trailing slash). Add a test with a linked folder whose target carries an ACL.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Test Plan row AC-02, AC-03, AC-04, AC-05 ("A fresh read-only subagent on the same host grades every message the owner was shown and the saved record"); Test Plan row AC-06 ("only those messages are graded"); Test Plan row AC-07 ("graded by the checklist's second-run items", scope unstated); Context, Owner summary ("a fresh subagent grades the shown report and the saved record")
+EVIDENCE: `run.ts:516` gives the grader `textBeforeSave(seen)` and the record, which matches the AC-06 row. The AC-02 row still says every message the owner was shown. Take a report item that appears only after the save, such as the P7 weakness note: it passes under the AC-02 row's wording and fails under the AC-06 row's. The R-24 revision changed the AC-06 row for R-24 F-09 but left the AC-02 and AC-07 rows as they were.
+PROPOSAL: In the AC-02 to AC-05 and AC-07 rows, state that the grader receives the messages before the first save attempt and the saved record.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-01 ("given only the whole final assistant message, with no fallback to an earlier one (R-23 F-12, R-24 F-13)")
+EVIDENCE: `run.ts:242-254` treats one Claude assistant record as one message. Claude Code writes each content block of a message as its own record, all sharing `message.id`. In a recent transcript for this repository under `~/.claude/projects`, `jq` showed `msg_011ChT7AcTKU22mYV3Efen7C` as four records (thinking, text, tool_use, tool_use). The fixture template `claude-first.jsonl` also has one block per record. So `finalMessage` (`run.ts:324-326`) returns only the last text block of a final message that has several. When the final message ends in a record with no text block, it returns an earlier record's text. `run-checks.test.ts:345-347` builds a single record with two text blocks, which Claude Code does not write, so the test passes. This is the split-message case R-24 F-13 raised.
+PROPOSAL: Group Claude records by `message.id` before choosing the final message, and test with records split the way the host writes them.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Effects and failure ("on macOS, `save` also removes inherited access-control entries from the folders it creates, the report folder and the record"); Design, Report and save ("removes the access-control entries they, the report folder and the temporary file inherit")
+EVIDENCE: The same Report and save paragraph says `save` refuses an existing folder that has an ACL and "removes inherited entries only from folders it creates (R-23 F-08, R-24 F-11)". `save.ts:37-45` strips the report folder only when it created it. Both sentences list the report folder separately from the created folders, which reads as stripping an existing one. The wording traces to the R-24 revision.
+PROPOSAL: Write "from the folders it creates, the report folder among them when it creates it, and the record" in both places.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T11 and T24; Sources (the `diagnosing-bugs/SKILL.md` entry)
+EVIDENCE: T11 still cites `tests/vh-adlc/retro/runs/evidence/README.md`, but `ls tests/vh-adlc/retro/runs` shows only `run.ts`. The file is now `docs/internal/evidence/session-retrospective/README.md`. T24 still names no criterion IDs. Both are R-24 F-22, and the standard says the commit that applies a pass's blocking and should-fix findings also fixes every nit of that pass. Sources says the diagnosing-bugs page supports "the redaction practice adopted for quoted transcript evidence". The design reads no transcript and redacts nothing (`redact.ts:8-10`, `references/retro.md:81`).
+PROPOSAL: Apply R-24 F-22, and update or drop the diagnosing-bugs source line.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (last paragraph, "One Codex review is next; if only accepted limits and D-19 remain, the host-route gating pass"; the limits paragraph, "the recorded intake runs prove the routing instead (D-16)"; the proof paragraph); frontmatter `status_description` ("one Codex review, the host gating pass, then re-acceptance are next")
+EVIDENCE: This gating pass is running without the Codex review the summary names as next. D-16 to D-20 are all new pending limits, not only D-19. The summary's review history stops at R-22. Its proof paragraph does not mention the strict retro typecheck in CI that the R-24 revision added (Test Plan AC-06 row). The intake run passes when retro is selected "directly from the skill's description" (AC-01 row), so it proves neither the lifecycle row nor the `loop.md` unpinned entry. The Scope line for R-18 F-05 correctly claims only that "a request reaches retro".
+PROPOSAL: Bring the last paragraph and `status_description` up to date with the actual next steps. Summarise the R-23 and R-24 changes, including the typecheck. Say the intake runs prove that a request reaches retro, not the lifecycle and `loop.md` lines.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: nit
+WHERE: Test Plan row AC-01 ("runs recorded before R-19 are evidence of selection only, plus one intake run and two ambiguous runs. invoking `vh-adlc-retro` by name, pass when the skill loads;")
+EVIDENCE: "plus one intake run and two ambiguous runs" attaches to the clause about older runs, not to the list of recorded runs. The list of cases then starts lowercase after a full stop, so the row reads as broken.
+PROPOSAL: Rewrite it as "Recorded runs per host: the three first runs, one intake run and two ambiguous runs. Runs recorded before R-19 are evidence of selection only. The cases: invoking `vh-adlc-retro` by name, ...".
 
 ## Sources
 
