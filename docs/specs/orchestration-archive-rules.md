@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Follow-up review R-6 still blocks; waiting for the owner's proportionality answer before any revision."
+status_description: "Narrowed after R-6 by the orchestrator's decision; waiting for one more Codex pass and renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when the forge shows its work finished, or when the sub-session is taken over and its worktree, branch and uncommitted changes are kept, and archives nothing outside its workstream that the owner has not picked."
@@ -27,8 +27,10 @@ archive grant to the workstream. It amends the required sentences of
 On 2026-11-27 the orchestrator archived three sessions with open work: blog visual reading (PR #75),
 SEO assessment (PR #76), and "README quality improvement", which was not part of the workstream.
 Archiving can't be undone in the Remote Control app. No work was lost, but the owner lost the sidebar
-entries for open work. The reference allowed it, because it let the orchestrator archive a sub-session
-"once each is done", and "done" was the session's own word.
+entries for open work. Blog visual reading was a workstream sub-session, and the reference allowed its
+archive because it let the orchestrator archive a sub-session "once each is done", and "done" was the
+session's own word. The other two were outside the workstream, which the old grant didn't cover either;
+nothing in the reference said so plainly enough to stop it.
 
 With this feature, a sub-session ends in one of two ways, and the reference names both side by side.
 **Work finished** means the forge CLI shows the work item merged, or, for work with nothing to merge,
@@ -36,27 +38,30 @@ its issue closed, or the owner has said the work is abandoned. Only then is the 
 owner accepted that a mistakenly closed issue lets the orchestrator archive such a session. **Taken
 over** means another session carries the feature on, or the owner has approved one to: a paused or
 stale session's replacement, or a resumed copy. A paused session archived before its replacement starts
-counts as taken over, and its archive needs the owner's batched approval. A taken-over session may be
+counts as taken over; the owner's batched approval lets the orchestrator archive it only once the
+taken-over conditions below hold. A taken-over session may be
 archived before its work is finished, but only once its handoff or state report, naming its worktree,
 is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes.
-If the host's archive would remove the worktree, or the orchestrator can't tell, the session stays
-unarchived and the orchestrator asks the owner how to proceed. Taking over doesn't close the work: it
+If the host's archive would remove the worktree, branch or uncommitted changes, or the orchestrator
+can't tell, the session stays unarchived and the orchestrator asks the owner how to proceed. Taking over doesn't close the work: it
 passes to the new session and closes when it meets a work-finished condition. Pending or failed
 sessions the owner approves ending stay an exception, archived under that approval. This covers #166.
 
 The grant covers only the workstream's sub-sessions. When the owner asks for a general cleanup, the
 orchestrator lists every candidate with its work state and archives only the ones the owner picks. A
 picked workstream sub-session still has to be finished, taken over, or a pending or failed session the
-owner approves ending. The pick doesn't say the work is abandoned: for an open one that isn't taken
-over, the orchestrator asks the owner, records the dated answer, and archives it only on a yes.
+owner approves ending. The pick doesn't say the work is abandoned: for an open one that is neither
+taken over nor a pending or failed session the owner approves ending, the orchestrator asks the owner,
+records the dated answer, and archives it only on a yes. Ending a pending or failed session leaves its
+work item open.
 
 The change is rule text in `references/orchestrate.md` and the orchestration row of
 `references/authority.md`, plus tests that read the rules from this document. No new code or tool runs.
-The plugin's minor version goes up; the branch is at 0.35.0 after main released 0.34.0.
+The plugin's minor version goes up; the branch is at 0.35.0 because main moved to 0.34.0.
 
 State: the owner accepted the document at spec review R-4 on 2026-11-27, and T1 to T7 were built on
 `feat/orchestration-archive-rules`; `check.test.ts` passed, and the full suite matched main's macOS
-failures. After main moved, Codex drift re-review R-5 found one blocking gap: the ask-first rule for a
+failures apart from one docs-drift timeout that passed when rerun alone. After main moved, Codex drift re-review R-5 found one blocking gap: the ask-first rule for a
 host archive that would delete the worktree could be read as permission to go ahead once the owner
 answered. This revision closes it, fixes the other in-scope findings, and records five deferred items
 the orchestrator decided under the owner's delegation. The criterion ticks are reset: the changed
@@ -70,7 +75,7 @@ after an environment loss or a replacement, and archiving can't be undone from t
 heal. The simplest alternative is rule text plus a forge check the orchestrator already knows how to
 run. That alternative is this design: it adds no machinery. A smaller change was rejected: limiting
 cleanup to the workstream while keeping the session's own "done" report would still let a workstream
-session with an open PR disappear from the app, which is two of the three sessions in the incident.
+session with an open PR disappear from the app, as blog visual reading (PR #75) did.
 
 The rules on `origin/main` `4f17f9a0`, measured on 2026-11-27 before this feature:
 
@@ -95,14 +100,14 @@ The rules on `origin/main` `4f17f9a0`, measured on 2026-11-27 before this featur
   to `archived` or `superseded`. That is why this is a new document; the owner chose it on 2026-11-27
   ([#180 comment](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213799472)).
 - A package change must come with a version change (`tests/vh-adlc/check.test.ts:226-233`). The
-  manifests were at `0.33.0` (`plugins/vh-adlc/plugin.json:4`); main released `0.34.0` at `d0deac94`
-  on 2026-11-28.
+  manifests were at `0.33.0` (`plugins/vh-adlc/plugin.json:4`); main moved to `0.34.0` in `d57e27ac` and
+  carried it at `d0deac94`, the base merged on 2026-11-28.
 
 ## Scope
 
 In scope:
 
-- Replacing required sentences S-02 and S-36 and adding new ones, listed under Design, in
+- Replacing required sentences S-02, S-36 and S-45 and adding new ones, listed under Design, in
   `plugins/vh-adlc/references/orchestrate.md`.
 - A two-row glossary for the two ways a session ends, carried verbatim into the reference's glossary.
 - The orchestration row in `plugins/vh-adlc/references/authority.md`: the archive write points to the
@@ -129,12 +134,15 @@ Out of scope:
 - Unarchiving. The Remote Control app has no way back.
 
 Not handled: a fresh forge read of every archive candidate, and cleanup states for an unknown read or a
-PR closed without merging; S-55 needs the forge to show the finish condition, and a closed issue with
-unpublished work is the risk the owner accepted under Q1 (R-5 F-04).
+PR closed without merging, because they are mechanisms beyond the accepted scope; S-55 still needs the
+forge to show the finish condition, and issue closure counts only for work the ledger shows has nothing
+to merge, as the owner decided under Q1 (R-5 F-04).
 Not handled: holding archives until the running plugin version is confirmed during a rollout or
-rollback; a stale orchestrator follows the earlier rules until it is replaced (R-5 F-06).
+rollback, because it is a mechanism beyond the accepted scope; an orchestrator that hasn't yet
+detected an update runs the rules of the plugin it loaded (R-5 F-06).
 Not handled: a second orchestrator on the same host archiving a session another one listed, binding
-picks to host session IDs, and an archive request whose result is unclear (R-5 F-07).
+picks to host session IDs, and an archive request whose result is unclear, because they are
+mechanisms beyond the accepted scope (R-5 F-07).
 
 ## Design
 
@@ -158,26 +166,33 @@ exactly in the reference, under the section its heading names.
 - S-02: The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
 - S-54: The archive grant covers only the workstream's sub-sessions; any other session is archived only when the owner picks it.
 
+**Plugin upgrades** (`## Plugin upgrades`):
+
+- S-45: Archiving paused sessions, and a replaced stale orchestrator, needs the owner's approval, asked for in one batch; under that approval, archive each paused session once its report is in the workstream ledger and the Close-out rules for a taken-over session allow it, before its replacement starts.
+
 **Close-out** (`## Close-out`):
 
 - S-36: Apart from pending or failed sessions the owner approves ending, a sub-session ends in one of two ways, and each has its own archive rule: work finished, or taken over; a paused session archived before its replacement starts is taken over, and a pending or failed session the owner approves ending is archived under that approval.
 - S-55: Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for work with nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; archive finished sub-sessions promptly.
 - S-56: Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over.
-- S-57: Where the host's archive action would remove a taken-over session's worktree, or the orchestrator cannot tell whether it would, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
-- S-59: When the owner asks to clean up sessions in general, list every candidate with its work state (PR merged, PR open, waiting on the owner, or nothing to merge) and archive only the ones the owner picks; a picked workstream sub-session is still archived only when its work is finished, it is taken over, or it is a pending or failed session the owner approves ending, and the pick is not a statement that its work is abandoned: for a picked sub-session whose work is open and that is not taken over, ask the owner whether it is abandoned, record the dated answer, and archive it only on that answer.
+- S-57: Where the host's archive action would remove a taken-over session's worktree, branch or uncommitted changes, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
+- S-59: When the owner asks to clean up sessions in general, list every candidate with its work state (PR merged, PR open, waiting on the owner, or nothing to merge) and archive only the ones the owner picks; a picked workstream sub-session is still archived only when its work is finished, it is taken over, or it is a pending or failed session the owner approves ending, and the pick is not a statement that its work is abandoned: for a picked sub-session whose work is open, that is not taken over and that is not a pending or failed session the owner approves ending, ask the owner whether it is abandoned, record the dated answer, and archive it only on that answer.
 
-S-45 under Plugin upgrades stays as it is: the batched owner approval still governs archiving paused
-sessions and a replaced stale orchestrator. A paused session S-45 archives is taken over because S-36 says so,
-and its archive has the owner's batched approval under S-45. Its ledger state report is the report S-56
-accepts, and S-56 and S-57 apply to it before its replacement starts. The explanation at `orchestrate.md:170-172` becomes redundant with S-56 and S-57 and is
+S-45 is amended so the owner's batched approval still governs archiving paused sessions and a replaced
+stale orchestrator, but archives a paused session only once the Close-out rules for a taken-over session
+allow it. Before, it said to archive "as soon as its report is in the workstream ledger", which could
+override S-57 when the host would remove a worktree with uncommitted changes. A paused session S-45
+archives is taken over because S-36 says so. Its ledger state report is the report S-56 accepts, and
+S-56 and S-57 apply to it before its replacement starts. The explanation at `orchestrate.md:170-172` becomes redundant with S-56 and S-57 and is
 removed, leaving one statement of the rule.
 
 ### How the rules read together
 
 - **Forge read.** For work finished, the orchestrator reads the state of the PR the ledger records for
   the work item with the forge CLI. Work with nothing to merge, such as an investigation, a triage or an
-  issue closed by a decision, is finished once the forge CLI shows the work item's issue closed; the
-  owner chose this and accepted that a mistakenly closed issue lets such a session be archived. The status pass rule already makes a failed read unknown, never
+  issue closed by a decision, is finished once the forge CLI shows the work item's issue closed. The
+  orchestrator uses closure only for a work item the ledger shows has nothing to merge, with no branch
+  or PR of its own; the owner chose this and accepted that a mistakenly closed issue lets such a session be archived. The status pass rule already makes a failed read unknown, never
   merged or done, so a failed read leaves the session running and the read repeats on the next pass. No
   new sentence restates it.
 - **Owner abandonment.** "The owner has said the work is abandoned" means a dated owner answer
@@ -187,8 +202,9 @@ removed, leaving one statement of the rule.
   passes it to the session taking over. The ledger keeps it until it meets a work-finished condition:
   merged, closed with nothing to merge, or abandoned by the owner.
 - **Pending and failed sessions.** S-36 keeps the exception the old S-36 opened with and states
-  that such a session is archived under the owner's approval to end it; S-46 already requires the
-  owner's approval to recreate one. The ID S-58 stays unused.
+  that such a session is archived under the owner's approval to end it. Ending it leaves its work item
+  open unless that item meets a work-finished condition on its own; S-46 already requires the owner's
+  approval to recreate one. The ID S-58 stays unused.
 - **Cleanup listing.** The work states are the four the issue names. Sessions outside the workstream
   appear in the list too, but S-54 means none is archived unless the owner picks it. For the
   workstream's own sub-sessions, S-59 keeps S-36, S-55 and S-56 in force: a picked one that is taken over is archived
@@ -228,7 +244,7 @@ confirmation during a rollout and a second orchestrator on the host are stated l
 ## Acceptance Criteria
 
 - [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every required sentence of
-      `docs/specs/workstream-orchestration.md`, with S-02 and S-36 replaced by this document's text, and
+      `docs/specs/workstream-orchestration.md`, with S-02, S-36 and S-45 replaced by this document's text, and
       every sentence this document adds, each under the section its heading names, and the incident
       table's row 13 names S-55.
 - [ ] AC-02: The reference's `## Glossary` section carries this document's two glossary rows
@@ -246,7 +262,7 @@ confirmation during a rollout and a second orchestrator on the host are stated l
 | AC-01 | `tests/vh-adlc/check.test.ts`, "states every required sentence under the section its heading names", run on the merged sentence list. A new test proves the merge: removing S-56 from a copy of the reference reports `["S-56"]`, and restoring the old S-36 text in a copy reports `["S-36"]`. A new test asserts incident row 13 lists S-55, and fails on a copy where row 13 reads `S-36, S-37`. A per-document uniqueness check fails on a copy of this document with a second S-59. |
 | AC-02 | `tests/vh-adlc/check.test.ts`, a new test that the reference's `## Glossary` section contains each glossary row of this document; it fails when either row is deleted from a copy or moved to another section. |
 | AC-03 | `tests/vh-adlc/check.test.ts`, the authority tests extended: the one orchestration row contains "under the Close-out rules" and "outside the workstream", and neither the row nor the reference contains "once each is done". The existing "the row check fails when any one write is removed" test stays. |
-| AC-04 | `tests/vh-adlc/check.test.ts`, the existing "a package change comes with a version change" test and the manifest checks, run on the feature branch. |
+| AC-04 | `tests/vh-adlc/check.test.ts`, the existing "a package change comes with a version change" test and the manifest checks, run on the feature branch with `origin/main` fetched. The evidence records the version `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` returned; a run where that read fails leaves AC-04 unverified, because the test then returns early. |
 
 ## Tasks
 
@@ -265,8 +281,8 @@ confirmation during a rollout and a second orchestrator on the host are stated l
 - [x] T7 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor version above `origin/main`'s; "a package change comes with a version change" and the manifest tests pass, and `bun test tests/vh-adlc/check.test.ts` passes in full (AC-04)
       Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail; `bun test tests/vh-adlc/triage/discovery.test.ts --timeout 60000`, 5 pass, 0 fail. The full suite, `caffeinate -dimsu bun test tests/vh-adlc --parallel --timeout 60000` at `e6b430ea` on macOS, gave 4218 pass, 7 skip, 204 fail and 20 errors, against 205 fail and 19 errors for `origin/main` `4f17f9a0` on the same Mac. Compared by name, one failure was not in main's list: a docs-drift concurrency test that timed out after 365 s, and `tests/vh-adlc/docs-drift/native-controller-concurrency.test.ts` passed alone, 1 pass, 0 fail. Linux CI has not run.
 
-- [ ] T8 `tests/vh-adlc/check.test.ts` - IDs checked unique within each document before the merge, with a copy of this document holding a second S-59 failing it, and the glossary check limited to the reference's `## Glossary` section, with a copy that moves a row failing it; the merged-list checks fail because the reference still has the earlier S-56, S-57, S-59 and Taken over text (AC-01, AC-02)
-- [ ] T9 `plugins/vh-adlc/references/orchestrate.md` - S-56, S-57 and S-59 and the Taken over glossary row carry this revision's text; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes in full (AC-01, AC-02, AC-03, AC-04)
+- [ ] T8 `tests/vh-adlc/check.test.ts` - IDs checked unique within each document before the merge, with a copy of this document holding a second S-59 failing it, and the glossary check limited to the reference's `## Glossary` section, with a copy that moves a row failing it; the merged-list checks fail because the reference still has the earlier S-45, S-56, S-57, S-59 and Taken over text (AC-01, AC-02)
+- [ ] T9 `plugins/vh-adlc/references/orchestrate.md` - S-45, S-56, S-57 and S-59 and the Taken over glossary row carry this revision's text; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes in full (AC-01, AC-02, AC-03, AC-04)
 
 ## Open Questions
 
@@ -279,6 +295,10 @@ None.
 - D-03: Archiving with two orchestrators on one host, picks bound to host session IDs, and unclear archive results. From: drift re-review R-5. Verdict: pending.
 - D-04: A written walkthrough of the incidents as an extra proof of the delivered rules. From: drift re-review R-5. Verdict: pending.
 - D-05: Checks that both marketplace catalogs deliver the plugin at exactly the next minor version. From: drift re-review R-5. Verdict: pending.
+- D-06: Rollback and update wording that follows a running session through republishing, client update and a new session. From: drift re-review R-6. Verdict: pending.
+- D-07: A must-fail case for an old Close-out sentence left beside its replacement. From: drift re-review R-6. Verdict: pending.
+- D-08: A glossary check that reads table rows only, with a must-fail case for rows in a code block. From: drift re-review R-6. Verdict: pending.
+- D-09: The marketplace catalogs, direct-install path and orchestrate skill in `covers`, with the delivery path named. From: drift re-review R-6. Verdict: pending.
 
 ## Review Log
 
