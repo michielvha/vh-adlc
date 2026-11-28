@@ -78,7 +78,8 @@ limit (R-21 F-15).
    is not empty, because Codex then loads it in place of `AGENTS.md`; `<CODEX_HOME>/memories/MEMORY.md` and
    `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
    To cite a line from one of them, search that file for words of the rule you cite and use only the
-   matching line, so no other line, and no credential the file may hold, enters the transcript.
+   matching line, so no other line, and no credential the file may hold, enters the transcript. Cite it
+   by that file's path and line, such as `~/.codex/AGENTS.md:4`, never as "the personal instructions".
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
    file the project procedure names and the other memory notes, for each candidate's subject. Give the
    line of every file you cite. Use the host's own file-reading and search tools where it
@@ -124,7 +125,10 @@ limit (R-21 F-15).
 | `information-access` | A fact the agent needed and could not reach | Access to a log, a read-only tool or a documented location |
 
 Each candidate has a home: `vh-adlc` for a generic process lesson, `repository` for the consumer
-repository, or `user` for the owner's user-level instruction or memory files.
+repository, or `user` for the owner's user-level instruction or memory files. Waste or a mistake caused
+by a file, command or layout of this repository belongs in the repository, usually its project
+procedure, even when the lesson reads as a general habit; `user` is for a candidate about a user-level
+rule, and `vh-adlc` for the vh-adlc process itself.
 
 Go through the whole session once per category. Count every mistake, including one the agent noticed
 and corrected itself before it was committed or shown: a violated rule that was caught still shows the
@@ -156,7 +160,11 @@ pattern the repository already solves differently, or a test that cannot fail.
 - Before proposing a candidate, search every file you read for a covering rule: instruction text that
   forbids the mistake, or a check that runs automatically in a hook or CI. A configured check nothing
   runs is not one. A covered candidate cites that rule's file and line, says why it did not hold, and
-  proposes no duplicate rule.
+  proposes no duplicate rule. Its change makes the rule hold where it failed: for example, moving the
+  rule to the step it governs, or adding the moment it applies, such as "before drafting a commit
+  message". "Keep the rule", "no change" or a restatement of the rule is not a change.
+- A candidate names only the instruction line it is about. The no-op sweep's verdicts on other lines
+  stay in your notes and never appear in a candidate.
 
 ## Severity, status and order
 
@@ -177,8 +185,8 @@ covering rule is `fix-not-held` and `high`; any other recurring candidate is `re
 one level, `high` staying `high`; a covered candidate that is not recurring is `covered` and keeps its
 base severity; every other candidate is `new`.
 
-Order by severity, then by status (`fix-not-held`, `recurring`, `new`, `covered`), then by where the
-first evidence occurs in the session: give each candidate the position of the first message or tool
+Order by severity, then by status (`fix-not-held`, `recurring`, `new`, `covered`), never by category,
+then by where the first evidence occurs in the session: give each candidate the position of the first message or tool
 call that shows it, counted from the start of the conversation, and sort by that number. Candidates whose evidence lies only in repository or user-level
 files follow those with session evidence in the same group, ordered by file path and line.
 
