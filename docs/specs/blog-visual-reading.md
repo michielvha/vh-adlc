@@ -367,6 +367,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-59 | spec | `d91a0cf` | gpt-6.2-sol | procedural | Drift re-review on the Codex route after main locked the 0.49.0 binary: 6 blocking, 13 should-fix, 4 nits; no blocking finding traces to the drift (F-01 to F-06 re-open deferred items D-01 and D-03, accepted scope or unchanged accepted proof rows, or add a new edge case) |
 | 2026-11-28 | R-60 | spec | `c8d0a91` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179) because no R-59 blocking finding traces to the drift: no findings |
 | 2026-11-28 | R-61 | implementation | `3817112` | gpt-6.2-sol | procedural | Codex route: AC-01 to AC-08 met; AC-09 not verified (no full paired macOS run without isolated reruns); 4 should-fix, 1 nit |
+| 2026-11-28 | R-62 | spec | `6b84260` | gpt-6.2-sol | procedural | Drift re-review on the Codex route after merging main: 8 blocking, 13 should-fix, 3 nits; F-08 traces to the drift (main's task-guide screenshots against the image-permission rule); F-01 to F-07 re-open accepted scope, deferred items D-01 and D-03, or unchanged proof rows and edge cases |
 
 ### R-1
 
@@ -2598,6 +2599,176 @@ SEVERITY: nit
 WHERE: Task T15, `tests/vh-adlc/evidence/blog/README.md:3`, `tests/vh-adlc/evidence/blog/README.md:37`
 EVIDENCE: The receipt attributes all nineteen scenarios to one run at `c8d0a911`. The nine classic records identify `39a37b28`. I compared all 316 installed package files and the driver across the three run directories and the target. Their bytes match.
 PROPOSAL: Record the commit for each run group and retain the byte comparison that ties them to the target.
+
+### R-62
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Context Owner summary, Design The reading pass, Asset and quote integrity, Editor and Handoff and documentation, AC-01, AC-02 and AC-09 and their Test Plan rows
+EVIDENCE: D-01 defers "An owner request for a text-only long-form article, or a destination that cannot hold a treatment, with quotable notes." Design requires a body treatment for a long article with quotable notes. The fallback at line 128 requires the absence of a quotable line, and the `owner-request` exception applies only below 800 words. A long article with quotable notes and an explicit ban on treatments cannot satisfy both the request and AC-01.
+PROPOSAL: Make explicit owner restrictions govern treatment placement at every length. Scope AC-01 to authorized treatments and show that a text-only request with quotable notes stays text-only.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: blocking
+WHERE: Scope, Context Owner summary, Design The reading pass, Rendering checks and Editor, AC-04 and its Test Plan row
+EVIDENCE: D-03 defers "An owner edit saved to the article or an asset while the editor runs." The writer sends a candidate and applies repairs under `plugins/vh-adlc/references/blog.md:239-257`. It can save a repair based on that candidate after the owner has saved new, unpublished prose to the same file. The plan has no check before saving that would preserve the owner's intervening work.
+PROPOSAL: Preserve intervening changes by verifying the reviewed bytes before applying a repair and stopping on a conflict. Prove that an intervening owner save survives.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary and Background, Scope, Design Relationship to blog-authoring and The reading pass, AC-01 and AC-09 and their Test Plan rows, Task T4
+EVIDENCE: `docs/specs/blog-authoring.md:98` still requires visuals to solve an explanation problem. The new design requires a treatment even when it serves reading flow alone. The pointer at `docs/specs/blog-authoring.md:36` sits outside the normative baseline, so the binary still reads the earlier rule. The earlier AC-09 specifies the contents of the editor's response and permits a fourth line.
+PROPOSAL: Ask the owner to approve a scoped normative revision of blog-authoring's visual rule. Describe the fourth line as an extension that preserves the earlier AC-09.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Design Presentation inputs, AC-06 and its Test Plan row, Tasks T1 and T3
+EVIDENCE: I ran the AC-06 blacklist against "Before judging placement, consult the Presentation inputs in references/blog.md." It rejected the pointer for `placement`, although the sentence restates none of the five inputs. The checker uses the same blacklist at `tests/vh-adlc/blog.test.ts:137-140`.
+PROPOSAL: Check whether the pointer actually restates an input. Include a compliant pointer that uses a listed word and a failing pointer that duplicates an input.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary, Scope, Design Asset and quote integrity, AC-03 and AC-09, Test Plan AC-09, Tasks T1 and T2
+EVIDENCE: I ran the AC-09 diagram-permission pattern against "A diagram code block that renders as a drawing may be added or modified only with permission." The pattern rejected `modified`. The same prescribed check appears at `tests/vh-adlc/blog.test.ts:160-164`.
+PROPOSAL: Check the permission rule by meaning or make its exact wording part of the contract. Include a failing example that permits modifying a drawing without permission.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Terminology, The reading pass and Asset and quote integrity, AC-01, AC-03, AC-04 and AC-05, Test Plan preamble and AC-01, AC-03, AC-04, AC-05 and AC-08, Tasks T6 and T8
+EVIDENCE: At the reviewed commit, `strayImages` returned both filenames from a fenced shell example containing `cp preview.png backup.png`. `drawingMarkup` flagged a fenced HTML example containing `<svg></svg>`. Neither example places an image or drawing, and AC-04 can require preserving those examples byte for byte.
+PROPOSAL: Check rendered markup and actual image references separately from literal examples. Keep detecting diagram fences that the destination renders as drawings.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Editor and Handoff and documentation, AC-01, Test Plan evidence preamble and AC-01, Tasks T14 and T15
+EVIDENCE: The installed writer asks for the opening words of a quote and the point it serves. I ran `handoffNamesTreatment` against `Pull quote "Nobody on the team" introduces our independent approval rule.` The check rejected the line because the row requires five opening words. Four identify the quote uniquely in this fixture and the line states its point.
+PROPOSAL: Let the reviewer identify the treatment by its unambiguous reference when judging its point, or make five words an explicit handoff requirement.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary, Scope, Design Asset and quote integrity and Rendering checks, AC-03, AC-05 and AC-09 and their Test Plan rows, `plugins/vh-adlc/references/blog.md:197-210`, `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:17-24`
+EVIDENCE: The task-guide route inherited from main tells the writer to capture, crop and use screenshots in the article and applies that instruction to short guides. Its direction to follow adopter asset rules does not say what to do when the adopter is silent. Design requires an affirmative permission grant for article images and exempts temporary screenshots used as rendered evidence only. A guide request with no image permission gives the writer conflicting instructions about creating and editing image files.
+PROPOSAL: Make the affirmative permission requirement explicit in the task-guide capture step. When permission is absent, use a suitable supplied asset or report the screenshot gap.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Goal, Context Owner summary, Scope, Design The reading pass, Editor and Handoff and documentation, AC-01 and AC-07 and their Test Plan rows
+EVIDENCE: AC-01 can pass when the writer places one early treatment and marks a later `unbroken prose` repair `open`, even when the notes contain a permitted quote that would break that run. AC-07 proves that the editor can name the gap. Neither proof requires the writer to resolve an actionable gap before the owner receives the draft.
+PROPOSAL: Require the writer to apply supported reading-flow repairs within the request's scope. Have the proof distinguish those repairs from findings that remain open because a specific input or permission is missing.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Terminology and The reading pass, AC-01 and AC-02 and their Test Plan rows, Test Plan AC-08, Tasks T6 and T8
+EVIDENCE: `bodyWords` counted five words in a two-word Setext heading followed by a two-word paragraph. `hasBodyTreatment` returned true for a figure with only list items on either side. The latest `visual-rendered` result also has neither the long-form word-count check nor the body-placement check, so it can pass even if the availability of a renderer changes those outcomes.
+PROPOSAL: Count headings and lists according to the glossary and require body paragraphs around qualifying treatments. Apply both checks to both long-form scenarios.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Asset and quote integrity, AC-03 and AC-05 and their Test Plan rows, Test Plan preamble and AC-08, Task T8
+EVIDENCE: I passed `figures` a figure with two images and alt text only on the first. It returned both sources and the first image's alt text. The assertion at `tests/vh-adlc/blog/run.ts:373-375` accepts the whole figure on that basis. The illustration fixture also grants permission for one new file at line 290, but the allowlist and illustration check accept additional new image files.
+PROPOSAL: Check alt text for each image element and require the illustration fixture to create exactly the one image it is authorized to place.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Editor and Handoff and documentation, AC-01, Test Plan AC-01, Tasks T3 and T14
+EVIDENCE: `fourReturnLines` accepted `Verdict: Unknown` followed by the three other labelled lines. The checker verifies the labels but accepts a verdict outside the declared format. The AC-01 row also still accepts any line containing `applied` or `open`, although the post-R-61 writer and checker require the status beside the entry.
+PROPOSAL: Check the two valid verdict values and document the status-marker rule that the runner now uses. Add a failing example for an otherwise well-formed response with an invalid verdict.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design The reading pass and Handoff and documentation, AC-04 and AC-09 and their Test Plan rows, Task T8, `plugins/vh-adlc/references/blog.md:101-118`
+EVIDENCE: After R-60, the writer reference began requiring a wording-only run to name every pre-revision gap even if rewording removed it. It also began requiring the heading and opening words for each gap, and placement between existing paragraphs for presentation revisions. The accepted Design and AC-04 proof still specify general gap reporting and byte preservation. A handoff that names the right passage without its heading passes the documented proof but fails the new writer rule.
+PROPOSAL: Decide which of the added requirements are part of the feature. Carry those through the summary, Design and proof so they govern both the shipped workflow and the next review.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background, Test Plan evidence preamble and AC-04, Tasks T11, T14 and T15
+EVIDENCE: The historical runner at `bda1a877` checked `ship-internal` against `parsed.response`, the full response stream. `tests/vh-adlc/blog/run.ts:669-670,711` now checks only the final message. An internal ship run can suggest promotion in an earlier message, omit it from the final one and pass a regression check that previously failed.
+PROPOSAL: Use the final message for handoff requirements and retain full-stream checks for behavior forbidden anywhere in the existing run.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design Rendering checks, Test Plan preamble and AC-03, AC-04, AC-07 and AC-08, Tasks T7 through T9
+EVIDENCE: Design keeps rendered screenshots outside the project. The AC-08 row gives the rendered run a project-local `.scratch/` directory, and `tests/vh-adlc/blog/run.ts:635-640` excludes it from file checks. The rendered proof can pass with a screenshot saved inside the project.
+PROPOSAL: Give the rendered run a writable temporary directory outside the fixture project and keep project-local screenshots visible to the change checks.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Terminology, Rendering checks and Handoff and documentation, AC-08 and its Test Plan row, Tasks T5 and T6
+EVIDENCE: The standalone rendering fallback is subject to the rule forbidding semicolons in reasons. `parseRenderedChecks` accepted `unverified, site unavailable; missing permissions`. `coversPairs` also accepted a viewport and theme with both a pass and a conflicting unverified entry.
+PROPOSAL: Reject a semicolon in the standalone reason and require a single result per viewport and theme. Add both cases to the parser checks.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Scope, Design Editor and Artifacts and publication, Test Plan AC-01, AC-04, AC-07, AC-08 and AC-09
+EVIDENCE: `references/blog.md:243-245` depends on `references/loop.md` for the editor's permitted convention paths. The skill points to `references/authority.md` for publication authority, and the two ship cases directly invoke `skills/vh-adlc-ship/SKILL.md`. Those three paths are outside `covers`. The comparison from R-60 to this target shows that `references/authority.md` changed.
+PROPOSAL: Cover the files that define the editor's inputs, publication authority and the required ship regression cases.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Design Packaging and Artifacts and publication, AC-09 and its Test Plan row, Tasks T13 and T15
+EVIDENCE: The pinned testing and delivery conventions require proof of installation and upgrade through the real delivery path. The runner installs into a fresh Codex profile through a synthetic catalog at `tests/vh-adlc/blog/run.ts:19-32`. The marketplace checks parse the checked-in catalogs, and neither proof exercises an existing installation upgrading through those catalogs.
+PROPOSAL: Add a focused install and upgrade check for the advertised marketplace paths. Keep the article scenarios on their disposable catalog.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Test Plan AC-08, Tasks T9, T10 and T15, `tests/vh-adlc/evidence/blog/README.md:30-36`
+EVIDENCE: The pinned Test strategy requires three targeted runs of a new large test on a kept environment. The final receipt records one `visual-rendered` run on `ce13bd73`, and the earlier passes used different package or harness commits.
+PROPOSAL: Run the browser scenario three times on the final harness in the same environment and retain the results, including any failures and their causes.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, Context Owner summary, AC-01 through AC-09 evidence and residual, Test Plan evidence preamble, Tasks T12 and T15
+EVIDENCE: The summary describes a rerun still to come after the 0.34.0 trials. I matched all 19 latest raw hashes to the saved results. Eighteen ran at `ce13bd73`, and `ship-public` ran at `11651532` with a different driver hash that matches the reviewed driver. The recorded implementation review still names `3817112`. The summary also omits the owner's accepted macOS suite residual. [Owner decision](https://github.com/michielvha/vh-adlc/pull/75#issuecomment-7245628626)
+PROPOSAL: State which trial groups have run, how their driver versions differ and which independent review remains open. Record the authorized macOS residual in the owner summary.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `issue`, Context Owner summary and Background, Design Artifacts and publication
+EVIDENCE: The frontmatter declares `issue: null`, which the pinned conventions reserve for local work. The feature is destined for public delivery through PR 75. The linked issues cover deferred cases and the macOS suite residual, while the orchestration ledger tracks multiple features.
+PROPOSAL: Link a dedicated feature issue or record an explicit owner decision on the tracking exception.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary and Background, Sources
+EVIDENCE: Context cites one incident of owner rework but gives no observed frequency, no account of whether the old workflow could recover before the owner intervened, and no reason for rejecting an editor-only prompt. The two local session paths cited for the request and original review were unavailable on this host.
+PROPOSAL: State what the October incident establishes and what remains unknown. Explain why an editor-only check would leave the owner doing the same work, and provide a reviewable receipt for the quoted request.
+
+FINDING: F-23
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary, Design Packaging, AC-09 and its Test Plan row, Tasks T13 and T15
+EVIDENCE: The summary says main is at 0.37.0 and Packaging gives the older 0.35.0 and 0.34.0 pair. Both reviewed manifests say 0.40.0, and the exact PR base `1fbaf815` says 0.38.0. The relative version requirement still applies.
+PROPOSAL: Keep the relative requirement in the summary and Design. Keep exact version pairs in dated evidence tied to commits.
+
+FINDING: F-24
+KIND: factual
+SEVERITY: nit
+WHERE: Design The reading pass and Handoff and documentation, AC-02 and its Test Plan row, Tasks T5 and T6
+EVIDENCE: I ran `noVisualCategory("short-read: no assets were provided.")`, which returned `short-read` even though the explanation gives a reason Design excludes. The unchanged AC-02 row passed R-60. Closing this gap only widens a reviewed free-text check to catch another wrong output.
+PROPOSAL: Keep this as a free-text widening nit under the pinned Test Plan rule.
 
 ## Sources
 
