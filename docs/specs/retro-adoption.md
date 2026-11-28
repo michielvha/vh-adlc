@@ -367,6 +367,7 @@ None.
 | 2026-11-28 | R-1 | spec | `fc4a6efe` | gpt-6.2-sol | procedural | 12 blocking, 6 should-fix |
 | 2026-11-28 | R-2 | spec | `2eb9d74d` | gpt-6.2-sol | procedural | 10 blocking, 9 should-fix, 1 nit |
 | 2026-11-28 | R-3 | spec | `69ae9cc8` | gpt-6.2-sol | procedural | 11 blocking, 8 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
+| 2026-11-28 | R-4 | spec | `792f8b28` | gpt-6.2-sol | procedural | 5 blocking, 8 should-fix |
 
 ### R-1
 
@@ -772,6 +773,99 @@ SEVERITY: should-fix
 WHERE: Context, Background, harm and simplest alternative
 EVIDENCE: The harm statement names a manual note as the simplest alternative, then explains why reconstruction from Git and earlier reports misses declines. That reason does not address a manual note, which can capture a decline when the owner makes it. The draft gives no reason to reject the simplest option for its one regular user.
 PROPOSAL: Explain what the keyed workflow provides that the owner would lose or have to maintain by hand with a note.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (report-folder path swap limit)
+EVIDENCE: “Not handled: a report folder under directories another local user controls can be swapped between the folder check and the write, as #101 states for records (#101's D-07, R-2 F-10, R-3 F-01).” At `0cb9e689`, `folder.ts:54-67` checks the resolved destination against the repository's protected paths, then returns the original path. `history.ts:47-65` also checks and reads through a pathname. The new reader and writer can follow a replacement directory outside the location the owner authorized. The revision retained the condition R-3 F-01 identified.
+PROPOSAL: Bind event reads and writes to the checked directory and files, or refuse a location whose identity cannot be held. Prove that replacing the path after validation cannot redirect either operation.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (adopt cleanup); Acceptance Criteria (AC-01); Test Plan (AC-01)
+EVIDENCE: The revision requires that no temporary file remain whenever `adopt` prints `saved`. The same revision says cleanup failure leaves the file in place, returns `saved` with a `warning`, and must produce that result under injection. A writer that passes the cleanup failure proof fails AC-01.
+PROPOSAL: Require removal after successful cleanup and a named warning when removal fails. In the failure case, assert both that the final event is durable and that the warning identifies the temporary file left behind.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary); Scope (declined approval limit); Design (adopt slot check, conflict and write outcomes, and Skill recording); Acceptance Criteria (AC-05); Test Plan (AC-01, AC-02 and AC-05)
+EVIDENCE: The revised AC-05 makes a writable folder and a saved listing sufficient for a matching event. Its own fixture has a saved listing for the schema pointer and a mode 0644 event in its highest slot. With an unambiguous request to adopt that key, the specified writer must refuse. A concurrent correction or a failed write can also stop an otherwise eligible request. The skill's result list omits `unsaved`, `error` and cleanup warnings, and a host-denied approval can leave it with no `adopt` result at all.
+PROPOSAL: Make the criterion require a matching event when the writer accepts and confirms the write, and require the skill to report the actual outcome on refusal, failed execution or unconfirmed publication. Add a check for the seeded unreadable slot and use the existing writer failure cases to prove how those results are reported.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary and Background, combined delivery); Scope (workflows and manifest changes); Design (Delivery, compatibility and rollback)
+EVIDENCE: With #101 at the cited `0cb9e689` and `origin/main` at `792f8b28`, the pinned binary returned `vh-adlc gate planned: fail (spec_review_fresh; rules 1, docs 1fbe501)`. Its `fresh` output reports `covered-drift` for R-26, including both manifests, the workflow guide and lifecycle routing. `git merge-tree --write-tree --name-only` on those heads also reports conflicts in both manifests and `docs/user-guides/workflows.md`. The combined implementation re-review added by this revision cannot clear the spec gate.
+PROPOSAL: Put #101's drift re-review and conflict resolution into the delivery sequence before relying on its implementation gate. Identify the combined commit that both sets of checks will cover and preserve the two separate merge approvals.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (changes to the retro skill and lifecycle); Design (Skill effects and Delivery, compatibility and rollback); Open Questions
+EVIDENCE: The planned combined release makes the same skill and script write adoption events. The accepted #101 baseline at `0cb9e689`, `docs/specs/session-retrospective.md:530-537`, says “The only file the skill or its script writes is the record.” Its D-22 points to #220 outside the normative baseline. Repeating #101's implementation review leaves its accepted effects rule in conflict with #220.
+PROPOSAL: Agree with the owner how the two accepted documents will describe the shared skill's write authority. If #101's effects rule is limited to a retrospective invocation, record that through its spec revision and acceptance before gating the combined release.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (usefulness first listing, candidate rows and recurrence); Acceptance Criteria (AC-03 and AC-05); Test Plan (AC-03 and AC-05)
+EVIDENCE: The revision takes the valid-report set from the first listing and the candidate rows from a second listing. In a temporary folder, I took an empty first listing, added a valid recurring report, then ran #101's actual `readHistory`. It returned that report's candidate with no skipped entries. Under the revised rules it can contribute a key or recurrence while contributing zero to the valid-report count. The Scope limit for reports saved while `adopt` runs concerns a separate boundary.
+PROPOSAL: Use the same validated report set for candidate rows, latest listings, follow-up counts and recurrence. Add a proof that inserts a report between the two listings and checks that all fields agree.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Background and Terminology); Design (Event report field, adopt anchor, usefulness report boundary and Skill showing); Acceptance Criteria (AC-01, AC-03 and AC-05); Test Plan (AC-01, AC-03 and AC-05)
+EVIDENCE: The revised boundary says a report saved after the event sorts after the anchor apart from the stated limits. At `0cb9e689`, `save.ts:23,57,100-105` captures the report timestamp at the start of `save` and links the finished file later. A save can start before the anchor's timestamp and publish after `adopt` finishes. Its record then sorts before the anchor even on a steady clock with distinct seconds. The added Scope line covers a report published while `adopt` runs after choosing its anchor.
+PROPOSAL: Define follow-up in terms of the report timestamp if that is the contract, and disclose how an overlapping save can be omitted. If publication order is required, specify how the writer establishes it and prove the overlapping case.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal; Context (Owner summary, Background and Terminology); Design (Event, adopt anchor, usefulness report boundary and Skill showing); Acceptance Criteria (AC-03 and AC-05); Test Plan (AC-03 and AC-05)
+EVIDENCE: The revised summary tells the owner they can record adoption later, but the report describes recurrence as occurring after the fix was applied. If the owner applies a fix, a retro finds it recurring, and the owner then records the application, that retro is at or before the anchor. The report can say “no retro since” even though a retro found the fix recurring after it was applied.
+PROPOSAL: State in the summary and report that follow-up starts when the application is recorded, and prove the delayed-recording case. If the intended result includes follow-up before recording, let the owner supply the applicable report boundary.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope (lifecycle route); Context (Owner summary, planned proof); Design (Skill dispatch); Acceptance Criteria (AC-05); Test Plan (AC-05)
+EVIDENCE: The revised proof still requires only a lifecycle read before the retro skill loads, followed by the expected commands. At `0cb9e689`, `tests/vh-adlc/retro/runs/run.ts:364-370` records exactly that ordering. Both hosts can satisfy it by reading lifecycle guidance and then choosing retro from its new description, even if the lifecycle row has no adoption or usefulness route. The revision retains the gap identified in R-3 F-16.
+PROPOSAL: Exercise the generic intake with the selected route observable, or add a separate check that fails when the lifecycle row omits either adoption intent. Keep the host runs for proving what happens after selection.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Terminology); Design (usefulness fallback and Skill showing); Acceptance Criteria (AC-03 and AC-05); Test Plan (AC-03 and AC-05)
+EVIDENCE: The revised skill calls an unreadable key's displayed state its “last readable state.” In the new schema-pointer fixture, the only event is unreadable. The CLI therefore supplies `proposed` as a default, with no readable decision behind it. The recorded proof checks the marker and grouping but can pass a reply that presents the fallback as a known past state.
+PROPOSAL: Distinguish an earlier readable decision from the default when there is no readable event. Define the distinction in Terminology and require both messages in the proofs.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, all homes); Scope (eligible saved proposals); Design (Event key, adopt input and folder check, usefulness grouping and Skill recording); Acceptance Criteria (AC-02, AC-03 and AC-05); Test Plan (AC-02, AC-03 and AC-05)
+EVIDENCE: The published owner decision keeps manual adoption for `repository`, `vh-adlc` and `user` homes. Every explicit adoption key in the revised proofs is a repository key. A writer that rejects valid plugin or user keys, or a reader that merges those classes, can pass the specified cases. [Owner decision on #220](https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7243796315)
+PROPOSAL: Add saved examples for `vh-adlc` and `user` to the CLI proof. Check that both can be recorded and that their events appear under the correct home classes.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, retry); Design (adopt retry and conflict); Acceptance Criteria (AC-02); Test Plan (AC-02)
+EVIDENCE: The revised proof refuses `applied` with `after: 1` “after a third event” but drops the previous row's requirement that sequence 3 be `applied`. If the third event is `declined`, a writer that accepts a matching latest state regardless of the sequence gap passes. The owner summary also describes every intervening event as a refusal, although an equivalent request at exactly `after + 1` returns `unchanged` after sync.
+PROPOSAL: Make sequence 3 `applied` and assert refusal with the event files unchanged. Explain the immediate retry exception in the owner summary.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, rollback); Design (Delivery, compatibility and rollback); Test Plan (AC-01 and AC-03)
+EVIDENCE: The rollback paragraph says earlier plugin versions ignore events because their names fail `REPORT_NAME`, then says the older and newer readers are the same code. The 0.38.0 plugin at `792f8b28` has no retro skill or history reader. The #101-only build at `0cb9e689` does have that reader, but this design keeps that build out of the published catalog. Comparing one reader before and after a write proves event-file invisibility for that reader, not what the previous published plugin will offer after rollback.
+PROPOSAL: Describe rollback to the previous published plugin separately from use of the #101-only reader. Verify that existing reports and events remain available when the combined version is reinstalled.
 
 ## Sources
 
