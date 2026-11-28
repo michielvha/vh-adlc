@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
@@ -14,7 +14,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 // `history`), and the plugin pin from the plugin's own knowledge.md.
 const ALLOWED = [
   /^cd "\$\(git rev-parse --show-toplevel\)"$/,
-  /^bun scripts\/loop\/cli\.ts context --repo \.$/,
+  /^cd "\$\(git rev-parse --show-toplevel\)" && bun scripts\/loop\/cli\.ts context --repo \.$/,
   /^bun scripts\/retro\/cli\.ts folder --repo \.$/,
   /^bun scripts\/retro\/cli\.ts history --repo \.( --exclude <report name>)?$/,
   /^bun scripts\/retro\/cli\.ts delimiter$/,
@@ -34,6 +34,26 @@ test("every command the retro skill shows is fixed text from the allowed set", (
   for (const required of ["cd \"$(git rev-parse --show-toplevel)\"", "bun scripts/retro/cli.ts delimiter", "bun scripts/retro/cli.ts save --repo . <<'<delimiter>'"]) {
     expect(spans).toContain(required);
   }
+});
+
+test("the skill's context command, run on its own from a subdirectory, still reads the loop settings at the root (R-15 F-02)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-context-"));
+  roots.push(root);
+  const repo = join(root, "repo"), sub = join(repo, "deep", "sub");
+  mkdirSync(join(repo, ".vh-adlc"), { recursive: true });
+  mkdirSync(sub, { recursive: true });
+  writeFileSync(join(repo, ".vh-adlc", "loop.yaml"), "schema_version: 1\nproject_procedure: PROC.md\ninstruction_files:\n  - AGENTS.md\n");
+  writeFileSync(join(repo, "PROC.md"), "# Procedure\n");
+  writeFileSync(join(repo, "AGENTS.md"), "# Agents\n");
+  const env = { ...gitEnvironment(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  expect(Bun.spawnSync(["git", "-C", repo, "init", "-q"], { env }).exitCode).toBe(0);
+  const command = commandSpans(readFileSync(skill, "utf8")).find((span) => /context --repo \.$/.test(span));
+  expect(command).toBeDefined();
+  const loopCli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
+  const runnable = command!.replace("bun scripts/loop/cli.ts", `"${process.execPath}" "${loopCli}"`);
+  const child = Bun.spawnSync(["bash", "-c", runnable], { cwd: sub, env, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { read: string[] }).read).toEqual(["AGENTS.md", "PROC.md"]);
 });
 
 test("the skill's first command reaches the repository root from a subdirectory of a hostile-named checkout and runs nothing (R-14 F-01)", () => {

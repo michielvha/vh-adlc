@@ -26,8 +26,10 @@ plugin's own installed script and `vh-adlc` the verified binary `scripts/ensure-
 those two locations come from the host and the plugin's installer.
 
 First run `cd "$(git rev-parse --show-toplevel)"` to reach the repository root without typing its
-path, and run every later command from there. Before any write, run
-`bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is true, stop and report its
+path, and run every later command from there. On a host where each command starts afresh in the
+session's folder, a `cd` does not carry over; the one command that depends on the folder, `context`,
+therefore carries the same fixed `cd` itself. Before any write, run
+`cd "$(git rev-parse --show-toplevel)" && bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is true, stop and report its
 `warning`; if it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh`
 prints.
 
@@ -54,10 +56,11 @@ to it is itself recorded in the session.
 2. Run `bun scripts/retro/cli.ts folder --repo .` and name the folder it prints in your report. You never
    pass the folder to a command: `history` and `save` work it out themselves.
 3. Run `bun scripts/retro/cli.ts history --repo .`, adding `--exclude <report name>` for each report an
-   earlier retro run in this conversation saved, using the name its `save` printed; `history` refuses
-   any other text there. If `history` returns an error, for example
+   earlier retro run in this conversation saved, using the name its `save` printed. Pass a name only
+   when it has exactly the shape `YYYY-MM-DDTHH-MM-SSZ-<6 hex>.md`; anything else never goes into the
+   command. `history` refuses any other text there as a second check. If `history` returns an error, for example
    because the folder cannot be read, report it and stop: an unreadable history is not a first run.
-4. Read the files `bun scripts/loop/cli.ts context --repo .` lists, and the root instruction
+4. Read the files `cd "$(git rev-parse --show-toplevel)" && bun scripts/loop/cli.ts context --repo .` lists, and the root instruction
    files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
    in full: `<config>/CLAUDE.md` and
    the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;

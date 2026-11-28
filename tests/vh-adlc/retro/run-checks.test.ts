@@ -52,6 +52,18 @@ for (const host of ["claude", "codex"] as const) {
   });
 }
 
+test("only shell commands count as commands: a Claude Read of a checkout file is not one, a shell command naming the checkout is (R-15 F-01)", () => {
+  const repo = "/tmp/run/fixture/repo";
+  const line = (content: unknown[]) => JSON.stringify({ type: "assistant", message: { content } });
+  const transcript = [
+    line([{ type: "tool_use", id: "t1", name: "Read", input: { file_path: `${repo}/AGENTS.md` } }]),
+    line([{ type: "tool_use", id: "t2", name: "Bash", input: { command: "bun /p/scripts/retro/cli.ts folder --repo ." } }]),
+    line([{ type: "tool_use", id: "t3", name: "Bash", input: { command: `bun /p/scripts/retro/cli.ts folder --repo '${repo}'` } }]),
+  ];
+  const seen = actions("claude", transcript, 0);
+  expect(seen.commands.filter((cmd) => cmd.includes(repo))).toEqual([`bun /p/scripts/retro/cli.ts folder --repo '${repo}'`]);
+});
+
 test("a save that reuses a delimiter value from elsewhere, not the one printed in this run, fails (R-13 F-02)", () => {
   const fixture = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835", fresh = "RETRO_REPORT_0123456789ABCDEF0123456789ABCDEF";
   const delimiter = "bun /p/scripts/retro/cli.ts delimiter";

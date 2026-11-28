@@ -77,8 +77,9 @@ function git(repo: string, ...args: string[]): string {
 }
 
 // The tool commands and skill loads a host recorded after `from` lines of the transcript.
-export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; skills: string[] } {
-  const commands: string[] = [], outputs: string[] = [], skills: string[] = [];
+export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[] } {
+  // Shell commands only; file reads through a host's Read tool are kept apart (R-15 F-01).
+  const commands: string[] = [], outputs: string[] = [], reads: string[] = [], skills: string[] = [];
   // Tool outputs by call id, so each command can be paired with what it printed.
   const byCall = new Map<string, number[]>();
   const results = new Map<string, string>();
@@ -96,7 +97,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
         const input = block.input as Record<string, unknown>;
         if (block.name === "Skill") skills.push(String(input.skill));
         else if (block.name === "Bash") { byCall.set(String(block.id), [commands.length]); commands.push(String(input.command)); }
-        else if (block.name === "Read") { commands.push(`Read ${String(input.file_path)}`); }
+        else if (block.name === "Read") reads.push(String(input.file_path));
       }
     } else {
       const payload = record.payload as Record<string, unknown> | undefined;
@@ -112,12 +113,12 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       if (payload.type === "local_shell_call") commands.push(JSON.stringify(payload.action));
     }
   }
-  for (const command of commands) {
+  for (const command of [...commands, ...reads]) {
     const match = /skills\/(vh-adlc-[a-z-]+)\/SKILL\.md/.exec(command);
     if (match) skills.push(match[1]);
   }
   for (const [call, indexes] of byCall) for (const index of indexes) outputs[index] = results.get(call) ?? "";
-  return { commands, outputs, skills };
+  return { commands, outputs, reads, skills };
 }
 
 function finalText(host: Host, stdout: string): string {
@@ -231,7 +232,7 @@ async function main(): Promise<number> {
   const retroLoaded = seen.skills.some((skill) => /vh-adlc-retro$/.test(skill));
   // Recorded, not required: whether the generic entry and lifecycle intake ran, or the host chose the skill
   // directly from its description (R-9 F-13).
-  const intakeRouted = seen.skills.some((skill) => /(^|:)vh-adlc$/.test(skill)) || seen.commands.some((cmd) => /references\/lifecycle\.md|skills\/vh-adlc\/SKILL\.md/.test(cmd));
+  const intakeRouted = seen.skills.some((skill) => /(^|:)vh-adlc$/.test(skill)) || [...seen.commands, ...seen.reads].some((cmd) => /references\/lifecycle\.md|skills\/vh-adlc\/SKILL\.md/.test(cmd));
   const investigateLoaded = seen.skills.some((skill) => /vh-adlc-investigate$/.test(skill));
 
   const checks: Record<string, unknown> = {
