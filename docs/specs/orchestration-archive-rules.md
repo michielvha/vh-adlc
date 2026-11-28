@@ -267,6 +267,7 @@ None.
 | 2026-11-27 | R-3 | spec | `53c00e17` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-27 | R-4 | spec | `0ae4eab6` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
 | 2026-11-27 | R-4 | spec | `0ae4eab6` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-5 | spec | `bcdc2ea3` | gpt-6.2-sol | procedural | drift re-review: 1 blocking, 11 should-fix, 3 nit |
 
 ### R-1
 
@@ -352,6 +353,113 @@ SEVERITY: nit
 WHERE: Design, Required sentences (S-59: "for a picked sub-session whose work is open and that no other session has taken over"); Design, How the rules read together ("Cleanup listing": "a pick of an open one that nobody has taken over"); Context, Owner summary (cleanup paragraph: "for an open one that nobody has taken over"); Design, Glossary ("Taken over": "or the owner has approved one to")
 EVIDENCE: This revision added the "not taken over" condition in response to R-3 F-01. The glossary term Taken over, and S-56 and S-36, also count as taken over a session whose replacement the owner has approved but has not started yet: "Another session carries a sub-session's feature on, or the owner has approved one to". S-59 and the two prose places word the condition as "no other session has taken over" and "nobody has taken over". Read literally, that phrasing leaves out the approved-but-not-started case. So if the owner picks such a session in a general cleanup, one reader asks the abandonment question and another archives it under S-56. The path is rare: a general cleanup that falls while a replacement is approved but not yet started. The harm is one misleading question, so this is a nit.
 PROPOSAL: Use the glossary term itself in S-59, for example "for a picked sub-session whose work is open and that is not taken over", and use the same wording in the Cleanup listing bullet and the Owner summary.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary (worktree safeguard). Scope, Out of scope (host archive action). Design, Required sentences (S-56, S-57 and the S-45 explanation).
+EVIDENCE: S-56 makes preservation mandatory. S-57 says to ask before using an archive action that would remove the worktree, and Scope says the rule “only decides when to ask the owner.” An orchestrator can read that as permission to proceed after the owner approves the archive, even with uncommitted changes still in the worktree. The repository requires separate approval for destructive operations (`plugins/vh-adlc/references/authority.md:32`), and the pinned delivery convention permits worktree removal only at the owner's request and when the tree is clean. The owner explicitly required the takeover to keep the worktree, branch and uncommitted changes. [Owner decision on #180](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213799472)
+PROPOSAL: State that the orchestrator leaves the session unarchived when it cannot establish that the host action preserves the worktree, branch and uncommitted changes. Ask the owner how to proceed while keeping that safeguard in force.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary (taken over). Design, Glossary (Taken over) and Required sentences (S-36, S-56 and the S-45 explanation).
+EVIDENCE: The R-3 revision clarified that S-45's batched approval covers archiving. S-36 classifies a paused session archived before its replacement starts as taken over, but S-56 opens with two different triggers, an actual takeover or owner approval of the replacement. Under the recorded Q28 decision, the owner can approve the archive before the replacement starts and give the feature handoff after it starts (`docs/specs/workstream-orchestration.md:179`; `plugins/vh-adlc/references/orchestrate.md:168-175`). The explanation says S-56 applies then, while its operative sentence still reads as if a second approval is needed. Paused sessions can hold the slots their replacements need.
+PROPOSAL: Make S-56 apply to every session classified as taken over, including the explicit S-45 case. Keep the batched archive approval and the receiving session's owner handoff distinct.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary (pending or failed sessions and general cleanup). Design, Required sentences (S-36 and S-59) and How the rules read together (Pending and failed sessions and Cleanup listing).
+EVIDENCE: S-36 allows archiving a pending or failed sub-session under the owner's approval to end it. S-59 says a picked workstream sub-session may be archived only when its work is finished or taken over. During general cleanup the owner can pick a failed session and explicitly approve ending that session while leaving its feature open. S-36 permits the archive and S-59 bars it or prompts an abandonment question that the owner has no reason to answer yes.
+PROPOSAL: Carry the S-36 exception into S-59 and the summary. Require the owner to approve ending the exact pending or failed session while keeping the work item open unless it independently meets a finish condition.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (forge check). Scope, Out of scope (merge-state checker). Design, Glossary (Work finished), Required sentences (S-55), and How the rules read together (Forge read and Cleanup listing).
+EVIDENCE: The existing status pass checks recorded blockers (`plugins/vh-adlc/references/orchestrate.md:130-134`). It does not already read the forge state of every archive candidate. Design calls for reading the PR recorded in the ledger, but S-55 does not say how to tie a result to the candidate when the ledger has no current PR. A closed issue with unpublished changes and no PR is not the no-merge case the owner approved. S-59 also lists four work states with no accurate label for a failed read or a PR closed without merging. [Owner decision on #180](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213902293)
+PROPOSAL: Require a forge read for the candidate's current work item before using the finished rule. Carry unknown and closed-unmerged into cleanup reporting, and require an established no-merge work item before treating issue closure as finish evidence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Glossary (Work finished and Taken over) and How the rules read together (Forge read, Owner abandonment and Taken over is not finished). Acceptance Criteria (AC-02).
+EVIDENCE: The Taken over glossary row says the work stays open until merged, and Design says the ledger keeps it until it is merged. The Work finished rule also applies when the owner abandons it or when a work item with nothing to merge has its issue closed. A taken-over investigation can meet the approved finish rule and still remain open in the ledger under the takeover rule.
+PROPOSAL: Say that takeover itself keeps the work item open and transfers it to the replacement. Close it when it meets any of the existing finish conditions.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Upgrade, rollback and concurrency.
+EVIDENCE: The claim that an older session writes nothing after the release assumes that the host reports an installed version and that the orchestrator has checked it. `plugins/vh-adlc/scripts/loop/plugin-version.ts:42-56` returns `stale: false` when it cannot find an installed version. I observed that result with an empty install-record location in a temporary copy. The orchestrator checks at startup and at the start of each status pass, so even a host with an install record can update after that check and before an archive (`plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md:24-29`; `plugins/vh-adlc/references/orchestrate.md:110-112`).
+PROPOSAL: Define when archiving is enabled during rollout and rollback. Require a confirmed running version before archive activity resumes, including an explicit restart on hosts where stale detection cannot establish it.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (general cleanup). Design, Required sentences (S-55, S-56 and S-59), How the rules read together (Cleanup listing), and Upgrade, rollback and concurrency.
+EVIDENCE: The claim that two orchestrators never archive the same session does not follow from S-49. The existing procedure allows an owner-approved second orchestrator on the same host (`plugins/vh-adlc/references/orchestrate.md:88-91`), and a general cleanup list can include sessions from both workstreams. A cleanup pick can therefore arrive after another orchestrator archives the listed session. The design also gives no rule for an archive request that times out after the host applied it.
+PROPOSAL: Bind picks and retries to the exact host session ID. Check that session's current state and archive eligibility immediately before acting, and re-read the host state after an ambiguous result before trying again.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers. Scope (required-sentence and glossary checks). Design, Required sentences, Test changes, and Upgrade, rollback and concurrency. Test Plan (AC-01).
+EVIDENCE: `tests/vh-adlc/check.test.ts:509-510,535-543` directly reads `docs/specs/workstream-orchestration.md` as an input, but `covers` omits it. The upgrade guarantee also depends on `references/loop-settings.md` and `scripts/loop/plugin-version.ts`, which are absent. A default-branch change limited to these paths will not trigger covered drift (`internal/fresh/fresh.go:165-191`).
+PROPOSAL: Add the imported document and the files that govern the archive rule's version check to `covers`. Coverage does not authorize editing those files.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test changes. Acceptance Criteria (AC-01 and AC-02). Test Plan (AC-01 and AC-02). Tasks (T1 and T3).
+EVIDENCE: `tests/vh-adlc/check.test.ts:535-543,604-607` checks IDs after the merge has overwritten duplicates. Adding a second S-59 with conflicting instructions to a temporary copy of the spec still gave 15 passes in `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t 'workstream orchestration'`. Moving both new glossary rows from Glossary to Incidents in another copy also left all 15 checks green. The AC-02 check searches the entire reference (`tests/vh-adlc/check.test.ts:649-655`).
+PROPOSAL: Check IDs for uniqueness within each source before applying intentional replacements across sources. Require both glossary rows inside `## Glossary` and add the duplicate-ID and misplaced-row cases to the Test Plan.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Design, Test changes. Acceptance Criteria (AC-01 through AC-03). Test Plan (AC-01 through AC-03).
+EVIDENCE: Every listed proof can pass while the reference gives conflicting instructions about when to archive. The 15 orchestration checks passed at the export, including the checks for the worktree rules and cleanup language. None exercises the interaction between a paused archive before replacement, a destructive host action, or an owner pick of a session with open work. The original orchestration Test Plan already uses a written incident walkthrough for this kind of policy (`docs/specs/workstream-orchestration.md:565-569`).
+PROPOSAL: Add a written walkthrough of the rules as delivered, with expected archive or wait decisions for the #180 incident, the #166 worktree case, and the existing owner-approved pending or failed exception. Use the published reference and authority row as the inputs.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (minor version). Scope, In scope (both manifests). Design, Test changes and Upgrade, rollback and concurrency. Acceptance Criteria (AC-04). Test Plan (AC-04). Tasks (T7).
+EVIDENCE: Scope still requires a minor increment, but AC-04 only requires a difference and its version test returns early if it cannot read `origin/main` (`tests/vh-adlc/check.test.ts:226-233`). The target manifests both read `0.35.0`, and the manifest at the cited `d0deac94` base reads `0.34.0`, but the same proof would accept a patch bump. Design also omits the marketplace delivery path. Both catalogs source the plugin from this repository, while the Go release has its own version sequence (`docs/reference/marketplace.md:13-21`; `docs/internal/releasing.md:43-45`). The pinned delivery convention requires a check of the actual artifact path before merge.
+PROPOSAL: Specify how both marketplace catalogs deliver the plugin and verify in the candidate package that each resolves the new reference and the same next-minor version. Make missing default-branch evidence a failed or unverified check.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (validation and acceptance) and Background (rules and versions). Frontmatter status description. Acceptance Criteria and Tasks (evidence).
+EVIDENCE: The summary says the implementation does not exist and no Test Plan check has run. The reviewed export contains the new rules, checker and manifests, and I ran the 15 orchestration checks successfully in an unchanged temporary copy. The Background also presents the old rule and `0.33.0` as current while citing paths in the reviewed tree that now show the new rules and `0.35.0`.
+PROPOSAL: Date the Background observations and cite the baseline where they were measured. Update the owner summary to reflect the implemented state, the evidence and its limits, and the pending review and CI work.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background (harm and simplest alternative).
+EVIDENCE: The harm paragraph describes the chosen rule text and forge check. It does not name a simpler rejected option or explain why it would leave the problem open. The document is past draft.
+PROPOSAL: Record why keeping the session's “done” report and limiting cleanup to the workstream would still allow a workstream session with open work to disappear from the app.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Test changes. Acceptance Criteria (AC-03). Test Plan (AC-03). Tasks (T5).
+EVIDENCE: The AC-03 free-text row is unchanged from the clean R-4 pass, and no R-4 finding names it. In a temporary copy I changed the authority row to say that archiving a session outside the workstream “needs no owner pick.” The same 15 orchestration checks passed because the required fragments were still present (`tests/vh-adlc/check.test.ts:726-735`). This finding only widens the previously reviewed pattern to catch another wrong output.
+PROPOSAL: Add the inverted owner-pick sentence as a must-fail example for the authority check.
+
+FINDING: F-15
+KIND: judgement
+SEVERITY: nit
+WHERE: Context, Owner summary (cleanup paragraph). Design, Glossary (Taken over), Required sentences (S-36, S-56 and S-59), and How the rules read together (Cleanup listing).
+EVIDENCE: The wording left for implementation in R-4 is still in the shipped reference at `plugins/vh-adlc/references/orchestrate.md:211`. “No other session has taken over” can describe an approved replacement that has yet to start, even though the glossary counts the original session as taken over. A cleanup pick in that interval can trigger an unnecessary abandonment question. [Owner acceptance on #180](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7217295952)
+PROPOSAL: Use the defined term Taken over for the cleanup decision in each location.
 
 ## Sources
 
