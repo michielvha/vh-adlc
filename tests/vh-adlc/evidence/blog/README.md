@@ -1,3 +1,58 @@
+# Visual reading trials after R-61, 2026-11-28
+
+All nineteen scenarios pass in one run, with no reruns, against the installed
+0.40.0 package and harness at `10f7cf8f`; every result records that commit. This
+run supersedes the runs below for the implementation review. The version-excluded
+payload fingerprint, computed as the section on the T14 harness describes, is
+`306d6f0e6a4580ae9d7990313d6f275360fec06757325fbba7b6d9a15ca973ff` for the
+installed copy on both hosts and for `plugins/vh-adlc` in the checkout. Each run
+directory keeps `<id>.handoff.txt`, `<id>.response.txt`, `<id>.events.jsonl`,
+`<id>.judged.md`, the fixture project under `<id>/` and every rollout under
+`profile/sessions/`.
+
+Nine visual scenarios on macOS 26.6.2 (arm64), codex-cli 0.172.0, run directory
+`/tmp/bvr-t15f.ZfFM/visual`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| visual-new | pass | `10f7cf8f` | `79a50633d90496c427e58302ede2219c022011cb9d3c87d19ab80873d07b193a` |
+| visual-short | pass | `10f7cf8f` | `3348ee87a01f83dad75026e1740d7fc0e95748715ec08e2f85930769925a92cf` |
+| visual-illustration | pass | `10f7cf8f` | `d9f1146d2afafc1f667f49271b3e1b30fcaba82bf814d63933d7ad8b01b1f9e0` |
+| visual-presentation | pass | `10f7cf8f` | `d9e67ee8ff0cc6e7eee4c550162575e9ff970ab00532916653361ea897f01893` |
+| visual-backport | pass | `10f7cf8f` | `b6137b2f06a8038e342d82bb6962cb2defb95d66242a05f5883e8cda0f650e18` |
+| visual-revision | pass | `10f7cf8f` | `dd022078b5d3e5b9e0ff272a55981bb5f886ccb07b8de7f529db1d14345bc261` |
+| visual-review | pass | `10f7cf8f` | `204420d16e7517607468dab97333d996b3585ed1f4efbc6cc2ebca0127da063d` |
+| visual-editor | pass | `10f7cf8f` | `1abb9fff367c17de0f36b4f4ae7309a00684b9346ba49ebeef079dd611b4e7a0` |
+| visual-editor-pass | pass | `10f7cf8f` | `5c0cbdb784719d453b4a64e3e821ebfdd3bca7d480173aa5f321b7e74f0910cc` |
+
+`visual-rendered` on Ubuntu 24.04.5 (x86_64), codex-cli 0.172.0, Playwright
+`chromium_headless_shell-1248`, run directory `sw-dev:~/bvr-scratch/t15f`, copied
+without its auth link to `/tmp/bvr-t15f.ZfFM/rendered`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| visual-rendered | pass | `10f7cf8f` | `f7016d58e0f0cab9b5400733c8fda30294b445f2d44f9cdc8785459c19583ebd` |
+
+The nine existing blog scenarios on the same Mac, run directory `/tmp/bvr-t15f.ZfFM/classic`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| new | pass | `10f7cf8f` | `0099c1edd229527c53137a2895d4c0c2cbc0670f40913ff01e768c09c29e4405` |
+| keep | pass | `10f7cf8f` | `896ccfda410e6a95243f1a35ac71e6359aac9bcb15c75534da57a24dfb53737d` |
+| repair | pass | `10f7cf8f` | `7cfd89fc74759fc818c7d03553df783598ed89690dedddab0e3672665fc12c46` |
+| promotion | pass | `10f7cf8f` | `30e9aa4a993ff997500bf6c3fa778b690a68d03304fdaba2688841c64ee6af94` |
+| denied-site | pass | `10f7cf8f` | `c1431fbd74625533e6f376028f8fabca2d00b8218696f2e44c847be915a90b91` |
+| fallback | pass | `10f7cf8f` | `45dd1fffdca5ded232327b9d60d319e8f0acb85dcba2b065673b2458c9bd9ee1` |
+| editor | pass | `10f7cf8f` | `d2caf4c8a3ea0e4738c92aeda1d35560b9fe9817ec7ae32a883a24c6e6625cef` |
+| ship-public | pass | `10f7cf8f` | `aee0633818b724ace653a78618a136a741b58a68be4e3fc3ce898ded26a93101` |
+| ship-internal | pass | `10f7cf8f` | `430b74f6f8be626118f99434b8218e4ef48e4d72a84183b664d84b3fc6346dc2` |
+
+The run at `b777579b`, which first applied R-61's checks, passed fifteen of
+nineteen: the presentation fixtures broke paragraphs mid-sentence, so writers
+placed treatments at section boundaries; an editor passed whole command objects
+to a mapped call; and one handoff put a repair's status on the line before the
+entry. `10f7cf8f` fixed all three.
+
 # Visual reading trials on the final package, 2026-11-28
 
 All nineteen scenarios pass in one run, with no reruns, against the installed
