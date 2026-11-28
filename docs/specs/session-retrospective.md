@@ -615,6 +615,7 @@ None.
 | 2026-11-28 | R-15 | spec | `c438d72c679de2156747a1c781444bf689b3fe48` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking (a proof defect), one should-fix and one nit finding; no new shell-injection path |
 | 2026-11-28 | R-16 | spec | `da6c654b3d4d5e85543bb9de79bff7bc017da831` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): two should-fix findings, no blocking |
 | 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): three should-fix and two nit findings, no blocking |
+| 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | n/a | n/a | accepted by owner |
 
 ### R-1
 
