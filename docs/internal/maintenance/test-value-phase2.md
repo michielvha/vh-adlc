@@ -4,7 +4,7 @@
 
 Outcome: cut the cost of the docs-drift tests under the
 [test strategy](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/test-strategy.md),
-as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvh/vh-adlc/issues/170),
+as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvha/vh-adlc/issues/170),
 and report what stays over its budgets with the reason.
 
 Preserved contract: no plugin runtime code, public behaviour, workflow or CI command changes. Every
@@ -36,8 +36,9 @@ Required checks:
   keyed by path is searched for.
 - D: logged mutants for every family that loses a variant.
 - The docs-drift typecheck passes. CI passes on the final head on Linux and macOS.
-- Timing comes from CI. Changed files are compared with untouched files in the same run, because runs of
-  the same tests differ by about 24%. Local timings are leads.
+- Timing comes from CI. Changed files are compared with untouched files in the same run, because runner
+  speed varies: untouched docs-drift files took 56% longer in one run than in another the same night.
+  Local timings are leads.
 
 ## Evidence
 
