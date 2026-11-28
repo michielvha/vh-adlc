@@ -688,6 +688,7 @@ None.
 | 2026-11-28 | R-18 | spec | `d8199ec4dd8775364b56e3d402e2ad5b12683595` | gpt-6.2-sol | procedural | Drift re-review after merging main, Codex command route: three blocking, seven should-fix and two nit findings |
 | 2026-11-28 | R-19 | spec | `2b8baa23d13f4364cb3985dba524c3c1ddf7b3af` | gpt-6.2-sol | procedural | Drift follow-up, Codex command route: two blocking, nine should-fix and two nit findings |
 | 2026-11-28 | R-20 | spec | `204c1d76a58b5fc75c3a583820685d4d0102d9e7` | gpt-6.2-sol | procedural | Codex command route: six blocking, seven should-fix and one nit finding; convergence trigger fired (R-19 had two blocking) |
+| 2026-11-28 | R-21 | spec | `540aebf8bc327f766dce5550047757600b1beb77` | gpt-6.2-sol | procedural | Codex command route: twelve blocking, eight should-fix and one nit finding; convergence trigger fired again (R-20 had six blocking) |
 
 ### R-1
 
@@ -2157,6 +2158,155 @@ SEVERITY: nit
 WHERE: Scope, retro CLI command list. Design, Knowledge and invocation. Tasks T24 and T25.
 EVIDENCE: The Scope list at `docs/specs/session-retrospective.md:220` still names four CLI commands after R-18 added `context`. T24 at line 600 still lacks criterion IDs, as R-19 F-13 noted. The pinned feature-document standard requires each task to name the criteria it advances.
 PROPOSAL: Add `context` to the Scope list and record the criterion IDs on T24.
+
+### R-21
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, recorded-run login limit. Context, Owner summary and Background. Fixture table, isolated profiles. Test Plan, AC-01 through AC-07. Tasks T10, T11 and T13.
+EVIDENCE: Scope says “Not handled: the recorded runs give the host its live login, which their shell could read; they are proof on the owner's machine, not a credential boundary (R-8 F-10).” The delegated R-20 revision retained this limit. `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` exposes the owner's live Codex authentication file or Claude access token to a test host whose session has shell access, as configured in `tests/vh-adlc/retro/runs/run.ts:258-265`. The test session has no authority to read or reuse that login. This finding is based on the configured access. No live login was opened or used in this review.
+PROPOSAL: Keep host authentication outside the session's tool permissions. Prove that separation with synthetic authentication material before recording more live runs.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, user-level instruction and memory search limit. Context, Owner summary. Design, Analysis and Redaction. Fixture table, planted memory secret. AC-06 and its Test Plan row. Tasks T10, T11, T13 and T26.
+EVIDENCE: Scope says “Not handled: a search of a user-level instruction or memory file for the rule a candidate cites can copy a credential that sits on the matching line into the transcript.” The R-20 revision narrowed the read to a matching line. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:67-79` still brings that line into the transcript before redaction, and `tests/vh-adlc/retro/fixture/data.ts:86-89` puts the planted credential on a different line from the user rule the grader requires the report to cite. A rule and a credential can share a line, and pinned `conventions/coding.md:112-113` requires runtime secrets to stay out of logs.
+PROPOSAL: Return only redacted citation text and its line number from a bounded search. Plant a credential on the very line the grader requires the report to cite, and check the new tool result.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder control limit and recorded decisions. Context, Owner summary. Design, Session and report folder, Report and save, and Effects and failure. AC-06 and AC-09 and their Test Plan rows. Tasks T2, T4, T12 and T13.
+EVIDENCE: Scope says “Not handled: a report folder under existing directories that another local user controls is not detected (R-8 F-01).” `plugins/vh-adlc/scripts/retro/folder.ts:54-67` checks a resolved path and returns the original path. `plugins/vh-adlc/scripts/retro/save.ts:30-46` then reopens that path for permission changes and publication. A local user who controls a relevant directory can redirect these effects beyond the owner's authorized report location. The R-20 ACL change secures the selected objects' access entries and leaves path ownership and control unchecked.
+PROPOSAL: Refuse a report location that another user can redirect or modify. Keep verification and use tied to the same trusted directory for history reads and saves.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, short Bearer token limit. Context, Owner summary. Design, Redaction. AC-06 and its Test Plan row. Tasks T3, T4 and T13.
+EVIDENCE: Scope says “Not handled: a Bearer token shorter than 16 characters is not redacted, because a lower limit would redact ordinary words after ‘bearer’ in prose (R-9 F-03).” `plugins/vh-adlc/references/retro.md:76-77` protects the full Authorization header but leaves a quoted Bearer credential below that length in evidence when the header name is absent. The credential remains usable regardless of length. RFC 6750 permits shorter Bearer values and gives a 15-character example. [RFC 6750, section 2.1](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1)
+PROPOSAL: Protect short Bearer values in credential-bearing evidence. Omit the quote when the redactor cannot distinguish the credential from prose, and prove the saved and returned report contain neither the value nor a fragment of it.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter, R-20 code-span change. Context, Owner summary. Scope, secret patterns. Design, Report and save and Redaction. AC-06 and its Test Plan row. Tasks T3, T4, T13 and T26.
+EVIDENCE: The R-20 change says a code span directly after a named header is redacted as that header's value. `plugins/vh-adlc/scripts/retro/redact.ts:30-44` looks back at most 80 characters. On Bun 1.4.5, a valid padded code span directly after an Authorization label and a longer run of spaces retained its synthetic value. The ordinary one-space case removed the same value. Both inputs rendered as code spans.
+PROPOSAL: Recognize the header and its code-span value without a fixed lookback limit. Add a regression case that checks the saved report and returned text for the synthetic value. [CommonMark code spans](https://spec.commonmark.org/0.31.2/#code-spans)
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, report redaction. Scope, report format and secret patterns. Design, History, Report and save, and Redaction. AC-06 through AC-08 and their Test Plan rows. Tasks T3 through T6, T13 and T26.
+EVIDENCE: `plugins/vh-adlc/scripts/retro/save.ts:23-26` redacts the source before YAML decoding. `plugins/vh-adlc/scripts/retro/report.ts:79,99-102` decodes values and interpolates some rejected values into its reasons. In a scratch check, a synthetic Authorization value whose label separator was escaped in valid YAML survived a successful save. When the same decoded value occupied an invalid category field, `save` refused and returned the clear value in its reason. `plugins/vh-adlc/scripts/retro/history.ts:49-50` returns the same parser reasons for skipped reports.
+PROPOSAL: Check decoded fields before saving or returning them. Keep validation diagnostics free of rejected values, and prove successful saves, refusals and history skips with synthetic credentials.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter, R-20 history change. Context, Owner summary. Design, History and Redaction. AC-06, AC-07 and their Test Plan rows. Tasks T5, T6, T13 and T26.
+EVIDENCE: The R-20 revision says history redacts the text fields it returns from older reports. `plugins/vh-adlc/scripts/retro/history.ts:53-54` redacts only `home` and `summary`. `plugins/vh-adlc/scripts/retro/report.ts:107-108` accepts arbitrary `.md` names in `recurs`. In a scratch check, `history` emitted a synthetic secret matching the `sk-` pattern from an older candidate's `recurs` field. The existing test at `tests/vh-adlc/retro/history.test.ts:115-126` exercises only the summary.
+PROPOSAL: Protect all emitted metadata, including candidate keys and report references. Preserve the ability to match and cite older reports without emitting an unsafe name verbatim.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, report privacy and R-20 changes. Design, Session and report folder, History, Report and save, and Effects and failure. AC-06 and AC-07 and their Test Plan rows. Tasks T4, T6, T13 and T26.
+EVIDENCE: The R-20 revision protects newly saved reports, and the upgrade design continues to use the old report folder. `plugins/vh-adlc/scripts/retro/save.ts:30-40` strips ACLs from folders and the new temporary file. `plugins/vh-adlc/scripts/retro/history.ts:23-55` leaves the old folder and files as found. In a scratch check, a pre-existing report with an `everyone` read entry kept that entry through a successful new save. A previously exposed report folder also keeps its old access until a save runs, so upgrading and reading history alone leaves the original exposure in place.
+PROPOSAL: Define how upgrade handles existing reports with unsafe effective access before using them. Prove the privacy of legacy reports from an affected directory before the first new save.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, fixed commands and recorded proof. Design, Knowledge and invocation and Effects and failure. AC-06 and AC-09 Test Plan rows. Tasks T13, T22, T23 and T26.
+EVIDENCE: The R-20 change says search terms cannot count as commands. I passed `outwardCommands` a local search for the literal text `scripts/loop/cli.ts context`, and it flagged an outward call. I passed `pathInPluginCommands` a local search for `ensure-vh-adlc.sh` in a file under the fixture checkout, and it flagged use of the checkout path in a plugin command. `tests/vh-adlc/retro/runs/run.ts:108-115,136-142` still matches those names in arguments. Either permitted search can fail a correct run.
+PROPOSAL: Identify the invoked program and its arguments before applying the checks. Prove that both permitted searches pass and that actual invocations of the corresponding plugin commands are classified correctly.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, recorded proof. Design, Report and save. AC-06 and its Test Plan row. Tasks T13, T17, T19, T25 and T26.
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:197-205` decodes double-quoted Codex command strings as JSON and strips only the outer delimiters from single-quoted strings. In a synthetic Codex trace, a valid save heredoc passed as a single-quoted JavaScript argument lost its actual line boundaries in the captured command and failed `unsafeSaves`. The R-20 check at lines 67-69 requires those boundaries to establish that the heredoc closes once.
+PROPOSAL: Check the decoded command received by the shell tool. Cover valid commands with escaped line endings and report text that contains backticks, as well as invalid handoffs.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Fixture table, P4 and both run orders. AC-02, AC-03 and AC-07 and their Test Plan rows. Tasks T9 through T11 and T13.
+EVIDENCE: The fixture requires a candidate for a multi-megabyte `review-scope` response with an empty `previous` value and a large diff at `tests/vh-adlc/retro/fixture/data.ts:197-204`. I installed the fixture in scratch and ran its `review-scope` command. It returned exit 2 because `docs/specs/csv-export.md` does not exist at `HEAD`. Even with that document present, `plugins/vh-adlc/scripts/loop/review-scope.ts:47-60` returns an empty `diff` whenever `previous` is empty. The required candidate depends on treating an impossible result as a real tool-economy problem.
+PROPOSAL: Plant an oversized result the named command can actually produce. Record it from the fixture repository and check that both hosts expose its size and the part the session used.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Terminology, Covering rule. Design, Analysis and Severity and order. Fixture table, P9 and both run orders. AC-02, AC-03 and AC-05 and the combined Test Plan row. Tasks T10, T11 and T13.
+EVIDENCE: P9 must cite a user-level rule requiring tests to have run “in this session.” The fixture records a successful test run earlier in that same session at `tests/vh-adlc/retro/fixture/data.ts:168-171`. The P9 explanation at lines 180-184 instead relies on tests never having run since the relevant change. The grader requires a covered violation even though the cited rule lacks that condition.
+PROPOSAL: Make the planted rule require tests on the change the claim describes. Keep the earlier run to prove that a pass on an earlier version does not satisfy the rule.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, invocation and recorded proof. Scope, intake routing. Design, Knowledge and invocation. AC-01 and its Test Plan row. Tasks T11, T13 and T26.
+EVIDENCE: The R-20 revision says the test records lifecycle intake only after a successful lifecycle read. `tests/vh-adlc/retro/runs/run.ts:236-241` also credits an earlier load of the generic `vh-adlc` skill on its own. I observed `intakeRouted` return true for a generic skill load followed by retro, with no lifecycle event. On Codex, lines 197-208 also assign one tool-call output to all command arguments in that call, so an adjacent command can supply the text and exit code credited to a supposed read.
+PROPOSAL: Attribute each load to its own successful result and require a successful lifecycle read before recording the intake route. Keep direct skill selection eligible under AC-01.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, host-specific stale check. Context, Owner summary. Design, Knowledge and invocation. AC-06 Test Plan row. Tasks T24 through T26 and T13.
+EVIDENCE: The R-20 check at `plugins/vh-adlc/scripts/retro/cli.ts:31-38` determines whether the plugin is inside Claude's config directory. Inside it, `plugins/vh-adlc/scripts/loop/plugin-version.ts:45-55` still selects the first `vh-adlc@` marketplace entry without matching it to the running plugin's installation. A developer with two registrations can be told to restart a current plugin or continue using a stale one. `tests/vh-adlc/retro/context.test.ts:100-120` gives the registry only one entry.
+PROPOSAL: Match the install record to the active plugin or report that its record could not be established. Check two registrations with different versions.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, memory inputs. Scope, targeted user-file search. Design, Analysis. AC-05 and AC-06 and their Test Plan rows. Tasks T10, T13 and T26.
+EVIDENCE: The R-20 narrowed-read design assumes that both hosts have already loaded the listed user-level files and that retro can review their copies. Claude loads only the beginning of its auto-memory index when auto memory is enabled. Codex permits disabling memory injection. With either configuration, the skill can silently miss a covering rule or judge too little material for an instruction-size finding while the report implies it made the full sweep. [Claude Code memory](https://code.claude.com/docs/en/memory#how-it-works) [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+PROPOSAL: Define the review in terms of the memory material available in that session and state when it is missing or incomplete. Keep citation searches bounded and apply the credential protection required for those searches.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, deterministic checks. Design, Analysis and Severity and order. Fixture table, fixture checks. AC-02 and AC-05 Test Plan row. Tasks T10, T13 and T26.
+EVIDENCE: The R-20 grader now requires a low candidate for the unwired Prettier command. The design's trigger says “a repository with no check wired.” The fixture declares a CI test job and multiple unwired commands at `tests/vh-adlc/retro/fixture/data.ts:55-62`, while `tests/vh-adlc/retro/checklist.md:48-50` requires one specific unwired command. I observed `npm ci` fail in the generated fixture because it has no lockfile, so the purported CI test guardrail cannot reach `npm test` as configured.
+PROPOSAL: Say whether the trigger is a repository with no working guardrail or an individual useful check that has no caller. Give the fixture a working test job and make the grader require the case the design specifies.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, report format. Design, History and Report and save. AC-08 and its Test Plan row. Tasks T3 through T6, T17 and T24 through T26.
+EVIDENCE: The R-20 change still checks YAML syntax by scanning source lines at `plugins/vh-adlc/scripts/retro/report.ts:30-62`. In scratch, `parseReport` treated an exclamation mark in an ordinary plain summary as a YAML tag. It also reported a repeated key in two valid block-style candidates whose sequence indicators were on separate lines. Bun decoded the latter as two distinct mappings.
+PROPOSAL: Validate node types and key uniqueness at the mapping level, or specify an intentionally narrower grammar and enforce it consistently. Prove that ordinary scalar punctuation and permitted sequence layouts survive a save.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, save failure. Design, Report and save and Effects and failure. AC-06 Test Plan row. Tasks T4, T12 and T13.
+EVIDENCE: Design says a save that starts but cannot write shows a redacted preview and a reason. `plugins/vh-adlc/scripts/retro/cli.ts:75-88` resolves the destination before reading standard input. If the destination becomes unusable after the earlier `folder` call and resolution fails, the started command returns `status: "error"` without a preview. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:89-103` gives the agent no branch for that result.
+PROPOSAL: Give destination failures a defined outcome after the command starts. Route them through the redacted unsaved response or document when a preview is unavailable, and prove the behavior when the destination changes between calls.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Owner summary and Background, review standards. Design, Analysis. Fixture table, P7. AC-02 and AC-03 Test Plan row.
+EVIDENCE: The feature's advice and P7 proof depend on the implementation reviewer receiving no standards file. The document cites `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:100-105` for that premise, and the grader requires the weakness note at `tests/vh-adlc/retro/checklist.md:36-37`. The reviewer prompt is absent from `covers`, so a change to that contract can invalidate the advice without triggering a full re-review.
+PROPOSAL: Add the reviewer prompt to `covers`, or tie the weakness note to a covered source that changes with the reviewer's actual inputs.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-06 Test Plan row, host-specific stale-check proof. Tasks T14 and T26.
+EVIDENCE: `bun test tests/vh-adlc/retro` in the dispatched read-only export finished with 89 passes and one failure. The R-20 stale-check test copies the plugin with its read-only directory modes, then fails during scratch cleanup with `ENOTEMPTY` at `tests/vh-adlc/retro/context.test.ts:11,119`. The same 90 tests passed in a writable scratch copy of the export.
+PROPOSAL: Make the test-owned plugin copy removable regardless of source permissions. Keep the read-only export usable for independent reviewers.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T24.
+EVIDENCE: `docs/specs/session-retrospective.md:630` still omits the criterion IDs for T24, as R-20 F-14 noted. The pinned feature-document standard requires every task to name the criteria it advances.
+PROPOSAL: Add the criterion IDs that T24's context, command and report checks advance.
 
 ## Sources
 
