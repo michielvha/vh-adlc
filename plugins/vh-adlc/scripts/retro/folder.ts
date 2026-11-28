@@ -49,9 +49,13 @@ export function reportFolder(repo: string, env: Environment = process.env, platf
   const hash = createHash("sha256").update(common).digest("hex").slice(0, 12);
   const folder = join(stateRoot(env, platform), "vh-adlc", "retro", `${name}-${hash}`);
   const target = resolved(folder);
+  // Every worktree of the repository is protected, not only the one this runs in (R-9 F-06).
   const protectedRoots = [realpathSync(common)];
-  const top = readGit(repo, "rev-parse", "--is-bare-repository").toString().trim() === "true" ? "" : readGit(repo, "rev-parse", "--show-toplevel").toString().trim();
-  if (top) protectedRoots.push(realpathSync(top));
+  for (const line of readGit(repo, "worktree", "list", "--porcelain").toString().split("\n")) {
+    if (!line.startsWith("worktree ")) continue;
+    const path = line.slice("worktree ".length);
+    try { protectedRoots.push(realpathSync(path)); } catch { protectedRoots.push(path); }
+  }
   for (const root of protectedRoots) {
     if (within(target, root)) throw Error(`the report folder ${folder} would be inside ${root}; set XDG_STATE_HOME outside the repository`);
   }

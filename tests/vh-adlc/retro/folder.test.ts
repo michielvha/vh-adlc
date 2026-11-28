@@ -84,6 +84,16 @@ test("a directory outside any repository is refused", () => {
   expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "error" });
 });
 
+test("a state root inside a sibling worktree is refused from every worktree (R-9 F-06)", () => {
+  const root = scratch(), main = repository(join(root, "project")), sibling = join(root, "sibling");
+  git(main, "worktree", "add", "-q", "-b", "side", sibling);
+  const env = { ...baseEnv, XDG_STATE_HOME: join(sibling, "state") };
+  for (const from of [main, sibling]) {
+    const child = Bun.spawnSync([process.execPath, cli, "folder", "--repo", from], { env, stdout: "pipe", stderr: "pipe" });
+    expect({ from, refused: child.exitCode !== 0 }).toEqual({ from, refused: true });
+  }
+});
+
 test("a relative XDG_STATE_HOME is ignored, as the XDG specification requires (R-8 F-01)", () => {
   const root = scratch(), home = join(root, "home");
   mkdirSync(home);
