@@ -6,6 +6,7 @@ import { loadCommittedSettings } from "../../../plugins/vh-adlc/scripts/docs-dri
 import { put } from "./repository-fixture";
 import { assessmentReviewFixture } from "./assessment-review-fixture";
 import { evidence } from "./manifest-fixture";
+import { sharedFixture } from "./shared-fixture";
 import { captureSyntheticRole, retainSyntheticArtifact } from "./original-publication-fixture";
 import { auditReceiptFixture } from "./audit-publication-receipts-fixture";
 import { collectWorkerInputs } from "../../../plugins/vh-adlc/scripts/docs-drift/publication-worker";
@@ -249,26 +250,36 @@ test.each([
 }, 245000);
 
 
-test.each(["matching", "mismatch", "legacy-overlap", "proposal-changed", "receipt-disappeared", "review-changed", "proof-changed"])("current checks carry only the exact eligible result and preserve conflicts for %s", async fault => {
+/** The receipt, proposal assessment and worker capture; each test begins its own single-use report run. */
+async function assessedReceipt(options: { single: boolean; currentResult: boolean }) {
+  const f = await auditReceiptFixture(roots, options);
+  const current = await collectWorkerInputs(f.options), inputs = await collectAuditProposalInputs(f.options);
+  if (!current.complete || !current.worker_input_sha256 || !current.facts?.runtime || !current.source_verification?.evidence || !inputs.complete)
+    throw Error("Complete original source and receipt fixture required");
+  const assessment = retainSyntheticArtifact(f.artifacts, "receipt-report-finding-assessment.json", canonicalJSON({ schema_version: 1,
+    kind: "docs-drift-assessment", source_commit: f.source, source_verification_sha256: current.source_verification.evidence.sha256,
+    findings: (current.source_verification.scan?.findings ?? []).map(finding => ({ id: finding.id, verdict: "unknown",
+      reason: "Synthetic current-source uncertainty", recommendation: "Inspect this source", evidence: [] })) }));
+  const quoteBytes = readFileSync(join(f.repo, "docs/guide.md")), quote = { path: "docs/guide.md", sha256: sha256(quoteBytes),
+    start: 0, end: quoteBytes.length, quote_sha256: sha256(quoteBytes) };
+  const proposalAssessment = retainSyntheticArtifact(f.artifacts, "receipt-report-proposal-assessment.json", canonicalJSON({ schema_version: 1,
+    kind: "docs-drift-proposal-assessment", source_commit: f.source, inputs_sha256: inputs.inputs_sha256,
+    proposals: readCollectedAuditProposals(inputs).map(proposal => ({ number: proposal.number, binding_sha256: proposal.binding_sha256,
+      hunks: proposal.hunks.map(hunk => ({ id: hunk.id, verdict: "supported", reason: "Full original proposal is supported by the current source",
+        recommendation: "Verify this full proposal before carrying delivery", evidence: [quote] })) })) }));
+  const worker = captureSyntheticRole(f.artifacts, f.source, "worker", roleRuntimeDigest(current.facts.runtime, "worker"),
+    evidence("receipt-report-worker", current.worker_input_sha256, canonicalJSON({ input_sha256: current.worker_input_sha256,
+      edits: structuredClone(f.selection.edits), publication: null, assessment, proposal_assessment: proposalAssessment }).toString()));
+  return { f, worker };
+}
+const sharedReceipt = sharedFixture(roots, () => assessedReceipt({ single: true, currentResult: true }), ({ f }) => [f.root, f.repo, f.origin,
+  f.candidate, f.artifacts, f.retained.directory, f.options.cache_directory, f.inventoryFile, f.receipt.responsesPath, f.receipt.faultsPath]);
+
+test.each(["matching", "mismatch", "legacy-overlap", "proposal-changed", "receipt-disappeared", "review-changed", "proof-changed"])("current checks carry only the exact eligible result and preserve conflicts for %s", sharedReceipt.test(async (fault: string) => {
   try {
-    const api = await import("../../../plugins/vh-adlc/scripts/docs-drift/audit-report"), f = await auditReceiptFixture(roots, { single: fault !== "legacy-overlap", currentResult: fault !== "mismatch" });
-    const current = await collectWorkerInputs(f.options), inputs = await collectAuditProposalInputs(f.options);
-    if (!current.complete || !current.worker_input_sha256 || !current.facts?.runtime || !current.source_verification?.evidence || !inputs.complete)
-      throw Error("Complete original source and receipt fixture required");
-    const assessment = retainSyntheticArtifact(f.artifacts, "receipt-report-finding-assessment.json", canonicalJSON({ schema_version: 1,
-      kind: "docs-drift-assessment", source_commit: f.source, source_verification_sha256: current.source_verification.evidence.sha256,
-      findings: (current.source_verification.scan?.findings ?? []).map(finding => ({ id: finding.id, verdict: "unknown",
-        reason: "Synthetic current-source uncertainty", recommendation: "Inspect this source", evidence: [] })) }));
-    const quoteBytes = readFileSync(join(f.repo, "docs/guide.md")), quote = { path: "docs/guide.md", sha256: sha256(quoteBytes),
-      start: 0, end: quoteBytes.length, quote_sha256: sha256(quoteBytes) };
-    const proposalAssessment = retainSyntheticArtifact(f.artifacts, "receipt-report-proposal-assessment.json", canonicalJSON({ schema_version: 1,
-      kind: "docs-drift-proposal-assessment", source_commit: f.source, inputs_sha256: inputs.inputs_sha256,
-      proposals: readCollectedAuditProposals(inputs).map(proposal => ({ number: proposal.number, binding_sha256: proposal.binding_sha256,
-        hunks: proposal.hunks.map(hunk => ({ id: hunk.id, verdict: "supported", reason: "Full original proposal is supported by the current source",
-          recommendation: "Verify this full proposal before carrying delivery", evidence: [quote] })) })) }));
-    const worker = captureSyntheticRole(f.artifacts, f.source, "worker", roleRuntimeDigest(current.facts.runtime, "worker"),
-      evidence("receipt-report-worker", current.worker_input_sha256, canonicalJSON({ input_sha256: current.worker_input_sha256,
-        edits: structuredClone(f.selection.edits), publication: null, assessment, proposal_assessment: proposalAssessment }).toString()));
+    const api = await import("../../../plugins/vh-adlc/scripts/docs-drift/audit-report");
+    const { f, worker } = fault === "legacy-overlap" || fault === "mismatch"
+      ? await assessedReceipt({ single: fault !== "legacy-overlap", currentResult: fault !== "mismatch" }) : await sharedReceipt.get();
     const begun = await api.beginAuditReport(f.options); expect(begun.complete, JSON.stringify(begun.diagnostics)).toBe(true);
     const target = await collectAssessmentReviewTarget({ ...f.options, worker_capture: worker });
     if (!target.complete || !target.reviewer_runtime_sha256 || !target.target_sha256) throw Error("Complete original receipt-report target required");
@@ -333,4 +344,4 @@ process.exit(result.exitCode);
     }
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveRoots = true; throw error; }
-}, 245000);
+}), 245000);
