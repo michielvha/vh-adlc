@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DO NOT RUN THIS WITH A REAL CLAUDE TOKEN until finding F-02 of review R-18 is fixed: the sessions may run bun
-# and git, so a subprocess could reach the token. See https://github.com/michielvh/vh-adlc/issues/229.
+# and git, so a subprocess could reach the token. See https://github.com/michielvha/vh-adlc/issues/229.
 # AC-05 runner for owner asks (docs/specs/owner-ask-links.md). Installs the candidate plugin into Claude Code
 # and Codex profiles in a temporary directory, checks the installed files against the candidate's bytes, runs
 # fresh Claude Code sessions against a disposable fixture repository and keeps their transcripts. It judges

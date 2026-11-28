@@ -109,7 +109,7 @@ residual for #224, which settles the status-message layout. The other criteria a
 sentences, positions, manifests and compatibility baseline checked by tests. Implementation review R-18 then found AC-01 to
 AC-04 and AC-06 met and AC-05 not met, as recorded. Three of its findings were plain runner bugs and are
 fixed in T13. Three more change accepted text, and you chose to ship as is, so they are Deferred entries
-D-02 to D-04 and [#229](https://github.com/michielvh/vh-adlc/issues/229), with D-02 (the runner's token access)
+D-02 to D-04 and [#229](https://github.com/michielvha/vh-adlc/issues/229), with D-02 (the runner's token access)
 first and a warning not to run the runner with a real token until then. Host reviews R-11 and R-12 then
 found a token path through the runner's logs and a data-loss risk in my fix for it; the convergence rule
 fired, and the orchestrator chose to keep going under your delegation of routine calls
@@ -427,9 +427,9 @@ None.
 ## Deferred
 
 - D-01: Owner questions from operations that use `references/loop.md` only for named steps (blog, diagram, audit, triage, maintenance, docs-drift and the others). From: R-1 F-03, stated limit. Verdict: pending.
-- D-02: The live runner's sessions can reach the token through a subprocess (bun and git allowed, real HOME); do not run it with a real token until fixed. Follow-up: https://github.com/michielvh/vh-adlc/issues/229. From: R-18 F-02, owner cut on 2026-11-28. Verdict: pending.
-- D-03: `covers` omits the evidence folder AC-05's proof relies on. Follow-up: https://github.com/michielvh/vh-adlc/issues/229. From: R-18 F-04, owner cut on 2026-11-28. Verdict: pending.
-- D-04: K-02's example `hold <feature>: <reason>` names no commit, unlike the replies L-03 and K-02 ask for. Follow-up: https://github.com/michielvh/vh-adlc/issues/229. From: R-18 F-06, owner cut on 2026-11-28. Verdict: pending.
+- D-02: The live runner's sessions can reach the token through a subprocess (bun and git allowed, real HOME); do not run it with a real token until fixed. Follow-up: https://github.com/michielvha/vh-adlc/issues/229. From: R-18 F-02, owner cut on 2026-11-28. Verdict: pending.
+- D-03: `covers` omits the evidence folder AC-05's proof relies on. Follow-up: https://github.com/michielvha/vh-adlc/issues/229. From: R-18 F-04, owner cut on 2026-11-28. Verdict: pending.
+- D-04: K-02's example `hold <feature>: <reason>` names no commit, unlike the replies L-03 and K-02 ask for. Follow-up: https://github.com/michielvha/vh-adlc/issues/229. From: R-18 F-06, owner cut on 2026-11-28. Verdict: pending.
 
 ## Review Log
 
