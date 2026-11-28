@@ -5,7 +5,7 @@ import { redact } from "./redact";
 import { parseReport } from "./report";
 
 export type SaveResult =
-  | { status: "saved"; folder: string; name: string; text: string }
+  | { status: "saved"; folder: string; name: string; text: string; warning?: string }
   | { status: "refused"; reason: string }
   | { status: "unsaved"; reason: string; text: string };
 
@@ -25,6 +25,7 @@ export function save(folder: string, draft: string, now = new Date()): SaveResul
   const parsed = parseReport(text);
   if (!parsed.ok) return { status: "refused", reason: parsed.reason };
   let temporary: string | undefined;
+  let result: SaveResult;
   try {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
@@ -35,21 +36,38 @@ export function save(folder: string, draft: string, now = new Date()): SaveResul
     } finally {
       closeSync(handle);
     }
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const name = reportName(now);
-      try {
-        linkSync(temporary, join(folder, name));
-        return { status: "saved", folder, name, text };
-      } catch (error) {
-        if (errorCode(error) !== "EEXIST") throw error;
+    result = linkFree(temporary, folder, text, now);
+  } catch (error) {
+    result = { status: "unsaved", reason: message(error), text };
+  }
+  // Once the report is linked it is saved, whatever happens to the temporary file: the caller needs the
+  // name to exclude this run from later recurrence, and a retry would save a duplicate.
+  if (temporary !== undefined) {
+    try {
+      unlinkSync(temporary);
+    } catch (error) {
+      if (errorCode(error) !== "ENOENT") {
+        const note = `the temporary file ${temporary} was left behind: ${message(error)}`;
+        result = result.status === "saved" ? { ...result, warning: note } : result.status === "unsaved" ? { ...result, reason: `${result.reason}; ${note}` } : result;
       }
     }
-    throw Error("no free report name after 20 attempts");
-  } catch (error) {
-    return { status: "unsaved", reason: error instanceof Error ? error.message : String(error), text };
-  } finally {
-    if (temporary !== undefined) {
-      try { unlinkSync(temporary); } catch (error) { if (errorCode(error) !== "ENOENT") throw error; }
+  }
+  return result;
+}
+
+function linkFree(temporary: string, folder: string, text: string, now: Date): SaveResult {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const name = reportName(now);
+    try {
+      linkSync(temporary, join(folder, name));
+      return { status: "saved", folder, name, text };
+    } catch (error) {
+      if (errorCode(error) !== "EEXIST") throw error;
     }
   }
+  throw Error("no free report name after 20 attempts");
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
