@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built on feat/owner-ask-links; AC-05 is a residual for #224 by the owner's choice; waiting for the implementation review."
+status_description: "Built on feat/owner-ask-links; R-18 met AC-01 to AC-04 and AC-06, AC-05 is a residual for #224, and findings D-02 to D-04 are deferred to #229; merge waits for the owner."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -106,7 +106,11 @@ meet the conditions, but status passes 1 and 2 put the open item in full above t
 message and only point to it from the table, so AC-05 is not fully met. You chose to ship as is
 ([#207 answer](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7246078934)); AC-05 is a
 residual for #224, which settles the status-message layout. The other criteria are met, with the
-sentences, positions, manifests and compatibility baseline checked by tests. Host reviews R-11 and R-12 then
+sentences, positions, manifests and compatibility baseline checked by tests. Implementation review R-18 then found AC-01 to
+AC-04 and AC-06 met and AC-05 not met, as recorded. Three of its findings were plain runner bugs and are
+fixed in T13. Three more change accepted text, and you chose to ship as is, so they are Deferred entries
+D-02 to D-04 and [#229](https://github.com/michielvh/vh-adlc/issues/229), with D-02 (the runner's token access)
+first and a warning not to run the runner with a real token until then. Host reviews R-11 and R-12 then
 found a token path through the runner's logs and a data-loss risk in my fix for it; the convergence rule
 fired, and the orchestrator chose to keep going under your delegation of routine calls
 ([#207 record](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7243671667)). The runner now
@@ -423,6 +427,9 @@ None.
 ## Deferred
 
 - D-01: Owner questions from operations that use `references/loop.md` only for named steps (blog, diagram, audit, triage, maintenance, docs-drift and the others). From: R-1 F-03, stated limit. Verdict: pending.
+- D-02: The live runner's sessions can reach the token through a subprocess (bun and git allowed, real HOME); do not run it with a real token until fixed. Follow-up: https://github.com/michielvh/vh-adlc/issues/229. From: R-18 F-02, owner cut on 2026-11-28. Verdict: pending.
+- D-03: `covers` omits the evidence folder AC-05's proof relies on. Follow-up: https://github.com/michielvh/vh-adlc/issues/229. From: R-18 F-04, owner cut on 2026-11-28. Verdict: pending.
+- D-04: K-02's example `hold <feature>: <reason>` names no commit, unlike the replies L-03 and K-02 ask for. Follow-up: https://github.com/michielvh/vh-adlc/issues/229. From: R-18 F-06, owner cut on 2026-11-28. Verdict: pending.
 
 ## Review Log
 
