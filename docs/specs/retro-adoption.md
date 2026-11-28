@@ -507,6 +507,7 @@ None.
 | 2026-11-28 | R-12 | spec | `df3ee8fa` | claude-opus-5-5 | procedural | Scoped host re-review of the R-11 fixes: 1 blocking |
 | 2026-11-28 | R-13 | spec | `8a050cd2` | claude-opus-5-5 | procedural | Scoped host re-review of the R-12 fix: no blocking, 1 nit |
 | 2026-11-28 | R-13 | spec | `8a050cd2` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-14 | spec | `1fbaf815` | gpt-6.2-sol | procedural | Review of the seeded-report wording: 3 blocking, 3 should-fix, 1 nit |
 
 ### R-1
 
@@ -1292,6 +1293,57 @@ SEVERITY: nit
 WHERE: Acceptance Criteria, AC-06 (line 444); Context, Owner summary ("Every command stays fixed text"); Test Plan, AC-06 (line 464)
 EVIDENCE: The revision for R-12 adds to the AC-06 row that "commands outside the plugin's scripts and the binary, such as a repository read, are not its subject". The criterion still says "Every command the retro skill and `references/retro.md` show is fixed text from the allowed set", and the summary says "Every command stays fixed text", both without that limit. The skill at `0cb9e689` scopes its own rule the way the row does: "Every command that runs the plugin's scripts or the vh-adlc binary is fixed text". Its step 4 tells the agent to quote file names in shell reads, which are not fixed text. This is wording only: a simulation of the row's definition over the skill and reference, at `0cb9e689` and at the current `origin/feat/session-retrospective`, takes 9 skill spans and 1 reference span as commands, all in the allowed set, and takes no fenced line as a command. R-12 F-01 no longer applies.
 PROPOSAL: Say "Every command that runs the plugin's scripts or the binary" in AC-06 and in the Owner summary, as the skill and the row do.
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder path swap limit (lines 197-199) and Deferred D-12 (line 488). Context, Owner summary (lines 60-67). Design, adopt folder check and write, usefulness reads, and Skill closing answer and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: This revision adds D-12, which defers “Binding event reads and writes to the checked folder, so a swapped path cannot redirect them.” The inherited resolver checks the resolved target and returns the original pathname. The spec uses that pathname for later operations and compares only the printed pathname on the answer turn. A local user who controls an ancestor directory can therefore redirect an authorized adoption write to a different folder, including another repository's owner-only report folder. [Report folder resolver](https://github.com/michielvha/vh-adlc/blob/40be7d016d516e0fc25adead48f366ec83b1b533/plugins/vh-adlc/scripts/retro/folder.ts#L41-L67)
+PROPOSAL: Bind report and event operations to the directory that passed the security checks, or refuse paths whose identity cannot be kept stable. Verify that an answer still targets the directory used to build the closing list.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut-short usefulness result (lines 211-213), and Deferred D-06 (line 482). Context, Owner summary (lines 44-51). Design, Skill recording, closing question and showing. Acceptance Criteria and Test Plan, AC-05 and AC-08.
+EVIDENCE: Scope says that when a host cuts the `usefulness` result short, the closing list, the report and recording by name are each “built from the part that arrived.” The amended AC-05 fixture shows why completeness matters. If only one of the two pointer keys reaches the skill, “I applied the pointer proposal” can trigger a write even though the owner did not identify which proposal they authorized. The same limit prevents the chat report from showing every key as AC-05 requires.
+PROPOSAL: Require a complete result before presenting the closing list or the full usefulness report. Before recording by name, establish a unique match from a complete result or a bounded lookup and ask for clarification if uniqueness cannot be established.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Acceptance Criteria, AC-08 (lines 447-454). Test Plan, AC-08 (line 465). Design, usefulness state and Skill closing question. Context, Owner summary and Terminology.
+EVIDENCE: AC-08 requires an eligible key to be `proposed` with its “latest entry readable.” Under Design, any readable event makes the key `applied` or `declined`. The amended AC-08 proof expects 22 eligible keys with no event entry at all, including the two from the named legacy report. A literal implementation of the criterion asks no question and fails that proof.
+PROPOSAL: Replace “latest entry readable” with `latest_unreadable` is false and state that a key with no event entry qualifies.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and planned proof (lines 69-85). Scope, recorded refusal proof (lines 219-221). Design, Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-05 and AC-08.
+EVIDENCE: The amended AC-05 schema-pointer proof can pass when the skill sees the unreadable flag and writes the expected explanation without calling `adopt`. The amended AC-08 answered proof can likewise pass when the skill skips the generated-file call and reports a conflict based on a fresh read. Neither row establishes that the skill used the required sequence and reported the refusal it actually received.
+PROPOSAL: In both cases, check the recorded `adopt` input and its `refused` result before grading the explanation. For the closing answer, check that `after` came from the list the owner saw.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (lines 49-53). Design, usefulness output and Skill showing. Acceptance Criteria and Test Plan, AC-03 and AC-05.
+EVIDENCE: The amended AC-05 showing run has one applied key, the settings-file pointer, and it recurred. A chat rendering that claims every applied key recurred passes this fixture. The AC-03 script proof can establish the underlying data, while the error would still reach the owner through the skill.
+PROPOSAL: Seed a second applied key with no recurrence and require the grader to verify both outcomes against the same `usefulness` result.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed commands. Acceptance Criteria, AC-06 (lines 444-446). Test Plan, AC-06 (line 464).
+EVIDENCE: This revision limits AC-06 to commands that run plugin scripts or the binary. The checker still misses a direct invocation of `vh-adlc` by absolute path because it does not start with one of the listed prefixes and contains neither script filename. #101's recorded-run checker already recognizes an absolute path to `vh-adlc` for `knowledge`. Neither planted command exercises that form. [Invocation detection](https://github.com/michielvha/vh-adlc/blob/40be7d016d516e0fc25adead48f366ec83b1b533/tests/vh-adlc/retro/runs/run.ts#L109-L119)
+PROPOSAL: Recognize the installed binary invocation forms already handled by the recorded-run checker, then apply the fixed-text allowlist. Plant an unapproved absolute-path invocation to verify the checker sees it.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter, `status_description` (line 3).
+EVIDENCE: The new description says the draft is waiting for the revision even though this commit contains the changed criterion and both revised proof rows.
+PROPOSAL: Say the revised draft is awaiting spec review and owner acceptance.
 
 ## Sources
 
