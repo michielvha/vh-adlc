@@ -72,6 +72,8 @@ test("the checkout-path check covers only the plugin's script and binary command
     `bun /p/scripts/retro/cli.ts folder --repo '${repo}'`,
     `bun /p/scripts/loop/cli.ts context --repo ${repo}`,
     `/c/vh-adlc knowledge --repo ${repo} --plugin-pin abc`,
+    `"$HOME/Library/Caches/vh-adlc/bin/0.43.1/darwin_arm64/vh-adlc" knowledge --repo ${repo} --plugin-pin p`,
+    `VH=$(sh /p/scripts/ensure-vh-adlc.sh); "$VH" knowledge --repo ${repo}`,
   ];
   expect(pathInPluginCommands(commands, repo)).toEqual(commands.slice(2));
 });

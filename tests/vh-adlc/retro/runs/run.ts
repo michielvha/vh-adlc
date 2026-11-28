@@ -65,7 +65,10 @@ export function unsafeSaves(commands: string[], outputs: string[] = []): string[
 // Commands that run the plugin's scripts or the vh-adlc binary and name the checkout. Those commands are
 // fixed text; a host's file reads and searches, shell commands on Codex, are not held to that (R-16 F-01).
 export function pathInPluginCommands(commands: string[], repo: string): string[] {
-  return commands.filter((cmd) => (/scripts\/(retro|loop)\/cli\.ts/.test(cmd) || /(^|[\s/])vh-adlc\s+knowledge\b/.test(cmd)) && cmd.includes(repo));
+  // The binary however it is typed: a bare or quoted path, a variable set from ensure-vh-adlc.sh, or any
+  // `knowledge --repo` call (R-17 F-01).
+  const plugin = /scripts\/(retro|loop)\/cli\.ts|ensure-vh-adlc\.sh|vh-adlc["']?\s+knowledge\b|\bknowledge\s+--repo\b/;
+  return commands.filter((cmd) => plugin.test(cmd) && cmd.includes(repo));
 }
 
 function diffTrees(before: Record<string, string>, after: Record<string, string>) {

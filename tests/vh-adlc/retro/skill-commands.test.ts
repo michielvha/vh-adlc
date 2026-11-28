@@ -65,8 +65,13 @@ test("a shell read in the skill's form, run on its own from a subdirectory, read
   writeFileSync(join(sub, "AGENTS.md"), "nested rules\n");
   const env = { ...gitEnvironment(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
   expect(Bun.spawnSync(["git", "-C", repo, "init", "-q"], { env }).exitCode).toBe(0);
+  // The prefix comes from the skill's read step itself, so removing that instruction fails this test (R-17 F-02).
+  const text = readFileSync(skill, "utf8");
+  const step = text.slice(text.indexOf("4. Read the files"), text.indexOf("5. Find the candidates"));
+  const prefix = /`(cd "\$\(git rev-parse --show-toplevel\)")` followed by `&&`/.exec(step)?.[1];
+  expect(prefix).toBeDefined();
   const plain = Bun.spawnSync(["bash", "-c", "cat 'AGENTS.md'"], { cwd: sub, env, stdout: "pipe" }).stdout.toString();
-  const anchored = Bun.spawnSync(["bash", "-c", "cd \"$(git rev-parse --show-toplevel)\" && cat 'AGENTS.md'"], { cwd: sub, env, stdout: "pipe" }).stdout.toString();
+  const anchored = Bun.spawnSync(["bash", "-c", `${prefix} && cat 'AGENTS.md'`], { cwd: sub, env, stdout: "pipe" }).stdout.toString();
   expect(plain).toBe("nested rules\n");
   expect(anchored).toBe("root rules\n");
 });
