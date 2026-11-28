@@ -483,6 +483,7 @@ None.
 | 2026-11-27 | R-7 | spec | `f0f8dd4ddd76a13f2dc0ea9b071a20a86d38fcf5` | claude-opus-5-5 | procedural | No findings |
 | 2026-11-27 | R-7 | spec | `f0f8dd4ddd76a13f2dc0ea9b071a20a86d38fcf5` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-8 | spec | `2ed7064eea0d0c28fa80db7ca1c948d640d0e5dc` | gpt-6.2-sol | procedural | Drift re-review after merging main: seven blocking and ten should-fix findings |
+| 2026-11-28 | R-9 | spec | `1e41339c7d2133dac72b711000c05dfb56d291b6` | gpt-6.2-sol | procedural | Six blocking and thirteen should-fix findings |
 
 ### R-1
 
@@ -1138,6 +1139,141 @@ SEVERITY: should-fix
 WHERE: AC-01 evidence and Test Plan row. Tasks T8 and T9.
 EVIDENCE: T8 says `bun test tests/vh-adlc` passes, then records 225 failures and 35 errors. T9 still describes T8's full-suite result as pending. T8 attributes 20 additional failures to load solely from later isolated passes. The pinned `conventions/testing.md` says that a green rerun does not establish the cause and that first-error evidence must identify it. In this export, nine focused registration and package-text checks passed, and checks requiring `origin/main` could not establish the historical full-suite result.
 PROPOSAL: Record the focused passes and full-suite outcome separately. Cite failure evidence that supports the timeout diagnosis or leave the cause unresolved, and reconcile T9's pending statement.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, stated limit for report directories. Owner summary, report privacy. Design, Session and report folder, History, and Report and save. AC-06 and AC-07 and their Test Plan rows.
+EVIDENCE: The revision adds “Not handled: a report folder under existing directories that another local user controls is not detected (R-8 F-01).” Mode 0700 on a new leaf does not protect its name or ancestors. `folder.ts:50-58` checks where the path resolves at lookup, and `save.ts:29-39` and `history.ts:24-34` resolve that path again when they use it. Control of a parent can let another account replace the history the model trusts or make saved reports disappear. The owner cannot regenerate those reports after the original conversations are gone.
+PROPOSAL: Require a destination whose ancestors preserve the owner's control, and keep that guarantee through history reads and save publication. Test refusal against a disposable state root with a parent the report owner does not control.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, stated limit for the recorded-run login. Owner summary, recorded-run isolation and limits. Background, host isolation. Fixture table, profile setup. Test Plan rows AC-01 through AC-07. Tasks T10, T11 and T13.
+EVIDENCE: The revision adds “Not handled: the recorded runs give the host its live login, which their shell could read; they are proof on the owner's machine, not a credential boundary (R-8 F-10).” `controller-clients.ts:11-27` exposes reusable login material to the launched profile or process environment. `runs/run.ts:108-115,150-162` gives the model shell access and enables Codex shell networking. Moving the fixture outside the owner's home changes which ancestor instructions load and leaves the credential exposure intact.
+PROPOSAL: Run the fixtures with authentication outside the model-facing tool boundary, or use isolated test credentials scoped to the proof. Verify the boundary with a synthetic credential before rerunning T13.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, secret patterns. Owner summary, redaction. Design, Report and save and Redaction. AC-06 and its Test Plan row. Tasks T3, T4 and T12.
+EVIDENCE: The R-8 redaction changes still fall short of the promised forms. `plugins/vh-adlc/references/retro.md:76-77,84` requires at least 16 characters for a standalone Bearer credential and treats an escaped quotation mark as a closing delimiter in quoted values. A valid shorter credential or the remainder of a quoted JSON credential can survive both saving and display. `save.test.ts:57-86` uses the same pattern list as the detector and its independent sentinels omit those cases. [Bearer credential syntax](https://www.rfc-editor.org/rfc/rfc6750#section-2.1), [JSON string syntax](https://www.rfc-editor.org/rfc/rfc8259#section-7)
+PROPOSAL: Handle complete credential values in the promised forms and state any intentional limits in the contract. Assert that synthetic credential contents disappear independently of the redactor's patterns.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, instruction and memory reads and redaction. Design, Analysis, Report and save, and Effects and failure. Fixture table, planted memory credential. AC-06 and its Test Plan row. Tasks T11 through T13.
+EVIDENCE: The R-8 response added draft and tool-input guidance at `vh-adlc-retro/SKILL.md:35-37`, but step 4 at lines 48-57 still calls for full reads of memory indexes and targeted reads of other notes. The fixture deliberately puts a credential in a memory file. A raw tool read can put that value into a new transcript entry before the skill drafts a report. `runs/run.ts:167-172,183-192` keeps the transcripts and checks selected command inputs, the saved report and the final message. It never checks the new tool results. The pinned `conventions/coding.md:111-113` keeps runtime secrets out of logs.
+PROPOSAL: Define how instruction and memory reads keep credential values out of new tool results and transcripts. Check the newly produced tool inputs and outputs independently of the seeded conversation.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Mechanical violation. Owner summary, deterministic checks. Design, Analysis. Fixture table, P2. AC-04 and its Test Plan row. Tasks T10, T11 and T13.
+EVIDENCE: R-8 F-07 remains open in the normative baseline. `fixture/data.ts:183-188` shows P2's edit being reverted without reaching a commit attempt. AC-04 and checklist `F-CHECKS` require a pre-commit check, which would never run on that sequence. The revised `F-FIELDS` also requires a change that addresses the observed failure. `vh-adlc-retro/SKILL.md:99-102` lets P2 share P1's proposed hook, which settles where the check goes but cannot make the hook prevent P2's edit.
+PROPOSAL: Put the choice between preventing the edit and preventing a staged edit from reaching a commit to the owner. Align the fixture, criterion and grader with the chosen outcome.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, shared report folder outside every checkout. Scope, folder command. Design, Session and report folder, Report and save, and Effects and failure. AC-06 and AC-09 and their Test Plan rows. Tasks T2, T12 and T14.
+EVIDENCE: The R-8 folder check in `folder.ts:50-57` protects the invoking worktree and the common Git directory. In a scratch repository with two worktrees and an absolute `XDG_STATE_HOME` inside the second one, `folder` returned `ok` from the first worktree and `error` from the second. The first answer points into a checkout. The current AC-09 proof only uses an external state root, so all 43 retrospective script tests passed with this discrepancy.
+PROPOSAL: Apply the outside-checkout rule consistently across the repository's worktrees. Add a test that selects a state root inside a sibling worktree and checks both invocations.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, history command. Design, History and Effects and failure. AC-07 and its Test Plan row. Tasks T5, T6 and T12.
+EVIDENCE: The R-8 history change handles a linked entry that stays in place and a file that fails during `readFileSync`. `history.ts:24-34` still calls `lstatSync` outside that handling, both while filtering directory entries and before reading each file. A report removed during scanning can therefore stop history before it returns any of the remaining candidates. The new test at `history.test.ts:68-79` covers static links and leaves that failure untested.
+PROPOSAL: Define how history handles a vanished entry and an inaccessible directory. Keep valid history available when an individual entry disappears, and make any incomplete comparison visible.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary, save outcome. Design, Session and report folder, History, Report and save, and Effects and failure. AC-06 and AC-07 and their Test Plan rows. Tasks T4 and T12.
+EVIDENCE: The R-8 fix preserves the saved name when cleanup fails and the helper can still reply. `save.ts:39-55` and `cli.ts:28-30` publish the report before printing the result. If a command dies between those steps, the owner can retry a save that succeeded, and the next retro can count that report as history because the conversation never received its name.
+PROPOSAL: Specify recovery when a save ends without a result after publication may have succeeded. Test that a retry can identify the existing report and recover the name used for same-session exclusion.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, report format. Design, History and Report and save. AC-08 and its Test Plan row. Tasks T3 through T6.
+EVIDENCE: Design says each report ends with a `retro-report` block, and `plugins/vh-adlc/references/retro.md:24` requires one block. `report.ts:25-35` takes the last matching fence without checking its position or whether another block appeared earlier. Direct calls to `parseReport` returned `ok` for a valid block followed by prose and for a report with two blocks. Because `save` and `history` use the same parser, the round-trip check passes either layout.
+PROPOSAL: State and enforce the intended block count and placement. Use one fixture for each rejected layout so the shared parser cannot make both sides of the proof pass together.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, report folder. Design, Session and report folder. AC-09 and its Test Plan row. Tasks T1, T2 and T12.
+EVIDENCE: Design says to use `$XDG_STATE_HOME` “when set.” The R-8 change correctly ignores a relative value at `folder.ts:8-13`, and `folder.test.ts:86-94` expects the platform fallback. An implementer following the document would select a different folder for the same environment. [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/)
+PROPOSAL: Specify that `XDG_STATE_HOME` must be nonempty and absolute. Name the relative-value check in the Test Plan.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, shared loop procedure. Design, Knowledge and invocation and Effects and failure. AC-01 and its Test Plan row. Tasks T8 and T12.
+EVIDENCE: The R-8 skill changes added both required pages and a stale-plugin stop at `vh-adlc-retro/SKILL.md:21-23,41-43`. The Design still specifies only `guides/humanize-prose.md` and gives no stale-plugin outcome. `references/loop.md:137-138` requires both pages, and `references/loop-settings.md:124-130` requires operations to stop before writing when `plugin.stale` is true. The AC-01 proof can succeed without exercising either refusal.
+PROPOSAL: State the knowledge and stale-plugin conditions in the Design. Add checks for the visible outcomes when a required page is unavailable or the session is running an old plugin.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, instruction sources. Background, loop settings. Terminology, Covering rule and No-op instruction. Design, Analysis and Severity and order. AC-05 and its Test Plan row. Tasks T10 and T12.
+EVIDENCE: The R-8 skill changes account for a nonempty user `AGENTS.override.md` and a reading list with no root instruction files at `vh-adlc-retro/SKILL.md:48-54`. The Design still names only user `AGENTS.md` and falls back to root instructions only when loop settings are absent. The skill's root fallback also does not say how to select active project overrides or nested instructions. The default P9 profile can pass while the report cites an inactive rule or misses one the host loaded. [Codex instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md#how-codex-discovers-guidance)
+PROPOSAL: Define which active host instructions are combined with the loop reading list. Prove the behavior with an active override and with loop settings that name a procedure but no instruction files.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, intake. Scope, intake routing. Design, Knowledge and invocation. AC-01 and its Test Plan row. Tasks T8, T11 and T13.
+EVIDENCE: The AC-01 revision clarifies the entry boundary for the ambiguous question. The Test Plan still names the bare retrospective prompt, while `runs/run.ts:26-30` sends a `vh-adlc:` prefix. The pass check at lines 196-218 sees that retro loaded, which can also happen through native skill discovery without the lifecycle router. For the ambiguous case it checks for a question mark and two word stems, which can pass when the final message mentions both options without asking the owner to choose.
+PROPOSAL: Use the same prompts and entry boundary in the Design, row and runner. Verify the intake selection itself and give the clarification proof examples that must pass and fail.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, registration and marketplace. AC-01 and its Test Plan row. Tasks T8, T11, T13 and T14.
+EVIDENCE: The recorded runner installs a synthetic marketplace generated by `controller-clients.ts:5-10,41-52`. `docs/get-started/installation.md:61-88` tells both CLI users to install from the repository's `vhco-tools` marketplace. The package checks inspect repository text, and the host run exercises the generated marketplace. Neither shows discovery from the actual distribution path or upgrade of an existing installation as required by the pinned testing and delivery conventions.
+PROPOSAL: Install the exact candidate through the real catalog layout in fresh and existing profiles. Verify that both hosts discover the installed skill after installation and upgrade.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Report and save. AC-02 and AC-06 and their Test Plan rows. Tasks T4 and T11 through T13.
+EVIDENCE: The R-8 display check at `runs/run.ts:193-195,217-218` only requires each YAML `summary` string to appear somewhere in the final message. A list of those strings can pass while omitting evidence, homes, status, history and the saved filename. `cli.ts:28-30` also returns the whole report in one tool response, leaving the full-display promise undefined when that response is shortened.
+PROPOSAL: Define how the owner receives the complete redacted report and filename, including when a tool response is shortened. Verify that a summaries-only message fails the display check.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, report-only effects and validation. Scope, report-only limits. Design, Effects and failure. AC-06 and its Test Plan row. Tasks T11 through T13.
+EVIDENCE: The R-8 runner changes added ref checks and applied side-effect checks to the ambiguous case. `runs/run.ts:55-57,154-156,174,188-215` still ignores Git command failures, excludes `.git` from hashing and infers the absence of outward effects from selected command text. Changes to repository configuration and outward calls made through tools the scanner does not recognize can pass. The T11 assertion that every run added a report also conflicts with `runs/evidence/README.md:19-22`, which records zero reports for ambiguous runs.
+PROPOSAL: Check repository changes and outward effects through boundaries that can observe them, or state the narrower guarantees the checks establish. Correct the historical record for the ambiguous runs and distinguish it from the pending reruns.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Codex save permission and accepted limits. Scope, compatibility row and save-approval limit. Design, Report and save and Effects and failure. AC-06 Test Plan row. Task T4.
+EVIDENCE: The revision records that a declined Codex approval prevents the helper from running. The summary, Design and `docs/reference/compatibility.md:158` still say that a refused write produces a redacted preview. `vh-adlc-retro/SKILL.md:68-73` distinguishes a filesystem refusal after launch from a command that never starts. The acceptance proof covers a writable state root and does not establish that distinction for the owner.
+PROPOSAL: Use the same two outcomes in the Design, summary and compatibility row. Verify the message for each case while preserving the stated approval limit.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Scope, shared loop procedure and recorded runs. Design, Knowledge and invocation and Session and report folder. Test Plan rows AC-01 through AC-09.
+EVIDENCE: The pinned standard requires `covers` to include paths whose changes can affect the feature. The current list omits `scripts/git-read.ts`, imported by `folder.ts:4`, the loop context and plugin-version code used by `SKILL.md:21-23,48-54`, and `scripts/triage/controller-clients.ts`, imported by the recorded runner. Changes to those dependencies can alter folder selection, the stale-plugin stop or host proof without making the review stale.
+PROPOSAL: Include the shared dependencies that directly determine the operation and its proof, or identify an existing coverage rule that already tracks them.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, validation. Test Plan rows AC-01 and AC-02 through AC-05. Tasks T8, T13 and T14.
+EVIDENCE: T8 remains checked with a done condition that the full package suite passes, though its evidence records 225 failures and 35 errors. T13 calls for the “owner-accepted rate” without stating the planned sample or how the recorded rate will be judged. The owner accepted reporting a stated first-run rate and gave 2 of 3 per host as an example. The Test Plan describes the verdict for a single run. [Owner's recorded decision](https://github.com/michielvha/vh-adlc/issues/101)
+PROPOSAL: Reconcile T8's completion claim with the observed full-suite result without rewriting the stored review. State the sample and recorded-run decision procedure for T13 and track any remaining full-suite proof explicitly.
 
 ## Sources
 
