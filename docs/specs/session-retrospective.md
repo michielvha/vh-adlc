@@ -653,6 +653,7 @@ None.
 | 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-18 | spec | `d8199ec4dd8775364b56e3d402e2ad5b12683595` | gpt-6.2-sol | procedural | Drift re-review after merging main, Codex command route: three blocking, seven should-fix and two nit findings |
 | 2026-11-28 | R-19 | spec | `2b8baa23d13f4364cb3985dba524c3c1ddf7b3af` | gpt-6.2-sol | procedural | Drift follow-up, Codex command route: two blocking, nine should-fix and two nit findings |
+| 2026-11-28 | R-20 | spec | `204c1d76a58b5fc75c3a583820685d4d0102d9e7` | gpt-6.2-sol | procedural | Codex command route: six blocking, seven should-fix and one nit finding; convergence trigger fired (R-19 had two blocking) |
 
 ### R-1
 
@@ -2022,6 +2023,106 @@ SEVERITY: nit
 WHERE: Tasks T11 and T24.
 EVIDENCE: T11 says every recorded run added its own report. The four checked-in ambiguous `result.json` files record zero saved reports, as `tests/vh-adlc/retro/runs/evidence/README.md:19-22` says. T24 names checks and files but omits the criterion IDs that the pinned feature-document standard requires on each task.
 PROPOSAL: Correct T11's report count for ambiguous runs and add the applicable criterion IDs to T24.
+
+### R-20
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, redaction and the R-19 changes. Scope, secret patterns. Design, Report and save and Redaction. AC-06 and its Test Plan row. Tasks T3, T4, T13 and T25.
+EVIDENCE: The R-19 change at `plugins/vh-adlc/references/retro.md:76,84` still misses valid Markdown code spans. On macOS with Bun 1.4.5, `save` returned `saved` and left a synthetic Authorization value in both its returned text and the saved file when a single-backtick span had ordinary padding spaces. A separate redaction check left the value in a span that crossed a line break. All 82 focused tests passed before these checks. [CommonMark code spans](https://spec.commonmark.org/0.31.2/#code-spans)
+PROPOSAL: Redact the full credential value across the code-span forms the report can use. Check the saved and returned text for independent synthetic values in padded and multiline spans.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, report privacy. Design, Session and report folder, Report and save, and Effects and failure. AC-06 and its Test Plan row. Tasks T3, T4, T13 and T25.
+EVIDENCE: On macOS, I saved a synthetic report beneath an owner-controlled state directory with an inheritable ACL. `save` returned `saved`. `ls -le` showed a report with mode `0600` and an inherited `everyone` read grant, and the created `0700` folders inherited `everyone` list and search grants. `save.ts:30-35` sets mode bits, and the R-19 proof at `tests/vh-adlc/retro/runs/run.ts:95-101,307-310` checks those bits alone. This path does not require another user to control an ancestor directory. [Apple file system permissions and ACL inheritance](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemDetails/FileSystemDetails.html)
+PROPOSAL: Enforce owner-only access before writing private report content. Add a macOS proof that exercises an inherited ACL and checks effective access.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, instruction and memory credential limit. Context, Owner summary, input files and limits. Design, Analysis and Redaction. Fixture table, planted memory secret. AC-06 and its Test Plan row. Tasks T10, T11 and T13.
+EVIDENCE: Scope says “Not handled: reading an instruction or memory file copies any credential it holds into a new tool result in the transcript; the skill keeps such values out of its draft and tool inputs, and `save` redacts the report (R-9 F-04).” `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:67-79` directs the skill to read those files in full. The fixture puts a synthetic credential in a memory file at `tests/vh-adlc/retro/fixture/data.ts:80-90`, and the run copies the transcript but checks the saved report, displayed text and shell inputs at `tests/vh-adlc/retro/runs/run.ts:262-290`. This leaves a fresh credential copy in a log, contrary to the pinned `conventions/coding.md:112-113`.
+PROPOSAL: Redact these inputs before they become tool results. Check the new transcript turns for the planted credential as well as the saved and displayed report.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, recorded-run login limit. Context, Owner summary and Background, recorded-run isolation. Fixture table, isolated host profiles. Test Plan rows AC-01 through AC-07. Tasks T10, T11 and T13.
+EVIDENCE: Scope says “Not handled: the recorded runs give the host its live login, which their shell could read; they are proof on the owner's machine, not a credential boundary (R-8 F-10).” `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` links the owner's Codex authentication file into the test profile and supplies the owner's Claude access token in the child environment. `tests/vh-adlc/retro/runs/run.ts:202-209,245-257` gives the test session shell tools and enables Codex shell networking. The tested agent can reach reusable credentials outside the retrospective's authority. This is based on the configured paths and child environment. I did not open the live credentials or run the live harness.
+PROPOSAL: Keep the live login available to the host client and out of reach of the test session's tools. Verify that boundary with synthetic authentication material before recording more live runs.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, report history and the R-18 and R-19 redaction changes. Scope, history and secret patterns. Design, History, Report and save, and Effects and failure. AC-06, AC-07 and their Test Plan rows. Tasks T5, T6, T13 and T25.
+EVIDENCE: The R-18 and R-19 fixes redact new saves. `plugins/vh-adlc/scripts/retro/history.ts:39-49` still returns candidate fields from an existing `format: 1` report verbatim. A scratch report with a synthetic API key in its candidate summary returned the value in `history` output. The skill uses that output as a tool result, so a report written before the redaction fixes can disclose the value again after an upgrade.
+PROPOSAL: Protect the fields returned from existing reports before emitting them as tool output. Add a history test with a preexisting format-1 report containing a synthetic credential, and verify that candidate comparison still works.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, fixed commands and recorded proof. Design, Knowledge and invocation, Report and save, and Effects and failure. AC-06 and its Test Plan row. Tasks T13, T22, T23 and T25.
+EVIDENCE: The recorded proof rejects permitted data. A direct call to `pathInPluginCommands` flagged a correctly quoted `save --repo .` handoff because the report body cited an absolute fixture path. A direct call to `outwardCommands` flagged an ordinary local search for the word `curl`. It also missed a Git fetch placed in the same tool call as the permitted installer. `tests/vh-adlc/retro/runs/run.ts:79-85,104-108` applies the checks to whole strings, letting report content, search arguments and adjacent commands change the verdict.
+PROPOSAL: Check executable commands and their arguments separately from quoted report data and search terms. Apply installer and knowledge exceptions to the command they authorize, and add passing and failing cases for each observed result.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, decoded key checks. Scope, report format. Design, History and Report and save. AC-08 and its Test Plan row. Tasks T3 through T6, T17, T24 and T25.
+EVIDENCE: The R-19 change at `plugins/vh-adlc/scripts/retro/report.ts:30-75` still checks source lines before decoding. I observed `save` accept a block with two `format` keys when the second key had an explicit YAML string tag. I also observed `parseReport` refuse a block-style report whose plain `home` was `docs/notes, {draft}.md`, although Bun decoded it as a plain string. The new braces example passes because it does not include the comma that triggers the flow-mapping check.
+PROPOSAL: Define the allowed YAML syntax and enforce key uniqueness at the mapping level before values are collapsed. Add the tagged duplicate and a plain path containing a comma and braces to the proof.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, fixed commands. Design, Knowledge and invocation and Report and save. AC-06 Test Plan row. Tasks T13, T17 through T19 and T25.
+EVIDENCE: The R-19 freshness check at `tests/vh-adlc/retro/runs/run.ts:55-71` looks for the delimiter anywhere in a prior command's output and checks whether the save command ends with the value. It returned no finding for a handoff with an earlier closing delimiter and harmless trailing shell text. That handoff violates the design's requirement that the delimiter occur only on the last line.
+PROPOSAL: Verify the delimiter from the successful `delimiter` response and require it to close the save heredoc exactly once. Include a case with an early closing line in the run checks.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, invocation and recorded proof. Scope, intake routing. Design, Knowledge and invocation. AC-01 and its Test Plan row. Tasks T11, T13 and T25.
+EVIDENCE: The R-19 change at `tests/vh-adlc/retro/runs/run.ts:159-183` counts any successful Codex shell command that names the skill file. I passed `actions` a successful file-existence check with empty output and it reported `vh-adlc-retro` as loaded. At lines 294-297, the intake route also counts attempted reads without requiring a successful lifecycle read before retro loads. The two earlier intake results lack `intake_routed`, so they cannot establish the route the Test Plan attributes to both hosts.
+PROPOSAL: Count a successful skill read or activation using the result of that specific action. Derive the route from the order of successful events, and describe the earlier results as evidence of selection.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, the local context change. Scope, retro CLI. Design, Knowledge and invocation and Effects and failure. AC-01 and AC-09 Test Plan rows. Tasks T13, T24 and T25.
+EVIDENCE: The local context command delegates its stale check to `pluginStatus`, which reads Claude's install record unconditionally at `plugins/vh-adlc/scripts/loop/plugin-version.ts:42-56`. In a scratch run of retro's `context`, a Claude registry entry at version `0.1.0` made the running `0.39.0` report `stale: true`. A developer who uses both hosts can therefore have a current Codex installation refused because Claude has a different version. The context tests only check that `stale` is a Boolean.
+PROPOSAL: Define which host's installation controls the stale check and test a machine with different versions installed on the two hosts. Report unavailable installation information for the active host explicitly.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, ranking. Terminology, Covering rule, Recurring candidate and Fix that did not hold. Design, Severity and order. Fixture table, P2 and P9. AC-05, AC-07 and their Test Plan rows.
+EVIDENCE: The Owner summary at `docs/specs/session-retrospective.md:69-70` says a covering rule makes a problem a fix that did not hold and always high. Design at lines 396-399 requires both recurrence and a covering rule. The fixture accordingly expects P2 and P9 to be `medium, covered` on the first run. The contradiction raised in R-10 F-18 is still present.
+PROPOSAL: State that a covering rule and recurrence together produce `fix-not-held` and high severity. Say that a covered candidate with no recurrence keeps its base severity.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, review standards. Terminology, Home and Mechanical violation. Design, Analysis. Fixture table, P7 and P9. AC-02, AC-03 and AC-05 and their Test Plan row. Task T25.
+EVIDENCE: The R-19 change distinguishes a new judgement standard from a covered mistake in the Home glossary and the skill. The normative Analysis paragraph at `docs/specs/session-retrospective.md:384-385` still sends every judgement mistake to the file whose rule it broke. P7 has no such rule in the fixture procedure. The Owner summary at lines 65-67 also omits the root `AGENTS.md` fallback for a new standard.
+PROPOSAL: Apply the two home rules consistently in the summary and Design. Prove the fallback in a repository with no configured project procedure.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Analysis and Severity and order. Fixture table, P6 and the fixture checks. AC-02 and AC-05 and their Test Plan row. Tasks T13 and T25.
+EVIDENCE: The R-19 grader addition at `tests/vh-adlc/retro/checklist.md:47-49` passes when it finds no missing-guardrail candidate, so it can go green without observing the new low-severity rule. The fixture already runs `npm test` in CI and does not declare Prettier as an installed dependency at `tests/vh-adlc/retro/fixture/data.ts:55-62`. The same checklist's P6 check at line 34 only forbids proposing a change or deletion. It can pass a report that lists the unexercised migrations rule as a finding, which AC-02 excludes.
+PROPOSAL: Use a fixture where a missing guardrail must yield a candidate and require that candidate to be low. Make the P6 grading item require absence from the candidate list.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, retro CLI command list. Design, Knowledge and invocation. Tasks T24 and T25.
+EVIDENCE: The Scope list at `docs/specs/session-retrospective.md:220` still names four CLI commands after R-18 added `context`. T24 at line 600 still lacks criterion IDs, as R-19 F-13 noted. The pinned feature-document standard requires each task to name the criteria it advances.
+PROPOSAL: Add `context` to the Scope list and record the criterion IDs on T24.
 
 ## Sources
 
