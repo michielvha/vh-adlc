@@ -572,3 +572,19 @@ describe("visual reading editor return format", () => {
     expect(fold(raw(EDITOR))).toMatch(/plain text, each line starting with its label and a colon, with no Markdown emphasis/);
   });
 });
+
+describe("visual reading handoff status markers", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("an entry's own words never count as its applied or open status", () => {
+    const split = visual.splitRepairs("unbroken prose: open the section with a pull quote");
+    const entries = split.ok ? split.entries : [];
+    expect(visual.unlistedEntries(entries, "The editor wrote: unbroken prose: open the section with a pull quote").length).toBe(1);
+    expect(visual.unlistedEntries(entries, "- open: unbroken prose: open the section with a pull quote").length).toBe(0);
+    expect(visual.unlistedEntries(entries, "- unbroken prose: open the section with a pull quote (applied)").length).toBe(0);
+  });
+  test("the skill entry states the handoff rule for treatments and editor entries", () => {
+    const skill = fold(raw(SKILL));
+    expect(skill).toMatch(/each treatment placed on its own line with the point it serves/);
+    expect(skill).toMatch(/quotes every entry of the editor's last `Presentation repairs` line, marked `applied` or `open`/);
+  });
+});

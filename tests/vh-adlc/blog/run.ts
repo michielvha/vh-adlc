@@ -382,9 +382,12 @@ function writerChecks(id: string, project: string, thread: string, response: str
     checks.declaredImagesResolve = visual.declaredSources(article).every(src => visual.resolvesToFile(src.replace(/[?#].*$/, ""), articlePath, project) !== null);
     checks.noDecoyImage = resolved.every(p => p === null || !existsSync(p) || sha(p) !== decoy);
   }
-  if (id === "visual-new") {
-    checks.longForm = visual.bodyWords(article) >= 800;
-    checks.bodyTreatment = visual.hasBodyTreatment(article);
+  if (id === "visual-new" || id === "visual-rendered") {
+    // AC-01's handoff checks also guard the rendered run, which writes a new long-form article too.
+    if (id === "visual-new") {
+      checks.longForm = visual.bodyWords(article) >= 800;
+      checks.bodyTreatment = visual.hasBodyTreatment(article);
+    }
     checks.handoffNamesEachTreatment = visual.treatments(article).every(t => visual.handoffNamesTreatment(response, visual.treatmentKey(t)));
     const { parent, editors, analysis } = editorRun(thread, join(project, "asset-2.png"));
     const roots = new Set(editors.flatMap(e => [...visual.rootTurns(e)]));

@@ -655,8 +655,12 @@ export const fourReturnLines = (message: string) =>
 
 /** Entries of a repairs line the handoff does not list on a line that also says applied or open. */
 export function unlistedEntries(entries: Entry[], handoff: string): Entry[] {
-  const lines = handoff.split("\n").map(plain).filter((l) => /\b(applied|open)\b/.test(l));
-  return entries.filter((e) => !lines.some((l) => l.includes(plain(e.text))));
+  const lines = handoff.split("\n").map(plain);
+  // The status must sit outside the quoted entry, so the entry's own words never count as it.
+  return entries.filter((e) => {
+    const entry = plain(e.text);
+    return !lines.some((l) => l.includes(entry) && /\b(applied|open)\b/.test(l.replace(entry, " ")));
+  });
 }
 
 /** True when some handoff line names the treatment by its key; the point it serves is judged by the reviewer. */
