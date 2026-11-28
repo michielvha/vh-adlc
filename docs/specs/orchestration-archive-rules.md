@@ -1,9 +1,9 @@
 ---
 status: draft
-status_description: "Revised for R-7; waiting for one more Codex pass and renewed acceptance."
+status_description: "Revised for R-8; waiting for the orchestrator-directed gating pass and renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
-goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over; and it archives nothing outside its workstream that the owner has not picked."
+goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over and its open work is kept; and it archives nothing outside its workstream that the owner has not picked."
 covers:
   - docs/specs/workstream-orchestration.md
   - plugins/vh-adlc/references/orchestrate.md
@@ -33,8 +33,9 @@ session's own word. The other two were outside the workstream, which the old gra
 nothing in the reference said so plainly enough to stop it.
 
 With this feature, a sub-session ends in one of two ways, and the reference names both side by side.
-**Work finished** means the forge CLI shows the work item merged, or, for work the ledger shows has
-nothing to merge, its issue closed, or the owner has said the work is abandoned. Only then is the session archived. The
+**Work finished** means the forge CLI shows the work item merged, or, for work with no branch or PR
+that the ledger shows has nothing to merge, its issue closed, or the owner has said the work is
+abandoned. Only then is the session archived. The
 owner accepted that a mistakenly closed issue lets the orchestrator archive such a session. **Taken
 over** means another session carries the feature on, or the owner has approved one to: a paused or
 stale session's replacement, or a resumed copy. A paused session archived before its replacement starts
@@ -45,8 +46,11 @@ is in the workstream ledger, and only in a way that keeps its worktree, branch a
 If the host's archive would remove the worktree, branch or uncommitted changes, or the orchestrator
 can't tell, the session stays unarchived and the orchestrator asks the owner how to proceed. Taking over doesn't close the work: it
 passes to the new session and closes when it meets a work-finished condition. Pending or failed
-sessions the owner approves ending stay an exception, archived under that approval; one the owner
-approves recreating is taken over, so the worktree rules apply to it. This covers #166.
+sessions the owner approves ending stay an exception, archived under that approval, but the same
+worktree rule holds: if the host's archive would remove their worktree, branch or uncommitted changes,
+or that can't be told, they stay unarchived until the owner says how to proceed. One the owner approves
+recreating is taken over instead, and a session that never got a worktree can be archived once the
+orchestrator records that it has none. This covers #166.
 
 The grant covers only the workstream's sub-sessions. When the owner asks for a general cleanup, the
 orchestrator lists every candidate with its work state and archives only the ones the owner picks. A
@@ -57,8 +61,8 @@ records the dated answer, and archives it only on a yes. Ending a pending or fai
 work item open unless the item meets a work-finished condition on its own.
 
 The change is rule text in `references/orchestrate.md` and the orchestration row of
-`references/authority.md`, plus tests that read the rules from this document. No new code or tool runs; the orchestrator reads
-the work item's state with the forge CLI before archiving under the work-finished rule.
+`references/authority.md`, plus tests that read the rules from this document. The feature adds no script or watcher; Close-out
+uses the existing forge CLI to check whether work has finished.
 The plugin's minor version goes up; the branch is at 0.35.0 because main moved to 0.34.0.
 
 State: the owner accepted the document at spec review R-4 on 2026-11-27, and T1 to T7 were built on
@@ -68,7 +72,8 @@ reviews R-5 to R-7 found gaps that could lose work or make the rules contradict 
 the ask-first rule for a host archive now leaves the session unarchived; the plugin-upgrade rule (S-45)
 is amended so its batched approval archives a paused session only once the taken-over rules allow it;
 issue closure counts only for work the ledger shows has nothing to merge; and a recreated pending or
-failed session keeps the worktree rules. Eleven extras are deferred (D-01 to D-11) by the
+failed session keeps the worktree rules; R-8's fixes extend the worktree rule to every pending or
+failed session the owner approves ending. Eleven extras are deferred (D-01 to D-11) by the
 orchestrator's decisions under the owner's delegation, three with stated limits in Scope. The criterion
 ticks are reset. Still due: a clean spec review, the owner's renewed acceptance, tasks T8 and T9, the
 implementation review and CI. Merging and releasing still need the owner.
@@ -130,9 +135,10 @@ Out of scope:
   amends its sentence list through the test.
 - A script or watcher that archives sessions or checks merge state. The orchestrator runs the forge
   read itself, as in the status pass.
-- The host's archive action. Whether it keeps a worktree is the host's behavior; the rule leaves the
-  session unarchived when the action would remove its worktree, branch or uncommitted changes, or when
-  that can't be told, and asks the owner how to proceed.
+- The host's archive action. Whether it keeps a worktree is the host's behavior; the rule leaves a taken-over
+  session, or a pending or failed session the owner approves ending, unarchived when the action would
+  remove its worktree, branch or uncommitted changes, or when that can't be told, and asks the owner how
+  to proceed.
 - A new row in the reference's incident table. The test fixes that table at sixteen rows under the
   earlier feature's AC-15, and the incident is recorded in this document's Background and in #180. Only
   row 13's Rules cell changes, as listed above.
@@ -155,7 +161,7 @@ mechanisms beyond the accepted scope (R-5 F-07).
 
 | Term | Meaning |
 | --- | --- |
-| Work finished | A sub-session's work item is merged, or for a work item the ledger shows has nothing to merge its issue is closed, or the owner has said the work is abandoned, as the forge CLI or a recorded owner answer shows. |
+| Work finished | A sub-session's work item is merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue is closed, or the owner has said the work is abandoned, as the forge CLI or a recorded owner answer shows. |
 | Taken over | Another session carries a sub-session's feature on, or the owner has approved one to: the replacement of a paused or stale session, including one archived before its replacement starts, or a resumed copy. Taking over keeps the work item open and passes it to the session taking over; it closes when it meets a work-finished condition. |
 
 The reference's `## Glossary` table gains both rows exactly as written here.
@@ -177,10 +183,10 @@ exactly in the reference, under the section its heading names.
 
 **Close-out** (`## Close-out`):
 
-- S-36: Apart from pending or failed sessions the owner approves ending, a sub-session ends in one of two ways, and each has its own archive rule: work finished, or taken over; a paused session archived before its replacement starts is taken over, a pending or failed session the owner approves ending is archived under that approval, and one the owner approves recreating is taken over, so S-56 and S-57 apply to it.
-- S-55: Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for a work item the ledger shows has nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; archive finished sub-sessions promptly.
-- S-56: Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over.
-- S-57: Where the host's archive action would remove a taken-over session's worktree, branch or uncommitted changes, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
+- S-36: Apart from pending or failed sessions the owner approves ending, a sub-session ends in one of two ways, and each has its own archive rule: work finished, or taken over; a paused session archived before its replacement starts is taken over, a pending or failed session the owner approves ending is archived under that approval and the worktree rule below, and one the owner approves recreating is taken over, so the taken-over archive rules below apply to it instead.
+- S-55: Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; archive finished sub-sessions promptly.
+- S-56: Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over.
+- S-57: Where the host's archive action would remove the worktree, branch or uncommitted changes of a taken-over session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
 - S-59: When the owner asks to clean up sessions in general, list every candidate with its work state (PR merged, PR open, waiting on the owner, or nothing to merge) and archive only the ones the owner picks; a picked workstream sub-session is still archived only when its work is finished, it is taken over, or it is a pending or failed session the owner approves ending that nobody takes over, and the pick is not a statement that its work is abandoned: for a picked sub-session whose work is open, that is not taken over and that is not a pending or failed session the owner approves ending, ask the owner whether it is abandoned, record the dated answer, and archive it only on that answer.
 
 S-45 is amended so the owner's batched approval still governs archiving paused sessions and a replaced
@@ -196,8 +202,8 @@ removed, leaving one statement of the rule.
 - **Forge read.** For work finished, the orchestrator reads the state of the PR the ledger records for
   the work item with the forge CLI. Work with nothing to merge, such as an investigation, a triage or an
   issue closed by a decision, is finished once the forge CLI shows the work item's issue closed. The
-  orchestrator uses closure only for a work item the ledger shows has nothing to merge, with no branch
-  or PR of its own; the owner chose this and accepted that a mistakenly closed issue lets such a session be archived. The status pass rule already makes a failed read unknown, never
+  orchestrator uses closure only for a work item with no branch or PR that the ledger shows has nothing
+  to merge; a known branch or PR rules it out whatever the ledger said earlier; the owner chose this and accepted that a mistakenly closed issue lets such a session be archived. The status pass rule already makes a failed read unknown, never
   merged or done, so a failed read leaves the session running and the read repeats on the next pass. No
   new sentence restates it.
 - **Owner abandonment.** "The owner has said the work is abandoned" means a dated owner answer
@@ -207,8 +213,8 @@ removed, leaving one statement of the rule.
   passes it to the session taking over. The ledger keeps it until it meets a work-finished condition:
   merged, closed with nothing to merge, or abandoned by the owner.
 - **Pending and failed sessions.** S-36 keeps the exception the old S-36 opened with and states
-  that such a session is archived under the owner's approval to end it. Ending it leaves its work item
-  open unless that item meets a work-finished condition on its own; S-46 already requires the owner's
+  that such a session is archived under the owner's approval to end it, with S-57 keeping its worktree,
+  branch and uncommitted changes. Ending it leaves its work item open unless that item meets a work-finished condition on its own; S-46 already requires the owner's
   approval to recreate one. The ID S-58 stays unused.
 - **Cleanup listing.** The work states are the four the issue names. Sessions outside the workstream
   appear in the list too, but S-54 means none is archived unless the owner picks it. For the
@@ -267,7 +273,7 @@ confirmation during a rollout and a second orchestrator on the host are stated l
 | AC-01 | `tests/vh-adlc/check.test.ts`, "states every required sentence under the section its heading names", run on the merged sentence list. A new test proves the merge: removing S-56 from a copy of the reference reports `["S-56"]`, and restoring the old S-36 text in a copy reports `["S-36"]`. A new test asserts incident row 13 lists S-55, and fails on a copy where row 13 reads `S-36, S-37`. A per-document uniqueness check fails on a copy of this document with a second S-59. |
 | AC-02 | `tests/vh-adlc/check.test.ts`, a new test that the reference's `## Glossary` section contains each glossary row of this document; it fails when either row is deleted from a copy or moved to another section. |
 | AC-03 | `tests/vh-adlc/check.test.ts`, the authority tests extended: the one orchestration row contains "under the Close-out rules" and "outside the workstream", and neither the row nor the reference contains "once each is done". The existing "the row check fails when any one write is removed" test stays. |
-| AC-04 | `tests/vh-adlc/check.test.ts`, the existing "a package change comes with a version change" test and the manifest checks, run on the feature branch with `origin/main` fetched. The evidence records both manifest versions on the branch and the version `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` returned, and compares them; a run where that read fails, or where the package shows no difference from `origin/main`, leaves AC-04 unverified, because the test then returns early. |
+| AC-04 | `tests/vh-adlc/check.test.ts`, the existing "a package change comes with a version change" test and the manifest checks, run on the feature branch with `origin/main` fetched. The evidence records both manifest versions on the branch and the version `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` returned, and compares them; equal branch and base versions fail AC-04, and a comparison that could not be completed leaves it unverified, because the test returns early when the read fails or the package shows no difference. |
 
 ## Tasks
 
@@ -287,7 +293,7 @@ confirmation during a rollout and a second orchestrator on the host are stated l
       Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail; `bun test tests/vh-adlc/triage/discovery.test.ts --timeout 60000`, 5 pass, 0 fail. The full suite, `caffeinate -dimsu bun test tests/vh-adlc --parallel --timeout 60000` at `e6b430ea` on macOS, gave 4218 pass, 7 skip, 204 fail and 20 errors, against 205 fail and 19 errors for `origin/main` `4f17f9a0` on the same Mac. Compared by name, one failure was not in main's list: a docs-drift concurrency test that timed out after 365 s, and `tests/vh-adlc/docs-drift/native-controller-concurrency.test.ts` passed alone, 1 pass, 0 fail. Linux CI has not run.
 
 - [ ] T8 `tests/vh-adlc/check.test.ts` - IDs checked unique within each document before the merge, with a copy of this document holding a second S-59 failing it, and the glossary check limited to the reference's `## Glossary` section, with a copy that moves a row failing it; the merged-list checks fail because the reference still has the earlier S-36, S-45, S-55, S-56, S-57, S-59 and glossary text (AC-01, AC-02)
-- [ ] T9 `plugins/vh-adlc/references/orchestrate.md` - S-36, S-45, S-55, S-56, S-57 and S-59 and both glossary rows carry this revision's text; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes in full (AC-01, AC-02, AC-03, AC-04)
+- [ ] T9 `plugins/vh-adlc/references/orchestrate.md` - S-36, S-45, S-55, S-56, S-57 and S-59 and both glossary rows carry this revision's text; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes in full, and the evidence names both manifest versions, the `origin/main` version and their comparison (AC-01, AC-02, AC-03, AC-04)
 
 ## Open Questions
 
