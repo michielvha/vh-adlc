@@ -21,12 +21,16 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 | Status pass | One sweep over every sub-session and every recorded blocker. |
 | Coordination operation | A vh-adlc operation that steers other sessions and changes no feature status itself; `vh-adlc-projects`, which coordinates GitHub Projects, is an engineering operation, not one of these. |
 | Emergency stop | Interrupting a sub-session that is about to destroy data, push to a protected branch or exhaust the host; nothing else qualifies. |
+| Work finished | A sub-session's work item is merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue is closed, or the owner has said the work is abandoned, as the forge CLI or a recorded owner answer shows. |
+| Taken over | Another session carries a sub-session's feature on, or the owner has approved one to: the replacement of a paused or stale session, including one archived before its replacement starts, or a resumed copy. Taking over keeps the work item open and passes it to the session taking over; it closes when it meets a work-finished condition. |
 
 ## Decision boundary
 
 The orchestrator decides alone: sequencing, batch membership, applying a recorded owner decision to the case it names, following repository rules, pausing its own admissions and messaging sub-sessions.
 
-The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, once each is done.
+The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
+
+The archive grant covers only the workstream's sub-sessions; any other session is archived only when the owner picks it.
 
 That grant is also a row in `authority.md`. Anything outside it needs the authority that table
 gives for the action.
@@ -167,11 +171,7 @@ Ask the owner for every replacement's handoff in one batch; a replacement writes
 
 A stale orchestrator sends its handoff to the owner by message, stops steering and writes nothing; the owner starts the replacement orchestrator first, and the replacement asks each paused sub-session to report its state again by message, records those reports and replaces the sub-sessions.
 
-Archiving paused sessions, and a replaced stale orchestrator, needs the owner's approval, asked for in one batch; under that approval, archive each paused session as soon as its report is in the workstream ledger, before its replacement starts.
-
-Archive a paused session only in a way that keeps its worktree, branch and uncommitted changes for
-its replacement, and make sure its ledger report names that worktree. Where the host's archive
-action would remove the worktree, ask the owner before archiving it.
+Archiving paused sessions, and a replaced stale orchestrator, needs the owner's approval, asked for in one batch; under that approval, archive each paused session once its report is in the workstream ledger and the Close-out rules for a taken-over session allow it, before its replacement starts.
 
 Replacements are new sub-sessions and go through admission like any other.
 
@@ -199,7 +199,15 @@ removes that service, and the plugin's Remote Control host guide describes it.
 
 ## Close-out
 
-Apart from paused sessions and pending or failed sessions the owner approves ending, archive a sub-session only after it has reported done and confirmed its cleanup finished, and archive finished sub-sessions promptly.
+Apart from pending or failed sessions the owner approves ending, a sub-session ends in one of two ways, and each has its own archive rule: work finished, or taken over; a paused session archived before its replacement starts is taken over, a pending or failed session the owner approves ending is archived under that approval and the worktree rule below, and one the owner approves recreating is taken over, so the taken-over archive rules below apply to it instead.
+
+Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; archive finished sub-sessions promptly.
+
+Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over.
+
+Where the host's archive action would remove the worktree, branch or uncommitted changes of a taken-over session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
+
+When the owner asks to clean up sessions in general, list every candidate with its work state (PR merged, PR open, waiting on the owner, or nothing to merge) and archive only the ones the owner picks; a picked workstream sub-session is still archived only when its work is finished, it is taken over, or it is a pending or failed session the owner approves ending that nobody takes over, and the pick is not a statement that its work is abandoned: for a picked sub-session whose work is open, that is not taken over and that is not a pending or failed session the owner approves ending, ask the owner whether it is abandoned, record the dated answer, and archive it only on that answer.
 
 Sub-sessions send their handoffs to the orchestrator by message, and the orchestrator records each in the workstream ledger, never in `/tmp`.
 
@@ -241,7 +249,7 @@ these rules, the incident can happen again.
 | 10 | The orchestrator settled a question that bent a repository rule instead of asking the owner. | S-03, S-04 |
 | 11 | An issue link pointed at the wrong repository, and a relayed technical fact was wrong. | S-26, S-17 |
 | 12 | A cluster run and several integration suites ran at once, and every job waited hours on capacity. | S-14, S-48 |
-| 13 | A session was archived while still cleaning up, and handoff files in `/tmp` were swept away. | S-36, S-37 |
+| 13 | A session was archived while still cleaning up, and handoff files in `/tmp` were swept away. | S-36, S-55, S-37 |
 | 14 | Sessions read rules from a shared checkout that another session had moved. | S-15, S-43 |
 | 15 | The host's remote-control bridge stalled at about twenty workers, and a new session stayed pending until others were archived and it was recreated. | S-11, S-12, S-46 |
 | 16 | On a workstation, the remote-control bridge ran in a terminal multiplexer instead of as a user service. | S-50 |
