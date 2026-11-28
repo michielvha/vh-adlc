@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Implementation in progress on feat/session-retrospective; accepted at R-7 (f0f8dd4d)."
+status: draft
+status_description: "Back to draft on 2026-11-28 to revise AC-01 and add stated limits for drift re-review R-8; implementation on feat/session-retrospective is paused until re-acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner gets a saved, ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before."
