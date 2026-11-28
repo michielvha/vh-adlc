@@ -256,6 +256,7 @@ None.
 | 2026-11-28 | R-4 | spec | `d4beb7d8` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-5 | spec | `bf9c7e21` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 summary nit |
 | 2026-11-28 | R-5 | spec | `bf9c7e21` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-6 | implementation | `78359ccd` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 1 nit |
 
 ### R-1
 
@@ -520,6 +521,42 @@ EVIDENCE: The summary's validation paragraph ends with R-3: "The host gating rev
 failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
 local file link. R-5 at `bf9c7e21` is clean. These are spec reviews only; no test has run yet." The Review Log now also has R-4 at `d4beb7d8` ("0 blocking, 1 should-fix, 1 nit"), and the current revision (bf9c7e21) applies R-4 F-01 and F-02: it makes the failed or unknown push fallback the same in the Owner summary, L-02, AC-02 and AC-05, and adds "give no hosted link and, instead of the local file link above" to L-02. The summary does not mention R-4 or those changes. `conventions/feature-documents.md` (Owner summary in Context) says to refresh the summary "when scope, proof or decisions change and before asking for acceptance". This changes nothing an implementer builds or a proof checks. I checked the rest of the diff since d4beb7d8 and the sections that state L-02 and its fallback (Owner summary, Design / L-02, AC-02, Test Plan / AC-05). All four now state the same rule, and L-02's "the local file link above" correctly points to `plugins/vh-adlc/references/loop.md:18` in the section L-02 is appended to. `vh-adlc lint` passes. `vh-adlc gate planned` fails only on `spec_review_fresh` (baseline-changed) and `accepted`, which is expected before this review and acceptance are recorded.
 PROPOSAL: Add one sentence to the summary's validation paragraph saying R-4 found no blocking issues and that this revision makes the failed or unknown push fallback the same everywhere and says the hosted link rule replaces the local file link for owner items.
+
+### R-6
+
+CRITERION: AC-01 `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+VERDICT: met
+EVIDENCE: At `78359ccd`, I compared `plugins/vh-adlc/references/loop.md:22` with the accepted L-01 text. The live paragraph matches exactly. `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` passed all six tests, including the check that rejects removing the requirement for an exact reply.
+
+CRITERION: AC-02 `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
+VERDICT: met
+EVIDENCE: At `78359ccd`, I compared `plugins/vh-adlc/references/loop.md:24` with the accepted L-02 text. The live paragraph matches exactly, including the fallback for a failed push or unknown result. The sentence suite passed all six tests. F-01 records limits in the automated proof.
+
+CRITERION: AC-03 `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+VERDICT: met
+EVIDENCE: At `78359ccd`, I compared `plugins/vh-adlc/references/orchestrate.md:148` and `:150` with S-27 and O-01. They match exactly and are consecutive live paragraphs in Communication and stops. The sentence suite passed all six tests. F-01 records limits in the automated proof.
+
+CRITERION: AC-04 Both plugin manifests carry the same version, changed from `origin/main`'s.
+VERDICT: met
+EVIDENCE: I read both manifests from `78359ccd` and from the dispatch clone's `origin/main` at `f8fb4710`. Both candidate manifests carry `0.41.0` and both base manifests carry `0.37.0`. `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` passed all 84 tests, including the manifest and version-change checks.
+
+CRITERION: AC-05 A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
+VERDICT: not verified
+EVIDENCE: I installed `78359ccd` from a scratch copy into isolated Claude Code and Codex configurations. The installed references matched the target files byte for byte, and `bun scripts/loop/cli.ts context` from each installed package reported `0.41.0`. Neither isolated configuration was signed in, so I could not observe a live spec acceptance request, the repeated status tables, or the empty state.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design and Test Plan / AC-01, AC-02, AC-03 sentence proof, `tests/vh-adlc/loop/owner-asks.test.ts:54`
+EVIDENCE: At `78359ccd`, the checker looks for the next `##` heading before removing fenced code and recognises only backtick fences. In scratch copies, adding a backtick-fenced `## Example heading` before the unchanged L-02 made the presence test report L-02 missing. Wrapping L-02 or O-01 in a tilde fence left all six tests passing in each copy.
+PROPOSAL: Exclude fenced code and HTML comments before identifying section boundaries and checking paragraph order. Add regression cases for a fenced heading and for required text inside a tilde fence.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, `docs/specs/owner-ask-links.md:70`
+EVIDENCE: The summary says “no test has run yet” at `78359ccd`. The same commit records automated evidence for AC-01 through AC-04, and both checker files passed in this review.
+PROPOSAL: Update the summary with the observed automated checks and the pending live-session check.
 
 ## Sources
 
