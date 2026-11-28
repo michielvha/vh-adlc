@@ -1,0 +1,79 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
+
+const cli = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/retro/cli.ts");
+const roots: string[] = [];
+afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+
+const env = {
+  ...gitEnvironment(), GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+  GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+};
+
+function git(cwd: string, ...args: string[]): string {
+  const result = Bun.spawnSync(["git", "-C", cwd, ...args], { env, stdout: "pipe", stderr: "pipe" });
+  if (result.exitCode !== 0) throw Error(`fixture git ${args.join(" ")}: ${result.stderr.toString()}`);
+  return result.stdout.toString().trim();
+}
+
+// Every ref, the index and the working tree: what a remote call or fetch would change.
+function gitState(repo: string): string {
+  return [git(repo, "for-each-ref", "--format=%(refname) %(objectname)"), git(repo, "status", "--porcelain=v2", "--branch"), git(repo, "rev-parse", "HEAD")].join("\n");
+}
+
+test("retro's context reads the loop settings locally and leaves Git untouched even when origin has moved (R-18 F-01)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-"));
+  roots.push(root);
+  const origin = join(root, "origin.git"), seed = join(root, "seed"), repo = join(root, "repo");
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  mkdirSync(join(seed, ".vh-adlc"), { recursive: true });
+  git(seed, "init", "-q", "-b", "main");
+  writeFileSync(join(seed, ".vh-adlc", "loop.yaml"), "schema_version: 1\nproject_procedure: PROC.md\ninstruction_files:\n  - AGENTS.md\n");
+  writeFileSync(join(seed, "PROC.md"), "# Procedure\n");
+  writeFileSync(join(seed, "AGENTS.md"), "# Agents\n");
+  git(seed, "add", "-A");
+  git(seed, "commit", "-q", "-m", "start");
+  git(seed, "remote", "add", "origin", origin);
+  git(seed, "push", "-q", "origin", "main");
+  git(root, "clone", "-q", origin, repo);
+  // Origin moves on after the clone; a fetch would move refs/remotes/origin/main.
+  writeFileSync(join(seed, "AGENTS.md"), "# Agents, changed\n");
+  git(seed, "commit", "-q", "-am", "later");
+  git(seed, "push", "-q", "origin", "main");
+  const before = gitState(repo);
+  const sub = join(repo, "deep");
+  mkdirSync(sub);
+  const child = Bun.spawnSync(["bash", "-c", `cd "$(git rev-parse --show-toplevel)" && "${process.execPath}" "${cli}" context --repo .`], { cwd: sub, env, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  const body = JSON.parse(child.stdout.toString()) as { status: string; read: string[]; plugin: { stale: boolean } };
+  expect(body.status).toBe("ok");
+  expect(body.read).toEqual(["AGENTS.md", "PROC.md"]);
+  expect(typeof body.plugin.stale).toBe("boolean");
+  expect(body).not.toHaveProperty("freshness");
+  expect(gitState(repo)).toBe(before);
+});
+
+test("retro's context makes no remote call: an unreachable origin changes nothing and costs nothing (R-18 F-01)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-offline-"));
+  roots.push(root);
+  const repo = join(root, "repo");
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(join(repo, "AGENTS.md"), "# Agents\n");
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", "start");
+  // A remote command that records any use of origin.
+  const marker = join(root, "origin-was-used");
+  git(repo, "remote", "add", "origin", "ext::sh -c touch% " + marker.replaceAll(" ", "% ") + "% &&% false");
+  git(repo, "config", "protocol.ext.allow", "always");
+  const before = gitState(repo);
+  const child = Bun.spawnSync([process.execPath, cli, "context", "--repo", "."], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { read: string[] }).read).toEqual([]);
+  expect(existsSync(marker)).toBe(false);
+  expect(gitState(repo)).toBe(before);
+});

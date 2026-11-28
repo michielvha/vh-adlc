@@ -56,8 +56,8 @@ or uses a value outside this table. Correct the draft and save again.
 
 ## History
 
-Run `history --dir <folder>` with `--exclude <file name>` for every report a retro run saved earlier in
-this conversation. It returns the excluded reports, the reports it skipped because their block is
+Run `bun scripts/retro/cli.ts history --repo .`, adding `--exclude <report name>` for every report a
+retro run saved earlier in this conversation; it works out the report folder itself. It returns the excluded reports, the reports it skipped because their block is
 newer or does not parse, and every other report's candidates, each with its report's file name.
 
 Compare each new candidate only with returned candidates of the same category and home class. When
@@ -73,7 +73,7 @@ nothing. Each line holds a name, the regular expression flags and the expression
 
 ```retro-patterns
 pem g -----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
-header gi \b(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"?[ \t]*:[ \t]*(?<secret>(?![ \t`*]|<REDACTED>|"<REDACTED>")(?:"(?:[^"\\\r\n]|\\.)*"|[^\r\n"`]+))
+header gi \b(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"?[ \t]*:[ \t]*`?(?<secret>(?![ \t`*]|<REDACTED>|"<REDACTED>")(?:"(?:[^"\\\r\n]|\\.)*"|[^\r\n"`]+))
 bearer gi \bBearer[ \t]+(?<secret>(?!<REDACTED>)[A-Za-z0-9._~+/=-]{16,})
 url g \b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:(?<secret>(?!<REDACTED>)[^\s@/]+)@
 aws g \b(?:AKIA|ASIA)[A-Z0-9]{16}\b
@@ -81,5 +81,5 @@ github g \b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20
 slack g \bxox[abposr]-[A-Za-z0-9-]+
 sk g \bsk-[A-Za-z0-9_-]{20,}
 jwt g \beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
-keyvalue gi [A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey|private_key|credential)[A-Za-z0-9_.-]*"?[ \t]*[:=][ \t]*(?<secret>(?![*`]|<REDACTED>|"<REDACTED>"|'<REDACTED>')(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|[^\s"',;}`]+))
+keyvalue gi [A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey|private_key|credential)[A-Za-z0-9_.-]*"?[ \t]*[:=][ \t]*`?(?<secret>(?![*`]|<REDACTED>|"<REDACTED>"|'<REDACTED>')(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|[^\s"',;}`]+))
 ```

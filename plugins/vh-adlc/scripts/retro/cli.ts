@@ -4,11 +4,14 @@
 // every path itself, so nothing from the repository, a report or the session reaches a command line.
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
+import { loopContext } from "../loop/procedure";
+import { pluginStatus } from "../loop/plugin-version";
+import { loadLoopSettings } from "../loop/settings";
 import { reportFolder } from "./folder";
 import { readHistory } from "./history";
 import { save } from "./save";
 
-const USAGE = "usage: cli.ts folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < report.md";
+const USAGE = "usage: cli.ts context --repo PATH | folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < report.md";
 // The only names history accepts to exclude: the names save prints.
 const REPORT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-[0-9a-f]{6}\.md$/;
 
@@ -25,6 +28,15 @@ async function main(argv: string[]): Promise<number> {
   } });
   const [command] = parsed.positionals;
   if (parsed.positionals.length !== 1) throw Error(USAGE);
+  // The reading list and plugin status, from the local checkout only. The loop's own `context` also
+  // fetches origin to check instruction freshness; retro makes no remote call and changes no Git state,
+  // so it reads the same list without that step (R-18 F-01).
+  if (command === "context") {
+    if (!parsed.values.repo) throw Error(USAGE);
+    const settings = loadLoopSettings(parsed.values.repo);
+    console.log(JSON.stringify({ status: "ok", ...loopContext(settings), plugin: pluginStatus(settings.root) }));
+    return 0;
+  }
   if (command === "folder") {
     if (!parsed.values.repo) throw Error(USAGE);
     console.log(JSON.stringify({ status: "ok", folder: reportFolder(parsed.values.repo) }));

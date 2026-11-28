@@ -11,6 +11,9 @@ const token = (prefix: string, length: number) => prefix + "a1B2c3D4e5".repeat(M
 const pem = ["-----BEGIN RSA PRIVATE KEY-----", ...Array.from({ length: 12 }, (_, i) => token(`MIIE${i}`, 60)), "-----END RSA PRIVATE KEY-----"].join("\n");
 const jwt = `eyJ${token("hbGciOiJIUzI1NiJ9", 20)}.${token("eyJzdWIiOiIxIn0", 20)}.${token("sig", 30)}`;
 const secrets: Record<string, [string, string]> = {
+  // A credential quoted as a Markdown code span, as a report quotes evidence (R-18 F-03).
+  headerCode: [`Authorization: \`Basic ${token("cGFzc3dk", 24)}\``, token("cGFzc3dk", 24)],
+  keyCode: [`api_key: \`${token("kc", 18)}\``, token("kc", 18)],
   pem: [pem, pem],
   authorization: [`Authorization: Basic ${token("dXNlcjpw", 24)}`, token("dXNlcjpw", 24)],
   proxy: [`Proxy-Authorization: Basic ${token("cHJveHk6", 24)}`, token("cHJveHk6", 24)],
@@ -135,6 +138,9 @@ const refusals: Record<string, string> = {
   recursNotList: report("Body.", [candidate({ recurs: "earlier.md" })]),
   proseAfterBlock: `${report("Body.")}\nA closing paragraph after the block.\n`,
   duplicateFormat: report("Body.").replace("format: 1\n", "format: 1\nformat: 1\n"),
+  // Other YAML forms of a repeated key (R-18 F-04).
+  flowDuplicate: "# Retro\n\n```retro-report\n{format: 2, format: 1, candidates: []}\n```\n",
+  quotedDuplicate: report("Body.").replace("format: 1\n", "\"format\": 2\nformat: 1\n"),
   duplicateField: report("Body.").replace('    severity: "medium"\n', '    severity: "medium"\n    severity: "low"\n'),
   twoBlocks: report(report("First draft.").replace("# Session retrospective\n\n", "")),
 };

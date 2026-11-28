@@ -28,9 +28,12 @@ those two locations come from the host and the plugin's installer.
 First run `cd "$(git rev-parse --show-toplevel)"` to reach the repository root without typing its
 path, and run every later command from there. On a host where each command starts afresh in the
 session's folder, a `cd` does not carry over, so `context` carries the same fixed `cd` itself. Before any write, run
-`cd "$(git rev-parse --show-toplevel)" && bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is true, stop and report its
+`cd "$(git rev-parse --show-toplevel)" && bun scripts/retro/cli.ts context --repo .`. If its `plugin.stale` is true, stop and report its
 `warning`; if it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh`
 prints.
+This is retro's own `context`: it reads the reading list and plugin status from the local checkout
+only. Do not run the loop's `context` instead, because it fetches origin, and retro makes no remote
+call and changes no Git state.
 
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
@@ -59,7 +62,7 @@ to it is itself recorded in the session.
    when it has exactly the shape `YYYY-MM-DDTHH-MM-SSZ-<6 hex>.md`; anything else never goes into the
    command. `history` refuses any other text there as a second check. If `history` returns an error, for example
    because the folder cannot be read, report it and stop: an unreadable history is not a first run.
-4. Read the files `cd "$(git rev-parse --show-toplevel)" && bun scripts/loop/cli.ts context --repo .` lists, and the root instruction
+4. Read the files `cd "$(git rev-parse --show-toplevel)" && bun scripts/retro/cli.ts context --repo .` lists, and the root instruction
    files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
    in full: `<config>/CLAUDE.md` and
    the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;

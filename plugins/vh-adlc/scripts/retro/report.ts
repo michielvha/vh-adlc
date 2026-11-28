@@ -25,15 +25,29 @@ function oneOf(value: unknown, allowed: readonly string[]): value is string {
 // Takes the last retro-report block in the text and checks it field by field. Anything it cannot
 // confirm is refused, so a report history can always read what save wrote.
 // A YAML parser keeps the last of two equal keys, so a repeated key is refused before parsing (R-10 F-16).
+// Only block style is accepted, so the line check below sees every key: a flow mapping, an anchor, an
+// alias or a merge key could repeat or replace a key in a form it cannot see (R-18 F-04).
+function unsupportedForm(block: string): string | undefined {
+  for (const line of block.split("\n")) {
+    const bare = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, "\"\"");
+    if (/[{}]/.test(bare)) return "a flow mapping";
+    if (/<<\s*:/.test(bare)) return "a merge key";
+    if (/(^|[\s:,[-])[&*][^\s]/.test(bare)) return "an anchor or alias";
+  }
+  return undefined;
+}
+
 function repeatedKey(block: string): string | undefined {
   const top = new Set<string>();
   let fields = new Set<string>();
+  // A key may be quoted; "format" and format are the same key.
+  const key = String.raw`["']?([A-Za-z_][\w-]*)["']?\s*:`;
   for (const line of block.split("\n")) {
-    const topKey = /^([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
+    const topKey = new RegExp(`^${key}`).exec(line)?.[1];
     if (topKey) { if (top.has(topKey)) return topKey; top.add(topKey); continue; }
-    const item = /^\s*-\s+([A-Za-z_][\w-]*)\s*:/.exec(line);
+    const item = new RegExp(`^\\s*-\\s+${key}`).exec(line);
     if (item) { fields = new Set([item[1]]); continue; }
-    const field = /^\s+([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
+    const field = new RegExp(`^\\s+${key}`).exec(line)?.[1];
     if (field) { if (fields.has(field)) return field; fields.add(field); }
   }
   return undefined;
@@ -49,6 +63,8 @@ export function parseReport(original: string): Parsed {
   if (text.slice((last.index ?? 0) + last[0].length).trim() !== "") return refuse("the retro-report block must end the report");
   let data: unknown;
   try {
+    const form = unsupportedForm(last[1]);
+    if (form) return refuse(`the retro-report block uses ${form}; write it in block style as references/retro.md shows`);
     const repeated = repeatedKey(last[1]);
     if (repeated) return refuse(`the retro-report block repeats the key ${repeated}`);
     data = Bun.YAML.parse(last[1]);
