@@ -2,7 +2,7 @@
 issue: null
 ---
 
-# vh-adlc workstream page
+# vh-adlc command center
 
 Local prototype · 28 November 2026
 
@@ -38,22 +38,46 @@ This is an abbreviated layout example, based on an item already recorded in the 
 
 ## Architecture
 
+The orchestrator publishes changes as part of its normal work. The dashboard reads those changes from the existing GitHub ledger. Chat stays where workers report, where the owner gives instructions and where the owner answers. The page can tell the operator what is happening while the orchestrator is busy or offline.
+
 ```mermaid
 flowchart TD
     W["Claude Code and Codex sessions"] -->|Short reports and blockers| O["Workstream orchestrator"]
-    O -->|Changed records| L["GitHub workstream ledger"]
-    L -->|Read current snapshot| P["Workstream page"]
-    O -->|New asks and on-demand status| C["Owner chat"]
-    C -->|Owner decisions| O
+    C["Owner chat"] -->|Questions and answers| O
+    O -->|Typed changes| V["vh-adlc publisher"]
+    V -->|Verified overview| L["GitHub ledger"]
+    L -->|Current snapshot| P["Mac dashboard"]
 ```
 
-**Producer.** The orchestrator already owns the ledger and receives worker reports. On a material change, it submits a validated update to the affected session or decision record. Observation timestamps can advance on normal status checks without generating a chat notice. A deterministic helper merges the updates and renders the overview. It keeps the model's input and output tied to the changed records so the orchestrator can leave old reports alone. Workers continue using their existing session tools and message routes. [Workstream procedure at the investigation base](https://github.com/michielvha/vh-adlc/blob/2899246c1f594b897e871a51bef8c1514c41bf3b/plugins/vh-adlc/references/orchestrate.md#L108-L154)
+### What the skill tells the orchestrator
 
-**Source.** Keep the selected GitHub issue authoritative. Give it one clearly delimited, versioned overview section with a compact data block and a matching human view generated in the same update. The publisher preserves the rest of the issue. The record types are workstream, session and decision. Use stable session and decision IDs, so updates replace rows instead of adding copies. A decision keeps the same ID across revisions, and the older revision becomes visibly superseded. A decision can be waiting for an answer, answered with delivery unconfirmed, delivered where applicable, or withdrawn. Show earlier confirmed revisions in the decision history with a timestamp and evidence link. A conversation summary can explain an answer. The answer itself comes from the existing authorized channel. [GitHub issue update API](https://docs.github.com/en/rest/issues/issues#update-an-issue)
+Call the publisher when a session starts, is replaced or closes, when its activity or blockers materially change, and when an owner decision opens, changes target, gets an answer, is delivered or is withdrawn. Batch related changes into one call during the existing status pass. A timestamp-only observation can advance freshness without sending a chat notice. A worker report stays in the worker's normal channel. The orchestrator writes the short account of what changed and verifies facts the existing procedure requires it to check. [Orchestration procedure](../../../plugins/vh-adlc/references/orchestrate.md)
 
-**Reader.** A small read-only web process on the operator's Mac serves the page from loopback. It reads one configured ledger using existing GitHub authentication on the server. The browser gets only the validated projection. It gets no GitHub credentials and makes no model requests. Refresh while open at a bounded interval and on demand. Use page-wide source freshness and the timestamps on individual rows separately. If a source read fails, keep the last valid view in memory and label it stale. With no previous snapshot, show the source error and ledger link. Show work state as unknown when the orchestrator could not verify it. An available page is evidence that the reader is up. The row's last verified time tells you how recently the worker was checked.
+For the audit trail example, the orchestrator publishes one session update for the same session ID: **blocked**, waiting for the startup probe and API error-case fixes, merge and re-review once both land, no owner action. When the first dependency clears, it updates that row and removes the cleared blocker. The page keeps showing the second blocker without any new chat recap.
 
-**Write and recovery.** Keep the orchestrator as sole writer for one workstream and serialize updates. Re-read before changing the issue, detect a changed base, and read back after an uncertain response. A retry of the same update is harmless. An older revision cannot reopen a superseded ask. GitHub's whole-body edit leaves a race with an outside writer, so the design relies on the existing single-writer rule. The viewer rejects an incomplete or unsupported data block and keeps the last valid view. An old ledger remains readable as Markdown. To try the page on a legacy ledger, the orchestrator prepares one initial snapshot of current rows and open decisions, with unknown fields visible. Turning the page off leaves the issue and chat usable. During the pilot, compact text must be appropriate for the issue's existing audience. Keep credentials, raw chat, tool output and private local paths out of the projection.
+Keep the format at the publisher's input. The prototype uses written fixtures and the connected dashboard consumes a validated snapshot. Transcript parsing would have to infer which claims supersede earlier claims, which messages actually grant authority, and when a session belongs to the workstream. A host hook could supply lifecycle evidence later. Completing a chat turn alone says little about the status of a work item. [Claude Code hook events](https://code.claude.com/docs/en/hooks)
+
+### What the deterministic layer owns
+
+Start with a small workstream command in the existing plugin toolchain. A proposed `publish` command takes a batch of versioned JSON records on stdin. A `read` command returns the same snapshot shape to a local viewer. Reuse the plugin's GitHub read helper for the pilot. Have both paths share the same schema and decoding code. [Existing GET-only GitHub helper](../../../plugins/vh-adlc/scripts/github-read.ts)
+
+| Record | Fields and rules |
+| --- | --- |
+| **Workstream** | Ledger identity, schema version, snapshot revision and publish time. The ledger is configured outside the payload. |
+| **Session** | Stable session ID, work item, host and harness, observed state, one-sentence activity, blocker references, next step, owner action and last verified time. A replacement gets its own ID and links to the predecessor. |
+| **Decision** | Stable ask ID and numbered revision, affected work, question, options and what each allows, exact target or action, reply channel, and evidence. Track whether it is open, answered, superseded or withdrawn. Keep delivery confirmation separate from the answer. |
+
+Validate field sizes, known states, references and allowed transitions before writing. Bind updates to the configured ledger and the records' expected revisions. Identical retries are no-ops. Reject an older update that would undo a newer state. Serialize writes from the active orchestrator, re-read before applying the edit and read back after an uncertain response. Return a short receipt stating what changed or why the update was refused. A conflict stays visible until the orchestrator reconciles it. GitHub's issue update replaces the body and has no documented conditional write for this endpoint. An external edit can still race the publisher, so the pilot relies on the existing one-writer rule. [GitHub issue update API](https://docs.github.com/en/rest/issues/issues#update-an-issue), [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate)
+
+The validator can check that a decision claims the right revision and carries a source reference. The existing owner approval rules establish whether the answer is valid, and an acknowledgment or other observed evidence establishes delivery. A well-formed summary gives no authority to accept, merge or release. The same boundary applies to a worker's claim that a blocker cleared. [Orchestration decision and blocker rules](../../../plugins/vh-adlc/references/orchestrate.md)
+
+### Where it lives and how the Mac reads it
+
+Give the configured GitHub issue one marked overview section. Store the versioned snapshot there and generate its short Markdown overview from the same data during the same edit. The publisher preserves unrelated issue text. The old issue and the on-demand chat view remain useful. The Mac can read the same record whether the orchestrator runs on the Mac or on Fedora. The existing issue audience must be allowed to see every published field. Use a suitable owner-selected ledger and keep transcripts, tool output, credentials and private local paths out of the snapshot.
+
+Serve the dashboard on Mac loopback. The local process uses existing GitHub authentication to read the configured issue. The browser receives only the validated view. Opening or refreshing the page triggers zero model calls. Show the last successful ledger read and each row's last verified time separately. If a fetch fails or the schema is unsupported, keep the last valid view in memory and mark it stale. If the reader has no valid view, show that state and offer the ledger link. Use **Unknown** when a particular worker could not be verified.
+
+Start from one deliberate snapshot of an existing workstream. The orchestrator carries over active rows and current decisions and leaves uncertain fields unknown. When an orchestrator restarts or hands off, it reads the latest validated snapshot before writing. The pilot adds no broker or local database. Review those choices when actual update volume, offline persistence or multiple independent writers require them.
 
 ## What already exists
 
@@ -71,6 +95,7 @@ The part worth building is the workstream view that uses vh-adlc's own decisions
 | --- | --- |
 | Catch up from one page. | Load a sanitized workstream with Claude and Codex sessions, an active task, a dependency blocker, a pending owner question, a replacement and a finished item. Have the owner find the next decision and explain two blockers without opening a transcript. Compare with the same task using today's ledger. |
 | Each decision has one current entry and a trustworthy history. | Publish the same ask twice, replace its target revision, record a reply and then confirm delivery. Check that only one current record appears, the older revision is marked superseded, delivery is shown separately, and the completed decision appears in history. |
+| An ordinary workstream status pass drives the page. | Use a disposable ledger and one Claude Code orchestrator. Have it record an observed blocker, then clear one dependency through its normal workflow. Check that both views show the same row with the remaining blocker, and that no transcript is read by the viewer. Stop and resume the writer to check recovery from the ledger. |
 | The page is cheap to open and honest about outages. | Refresh repeatedly with a fake GitHub response and assert zero agent calls. Try a timeout, invalid data and recovery. Check the last-known view and timestamps, the first-load error, and the transition back to a valid view. |
 | The source stays reviewable and permission stays with the existing workflow. | Verify a write preserves unrelated issue text, conflicts are surfaced, and the viewer exposes neither credentials nor a write route. Exercise the page at two widths and confirm every state can be read without color. |
 
