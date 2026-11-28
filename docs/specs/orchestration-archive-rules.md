@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised for R-8; waiting for the orchestrator-directed gating pass and renewed acceptance."
+status_description: "Gating pass R-9 is clean; waiting for the owner's renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over and its open work is kept; and it archives nothing outside its workstream that the owner has not picked."
@@ -326,6 +326,7 @@ None.
 | 2026-11-28 | R-6 | spec | `e23b29e8` | gpt-6.2-sol | procedural | drift follow-up: 2 blocking, 6 should-fix, 3 nit; convergence trigger fired, stopped for the owner |
 | 2026-11-28 | R-7 | spec | `9940c726` | gpt-6.2-sol | procedural | after the narrowing: 2 blocking, 5 should-fix, 1 nit; stopped, no further revision without a decision |
 | 2026-11-28 | R-8 | spec | `c0d460c3` | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix, 1 nit; F-01 traces to the R-7 revision, F-02 to the pending-or-failed exception the earlier rules already had |
+| 2026-11-28 | R-9 | spec | `c82dd924` | claude-opus-5-5 | procedural | gating pass on the host route, directed by the orchestrator under the owner's delegation (ledger #179) after Codex passes R-5 to R-8 kept raising new edge cases; clean: 0 blocking, 1 should-fix, 2 nit |
 
 ### R-1
 
@@ -706,6 +707,29 @@ SEVERITY: nit
 WHERE: Context, Owner summary (scope of the change). Scope, Out of scope (script or watcher). Design, Required sentences (S-55) and How the rules read together (Forge read).  
 EVIDENCE: The revised summary keeps “No new code or tool runs” and then says the orchestrator reads the work item's state with the forge CLI before archiving. S-55 adds that read to Close-out, while the existing status pass requires forge reads for recorded blockers (`plugins/vh-adlc/references/orchestrate.md:130-134`).  
 PROPOSAL: Say that the feature adds no script or watcher and that Close-out uses the existing forge CLI to check whether work has finished.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Required sentences (S-56, and S-36 where it sends a recreated pending or failed session to the taken-over rules); Context, Owner summary ("a session that never got a worktree can be archived once the orchestrator records that it has none"); Design, How the rules read together (Pending and failed sessions)
+EVIDENCE: The R-8 revision answers R-8 F-03 by changing S-56 to "only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger". In the reference, both kinds of report come from the sub-session. A handoff is something "Sub-sessions send ... to the orchestrator by message" (`plugins/vh-adlc/references/orchestrate.md:213`, S-37), and a state report is the paused session's "report its state by message" (`orchestrate.md:164`, S-44). The case R-8 F-03 raised is a pending session with no worker, or a start that failed before provisioning (`orchestrate.md:80`, incident 15 at `:255`). Such a session has no worker, so it can send neither report, and S-56 still requires "its" report. The Owner summary instead says the orchestrator records it. One implementer would let the orchestrator write that record itself. Another would wait for a report that never comes, so the pending session keeps its slot, and S-12 (`orchestrate.md:80`) blocks new starts until another session is archived. The pending-or-failed bullet in How the rules read together does not mention the case at all.
+PROPOSAL: Say in S-56 that for a session with no worker, the orchestrator's own ledger record that it checked and found no worktree, branch or uncommitted changes takes the place of the handoff or state report. Use the same wording in the Owner summary and in the pending-or-failed bullet.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, first "Not handled" line ("issue closure counts only for work the ledger shows has nothing to merge"); Context, Owner summary, State paragraph (same phrase)
+EVIDENCE: The R-8 revision narrows the issue-closure route in S-55, the Work finished glossary row, the Owner summary and the Forge read bullet to "a work item with no branch or PR that the ledger shows has nothing to merge". The Scope stated limit still gives the older condition, the ledger only, and so does the State paragraph's list of earlier fixes. Neither contradicts S-55, since "only" sets no sufficient condition, but this leaves two statements of the same rule.
+PROPOSAL: Add "with no branch or PR" to the Scope stated limit. Leave the State paragraph alone or make the same edit there.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Review Log, ### R-8
+EVIDENCE: `vh-adlc lint docs/specs/orchestration-archive-rules.md --repo . --plugin-pin e79eaa6a...` at c82dd924 returns `"result":"fail"` with `review-records-malformed`: "review R-8 does not hold complete finding records or exactly NO FINDINGS" (line 659). The R-8 record lines end in two trailing spaces, for example `FINDING: F-01  `, and so they do not match `record_finding: '^FINDING: F-\d{2,}$'` or `record_severity`. This is outside the normative baseline and changes nothing that gets built.
+PROPOSAL: Remove the trailing spaces from the R-8 record lines so lint passes, or confirm that lint passes once a newer review is the latest.
 
 ## Sources
 
