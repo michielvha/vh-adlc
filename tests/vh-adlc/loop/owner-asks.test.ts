@@ -45,18 +45,32 @@ function requiredSentences(doc: string): Map<string, string> {
   return out;
 }
 
-// paragraphs splits one `## ` section of a reference into its live paragraphs: code fences and HTML
-// comments are dropped, and each remaining block between blank lines is one paragraph.
+// live blanks every HTML comment and every backtick or tilde code fence, so neither a fenced heading nor
+// fenced or commented text counts as part of the reference.
+function live(reference: string): string[] {
+  const out: string[] = [];
+  let fence = "";
+  for (const line of reference.replace(/<!--[\s\S]*?-->/g, "\n\n").split("\n")) {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+    if (fence === "" && marker) {
+      fence = marker;
+      out.push("");
+    } else if (fence !== "") {
+      if (line.trim().startsWith(fence[0].repeat(fence.length)) && line.trim().replace(/[`~]/g, "") === "") fence = "";
+      out.push("");
+    } else out.push(line);
+  }
+  return out;
+}
+
+// paragraphs splits one `## ` section of a reference into its live paragraphs, each block between blank
+// lines being one paragraph.
 function paragraphs(reference: string, heading: string): string[] {
-  const lines = reference.split("\n");
+  const lines = live(reference);
   const start = lines.indexOf(heading);
   if (start < 0) return [];
   const after = lines.findIndex((l, i) => i > start && /^## /.test(l));
-  const body = lines
-    .slice(start + 1, after < 0 ? undefined : after)
-    .join("\n")
-    .replace(/<!--[\s\S]*?-->/g, "\n\n")
-    .replace(/^```[\s\S]*?^```[^\n]*$/gm, "\n\n");
+  const body = lines.slice(start + 1, after < 0 ? undefined : after).join("\n");
   return body.split(/\n\s*\n/).map(normalise).filter((p) => p !== "");
 }
 
@@ -123,6 +137,25 @@ describe("owner asks the owner can act on", () => {
     expect(missing(sentences, { ...references, [ORCHESTRATE]: elsewhere }, sentence27)).toEqual(["O-01"]);
     const later = without.replace("Each shared code area has one owning session at a time.", `Each shared code area has one owning session at a time.\n\n${at}`);
     expect(missing(sentences, { ...references, [ORCHESTRATE]: later }, sentence27)).toEqual(["O-01"]);
+  });
+
+  test("a fenced heading before L-02 does not end its section", () => {
+    const loop = references[LOOP];
+    const fenced = "```markdown\n## Example heading\n```\n\n";
+    const changed = { ...references, [LOOP]: loop.replace("## Link the work you refer to\n\n", `## Link the work you refer to\n\n${fenced}`) };
+    expect(changed[LOOP]).not.toBe(loop);
+    expect(missing(sentences, changed, sentence27)).toEqual([]);
+  });
+
+  test("L-02 or O-01 inside a tilde fence fails the check", () => {
+    for (const id of ["L-02", "O-01"]) {
+      const file = PLACES[id].file;
+      const text = normalise(sentences.get(id)!);
+      const at = references[file].split(/\n\s*\n/).find((p) => normalise(p).includes(text))!;
+      expect(at).toBeDefined();
+      const changed = { ...references, [file]: references[file].replace(at, "~~~text\n" + at + "\n~~~") };
+      expect(missing(sentences, changed, sentence27)).toEqual([id]);
+    }
   });
 
   test("a document listing L-01 twice, or missing O-01, fails", () => {
