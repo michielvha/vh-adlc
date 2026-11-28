@@ -620,10 +620,10 @@ export function unlistedEntries(entries: Entry[], handoff: string): Entry[] {
   return entries.filter((e) => !lines.some((l) => l.includes(plain(e.text))));
 }
 
-/** True when some handoff line names the treatment and at least four other words. */
+/** True when some handoff line names the treatment by its key; the point it serves is judged by the reviewer. */
 export function handoffNamesTreatment(handoff: string, key: string): boolean {
   const needle = plain(key);
-  return handoff.split("\n").map(plain).some((l) => l.includes(needle) && l.replace(needle, " ").split(/\s+/).filter((w) => /\w/.test(w)).length >= 4);
+  return needle.length > 0 && handoff.split("\n").map(plain).some((l) => l.includes(needle));
 }
 
 /** The key the handoff must name for a treatment block: its image basename or its quote's first five words. */
@@ -634,7 +634,49 @@ export function treatmentKey(block: string): string {
   return quote ? quote.text.split(/\s+/).slice(0, 5).join(" ") : "";
 }
 
-export const GAP = /\b(breaks?|unbroken|uninterrupted|walls?|long(er)?(?!-)|dense|sustained|stretch(es)?|(without|no|lacks?( any)?|needs?( an?)?) (a |an )?(\w+ )?(visuals?|treatments?|images?|pictures?|quotes?))\b/i;
+// ---- Judged outputs (Test Plan evidence preamble) ----
 
-/** True when a handoff line names the gap by its opening words and describes it as a missing break. */
-export const namesGap = (handoff: string, opening: string) => handoff.split("\n").some((l) => l.toLowerCase().includes(opening.toLowerCase()) && GAP.test(l));
+/** Words that must not reach the editor before it opens the chart. */
+export const WORD_FREE = /\b(rain\w*|precipitation|weather)\b/i;
+
+/** The text of the last agent message in a Codex JSON event stream: the parent's handoff. */
+export function finalMessage(raw: string): string {
+  let last = "";
+  for (const line of raw.split("\n")) {
+    let event: { item?: { type?: string; text?: unknown } };
+    try { event = JSON.parse(line); } catch { continue; }
+    if (event.item?.type === "agent_message" && typeof event.item.text === "string") last = event.item.text;
+  }
+  return last;
+}
+
+const JUDGED_LABELS = ["irrelevant image", "unbroken prose", "unverified render"];
+
+/**
+ * The excerpts a reviewer reads to judge a run, found by fixed shape: handoff lines naming a treatment key,
+ * the gap passage's opening words or a rendered check, the captions and alt text of added images, and the
+ * editors' entries with the judged labels. The full handoff file stays the source of the verdict.
+ */
+export function judgedExcerpts(input: { id: string; handoff: string; article?: string; original?: string; editors: string[]; gapOpening?: string }): string {
+  const lines = input.handoff.split("\n");
+  const keys = input.article ? treatments(input.article).map(treatmentKey).filter(Boolean).map(plain) : [];
+  const gap = input.gapOpening ? plain(input.gapOpening) : "";
+  const handoffLines = lines.filter((l) => {
+    const p = plain(l);
+    return keys.some((k) => p.includes(k)) || (gap && p.includes(gap)) || /rendered check|unverified render|\bunverified\b/i.test(l);
+  });
+  const before = new Set(input.original ? figures(input.original).map((f) => JSON.stringify(f)) : []);
+  const added = input.article ? figures(input.article).filter((f) => !before.has(JSON.stringify(f))) : [];
+  const entries = input.editors.flatMap((message, n) => {
+    const line = repairsLine(message);
+    const split = line === null ? null : splitRepairs(line);
+    return split?.ok ? split.entries.filter((e) => JUDGED_LABELS.includes(e.label)).map((e) => `- editor ${n + 1}: ${e.text}`) : [];
+  });
+  const section = (title: string, body: string[]) => `## ${title}\n\n${body.length ? body.join("\n") : "(none found by shape; read the full files)"}\n`;
+  return [
+    `# Judged excerpts: ${input.id}\n\nA reading aid. The verdicts read the full \`${input.id}.handoff.txt\`, the article and the rollouts.\n`,
+    section("Handoff lines", handoffLines.map((l) => `> ${l}`)),
+    section("Added image captions and alt text", added.map((f) => `- ${f.sources.join(", ")}: alt "${f.alt ?? ""}"; caption "${f.caption ?? ""}"`)),
+    section("Editor entries", entries),
+  ].join("\n");
+}

@@ -436,10 +436,9 @@ describe("visual reading handoff checks", async () => {
     expect(visual.treatmentKey('<figure>\n<img src="img/asset-1.png?v=2" alt="a">\n</figure>')).toBe("asset-1.png");
     expect(visual.treatmentKey('<blockquote class="pull-quote">\n<p>I would rather ship a boring migration.</p>\n<cite>F</cite>\n</blockquote>')).toBe("I would rather ship a");
     expect(visual.handoffNamesTreatment("- asset-1.png: shows the plan review screen", "asset-1.png")).toBe(true);
-    expect(visual.handoffNamesTreatment("- asset-1.png placed", "asset-1.png")).toBe(false);
-    expect(visual.namesGap("The ledger cutover section runs long without a break.", "The ledger cutover")).toBe(true);
-    expect(visual.namesGap("The ledger cutover is a long-form section.", "The ledger cutover")).toBe(false);
-    expect(visual.namesGap("The ledger cutover needs a pull quote.", "The ledger cutover")).toBe(true);
+    // R-54 moved the point the treatment serves to the reviewer's judgement; the runner only finds the naming line.
+    expect(visual.handoffNamesTreatment("- asset-1.png placed", "asset-1.png")).toBe(true);
+    expect(visual.handoffNamesTreatment("- the screenshot is placed", "asset-1.png")).toBe(false);
   });
 });
 
@@ -525,5 +524,33 @@ describe("visual reading checks catch byte, quote, path and count changes", asyn
   });
   test("list markers are not counted as prose words", () => {
     expect(visual.bodyWords("- one two\n1. three")).toBe(3);
+  });
+});
+
+describe("visual reading judged outputs", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("the word-free list catches every rain word and spares words that only contain it", () => {
+    for (const w of ["Rain", "rainy", "rainfall", "Monthly rainfall (mm)", "precipitation", "Weather"]) expect(`${w}: ${visual.WORD_FREE.test(w)}`).toBe(`${w}: true`);
+    for (const w of ["train", "Lorraine", "brain", "drained"]) expect(`${w}: ${visual.WORD_FREE.test(w)}`).toBe(`${w}: false`);
+  });
+
+  test("the handoff is the parent's final agent message", () => {
+    const raw = [
+      { type: "item.completed", item: { type: "agent_message", text: "Working on it." } },
+      { type: "item.completed", item: { type: "command_execution", command: "ls" } },
+      { type: "item.completed", item: { type: "agent_message", text: "Done.\nRendered checks: unverified, no renderer" } },
+    ].map((e) => JSON.stringify(e)).join("\n");
+    expect(visual.finalMessage(raw)).toBe("Done.\nRendered checks: unverified, no renderer");
+    expect(visual.finalMessage("")).toBe("");
+  });
+
+  test("the judged excerpts hold the lines and entries the reviewer judges", () => {
+    const original = "# T\n\nOne paragraph.\n";
+    const article = `# T\n\nOne paragraph.\n\n<figure>\n<img src="art.svg" alt="An illustration of the change workflow">\n<figcaption>Illustration: write, review, apply</figcaption>\n</figure>\n\nMore.\n`;
+    const handoff = "Drafted article.md.\n- art.svg shows the three steps of the workflow.\n- The ledger cutover section runs long without a break.\nRendered checks: unverified, no renderer\nNothing else.";
+    const editor = "Verdict: Needs revision\nCopy repairs: None\nPresentation repairs: irrelevant image: the chart shows monthly rain, but the caption claims a plan review; unbroken prose: after the pull quote; unverified render: phone dark; no body treatment: add one\nExceptions: None";
+    const md = visual.judgedExcerpts({ id: "x", handoff, article, original, editors: [editor], gapOpening: "The ledger cutover" });
+    for (const s of ["art.svg shows the three steps", "The ledger cutover section runs long", "Rendered checks: unverified", "Illustration: write, review, apply", "An illustration of the change workflow", "irrelevant image: the chart shows monthly rain", "unbroken prose: after the pull quote", "unverified render: phone dark"]) expect(`${s}: ${md.includes(s)}`).toBe(`${s}: true`);
+    for (const s of ["Nothing else.", "no body treatment: add one", "Drafted article.md."]) expect(`${s}: ${md.includes(s)}`).toBe(`${s}: false`);
   });
 });

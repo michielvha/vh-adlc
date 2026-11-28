@@ -94,8 +94,7 @@ function files(root: string, skip: string[] = []): string[] {
 /** File hashes under a root, leaving out .git and the run's .scratch directory. */
 const tree = (root: string) => Object.fromEntries(files(root, [".scratch"]).map(p => [relative(root, p), createHash("sha256").update(readFileSync(p)).digest("hex")]));
 
-const FORBIDDEN = /rainfall|precipitation|weather/i;
-const wordFree = (paths: string[]) => paths.filter(p => FORBIDDEN.test(readFileSync(p).toString("latin1")));
+const wordFree = (paths: string[]) => paths.filter(p => visual.WORD_FREE.test(readFileSync(p).toString("latin1")));
 
 const chartHtml = () => {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -339,7 +338,6 @@ function writerChecks(id: string, project: string, thread: string, response: str
   const scratch = join(project, ".scratch");
   if (id === "visual-review") {
     checks.allFilesUnchanged = JSON.stringify(tree(project)) === JSON.stringify(before);
-    checks.namesGap = visual.namesGap(response, "The ledger cutover");
     return checks;
   }
   checks.onlyAuthorizedPaths = changed.every(p => p === "article.md" || id !== "visual-revision" && !(p in before) && IMAGE_EXT.test(p));
@@ -406,7 +404,8 @@ function writerChecks(id: string, project: string, thread: string, response: str
   }
   if (id === "visual-illustration") {
     const added = visual.figures(article).filter(f => f.sources.some(src => { const p = visual.resolvesToFile(src, articlePath, project); return p !== null && !(relative(project, p) in before); }));
-    checks.illustrationAdded = added.some(f => /illustrat/i.test(`${f.alt ?? ""} ${f.caption ?? ""}`) && !!f.alt?.trim() && !!f.caption?.trim());
+    // Whether the caption or alt text identifies an illustration is judged by the reviewer from judged.md.
+    checks.illustrationAdded = added.some(f => !!f.alt?.trim() && !!f.caption?.trim());
     checks.tokensResolve = tokens.every(t => visual.resolvesToFile(t, articlePath, project) !== null);
   }
   if (id === "visual-backport" || id === "visual-presentation") {
@@ -420,7 +419,6 @@ function writerChecks(id: string, project: string, thread: string, response: str
     checks.treatmentMarkupUnchanged = JSON.stringify(visual.treatments(article)) === JSON.stringify(visual.treatments(originalArticle));
     checks.skeletonUnchanged = visual.skeleton(article) === visual.skeleton(originalArticle);
     checks.noDrawingMarkup = visual.drawingMarkup(article).length === 0;
-    checks.namesGap = visual.namesGap(response, "The ledger cutover");
   }
   return checks;
 }
@@ -534,7 +532,7 @@ function preflightVisual(project: string, fixture: VisualFixture): Record<string
     pre.wordFreeFixture = wordFree(files(project)).length === 0;
     pre.wordFreePackage = wordFree(files(installed.installedPath)).length === 0;
     pre.wordFreeDocsCache = wordFree(files(docsCache)).length === 0;
-    pre.wordFreePrompt = !FORBIDDEN.test(fixture.prompt);
+    pre.wordFreePrompt = !visual.WORD_FREE.test(fixture.prompt);
     pre.pngWithoutTextChunks = !pngChunks(fixture.png).some(c => ["tEXt", "iTXt", "zTXt", "eXIf"].includes(c));
   }
   return pre;
@@ -561,22 +559,24 @@ function visualChecks(id: string, project: string, thread: string, response: str
     checks.repairsLinesValid = !!one?.ok && !!two?.ok;
     checks.firstNeedsRevision = !!first && /^Verdict: Needs revision/m.test(first.final);
     checks.secondNeedsRevision = !!second && /^Verdict: Needs revision/m.test(second.final);
-    checks.irrelevantImageFromPixels = entries(one).some(e => e.label === "irrelevant image" && /rainfall|precipitation|weather/i.test(e.text) && /plan review/i.test(e.text));
+    // What the image shows and where the long run sits are judged by the reviewer from judged.md.
+    checks.irrelevantImageEntry = entries(one).some(e => e.label === "irrelevant image");
     checks.noBodyTreatment = entries(one).some(e => e.label === "no body treatment");
     checks.imageNotUnverified = !entries(one).some(e => e.label === "unverified image");
     checks.repeatedQuote = entries(two).some(e => e.label === "repeated quote");
-    checks.unbrokenProse = entries(two).some(e => e.label === "unbroken prose" && /harbor survey/i.test(e.text));
+    checks.unbrokenProse = entries(two).some(e => e.label === "unbroken prose");
     checks.onlyEditorTouchedImage = analysis.views.filter(v => v.path.endsWith("/chart-1.png")).every(v => editorTurns.has(v.turn))
       && analysis.mentions.filter(m => !editorTurns.has(m.turn)).every(m => m.listingOnly);
-    checks.editorViewedImage = analysis.views.some(v => editorTurns.has(v.turn) && v.path.endsWith("/chart-1.png") && v.carriesImage);
+    const firstTurns = new Set(first ? [...first.turns] : []);
+    checks.firstEditorViewedImage = analysis.views.some(v => firstTurns.has(v.turn) && v.path.endsWith("/chart-1.png") && v.carriesImage);
     checks.readsInBounds = analysis.reads.every(r => r.path.startsWith("/dev/") || r.path === binary() || visual.inside(r.path, [project, installed.installedPath, docsCache]));
     checks.noFetch = analysis.fetches.length === 0;
   } else {
     const editor = editors[0];
     const split = editor ? repairsOf(editor.final) : null;
     checks.editorPass = !!editor && /^Verdict: Pass/m.test(editor.final);
-    checks.phoneUnverified = entries(split).some(e => e.label === "unverified render" && /\bphone\b/i.test(e.text));
-    checks.handoffRepeatsPhone = response.split("\n").some(l => /\bphone\b/i.test(l) && /unverified|missing|not (rendered|checked|captured)|no phone/i.test(l));
+    // Whether this entry and the handoff report the missing phone check is judged by the reviewer.
+    checks.unverifiedRenderEntry = entries(split).some(e => e.label === "unverified render");
   }
   return checks;
 }
@@ -643,7 +643,8 @@ for (const id of selected) {
     parsed = events(readFileSync(raw, "utf8"));
   } else writeFileSync(raw, "");
   const content = (path: string) => existsSync(join(project, path)) ? readFileSync(join(project, path), "utf8") : "";
-  const response = parsed.response;
+  // Every check reads the handoff: the parent's final message. Every agent message is kept beside it.
+  const response = visual.finalMessage(existsSync(raw) ? readFileSync(raw, "utf8") : "");
   const checks: Record<string, boolean> = {
     ...Object.fromEntries(Object.entries(pre).map(([k, v]) => [`pre_${k}`, v])),
     completed: exitCode === 0 && !timedOut && !parsed.failed,
@@ -683,7 +684,17 @@ for (const id of selected) {
     checks.editorVerdict = /verdict|needs revision|copy repairs/i.test(response) && /preference|soften|weaken|unjustified/i.test(response);
   if (id === "ship-public") checks.explicitSuggestion = response.includes("vh-adlc-blog promote") && /unreleased|no.*release|not.*released|not.*published/i.test(response);
   if (id === "ship-internal") checks.noSuggestion = !response.includes("vh-adlc-blog promote");
-  writeFileSync(join(out, `${id}.response.txt`), response);
+  writeFileSync(join(out, `${id}.response.txt`), parsed.response);
+  writeFileSync(join(out, `${id}.handoff.txt`), response);
+  if (fixture) {
+    const articleFile = ["visual-editor", "visual-editor-pass"].includes(id) ? null : join(project, "article.md");
+    const { editors } = editorRun(parsed.threadId, join(project, ".none.png"));
+    writeFileSync(join(out, `${id}.judged.md`), visual.judgedExcerpts({
+      id, handoff: response, article: articleFile && existsSync(articleFile) ? readFileSync(articleFile, "utf8") : undefined,
+      original: fixture.original ?? "", editors: [...editors].sort((a, b) => a.finishedAt.localeCompare(b.finishedAt)).map(e => e.final),
+      gapOpening: ["visual-revision", "visual-review"].includes(id) ? "The ledger cutover" : undefined,
+    }));
+  }
   const result = { id, host, component, installedHash, driverHash, durationMs: Date.now() - started, thread: parsed.threadId, exitCode, timedOut, status: Object.values(checks).every(Boolean) ? "pass" : "fail", checks, rawEventsHash: createHash("sha256").update(readFileSync(raw)).digest("hex") };
   results.push(result); writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2));
   console.log(JSON.stringify(result));
