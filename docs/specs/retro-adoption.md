@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-6; waiting for the next spec review."
+status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-7; waiting for the next spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -376,7 +376,7 @@ this version with a reason, and `adopt` refuses to write over its slot.
       and skips an event that is a link, special file, readable by others or invalid, by name with a
       reason that repeats no value.
 - [ ] AC-05: Through intake, when the owner says a proposal was applied or declined, no retrospective
-      step runs; the folder holds the matching event when `adopt` returned `saved` or `unchanged`, and
+      step runs; the folder holds the matching event when `adopt` returned `saved`, and
       when `adopt` refuses, the reply gives its reason and says nothing was recorded. When the words match several keys, the skill asks, writes
       nothing and runs no retrospective step. When the owner asks how useful the retro has been, the
       reply shows every key by state, an unreadable latest entry marked with whether a last readable
