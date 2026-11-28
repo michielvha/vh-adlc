@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-7 and for the owner's agent-driven flow; R-13 is clean at 8a050cd2; waiting for the owner's acceptance."
+status: planned
+status_description: "Planned: the owner accepted the document at R-13 (8a050cd2) on 2026-11-28; tasks are next, then the claim and implementation on feat/retro-adoption."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -506,6 +506,7 @@ None.
 | 2026-11-28 | R-11 | spec | `b5391442` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator, because R-10 F-01 is #101's accepted D-07 for the fourth time and F-02 and F-03 are fixed: no blocking, 1 should-fix, 5 nits |
 | 2026-11-28 | R-12 | spec | `df3ee8fa` | claude-opus-5-5 | procedural | Scoped host re-review of the R-11 fixes: 1 blocking |
 | 2026-11-28 | R-13 | spec | `8a050cd2` | claude-opus-5-5 | procedural | Scoped host re-review of the R-12 fix: no blocking, 1 nit |
+| 2026-11-28 | R-13 | spec | `8a050cd2` | n/a | n/a | accepted by owner |
 
 ### R-1
 
