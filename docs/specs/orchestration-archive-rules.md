@@ -309,18 +309,18 @@ None.
 
 ## Deferred
 
-- D-01: A fresh forge read of every archive candidate, with unknown and closed-unmerged cleanup states. From: drift re-review R-5. Verdict: pending.
-- D-02: Holding archives until the running plugin version is confirmed during a rollout or rollback. From: drift re-review R-5. Verdict: pending.
-- D-03: Archiving with two orchestrators on one host, picks bound to host session IDs, and unclear archive results. From: drift re-review R-5. Verdict: pending.
-- D-04: A written walkthrough of the incidents as an extra proof of the delivered rules. From: drift re-review R-5. Verdict: pending.
-- D-05: Checks that both marketplace catalogs deliver the plugin at exactly the next minor version. From: drift re-review R-5. Verdict: pending.
-- D-06: Rollback and update wording that follows a running session through republishing, client update and a new session. From: drift re-review R-6. Verdict: pending.
-- D-07: A must-fail case for an old Close-out sentence left beside its replacement. From: drift re-review R-6. Verdict: pending.
-- D-08: A glossary check that reads table rows only, with a must-fail case for rows in a code block. From: drift re-review R-6. Verdict: pending.
-- D-09: The marketplace catalogs, direct-install path and orchestrate skill in `covers`, with the delivery path named. From: drift re-review R-6. Verdict: pending.
-- D-10: When a replacement may start while its paused session can't be archived safely, and whether the batched approval covers a later safe archive. From: drift re-review R-7. Verdict: pending.
-- D-11: A must-fail case for the old S-45 left beside the amended one. From: drift re-review R-7. Verdict: pending.
-- D-12: For a pending or failed session with no worker, the orchestrator's own ledger record that it found no worktree, branch or uncommitted changes standing in for the handoff or state report S-56 asks for. From: R-9 F-01, deferred at acceptance. Verdict: pending.
+- D-01: A fresh forge read of every archive candidate, with unknown and closed-unmerged cleanup states. From: drift re-review R-5. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/217.
+- D-02: Holding archives until the running plugin version is confirmed during a rollout or rollback. From: drift re-review R-5. Verdict: drop, a stale orchestrator already writes nothing, archives included, so a rollout can't trigger an archive on old rules.
+- D-03: Archiving with two orchestrators on one host, picks bound to host session IDs, and unclear archive results. From: drift re-review R-5. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/218.
+- D-04: A written walkthrough of the incidents as an extra proof of the delivered rules. From: drift re-review R-5. Verdict: drop, the incident table and the checker already tie every incident to the rules that stop it.
+- D-05: Checks that both marketplace catalogs deliver the plugin at exactly the next minor version. From: drift re-review R-5. Verdict: drop, CI's version check already fails an unchanged version, and #211 takes the version churn.
+- D-06: Rollback and update wording that follows a running session through republishing, client update and a new session. From: drift re-review R-6. Verdict: drop, the stale-session rule already covers a running session through an update or rollback.
+- D-07: A must-fail case for an old Close-out sentence left beside its replacement. From: drift re-review R-6. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/219.
+- D-08: A glossary check that reads table rows only, with a must-fail case for rows in a code block. From: drift re-review R-6. Verdict: drop, the merged glossary check reads only the reference's Glossary section, where a code block is not expected.
+- D-09: The marketplace catalogs, direct-install path and orchestrate skill in `covers`, with the delivery path named. From: drift re-review R-6. Verdict: drop, the document is complete, so covers no longer drives freshness or review scope.
+- D-10: When a replacement may start while its paused session can't be archived safely, and whether the batched approval covers a later safe archive. From: drift re-review R-7. Verdict: drop, S-57 already leaves an unsafe archive undone and asks the owner how to proceed.
+- D-11: A must-fail case for the old S-45 left beside the amended one. From: drift re-review R-7. Verdict: follow-up https://github.com/michielvha/vh-adlc/issues/219.
+- D-12: For a pending or failed session with no worker, the orchestrator's own ledger record that it found no worktree, branch or uncommitted changes standing in for the handoff or state report S-56 asks for. From: R-9 F-01, deferred at acceptance. Verdict: gap https://github.com/michielvha/vh-adlc/issues/216.
 
 ## Review Log
 
