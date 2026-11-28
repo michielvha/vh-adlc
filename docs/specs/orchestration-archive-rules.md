@@ -332,6 +332,7 @@ None.
 | 2026-11-28 | R-10 | spec | `2b6b30d6` | gpt-6.2-sol | procedural | drift re-review after merging main (docs 1fbe501): 3 blocking, 4 should-fix, 2 nit; none traces to the drift |
 | 2026-11-28 | R-11 | spec | `d2533d6d` | claude-opus-5-5 | procedural | gating pass on the host route under the owner's delegation to the orchestrator (ledger #179), because R-10 blocked only on new edge cases and deferred items; clean: NO FINDINGS; the R-9 acceptance stands with the baseline unchanged |
 | 2026-11-28 | R-12 | spec | `22c2bb6c` | gpt-6.2-sol | procedural | drift re-review after merging main again (manifests only): 2 blocking, 0 should-fix, 0 nit; repeats R-10 F-01 and F-02 |
+| 2026-11-28 | R-13 | spec | `564ac7ae` | claude-opus-5-5 | procedural | gating pass on the host route under the owner's delegation to the orchestrator (ledger #179), because R-12 repeated R-10's edge cases; clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule; the R-9 acceptance stands with the baseline unchanged |
 
 ### R-1
 
@@ -820,6 +821,15 @@ SEVERITY: blocking
 WHERE: Frontmatter goal. Context, Owner summary (takeovers, pending or failed sessions and general cleanup). Design, Glossary (Taken over), Required sentences (S-36, S-56, S-57 and S-59), and How the rules read together (Taken over is not finished, Pending and failed sessions, and Cleanup listing). Acceptance Criteria and Test Plan (AC-01 and AC-02). Tasks (T9).  
 EVIDENCE: The glossary treats a resumed copy carrying on the work as a takeover. S-36 lets ordinary Close-out archive a pending or failed session under the owner's approval to end it and redirects only an owner-approved recreation to the takeover rules. If a resumed copy is already carrying on the work, S-36 can therefore send the old session through S-57 alone and archive it before its handoff is recorded. S-59 excludes that same session from the exception during general cleanup. The owner explicitly required a recorded handoff before archiving a taken-over session, including a resumed copy. [Owner answers on the archive rules](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213799472)  
 PROPOSAL: Apply S-56 whenever the glossary classifies a session as taken over, including when the owner approves ending a pending or failed predecessor. Use the same condition in ordinary Close-out and general cleanup.
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Review Log, ### R-12
+EVIDENCE: `vh-adlc lint docs/specs/orchestration-archive-rules.md --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d` at 564ac7ae returns `"result":"fail"` with `review-records-malformed`: "review R-12 does not hold complete finding records or exactly NO FINDINGS" (line 808). The R-12 record lines end in two trailing spaces, for example `FINDING: F-01  `. R-9 F-03 found the same thing in R-8. This sits outside the normative baseline and changes nothing that gets built. It also stops mattering once a newer spec review is recorded as the latest, because R-12 then becomes history. The defect came in with the commit under review, which added the R-12 subsection. Separately, I checked R-12 F-01 and F-02, which repeat R-10 F-01 and F-02, against a baseline that has not changed since the R-9 acceptance at c82dd924. Neither is blocking. F-01 asks for a preservation check on the work-finished route. That route only covers work that is merged or that the owner has abandoned, which is exactly what the owner decided on #180 (issuecomment-7213799472). It is also strictly narrower than the earlier S-36 rule it replaces. F-02 is a wording gap: S-36 omits "that nobody takes over", which the goal and S-59 both state. S-57 still keeps the worktree, branch and uncommitted changes in that case, so no data is lost. Neither finding falls in an always-blocking class, and this scoped pass reports only blocking findings outside its scope.
+PROPOSAL: Strip the trailing spaces from the R-12 record lines, or let them stand once this pass is recorded as the latest spec review.
 
 ## Sources
 
