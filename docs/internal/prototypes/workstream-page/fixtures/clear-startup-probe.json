@@ -8,6 +8,7 @@
       "id": "1127",
       "name": "Complete the audit trail",
       "state": "blocked",
+      "reference": { "kind": "issue", "number": 1127, "state": "open" },
       "activity": "The startup probe has landed. The API error cases still block the audit trail.",
       "blockers": [
         {
@@ -25,6 +26,7 @@
       "id": "1120",
       "name": "Fix the chart startup probe",
       "state": "done",
+      "reference": { "kind": "pull-request", "number": 1120, "state": "merged" },
       "activity": "The startup probe fix has landed.",
       "blockers": [],
       "next": "The audit trail can continue when its other dependency lands.",

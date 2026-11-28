@@ -12,6 +12,7 @@
       "id": "1127",
       "name": "Complete the audit trail",
       "state": "blocked",
+      "reference": { "kind": "issue", "number": 1127, "state": "open" },
       "activity": "Waiting on the startup probe and API error-case fixes.",
       "blockers": [
         {
@@ -33,6 +34,7 @@
       "id": "1120",
       "name": "Fix the chart startup probe",
       "state": "active",
+      "reference": { "kind": "pull-request", "number": 1120, "state": "open" },
       "activity": "Checking that the startup probe handles slower starts.",
       "blockers": [],
       "next": "Run the chart checks before handing it back.",
@@ -45,6 +47,7 @@
       "id": "1171",
       "name": "Cover the API error cases",
       "state": "active",
+      "reference": { "kind": "issue", "number": 1171, "state": "open" },
       "activity": "Reviewing the retry and error responses.",
       "blockers": [],
       "next": "Record the review result.",

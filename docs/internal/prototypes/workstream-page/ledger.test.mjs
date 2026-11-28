@@ -18,8 +18,10 @@ test("clearing a dependency updates the same session and preserves the rest of t
   expect(snapshot.revision).toBe(2);
   expect(snapshot.sessions.map(({ id }) => id)).toEqual(["1127", "1120", "1171"]);
   expect(snapshot.sessions[0].state).toBe("blocked");
+  expect(snapshot.sessions[0].reference.state).toBe("open");
   expect(snapshot.sessions[0].blockers).toEqual([{ id: "1171", label: "API error cases" }]);
   expect(snapshot.sessions[1].state).toBe("done");
+  expect(snapshot.sessions[1].reference.state).toBe("merged");
   expect(snapshot.sessions[2]).toEqual(initial.sessions[2]);
   expect(published.body.startsWith(introduction)).toBe(true);
   expect(published.body.endsWith(unmanaged)).toBe(true);
@@ -62,6 +64,15 @@ test("unmanaged and damaged ledgers fail closed", () => {
   expect(() => readSnapshot(before + before)).toThrow("incomplete or ambiguous");
   expect(() => readSnapshot(before.replace('"schemaVersion":1', '"schemaVersion":2')))
     .toThrow("Unsupported workstream schema version");
+});
+
+test("GitHub references stay optional and a state must match its item type", () => {
+  const { reference, ...oldSession } = initial.sessions[0];
+  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [oldSession] });
+  expect(readSnapshot(ledger).sessions[0]).toEqual(oldSession);
+  const invalidIssue = { ...oldSession, reference: { ...reference, state: "merged" } };
+  expect(() => initializeLedger(unmanaged, { ...initial, sessions: [invalidIssue] }))
+    .toThrow("Invalid GitHub reference");
 });
 
 test("the dashboard receives the exact validated snapshot and text stays inert", () => {

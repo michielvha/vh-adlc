@@ -14,9 +14,10 @@ export const sessionStates = Object.freeze({
   failed: "Failed",
 });
 
-function requireFields(value, fields, label) {
+function requireFields(value, fields, label, optional = []) {
   if (value === null || typeof value !== "object" || Array.isArray(value) ||
-      Object.keys(value).length !== fields.length || !fields.every((key) => Object.hasOwn(value, key))) {
+      !fields.every((key) => Object.hasOwn(value, key)) ||
+      Object.keys(value).some((key) => !fields.includes(key) && !optional.includes(key))) {
     throw new Error(label + " has missing or unsupported fields");
   }
   return value;
@@ -47,9 +48,23 @@ function instant(value, label) {
   return value;
 }
 
+const referenceStates = {
+  issue: ["open", "closed"],
+  "pull-request": ["open", "draft", "closed", "merged"],
+};
+
+function forgeReference(input) {
+  const { kind, number, state } = requireFields(input, ["kind", "number", "state"], "GitHub reference");
+  if (typeof kind !== "string" || !Object.hasOwn(referenceStates, kind) ||
+      !referenceStates[kind].includes(state) || !Number.isSafeInteger(number) || number < 1) {
+    throw new Error("Invalid GitHub reference");
+  }
+  return { kind, number, state };
+}
+
 function sessionRecord(input) {
   const row = requireFields(input,
-    ["id", "name", "state", "activity", "blockers", "next", "owner", "host", "harness", "checkedAt"], "Session");
+    ["id", "name", "state", "activity", "blockers", "next", "owner", "host", "harness", "checkedAt"], "Session", ["reference"]);
   if (typeof row.state !== "string" || !Object.hasOwn(sessionStates, row.state)) {
     throw new Error("Unsupported session state");
   }
@@ -75,6 +90,7 @@ function sessionRecord(input) {
     host: line(row.host, "Host"),
     harness: line(row.harness, "Harness"),
     checkedAt: row.checkedAt === null ? null : instant(row.checkedAt, "Session check"),
+    ...(Object.hasOwn(row, "reference") ? { reference: forgeReference(row.reference) } : {}),
   };
 }
 
