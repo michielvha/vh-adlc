@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after host review R-13; waiting for its follow-up review."
+status_description: "Spec review R-14 found a blocking deletion risk in the runner's scan mode; waiting on the orchestrator before revising."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -414,6 +414,7 @@ None.
 | 2026-11-28 | R-11 | spec | `1acd84f6` | claude-opus-5-5 | procedural | 1 blocking, 1 should-fix, 3 nits |
 | 2026-11-28 | R-12 | spec | `7e4f7c0e` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; convergence trigger fired, no revision |
 | 2026-11-28 | R-13 | spec | `5fdf3959` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
+| 2026-11-28 | R-14 | spec | `627a5642` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; taken to the orchestrator before any revision |
 
 ### R-1
 
@@ -1006,6 +1007,24 @@ EVIDENCE: The new sentences say "the orchestrator chose to keep going under your
 PROPOSAL: Record the keep-going choice in the ledger with the delegation it relies on, and cite that entry. Move the R-11 and R-12 sentences to the end of the paragraph, after the R-9 changes.
 
 R-12 resolution: F-01 resolved. Design now has the runner refuse an output directory that is not new or empty, the same guard as `plugins/vh-adlc/scripts/triage/controller-clients.ts:4` (verified). A token hit deletes only the files the runner wrote, and copying into `docs/internal/evidence/owner-ask-links/` is a separate step after a clean scan. That folder already holds step2.txt and step3a.txt to step3c.txt, so the guard refuses it as `<out>`. The Owner summary, Scope, Test Plan and T11 state the same rule. The new test of the guard has the executability gap in F-01 above. F-02 resolved: the fixture repository is created inside the same temporary directory and removed with it. The citation `controller-clients.ts:21-22` still matches the token-file read. `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a...` passes at the target, and `next` returns `spec review` (baseline changed). Scope: scoped re-review since 7e4f7c0e; only the document changed between the two commits (`git diff --stat 7e4f7c0e 5fdf3959`). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / AC-05 runner paragraph (the scan-only mode sentence) and Token handling ("on a hit it deletes the output folder's contents, which the guard guarantees are only the runner's own files"); Test Plan / AC-05 (`--scan` "empties that folder"); Scope / runner and fixtures bullet ("scan-only mode"); Tasks / T11 (by reference to the AC-05 row)
+EVIDENCE: This revision adds `owner-asks-live.sh --scan <dir>`, which "runs just the token scan described below on a folder". That scan, "on a hit", "deletes the output folder's contents, which the guard guarantees are only the runner's own files". The Test Plan then requires `--scan` to fail on a planted `sk-ant-` string or the token file's value and to empty "that folder". The guard runs only in a full run, on `<out>`, and `--scan` takes any folder, so the guarantee the deletion relies on does not hold in this mode. A token scanner gets pointed at folders that may hold tokens. `grep -rl "sk-ant-"` at the target matches `docs/specs/owner-ask-links.md` and `docs/specs/personal-development-loop.spec.md`, so `--scan docs/specs` would empty the specs folder, including any uncommitted edits. `--scan ~/.config/vh-adlc` would delete the token file itself, and an evidence folder rescanned before commit would lose its transcripts on a hit. This is the same class as the data-loss risk R-12 F-01 raised, and the fix for R-13 F-01 brings it back. The product profile puts the user's repositories and credentials at stake, and losing uncommitted user files is an always-blocking data-loss defect. The ledger record the summary cites (#207 comment 7243671667) also still says "delete only files the runner wrote".
+PROPOSAL: Make `--scan` report the hits (file names only, never the value) and exit non-zero without deleting anything. Keep the deletion in the full run only, after the guard, and change the Test Plan's `--scan` case from "empties that folder" to "leaves the folder untouched and exits non-zero". Alternatively, have `--scan` delete only when the folder holds a marker file the runner wrote at start, and test that a folder without the marker is left untouched.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: nit
+WHERE: Test Plan / AC-05 ("with an empty output folder and no token file it stops with a message naming the file and creates no profile"); Design / Install (profiles go in "a new temporary directory outside both the checkout and the output directory")
+EVIDENCE: Design doesn't say where the temporary directory is created, and the runner removes it on every exit. So the test has no stated place to look to confirm "creates no profile". It can only infer this from the stop message, or by assuming the runner honours `TMPDIR`. A runner that makes the profile before checking the token, then removes it, would pass. The harm is small, because such a profile holds no token and is deleted on exit.
+PROPOSAL: Say that the runner creates its temporary directory under `$TMPDIR` (for example with `mktemp -d`), and have the test set `TMPDIR` to an empty temporary folder and check that it is still empty after the refusal.
+
+R-13 resolution: F-01 resolved, apart from the new defect in F-01 above. Design now names a seam, the `--scan <dir>` mode. It runs the guard and the token-file check before anything else, so neither refusal needs `claude` or `codex`, and it fixes the token path at `$HOME/.config/vh-adlc/claude-token`. That matches the default in `plugins/vh-adlc/scripts/triage/controller-clients.ts:21`, which also accepts a `VH_ADLC_CLAUDE_TOKEN_FILE` override that the runner doesn't use. The Test Plan runs the test with `HOME` in a temporary folder and neither CLI on `PATH`, so it fits the Linux CI job. The unobservable "only the files it wrote" case is gone. Scope, Design, the Test Plan and T11 agree. F-02 resolved: comment 7243671667 on #207 (michielvha, 2026-11-28T18:17:00Z) records the orchestrator's keep-going decision under the owner's delegation, the summary cites it, and the R-11 and R-12 sentences now close the R-9 paragraph. Checks at the target: `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7` passes; `next` returns `spec review` (baseline-changed). Scope: scoped re-review since 5fdf3959 as `review-scope` reported (full false); only the document changed between the two commits (`git diff --stat 5fdf3959 627a5642`). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
