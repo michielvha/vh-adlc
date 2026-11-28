@@ -474,6 +474,7 @@ None.
 | 2026-11-28 | R-7 | spec | `811f3c95` | claude-opus-5-5 | procedural | Scoped host re-review of the R-6 fixes: no blocking, 1 should-fix |
 | 2026-11-28 | R-8 | spec | `e0a9f6b9` | claude-opus-5-5 | procedural | Scoped host re-review of the R-7 fix: no findings |
 | 2026-11-28 | R-9 | spec | `6ab6ded6` | gpt-6.2-sol | procedural | Review of the owner's closing-question flow: 7 blocking, 3 should-fix |
+| 2026-11-28 | R-10 | spec | `1b9cb524` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix |
 
 ### R-1
 
@@ -1119,6 +1120,78 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary, fixed commands and handoff; Scope, recorded-run checks; Design, Skill closing question; AC-06 and AC-08; Test Plan, AC-06 and AC-08
 EVIDENCE: The revised AC-06 row requires a safety verdict for AC-08, but the AC-06 criterion still names AC-05 alone. The row checks delimiter provenance and reuse for `adopt` attempts only. AC-08 adds a real `save` to these runs. The #101 harness checks every `save` attempt separately at `0cb9e689`, `tests/vh-adlc/retro/runs/run.ts:52-77,473-479`. As written, the new proof can pass a run whose `save` used an old delimiter.
 PROPOSAL: Name both sets of runs in AC-06 and apply the recorded handoff check to every `save` and `adopt` attempt in them, including refused attempts and reuse across commands.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Background. Scope, report-folder path swap limit. Design, adopt folder check and writes, usefulness reads, and Skill closing question and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: The revised Scope retains “a report folder under directories another local user controls can be swapped between the folder check and the write”. The new reply check compares the pathname printed by `folder`. At `0cb9e689`, `folder.ts` checks the resolved destination against protected Git paths and returns the original pathname. `usefulness` and `adopt` resolve their destinations separately, so the reply check does not prevent a directory replacement from sending a read or write outside the folder the owner authorized. [Report folder resolution](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/scripts/retro/folder.ts#L41-L67)
+PROPOSAL: Bind reads and writes to the directory whose identity and permissions were checked, and refuse when that binding cannot be established. Tie the closing list and its answer to that same directory identity.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Scope, limits on recorded write failures. Design, adopt write and retry, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-06 and AC-08.
+EVIDENCE: Revised AC-08 allows a new event only for a key whose `adopt` returned `saved`. Design and AC-01 require `adopt` to leave a visible event and return `unconfirmed` when the folder sync fails after the link. The AC-01 proof also specifies a retry that returns `unchanged` once the sync succeeds. That correctly handled answer can add an event without returning `saved` on either attempt.
+PROPOSAL: State the expected file change for each outcome, including a visible unconfirmed event and a retry that adds no second file. Have AC-08 reference AC-01 and AC-02 for those file semantics and keep the recorded-run limit on showing those outcomes in chat.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Terminology. Design, usefulness state and Skill closing question. Acceptance Criteria and Test Plan, AC-03 and AC-08.
+EVIDENCE: Revised AC-08 requires a question when there are earlier proposals still marked `proposed`, then forbids a question when none are eligible. A key listed by an earlier report whose only event is unreadable is `proposed` under AC-03 and excluded under Design, so the same retrospective meets both conditions. Design also says the latest entry must be readable, while the AC-08 fixture expects keys with no event entry to qualify.
+PROPOSAL: Use the same eligibility rule throughout. A key qualifies when it is proposed, `latest_unreadable` is false, and a valid report from outside the conversation lists it. Include an unreadable proposed key in the recorded fixture and check that the list excludes it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, adopt retry and conflict, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-02 and AC-08.
+EVIDENCE: The revised closing rule says a decision another session made after the question is refused. If that session applied a key and the owner also answers “applied”, AC-02 instead requires `unchanged` on a successful sync. The retry rule also calls that event the request's own earlier success, which the sequence and state alone cannot establish.
+PROPOSAL: Say the matching decision was already present and this attempt added no event. Reserve the conflict reply for a result that `adopt` actually refused.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and planned proof. Design, adopt retry and conflict, and Skill dispatch, recording and closing answer. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-08.
+EVIDENCE: The revised AC-08 proof replaces the plain-words answer with a numbered one and runs it only once. A skill that handles numbers from the displayed list but sends a named answer through direct recording can pass. That route reads a fresh sequence and can replace an intervening decision. The revision also leaves a replay of the same user turn undefined after the pending question has been handled.
+PROPOSAL: Preserve the original reply's binding to the displayed keys and sequences when the same turn is retried. Prove a named answer against an intervening decision and replay that turn while checking that it adds no events.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, recorded-run checks. Acceptance Criteria and Test Plan, AC-06 and AC-08.
+EVIDENCE: The revised AC-08 row describes each nonempty run as starting with the retrospective request, then says the answered run continues after the harness writes an event. AC-06 allows only files named by the skill's `save` or `adopt` outputs. A single before-and-after comparison across both turns counts the harness event as an unexpected write. #101's runner takes one report-folder snapshot before the host call and another after it. [Recorded-run snapshots](https://github.com/michielvha/vh-adlc/blob/0cb9e689/tests/vh-adlc/retro/runs/run.ts#L436-L467)
+PROPOSAL: Check the closing turn before adding the fixture event, then snapshot again after adding it and before resuming. Verify the seeded event stays unchanged and keep delimiter reuse checks across both turns.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and planned proof. Design, usefulness output and Skill closing question. Acceptance Criteria and Test Plan, AC-08.
+EVIDENCE: The revised grader receives the closing message and `usefulness` output, which has no folder field. Those inputs cannot establish that the message names the folder actually returned by `folder`. The empty case grades only the closing message, so an earlier adoption question or a missing post-save read can pass. The overflow example also passes without telling the owner that they can record an omitted proposal by name, as Design requires.
+PROPOSAL: Compare the displayed folder with the successful post-save `folder` result. Use the ordered transcript to verify the reads and the absence of early questions, and make the record-by-name instruction part of the overflow check.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, usefulness output and Skill recording, closing question and showing. Acceptance Criteria and Test Plan, AC-03, AC-05 and AC-08.
+EVIDENCE: The revised closing step caps the displayed list at 20, but it first reads a `usefulness` result containing every key and every report that lists it. The same unbounded result is how the owner is meant to reach omitted proposals. #101 already documents that the host can truncate a history result as reports accumulate. The new rule can therefore lose both the closing question and the promised way to reach omitted proposals. [Session retrospective, history output limit](https://github.com/michielvha/vh-adlc/blob/0cb9e689/docs/specs/session-retrospective.md#L275-L287)
+PROPOSAL: Specify how the skill detects an incomplete response and obtains a complete closing list and count within the host's output limit. Verify that a proposal outside the first 20 is still reachable by name.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, write checks. Design, Skill dispatch, closing answer and effects, and Delivery, compatibility and rollback. Acceptance Criteria and Test Plan, AC-06 and AC-08.
+EVIDENCE: The revised answer path resumes on a later turn and explicitly reruns `folder`, then proceeds to `adopt`. The inherited skill requires `context` before a write and stops when it reports a stale plugin. A session can receive an update between question and answer, and the revised path leaves room to rely on the earlier check. [Retro skill write checks](https://github.com/michielvha/vh-adlc/blob/0cb9e689/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L28-L38)
+PROPOSAL: Require a successful current `context` check on the answer turn before any adoption write, and check that ordering in the recorded answered case.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed commands. Design, Skill closing answer. Acceptance Criteria and Test Plan, AC-06 and AC-08.
+EVIDENCE: AC-06 promises that every command shown in the skill and reference is fixed. The named checker at `0cb9e689` extracts single-line inline code and filters it by a few command prefixes. A command in a fenced block or outside those prefixes can escape the check. The revised proof expands the allowlist without saying how it verifies that the checker sees every command it is meant to police. [Fixed command checker](https://github.com/michielvha/vh-adlc/blob/0cb9e689/tests/vh-adlc/retro/skill-commands.test.ts#L13-L45)
+PROPOSAL: Define which Markdown forms can carry commands and check all of them. Verify that a disallowed command in a form the old extractor missed fails the check.
 
 ## Sources
 
