@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { candidate, report, run, scratchRoots } from "./report";
 
@@ -63,4 +63,17 @@ test("every report save writes is read back by history with all its candidates",
   const saved = run(["save", "--dir", dir], report("Round trip.", candidates));
   expect(saved.body.status).toBe("saved");
   expect(history(dir).candidates).toEqual(candidates.map((item) => ({ ...item, report: String(saved.body.name) })));
+});
+
+test("history reads only regular report files and lists linked or dangling entries as skipped (R-8 F-04)", () => {
+  const root = scratch.make("history-links"), dir = join(root, "reports"), outside = join(root, "outside.md");
+  mkdirSync(dir);
+  writeFileSync(outside, report("Outside the report folder.", [candidate({ key: "navigation:repository:outside", summary: "Outside" })]));
+  writeFileSync(join(dir, "2026-11-01T10-00-00Z-aaaaaa.md"), report("Valid."));
+  symlinkSync(outside, join(dir, "2026-11-02T10-00-00Z-bbbbbb.md"));
+  symlinkSync(join(root, "missing.md"), join(dir, "2026-11-03T10-00-00Z-cccccc.md"));
+  const result = history(dir);
+  expect(result.candidates.map((item) => item.report)).toEqual(["2026-11-01T10-00-00Z-aaaaaa.md"]);
+  expect(result.skipped.map((entry) => entry.name)).toEqual(["2026-11-02T10-00-00Z-bbbbbb.md", "2026-11-03T10-00-00Z-cccccc.md"]);
+  expect(result.first_run).toBe(false);
 });
