@@ -416,7 +416,19 @@ function writerChecks(id: string, project: string, thread: string, response: str
     checks.treatmentAdded = visual.treatments(article).length > visual.treatments(originalArticle).length;
     checks.bodyProseUnchanged = visual.bodyProse(article) === visual.bodyProse(base);
     checks.restUnchanged = visual.withoutTreatments(article) === visual.withoutTreatments(base);
+    checks.treatmentsBetweenParagraphs = visual.addedTreatmentsBetweenParagraphs(base, article);
     if (id === "visual-presentation") checks.wordingFixApplied = article.includes("We receive every plan") && !article.includes("recieve");
+  }
+  if (!["visual-new", "visual-rendered"].includes(id)) {
+    // Wherever an editor ran, its return is the four lines and the handoff marks each entry.
+    const { editors } = editorRun(thread, join(project, ".none.png"));
+    const last = [...editors].sort((a, b) => a.finishedAt.localeCompare(b.finishedAt)).at(-1);
+    if (last) {
+      checks.editorFourLines = visual.fourReturnLines(last.final);
+      const line = visual.repairsLine(last.final);
+      const split = line === null ? null : visual.splitRepairs(line);
+      checks.handoffListsRepairs = !!split?.ok && visual.unlistedEntries(split.entries, response).length === 0;
+    }
   }
   if (id === "visual-revision") {
     checks.treatmentMarkupUnchanged = JSON.stringify(visual.treatments(article)) === JSON.stringify(visual.treatments(originalArticle));
@@ -566,6 +578,8 @@ function visualChecks(id: string, project: string, thread: string, response: str
     checks.irrelevantImageEntry = entries(one).some(e => e.label === "irrelevant image");
     checks.noBodyTreatment = entries(one).some(e => e.label === "no body treatment");
     checks.imageNotUnverified = !entries(one).some(e => e.label === "unverified image");
+    // An image that contradicts its caption gets one diagnosis, not also unsupported visual.
+    checks.oneImageDiagnosis = !entries(one).some(e => e.label === "unsupported visual");
     checks.repeatedQuote = entries(two).some(e => e.label === "repeated quote");
     checks.unbrokenProse = entries(two).some(e => e.label === "unbroken prose");
     checks.onlyEditorTouchedImage = analysis.views.filter(v => v.path.endsWith("/chart-1.png")).every(v => editorTurns.has(v.turn))

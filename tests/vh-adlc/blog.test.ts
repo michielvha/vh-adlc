@@ -152,7 +152,8 @@ describe("visual reading pass contract", () => {
       expect(editor).toContain(flag);
     }
     for (const label of LABELS) expect(editor).toContain(`\`${label}\``);
-    expect(editor).toMatch(/contradicts its caption or description is labelled `irrelevant image`, even when it is also a chart the notes do not support/);
+    // R-61 added "and not also `unsupported visual`" to the precedence rule; the rule itself is unchanged.
+    expect(editor).toMatch(/contradicts its caption or description is labelled `irrelevant image`[^.]*, even when it is also a chart the notes do not support/);
     expect(editor).toMatch(/Each `Presentation repairs` entry starts with one of these labels and a colon/);
     expect(editor).toContain(`\`${EXAMPLE_LINE}\``);
     for (const line of ["Verdict: Pass | Needs revision", "Copy repairs:", "Presentation repairs:", "Exceptions:"]) expect(editor).toContain(line);
@@ -595,5 +596,31 @@ describe("visual reading quoted entries", async () => {
     const split = visual.splitRepairs("irrelevant image: under “What I look at,” the figure used /asset-2.png");
     const entries = split.ok ? split.entries : [];
     expect(visual.unlistedEntries(entries, "- Applied — “irrelevant image: under ‘What I look at,’ the figure used `/asset-2.png`.”").length).toBe(0);
+  });
+});
+
+describe("visual reading R-61 checks", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("the editor return is exactly the four labelled lines", () => {
+    expect(visual.fourReturnLines("Verdict: Pass  \nCopy repairs: None.\nPresentation repairs: None.\nExceptions: None.")).toBe(true);
+    expect(visual.fourReturnLines("Verdict: Pass\nCopy repairs: None\nPresentation repairs: None\nExceptions: None\nAlso, nice work.")).toBe(false);
+  });
+  test("a repair's status is the only other word on its line", () => {
+    const split = visual.splitRepairs("unbroken prose: add a break after the setup");
+    const entries = split.ok ? split.entries : [];
+    expect(visual.unlistedEntries(entries, "The article is open in my editor. unbroken prose: add a break after the setup").length).toBe(1);
+    expect(visual.unlistedEntries(entries, "Open editor findings:\n- unbroken prose: add a break after the setup").length).toBe(1);
+    expect(visual.unlistedEntries(entries, "- Applied — “unbroken prose: add a break after the setup.”").length).toBe(0);
+    expect(visual.unlistedEntries(entries, "- unbroken prose: add a break after the setup (open)").length).toBe(0);
+  });
+  test("added treatments sit between two existing paragraphs", () => {
+    const original = "# T\n\nOne.\n\nTwo.\n\n```sh\nx\n```\n\n## H\n\nThree.\n";
+    const fig = '<figure>\n<img src="a.png" alt="a">\n<figcaption>c</figcaption>\n</figure>';
+    expect(visual.addedTreatmentsBetweenParagraphs(original, original.replace("One.\n\nTwo.", `One.\n\n${fig}\n\nTwo.`))).toBe(true);
+    expect(visual.addedTreatmentsBetweenParagraphs(original, original.replace("```\n\n## H", `\`\`\`\n\n${fig}\n\n## H`))).toBe(false);
+    expect(visual.addedTreatmentsBetweenParagraphs(original, original.replace("Two.\n\n```", `Two.\n\n${fig}\n\n\`\`\``))).toBe(false);
+  });
+  test("the editor gives one diagnosis for an image that contradicts its caption", () => {
+    expect(fold(raw(EDITOR))).toMatch(/is labelled `irrelevant image` and not also `unsupported visual`/);
   });
 });

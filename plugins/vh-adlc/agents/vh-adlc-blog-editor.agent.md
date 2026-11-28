@@ -53,8 +53,9 @@ label or labels given:
 
 Label a missing rendered check for a viewport or supported theme `unverified
 render`, and any other presentation repair `other`. An image whose content
-contradicts its caption or description is labelled `irrelevant image`, even when
-it is also a chart the notes do not support.
+contradicts its caption or description is labelled `irrelevant image` and not also
+`unsupported visual`, even when it is also a chart the notes do not support: give
+that image one diagnosis.
 
 Each `Presentation repairs` entry starts with one of these labels and a colon,
 followed by the location and the smallest repair, and entries are separated by

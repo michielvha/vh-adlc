@@ -651,16 +651,25 @@ export const docsUrl = (pin: string) => (url: string) =>
 const plain = (line: string) => fold(line.replace(/[`*"'\u2018\u2019\u201c\u201d]/g, "")).toLowerCase();
 
 /** True when the message has the editor's four return lines. */
-export const fourReturnLines = (message: string) =>
-  ["Verdict:", "Copy repairs:", "Presentation repairs:", "Exceptions:"].every((head) => message.split("\n").some((l) => l.replace(/^[\s*`-]+/, "").startsWith(head)));
+export function fourReturnLines(message: string): boolean {
+  // Exactly the four labelled lines, in order, and nothing else.
+  const lines = message.split("\n").map((l) => l.trim()).filter(Boolean);
+  const heads = ["Verdict:", "Copy repairs:", "Presentation repairs:", "Exceptions:"];
+  return lines.length === 4 && heads.every((h, n) => lines[n].startsWith(h));
+}
 
 /** Entries of a repairs line the handoff does not list on a line that also says applied or open. */
 export function unlistedEntries(entries: Entry[], handoff: string): Entry[] {
   const lines = handoff.split("\n").map(plain);
-  // The status must sit outside the quoted entry, so the entry's own words never count as it.
+  // The status is the only other word on the entry's line, so neither the entry's own words
+  // nor a sentence around it, nor a heading over a list, counts as its status.
   return entries.filter((e) => {
     const entry = plain(e.text);
-    return !lines.some((l) => l.includes(entry) && /\b(applied|open)\b/.test(l.replace(entry, " ")));
+    return !lines.some((l) => {
+      if (!l.includes(entry)) return false;
+      const words = l.replace(entry, " ").split(/[^a-z]+/).filter(Boolean);
+      return words.length === 1 && (words[0] === "applied" || words[0] === "open");
+    });
   });
 }
 
@@ -723,4 +732,15 @@ export function judgedExcerpts(input: { id: string; handoff: string; article?: s
     section("Added image captions and alt text", added.map((f) => `- ${f.sources.join(", ")}: alt "${f.alt ?? ""}"; caption "${f.caption ?? ""}"`)),
     section("Editor entries", entries),
   ].join("\n");
+}
+
+/** True when every treatment the revision added sits between two existing paragraphs. */
+export function addedTreatmentsBetweenParagraphs(original: string, revised: string): boolean {
+  const before = new Set(treatments(original));
+  const kinds = blocks(revised).filter((b) => b.kind !== "blank");
+  return kinds.every((b, n) => {
+    if (b.kind !== "figure" && b.kind !== "quote") return true;
+    if (before.has(b.lines.join("\n"))) return true;
+    return kinds[n - 1]?.kind === "prose" && kinds[n + 1]?.kind === "prose";
+  });
 }
