@@ -532,10 +532,17 @@ function specSection(text: string, heading: string): string {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// requiredSentences merges the amending document's sentences into the earlier list by ID.
+// requiredSentences merges the amending document's sentences into the earlier list by ID. Each
+// document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
 function requiredSentences(): RequiredSentence[] {
-  const merged = sentencesFrom(ORCHESTRATION_SPEC);
-  for (const s of sentencesFrom(ARCHIVE_RULES_SPEC)) {
+  const base = sentencesFrom(ORCHESTRATION_SPEC);
+  const amending = sentencesFrom(ARCHIVE_RULES_SPEC);
+  for (const list of [base, amending]) {
+    const dupes = duplicateIds(list);
+    if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
+  }
+  const merged = [...base];
+  for (const s of amending) {
     const i = merged.findIndex((m) => m.id === s.id);
     if (i < 0) merged.push(s);
     else merged[i] = s;
@@ -543,8 +550,19 @@ function requiredSentences(): RequiredSentence[] {
   return merged;
 }
 
+function duplicateIds(list: RequiredSentence[]): string[] {
+  const seen = new Set<string>();
+  const dupes = new Set<string>();
+  for (const s of list) (seen.has(s.id) ? dupes : seen).add(s.id);
+  return [...dupes];
+}
+
 function sentencesFrom(spec: string): RequiredSentence[] {
-  const block = specSection(read(spec), "### Required sentences");
+  return sentencesFromText(read(spec));
+}
+
+function sentencesFromText(text: string): RequiredSentence[] {
+  const block = specSection(text, "### Required sentences");
   const out: RequiredSentence[] = [];
   let section = "";
   for (const line of block.split("\n")) {
@@ -572,6 +590,12 @@ function missingSentences(reference: string, sentences: RequiredSentence[]): str
   return sentences
     .filter((s) => !normalise(referenceSection(reference, s.section)).includes(normalise(s.text)))
     .map((s) => s.id);
+}
+
+// missingGlossaryRows lists the rows the reference's ## Glossary section lacks.
+function missingGlossaryRows(reference: string, rows: string[]): string[] {
+  const glossary = referenceSection(reference, "## Glossary");
+  return rows.filter((row) => !glossary.split("\n").includes(row));
 }
 
 function glossaryRows(spec = ORCHESTRATION_SPEC): string[] {
@@ -617,6 +641,16 @@ describe("workstream orchestration reference", () => {
     expect(missingSentences(changed, sentences)).toEqual(["S-09"]);
   });
 
+  test("each document's sentence IDs are unique before the merge (archive rules AC-01)", () => {
+    const text = read(ARCHIVE_RULES_SPEC);
+    expect(duplicateIds(sentencesFromText(text))).toEqual([]);
+    expect(duplicateIds(sentencesFrom(ORCHESTRATION_SPEC))).toEqual([]);
+    const s59 = text.split("\n").find((l) => l.startsWith("- S-59: ")) ?? "";
+    expect(s59).not.toBe("");
+    const doubled = text.replace(s59, `${s59}\n${s59}`);
+    expect(duplicateIds(sentencesFromText(doubled))).toEqual(["S-59"]);
+  });
+
   test("the archive rules replace and add sentences by ID (archive rules AC-01)", () => {
     const amended = sentencesFrom(ARCHIVE_RULES_SPEC);
     const s56 = amended.find((s) => s.id === "S-56")?.text ?? "";
@@ -649,9 +683,14 @@ describe("workstream orchestration reference", () => {
   test("carries the archive rules' Work finished and Taken over rows verbatim (archive rules AC-02)", () => {
     const rows = glossaryRows(ARCHIVE_RULES_SPEC);
     expect(rows.map((r) => r.split(" | ")[0])).toEqual(["| Work finished", "| Taken over"]);
+    expect(missingGlossaryRows(reference, rows)).toEqual([]);
     for (const row of rows) {
-      expect(reference).toContain(row);
-      expect(reference.replace(row, "")).not.toContain(row);
+      const deleted = reference.replace(row + "\n", "");
+      expect(deleted).not.toBe(reference);
+      expect(missingGlossaryRows(deleted, rows)).toEqual([row]);
+      const moved = deleted.replace("\n## Close-out\n", `\n## Close-out\n\n${row}\n`);
+      expect(moved).not.toBe(deleted);
+      expect(missingGlossaryRows(moved, rows)).toEqual([row]);
     }
   });
 
