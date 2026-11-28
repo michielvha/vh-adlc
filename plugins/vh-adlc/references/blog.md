@@ -144,7 +144,8 @@ pull-quote rule below, and such a treatment adds no claim the notes do not suppo
 
 A conceptual illustration's caption or alt text identifies it as an illustration
 and never presents it as product UI. Never invent a customer quote, usage chart
-or benchmark. Before selecting an image, open it and match its visible screen,
+or benchmark. Open each image by itself and print its file name beside it, so every image
+you see is tied to its file. Before selecting an image, open it and match its visible screen,
 state and controls to the nearby passage: a launch dialog does not show a
 workspace overview, execution result or plan review, and a new caption does not
 make an unrelated screenshot relevant. Describe demo captures as demos.

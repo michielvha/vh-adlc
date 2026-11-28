@@ -28,7 +28,8 @@ Do not invent the author's experience or add advice merely because it is true.
 An evidenced false guarantee can be corrected without deleting a sound preference.
 
 Review presentation as well as sentences. Read the Presentation inputs in
-`references/blog.md` that the writer supplied. Open each image file yourself and
+`references/blog.md` that the writer supplied. Open each image by itself and print its file name beside it, so every image
+you see is tied to its file. Open each image file yourself and
 judge its relevance from what it shows, not from the writer's description or
 caption. When your host cannot show it an image's content, label that image
 `unverified image` under `Presentation repairs` and never judge it from the

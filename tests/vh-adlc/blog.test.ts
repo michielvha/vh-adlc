@@ -673,3 +673,17 @@ describe("visual reading mapped call objects", async () => {
     expect(visual.addedTreatmentsBetweenParagraphs(original, original.replace("One.\n\nTwo.", `One.\n\n${fig}\n\n${quote}\n\nTwo.`))).toBe(true);
   });
 });
+
+describe("visual reading status beside the entry", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("a status next to the entry counts even with a note after it", () => {
+    const split = visual.splitRepairs("unbroken prose: add a break after the setup");
+    const entries = split.ok ? split.entries : [];
+    expect(visual.unlistedEntries(entries, "- **Open** — “unbroken prose: add a break after the setup.” The final text spans 1,029 words.").length).toBe(0);
+    expect(visual.unlistedEntries(entries, "The article is open in my editor. unbroken prose: add a break after the setup").length).toBe(1);
+  });
+  test("writer and editor open each image alone with its file name", () => {
+    expect(fold(raw(REF))).toMatch(/Open each image by itself and print its file name beside it/);
+    expect(fold(raw(EDITOR))).toMatch(/Open each image by itself and print its file name beside it/);
+  });
+});

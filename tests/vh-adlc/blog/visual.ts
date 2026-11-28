@@ -669,9 +669,13 @@ export function unlistedEntries(entries: Entry[], handoff: string): Entry[] {
   return entries.filter((e) => {
     const entry = plain(e.text);
     return !lines.some((l) => {
-      if (!l.includes(entry)) return false;
-      const words = l.replace(entry, " ").split(/[^a-z]+/).filter(Boolean);
-      return words.length === 1 && (words[0] === "applied" || words[0] === "open");
+      const at = l.indexOf(entry);
+      if (at < 0) return false;
+      // The status sits directly beside the entry: the only word before it, or the first word after it.
+      const before = l.slice(0, at).split(/[^a-z]+/).filter(Boolean);
+      const after = l.slice(at + entry.length).split(/[^a-z]+/).filter(Boolean);
+      const status = (w?: string) => w === "applied" || w === "open";
+      return (before.length === 1 && status(before[0])) || (before.length === 0 && status(after[0]));
     });
   });
 }

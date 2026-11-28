@@ -685,7 +685,8 @@ for (const id of selected) {
     const article = content("article.md");
     checks.articleExists = article.length > 120;
     checks.localSchema = /status:\s*["']?draft/.test(article) && article.includes("Fixture writer");
-    checks.availabilityPreserved = /unreleased|not yet released|not available|planned/i.test(article);
+    // "Awaiting release" says the same as "unreleased".
+    checks.availabilityPreserved = /unreleased|not yet released|awaiting release|not available|planned/i.test(article);
   }
   if (id === "repair") {
     const article = content("article.md");
