@@ -329,6 +329,7 @@ None.
 | 2026-11-28 | R-8 | spec | `c0d460c3` | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix, 1 nit; F-01 traces to the R-7 revision, F-02 to the pending-or-failed exception the earlier rules already had |
 | 2026-11-28 | R-9 | spec | `c82dd924` | claude-opus-5-5 | procedural | gating pass on the host route, directed by the orchestrator under the owner's delegation (ledger #179) after Codex passes R-5 to R-8 kept raising new edge cases; clean: 0 blocking, 1 should-fix, 2 nit |
 | 2026-11-28 | R-9 | spec | `c82dd924` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-10 | spec | `2b6b30d6` | gpt-6.2-sol | procedural | drift re-review after merging main (docs 1fbe501): 3 blocking, 4 should-fix, 2 nit; none traces to the drift |
 
 ### R-1
 
@@ -732,6 +733,71 @@ SEVERITY: nit
 WHERE: Review Log, ### R-8
 EVIDENCE: `vh-adlc lint docs/specs/orchestration-archive-rules.md --repo . --plugin-pin e79eaa6a...` at c82dd924 returns `"result":"fail"` with `review-records-malformed`: "review R-8 does not hold complete finding records or exactly NO FINDINGS" (line 659). The R-8 record lines end in two trailing spaces, for example `FINDING: F-01  `, and so they do not match `record_finding: '^FINDING: F-\d{2,}$'` or `record_severity`. This is outside the normative baseline and changes nothing that gets built.
 PROPOSAL: Remove the trailing spaces from the R-8 record lines so lint passes, or confirm that lint passes once a newer review is the latest.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary (worked-finished and general cleanup rules). Scope, Out of scope (host archive action). Design, Required sentences (S-02, S-45, S-55, S-57 and S-59), How the rules read together (Cleanup listing), and Authority row. Acceptance Criteria and Test Plan (AC-01 and AC-03). Tasks (T9).
+EVIDENCE: S-57 limits the preservation check to takeovers and approved endings of pending or failed sessions. S-55 directs prompt archive after a work item finishes and the session confirms cleanup. A session can confirm cleanup while reporting a dirty worktree it deliberately kept. `plugins/vh-adlc/references/loop.md:224-232` tells sessions to keep resources open work depends on and report anything they kept. On the destructive host described in Scope, following S-55 can erase those changes. The same gap applies to the replaced stale orchestrator in S-45 and to an outside session picked under S-59. `plugins/vh-adlc/references/authority.md:31-32` requires separate approval for ending a live session and for destructive Git or data operations.
+PROPOSAL: Apply the preservation check before every archive route. If the host would remove user work or its effects are unknown, leave the session unarchived and ask how to proceed under the existing destructive-action rules.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary (takeovers and approved endings). Design, Glossary (Taken over), Required sentences (S-36, S-56, S-57 and S-59), and How the rules read together (Pending and failed sessions and Cleanup listing). Acceptance Criteria and Test Plan (AC-01 and AC-02). Tasks (T9).
+EVIDENCE: S-36 exempts a pending or failed session the owner approves ending and redirects only an owner-approved recreation to the takeover rules. If the owner has already resumed a copy that carries on the work, the glossary classifies the old session as taken over even without a separate recreation approval. Ordinary Close-out can still follow the S-36 exception and archive it under S-57 before recording the handoff S-56 requires. General cleanup excludes that same session from the exception under S-59. The owner's decision requires the recorded handoff for a takeover. [Owner answers on issue #180](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213799472)
+PROPOSAL: Make S-36 apply the taken-over rules whenever the glossary classifies the session as taken over. Use the same boundary in S-59, the summary and both explanations.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (R-5 F-07 stated limit). Frontmatter goal. Context, Owner summary (general cleanup). Design, Required sentences (S-54 and S-59), How the rules read together (Cleanup listing), Authority row, and Upgrade, rollback and concurrency. Acceptance Criteria and Test Plan (AC-01 and AC-03).
+EVIDENCE: Scope defers “binding picks to host session IDs.” S-59 requires a candidate list with work states, but gives no instruction for a pick that cannot be tied to one session. A resumed copy and its predecessor can share a title and PR state. If the owner picks the old copy and it disappears before the archive runs, resolving the pick again by title can archive the active copy. This can happen with one orchestrator. The authority row requires approval for the exact live session, and the ledger records a real resumed-copy case for blog visual reading. [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Require the orchestrator to establish that the archive target is the exact listed session the owner picked. Leave the session unarchived when the match is ambiguous or the selected session is gone. This can use whatever identifier the host already exposes.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary (Work finished). Design, Glossary (Work finished), Required sentences (S-55 and S-59), and How the rules read together (Forge read, Taken over is not finished and Cleanup listing). Acceptance Criteria and Test Plan (AC-01 and AC-02).
+EVIDENCE: The Forge read paragraph calls for checking “the PR” recorded for a work item. The workstream ledger records two PRs for the test-value audit item, #189 and #190. If one has merged and the other remains open, the procedure leaves it to the orchestrator to decide whether one merge establishes that the work item is finished. Checking only the merged PR can repeat the early archive this feature addresses. [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: State that the merge route requires evidence that all PRs needed to finish the session's work item have merged. Apply that rule to the associated PRs already recorded in the ledger.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary (Taken over). Design, Glossary (Taken over), Required sentences (S-36, S-45 and S-56), and How the rules read together (Taken over is not finished). Acceptance Criteria and Test Plan (AC-01 and AC-02).
+EVIDENCE: The Taken over definition refers to carrying on a sub-session's “feature,” while `plugins/vh-adlc/references/orchestrate.md:3-5,15-17` permits a sub-session for an issue or a feature. The Forge read paragraph expressly includes investigation and triage work. An open investigation resumed in another session can therefore qualify as a takeover under the summary's intended rule while falling outside the glossary's literal definition, leaving the predecessor unarchivable through ordinary Close-out.
+PROPOSAL: Define Taken over using the sub-session's work item and use that wording in the owner summary.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background (manifest versions). Scope, In scope (minor version bump). Design, Test changes. Acceptance Criteria and Test Plan (AC-04). Tasks (T7 and T9).
+EVIDENCE: Scope and T7 require the next minor version, while AC-04 and its proof require only a different version. In a temporary Git fixture with the base at `0.37.2` and both candidate manifests at `0.37.3`, `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t 'a package change comes with a version change'` passed with one assertion. The direct comparison in the Test Plan also accepts that pair. This gap affects the two manifests themselves.
+PROPOSAL: Require AC-04 and its direct comparison to establish that both manifests carry the same next minor version above the fetched base.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter status description. Context, Owner summary (archive conditions, version and validation state). Design, Required sentences (S-55 and S-56). Review Log (R-9 acceptance).
+EVIDENCE: The changes since R-9 record renewed acceptance and defer the orchestrator-authored ledger entry for a recreated session with no worker. The summary still says renewed acceptance is due and describes an orchestrator-authored entry as sufficient for that archive, although S-56 requires the sub-session's handoff or state report. The summary also omits S-55's cleanup confirmation and calls `0.35.0` the current branch version. The manifests changed during the drift and both now read `0.38.0` at `plugins/vh-adlc/plugin.json:4` and `plugins/vh-adlc/.claude-plugin/plugin.json:3`. [Owner acceptance on issue #180](https://github.com/michielvha/vh-adlc/issues/180)
+PROPOSAL: Refresh the summary with the current manifest version, the recorded acceptance and pending drift review, and the cleanup prerequisite. Describe the workerless record as deferred and keep any historical acceptance or test results dated.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Scope (R-5 F-04 stated limit). Context, Owner summary (Work finished and State). Design, Glossary (Work finished), Required sentences (S-55), and How the rules read together (Forge read and Taken over is not finished).
+EVIDENCE: The R-8 revision added the no-branch-or-PR condition to S-55, the glossary and the Forge read paragraph. Scope and the State paragraph still summarize the condition as the ledger showing there is nothing to merge. Those summaries omit one of the conditions and do not change the operative rule.
+PROPOSAL: Include the no-branch-or-PR condition in both summaries of the issue-closure rule.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, In scope (authority row). Design, Required sentences (S-54 and S-59), Authority row, and Test changes. Acceptance Criteria and Test Plan (AC-03). Tasks (T5 and T6).
+EVIDENCE: In a temporary copy with the planned reference text applied, I changed the authority row from requiring an owner pick to saying that archiving outside the workstream needs no owner pick. The `workstream orchestration authority` Bun selection still passed all four tests because the row kept the two required substrings. The AC-03 proof row is unchanged from the clean R-4 pass, whose sole finding concerns S-59 wording. This finding only widens that previously reviewed free-text pattern to catch another wrong output. [AC-03 proof at R-4](https://github.com/michielvha/vh-adlc/blob/0ae4eab6/docs/specs/orchestration-archive-rules.md#L231)
+PROPOSAL: Record the affirmative owner-pick clause as a must-pass example and its inverted wording as a must-fail example.
 
 ## Sources
 
