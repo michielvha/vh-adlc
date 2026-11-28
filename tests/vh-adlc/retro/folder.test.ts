@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
@@ -82,4 +82,24 @@ test("a directory outside any repository is refused", () => {
   const child = Bun.spawnSync([process.execPath, cli, "folder", "--repo", root], { env: { ...baseEnv, XDG_STATE_HOME: join(root, "state") }, stdout: "pipe", stderr: "pipe" });
   expect(child.exitCode).not.toBe(0);
   expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "error" });
+});
+
+test("a relative XDG_STATE_HOME is ignored, as the XDG specification requires (R-8 F-01)", () => {
+  const root = scratch(), home = join(root, "home");
+  mkdirSync(home);
+  const repo = repository(join(root, "relative"));
+  const expected = process.platform === "darwin" ? join(home, "Library", "Application Support") : join(home, ".local", "state");
+  const child = Bun.spawnSync([process.execPath, cli, "folder", "--repo", repo], { cwd: repo, env: { ...baseEnv, HOME: home, XDG_STATE_HOME: ".state" }, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { folder: string }).folder.startsWith(join(expected, "vh-adlc", "retro", "relative-"))).toBe(true);
+});
+
+test("a report folder inside the checkout or its Git directory, directly or through a link, is refused (R-8 F-01)", () => {
+  const root = scratch(), repo = repository(join(root, "inside"));
+  symlinkSync(join(repo, "state"), join(root, "linked-state"));
+  for (const state of [join(repo, "state"), join(root, "linked-state"), join(repo, ".git", "state")]) {
+    const child = Bun.spawnSync([process.execPath, cli, "folder", "--repo", repo], { env: { ...baseEnv, XDG_STATE_HOME: state }, stdout: "pipe", stderr: "pipe" });
+    expect({ state, refused: child.exitCode !== 0 }).toEqual({ state, refused: true });
+    expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "error" });
+  }
 });
