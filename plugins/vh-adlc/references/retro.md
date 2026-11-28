@@ -73,7 +73,7 @@ nothing. Each line holds a name, the regular expression flags and the expression
 
 ```retro-patterns
 pem g -----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
-header gi \b(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"?[ \t]*:[ \t]*"?(?<secret>(?![ \t`*"]|<REDACTED>)[^\r\n"`]+)
+header gi \b(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"?[ \t]*:[ \t]*(?<secret>(?![ \t`*]|<REDACTED>|"<REDACTED>")(?:"(?:[^"\\\r\n]|\\.)*"|[^\r\n"`]+))
 bearer gi \bBearer[ \t]+(?<secret>(?!<REDACTED>)[A-Za-z0-9._~+/=-]{16,})
 url g \b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:(?<secret>(?!<REDACTED>)[^\s@/]+)@
 aws g \b(?:AKIA|ASIA)[A-Z0-9]{16}\b

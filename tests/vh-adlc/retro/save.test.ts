@@ -80,11 +80,12 @@ test("save leaves no part of a quoted, structured or alphabetic credential (R-8 
     `Bearer ${alphabetic}`,
     `api_key: '${words.join(" ")}'`,
     `{"client_secret": "pq4\\"${words[0]}x ${words[1]}y"}`,
+    `{"Authorization": "Digest u\\"${words[2]}z"}`,
   ];
   const result = save(join(scratch.make("structured"), "reports"), report(lines.join("\n\n")));
   expect(result.body.status).toBe("saved");
   const saved = String(result.body.text);
-  for (const part of [...words, `${words[0]}x`, `${words[1]}y`, basic, alphabetic]) expect({ part, leaked: saved.includes(part) }).toEqual({ part, leaked: false });
+  for (const part of [...words, `${words[0]}x`, `${words[1]}y`, `${words[2]}z`, basic, alphabetic]) expect({ part, leaked: saved.includes(part) }).toEqual({ part, leaked: false });
 });
 
 test("saving a saved report again leaves its text unchanged", () => {
