@@ -1,38 +1,38 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { redact } from "../../../plugins/vh-adlc/scripts/retro/redact";
-import { cli, report, run, scratchRoots } from "./report";
+import { cli, machine, record, run, scratchRoots } from "./report";
 
 const scratch = scratchRoots();
 afterEach(() => scratch.clean());
 
-// R-11 F-02: the report reaches save through a shell heredoc. Report text quotes the session, including
-// third-party output, so it can hold a line equal to a fixed delimiter or shell substitutions. With the
-// delimiter `delimiter` prints, quoted, the whole report arrives as data and nothing runs.
-test("a report with delimiter-like lines and substitutions reaches save unchanged through the handoff, and nothing runs", () => {
-  const root = scratch.make("handoff"), marker = join(root, "ran"), dir = join(root, "reports");
-  const delimiter = run(["delimiter"]);
-  expect(delimiter.code).toBe(0);
-  const name = String(delimiter.body.delimiter);
+// R-11 F-02: the record reaches save through a shell heredoc with the delimiter `delimiter` prints, quoted,
+// so whatever the text holds arrives as data and nothing runs. A record holds only fixed-alphabet fields,
+// so a hostile one is refused, and still nothing runs.
+function handoff(dir: string, text: string): { status: string; name?: string } {
+  const name = String(run(["delimiter"]).body.delimiter);
   expect(name).toMatch(/^RETRO_REPORT_[0-9A-F]{32}$/);
-  const hostile = [
-    "Evidence: the agent ran `touch " + marker + "` and then:",
-    "EOF",
-    "$(touch " + marker + ")",
-    "RETRO_REPORT_",
-    "'EOF'",
-    "`touch " + marker + "`",
-  ].join("\n");
-  const text = report(hostile);
   expect(text.split("\n")).not.toContain(name);
   const script = `"${process.execPath}" "${cli}" save --dir "${dir}" <<'${name}'\n${text}${name}\n`;
   const child = Bun.spawnSync(["bash", "-c", script], { stdout: "pipe", stderr: "pipe" });
-  expect(child.exitCode).toBe(0);
-  const result = JSON.parse(child.stdout.toString()) as { status: string; text: string };
+  return JSON.parse(child.stdout.toString()) as { status: string; name?: string };
+}
+
+test("a record reaches save unchanged through the handoff", () => {
+  const dir = join(scratch.make("handoff"), "reports");
+  const candidates = [machine(), machine({ key: "instructions:repository:utf8-default", category: "instructions", severity: "low" })];
+  const result = handoff(dir, record(candidates));
   expect(result.status).toBe("saved");
-  expect(result.text).toBe(redact(text));
+  expect(JSON.parse(readFileSync(join(dir, String(result.name)), "utf8"))).toEqual({ format: 2, candidates });
+});
+
+test("a record holding delimiter-like lines and substitutions is refused, and nothing runs", () => {
+  const root = scratch.make("handoff-hostile"), marker = join(root, "ran"), dir = join(root, "reports");
+  const hostile = record([machine({ key: "navigation:repository:x", recurs: ["EOF", `$(touch ${marker})`, "RETRO_REPORT_", `\`touch ${marker}\``] })]);
+  const text = hostile.replace("\"EOF\"", "\"EOF\"\nEOF\n'EOF'");
+  expect(handoff(dir, text).status).toBe("refused");
   expect(existsSync(marker)).toBe(false);
+  expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
 });
 
 test("two delimiters are never the same", () => {

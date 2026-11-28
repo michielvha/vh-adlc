@@ -117,5 +117,7 @@ test("the stale check uses the install record of the host that runs the plugin, 
   // The same plugin inside Claude's folder: Claude's record applies, and 0.1.0 is not what runs.
   const installed = join(config, "plugins", "cache", "vh-adlc");
   cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc"), installed, { recursive: true });
+  // A read-only source, as in a reviewer's export, must not make the copy unremovable (R-21 F-20).
+  expect(Bun.spawnSync(["chmod", "-R", "u+w", installed]).exitCode).toBe(0);
   expect(run(join(installed, "scripts", "retro", "cli.ts")).stale).toBe(true);
 });

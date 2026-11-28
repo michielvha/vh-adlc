@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-retro
-description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, and save a ranked, redacted report of proposed changes with their evidence, home and history. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
+description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
 ---
 
 # vh-adlc-retro
@@ -47,9 +47,13 @@ The session is this conversation as it stands in your context. Ignore the turns 
 of any earlier retro run in it, and note the file name each earlier run's `save` printed. Do not read
 transcript files. What compaction replaced with a summary, you review only as that summary.
 
-Never copy a credential value into your notes, the draft or any tool input, even when the session or a
-file you read shows one: write `<REDACTED>` in its place. `save` redacts again, but the draft you pipe
-to it is itself recorded in the session.
+Never copy a credential value into your notes, the report or any tool input, even when the session or a
+file you read shows one: write `<REDACTED>` in its place. Everything you write is recorded in the session.
+
+Review the user-level instruction and memory material the host actually loaded into this session. If a
+listed file was not loaded, or only its beginning was, as when memory injection is off or an index is
+long, say so in the report, so a missing covering rule or an instruction-size finding is read with that
+limit (R-21 F-15).
 
 ## Steps
 
@@ -84,23 +88,24 @@ to it is itself recorded in the session.
    sweeps and keep their results in your notes: every line of the always-loaded instruction files,
    repository and user-level, with a verdict on whether it is a no-op; and every rule in those files,
    with each place in the session where it was broken, including a break the agent corrected itself.
-6. Write the report in the shape `references/retro.md` gives, and edit its prose with
-   `guides/humanize-prose.md` at the resolved revision.
-7. Run `bun scripts/retro/cli.ts delimiter` and confirm that the delimiter it prints does not occur as a
-   line of the report. Pipe the report to `save` through a heredoc with that delimiter, quoted, so the
-   report stays data and nothing in it runs:
-   `bun scripts/retro/cli.ts save --repo . <<'<delimiter>'`, the report, then the delimiter alone
-   on its last line. Never use a fixed delimiter such as `EOF`: the report quotes the session, and a
-   quoted line equal to it would end the heredoc and run the rest as shell.
-   - `saved`: show the whole `text` it printed, not your draft and not a summary of it, and name the
-     saved file. If it adds a `warning`, show that too.
-   - `refused`: correct the draft for the reason it gives and save again.
-   - `unsaved`: show the reason and the `text` it printed, and say the report was not saved. On Codex
-     CLI under the default `workspace-write` sandbox, `save` needs write access to the report folder:
-     the owner approves the command, or adds the report root to
+6. Write the report in the shape `references/retro.md` gives, edit its prose with
+   `guides/humanize-prose.md` at the resolved revision, and show it to the owner in full, here in the
+   conversation. The report is shown, never saved. Do not quote a credential value in it: describe it
+   instead, for example "the curl command passed a bearer token".
+7. Save the structured record: JSON with `format` 2 and one entry per candidate holding exactly its
+   `key`, `category`, `home_class`, `severity`, `status` and `recurs`, from the fixed values
+   `references/retro.md` lists. It holds no prose, path or quote. Run `bun scripts/retro/cli.ts delimiter`
+   and pipe the record to `save` through a heredoc with that delimiter, quoted:
+   `bun scripts/retro/cli.ts save --repo . <<'<delimiter>'`, the record, then the delimiter alone on its
+   last line. Never use a fixed delimiter such as `EOF`.
+   - `saved`: name the saved file. If it adds a `warning`, show that too.
+   - `refused`: correct the record for the reason it gives and save again, with a fresh delimiter.
+   - `unsaved` or `error`: show the reason and say the record was not saved; the report you showed
+     stands. On Codex CLI under the default `workspace-write` sandbox, `save` needs write access to the
+     report folder: the owner approves the command, or adds the report root to
      `sandbox_workspace_write.writable_roots`.
    - If the `save` command does not run at all, for example because its approval was declined, say that
-     nothing was saved; do not show your unredacted draft.
+     nothing was saved.
 
 ## Candidates
 

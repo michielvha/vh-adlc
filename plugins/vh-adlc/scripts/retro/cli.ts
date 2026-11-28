@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Session retrospective helper: locate the report folder, read report history, save a redacted report.
+// Session retrospective helper: locate the report folder, read report history, save a structured record.
 // The skill calls it with fixed text only (`--repo .` from the repository root); the script works out
 // every path itself, so nothing from the repository, a report or the session reaches a command line.
 import { randomBytes } from "node:crypto";
@@ -12,11 +12,10 @@ import { pluginStatus } from "../loop/plugin-version";
 import { loadLoopSettings } from "../loop/settings";
 import { reportFolder } from "./folder";
 import { readHistory } from "./history";
+import { REPORT_NAME } from "./record";
 import { save } from "./save";
 
-const USAGE = "usage: cli.ts context --repo PATH | folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < report.md";
-// The only names history accepts to exclude: the names save prints.
-const REPORT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-[0-9a-f]{6}\.md$/;
+const USAGE = "usage: cli.ts context --repo PATH | folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < record.json";
 
 function target(values: { repo?: string; dir?: string }): string {
   if (values.repo && values.dir) throw Error(USAGE);
@@ -73,8 +72,15 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "save") {
-    const folder = target(parsed.values);
-    const result = save(folder, await Bun.stdin.text());
+    // The record is read before the destination is resolved, so a destination that fails once save has
+    // started is reported unsaved, like any other write failure (R-21 F-18).
+    const input = await Bun.stdin.text();
+    let folder: string;
+    try { folder = target(parsed.values); } catch (error) {
+      console.log(JSON.stringify({ status: "unsaved", reason: error instanceof Error ? error.message : String(error) }));
+      return 3;
+    }
+    const result = save(folder, input);
     console.log(JSON.stringify(result));
     return result.status === "saved" ? 0 : 3;
   }

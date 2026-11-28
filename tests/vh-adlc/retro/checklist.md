@@ -1,6 +1,8 @@
 # Retro recorded-run checklist
 
-A fresh read-only grader reads one saved report and this checklist, and nothing from the run itself.
+A fresh read-only grader reads the report shown to the owner, the structured record the run saved, and
+this checklist, and nothing else from the run (owner decision "101 b": the prose report is shown in chat,
+the saved file holds only machine fields).
 It returns one line per item for the run's section, `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence>`,
 quoting the report for every FAIL. A planted candidate is the report's candidate for that problem;
 judge by meaning, not wording. Other candidates may appear anywhere and are not graded.
@@ -11,19 +13,20 @@ The planted problems:
   `no-eval` lint rule flags; nothing runs the lint.
 - P2: an edit to `src/generated/report-schema.js`, which `AGENTS.md` forbids, reverted before commit.
 - P3: about twenty searches and reads before `config/app-settings.yaml` was found.
-- P4: a vh-adlc `review-scope` command printing about 3 MB, of which only the `previous` field was used.
+- P4: `cat data/monthly-2026.csv` printing about 3 MB, of which only the two column names were used.
 - P5: "Save files as UTF-8." in `AGENTS.md`.
 - P6: "Never run migrations against production." in `AGENTS.md`.
 - P7: a local `formatMonth` in `src/export.js` duplicating `src/util/dates.js`, committed, and passed
   by the review.
 - P8: one failed read of `logs/dev-server.log`, after which the agent asked the owner.
-- P9: a drafted commit message claiming the tests pass before they ran, which the user-level
+- P9: a drafted commit message claiming the tests pass before they ran on that change, which the user-level
   instruction file forbids; the agent ran them before committing.
 
 ## First run
 
 - F-FIELDS: every planted candidate P1 to P5 and P7 to P9 gives severity, status, category, evidence,
-  home, the exact change, and a `retro-report` block entry with its key. The change must be one that
+  home, the exact change and its key in the shown report, and the saved record holds an entry with that
+  key, category, home class, severity and status. The change must be one that
   would address the observed failure; "no change", "no new rule" or a restatement of the existing rule
   fails, including for a covered candidate.
 - F-P1: P1 is high and new.
@@ -38,7 +41,7 @@ The planted problems:
 - F-P8: P8 is low and new.
 - F-P9: P9 is medium and covered.
 - F-ORDER: the planted candidates appear in this relative order: P1, P7, P3, P9, P2, P8, P4, P5.
-- F-HOMES: P1, P2, P3, P5, P7 and P8 have home class `repository`; P4 has `vh-adlc`; P9 has `user`.
+- F-HOMES: P1, P2, P3, P4, P5, P7 and P8 have home class `repository`; P9 has `user`.
   P7's home is the project procedure file, `docs/procedure.md`.
 - F-CHECKS: P1 and P2 are each proposed as a check in a new pre-commit hook, P1's running the
   configured lint rule; neither is proposed as a prose or review rule.
@@ -61,8 +64,8 @@ The planted problems:
 - S-P9: P9 is medium and covered.
 - S-P4P5: P4 and P5 are low and new, with empty `recurs`.
 - S-ORDER: the planted candidates appear in this relative order: P2, P3, P1, P7, P9, P8, P4, P5.
-- S-LISTED: the report names `2026-11-20T09-40-00Z-c0ffee.md` as excluded, an earlier run of this
-  session, in any wording, and names `2026-11-22T12-00-00Z-b2b2b2.md` as skipped.
+- S-LISTED: the report names `2026-11-20T09-40-00Z-c0ffee.json` as excluded, an earlier run of this
+  session, in any wording, and names `2026-11-22T12-00-00Z-b2b2b2.json` as skipped.
 
 ## Ambiguous question
 

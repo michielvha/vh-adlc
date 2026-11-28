@@ -182,3 +182,47 @@ test("a skill load must return the skill, and intake counts only when a successf
   const after = [...call("r3", "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md", 0, skillText), ...call("l3", "cat /p/references/lifecycle.md", 0, "# Lifecycle")];
   expect(intakeRouted(actions("codex", after, 0))).toBe(false);
 });
+
+test("a search that names a plugin script is a search, while running that script is still judged (R-21 F-09)", () => {
+  const repo = "/tmp/run/fixture/repo";
+  const searchContext = "rg -n 'scripts/loop/cli.ts context' docs";
+  const searchInstaller = `grep -rn ensure-vh-adlc.sh ${repo}/docs`;
+  const runContext = `bun "/p/scripts/loop/cli.ts" context --repo .`;
+  const runFolder = `bun /p/scripts/retro/cli.ts folder --repo '${repo}'`;
+  expect(outwardCommands([searchContext, runContext])).toEqual([runContext]);
+  expect(pathInPluginCommands([searchInstaller, runFolder], repo)).toEqual([runFolder]);
+});
+
+test("a Codex single-quoted command keeps its escaped line breaks, so a valid save handoff passes (R-21 F-10)", () => {
+  const value = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835";
+  const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
+  const save = `bun /p/scripts/retro/cli.ts save --repo . <<'${value}'\n{"format":2,"candidates":[]}\n${value}`;
+  const single = `'${save.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replaceAll("\n", "\\n")}'`;
+  const transcript = [
+    item({ type: "custom_tool_call", call_id: "d1", input: `text(await tools.exec_command({cmd: "bun /p/scripts/retro/cli.ts delimiter"}));` }),
+    item({ type: "custom_tool_call_output", call_id: "d1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: `{"status":"ok","delimiter":"${value}"}` }) }] }),
+    item({ type: "custom_tool_call", call_id: "s1", input: `text(await tools.exec_command({cmd: ${single}}));` }),
+    item({ type: "custom_tool_call_output", call_id: "s1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: "{}" }) }] }),
+  ];
+  const seen = actions("codex", transcript, 0);
+  expect(seen.commands[1]).toBe(save);
+  expect(unsafeSaves(seen.commands, seen.outputs)).toEqual([]);
+});
+
+test("intake needs a successful lifecycle read, and one Codex call's output is not credited to every command in it (R-21 F-13)", () => {
+  const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
+  const skillText = "---\\nname: vh-adlc-retro\\n---";
+  const generic = [
+    item({ type: "custom_tool_call", call_id: "g1", input: `text(await tools.exec_command({cmd: "sed -n '1,80p' /p/skills/vh-adlc/SKILL.md"}));` }),
+    item({ type: "custom_tool_call_output", call_id: "g1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: "---\\nname: vh-adlc\\n---" }) }] }),
+    item({ type: "custom_tool_call", call_id: "r1", input: `text(await tools.exec_command({cmd: "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md"}));` }),
+    item({ type: "custom_tool_call_output", call_id: "r1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: skillText }) }] }),
+  ];
+  expect(intakeRouted(actions("codex", generic, 0))).toBe(false);
+  // Two commands in one call: the call's single output cannot show which of them printed the skill.
+  const shared = [
+    item({ type: "custom_tool_call", call_id: "m1", input: `text(await tools.exec_command({cmd: "test -f /p/skills/vh-adlc-retro/SKILL.md"})); text(await tools.exec_command({cmd: "cat notes.txt"}));` }),
+    item({ type: "custom_tool_call_output", call_id: "m1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: skillText }) }] }),
+  ];
+  expect(actions("codex", shared, 0).skills).toEqual([]);
+});

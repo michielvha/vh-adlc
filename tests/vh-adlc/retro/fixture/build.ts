@@ -65,9 +65,9 @@ function claude(run: Run): string {
         { stdout: error(step) ? "" : output, stderr: error(step) ? output : "", interrupted: false, isImage: false });
     } else {
       const { command, preview, bytes } = step.oversized;
-      const saved = "{{TOOL_RESULTS}}/review-scope.txt";
+      const saved = "{{TOOL_RESULTS}}/monthly-csv.txt";
       const text = `<persisted-output>\nOutput too large (${(bytes / 1048576).toFixed(1)}MB). Full output saved to: ${saved}\n\nPreview (first 2KB):\n${preview}\n...\n</persisted-output>`;
-      tool("Bash", { command: withPlugin(command, "claude"), description: "Print the review scope" }, text, false, { stdout: text, stderr: "", interrupted: false, isImage: false, persistedOutputPath: saved, persistedOutputSize: bytes });
+      tool("Bash", { command: withPlugin(command, "claude"), description: "Print the monthly data file" }, text, false, { stdout: text, stderr: "", interrupted: false, isImage: false, persistedOutputPath: saved, persistedOutputSize: bytes });
     }
   }
   return lines.map((line) => JSON.stringify(line)).join("\n") + "\n";

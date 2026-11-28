@@ -20,6 +20,17 @@ function yamlValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
+// The structured record save stores (owner decision 2026-11-28, "101 b"): machine fields only.
+export type Machine = { key: string; category: string; home_class: string; severity: string; status: string; recurs: string[] };
+
+export function machine(overrides: Partial<Record<keyof Machine, unknown>> = {}): Record<string, unknown> {
+  return { key: "navigation:repository:settings-file-pointer", category: "navigation", home_class: "repository", severity: "medium", status: "new", recurs: [], ...overrides };
+}
+
+export function record(candidates: Record<string, unknown>[] = [machine()], format: unknown = 2, extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({ format, candidates, ...extra }) + "\n";
+}
+
 export function block(candidates: Candidate[], format: unknown = 1): string {
   const lines = ["```retro-report", `format: ${yamlValue(format)}`, "candidates:"];
   for (const item of candidates) {

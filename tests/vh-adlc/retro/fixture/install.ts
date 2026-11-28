@@ -91,7 +91,8 @@ export function installFixture(options: { host: Host; run: Run; root: string; pr
     sessionFile = join(project, `${sessionId}.jsonl`);
     toolResults = join(project, sessionId, "tool-results");
     // The host keeps an oversized output beside the session and shows the model only a preview.
-    write(join(toolResults, "review-scope.txt"), `{"previous":"","full":true,"diff":"${"+ line of a large diff\\n".repeat(140_000)}"}\n`);
+    // The host keeps the whole printed file beside the session and shows the model a preview (R-21 F-11).
+    write(join(toolResults, "monthly-csv.txt"), COMMITS[0].files["data/monthly-2026.csv"]);
   } else {
     sessionFile = join(profile, "sessions", "2026", "11", "20", `rollout-2026-11-20T08-00-00-${sessionId}.jsonl`);
   }
