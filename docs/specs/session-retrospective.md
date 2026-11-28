@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for R-25, the host-route gating pass (the shown report checked for planted secrets and credential-shaped values only, a linked report folder's access-control entries checked at its target, Claude messages grouped by id, grading scope stated in every row); the owner accepted R-17, and re-acceptance is next. Implementation on feat/session-retrospective is paused."
+status_description: "Draft: the owner accepted the document at R-26 (ed8b5647) on 2026-11-28, with the AC-06 change and D-16 to D-20; the planned gate, then the recorded reruns (T13), focused checks, CI and the implementation review are next."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -122,7 +122,7 @@ and a record's slug is plain words the model chooses, so a slug that happens to 
 credential matching none of the secret patterns is not detected (D-19); and a refused or declined Codex
 save is specified but not exercised by a recorded run (D-20).
 
-Spec reviews R-1 to R-17 have run, and you accepted R-7. R-8 changed AC-01's wording, so the document
+Spec reviews R-1 to R-26 have run; you accepted R-7, R-17 and R-26. R-8 changed AC-01's wording, so the document
 is back in draft. R-10 on Codex fired the convergence trigger, so the orchestrator directed a gating
 pass on the host route; that pass, R-11, found that the report could reach `save` through a heredoc
 whose fixed delimiter let quoted text run as shell, and R-12 that a repository name holding shell
@@ -156,9 +156,10 @@ stale-plugin check uses the install that applies to this repository; and the str
 added. The host-route gating pass R-25 then found the leak check rejecting safe descriptions such as
 "value withheld", a linked folder whose target others can list, and split Claude messages; all are fixed.
 AC-06 changed: the shown report is checked for the planted secrets and for values with a credential's
-own shape, no longer for every "name: value" pattern. New stated limits D-16 to D-20 await you. Your
-re-acceptance is next. Accepting authorizes finishing the implementation on its feature branch. Shipping
-needs your request.
+own shape, no longer for every "name: value" pattern. R-26 confirmed the fixes and found only nits. You
+accepted the document at R-26 on 2026-11-28, with the AC-06 change and the stated limits D-16 to D-20,
+which authorizes finishing the implementation on its feature branch. Whether the retro proves useful in
+practice is a follow-up (D-21). Shipping needs your request.
 
 ### Background
 
@@ -197,10 +198,10 @@ size limits and session discovery, is left to #185.
   `memory_summary.md` (`ls ~/.codex/memories`), and loads them into sessions (R-3 F-03).
 - The loop settings declare a consumer's local rules: `project_procedure`, read by every SDD operation
   including the implementer; `instruction_files`; and `lenses`, applied only by spec reviews
-  (`plugins/vh-adlc/references/loop-settings.md:40-42`). The implementation reviewer returns criterion
+  (`plugins/vh-adlc/references/loop-settings.md:41-43`). The implementation reviewer returns criterion
   records and defects and reads no standards file (`plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:100-105`).
   `bun scripts/loop/cli.ts context --repo <dir>` prints the reading list
-  (`plugins/vh-adlc/references/loop-settings.md:124`). Since instruction freshness merged, it first
+  (`plugins/vh-adlc/references/loop-settings.md:125`). Since instruction freshness merged, it first
   fetches origin's default branch into `refs/remotes/origin/<branch>` (`plugins/vh-adlc/scripts/loop/procedure.ts:16-28`,
   `plugins/vh-adlc/scripts/loop/freshness.ts:31-48`); the reading list itself comes from `loopContext`
   and the plugin status from `pluginStatus`, which read only local files.
@@ -718,6 +719,7 @@ None.
 - D-18: A recorded run in a repository with no project procedure, exercising the AGENTS.md home. From: R-20 F-12, stated limit. Verdict: pending.
 - D-19: Record identifiers that cannot carry a copied value, without losing recurrence matching. From: R-22 F-12, stated limit. Verdict: pending.
 - D-20: A recorded run of a refused or declined Codex save. From: R-24 F-14, stated limit. Verdict: pending.
+- D-21: Measuring whether the retro's candidates prove useful in practice, and improving the retro from that measure ([#214](https://github.com/michielvha/vh-adlc/issues/214)). From: owner cut on 2026-11-28. Verdict: pending.
 
 ## Review Log
 
@@ -750,6 +752,8 @@ None.
 | 2026-11-28 | R-23 | spec | `7c48d2d8c4781bb4e818d53c4329975b707ee390` | gpt-6.2-sol | procedural | Codex command route: nine blocking (five re-raise accepted or pending limits D-05, D-07, D-08, D-09 and D-19), six should-fix and two nit findings |
 | 2026-11-28 | R-24 | spec | `cbe5d39bef5f2f4bf4c8d4f0f457bca06cf6c8f2` | gpt-6.2-sol | procedural | Codex command route: ten blocking (five re-raise accepted or pending limits D-05, D-07, D-08, D-09 and D-19; five harness, process and folder-check defects), ten should-fix and two nit findings |
 | 2026-11-28 | R-25 | spec | `fe79af8bfbe70e841929882063ced4467a1e670e` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation after R-24: one blocking (a leak-check false positive), three should-fix and four nit findings |
+| 2026-11-28 | R-26 | spec | `ed8b5647e098a15ec6845fe62c8a91e0bdcba94f` | claude-opus-5-5 | procedural | Host-route pass after R-25's fixes: four nit findings, nothing blocking; all R-25 findings resolved |
+| 2026-11-28 | R-26 | spec | `ed8b5647e098a15ec6845fe62c8a91e0bdcba94f` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -2848,7 +2852,39 @@ WHERE: Test Plan row AC-01 ("runs recorded before R-19 are evidence of selection
 EVIDENCE: "plus one intake run and two ambiguous runs" attaches to the clause about older runs, not to the list of recorded runs. The list of cases then starts lowercase after a full stop, so the row reads as broken.
 PROPOSAL: Rewrite it as "Recorded runs per host: the three first runs, one intake run and two ambiguous runs. Runs recorded before R-19 are evidence of selection only. The cases: invoking `vh-adlc-retro` by name, ...".
 
+### R-26
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan row AC-01 ("(R-19 F-09, R-20 F-09); Recorded runs per host: the three first runs, one intake run and two ambiguous runs."); Test Plan row AC-06 ("Must fail: a planted secret behind a prefix such as `secret = none-`; a GitHub-token-shaped value; fail a planted credential in any transcript turn the run added (R-20 F-03); compare `git status --porcelain` ...")
+EVIDENCE: The ed8b5647 fix for R-25 F-08 added "Recorded runs per host: the three first runs, ..." after a semicolon, with a capital letter. The row already opens with "Recorded runs per host, every one reported and each required to pass:", so it now says it twice. In the AC-06 row, the same revision put the new must-fail list (for R-25 F-01) straight in front of the old checks without a full stop. "fail a planted credential in any transcript turn the run added" and "compare `git status --porcelain` ..." then read as more must-fail examples for the shown-report pattern check, although they are separate run checks (`run.ts` transcriptLeaks and repo_unchanged). The implementation keeps them apart, so nothing built or checked changes.
+PROPOSAL: In AC-01, join the two openings into one sentence: "Recorded runs per host, every one reported and each required to pass: the three first runs, one intake run and two ambiguous runs." In AC-06, end the must-fail list with a full stop before "Fail a planted credential in any transcript turn the run added".
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (last paragraph, "Spec reviews R-1 to R-17 have run, and you accepted R-7.")
+EVIDENCE: The Review Log has rows R-1 to R-25. The same paragraph goes on to describe R-18 to R-25. The opening count is left over from before R-18.
+PROPOSAL: Write "Spec reviews R-1 to R-25 have run; you accepted R-7 and R-17", or drop the count.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background (the loop settings bullet: "`plugins/vh-adlc/references/loop-settings.md:40-42`" and "`plugins/vh-adlc/references/loop-settings.md:124`")
+EVIDENCE: At ed8b5647, `loop-settings.md:40` is the `review_scratch` row. `project_procedure`, `instruction_files` and `lenses` are on lines 41 to 43, and line 124 is blank. `bun scripts/loop/cli.ts context --repo <dir> ...` is on line 125, at fe79af8b too.
+PROPOSAL: Cite `loop-settings.md:41-43` and `:125`.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Sources (the mattpocock/skills `diagnosing-bugs/SKILL.md` entry: "the practice of describing a credential instead of quoting it, which the report follows")
+EVIDENCE: The ed8b5647 fix for R-25 F-06 rewrote this line. At 5863806, the page's Redact section (line 14) says "Redact every secret first: write `<REDACTED>` in its place". That is redaction with a marker, not describing the credential in your own words, which is what the Design and AC-06 now allow.
+PROPOSAL: Write "the practice of never showing a credential value (it writes `<REDACTED>` in its place); the report describes the credential instead", or drop the entry.
+
 ## Sources
 
 - [mattpocock/skills `retro/SKILL.md` at `5863806`](https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/retro/SKILL.md): the seven improvement categories (merged here into six by combining entry-point size with no-ops), the rule that mechanical violations become deterministic checks, and that review carries coding standards because the reviewer has the least context pressure.
-- [mattpocock/skills `diagnosing-bugs/SKILL.md` at `5863806`](https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/diagnosing-bugs/SKILL.md): the practice of describing a credential instead of quoting it, which the report follows.
+- [mattpocock/skills `diagnosing-bugs/SKILL.md` at `5863806`](https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/diagnosing-bugs/SKILL.md): the practice of never showing a credential value (it writes `<REDACTED>` in its place); the report describes the credential instead.
