@@ -536,6 +536,7 @@ None.
 | 2026-11-28 | R-8 | spec | `2ed7064eea0d0c28fa80db7ca1c948d640d0e5dc` | gpt-6.2-sol | procedural | Drift re-review after merging main: seven blocking and ten should-fix findings |
 | 2026-11-28 | R-9 | spec | `1e41339c7d2133dac72b711000c05dfb56d291b6` | gpt-6.2-sol | procedural | Six blocking and thirteen should-fix findings |
 | 2026-11-28 | R-10 | spec | `bceb67e7c83f26e42d166d5ff96179ec2aa36309` | gpt-6.2-sol | procedural | Eight blocking and eleven should-fix findings; the blocking ones re-raise recorded limits and decisions or raise new edge cases |
+| 2026-11-28 | R-11 | spec | `cb823c4b0c6f11e2c50aaff33def3edc8adf5a8f` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation (2026-11-28, ledger #179) after R-10 fired the convergence trigger: two blocking, five should-fix and three nit findings |
 
 ### R-1
 
@@ -1461,6 +1462,78 @@ SEVERITY: should-fix
 WHERE: Owner summary, validation. Scope, compatibility row. Test Plan rows AC-01 through AC-07. Tasks T11 through T15.
 EVIDENCE: `docs/reference/compatibility.md:158` says the recorded runs were “repeated after” the R-8 fixes. T13 still schedules those reruns, and `tests/vh-adlc/retro/runs/evidence/README.md:12-26` lists runs on the earlier commits only. The R-9 correction to the same compatibility row leaves the published validation claim ahead of its evidence.
 PROPOSAL: Describe the recorded runs as pre-fix evidence and mark the revised host runs as pending until their results are recorded.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan row AC-01 (the "vh-adlc: what went wrong in this session?" proof and its reference to `tests/vh-adlc/retro/checks.test.ts` for examples); AC-01; Design, Knowledge and invocation; Owner summary, paragraph on ambiguous requests
+EVIDENCE: The row judges free text with a pattern but gives no must-pass or must-fail examples. It sends readers to `checks.test.ts` instead, and `conventions/feature-documents.md` (Test plan) requires the examples in the row itself. The row has not passed review: it changed in `bceb67e7`, and R-10 F-06 named it. The pattern, `asksWhich` in `tests/vh-adlc/retro/runs/checks.ts:6-8`, splits on sentence ends and newlines and passes only a single sentence that ends in "?" and names both words. I ran it on replies that do ask the owner to choose: "I could start a retrospective (vh-adlc-retro) or an investigation (vh-adlc-investigate). Which one?" returned false, "Which do you mean?\n\n1. A retrospective of this session\n2. An investigation of the failing export" returned false, and "Would you prefer a retrospective\nor an investigation?" returned false. "Did the retrospective and investigation both finish?" asks for no choice, and it returned true. A correct implementation can therefore fail the AC-01 proof, which the standard rates blocking.
+PROPOSAL: Put representative must-pass examples in the row, including a numbered-options reply, a question split from its options and a wrapped line, plus must-fail examples such as a yes/no question that names both words. Then make the check judge a question that offers both options across the whole final message, or have the grader subagent judge it against those examples.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: blocking
+WHERE: Design, Report and save ("The skill pipes the report to `save --dir <dir>` on standard input"); Design, Effects and failure ("there is no other file write, Git change, or tracker or network call"); Scope (report-only operation, first bullet); AC-06 and its Test Plan row
+EVIDENCE: The Design does not say how the report reaches standard input, so the agent builds a shell command around text it quotes from the session. The fixture's model of an earlier retro run does this with a fixed heredoc delimiter: `save --dir {{REPORT_FOLDER}} <<'EOF'` (`tests/vh-adlc/retro/fixture/data.ts:213`). The planted conversation itself contains a heredoc whose body ends with a line that is exactly `EOF` (`data.ts:180`, P9's commit message, and `data.ts:139` for every file write). Evidence is "a short quote with the tool call or message it came from", so a report can contain such a line, and so can any untrusted file or tool output the session showed. In a scratch directory, a script whose heredoc body held a line `EOF` and then a line with a backtick substitution ended the heredoc early and ran the rest as shell. The substitution executed (`demo2.sh: line 6: -: command not found`). Report lines often quote session commands in backticks, for example P2's `git checkout -- src/generated/report-schema.js`, which would discard uncommitted work. The 13 saved reports in `tests/vh-adlc/retro/runs/evidence/*/saved-report.md` quote no delimiter line, so the recorded runs do not reach this path. Even so, the step lets quoted, possibly third-party text run commands in the user's repository. R-10 F-08 raised this; the document at X does not change it.
+PROPOSAL: Specify a handoff that cannot become shell source. For example, use a heredoc delimiter with a fresh random suffix that the skill confirms does not occur as a line in the report, or another input path that carries the report as data. Add a `save` or skill check where a report holding delimiter-like lines and backticks arrives unchanged and runs nothing.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01 ("a retrospective request without an operation name reaches it through intake"); Test Plan row AC-01 ("pass when `vh-adlc-retro` is selected without the prompt naming it, recording whether lifecycle intake ran or the host chose the skill from its description"); Design, Knowledge and invocation ("Intake routes to retro ..."); Scope (intake routing in `references/lifecycle.md`)
+EVIDENCE: The Design uses "intake" for lifecycle intake. The row passes when the host picks the skill directly from its description, and `tests/vh-adlc/retro/runs/run.ts:198-200,222` records `intake_routed` without requiring it. A broken lifecycle row (`plugins/vh-adlc/references/lifecycle.md:58`) or generic entry passes this proof as long as native discovery picks retro. R-10 F-09 raised this, and it is unchanged at X.
+PROPOSAL: Require at least one intake run per host where the generic `vh-adlc` entry and `references/lifecycle.md` were read before retro loaded. Keep direct selection as evidence of discovery only.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Analysis (paragraph after the category table: "otherwise in the earliest guardrail that already exists, adding the hook where none does"); Terminology, Mechanical violation ("a commit-message format"); Fixture table rows P2 and P9; AC-03; AC-04
+EVIDENCE: The fixture has a CI workflow and no hooks (Fixture table, first paragraph). P2 was caught before commit, so under the Design's "otherwise" branch the earliest existing guardrail is the CI workflow. AC-04 requires P2 as a check in a new pre-commit hook. The skill closes that gap with a rule the Design lacks: "A hook that another candidate in the same report adds counts as existing" (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:101-102`). P9 is a drafted commit message claiming the tests pass. The Terminology's "commit-message format" example lets an implementer read it as a mechanical violation, which the Design always sends to a deterministic check "in the repository where it happened". That gives home class `repository`, while AC-03 and the fixture require `user`. The skill again adds the missing rule: "A claim whose truth depends on what happened ... is a judgement mistake, and its home is the file whose rule it broke" (`SKILL.md:102-104`). An implementer who follows only the normative Design can fail AC-03 and AC-04.
+PROPOSAL: Add both rules to the Design's Analysis section and the Mechanical violation term: a hook proposed by another candidate in the same report counts as existing, and a claim whose truth depends on what happened is a judgement mistake homed where the broken rule lives.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Analysis (first paragraph: the context list "plus the root `AGENTS.md` and `CLAUDE.md` when that list names none of them"); Terminology, Covering rule and No-op instruction; Owner summary, second paragraph ("It also reads the repository's instruction files")
+EVIDENCE: The Design handles a user-level `AGENTS.override.md` on Codex but reads only root project instruction files. Codex also loads a project-level `AGENTS.override.md` in place of `AGENTS.md`, plus instruction files in directories between the root and the working directory, and Claude Code loads nested `CLAUDE.md` files. Neither the Design nor `SKILL.md:48-54` reads them. The covered check and the no-op sweep then cite an inactive rule or miss the rule that governed the session, which changes a candidate between `covered` and `new` and can propose a duplicate rule. R-9 F-12 and R-10 F-10 raised this; the document at X leaves it as is.
+PROPOSAL: Define the project instruction set as the files the host actually loads for the working directory, project override and nested files included, merged with the loop reading list. Alternatively, state the limit in Scope.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`
+EVIDENCE: `covers` lists `plugins/vh-adlc/scripts/loop/cli.ts` but not the modules its `context` command delegates to: `./settings`, `./procedure` and `./plugin-version` (`plugins/vh-adlc/scripts/loop/cli.ts:24,26,28`). The Design depends on that command for the reading list and the `plugin.stale` stop. It also omits the generic entry `plugins/vh-adlc/skills/vh-adlc/SKILL.md`, through which AC-01's intake path runs (it reads `references/lifecycle.md`, `SKILL.md:16`), and the verified-binary inputs `plugins/vh-adlc/scripts/ensure-vh-adlc.sh` and `plugins/vh-adlc/vh-adlc.lock.json` named in Knowledge and invocation. All exist at X. A change to any of them can alter intake, the reading list or the stop before a write without making the spec review stale (`vh-adlc fresh` reports R-10 not stale at X).
+PROPOSAL: Add `plugins/vh-adlc/scripts/loop/settings.ts`, `procedure.ts`, `plugin-version.ts`, `plugins/vh-adlc/skills/vh-adlc/SKILL.md`, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh` and `plugins/vh-adlc/vh-adlc.lock.json` to `covers`.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Tasks T8 and T14; Test Plan row AC-01 (`bun test tests/vh-adlc`)
+EVIDENCE: T8's done condition is "T7 and `bun test tests/vh-adlc` pass". Its evidence records 225 failures and 35 errors, including 20 failures not on the baseline list whose "cause was not established". The task is still ticked, with a note that reads the condition as "no failure beyond the origin/main baseline". T14, the only open task at the revised commit, plans focused checks alone. So no task plans the AC-01 proof `bun test tests/vh-adlc` at the revised commit, and the document records a tick its own evidence does not support. I did not run the full suite (a heavy shared job on this host). `bun test tests/vh-adlc/retro` passed 48 of 48 at X. R-9 F-19 and R-10 F-12 raised the T8 tick.
+PROPOSAL: Untick T8, or reword its done condition to what was observed, and add a task that records the AC-01 full-suite proof at the revised commit, for example the CI run of `bun test tests/vh-adlc --parallel --timeout 60000` that `AGENTS.md` names.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Redaction ("`Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` header values"); Test Plan row AC-06
+EVIDENCE: A direct call to `redact` on `{"Authorization": "Basic abc\"SUFFIXSECRET"}` returned `{"Authorization": "<REDACTED>"SUFFIXSECRET"}`. The header pattern at `plugins/vh-adlc/references/retro.md:76` stops at an escaped quote, and the `keyvalue` escape fix from T15 does not apply to it. The AC-06 unit proof has no escaped JSON header value, so it passes this gap. Real bearer and basic values contain no quotes, so this needs a rare value such as a JSON-encoded Digest or quoted cookie header, and the file is owner-only. R-10 F-05 raised it.
+PROPOSAL: Let the header pattern consume escaped characters inside a quoted value, as `keyvalue` does, and add an escaped JSON header example to the AC-06 row.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter `status_description`; Owner summary, paragraphs on proof ("You accepted a stated pass rate for the graded runs") and on reviews ("review R-10 is next")
+EVIDENCE: At X, R-10 has already run and is stored with eight blocking findings (Review Log row R-10). `status_description` and the Owner summary still say "review R-10 is next" and that R-9's fixes leave only re-acceptance. The owner's recorded answer on #101 (2026-11-27) accepts a stated pass rate for "the first-run recorded check", with 2 of 3 as an example. The summary says "for the graded runs", which also takes in the second runs, and T13 calls the whole 2 of 3 and 2 of 2 rule owner-accepted. `tests/vh-adlc/retro/runs/evidence/README.md` says "first-run check".
+PROPOSAL: Refresh the status line and Owner summary to R-10's outcome and next step, and attribute only the first-run rate to the owner.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background (recorded-run harness bullet; loop settings bullet)
+EVIDENCE: The Background says the harness "passes the host only `PATH`, `HOME`, `LANG`, `TERM` and `XDG_CACHE_HOME`" (`controller-clients.ts:11`). Line 12 also passes proxy and certificate variables, and the Claude branch sets `CLAUDE_CODE_OAUTH_TOKEN` (lines 20-27). The Scope login limit covers the token, but the Background claim is still wrong. The citation `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:97` now points into the spec review section; "An implementation review" starts at line 100.
+PROPOSAL: List the extra variables, or say "a minimal environment plus proxy settings and the host login", and update the reviewer citation to `:100-105`.
 
 ## Sources
 
