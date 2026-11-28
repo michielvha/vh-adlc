@@ -1,11 +1,12 @@
 # Repository instructions
 
 Read the personal conventions at
-https://github.com/vhco-pro/docs/blob/0c983f6793bfe35eb96ae95ad0c361c6200af44f/AGENTS.md
+https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/AGENTS.md
 and follow the task routes there before implementation.
 
 For all code, read conventions/coding.md at that revision. Before diagnosing a failure,
-writing or changing a test, or claiming test evidence, read conventions/testing.md.
+writing or changing a test, or claiming test evidence, read conventions/testing.md. To add, move,
+remove or review a test, also read conventions/test-strategy.md.
 To specify, plan or implement a feature, read conventions/feature-documents.md.
 For Go, also read conventions/go.md; for CI and releases, conventions/delivery.md and
 knowledge/shared-delivery.md. For TypeScript, read conventions/typescript.md.
@@ -16,11 +17,18 @@ Load only the relevant documents. If they are inaccessible, report it and stop.
 Preserve this repository's local instructions; report a conflict instead of
 silently overriding either source.
 
+## Product profile
+
+An open-source agent workflow plugin and Go binary, used by a few developers on their own machines and
+repositories. Alpha, on 0.x. At stake are the user's repositories, branches and credentials, and the
+correctness of the gates other projects rely on.
+
 ## Local commands and constraints
 
 Feature documents: docs/specs/
 
 - The vh-adlc binary: `go test ./...`, `go vet ./...`, `golangci-lint config verify` and
   `golangci-lint run` (v2.15.0), and `go mod tidy -diff`.
-- The vh-adlc plugin checker: `bun test tests/vh-adlc`.
+- The vh-adlc plugin checker: `bun test tests/vh-adlc --parallel --timeout 60000`, with `go` on
+  PATH and network access to GitHub. CI runs the same command.
 - The github-app-registration plugin: `bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts`.

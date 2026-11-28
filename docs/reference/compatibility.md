@@ -128,6 +128,13 @@ before the version moved to 0.13.0 with no change to `vh-adlc-clean` or `referen
 used a candidate binary built from `7235dbb`, whose `clean` and `env` code is unchanged since. Interactive
 sessions, other Linux hosts and macOS, where `clean` does not run, are not covered.
 
+## Workstream orchestration
+
+Plugin 0.32.0 adds `vh-adlc-orchestrate`, a written procedure for a session that drives many
+sub-sessions. It is unverified on every host: the package tests check the procedure's text, and no
+scenario run has exercised it in a live workstream.
+[Feature document](../specs/workstream-orchestration.md)
+
 ## Support matrix
 
 Supported means the scenario run in `tests/vh-adlc/evidence/` passed on that host. Everything else is
@@ -148,10 +155,11 @@ claiming that the whole scenario matrix passed.
 | Claude Code remote sessions | Unsupported | Not inferred from another Claude Code surface |
 | VS Code Copilot Chat 1.142, Local harness, macOS arm64 | Core GUI loop and explicit-model rejection passed; permission-mode caveat recorded separately | [Local GUI run](../../tests/vh-adlc/evidence/vscode-local/gui-smoke.md) |
 | VS Code Copilot Chat, Copilot and Claude harnesses | Unsupported | Not tested |
+| `vh-adlc-orchestrate` workstream orchestration, plugin 0.32.0 | Unverified on every host; only package tests of the procedure's text have run | [Workstream orchestration](#workstream-orchestration) |
 | Copilot CLI lifecycle intake and agent loop | Unsupported | [Copilot CLI evidence](../../tests/vh-adlc/evidence/copilot-cli/README.md) |
 | `vh-adlc-clean` host cleanup, plugin 0.13.0, Claude Code and Codex on Linux | Headless Claude Code 2.1.316 auto-mode and Codex CLI 0.163.0 `workspace-write` sessions and the real-host sequence passed on one Linux host with the operation as it stood at plugin 0.11.0, unchanged in 0.13.0; interactive sessions are not covered | [Host cleanup acceptance](../specs/host-cleanup.md); [AC-11 procedure](../../tests/vh-adlc/evidence/clean/procedure.md); [host cleanup](#host-cleanup) |
 | macOS arm64 | Core desktop GUI loop passed; other surfaces and full-matrix limits are listed separately | [Desktop GUI run](../../tests/vh-adlc/evidence/claude-desktop/gui-smoke.md), [binary and fixture checks](../../tests/vh-adlc/evidence/claude-code/S1.host.macos.md) |
-| Antigravity CLI 1.4.7 and the language server from standalone IDE 2.5.5 run headless, Linux x64, plugin 0.3.1 | Unsupported for workflows. Native GitHub installation passed and all seven skills of that version were discovered; the reviewer agent was skipped because Antigravity expects `tools` as a YAML list. No authenticated workflow ran | [Installation](../../tests/vh-adlc/evidence/antigravity/install-smoke.md); [reviewer fallback](../../tests/vh-adlc/evidence/antigravity/reviewer-fallback.md) |
+| Antigravity CLI 1.5.17 and Antigravity App, macOS arm64, plugin 0.33.0 (`718b1d30`) | Partial validation: native GitHub install passed and all nineteen skills loaded globally; installed binary bootstrap (`0.43.1`), `knowledge`, read-only `vh-adlc-resume` (`find`, `lint`, `fresh`, `next`, and `loop context` on an active feature), and the generic independent reviewer fallback (`define_subagent` / `invoke_subagent` reading `agents/vh-adlc-reviewer.agent.md`, returning `MODEL: unknown`, procedural isolation) passed. Both bundled `.agent.md` files (`vh-adlc-reviewer` and `vh-adlc-blog-editor`) are skipped by Antigravity because `tools` is a comma-separated string for Claude Code compatibility and uses non-Antigravity tool names. End-to-end write and ship runs remain to be verified | Earlier Linux CLI 1.4.7 / IDE 2.5.5 checks: [Installation](../../tests/vh-adlc/evidence/antigravity/install-smoke.md); [reviewer fallback](../../tests/vh-adlc/evidence/antigravity/reviewer-fallback.md) |
 | Kiro CLI 1.26.0, Linux x64, reviewer file from plugin 0.3.1 (`6ea0ce5`), plugin not installed | An explicit read-only child profile reported reading the shared reviewer; the generic default child was not usable, and a trusted-shell child ran validation but could also create files, so read-only was not enforced | [Reviewer fallback probes](../../tests/vh-adlc/evidence/kiro/reviewer-fallback.md) |
 | Structural reviewer isolation | Unsupported: reviews record `procedural` | The reviewer has a shell, which can still write |
 | Choosing a specific reviewer model | Capability-dependent; a mismatch remains pending | A host must be able to pass the requested model and return a matching identity. A silently substituted model or an unavailable selector never counts as a match |

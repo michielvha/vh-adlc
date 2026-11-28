@@ -1,6 +1,6 @@
 // The shared settings loader: which file it reads, which it refuses, and when it
 // needs the verified vh-adlc binary.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -9,6 +9,12 @@ import { createYAMLReader, settingsFile } from "../../plugins/vh-adlc/scripts/se
 const LOADER = resolve(import.meta.dir, "../../plugins/vh-adlc/scripts/settings-file.ts");
 const made: string[] = [];
 afterAll(() => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+// Offline readers below need the verified binary in the cache; download it here when it is missing, so
+// this file does not depend on another file having installed it first.
+beforeAll(() => {
+  const ensured = Bun.spawnSync(["bash", resolve(dirname(LOADER), "ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
+  if (ensured.exitCode !== 0) throw Error("verified vh-adlc binary unavailable: " + ensured.stderr.toString());
+});
 
 function checkout(files: Record<string, string> = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "vh-settings-file-")));
@@ -47,6 +53,42 @@ describe("an offline reader session", () => {
     expect(run.exitCode).toBe(0);
     expect(JSON.parse(run.stdout.toString())).toEqual([{ covers: ["src/**"] }, { description: "second" }]);
     expect(readFileSync(counter, "utf8")).toBe("resolve\n");
+  });
+
+  test("later readers in one process reuse the verified binary until its bytes change", () => {
+    const probe = checkout(), bin = join(probe, "bin"), counter = join(probe, "resolutions"), sentinel = join(probe, "replacement-ran");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "bash"), '#!/bin/bash\nprintf "resolve\\n" >> "$VH_DOCS_READER_COUNTER"\nexec /bin/bash "$@"\n');
+    chmodSync(join(bin, "bash"), 0o700);
+    // A private cache holding a copy of the verified binary, so the test can replace it.
+    const real = Bun.spawnSync(["bash", resolve(dirname(LOADER), "ensure-vh-adlc.sh")], { stdout: "pipe", stderr: "pipe" });
+    expect(real.exitCode).toBe(0);
+    const version = JSON.parse(readFileSync(resolve(dirname(LOADER), "../vh-adlc.lock.json"), "utf8")).version;
+    const platform = `${process.platform}_${process.arch === "x64" ? "amd64" : process.arch}`;
+    const home = join(probe, "home"), cacheBase = process.platform === "darwin" ? join(home, "Library", "Caches") : join(probe, "cache");
+    const cached = join(cacheBase, "vh-adlc", "bin", version, platform, "vh-adlc");
+    mkdirSync(dirname(cached), { recursive: true });
+    writeFileSync(cached, readFileSync(real.stdout.toString().trim()));
+    chmodSync(cached, 0o755);
+    const source = `import { writeFileSync } from "node:fs";
+      import { createYAMLReader } from ${JSON.stringify(LOADER)};
+      const bytes = new TextEncoder().encode("covers: [src/**]\\n"), fail = reason => { throw Error(reason); };
+      const values = [createYAMLReader(fail, { offline: true })(bytes), createYAMLReader(fail, { offline: true })(bytes)];
+      writeFileSync(${JSON.stringify(cached)}, "#!/bin/sh\\nprintf ran > ${sentinel}\\nprintf '{}'\\n");
+      let refusal = "accepted";
+      try { createYAMLReader(fail, { offline: true })(bytes); } catch (error) { refusal = String(error); }
+      console.log(JSON.stringify({ values, refusal }));`;
+    const run = Bun.spawnSync([process.execPath, "-e", source], {
+      env: { ...process.env, HOME: home, XDG_CACHE_HOME: join(probe, "cache"), PATH: `${bin}${delimiter}/usr/bin${delimiter}/bin`, VH_DOCS_READER_COUNTER: counter },
+      stdout: "pipe", stderr: "pipe", timeout: 30_000,
+    });
+    expect(run.exitCode).toBe(0);
+    const result = JSON.parse(run.stdout.toString());
+    expect(result.values).toEqual([{ covers: ["src/**"] }, { covers: ["src/**"] }]);
+    // The replaced binary sends the third reader back to the installer, which refuses it.
+    expect(result.refusal).toContain("binary unavailable");
+    expect(readFileSync(counter, "utf8")).toBe("resolve\nresolve\n");
+    expect(existsSync(sentinel)).toBe(false);
   });
 
   test("a refused document exposes no YAML values and does not poison the next read", () => {
