@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Spec review R-17 at 40e40ef9 is clean; waiting for the owner's renewed acceptance."
+status: planned
+status_description: "Accepted again by the owner at R-17 (40e40ef9) on 2026-11-28; ready to continue implementation on feat/owner-ask-links."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -426,6 +426,7 @@ None.
 | 2026-11-28 | R-15 | spec | `e78f0d83` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-16 | spec | `4108cf62` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix |
 | 2026-11-28 | R-17 | spec | `40e40ef9` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
+| 2026-11-28 | R-17 | spec | `40e40ef9` | n/a | n/a | accepted by owner |
 
 ### R-1
 
