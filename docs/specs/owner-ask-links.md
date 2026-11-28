@@ -388,6 +388,7 @@ None.
 | 2026-11-28 | R-8 | implementation | `70474256` | claude-opus-5-5 | procedural | host gating pass: AC-01 to AC-04 met, AC-05 not verified (T5); 0 blocking, 1 summary nit |
 | 2026-11-28 | R-9 | spec | `d286dd2b` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 1 nit |
 | 2026-11-28 | R-10 | spec | `c8c13068` | claude-opus-5-5 | procedural | host gating pass: 0 blocking, 5 should-fix, 1 nit |
+| 2026-11-28 | R-11 | spec | `1acd84f6` | claude-opus-5-5 | procedural | 1 blocking, 1 should-fix, 3 nits |
 
 ### R-1
 
@@ -905,6 +906,45 @@ EVIDENCE: Background says both manifests "are at `0.37.2` on main at this revisi
 PROPOSAL: Give main's current version and cite the merged archive rules document in the tree.
 
 R-9 resolution: F-01 resolved (compatibility test in Scope, covers, AC-06 and Test Plan). F-02 resolved in substance (committed runner and fixture, though see F-04 and F-05 above). F-03 resolved (acceptance item only when acceptance is asked for, drift case stated). F-04 resolved (L-03 and K-02 use the location fallback). F-05 resolved for spec acceptance only (see F-02 above). F-06 resolved (L-02 conditions on publishing exactly that change, with the fallback when uncertain). F-07 resolved (standalone and batch reply rules in the pass condition). F-08 resolved (final-table check, earlier results credited to the first build). F-09 resolved (position checks and must-fail moves). F-10 resolved (issue, PR and uncommitted material). F-11 resolved (one version rule in Scope, AC-04 and its proof). F-12 resolved (installed bytes compared). F-13 not resolved (see F-03 above). F-14 resolved apart from the stale facts in F-06 above. `vh-adlc lint` passes at the target, and `next` returns `spec review`. Repository: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links, document /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / AC-05 runner paragraph (Install bullet and Token handling); Test Plan / AC-05; Scope / runner and fixtures bullet; Context / Owner summary ("never writes it anywhere")
+EVIDENCE: This revision adds the token rule. The Install bullet creates "an isolated Claude Code configuration directory and an isolated Codex home under the output directory". The precedent it cites does the same (`plugins/vh-adlc/scripts/triage/controller-clients.ts:5`, `profile=join(output,"control-profile")`). The scan covers only "every kept transcript", and on a hit the runner fails "without keeping the transcripts", which leaves the profiles in place. The Test Plan runs `owner-asks-live.sh <checkout> <out>` and commits the transcripts under `docs/internal/evidence/owner-ask-links/`, and nothing keeps `<out>` outside the checkout. Claude Code writes its own session logs, with every tool call and its output, inside the configuration directory. The sessions get Bash limited to `bun`, and `bun` runs any script (for example `bun -e` printing `process.env`, which holds `CLAUDE_CODE_OAUTH_TOKEN`). Read is unrestricted and can open `~/.config/vh-adlc/claude-token` while the file exists. Any token that reaches those logs sits under the output directory, where the scan never looks, and can be committed to a public repository with the evidence. The Owner summary's "never writes it anywhere" holds only for the runner's own output, not for the child sessions' logs. This is a credential exposure path, which is always blocking.
+PROPOSAL: Create both profiles in a temporary directory outside the checkout and outside the output directory, and delete it on exit, success or failure. Before reporting success, scan every file left under the output directory, not only the transcripts. Narrow the Owner summary sentence to match.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary (second paragraph, "Revision after the live check" and R-9 paragraphs); Design / L-01 and How the parts apply (reply and acceptance-order bullets)
+EVIDENCE: This revision changes L-01 so that every authorising reply names what it approves ("naming what it approves when it authorises an action"), and How the parts apply now covers handoffs ("the session and feature") and archive approvals ("the sessions"). It also places the acceptance item before the `All unapplied nits` section in L-03, K-01 and K-02. The summary still describes reply binding for acceptance only ("Replies name the commit they accept, so a late \"accept\" for an older revision authorises nothing"), and its second paragraph lists "the exact reply" with no binding. It says nothing about the nits ordering or about R-10. The convention asks the summary to "Explain material changes since the last accepted scope" and to be refreshed "before asking for acceptance" (`conventions/feature-documents.md`, Owner summary in Context). The summary does cover this revision's Codex check and token rule, so only these two behaviour changes are missing.
+PROPOSAL: Add one or two sentences saying that every reply that authorises an action now names its target (commit, session and feature, or sessions), and that the acceptance item comes last apart from the full list of unapplied nits.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria / AC-06; Scope / L-03 bullet
+EVIDENCE: R-10 F-01 named AC-06. This revision fixed L-03, K-01, K-02, AC-05 and the AC-05 row, but AC-06 still reads "The spec acceptance request ends with the L-01 item in all three places", and Scope still says L-03 makes "the acceptance request ends with the item L-01 lays out". Both disagree with Design's "followed only by any `All unapplied nits` section". AC-06's "at the positions Design names" lets a careful reviewer read it correctly, so nothing built changes. Apart from this leftover wording, R-10 F-01 is resolved.
+PROPOSAL: Change "ends with" in AC-06 and the Scope bullet to "closes with ... followed only by any `All unapplied nits` section", matching K-02.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Scope / runner and fixtures bullet; Design / AC-05 runner paragraph
+EVIDENCE: Scope still says the runner "installs the candidate into a signed-in, isolated Claude Code profile" and "runs fresh read-only sessions". Design now has the runner create both a Claude Code profile and a Codex home itself, authenticate through the token file, and give the sessions Bash limited to `git`, `bun`, the installer and the binary. Those commands can write, so the sessions are not read-only. Design and AC-05 are explicit, so an implementer follows them; the Scope bullet is stale from before this revision.
+PROPOSAL: Rewrite the Scope bullet to match Design: Claude Code and Codex installs into profiles the runner creates, a token from the token file, and the named tool set.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: nit
+WHERE: frontmatter / covers
+EVIDENCE: This revision adds `plugins/vh-adlc/scripts/triage/controller-clients.ts` to `covers`. Design cites it only as the pattern to follow ("the way `plugins/vh-adlc/scripts/triage/controller-clients.ts:21-22` does"), and the runner is a shell script that cannot import it. `covers` lists paths "whose change can affect the feature" (`conventions/feature-documents.md`, Frontmatter). As written, an unrelated triage change would force a full re-review of this feature.
+PROPOSAL: Drop the entry, or say in Design that the runner reuses that file.
+
+R-10 resolution: F-01 resolved in Design, AC-05 and its proof, apart from the AC-06 and Scope wording in F-03 above. F-02 resolved (L-01 binds every authorising reply; the changed-target pass condition requires a reply naming the new target), though the summary is not refreshed (F-02 above). F-03 resolved (unchecked tail re-planned with local done conditions T4 and T8 to T12; Tasks is outside the baseline). F-04 resolved for the spec session (fixture AGENTS.md lines, clean R-1 at X, empty Open Questions, tool set, prompt). The orchestrator passes have no literal prompt, but the first build's step3a to step3c evidence shows such passes run. F-05 resolved (Codex install and byte check restored; `codex plugin add` exists in codex-cli 0.172.0 and is used at `controller-clients.ts:44-45`). F-06 resolved (`0.38.0` matches both manifests on origin/main; archive rules document in the tree, #213 merged at b251cc2d). `vh-adlc lint` passes at the target, and `next` returns `spec review`. I did not run a live Codex install in a scratch home because the host's safety guard blocked it. Scope: scoped re-review since c8c13068; no covered path outside the document changed. Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
