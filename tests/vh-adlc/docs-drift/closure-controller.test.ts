@@ -8,14 +8,15 @@ import { originalClosureFixture, sharedOriginalClosureFixture } from "./original
 import { git, put } from "./repository-fixture";
 
 const roots: string[] = [];
+const sharedClosure = sharedOriginalClosureFixture(roots);
 let preserveFailedRoots = false;
 afterAll(() => {
   if (preserveFailedRoots) console.error("Preserved failed owned closure fixture roots", JSON.stringify(roots));
   else for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-test("normal closure authority check seals the reviewed exact batch without sending any writes", async () => {
-  const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
+test("normal closure authority check seals the reviewed exact batch without sending any writes", sharedClosure.test(async () => {
+  const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
   const result = await checkClosurePublication(f.publication);
   expect(result.complete, JSON.stringify(result.diagnostics)).toBe(true);
   expect(result.authority).toBe("none");
@@ -27,11 +28,11 @@ test("normal closure authority check seals the reviewed exact batch without send
     || call.args.includes("DELETE") || call.args.includes("PUT") || call.args.includes("POST") && !call.args.includes("graphql")
     || call.args.includes("graphql") && call.args.some(arg => /mutation\b/u.test(arg))))).toBe(false);
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 180000);
+}), 180000);
 
-test("retained original closure controller publishes only its exact approved explanations and closes", async () => {
+test("retained original closure controller publishes only its exact approved explanations and closes", sharedClosure.test(async () => {
   try {
-    const f = await sharedOriginalClosureFixture(roots);
+    const f = await sharedClosure.get();
     put(f.repo, "docs/guide.md", "Preserve another documentation draft\n");
     const before = captureRepositoryState(f.repo);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/closure-controller") = await import(join(f.adopted.retained.directory, "scripts/docs-drift/closure-controller.ts"));
@@ -51,13 +52,13 @@ test("retained original closure controller publishes only its exact approved exp
       || call.program === "gh" && call.args.includes("DELETE") && call.args.some(arg => arg.includes("git/refs/heads/docs-drift-receipts/")))).toBe(false);
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}, 365000);
+}), 365000);
 
-test.each(["local", "hosted"])("retained closure resumes an applied close after its local outcome write fails without repeating its explanation: %s", async entry => {
+test.each(["local", "hosted"])("retained closure resumes an applied close after its local outcome write fails without repeating its explanation: %s", sharedClosure.test(async (entry: string) => {
   try {
     const { spyOn } = await import("bun:test");
     const identities = Object.fromEntries(["hosted", "copilot", "claude", "interactive"].map(name => [name, { actor: "fixture-bot", actor_id: 20 }]));
-    const f = entry === "hosted" ? await originalClosureFixture(roots, { entry: "hosted", identities }) : await sharedOriginalClosureFixture(roots);
+    const f = entry === "hosted" ? await originalClosureFixture(roots, { entry: "hosted", identities }) : await sharedClosure.get();
     const before = captureRepositoryState(f.repo);
     if (entry === "hosted") {
       const state = JSON.parse(readFileSync(f.service.statePath, "utf8"));
@@ -96,13 +97,13 @@ test.each(["local", "hosted"])("retained closure resumes an applied close after 
     expect(git(f.origin, "rev-parse", receiptRef)).toBe(receiptObject);
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}, 600000);
+}), 600000);
 
-test("edited delivered explanations invalidate original closure recovery even after their text is restored", async () => {
+test("edited delivered explanations invalidate original closure recovery even after their text is restored", sharedClosure.test(async () => {
   try {
     const { spyOn } = await import("bun:test");
     const { writeFileSync } = await import("node:fs");
-    const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
+    const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/closure-controller") = await import(join(f.adopted.retained.directory, "scripts/docs-drift/closure-controller.ts"));
     const journal = await import(join(f.adopted.retained.directory, "scripts/docs-drift/journal.ts"));
     const append = journal.appendOutcome;
@@ -133,13 +134,13 @@ test("edited delivered explanations invalidate original closure recovery even af
     expect(git(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-lease")).toBe("refs/heads/docs-drift-lease");
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}, 600000);
+}), 600000);
 
 
-test("closure execution refuses incomplete permission and sends no native effects without its original run", async () => {
+test("closure execution refuses incomplete permission and sends no native effects without its original run", sharedClosure.test(async () => {
   const { retainSyntheticArtifact } = await import("./original-publication-fixture");
   const { canonicalJSON } = await import("../../../plugins/vh-adlc/scripts/docs-drift/protocol");
-  const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
+  const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
   const packet = JSON.parse(readFileSync(join(f.artifacts, f.publication.authority.path), "utf8"));
   packet.effects = [];
   const missing = retainSyntheticArtifact(f.artifacts, "missing-closure-effect-permission.json", canonicalJSON(packet));
@@ -153,12 +154,12 @@ test("closure execution refuses incomplete permission and sends no native effect
   expect(state.prs[0].state).toBe("open"); expect(state.comments).toEqual({});
   expect(git(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-lease")).toBe("");
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 180000);
+}), 180000);
 
-test("a mistaken closure resume selection leaves its pending journal unchanged and correct resume can finish", async () => {
+test("a mistaken closure resume selection leaves its pending journal unchanged and correct resume can finish", sharedClosure.test(async () => {
   try {
     const { spyOn } = await import("bun:test"), { canonicalDigest } = await import("../../../plugins/vh-adlc/scripts/docs-drift/protocol");
-    const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
+    const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/closure-controller") = await import(join(f.adopted.retained.directory, "scripts/docs-drift/closure-controller.ts"));
     const journal = await import(join(f.adopted.retained.directory, "scripts/docs-drift/journal.ts")), original = journal.appendOutcome;
     let interrupted = false;
@@ -180,12 +181,12 @@ test("a mistaken closure resume selection leaves its pending journal unchanged a
     expect(JSON.parse(readFileSync(f.service.statePath, "utf8")).comments["1"]).toHaveLength(1);
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}, 600000);
+}), 600000);
 
-test.each(["authority", "origin"])("changed closure %s bytes persistently invalidate the batch before another effect", async kind => {
+test.each(["authority", "origin"])("changed closure %s bytes persistently invalidate the batch before another effect", sharedClosure.test(async (kind: string) => {
   try {
     const { spyOn } = await import("bun:test"), { writeFileSync } = await import("node:fs");
-    const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
+    const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/closure-controller") = await import(join(f.adopted.retained.directory, "scripts/docs-drift/closure-controller.ts"));
     const journal = await import(join(f.adopted.retained.directory, "scripts/docs-drift/journal.ts")), original = journal.appendOutcome;
     const authority = JSON.parse(readFileSync(join(f.artifacts, f.publication.authority.path), "utf8"));
@@ -213,4 +214,4 @@ test.each(["authority", "origin"])("changed closure %s bytes persistently invali
     expect(JSON.parse(readFileSync(f.service.statePath, "utf8")).comments).toEqual({});
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}, 600000);
+}), 600000);

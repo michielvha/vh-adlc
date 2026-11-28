@@ -15,6 +15,7 @@ import { canonicalJSON, sha256 } from "../../../plugins/vh-adlc/scripts/docs-dri
 import { persistentTrialPublication, syntheticTrialFixture } from "./trial-fixture";
 import { git } from "./repository-fixture";
 import { fixture as manifestFixture } from "./manifest-fixture";
+import { sharedFixture } from "./shared-fixture";
 
 const roots: string[] = [];
 let preserveFailedTrialRoots = false;
@@ -212,10 +213,12 @@ test("the installed synthetic entry resumes an interrupted applied creation with
   } catch (error) { preserveFailedTrialRoots = true; throw error; }
 }, 90000);
 
-test.each(["approved", "approved-v2", "standing-procedure", "changed-scope", "missing-proof", "foreign-lease"] as const)("installed recovery presents an exact scope and preserves an edited delivery (%s)", async scenario => {
-  try {
-  const approval = scenario === "approved-v2" ? "approved" : scenario;
-  const { f, context, options, path } = await publicationRequest("resolve", undefined, undefined, undefined, scenario === "approved-v2" ? 2 : 1);
+type Recoverable = { f: { root: string; source: string; origin: string; runtime: string }; context: { artifacts: string; store: { root: string } }; path: string };
+const trialPaths = ({ f, context, path }: Recoverable) => [f.root, f.source, f.origin, f.runtime, context.artifacts, context.store.root, path];
+
+/** An applied delivery whose outcome was lost, the owner's later edit, and the prepared acknowledgement scope. */
+async function editedDelivery(planVersion: 1 | 2) {
+  const { f, context, options, path } = await publicationRequest("resolve", undefined, undefined, undefined, planVersion);
   const publication = readTrialPublication(context, path), execute = publication.transport.execute;
   expect(publication.plan.publication_kind).toBe("resolve");
   publication.transport.execute = async (...args) => {
@@ -244,6 +247,17 @@ test.each(["approved", "approved-v2", "standing-procedure", "changed-scope", "mi
   expect(report.data.scope_sha256).toBe(sha256(canonicalJSON(report.data.scope)));
   expect(git(f.origin, "for-each-ref", "--format=%(refname) %(objectname)")).toBe(refs);
   expect(readTrialTracker(context).commit).toBe(trackerCommit);
+  return { f, context, options, path, interrupted: { journal: interrupted.journal,
+    objects: { lease_object: interrupted.objects.lease_object, receipt_object: interrupted.objects.receipt_object } }, report, entry, args };
+}
+const sharedEditedDelivery = sharedFixture(roots, () => editedDelivery(1), trialPaths);
+
+test.each(["approved", "approved-v2", "standing-procedure", "changed-scope", "missing-proof", "foreign-lease"] as const)("installed recovery presents an exact scope and preserves an edited delivery (%s)", sharedEditedDelivery.test(async (scenario: string) => {
+  try {
+  const approval = scenario === "approved-v2" ? "approved" : scenario;
+  const { f, context, options, path, interrupted, report, entry, args } = scenario === "approved-v2" ? await editedDelivery(2) : await sharedEditedDelivery.get();
+  const resource = readTrialTracker(context).resources.get("pulls/501");
+  if (!resource) throw Error("missing applied synthetic PR");
   if (approval === "changed-scope") {
     const current = readTrialTracker(context);
     const changed = current.resources.get("pulls/501");
@@ -297,7 +311,7 @@ test.each(["approved", "approved-v2", "standing-procedure", "changed-scope", "mi
     expect(readTrialTracker(context).commit).toBe(preserved);
   }
   } catch (error) { preserveFailedTrialRoots = true; throw error; }
-}, 120000);
+}), 120000);
 
 test("publication receipts bind the validated request and a same-plan request change stops the gate", async () => {
   const { context, request, path } = await publicationRequest();
@@ -363,10 +377,9 @@ test("installed recovery entries refuse outside, nested and linked journals with
   } catch (error) { preserveFailedTrialRoots = true; throw error; }
 }, 180000);
 
-test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease"])("installed trial reconciliation uses the common recovery authority and preserves non-success: %s", async scenario => {
-  try {
-  const approval = scenario === "approved-v2" ? "approved" : scenario;
-  const { f, context, path } = await publicationRequest("advisory", undefined, undefined, undefined, scenario === "approved-v2" ? 2 : 1), publication = readTrialPublication(context, path), execute = publication.transport.execute;
+/** A known-absent PR creation left pending, and its prepared reconciliation scope. */
+async function absentDelivery(planVersion: 1 | 2) {
+  const { f, context, path } = await publicationRequest("advisory", undefined, undefined, undefined, planVersion), publication = readTrialPublication(context, path), execute = publication.transport.execute;
   publication.transport.execute = async (...args) => {
     if (args[1].id === "pr") throw new PublicationExecutionError(false, true);
     return execute(...args);
@@ -389,6 +402,14 @@ test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease
   expect(readJournal(pending.journal.directory, context.source)).toEqual(journalBefore);
   expect(readTrialTracker(context).commit).toBe(trackerBefore);
   expect(git(f.origin, "for-each-ref", "--format=%(refname) %(objectname)")).toBe(refsBefore);
+  return { f, context, path, pending: { journal: pending.journal }, report, entry, args, trackerBefore };
+}
+const sharedAbsentDelivery = sharedFixture(roots, () => absentDelivery(1), trialPaths);
+
+test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease"])("installed trial reconciliation uses the common recovery authority and preserves non-success: %s", sharedAbsentDelivery.test(async (scenario: string) => {
+  try {
+  const approval = scenario === "approved-v2" ? "approved" : scenario;
+  const { f, context, pending, report, entry, args, trackerBefore } = scenario === "approved-v2" ? await absentDelivery(2) : await sharedAbsentDelivery.get();
   const originBytes = Buffer.from("Synthetic actual current owner request approves only the presented known-absence retirement and owned lease settlement.\n");
   writeFileSync(join(context.artifacts, "reconciliation-owner.txt"), originBytes, { mode: 0o600 });
   const authority = join(context.artifacts, "reconciliation-owner.json");
@@ -427,18 +448,24 @@ test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease
   }
   expect(git(f.source, "status", "--porcelain")).toBe("");
   } catch (error) { preserveFailedTrialRoots = true; throw error; }
-}, 180000);
+}), 180000);
 
 
-test.each(["published", "published-foreign-lease", "published-foreign-schema", "never-dispatched"])("installed trial retained recovery observes missing local proof without replay: %s", async scenario => {
-  try {
+async function retainedPublication(dispatched: boolean) {
   const { f, context, path } = await publicationRequest(), publication = readTrialPublication(context, path), execute = publication.transport.execute;
-  if (scenario === "never-dispatched") publication.transport.execute = async (...args) => {
+  if (!dispatched) publication.transport.execute = async (...args) => {
     if (args[1].id === "pr") throw new PublicationExecutionError(false, true);
     return execute(...args);
   };
   const original = await publish(publication);
-  expect(original.state).toBe(scenario !== "never-dispatched" ? "complete" : "pending");
+  expect(original.state).toBe(dispatched ? "complete" : "pending");
+  return { f, context, path, publication, original: { journal: original.journal } };
+}
+const sharedRetainedPublication = sharedFixture(roots, () => retainedPublication(true), trialPaths);
+
+test.each(["published", "published-foreign-lease", "published-foreign-schema", "never-dispatched"])("installed trial retained recovery observes missing local proof without replay: %s", sharedRetainedPublication.test(async (scenario: string) => {
+  try {
+  const { f, context, publication, original } = scenario === "never-dispatched" ? await retainedPublication(false) : await sharedRetainedPublication.get();
   if (scenario === "published-foreign-lease") {
     const { writePlanObject } = await import("../../../plugins/vh-adlc/scripts/docs-drift/journal");
     const { review, policy } = await publication.gate(null);
@@ -498,7 +525,7 @@ test.each(["published", "published-foreign-lease", "published-foreign-schema", "
   expect(readTrialTracker(context).commit).toBe(tracker);
   expect(git(f.source, "status", "--porcelain")).toBe("");
   } catch (error) { preserveFailedTrialRoots = true; throw error; }
-}, 240000);
+}), 240000);
 
 
 test("an installed post-effect framing handoff retains the retired journal and observed lease result", async () => {

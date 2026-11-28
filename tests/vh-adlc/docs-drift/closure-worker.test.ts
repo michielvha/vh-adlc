@@ -15,6 +15,7 @@ import { commitAll, git } from "./repository-fixture";
 import { captureRepositoryState } from "../../../plugins/vh-adlc/scripts/docs-drift/snapshot";
 import { closureRuntimeFixture, closureVerificationPacket as packet } from "./closure-runtime-fixture";
 import { evidence, role } from "./manifest-fixture";
+import { sharedFixture } from "./shared-fixture";
 import { captureSyntheticRole, retainSyntheticArtifact } from "./original-publication-fixture";
 
 const roots: string[] = [];
@@ -43,6 +44,14 @@ async function fixture(method: "merge" | "squash" | "rebase" = "merge", binary =
         method: "Synthetic historical asset check", asset_checks: [sha256(bytes)] }) };
   } : undefined);
 }
+
+/** The merge closure and its collected worker inputs, which most tests start from. */
+async function collected(f: Awaited<ReturnType<typeof fixture>>) {
+  const before = captureRepositoryState(f.repo);
+  return { f, before, current: await collectClosureWorkerInputs(f.options) };
+}
+const sharedInputs = sharedFixture(roots, async () => collected(await fixture()), ({ f, current }) => [f.repo, f.artifacts, f.adopted.root,
+  f.adopted.retained.directory, f.responses_file, f.calls, f.options.cache_directory, current.target!.store!.root]);
 
 test.each(["merge", "squash", "rebase"] as const)("original %s closure roles bind current semantics and exact effects without permission", async method => {
   const f = await fixture(method), before = captureRepositoryState(f.repo);
@@ -73,8 +82,8 @@ test.each(["merge", "squash", "rebase"] as const)("original %s closure roles bin
 }, 180000);
 
 
-test.each(["missing", "duplicate", "foreign-scope", "unknown", "failed", "stale-quote", "stale-quote-bytes", "extra-fields"])("closure worker refuses %s semantic evidence", async fault => {
-  const f = await fixture("merge", false, fault === "stale-quote-bytes" ? "changed-source-bytes" : "none"), before = captureRepositoryState(f.repo), current = await collectClosureWorkerInputs(f.options);
+test.each(["missing", "duplicate", "foreign-scope", "unknown", "failed", "stale-quote", "stale-quote-bytes", "extra-fields"])("closure worker refuses %s semantic evidence", sharedInputs.test(async (fault: string) => {
+  const { f, before, current } = fault === "stale-quote-bytes" ? await collected(await fixture("merge", false, "changed-source-bytes")) : await sharedInputs.get();
   expect(current.complete, JSON.stringify(current.diagnostics)).toBe(true);
   const selected = packet(f, current);
   if (fault === "missing") selected.verifications = [];
@@ -98,10 +107,10 @@ test.each(["missing", "duplicate", "foreign-scope", "unknown", "failed", "stale-
   };
   expect(result.diagnostics).toContain(expected[fault]);
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 120000);
+}), 120000);
 
-test.each(["same-context", "blocking-findings", "changed-target", "changed-artifact"])("closure review refuses %s original role records", async fault => {
-  const f = await fixture(), before = captureRepositoryState(f.repo), current = await collectClosureWorkerInputs(f.options);
+test.each(["same-context", "blocking-findings", "changed-target", "changed-artifact"])("closure review refuses %s original role records", sharedInputs.test(async (fault: string) => {
+  const { f, before, current } = await sharedInputs.get();
   expect(current.complete, JSON.stringify(current.diagnostics)).toBe(true);
   const workerEvidence = evidence("closure-review-worker", current.worker_input_sha256!, canonicalJSON(packet(f, current)).toString());
   const worker = captureSyntheticRole(f.artifacts, f.source, "worker", current.worker_runtime_sha256!, workerEvidence);
@@ -120,7 +129,7 @@ test.each(["same-context", "blocking-findings", "changed-target", "changed-artif
   expect(reviewed.diagnostics).toContain(expected[fault]);
   if (fault === "changed-artifact") expect(reviewed.scope_changed).toBe(true);
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 180000);
+}), 180000);
 
 
 test("original binary closure binds a current asset and its original inspection artifact", async () => {
@@ -152,8 +161,8 @@ test("original binary closure binds a current asset and its original inspection 
 }, 180000);
 
 
-test("original closure roles survive freshly proven own explanation and closure on retry", async () => {
-  const f = await fixture(), before = captureRepositoryState(f.repo), current = await collectClosureWorkerInputs(f.options);
+test("original closure roles survive freshly proven own explanation and closure on retry", sharedInputs.test(async () => {
+  const { f, before, current } = await sharedInputs.get();
   expect(current.complete, JSON.stringify(current.diagnostics)).toBe(true);
   const workerEvidence = evidence("closure-retry-worker", current.worker_input_sha256!, canonicalJSON(packet(f, current)).toString());
   const worker = captureSyntheticRole(f.artifacts, f.source, "worker", current.worker_runtime_sha256!, workerEvidence);
@@ -198,11 +207,11 @@ test("original closure roles survive freshly proven own explanation and closure 
   await expect(collectNativeClosure({ ...direct, closure_operation: f.options.selection.operation_id,
     selection: { ...direct.selection, consolidation: 21 } })).rejects.toThrow("Original closure inventory scope changed");
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 180000);
+}), 180000);
 
 
-test.each(["actor", "late-actor", "runtime-actor", "runtime-comments", "default", "body", "head", "comments", "closed"])("closure original roles flag changed native %s after worker inputs", async fault => {
-  const f = await fixture(), before = captureRepositoryState(f.repo), current = await collectClosureWorkerInputs(f.options);
+test.each(["actor", "late-actor", "runtime-actor", "runtime-comments", "default", "body", "head", "comments", "closed"])("closure original roles flag changed native %s after worker inputs", sharedInputs.test(async (fault: string) => {
+  const { f, before, current } = await sharedInputs.get();
   expect(current.complete, JSON.stringify(current.diagnostics)).toBe(true);
   const worker = captureSyntheticRole(f.artifacts, f.source, "worker", current.worker_runtime_sha256!,
     evidence("closure-native-change-worker", current.worker_input_sha256!, canonicalJSON(packet(f, current)).toString()));
@@ -234,11 +243,11 @@ test.each(["actor", "late-actor", "runtime-actor", "runtime-comments", "default"
     comments: "docs-drift original role capture original launch target or context changed", closed: "docs-drift original role capture original launch target or context changed" };
   expect(checked.diagnostics).toContain(expected[fault]);
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 120000);
+}), 120000);
 
 
-test("closure independent review rechecks the native actor after reopening both original roles", async () => {
-  const f = await fixture(), before = captureRepositoryState(f.repo), current = await collectClosureWorkerInputs(f.options);
+test("closure independent review rechecks the native actor after reopening both original roles", sharedInputs.test(async () => {
+  const { f, before, current } = await sharedInputs.get();
   expect(current.complete, JSON.stringify(current.diagnostics)).toBe(true);
   const worker = captureSyntheticRole(f.artifacts, f.source, "worker", current.worker_runtime_sha256!,
     evidence("closure-final-worker", current.worker_input_sha256!, canonicalJSON(packet(f, current)).toString()));
@@ -255,4 +264,4 @@ test("closure independent review rechecks the native actor after reopening both 
   expect(reviewed.complete).toBe(false); expect(reviewed.scope_changed).toBe(true); expect(reviewed.review).toBeNull();
   expect(reviewed.diagnostics).toContain("Closure source or actor changed during final role recheck");
   expect(captureRepositoryState(f.repo)).toEqual(before);
-}, 180000);
+}), 180000);
