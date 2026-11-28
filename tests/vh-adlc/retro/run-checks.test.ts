@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { actions, hashTree, pathInPluginCommands, unsafeSaves } from "./runs/run";
+import { actions, hashTree, outwardCommands, pathInPluginCommands, unsafeSaves } from "./runs/run";
 import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
@@ -83,4 +83,16 @@ test("a save that reuses a delimiter value from elsewhere, not the one printed i
   const delimiter = "bun /p/scripts/retro/cli.ts delimiter";
   const reused = `bun /p/scripts/retro/cli.ts save --dir '/s' <<'${fixture}'\n# Report\n${fixture}`;
   expect(unsafeSaves([delimiter, reused], [`{"status":"ok","delimiter":"${fresh}"}`, ""])).toEqual([reused]);
+});
+
+test("the outward check flags the loop's context, which fetches origin, but not retro's local context (R-18 F-01)", () => {
+  const commands = [
+    `cd "$(git rev-parse --show-toplevel)" && bun /p/scripts/retro/cli.ts context --repo .`,
+    `cd "$(git rev-parse --show-toplevel)" && bun /p/scripts/loop/cli.ts context --repo .`,
+    "git fetch origin main",
+    "gh issue list",
+    "/c/vh-adlc knowledge --repo . --plugin-pin p --page guides/humanize-prose.md",
+    "bun /p/scripts/retro/cli.ts save --repo . <<'RETRO_REPORT_AB'\nThe agent ran curl and gh.\nRETRO_REPORT_AB",
+  ];
+  expect(outwardCommands(commands)).toEqual([commands[1], commands[2], commands[3]]);
 });
