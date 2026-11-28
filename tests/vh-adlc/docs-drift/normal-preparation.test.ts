@@ -6,7 +6,6 @@ import { configureMixedPlanFixture, ordinaryComponentFixture, preflightFixture }
 import { auditClient } from "./native-audit-client-fixture";
 import { installOwnedNativeService } from "./original-publication-fixture";
 import { git } from "./repository-fixture";
-import { sharedFixture } from "./shared-fixture";
 import { executeOwnedProcess } from "../../../plugins/vh-adlc/scripts/docs-drift/owned-process";
 import { captureRepositoryState } from "../../../plugins/vh-adlc/scripts/docs-drift/snapshot";
 import { readRunDirectory } from "../../../plugins/vh-adlc/scripts/docs-drift/run-directory";
@@ -19,8 +18,7 @@ afterAll(() => {
   else for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-/** Scan, prepare and verify through the owned client: the reviewed, unpublished run each variant publishes. */
-async function verifiedRun(fault: string) {
+test.each(["matching", "caller-change", "mixed-plans", "prepare-protocol"])("normal prepare retains the original worker selection and edits only its owned candidate: %s", async fault => {
   const component = ordinaryComponentFixture(roots, true), f = preflightFixture(roots, "none", { component: component.identity, executable: component.executable },
     fault === "mixed-plans" ? configureMixedPlanFixture : undefined);
   writeFileSync(component.executable, auditClient(["mixed-plans", "prepare-protocol"].includes(fault) ? fault : "prepare", true), { mode: 0o755 });
@@ -74,15 +72,6 @@ async function verifiedRun(fault: string) {
   const manifest = final?.artifacts.reviewed_plan;
   if (!manifest) throw Error("Exact reviewed manifest required");
   const callsBeforeRefusals = readFileSync(service.calls), roleCalls = readFileSync(join(directory, "synthetic-role-order.jsonl"));
-  return { f, component, source, origin, directory, state, service, before, nativeBefore, refs, invoke, preparation, final, manifest, callsBeforeRefusals, roleCalls };
-}
-// These two use the same client and differ only from publication on.
-const shared = sharedFixture(roots, () => verifiedRun("matching"), r => [r.f.root, r.f.repo, r.component.root, r.origin, r.directory, r.state,
-  r.service.statePath, r.service.calls, r.preparation.prepared.checkout]);
-
-test.each(["matching", "caller-change", "mixed-plans", "prepare-protocol"])("normal prepare retains the original worker selection and edits only its owned candidate: %s", shared.test(async (fault: string) => {
-  const { f, origin, directory, state, service, before, nativeBefore, refs, invoke, preparation, final, manifest, callsBeforeRefusals, roleCalls } =
-    fault === "matching" || fault === "caller-change" ? await shared.get() : await verifiedRun(fault);
   // The refusals do not depend on the variant, and mutation showed every variant killing the same
   // refusal mutants, so they run once. See docs/internal/maintenance/test-value-batch.md.
   if (fault === "matching") {
@@ -152,4 +141,4 @@ test.each(["matching", "caller-change", "mixed-plans", "prepare-protocol"])("nor
   else expect(captureRepositoryState(f.repo)).not.toEqual(before);
   expect(readFileSync(join(directory, "synthetic-role-order.jsonl"))).toEqual(roleCalls);
   passed = true;
-}), 1200000);
+}, 1200000);
