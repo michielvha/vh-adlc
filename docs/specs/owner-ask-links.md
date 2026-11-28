@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Claimed for implementation on feat/owner-ask-links; no task done yet."
+status_description: "In progress on feat/owner-ask-links; T1 done."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -223,7 +223,8 @@ For O-01 it also checks the paragraph directly before it is S-27.
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/loop/owner-asks.test.ts` - the sentence test the Test Plan names, with its must-pass and must-fail cases; the presence cases fail because L-01, L-02 and O-01 are not in the references yet (AC-01, AC-02, AC-03)
+- [x] T1 `tests/vh-adlc/loop/owner-asks.test.ts` - the sentence test the Test Plan names, with its must-pass and must-fail cases; the presence cases fail because L-01, L-02 and O-01 are not in the references yet (AC-01, AC-02, AC-03)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before T3 and T4: 2 pass, 4 fail; the presence case reports L-01, L-02 and O-01 missing, and the three must-fail cases cannot find the sentences to mutate.
 - [ ] T2 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests to `0.41.0`; the two check.test.ts version tests pass (AC-04)
 - [ ] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
 - [ ] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
