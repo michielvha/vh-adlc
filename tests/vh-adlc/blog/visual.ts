@@ -467,28 +467,67 @@ const SHELL_CALLS = ["tools.exec_command", "tools.shell", "tools.shell_command",
 const READ_CALLS = ["readFileSync", "readFile", "readdirSync", "readdir", "open", "tools.view_image", "tools.read_file"];
 
 /** String literals passed to each named call in code-mode `exec` input. */
+/** Index of the bracket closing the one at `open` in JavaScript text, skipping string and template literals. */
+function jsClose(text: string, open: number): number {
+  const pair: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
+  const want = pair[text[open]];
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c) j += text[j] === "\\" ? 2 : 1;
+      i = j;
+      continue;
+    }
+    if (c === text[open]) depth++;
+    if (c === want && --depth === 0) return i;
+  }
+  return text.length;
+}
+
+const LITERAL = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
+
+function decode(raw: string): string {
+  try { return JSON.parse(`"${raw.replace(/"/g, '\\"').replace(/\\'/g, "'")}"`); } catch { return raw; }
+}
+
+/** String literals passed to each named call in code-mode `exec` input. */
 export function literalArguments(input: string, names: string[]): { name: string; literal: string }[] {
   const found: { name: string; literal: string }[] = [];
   // String constants the script declares, so template literals that use them can be read.
   const consts = new Map<string, string>();
   for (const m of input.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\$]|\\.)*)`)/g)) consts.set(m[1], m[2] ?? m[3] ?? m[4] ?? "");
+  const fill = (text: string, vars: Map<string, string>) => text.replace(/\$\{(\w+)\}/g, (all, n) => vars.get(n) ?? consts.get(n) ?? all);
+  const elements = (arrayText: string) => [...arrayText.matchAll(LITERAL)].map((l) => decode(l[3] !== undefined ? fill(l[3], new Map()) : l[1] ?? l[2] ?? ""));
+  // Arrays of path literals, named or inline, and the bodies of `.map(x => ...)` calls over them.
+  const arrays = new Map<string, string[]>();
+  for (const m of input.matchAll(/\b(?:const|let|var)\s+(\w+)\s*=\s*\[/g)) {
+    const open = m.index + m[0].length - 1;
+    arrays.set(m[1], elements(input.slice(open, jsClose(input, open) + 1)));
+  }
+  const maps: { start: number; end: number; variable: string; values: string[] }[] = [];
+  for (const m of input.matchAll(/(\]|\b(\w+))\.map\(\s*\(?\s*(\w+)\s*\)?\s*=>/g)) {
+    let values: string[] | undefined;
+    if (m[2]) values = arrays.get(m[2]);
+    else {
+      // An inline array: walk back to the bracket that opens it.
+      let depth = 0, k = m.index;
+      for (; k >= 0; k--) { if (input[k] === "]") depth++; if (input[k] === "[" && --depth === 0) break; }
+      if (k >= 0) values = elements(input.slice(k, m.index + 1));
+    }
+    const open = input.indexOf("(", m.index + m[0].indexOf(".map"));
+    if (values?.length) maps.push({ start: open, end: jsClose(input, open), variable: m[3], values });
+  }
   const pattern = new RegExp(`(?<![\\w.])(${names.map(escape).join("|")})\\s*\\(`, "g");
   for (const match of input.matchAll(pattern)) {
-    let depth = 0;
-    let i = match.index + match[0].length - 1;
-    const start = i;
-    for (; i < input.length; i++) {
-      const c = input[i];
-      if (c === '"' || c === "'" || c === "`") { const close = input.indexOf(c, i + 1); i = close < 0 ? input.length : close; continue; }
-      if (c === "(") depth++;
-      if (c === ")" && --depth === 0) break;
-    }
-    const body = input.slice(start, i + 1);
-    for (const lit of body.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {
-      const rawText = lit[3] !== undefined ? lit[3].replace(/\$\{(\w+)\}/g, (all, n) => consts.get(n) ?? all) : lit[1] ?? lit[2] ?? "";
-      let value = rawText;
-      try { value = JSON.parse(`"${rawText.replace(/"/g, '\\"').replace(/\\'/g, "'")}"`); } catch { /* keep the raw literal */ }
-      found.push({ name: match[1], literal: value });
+    const start = match.index + match[0].length - 1;
+    const body = input.slice(start, jsClose(input, start) + 1);
+    const map = maps.find((m) => m.start < start && start < m.end && body.includes(`\${${m.variable}}`));
+    for (const lit of body.matchAll(LITERAL)) {
+      if (lit[3] === undefined) { found.push({ name: match[1], literal: decode(lit[1] ?? lit[2] ?? "") }); continue; }
+      const variants = map && lit[3].includes(`\${${map.variable}}`) ? map.values.map((v) => new Map([[map.variable, v]])) : [new Map<string, string>()];
+      for (const vars of variants) found.push({ name: match[1], literal: decode(fill(lit[3], vars)) });
     }
   }
   return found;

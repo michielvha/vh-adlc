@@ -73,7 +73,9 @@ Private previews cannot become the public call to action. Check social copy
 against the article as well as the notes. Flag unsupported novelty and popularity
 claims rather than supplying a stronger sales pitch.
 
-Do not return a full replacement article. Return this brief review:
+Do not return a full replacement article. Return this brief review as plain text,
+each line starting with its label and a colon, with no Markdown emphasis, and
+begin your final message with the `Verdict:` line:
 
 ```text
 Verdict: Pass | Needs revision

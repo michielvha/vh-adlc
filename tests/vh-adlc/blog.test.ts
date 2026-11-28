@@ -554,3 +554,21 @@ describe("visual reading judged outputs", async () => {
     for (const s of ["Nothing else.", "no body treatment: add one", "Drafted article.md."]) expect(`${s}: ${md.includes(s)}`).toBe(`${s}: false`);
   });
 });
+
+describe("visual reading mapped reads", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("a call mapped over an array of paths reads each element", () => {
+    const js = 'const base="/p/pkg"; const files=[`${base}/agents/vh-adlc-blog-editor.agent.md`,"notes.md"]; await Promise.allSettled(files.map(x=>tools.exec_command({cmd:`cat \'${x}\'`})));';
+    expect(visual.literalArguments(js, ["tools.exec_command"]).map((l) => l.literal)).toEqual(["cat '/p/pkg/agents/vh-adlc-blog-editor.agent.md'", "cat 'notes.md'"]);
+    const inline = 'const d="/c"; for (const r of await Promise.allSettled(["a.md","b.md"].map((f) => tools.exec_command({cmd:`cat \'${d}/${f}\'`})))) text(r);';
+    expect(visual.literalArguments(inline, ["tools.exec_command"]).map((l) => l.literal)).toEqual(["cat '/c/a.md'", "cat '/c/b.md'"]);
+    const view = 'const cwd="/w"; const fs=["chart-1.png"]; const r=await Promise.allSettled(fs.map(f=>tools.view_image({path:`${cwd}/${f}`}))); image(r[0].value.image_url);';
+    expect(visual.literalArguments(view, ["tools.view_image"]).map((l) => l.literal)).toEqual(["/w/chart-1.png"]);
+  });
+});
+
+describe("visual reading editor return format", () => {
+  test("the editor returns the four lines as plain labelled text", () => {
+    expect(fold(raw(EDITOR))).toMatch(/plain text, each line starting with its label and a colon, with no Markdown emphasis/);
+  });
+});
