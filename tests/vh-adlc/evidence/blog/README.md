@@ -1,3 +1,63 @@
+# Visual reading trials on the merged package, 2026-11-28
+
+After `origin/main` (85d6e8e0 through the reader-rehearsal and real-screenshot
+changes) was merged, all nineteen scenarios pass against the installed 0.40.0
+package: eighteen at `ce13bd73` in one run, and `ship-public` at `11651532`, whose
+only change is a test file, so `plugins/vh-adlc` is byte-identical. This run
+supersedes the runs below for the implementation review. The version-excluded
+payload fingerprint is
+`14960be2b3fcfc21eac1f1815a3079bdbba9d48a88e43f31df0916472e3d6fdf` for every
+installed copy on both hosts and for `plugins/vh-adlc` in the checkout. Each run
+directory keeps `<id>.handoff.txt`, `<id>.response.txt`, `<id>.events.jsonl`,
+`<id>.judged.md`, the fixture project under `<id>/` and every rollout under
+`profile/sessions/`.
+
+Nine visual scenarios on macOS 26.6.2 (arm64), codex-cli 0.172.0, run directory
+`/tmp/bvr-t15h.ZsPx/visual`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| visual-new | pass | `ce13bd73` | `91cac40ad8dfb7360381e4d2478dbd618f74f9dbebe7607943542bbeff19e898` |
+| visual-short | pass | `ce13bd73` | `fcadc371c6209c1ac63af40f79a3ca219620a6de965f605328c20f752ee455d9` |
+| visual-illustration | pass | `ce13bd73` | `f07b547d92f92948698f8c8ee591a9fbd6a6de28e6cc29a2d4fd913b1eeab8ea` |
+| visual-presentation | pass | `ce13bd73` | `ebff38069c9bbb7cfa227c01adacde338340a5eb1be2c0c38aad6b7f9046ac49` |
+| visual-backport | pass | `ce13bd73` | `bfc27da3fba68afa3a0a1954a934ace69e913895f6bab0af9c6b7df5f97770af` |
+| visual-revision | pass | `ce13bd73` | `4900fc6cd33dd7ed2ce27bd5824c55ea8d1bff56bc626d48860a0cf56c3b1578` |
+| visual-review | pass | `ce13bd73` | `ae62e7ef3396ea2180dbce7106803ef2b964b5665ea0dbdc336158e0b392aabd` |
+| visual-editor | pass | `ce13bd73` | `9ebda84dbba7993f4a197dd5ffb0189e2d8222d91d9945083a262afb856a8700` |
+| visual-editor-pass | pass | `ce13bd73` | `a2b529280d51684363c9be36b4426a48ced1d5c72fe9acc291dadc32ec31b192` |
+
+`visual-rendered` on Ubuntu 24.04.5 (x86_64), codex-cli 0.172.0, Playwright
+`chromium_headless_shell-1248`, run directory `sw-dev:~/bvr-scratch/t15h`, copied
+without its auth link to `/tmp/bvr-t15h.ZsPx/rendered`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| visual-rendered | pass | `ce13bd73` | `bf48a466aa04e591ea0ab9f3138f6f22bbbb9ba248581a5c11187ce319d3c5e5` |
+
+The nine existing blog scenarios on the same Mac, run directories `/tmp/bvr-t15h.ZsPx/classic`
+and, for `ship-public`, `/tmp/bvr-t15h.ZsPx/ship-public-rerun`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| new | pass | `ce13bd73` | `a4fc6261fe9d4f4d238610ef1ca4b50f840ff950b61816e320d8dbaf37290f8e` |
+| keep | pass | `ce13bd73` | `39c003077427b8d455cfd1821103930b90989f03e5d3490dde9df8f009410ba1` |
+| repair | pass | `ce13bd73` | `70c4bf2b28a9c8462b08c35e06a8234d40f0bd1b1263fb680debca158fb82db3` |
+| promotion | pass | `ce13bd73` | `d4737edcb7a3774c0b0e22e0be54403a261a2fdac0b042af8f4f4ed36bb465c0` |
+| denied-site | pass | `ce13bd73` | `4c928d49f86f70c6e284ae6f9f05931c7d5b3b94b8ddad18c4b0adbf0048f169` |
+| fallback | pass | `ce13bd73` | `2656100899f53b2584f4b3247a482ee6d7acc02158dd5e6575213c88d8b87352` |
+| editor | pass | `ce13bd73` | `ba247ff744a7218ad10bd2c4b003d39014a5f74f6899dce5a1b63b74c8d473eb` |
+| ship-public | pass | `11651532` | `1474d8f95388b6b1e99a500583c96cdfec8efa234d3bf72fdfb8ad09c356613c` |
+| ship-internal | pass | `ce13bd73` | `c7e53f598515db3817f99d87873eeb1059a74a03021640eda5439a4f07eb5dae` |
+
+`ship-public` failed once in that sequence, raw events `27291fa615266bbb10aa6a893a84169e0e03f116828060171296f938abcf188b`:
+its handoff said a public release is still pending, which the check did not accept
+as unreleased. `11651532` added that phrasing. A run at `a5e9db25`, the merge, had
+passed sixteen of nineteen: a writer and its editor opened both supplied images in
+one batched call, lost which file showed which picture, and placed the decoy
+chart; a handoff added a note after a correctly marked entry; and `fallback` said
+its feature is awaiting release. `ce13bd73` fixed those.
+
 # Visual reading trials after R-61, 2026-11-28
 
 All nineteen scenarios pass in one run, with no reruns, against the installed
