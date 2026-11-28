@@ -647,7 +647,8 @@ export const docsUrl = (pin: string) => (url: string) =>
 
 // ---- Handoff checks ----
 
-const plain = (line: string) => fold(line.replace(/[`*]/g, "")).toLowerCase();
+// Backticks, asterisks and quotation marks of any form drop out, so a quoted entry still matches its source.
+const plain = (line: string) => fold(line.replace(/[`*"'\u2018\u2019\u201c\u201d]/g, "")).toLowerCase();
 
 /** True when the message has the editor's four return lines. */
 export const fourReturnLines = (message: string) =>

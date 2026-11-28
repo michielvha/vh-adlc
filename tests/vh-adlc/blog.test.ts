@@ -588,3 +588,12 @@ describe("visual reading handoff status markers", async () => {
     expect(skill).toMatch(/quotes every entry of the editor's last `Presentation repairs` line, marked `applied` or `open`/);
   });
 });
+
+describe("visual reading quoted entries", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("quotation marks inside a quoted entry may change form", () => {
+    const split = visual.splitRepairs("irrelevant image: under “What I look at,” the figure used /asset-2.png");
+    const entries = split.ok ? split.entries : [];
+    expect(visual.unlistedEntries(entries, "- Applied — “irrelevant image: under ‘What I look at,’ the figure used `/asset-2.png`.”").length).toBe(0);
+  });
+});
