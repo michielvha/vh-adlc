@@ -51,7 +51,8 @@ export function reportFolder(repo: string, env: Environment = process.env, platf
   const target = resolved(folder);
   // Every worktree of the repository is protected, not only the one this runs in (R-9 F-06).
   const protectedRoots = [realpathSync(common)];
-  for (const line of readGit(repo, "worktree", "list", "--porcelain").toString().split("\n")) {
+  // NUL-separated, so a worktree path that contains a newline is read whole (R-10 F-17).
+  for (const line of readGit(repo, "worktree", "list", "--porcelain", "-z").toString().split("\0")) {
     if (!line.startsWith("worktree ")) continue;
     const path = line.slice("worktree ".length);
     try { protectedRoots.push(realpathSync(path)); } catch { protectedRoots.push(path); }

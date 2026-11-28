@@ -94,6 +94,14 @@ test("a state root inside a sibling worktree is refused from every worktree (R-9
   }
 });
 
+test("a sibling worktree whose path contains a newline is still protected (R-10 F-17)", () => {
+  const root = scratch(), main = repository(join(root, "project")), sibling = join(root, "odd\nname");
+  git(main, "worktree", "add", "-q", "-b", "odd", sibling);
+  const child = Bun.spawnSync([process.execPath, cli, "folder", "--repo", main], { env: { ...baseEnv, XDG_STATE_HOME: join(sibling, "state") }, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).not.toBe(0);
+  expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "error" });
+});
+
 test("a relative XDG_STATE_HOME is ignored, as the XDG specification requires (R-8 F-01)", () => {
   const root = scratch(), home = join(root, "home");
   mkdirSync(home);
