@@ -248,6 +248,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: .35rem;
       min-width: 1.5rem;
       min-height: 1.5rem;
       padding: .2rem;
@@ -578,11 +579,12 @@ SOFTWARE.
 
     function renderSessionMeta(session) {
       const claude = session.harness === "Claude Code";
-      const checked = session.checked ? "Last checked " + session.checked : "Last check unknown";
+      const checked = session.checked ? "Last checked " + (session.checkedExact ?? session.checked) : "Last check unknown";
+      const visibleCheck = session.checked ? `<span aria-hidden="true">${text(session.checked)}</span>` : "";
       return `
         <div class="session-meta">
           <span class="session-host"><span role="img" aria-label="${text(session.harness)}" title="${text(session.harness)}">${icon(claude ? "claude" : "terminal", !claude)}</span>${text(session.host)}</span>
-          <span class="last-check" tabindex="0" role="img" aria-label="${text(checked)}" data-tooltip="${text(checked)}">${icon("clock", true)}</span>
+          <span class="last-check" tabindex="0" role="img" aria-label="${text(checked)}" data-tooltip="${text(checked)}">${icon("clock", true)}${visibleCheck}</span>
         </div>`;
     }
 
@@ -595,17 +597,23 @@ SOFTWARE.
     const snapshot = JSON.parse(document.getElementById("ledger-snapshot").textContent);
     if (snapshot) {
       const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+      const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+      const shortTime = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
       workstreams.ledger = {
         title: snapshot.workstream.title,
         description: snapshot.workstream.description,
         note: "Local ledger rehearsal. Snapshot prepared " + dateTime.format(new Date(snapshot.publishedAt)) + ".",
         revision: snapshot.revision,
         focus: snapshot.sessions.find((session) => session.state === "blocked")?.id,
-        sessions: snapshot.sessions.map((session) => ({
-          ...session,
-          blockers: session.blockers.map(({ id, label }) => idLabel(id) + " " + label),
-          checked: session.checkedAt ? dateTime.format(new Date(session.checkedAt)) : null,
-        })),
+        sessions: snapshot.sessions.map((session) => {
+          const checkedAt = session.checkedAt ? new Date(session.checkedAt) : null;
+          return {
+            ...session,
+            blockers: session.blockers.map(({ id, label }) => idLabel(id) + " " + label),
+            checked: checkedAt ? shortTime.format(checkedAt) + " · " + shortDate.format(checkedAt) : null,
+            checkedExact: checkedAt ? dateTime.format(checkedAt) : null,
+          };
+        }),
         ask: null,
         decisions: null,
       };
