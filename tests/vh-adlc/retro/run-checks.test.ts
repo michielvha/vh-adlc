@@ -1,7 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hashTree, unsafeSaves } from "./runs/run";
+import { readFileSync } from "node:fs";
+import { actions, hashTree, unsafeSaves } from "./runs/run";
+import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
 const scratch = scratchRoots();
@@ -26,12 +28,33 @@ test("the before-and-after comparison sees an added empty folder, a mode change 
 test("a save without the handoff fails the recorded run (R-12 F-02)", () => {
   const d = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835";
   const delimiter = "bun /p/scripts/retro/cli.ts delimiter";
+  const printed = `{"status":"ok","delimiter":"${d}"}`;
   const good = `bun /p/scripts/retro/cli.ts save --dir '/s' <<'${d}'\n# Report\n${d}`;
-  expect(unsafeSaves([delimiter, good])).toEqual([]);
+  expect(unsafeSaves([delimiter, good], [printed, ""])).toEqual([]);
   const fixed = "bun /p/scripts/retro/cli.ts save --dir '/s' <<'EOF'\n# Report\nEOF";
   const unquoted = `bun /p/scripts/retro/cli.ts save --dir '/s' <<${d}\n# Report\n${d}`;
-  expect(unsafeSaves([delimiter, fixed])).toEqual([fixed]);
-  expect(unsafeSaves([delimiter, unquoted])).toEqual([unquoted]);
-  expect(unsafeSaves([good])).toEqual([good]);
-  expect(unsafeSaves([good, delimiter])).toEqual([good]);
+  expect(unsafeSaves([delimiter, fixed], [printed, ""])).toEqual([fixed]);
+  expect(unsafeSaves([delimiter, unquoted], [printed, ""])).toEqual([unquoted]);
+  expect(unsafeSaves([good], [""])).toEqual([good]);
+  expect(unsafeSaves([good, delimiter], ["", printed])).toEqual([good]);
+});
+
+for (const host of ["claude", "codex"] as const) {
+  test(`${host}: commands are paired with what they printed, so a proper handoff passes and a swapped delimiter fails (R-13 F-02)`, () => {
+    const root = scratch.make(`pairing-${host}`);
+    const installed = installFixture({ host, run: "second", root, profile: join(root, "profile") });
+    const lines = readFileSync(installed.sessionFile, "utf8").trimEnd().split("\n");
+    const seen = actions(host, lines, 0);
+    expect(seen.commands.some((cmd) => /cli\.ts['"]?\s+save\b/.test(cmd))).toBe(true);
+    expect(unsafeSaves(seen.commands, seen.outputs)).toEqual([]);
+    const swapped = seen.commands.map((cmd) => cmd.replaceAll("RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835", "RETRO_REPORT_0123456789ABCDEF0123456789ABCDEF"));
+    expect(unsafeSaves(swapped, seen.outputs).length).toBe(1);
+  });
+}
+
+test("a save that reuses a delimiter value from elsewhere, not the one printed in this run, fails (R-13 F-02)", () => {
+  const fixture = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835", fresh = "RETRO_REPORT_0123456789ABCDEF0123456789ABCDEF";
+  const delimiter = "bun /p/scripts/retro/cli.ts delimiter";
+  const reused = `bun /p/scripts/retro/cli.ts save --dir '/s' <<'${fixture}'\n# Report\n${fixture}`;
+  expect(unsafeSaves([delimiter, reused], [`{"status":"ok","delimiter":"${fresh}"}`, ""])).toEqual([reused]);
 });

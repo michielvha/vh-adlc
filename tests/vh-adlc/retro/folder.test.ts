@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
@@ -111,6 +111,16 @@ test("a repository name holding shell syntax or spaces reaches the folder only a
   const name = result.slice(join(root, "state", "vh-adlc", "retro").length + 1);
   expect(name).toMatch(/^[A-Za-z0-9._-]+-[0-9a-f]{12}\/?$/);
   expect(name.startsWith("x--touch-PWNED---id--y-")).toBe(true);
+});
+
+test("run from a checkout whose path holds a quote and substitutions, folder --repo . resolves and nothing runs (R-13 F-01)", () => {
+  const root = scratch(), marker = join(root, "PWNED");
+  const repo = repository(join(root, "repo'$(touch PWNED)'`touch PWNED`x"));
+  const script = `cd -- "$1" && "${process.execPath}" "${cli}" folder --repo .`;
+  const child = Bun.spawnSync(["bash", "-c", script, "bash", repo], { cwd: root, env: { ...baseEnv, XDG_STATE_HOME: join(root, "state") }, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { folder: string }).folder).toMatch(/\/vh-adlc\/retro\/repo---touch-PWNED---touch-PWNED-x-[0-9a-f]{12}\/?$/);
+  expect(existsSync(marker)).toBe(false);
 });
 
 test("a relative XDG_STATE_HOME is ignored, as the XDG specification requires (R-8 F-01)", () => {

@@ -18,7 +18,8 @@ tools. A request that asks what went wrong in a session without asking for eithe
 wrong in this session?", could also mean an investigation of a product defect: ask the owner whether
 a retrospective or an investigation is meant, and start neither until they answer.
 
-Before any write, run `bun scripts/loop/cli.ts context --repo <repository>`. If its `plugin.stale` is
+Run every command below from the repository you run in, and pass it as `--repo .`, so the checkout's
+path never appears in a command. Before any write, run `bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is
 true, stop and report its `warning`; if it reports `plugin.binary_warning`, run only the binary
 `scripts/ensure-vh-adlc.sh` prints.
 
@@ -41,13 +42,14 @@ to it is itself recorded in the session.
 1. Get the binary and run `vh-adlc knowledge` with `conventions/feature-documents.md` and
    `guides/humanize-prose.md`, the pages `references/loop.md` requires on every call. Report the
    one-line result, and stop when it reports `invalid-pin`, `missing-page` or `unreachable`. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
-2. Run `bun scripts/retro/cli.ts folder --repo '<repository>'` for the repository you run in, and keep
-   the folder it prints. Put every path you pass to a command in single quotes: the macOS default
-   folder contains a space, and double quotes would still expand `$` and backticks.
+2. Run `bun scripts/retro/cli.ts folder --repo .` and keep the folder it prints. Put every other path
+   you pass to a command, the folder included, in single quotes, and write a `'` inside a path as
+   `'\''`: the macOS default folder contains a space, and double quotes would still expand `$` and
+   backticks.
 3. Run `bun scripts/retro/cli.ts history --dir '<folder>'`, adding `--exclude '<file name>'` for every
    report an earlier retro run in this conversation saved. If `history` returns an error, for example
    because the folder cannot be read, report it and stop: an unreadable history is not a first run.
-4. Read the files `bun scripts/loop/cli.ts context --repo <repository>` lists, and the root instruction
+4. Read the files `bun scripts/loop/cli.ts context --repo .` lists, and the root instruction
    files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
    in full: `<config>/CLAUDE.md` and
    the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;
