@@ -327,6 +327,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 | R-1 | spec | `fc4a6efe` | gpt-6.2-sol | procedural | 12 blocking, 6 should-fix |
+| 2026-11-28 | R-2 | spec | `2eb9d74d` | gpt-6.2-sol | procedural | 10 blocking, 9 should-fix, 1 nit |
 
 ### R-1
 
@@ -455,6 +456,148 @@ SEVERITY: should-fix
 WHERE: Design, Event; AC-01; Test Plan, AC-01
 EVIDENCE: The event design specifies field order, while the proof requires exact canonical bytes. Compact JSON, indented JSON and a trailing newline are all compatible with the stated field order and produce different bytes.
 PROPOSAL: Give the canonical byte representation, including whitespace and the final newline, and make the proof compare against an independently stated expected value.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Terminology, Design / Event, adopt, usefulness and Skill, AC-01, AC-03 and AC-05, Test Plan / AC-01, AC-03 and AC-05
+EVIDENCE: The revised boundary uses the latest report that lists the key. A report that already existed at adoption and omitted the key counts as follow-up if its name sorts after that anchor. A report actually saved later in the same second can sort before the anchor because #101 uses a random suffix. Both errors occur with a steady clock. `plugins/vh-adlc/scripts/retro/save.ts:11-14` at `0cb9e689`.
+PROPOSAL: Define a boundary that distinguishes reports already present at adoption from reports saved afterwards. Prove both an already-present report that omits the key and a same-second follow-up whose random suffix sorts earlier.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design / usefulness and Skill, AC-03 and AC-05, Test Plan / AC-03 and AC-05
+EVIDENCE: The revision promises a count of later retros, but `readHistory` returns candidate rows and skipped names. A valid record with `"candidates": []` contributes no row. A later retro that found nothing can therefore disappear from the count and produce "no retro since." The proof gives every follow-up report a candidate. `plugins/vh-adlc/scripts/retro/history.ts:6-11,66-69` and `plugins/vh-adlc/scripts/retro/record.ts:59-67` at `0cb9e689`.
+PROPOSAL: Count validated report files, including empty records, while preserving the existing `history` output. Prove that an empty follow-up counts and that a skipped follow-up is disclosed.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Event, adopt and Skill, AC-02, Test Plan / AC-02
+EVIDENCE: The revised `from` check compares only the state. A pending `applied` request can read `declined`, another session can record `applied` and then a newer `declined`, and the pending request can still succeed against that newer decision. The replay test starts from `proposed`, a state the key cannot return to through `adopt`.
+PROPOSAL: Bind requests to the exact event or sequence they read, with a sentinel for no event. Prove that a stale request is refused after the state changes away and back, and that retrying the same successful request preserves its original event.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / adopt and Skill, AC-02, Test Plan / AC-02
+EVIDENCE: The revised design checks equality before checking `from`. An observed `applied` retried against an already-applied key therefore returns `unchanged`. AC-02 requires refusal both for observation of a non-proposed key and for a stale `from`, while also requiring `unchanged` for the same request. Its observed retry fixture uses a declined key and avoids the conflict.
+PROPOSAL: Specify the precedence of retry, observation and conflict checks in both Design and AC-02. Prove an observed retry after an observed application and an observed request after an owner's application.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary and Terminology, Design / Event, adopt, usefulness and Skill, AC-02, AC-03 and AC-05, Test Plan / AC-02, AC-03 and AC-05
+EVIDENCE: If the owner says they applied a proposal that was already marked `applied` by observation, the revised writer returns `unchanged` and the folder still holds only an observed event. AC-05 requires a matching owner event. The same equality rule also prevents a genuine reapplication after recurrence from starting a new follow-up period. AC-05 tests a decline after observation, which changes the state and avoids both cases.
+PROPOSAL: Define when an owner confirmation or reapplication creates an event and how to distinguish either from a retry. Align the criteria and proof with that decision.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / adopt and Skill, AC-01 and AC-02, Test Plan / AC-01 and AC-02
+EVIDENCE: The revision returns `saved` with a warning when the folder sync fails after publication. AC-01 requires the folder to have been synced whenever an event is saved, so the failure case required by its own proof cannot meet the criterion. A retry or a concurrent caller can also return `unchanged` after seeing the linked file but before any successful folder sync. A process killed in that interval can leave the final name as well as the temporary file.
+PROPOSAL: Define distinct outcomes for visible and confirmed durable events, including what a retry reports or verifies after publication. Align AC-01 with those outcomes and test a retry after a failed folder sync.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Event, adopt and usefulness, AC-02 and AC-03, Test Plan / AC-02 and AC-03
+EVIDENCE: The revised writer reads events as `usefulness` does, which skips invalid or unreadable files. A skipped entry can still occupy the next sequence name. For example, after rollback, a newer-format event in that slot stays on disk, and all 20 attempts can select the same occupied name without another writer running.
+PROPOSAL: Define sequence allocation and refusal when an occupied slot cannot be used as state evidence. Prove that an unreadable or newer-format slot yields the specified outcome without overwriting any event or repeatedly trying the same name.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Background and Terminology, Scope / observed judgement limit, Design / Skill, AC-04, Test Plan / AC-04
+EVIDENCE: Scope says, "Not handled: the observed check is the model's judgement that a rule now covers the problem a key's slug names." Even correct judgements can produce a false adoption. #101 searches files the session read, so `new` can mean an existing rule was outside that search. The revised check searches the home and can mark that old rule as a landed change. The positive fixture still uses a pointer present in the original `AGENTS.md`, with no step making it absent when the proposal was raised. The saved key carries neither the exact change nor its exact home. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:156-178`, `plugins/vh-adlc/scripts/retro/record.ts:11-16` and `tests/vh-adlc/retro/fixture/data.ts:47-68` at `0cb9e689`. [Owner decision](https://github.com/michielvha/vh-adlc/issues/101#issuecomment-7243266463)
+PROPOSAL: Require evidence that the specific proposed change landed in its home before writing an observed event. Give the positive fixture a real before and after, and add an otherwise eligible proposal whose covering rule predates it.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / skill and compatibility, Design / Skill, AC-04 and AC-06, Test Plan / AC-04 and AC-06
+EVIDENCE: The revised skill attempts observed writes and reports why any failed. Codex can deny the write, and a concurrent owner decision can make an observed call refuse. AC-04 still requires every eligible covered key to have an observed event after the retrospective. Its proof checks only one successful write, so it gives no verdict for either explicitly permitted outcome.
+PROPOSAL: State what the skill must save when writes are permitted and what it must report when a write fails or a concurrent decision takes precedence. Prove a partial batch with one saved event and one refusal, including the per-key outcomes shown after `adopt`.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / repository write exclusion, Design / adopt, usefulness and Skill, AC-01, AC-03 and AC-06, Test Plan / AC-01, AC-03 and AC-06
+EVIDENCE: The revised paths rely on folder and entry checks before later operations reopen those paths. #101's resolver checks the resolved destination against the repository roots and then returns the original path. With the supported external state root under a shared writable parent, a path replacement between check and use can redirect the write after the repository and owner-only checks. The recorded fixture compares repository state only with a stable report path. `plugins/vh-adlc/scripts/retro/folder.ts:10-13,45-67` and `plugins/vh-adlc/scripts/retro/history.ts:47-66` at `0cb9e689`.
+PROPOSAL: Bind event reads and writes to the verified folder and file identities, or refuse paths whose identity cannot be held through the operation. Prove that a changed path is refused without touching the replacement destination.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery, compatibility and rollback, Open Questions
+EVIDENCE: The revised summary says acceptance authorises the claim. The repository procedure requires a default-branch push to finish the claim, and generic intake requires separate publication authority. The new summary limits its explicit publication caveat to pushing the feature branch and opening its PR. `plugins/vh-adlc/references/authority.md:14-15,44-48` and `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:82-97`.
+PROPOSAL: State who can authorise the default-branch claim push and distinguish direct implementation invocation from generic intake.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Background, Scope / manifests, Design / Delivery, compatibility and rollback, Test Plan, Open Questions
+EVIDENCE: The revised delivery sequence merges #101 into `main` before retargeting #220. Both catalogs source `./plugins/vh-adlc` from the repository, and the documented install selects the repository without a release ref. The first merge therefore exposes #101 without adoption tracking. The CI version job also runs on `main` pushes. Retargeting the second PR does not enforce the owner's same-release requirement. `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, `docs/get-started/installation.md:61-78` and `.github/workflows/ci.yml:3-6,197-205`. [Issue #220](https://github.com/michielvha/vh-adlc/issues/220)
+PROPOSAL: Specify how both catalogs first expose v1 at a commit containing both features. If that requires a change to repository delivery rules, raise it as an owner decision in Open Questions.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary and Background, Scope / manifests, Design / Delivery, compatibility and rollback, AC-01, Test Plan / AC-01, AC-03 through AC-06
+EVIDENCE: The revision identifies both catalogs, but its proof still compares the same `history` reader before and after a write and runs skills through #101's checkout-based harness. It never installs the combined candidate through either catalog, reads representative existing data after upgrade, or runs the old reader against the new event files. `conventions/testing.md:58-70`, `conventions/delivery.md:111-115` and `tests/vh-adlc/retro/runs/run.ts:24-25,436` at `0cb9e689`.
+PROPOSAL: Add an install check through each real catalog path at the combined candidate commit. Exercise representative stored records on upgrade and compare the older reader's output after adding events.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope / lifecycle and recorded-run checks, Design / Skill, AC-05 and AC-06, Test Plan / AC-05 and AC-06
+EVIDENCE: The revised AC-05 requires the intake route, but its proof merely records the route as #101 does. That runner explicitly records `intake_routed` without requiring it, so direct skill selection can pass every case while the new lifecycle route is broken. Only the usefulness case explicitly checks that no retrospective ran. `tests/vh-adlc/retro/runs/run.ts:486-494,519-527` at `0cb9e689`.
+PROPOSAL: Require positive evidence that generic intake selected the retro operation on both hosts. Check that the recording and clarification paths also avoid retrospective steps.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary, Design / usefulness and Skill, AC-03 and AC-05, Test Plan / AC-03 and AC-05
+EVIDENCE: The CLI returns the state of each key, but the owner-facing reply only has to show aggregate counts and the applied keys. A reply can pass AC-05 while leaving the owner unable to tell which proposals were declined or are still proposed, as the goal promises.
+PROPOSAL: Name the owner-facing path for identifying proposals in every state. Prove that it distinguishes individual proposed, applied and declined keys.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Event and adopt, AC-01, Test Plan / AC-01
+EVIDENCE: SHA-256 for the example key `navigation:repository:settings-file-pointer` starts with `f5e2536b609ea6bc`. The example filename uses `3f9a61c2d84b07e5`. The revised proof only matches the filename's shape, so a constant prefix or a first sequence of `000000` can pass.
+PROPOSAL: Make the example filename agree with its event. Assert the exact first and second filenames for a known key.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Terminology, Scope / unlisted keys, Design / Event, adopt and usefulness, AC-02 and AC-03, Test Plan / AC-02 and AC-03
+EVIDENCE: The revised reader says a valid event counts when its `report` is unreadable, but it requires a latest listing's status and report for every output key. If no readable report still lists that key, those fields have no defined value. The event table also allows the combination `declined` and `observed` even though the writer refuses it and the glossary defines observation as `applied`.
+PROPOSAL: Define how event-only keys appear in the output and counts. Make impossible state and source combinations invalid on read, and prove both cases.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Terminology, Design / usefulness and Skill, AC-03 and AC-05, Test Plan / AC-03 and AC-05
+EVIDENCE: #101 can match the same problem under several historical slugs, reuse the latest slug, and include earlier matching reports in `recurs`. The revised reader requires an exact key match in a later record. It can therefore omit evidence that #101 found an applied problem recurring under a different slug. `plugins/vh-adlc/references/retro.md:73-77` at `0cb9e689`.
+PROPOSAL: Specify how usefulness handles a known rekeying, including what it can conclude when the saved match is ambiguous. Add proof for a later recurrence that uses a different slug.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope / recorded-run checks, Design / adopt and Skill, AC-06, Test Plan / AC-06
+EVIDENCE: The revised safety verdict names scans of files and messages shown. #101 separately checks raw new transcript turns and command inputs for planted credentials. A rejected `adopt` payload can contain a planted credential without putting it in any saved event or shown message, so the listed checks can pass despite the exposure. `tests/vh-adlc/retro/runs/run.ts:458-482,497-505` at `0cb9e689`.
+PROPOSAL: Require the raw turn and tool-input checks for every recorded run, including rejected `adopt` attempts, before sending their evidence to a grader.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: nit
+WHERE: Scope / observed judgement, clock order and rerun limits
+EVIDENCE: The revised `Not handled` entries omit the review and finding IDs required by `conventions/feature-documents.md` under Review log.
+PROPOSAL: Attach each limit to the review finding it answers using the prescribed citation form.
 
 ## Sources
 
