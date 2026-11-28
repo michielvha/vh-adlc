@@ -339,6 +339,7 @@ None.
 | 2026-11-28 | R-11 | spec | `d2533d6d` | claude-opus-5-5 | procedural | gating pass on the host route under the owner's delegation to the orchestrator (ledger #179), because R-10 blocked only on new edge cases and deferred items; clean: NO FINDINGS; the R-9 acceptance stands with the baseline unchanged |
 | 2026-11-28 | R-12 | spec | `22c2bb6c` | gpt-6.2-sol | procedural | drift re-review after merging main again (manifests only): 2 blocking, 0 should-fix, 0 nit; repeats R-10 F-01 and F-02 |
 | 2026-11-28 | R-13 | spec | `564ac7ae` | claude-opus-5-5 | procedural | gating pass on the host route under the owner's delegation to the orchestrator (ledger #179), because R-12 repeated R-10's edge cases; clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule; the R-9 acceptance stands with the baseline unchanged |
+| 2026-11-28 | R-14 | implementation | `8b0995e8` | gpt-6.2-sol | procedural | AC-01 to AC-04 met; F-01 (blocking) and F-02 repeat R-10's spec edge cases, F-03 asks for an owner summary refresh |
 
 ### R-1
 
@@ -836,6 +837,45 @@ SEVERITY: nit
 WHERE: Review Log, ### R-12
 EVIDENCE: `vh-adlc lint docs/specs/orchestration-archive-rules.md --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d` at 564ac7ae returns `"result":"fail"` with `review-records-malformed`: "review R-12 does not hold complete finding records or exactly NO FINDINGS" (line 808). The R-12 record lines end in two trailing spaces, for example `FINDING: F-01  `. R-9 F-03 found the same thing in R-8. This sits outside the normative baseline and changes nothing that gets built. It also stops mattering once a newer spec review is recorded as the latest, because R-12 then becomes history. The defect came in with the commit under review, which added the R-12 subsection. Separately, I checked R-12 F-01 and F-02, which repeat R-10 F-01 and F-02, against a baseline that has not changed since the R-9 acceptance at c82dd924. Neither is blocking. F-01 asks for a preservation check on the work-finished route. That route only covers work that is merged or that the owner has abandoned, which is exactly what the owner decided on #180 (issuecomment-7213799472). It is also strictly narrower than the earlier S-36 rule it replaces. F-02 is a wording gap: S-36 omits "that nobody takes over", which the goal and S-59 both state. S-57 still keeps the worktree, branch and uncommitted changes in that case, so no data is lost. Neither finding falls in an always-blocking class, and this scoped pass reports only blocking findings outside its scope.
 PROPOSAL: Strip the trailing spaces from the R-12 record lines, or let them stand once this pass is recorded as the latest spec review.
+
+### R-14
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every required sentence of `docs/specs/workstream-orchestration.md`, with S-02, S-36 and S-45 replaced by this document's text, and every sentence this document adds, each under the section its heading names, and the incident table's row 13 names S-55.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `8b0995e8` in a temporary copy on macOS returned 84 pass and 0 fail. A separate comparison of the committed text found all 58 required sentences under their named headings, confirmed the three replaced sentences were absent, and read `S-36, S-55, S-37` in incident 13's Rules cell. These checks establish the reference text.
+
+CRITERION: AC-02 The reference's `## Glossary` section carries this document's two glossary rows verbatim, so work finished and taken over are defined side by side.
+VERDICT: met
+EVIDENCE: The glossary test passed at `8b0995e8` and detected each row's deletion and move to Close-out. A separate byte comparison of the committed rows found both verbatim and adjacent within `## Glossary`. These checks establish the glossary text.
+
+CRITERION: AC-03 The orchestration row in `plugins/vh-adlc/references/authority.md` limits the archive write to the workstream's sub-sessions under the Close-out rules, and neither it nor the reference grants archiving a sub-session "once each is done".
+VERDICT: met
+EVIDENCE: The orchestration authority tests passed at `8b0995e8`. Direct inspection of `authority.md:37` confirmed the grant names workstream sub-sessions under Close-out and requires an owner pick for an outside session. An exact search found zero occurrences of `once each is done` in either reference. These checks establish the written grant.
+
+CRITERION: AC-04 Both plugin manifests carry the same version, and it differs from the version on the default branch.
+VERDICT: met
+EVIDENCE: `git ls-remote --symref` identified GitHub's default branch as `main` at `cdb8f32bdb6ba6c0eea5019a851a857e0b86528a`. Parsing both committed manifests with `git show` gave `0.38.0` at `8b0995e8` and `0.37.2` in both manifests on `main`. The manifest and version-change tests passed with that default-branch commit in the temporary copy. This comparison covers the default-branch tip observed during the review.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `plugins/vh-adlc/references/orchestrate.md`, Plugin upgrades and Close-out, S-45 and S-55 to S-59. `plugins/vh-adlc/references/authority.md:31-32,37`. Feature document, Scope (host archive action) and Design (Required sentences and Cleanup listing).
+EVIDENCE: S-55 directs prompt archive after cleanup confirmation. `plugins/vh-adlc/references/loop.md:224-232` tells sessions to retain resources that open work still depends on and list them in the cleanup report. A session can therefore finish its assigned item and confirm cleanup while retaining a worktree with uncommitted changes needed elsewhere. The host action described in Scope can remove that worktree. S-57 requires checking for that effect only on takeover and approved pending or failed endings. The finished-work route, the replaced-orchestrator route and the outside-session pick lack that check. The authority table requires separate approval for the exact destructive operation. This is a gap in the shipped instructions. No live archive was exercised.
+PROPOSAL: Apply the preservation check before every archive route. Leave the session unarchived when the action could remove retained work or its effects are unknown, and apply the existing destructive-action approval rule.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md`, Glossary (Taken over) and Close-out, S-36, S-56 and S-59. Feature document, frontmatter goal, Owner summary, and Design (Required sentences, Pending and failed sessions, and Cleanup listing).
+EVIDENCE: The glossary treats a resumed copy carrying on the work as a takeover. At `orchestrate.md:200`, S-36 sends an owner-approved ending of a pending or failed session through the worktree rule and expressly redirects only an approved recreation to the takeover rules. If a resumed copy is already carrying on the work, ordinary Close-out can archive the predecessor before the ledger holds the handoff required by S-56. S-59 expressly excludes taken-over sessions from the same exception during general cleanup.
+PROPOSAL: Apply S-56 whenever the session meets the Taken over definition. Limit the approved-ending exception to pending or failed sessions that nobody takes over in both Close-out paths.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/orchestration-archive-rules.md`, Context, Owner summary (workerless sessions, version and validation state).
+EVIDENCE: Lines 51-53 say the orchestrator's own entry that a session has no worktree is enough to archive it after approved recreation. S-56 requires the session's handoff or state report, and D-12 records the substitute entry as deferred. Lines 66-79 also name `0.35.0`, say the criterion ticks are reset, and list renewed acceptance and T8 and T9 as pending. Both manifests at the reviewed commit read `0.38.0`, R-9 records acceptance, and T8 and T9 are committed.
+PROPOSAL: Describe the handoff requirement and the workerless case as recorded in S-56 and D-12. Refresh the version, acceptance and validation state against the reviewed commit.
 
 ## Sources
 
