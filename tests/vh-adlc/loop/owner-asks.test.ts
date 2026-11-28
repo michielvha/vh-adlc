@@ -221,9 +221,9 @@ describe("owner asks the owner can act on", () => {
   test("K-01 moved to step 4, or replaced by the old wording, fails the check", () => {
     const k01 = sentences.get("K-01")!;
     const skill = references[SPEC_SKILL];
-    const raw = skill.split("\n").find((l) => normalise(l).length > 0 && normalise(k01).startsWith(normalise(l)))!;
-    expect(raw).toBeDefined();
-    const step5 = skill.slice(skill.indexOf(raw.trimStart()), skill.indexOf(AFTER_K01));
+    const start = skill.indexOf("When a clean review at X exists");
+    expect(start).toBeGreaterThan(0);
+    const step5 = skill.slice(start, skill.indexOf("On acceptance in session", start));
     expect(normalise(step5)).toBe(normalise(k01));
     const old = "When a clean review at X exists, Open Questions is empty and acceptance is needed, present the\n   owner-facing summary below, then ask the owner to accept. ";
     expect(without(SPEC_SKILL, (t) => t.replace(step5, old))).toEqual(["K-01"]);
