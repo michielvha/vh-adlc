@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "T1 to T9 done on feat/orchestration-archive-rules; waiting for the Codex implementation review."
+status: complete
+status_description: "Implemented on feat/orchestration-archive-rules; Codex implementation review R-14 met all criteria at 8b0995e8. Linux CI on the PR is still due."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over and its open work is kept; and it archives nothing outside its workstream that the owner has not picked."
@@ -49,8 +49,9 @@ passes to the new session and closes when it meets a work-finished condition. Pe
 sessions the owner approves ending stay an exception, archived under that approval, but the same
 worktree rule holds: if the host's archive would remove their worktree, branch or uncommitted changes,
 or that can't be told, they stay unarchived until the owner says how to proceed. One the owner approves
-recreating is taken over instead, and a session that never got a worktree can be archived once the
-orchestrator records that it has none. This covers #166.
+recreating is taken over instead. Its handoff or state report must name its worktree or record that it
+has none; letting the orchestrator's own ledger entry stand in for a session that never had a worker
+is deferred as D-12. This covers #166.
 
 The grant covers only the workstream's sub-sessions. When the owner asks for a general cleanup, the
 orchestrator lists every candidate with its work state and archives only the ones the owner picks. A
@@ -63,20 +64,21 @@ work item open unless the item meets a work-finished condition on its own.
 The change is rule text in `references/orchestrate.md` and the orchestration row of
 `references/authority.md`, plus tests that read the rules from this document. The feature adds no script or watcher; Close-out
 uses the existing forge CLI to check whether work has finished.
-The plugin's minor version goes up; the branch is at 0.35.0 because main moved to 0.34.0.
+The plugin's minor version goes up: both manifests are at 0.38.0, above main's 0.37.2.
 
-State: the owner accepted the document at spec review R-4 on 2026-11-27, and T1 to T7 were built on
-`feat/orchestration-archive-rules`; `check.test.ts` passed, and the full suite matched main's macOS
-failures apart from one docs-drift timeout that passed when rerun alone. After main moved, Codex
-reviews R-5 to R-7 found gaps that could lose work or make the rules contradict each other. The fixes:
-the ask-first rule for a host archive now leaves the session unarchived; the plugin-upgrade rule (S-45)
-is amended so its batched approval archives a paused session only once the taken-over rules allow it;
-issue closure counts only for work the ledger shows has nothing to merge; and a recreated pending or
-failed session keeps the worktree rules; R-8's fixes extend the worktree rule to every pending or
-failed session the owner approves ending. Eleven extras are deferred (D-01 to D-11) by the
-orchestrator's decisions under the owner's delegation, three with stated limits in Scope. The criterion
-ticks are reset. Still due: a clean spec review, the owner's renewed acceptance, tasks T8 and T9, the
-implementation review and CI. Merging and releasing still need the owner.
+State: the owner first accepted the document at spec review R-4 on 2026-11-27, and T1 to T7 were
+built on `feat/orchestration-archive-rules`. After main moved, Codex reviews R-5 to R-8 found gaps that
+could lose work or make the rules contradict each other, and the revisions after them fixed those: the
+ask-first rule for a host archive leaves the session unarchived, S-45's batched approval archives a
+paused session only once the taken-over rules allow it, issue closure counts only for a work item with
+no branch or PR that the ledger shows has nothing to merge, and the worktree rule covers every pending
+or failed session the owner approves ending. Twelve extras are deferred (D-01 to D-12), three with
+stated limits in Scope. The owner accepted again at R-9 on 2026-11-28. Merging main twice brought drift
+re-reviews R-10 and R-12 on Codex; they raised only new edge cases, so host gating passes R-11 and R-13
+ran under the owner's delegation and found nothing blocking. T8 and T9 are built. The Codex
+implementation review R-14 returned all four criteria met at `8b0995e8`, with `check.test.ts` at 84
+pass and 0 fail on macOS. Its extra findings repeat R-10's edge cases and go to follow-up. Linux CI on
+the PR is still due, and merging and releasing still need the owner.
 
 ### Background
 
