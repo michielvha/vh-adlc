@@ -408,6 +408,7 @@ None.
 | 2026-11-28 | R-10 | spec | `c8c13068` | claude-opus-5-5 | procedural | host gating pass: 0 blocking, 5 should-fix, 1 nit |
 | 2026-11-28 | R-11 | spec | `1acd84f6` | claude-opus-5-5 | procedural | 1 blocking, 1 should-fix, 3 nits |
 | 2026-11-28 | R-12 | spec | `7e4f7c0e` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; convergence trigger fired, no revision |
+| 2026-11-28 | R-13 | spec | `5fdf3959` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 
 ### R-1
 
@@ -982,6 +983,24 @@ EVIDENCE: The runner "creates a disposable Git repository with no remote", but D
 PROPOSAL: Create the fixture repository inside the temporary directory that is removed on exit, or say that it is removed with that directory.
 
 R-11 resolution: F-01 resolved. Both profiles now live in a temporary directory outside the checkout and the output directory and are removed on every exit, the scan covers every file under the output directory, the Owner summary is narrowed to match, and the sessions cannot read `~/.config/vh-adlc/` through Read. The new deletion step raises F-01 above. F-02 resolved: the R-9 paragraph of the summary now says that every authorising reply names its target (commit, session and feature, or sessions) and that the item comes last apart from `All unapplied nits`. F-03 resolved: AC-06 and the Scope L-03 bullet now say "closes with ... followed only by any `All unapplied nits` section". F-04 resolved: the Scope runner bullet matches Design (Claude Code and Codex profiles the runner creates, the token file, the named tool set). F-05 resolved: `controller-clients.ts` is no longer in `covers`. `vh-adlc lint docs/specs/owner-ask-links.md` passes at the target, and `next` returns `spec review` (baseline changed). Scope: scoped re-review since 1acd84f6; only the document changed between the two commits. Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-05 (the `owner-asks-live.test.ts` sentence); Design / AC-05 runner paragraph (guard, Install, Sessions) and Token handling; Scope / runner and fixtures bullet ("without a token or a session"); Tasks / T11
+EVIDENCE: This revision adds `tests/vh-adlc/loop/owner-asks-live.test.ts`. It must show, "without a token or a session", that the runner "fails its scan on a planted `sk-ant-` string while deleting only the files it wrote". Design runs the scan only "Before it reports success", and that comes after the Install part and the `claude -p` sessions. The new guard refuses an output folder that "already holds anything", so the test cannot plant the string before the run. Design names no seam that reaches the scan without a session: no scan-only mode, no stub `claude` or `codex`, no override for the fixed token path `~/.config/vh-adlc/claude-token`. Because the output folder must start empty, "deletes only the files it wrote" looks the same as deleting everything, so the test cannot tell them apart. Design also does not say whether the missing-token check runs before Install. The new file sits under `tests/vh-adlc/`, so the Linux CI job runs it (`.github/workflows/ci.yml:71`, `bun test tests/vh-adlc --parallel --timeout 60000`), and that job installs neither `claude` nor `codex` (`ci.yml:40-71`). One implementer could build a test that needs both CLIs and fails in CI, and another a seam that bypasses the real scan. Both follow the document, and the difference shows up as a red pre-merge suite or as a scan that is never really tested. The R-12 F-01 fix introduced this.
+PROPOSAL: Name the seam in Design, for example a scan-only entry point the test calls on a temporary folder holding one runner-written file and one planted file, or stub `claude` and `codex` on PATH with HOME pointing at a temporary folder. State that the guard and the token check run before Install, so the test needs neither CLI. Make the "only the files it wrote" case observable, or drop it, since the guard already keeps the folder empty.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary (paragraph starting "Codex spec review R-9")
+EVIDENCE: The new sentences say "the orchestrator chose to keep going under your delegation of routine calls (ledger #179)". In ledger #179 (`gh issue view 179`), the delegated convergence choices are recorded for #180, the blog feature and #101. It has no entry for #207's R-12 keep-going choice and no "delegation of routine calls" wording. The only #207 convergence entry is the owner's own "proportionality A (narrow), scope A". The spec skill's trigger (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:117-121`) asks for an answer before any further revision, so the citation should point at where that answer is recorded. The sentences are also inserted in the middle of the R-9 paragraph. The next sentence, "The live check becomes a committed runner", which belongs to the R-9 revision, now reads as if it came after R-12.
+PROPOSAL: Record the keep-going choice in the ledger with the delegation it relies on, and cite that entry. Move the R-11 and R-12 sentences to the end of the paragraph, after the R-9 changes.
+
+R-12 resolution: F-01 resolved. Design now has the runner refuse an output directory that is not new or empty, the same guard as `plugins/vh-adlc/scripts/triage/controller-clients.ts:4` (verified). A token hit deletes only the files the runner wrote, and copying into `docs/internal/evidence/owner-ask-links/` is a separate step after a clean scan. That folder already holds step2.txt and step3a.txt to step3c.txt, so the guard refuses it as `<out>`. The Owner summary, Scope, Test Plan and T11 state the same rule. The new test of the guard has the executability gap in F-01 above. F-02 resolved: the fixture repository is created inside the same temporary directory and removed with it. The citation `controller-clients.ts:21-22` still matches the token-file read. `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a...` passes at the target, and `next` returns `spec review` (baseline changed). Scope: scoped re-review since 7e4f7c0e; only the document changed between the two commits (`git diff --stat 7e4f7c0e 5fdf3959`). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
