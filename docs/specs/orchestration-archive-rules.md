@@ -330,6 +330,7 @@ None.
 | 2026-11-28 | R-9 | spec | `c82dd924` | claude-opus-5-5 | procedural | gating pass on the host route, directed by the orchestrator under the owner's delegation (ledger #179) after Codex passes R-5 to R-8 kept raising new edge cases; clean: 0 blocking, 1 should-fix, 2 nit |
 | 2026-11-28 | R-9 | spec | `c82dd924` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-10 | spec | `2b6b30d6` | gpt-6.2-sol | procedural | drift re-review after merging main (docs 1fbe501): 3 blocking, 4 should-fix, 2 nit; none traces to the drift |
+| 2026-11-28 | R-11 | spec | `d2533d6d` | claude-opus-5-5 | procedural | gating pass on the host route under the owner's delegation to the orchestrator (ledger #179), because R-10 blocked only on new edge cases and deferred items; clean: NO FINDINGS; the R-9 acceptance stands with the baseline unchanged |
 
 ### R-1
 
@@ -798,6 +799,10 @@ SEVERITY: nit
 WHERE: Scope, In scope (authority row). Design, Required sentences (S-54 and S-59), Authority row, and Test changes. Acceptance Criteria and Test Plan (AC-03). Tasks (T5 and T6).
 EVIDENCE: In a temporary copy with the planned reference text applied, I changed the authority row from requiring an owner pick to saying that archiving outside the workstream needs no owner pick. The `workstream orchestration authority` Bun selection still passed all four tests because the row kept the two required substrings. The AC-03 proof row is unchanged from the clean R-4 pass, whose sole finding concerns S-59 wording. This finding only widens that previously reviewed free-text pattern to catch another wrong output. [AC-03 proof at R-4](https://github.com/michielvha/vh-adlc/blob/0ae4eab6/docs/specs/orchestration-archive-rules.md#L231)
 PROPOSAL: Record the affirmative owner-pick clause as a must-pass example and its inverted wording as a must-fail example.
+
+### R-11
+
+NO FINDINGS
 
 ## Sources
 
