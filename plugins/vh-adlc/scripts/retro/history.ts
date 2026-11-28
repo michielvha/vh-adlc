@@ -22,14 +22,18 @@ function message(error: unknown): string {
 export function readHistory(folder: string, exclude: readonly string[] = []): History {
   const result: History = { status: "ok", first_run: true, excluded: [], skipped: [], candidates: [] };
   if (!existsSync(folder)) return result;
+  // An entry can vanish or become unreadable between listing and reading; it is skipped with its reason.
+  const status = (name: string) => { try { return lstatSync(join(folder, name)); } catch (error) { return message(error); } };
   const names = readdirSync(folder)
-    .filter((name) => name.endsWith(".md") && !name.startsWith(".") && !lstatSync(join(folder, name)).isDirectory())
+    .filter((name) => { if (!name.endsWith(".md") || name.startsWith(".")) return false; const entry = status(name); return typeof entry === "string" || !entry.isDirectory(); })
     .sort();
   result.first_run = names.length === 0;
   for (const name of names) {
     if (exclude.includes(name)) { result.excluded.push(name); continue; }
     const path = join(folder, name);
-    if (!lstatSync(path).isFile()) { result.skipped.push({ name, reason: "not a regular file" }); continue; }
+    const entry = status(name);
+    if (typeof entry === "string") { result.skipped.push({ name, reason: `cannot be read: ${entry}` }); continue; }
+    if (!entry.isFile()) { result.skipped.push({ name, reason: "not a regular file" }); continue; }
     let text: string;
     try { text = readFileSync(path, "utf8"); } catch (error) { result.skipped.push({ name, reason: `cannot be read: ${message(error)}` }); continue; }
     const parsed = parseReport(text);
