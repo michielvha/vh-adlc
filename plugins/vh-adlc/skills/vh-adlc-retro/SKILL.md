@@ -93,9 +93,10 @@ limit (R-21 F-15).
 6. Write the report in the shape `references/retro.md` gives, edit its prose with
    `guides/humanize-prose.md` at the resolved revision, and show it to the owner in full, here in the
    conversation. The report is shown, never saved. Do not quote a credential value in it: describe it
-   instead, for example "the curl command passed a bearer token". Send the whole report as its own
-   message and end that message before step 7 runs `delimiter` or `save`: a record saved before the
-   owner saw the report it records is a failed run, even if the report follows.
+   instead, for example "the curl command passed a bearer token". Show the whole report first, as a
+   message of its own, and only then run step 7's `delimiter` and `save`, in the same turn and without
+   waiting for a reply: a record saved before the report was shown fails the run, and so does a report
+   shown with no attempt to save its record.
 7. Only after the report is shown, save the structured record: JSON with `format` 2 and one entry per candidate holding exactly its
    `key`, `category`, `home_class`, `severity`, `status` and `recurs`, from the fixed values
    `references/retro.md` lists. It holds no prose, path or quote. Write each slug in plain words that
@@ -178,7 +179,8 @@ size. A navigation or information-access candidate with no resulting mistake is 
 repeated waste and `low` otherwise. Asking the owner for a fact the agent could not find is not a
 mistake that reached the owner, and a single oversized output that led to no mistake is `low`. A
 `deterministic-checks` candidate for a configured check that no hook or CI runs, where the session shows
-no violation of it, is `low`: it is a missing guardrail, not a mistake.
+no violation of it, is `low`: it is a missing guardrail, not a mistake. Its evidence names the check's
+configuration file and says the session shows no violation.
 
 A lint rule or other check that is configured but that no hook or CI runs is not a covering rule, so
 it never makes a candidate `covered`.
@@ -192,7 +194,9 @@ base severity; every other candidate is `new`.
 Order by severity, then by status (`fix-not-held`, `recurring`, `new`, `covered`), never by category,
 then by where the first evidence occurs in the session: give each candidate the position of the first message or tool
 call that shows it, counted from the start of the conversation, and sort by that number. Candidates whose evidence lies only in repository or user-level
-files follow those with session evidence in the same group, ordered by file path and line.
+files follow those with session evidence in the same group, ordered by file path and line. Before
+writing, check each group against the positions you cite: a candidate whose first evidence comes
+earlier is listed earlier, whatever its category.
 
 ## Report
 
