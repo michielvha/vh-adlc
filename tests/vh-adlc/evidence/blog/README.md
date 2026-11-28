@@ -32,7 +32,7 @@ directory `/tmp/bvr-t15b.ndfp/visual`:
 
 `visual-rendered` ran on Ubuntu 24.04.5 (x86_64) with codex-cli 0.172.0 and the
 host's Playwright `chromium_headless_shell-1248`, run directory
-`sw-dev:~/bvr-scratch/t15b`:
+`sw-dev:~/bvr-scratch/t15b`, copied without its auth link to `/tmp/bvr-t15b.ndfp/rendered`:
 
 | Scenario | Result | Raw event SHA-256 |
 | --- | --- | --- |
