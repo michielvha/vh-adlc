@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after R-53 and R-54: free-text pattern checks replaced by reviewer judgement from recorded transcripts; awaiting review and renewed acceptance."
+status: planned
+status_description: "Accepted again at R-55; drift re-review R-56 and gating pass R-57 leave that acceptance standing."
 branch: feat/blog-visual-reading
 issue: null
 goal: "Long-form articles reach the owner with a checked visual reading pass, and the editor reviews presentation as well as prose."
