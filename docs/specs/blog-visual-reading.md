@@ -347,6 +347,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-55 | spec | `9eaaa64` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179): no blocking; 1 should-fix, 3 nits; summary nit F-04 applied outside the baseline |
 | 2026-11-28 | R-55 | spec | `9eaaa64` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-56 | spec | `338542f` | gpt-6.2-sol | procedural | Drift re-review on the Codex route: 6 blocking, 12 should-fix, 2 nits; F-01 traces to the drift (stale version), F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04 |
+| 2026-11-28 | R-57 | spec | `9d718c9` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179) because R-56 F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04: no blocking; 1 should-fix, 1 nit outside the baseline, both applied |
 
 ### R-1
 
@@ -2254,6 +2255,24 @@ SEVERITY: nit
 WHERE: Context Owner summary, Design The reading pass and Handoff and documentation, AC-02, Test Plan AC-02
 EVIDENCE: `noVisualCategory("short-read: no assets were provided.")` returns `short-read`, although the explanation gives a forbidden reason. The AC-02 row is byte-identical to the row at clean review R-47, so catching this output only widens a free-text pattern row that has passed review.
 PROPOSAL: Record the counterexample as a widening nit.
+
+### R-57
+
+TARGET: 9d718c9b409fa35781dae266550fb46b9f773b64
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary (line 57 default and line 59 proof paragraph), Design Packaging (line 208), Tasks T13 (line 252, checked history) and T15 (line 272)
+EVIDENCE: The revision at X fixed the version default at line 57 ("it is 0.40.0 while main is at 0.37.0") and T15 ("the package at the version the manifests carry"), but the same Owner summary still says at line 59 that "the scenarios rerun against the current harness and the 0.35.0 package before the implementation review counts them". Design Packaging line 208 still says "that is 0.35.0 while main is at 0.34.0". At X both manifests are `0.40.0` (`git show 9d718c9:plugins/vh-adlc/plugin.json` and `.claude-plugin/plugin.json`), and remote main `f98331e1ac90d28546d0f48ca949191813eb1a4a` carries `0.37.0` (`gh api repos/michielvha/vh-adlc/contents/plugins/vh-adlc/plugin.json?ref=main`). The summary now contradicts itself and T15 on which package the rerun uses. No proof checks the example: AC-09 and its Test Plan row say only "above `origin/main`'s", and no 0.35.0 evidence exists. T13's "0.34.0 while main is at 0.33.0" is a checked task's history and can stay. This traces to the incomplete R-56 F-01 fix made at X.
+PROPOSAL: In the line 59 summary sentence, replace "the 0.35.0 package" with "the package at the version the manifests carry". Leave the Packaging example as it is until a later revision touches the baseline, then drop the concrete version pair there or bring it up to date.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Tasks T15 (line 272), Context Owner summary (lines 57 and 59), Design Packaging (line 208), Test Plan AC-04 (the nine existing cases record "the rerun with its version") and AC-09 row
+EVIDENCE: T15 now ties the nineteen-scenario rerun to "the package at the version the manifests carry, above `origin/main`'s", and line 57 says the version is "raised again whenever main moves first". Main moved from 0.34.0 to 0.37.0 between R-55 and R-56 on the same day. If main moves again after T15 runs, the version bump in both manifests leaves T15's evidence at a version the manifests no longer carry. One implementer or reviewer will then rerun all nineteen native Codex scenarios, which T7 and T8 show can stall at the host's usage limit, and another will accept the earlier runs because only the manifest version changed. T10's evidence already depended on that second reading ("whose package is byte-identical"). The two readings give different implementation-review verdicts for AC-01 to AC-05, AC-07 and AC-08. This traces to the T15 change made at X.
+PROPOSAL: State in T15 that the rerun stays valid for a later candidate whose installed payload differs from the recorded payload only in the two manifests' `version` fields, and that the README records the payload fingerprint with the version excluded so the reviewer can confirm this. Otherwise, require a full rerun after every version bump.
 
 ## Sources
 
