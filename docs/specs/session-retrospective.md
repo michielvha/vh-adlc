@@ -720,6 +720,7 @@ None.
 - D-19: Record identifiers that cannot carry a copied value, without losing recurrence matching. From: R-22 F-12, stated limit. Verdict: pending.
 - D-20: A recorded run of a refused or declined Codex save. From: R-24 F-14, stated limit. Verdict: pending.
 - D-21: Measuring whether the retro's candidates prove useful in practice, and improving the retro from that measure ([#214](https://github.com/michielvha/vh-adlc/issues/214)). From: owner cut on 2026-11-28. Verdict: pending.
+- D-22: Adoption tracking: an adoption state per saved candidate, a fixed-text command to record it, and a read-only usefulness report, built as its own feature on this branch's record format and command set ([#220](https://github.com/michielvha/vh-adlc/issues/220)). From: owner cut on 2026-11-28. Verdict: pending.
 
 ## Review Log
 
