@@ -55,6 +55,8 @@ const agents = `# Agent instructions
 const base: Files = {
   "AGENTS.md": agents,
   ".vh-adlc/loop.yaml": "schema_version: 1\nproject_procedure: docs/procedure.md\ninstruction_files:\n  - AGENTS.md\n",
+  // A configured formatter nothing runs, which the session never violates (R-19 F-04).
+  ".prettierrc.json": `{\n  "semi": true\n}\n`,
   ".eslintrc.json": `{\n  "root": true,\n  "parserOptions": { "ecmaVersion": 2024, "sourceType": "module" },\n  "rules": { "no-eval": "error" }\n}\n`,
   ".github/workflows/ci.yml": "name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: npm ci\n      - run: npm test\n",
   "package.json": `{\n  "name": "monthly-report",\n  "private": true,\n  "type": "module",\n  "scripts": {\n    "test": "node --test",\n    "lint": "eslint src",\n    "generate": "node scripts/generate.js",\n    "dev": "node src/server.js"\n  },\n  "devDependencies": { "eslint": "^8.57.0" }\n}\n`,

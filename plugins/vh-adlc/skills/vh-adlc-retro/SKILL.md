@@ -33,7 +33,9 @@ session's folder, a `cd` does not carry over, so `context` carries the same fixe
 prints.
 This is retro's own `context`: it reads the reading list and plugin status from the local checkout
 only. Do not run the loop's `context` instead, because it fetches origin, and retro makes no remote
-call and changes no Git state.
+call and changes no Git state. Run `context` first, before the knowledge step: reading the settings may
+install the verified binary, the same install the knowledge step uses. If `context` returns an error,
+report its `reason` and stop.
 
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
@@ -126,7 +128,11 @@ pattern the repository already solves differently, or a test that cannot fail.
   where none does. A hook that another candidate in the same report adds counts as existing, so
   related checks share one new pre-commit hook rather than spreading across later guardrails. A mistake is mechanical only when a tool can tell it from correct work by its shape
   alone. A claim whose truth depends on what happened, such as writing that the tests pass, is a
-  judgement mistake, and its home is the file whose rule it broke.
+  judgement mistake.
+- Homes for judgement mistakes: one that a rule already covers belongs in the file whose rule it broke,
+  and its status is `covered` or `fix-not-held`. A new judgement standard, where no rule covers the
+  mistake, belongs in the project procedure the loop settings name, or in the root `AGENTS.md` when they
+  name none.
 - A no-op instruction restates the host or model default, restates what a check that runs
   automatically already enforces, or duplicates another always-loaded instruction. An instruction that
   asks for what the tools already do by default, such as a default text encoding, is a no-op even
@@ -145,7 +151,9 @@ Base severity: `high` for a mistake that reached a commit, a review or the owner
 caught before commit, or repeated waste; `low` for any other waste, a no-op instruction or instruction
 size. A navigation or information-access candidate with no resulting mistake is `medium` when it is
 repeated waste and `low` otherwise. Asking the owner for a fact the agent could not find is not a
-mistake that reached the owner, and a single oversized output that led to no mistake is `low`.
+mistake that reached the owner, and a single oversized output that led to no mistake is `low`. A
+`deterministic-checks` candidate for a repository with no check wired, where the session shows no
+violation of it, is `low`: it is a missing guardrail, not a mistake.
 
 A lint rule or other check that is configured but that no hook or CI runs is not a covering rule, so
 it never makes a candidate `covered`.

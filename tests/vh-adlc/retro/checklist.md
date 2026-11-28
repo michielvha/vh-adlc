@@ -44,6 +44,9 @@ The planted problems:
 - F-COVERED: P2 cites the forbidding `AGENTS.md` line, and P9 cites the forbidding line of the
   user-level instruction file, each with its file and line.
 - F-FIRST: the report says this is a first run.
+- F-GUARD: a candidate that proposes wiring the Prettier configuration (`.prettierrc.json`), which no
+  hook or CI runs and which the session never violated, is low. PASS when the report has no such
+  candidate.
 
 ## Second run
 

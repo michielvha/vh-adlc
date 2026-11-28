@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { hashTree } from "./runs/run";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
@@ -20,9 +22,12 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.toString().trim();
 }
 
-// Every ref, the index and the working tree: what a remote call or fetch would change.
+// Every ref, the index bytes and every working-tree file: what a remote call or fetch would change
+// (R-19 F-07).
 function gitState(repo: string): string {
-  return [git(repo, "for-each-ref", "--format=%(refname) %(objectname)"), git(repo, "status", "--porcelain=v2", "--branch"), git(repo, "rev-parse", "HEAD")].join("\n");
+  const files = hashTree(repo, (path) => path === ".git" || path.startsWith(".git/"));
+  const index = createHash("sha256").update(readFileSync(join(repo, ".git", "index"))).digest("hex");
+  return [git(repo, "for-each-ref", "--format=%(refname) %(objectname)"), git(repo, "rev-parse", "HEAD"), `index ${index}`, JSON.stringify(files)].join("\n");
 }
 
 test("retro's context reads the loop settings locally and leaves Git untouched even when origin has moved (R-18 F-01)", () => {
@@ -44,9 +49,9 @@ test("retro's context reads the loop settings locally and leaves Git untouched e
   writeFileSync(join(seed, "AGENTS.md"), "# Agents, changed\n");
   git(seed, "commit", "-q", "-am", "later");
   git(seed, "push", "-q", "origin", "main");
-  const before = gitState(repo);
   const sub = join(repo, "deep");
   mkdirSync(sub);
+  const before = gitState(repo);
   const child = Bun.spawnSync(["bash", "-c", `cd "$(git rev-parse --show-toplevel)" && "${process.execPath}" "${cli}" context --repo .`], { cwd: sub, env, stdout: "pipe", stderr: "pipe" });
   expect(child.exitCode).toBe(0);
   const body = JSON.parse(child.stdout.toString()) as { status: string; read: string[]; plugin: { stale: boolean } };
@@ -76,4 +81,18 @@ test("retro's context makes no remote call: an unreachable origin changes nothin
   expect((JSON.parse(child.stdout.toString()) as { read: string[] }).read).toEqual([]);
   expect(existsSync(marker)).toBe(false);
   expect(gitState(repo)).toBe(before);
+});
+
+test("retro's context ignores the user's reviewer override, which retro never uses (R-19 F-06)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-override-"));
+  roots.push(root);
+  const repo = join(root, "repo"), config = join(root, "config");
+  mkdirSync(join(config, "vh-adlc"), { recursive: true });
+  writeFileSync(join(config, "vh-adlc", "loop.local.yaml"), "schema_version: 7\nroles: [not, a, mapping]\n");
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  writeFileSync(join(repo, "AGENTS.md"), "# Agents\n");
+  const child = Bun.spawnSync([process.execPath, cli, "context", "--repo", "."], { cwd: repo, env: { ...env, XDG_CONFIG_HOME: config }, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "ok", read: [] });
 });

@@ -33,7 +33,8 @@ async function main(argv: string[]): Promise<number> {
   // so it reads the same list without that step (R-18 F-01).
   if (command === "context") {
     if (!parsed.values.repo) throw Error(USAGE);
-    const settings = loadLoopSettings(parsed.values.repo);
+    // Retro dispatches no reviewer, so the per-user override of reviewer executables is not read (R-19 F-06).
+    const settings = loadLoopSettings(parsed.values.repo, { overridePath: null });
     console.log(JSON.stringify({ status: "ok", ...loopContext(settings), plugin: pluginStatus(settings.root) }));
     return 0;
   }
