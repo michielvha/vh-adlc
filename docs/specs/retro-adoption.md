@@ -416,6 +416,7 @@ None.
 | 2026-11-28 | R-3 | spec | `69ae9cc8` | gpt-6.2-sol | procedural | 11 blocking, 8 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-28 | R-4 | spec | `792f8b28` | gpt-6.2-sol | procedural | 5 blocking, 8 should-fix |
 | 2026-11-28 | R-5 | spec | `b4982d75` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator under the owner's delegation, because R-4 F-01 is #101's accepted D-07 and F-04 and F-05 only #101 can clear: no blocking, 2 should-fix, 2 nits |
+| 2026-11-28 | R-6 | spec | `a1dde769` | claude-opus-5-5 | procedural | Scoped host re-review of the R-5 fixes: 1 blocking, 1 should-fix, 1 nit |
 
 ### R-1
 
@@ -947,6 +948,32 @@ SEVERITY: nit
 WHERE: Context (Owner summary, planned proof paragraph)
 EVIDENCE: The summary lists recorded runs that "record an applied proposal, a correction, an ambiguous request, and ... show the report". The revised AC-05 row adds a fifth run, "I applied the schema pointer proposal.", which must leave the folder unchanged and report that the latest entry can't be read. The summary does not mention it.
 PROPOSAL: Add the refused unreadable-entry run to the summary's planned proof.
+
+### R-6
+
+MODEL: claude-opus-5-5
+TARGET: a1dde769
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Acceptance Criteria (AC-05, "otherwise the reply states the outcome `adopt` returned, or that the command did not run, and that nothing, or nothing confirmed, was recorded"); Test Plan (AC-05, "met on a host when every run passes"); Scope (Not handled lines for the declined Codex write approval, R-3 F-09, and for `unconfirmed`, `unsaved` or `error`, R-5 F-02); Deferred D-03
+EVIDENCE: The new Scope line reads "Not handled: how the skill reports an `unconfirmed`, `unsaved` or `error` result is specified but not exercised by a recorded run; the script tests prove that `adopt` returns each of them, and the recorded runs prove the `saved`, `refused` and ambiguous paths (R-5 F-02)." The older line says a declined Codex write approval "is specified but not exercised by a recorded run". AC-05 still requires the reply for both: the outcome for `unconfirmed`, `unsaved` and `error`, and "that the command did not run". The AC-05 Test Plan row has five runs, and none reaches those paths. Its "met on a host when every run passes" therefore defines met on a subset of the criterion. conventions/feature-documents.md says "A passing subset never upgrades a composite criterion", and `untested` means "no adequate check covers it". So an implementation reviewer must rate AC-05 `untested` even when every run passes. The criterion can then only close with a residual, never as `met`. The limits make AC-05 unmeetable as written. This comes from the R-5 revision, which took R-5 F-02's "state their absence as a limit" option but left AC-05's wording as it was.
+PROPOSAL: Narrow AC-05's reply clause to the outcomes the recorded runs exercise (a `saved` event, and a `refused` result saying nothing was recorded). Leave the reporting of `unconfirmed`, `unsaved`, `error` and a command that did not run as Design behaviour under the two stated limits. The other way to fix it is to add an AC-05 run that exercises those paths.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Delivery, compatibility and rollback, "the conflict resolution after it touches only manifest versions and the workflow guide's text"); Context (Owner summary, "resolves the manifest and guide conflicts ... this feature's evidence comes from its own branch head")
+EVIDENCE: The revision says #220's implementation review and recorded runs are evidence for the `feat/retro-adoption` head, and that the conflict resolution after it "touches only manifest versions and the workflow guide's text". But bringing main into #101's branch also merges main's non-conflicting changes to paths this document covers. `plugins/vh-adlc/references/lifecycle.md` is the intake routing AC-05 depends on ("the lifecycle reference read before the retro skill loaded"). `git log --oneline --since=2026-10-28 origin/main -- plugins/vh-adlc/references/lifecycle.md | wc -l` printed 24. A conflict in that file is just as plausible, because #101 and #220 both edit the retro row. Only #101's checks run at the combined head, and #101's runs do not exercise the adoption or usefulness route. A routing change from main could therefore ship that route broken with no check noticing, while the document claims nothing outside manifests and the guide changes. `internal/fresh/fresh.go:165-181` would also mark #220's implementation review stale at that head for any covered path. This sentence was added in this revision for R-5 F-01.
+PROPOSAL: Drop the "touches only" claim. Either state as a limit that main's later changes to covered paths, `lifecycle.md` above all, are not re-proved for adoption at the combined head, or have #101's session rerun this feature's AC-05 recorded runs there when the main merge changes a path this document covers.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Owner summary, "the skill retries a lost reply with the same request"); Design (Skill, "After a lost reply it retries the same request, with the same `after`"); Test Plan (AC-06, "every `adopt` attempt ... uses a delimiter a `delimiter` call printed after the previous attempt, never used before")
+EVIDENCE: Read literally, "the same request" could mean reissuing the same heredoc command, delimiter included. AC-06's safety check fails any `adopt` attempt that reuses a delimiter. The retry sentences were added in this revision for R-5 F-03.
+PROPOSAL: Say the retry sends the same `{key, state, after}` input through a fresh `delimiter`.
 
 ## Sources
 
