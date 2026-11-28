@@ -237,6 +237,7 @@ None.
 | 2026-11-28 | R-1 | spec | `92079848` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 2 nits |
 | 2026-11-28 | R-2 | spec | `f98331e1` | gpt-6.2-sol | procedural | 5 blocking, 6 should-fix, 1 nit; convergence trigger fired, no revision |
 | 2026-11-28 | R-3 | spec | `1122b93a` | claude-opus-5-5 | procedural | 1 blocking, 0 should-fix, 5 nits; host gating pass the owner chose after R-2 |
+| 2026-11-28 | R-4 | spec | `d4beb7d8` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 
 ### R-1
 
@@ -474,6 +475,22 @@ SEVERITY: nit
 WHERE: Frontmatter / goal; Introduction
 EVIDENCE: The goal says every item "links what to read". The introduction says each item "links it". L-01 allows "a plain statement that there is none", and L-02 allows giving a location instead of a link for a local-only revision the session may not push. The Owner summary states both exceptions correctly.
 PROPOSAL: Change the goal and the introduction to say "links what to read, or says where it is when it cannot be linked", to match L-01 and L-02.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-05 row; Design / L-02; Acceptance Criteria / AC-02; Context / Owner summary (second paragraph)
+EVIDENCE: The revision after R-3 (d4beb7d8, applying R-3 F-04) extends L-02 to "otherwise, or when the push fails or its result is unknown, give no link and say exactly where it is". The other places that state this fallback now say different things. The AC-05 pass condition allows the location form only "for a local-only revision the session may not push or failed to push" and then says "Fail on any item that gives only a number or omits one of these parts". The Owner summary says "one that may not, or whose push fails". AC-02 still says only "pushed first when the operation may push it, or otherwise to be located exactly", with no mention of a failed push. Take an item whose push result is unknown, such as a push that timed out, and that correctly follows L-02 by giving the location with no link. Under a strict reading that item matches none of the AC-05 alternatives and would be failed, so the manual proof could reject a correct output. Whether "failed to push" includes "result unknown" is left to the tester. The case is rare during a manual run, so this is should-fix and not blocking.
+PROPOSAL: Use L-02's wording in the AC-05 pass condition ("may not push, whose push failed, or whose push result is unknown") and in the Owner summary. Add "or the push fails or its result is unknown" to AC-02 so that all four places state the same rule.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: nit
+WHERE: Design / L-02 and How the parts apply
+EVIDENCE: L-02 now says "give no link" (added in d4beb7d8). It will be appended to the same section of `plugins/vh-adlc/references/loop.md` that already says, at lines 14 and 18, "In updates, approval requests and handoffs ... For unpublished work, label it local and link the actual file using its absolute path." Design says the existing local-path fallback "stay[s] for ordinary updates" and that L-01 and L-02 are stricter for owner items. That explanation lives only in this document, not in the reference the agent reads. The existing sentence also names approval requests directly. So one agent may give a local file link and another none, depending on which sentence it treats as taking precedence. Either output would still give the location, so the effect on the owner is small.
+PROPOSAL: Write "give no hosted link" in L-02, or add "instead of the local file link above" to it, so that the reference itself says which sentence wins for owner items.
 
 ## Sources
 
