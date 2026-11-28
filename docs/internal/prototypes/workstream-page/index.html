@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071226">
+  <title>Workstreams · vh-adlc</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #050e1f;
+      --surface: #0c182c;
+      --raised: #12233c;
+      --line: #2a3d5b;
+      --text: #eaf0ff;
+      --muted: #aabbd8;
+      --quiet: #92a7c9;
+      --accent: #a5c8ff;
+      --focus: #83b4ff;
+      --active: #88baff;
+      --blocked: #ffadad;
+      --attention: #ffcf80;
+      --done: #80e0b7;
+      --unknown: #c3cee1;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: linear-gradient(153deg, #050c1a 8%, #09162d 65%, #0b2042 100%);
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    button, select, input { font: inherit; }
+    button, select { cursor: pointer; }
+    button, select, summary { touch-action: manipulation; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    code, .issue {
+      font: .875rem ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shell { width: min(100% - 4rem, 81rem); margin-inline: auto; }
+    .masthead { border-bottom: 1px solid #253752; background: #080f20; }
+    .masthead .shell {
+      min-height: 4rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: .8rem; font-weight: 700; }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: .45rem;
+      border: 1px solid #6489c0;
+      background: #1b355a;
+      color: #d6e6ff;
+      font: 700 .75rem ui-monospace, monospace;
+      letter-spacing: -.05em;
+    }
+    .brand-divider { height: 1.1rem; width: 1px; background: #435575; }
+    .brand-section { color: var(--muted); font-weight: 500; }
+    .preview-tag { color: var(--muted); font-size: .875rem; }
+
+    main { padding-block: 2.7rem 3rem; }
+    .hero { display: flex; justify-content: space-between; gap: 1rem; align-items: end; }
+    h1 { font-size: clamp(2.15rem, 4vw, 3.25rem); line-height: 1.08; letter-spacing: -.047em; }
+    .subtitle { margin-top: .55rem; color: var(--muted); }
+    .picker { display: grid; gap: .35rem; min-width: 12.5rem; }
+    .picker label { font-size: .875rem; color: var(--muted); }
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: "";
+      position: absolute;
+      right: 1rem;
+      top: 45%;
+      width: .42rem;
+      height: .42rem;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg);
+      pointer-events: none;
+    }
+    select {
+      appearance: none;
+      width: 100%;
+      padding: .62rem 2.3rem .62rem .85rem;
+      color: var(--text);
+      border: 1px solid #5d769e;
+      border-radius: .5rem;
+      background: var(--surface);
+    }
+    select:hover { background: var(--raised); }
+
+    .overview {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      margin-block: 1.75rem 1.6rem;
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      background: #0c172c;
+      overflow: hidden;
+    }
+    .metric { padding: .8rem 1.1rem; display: flex; align-items: baseline; gap: .6rem; }
+    .metric + .metric { border-left: 1px solid var(--line); }
+    .metric dt { order: 2; color: var(--muted); font-size: .9375rem; }
+    .metric dd { font-size: 1.65rem; font-weight: 680; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .metric.active dd { color: var(--active); }
+    .metric.blocked dd { color: var(--blocked); }
+    .metric.attention dd { color: var(--attention); }
+
+    .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 23rem); gap: 1.3rem; align-items: start; }
+    .side { display: grid; gap: 1.2rem; min-width: 0; }
+    .panel { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
+    .panel-title {
+      min-height: 3.65rem;
+      padding: .85rem 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .65rem;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 { font-size: 1.14rem; font-weight: 680; letter-spacing: -.018em; }
+    h3 { font-size: 1.0625rem; font-weight: 680; line-height: 1.34; text-wrap: pretty; }
+    .filters { display: flex; flex-wrap: wrap; gap: .28rem; }
+    .filter, .copy {
+      border: 1px solid transparent;
+      border-radius: .4rem;
+      padding: .32rem .66rem;
+      color: var(--muted);
+      background: transparent;
+      font-size: .875rem;
+      font-weight: 550;
+    }
+    .filter:hover { color: var(--text); background: var(--raised); }
+    .filter[aria-pressed="true"] {
+      border-color: #627da8;
+      color: var(--text);
+      background: #1a2e4c;
+      font-weight: 690;
+    }
+
+    .sessions { list-style: none; padding: 0; margin: 0; }
+    .sessions > li + li { border-top: 1px solid var(--line); }
+    .session summary {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: .65rem;
+      padding: .83rem 2.3rem .85rem 1.1rem;
+      cursor: pointer;
+      list-style: none;
+    }
+    .session summary::-webkit-details-marker { display: none; }
+    .session summary::after {
+      content: "";
+      position: absolute;
+      right: 1.13rem;
+      top: 1.37rem;
+      width: .44rem;
+      height: .44rem;
+      border-right: 1.5px solid var(--quiet);
+      border-bottom: 1.5px solid var(--quiet);
+      transform: rotate(45deg);
+    }
+    .session[open] summary::after { transform: rotate(225deg); top: 1.52rem; }
+    .session summary:hover { background: #12223a; }
+    .session summary:focus-visible { outline-offset: -3px; }
+    .session[open] summary { background: #12213a; }
+    .sessions > li:first-child summary { border-radius: 0; }
+    .sessions > li:last-child details:not([open]) summary { border-radius: 0 0 .7rem .7rem; }
+    .session-name { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .55rem; row-gap: .08rem; }
+    .session-name strong { font-size: 1rem; font-weight: 665; }
+    .issue { color: var(--quiet); }
+    .session-activity { display: block; color: var(--muted); margin-top: .17rem; font-size: .9375rem; overflow-wrap: anywhere; }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: .38rem;
+      padding: .18rem .48rem;
+      border: 1px solid color-mix(in srgb, var(--state-color) 45%, #14233c);
+      border-radius: .35rem;
+      background: color-mix(in srgb, var(--state-color) 11%, #132038);
+      color: var(--state-color);
+      white-space: nowrap;
+      font-size: .875rem;
+      font-weight: 650;
+    }
+    .status::before { content: ""; width: .38rem; height: .38rem; border-radius: 50%; background: currentColor; }
+    .status.active { --state-color: var(--active); }
+    .status.blocked { --state-color: var(--blocked); }
+    .status.attention { --state-color: var(--attention); }
+    .status.done { --state-color: var(--done); }
+    .status.unknown { --state-color: var(--unknown); }
+
+    .session-detail {
+      padding: .8rem 1.1rem .9rem;
+      background: #101d32;
+      box-shadow: inset 3px 0 #647fab;
+      border-top: 1px solid var(--line);
+    }
+    .sessions > li:last-child .session-detail { border-radius: 0 0 .7rem .7rem; }
+    .facts { display: grid; gap: .35rem; }
+    .fact { display: grid; grid-template-columns: 7.7rem minmax(0, 1fr); gap: .55rem; font-size: .9375rem; }
+    .fact dt { color: var(--quiet); }
+    .fact dd { overflow-wrap: anywhere; }
+    .fact dd span { display: inline-block; }
+    .fact dd span + span::before { content: "·"; padding-inline: .45rem; color: var(--quiet); }
+    .pointer { margin-top: .55rem; color: var(--quiet); font-size: .875rem; }
+
+    .needs { border-top: 2px solid #c89956; }
+    .side-count { color: var(--attention); font-size: .875rem; font-weight: 670; }
+    .ask, .empty { padding: 1rem 1.1rem; }
+    .ask h3 { margin-top: .36rem; }
+    .ask p { margin-top: .45rem; color: var(--muted); font-size: .9375rem; }
+    .ask p strong { color: var(--text); font-weight: 665; }
+    .reply {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .6rem;
+      margin-top: .95rem;
+      padding: .42rem .48rem .42rem .7rem;
+      background: #101a2d;
+      border: 1px solid var(--line);
+      border-radius: .45rem;
+    }
+    .reply code { color: var(--accent); overflow-wrap: anywhere; min-width: 0; }
+    .copy { border: 1px solid #6985b3; color: var(--text); background: #203656; white-space: nowrap; }
+    .copy:hover { background: #294a74; }
+    .copy-note { min-height: 1.4rem; margin-top: .35rem; color: var(--muted); font-size: .875rem; }
+    .copy-note:empty { min-height: 0; margin: 0; }
+    .empty { color: var(--muted); }
+
+    .decisions { margin: 0; list-style: none; padding: 0; }
+    .decisions li { position: relative; padding: .78rem 1.1rem .84rem 1.9rem; }
+    .decisions li + li { border-top: 1px solid var(--line); }
+    .decisions li::before {
+      content: "";
+      position: absolute;
+      left: 1.05rem;
+      top: 1.3rem;
+      width: .32rem;
+      height: .32rem;
+      border-radius: 50%;
+      background: var(--done);
+    }
+    .decision-time { color: var(--quiet); font-size: .8125rem; display: block; }
+    .decisions strong { font-size: .9375rem; color: var(--text); display: block; margin-block: .12rem; }
+    .decisions p { font-size: .875rem; color: var(--muted); }
+    .footnote { margin-top: 1rem; color: var(--quiet); font-size: .875rem; }
+    .skip { position: absolute; top: .5rem; left: 1rem; padding: .45rem .75rem; background: var(--raised); color: var(--text); transform: translateY(-180%); }
+    .skip:focus { transform: none; }
+
+    @media (max-width: 58rem) {
+      .shell { width: min(100% - 2.5rem, 81rem); }
+      .board { grid-template-columns: minmax(0, 1fr); }
+      .side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 39rem) {
+      .shell { width: min(100% - 1.5rem, 81rem); }
+      main { padding-top: 1.65rem; }
+      .brand { gap: .5rem; }
+      .brand-divider, .brand-section { display: none; }
+      .hero { align-items: stretch; flex-direction: column; }
+      .picker { width: 100%; }
+      .overview { grid-template-columns: repeat(2, 1fr); }
+      .metric { padding: .62rem .65rem; }
+      .metric:nth-child(3) { border-left: 0; }
+      .metric:nth-child(n+3) { border-top: 1px solid var(--line); }
+      .side { grid-template-columns: minmax(0, 1fr); }
+      .session summary { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+      .session summary .status { justify-self: start; }
+      .fact { grid-template-columns: 1fr; gap: 0; }
+      .fact + .fact { margin-top: .25rem; }
+      .filter, .copy { min-height: 2.75rem; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to workstream</a>
+  <header class="masthead">
+    <div class="shell">
+      <div class="brand"><span class="mark" aria-hidden="true">vh</span><span>vh-adlc</span><span class="brand-divider" aria-hidden="true"></span><span class="brand-section">Workstreams</span></div>
+      <span class="preview-tag">Local preview · sample data</span>
+    </div>
+  </header>
+  <main class="shell" id="main">
+    <div class="hero">
+      <div>
+        <h1 id="workstream-title"></h1>
+        <p class="subtitle" id="workstream-description"></p>
+      </div>
+      <div class="picker">
+        <label for="workstream">Workstream</label>
+        <div class="select-wrap">
+          <select id="workstream">
+            <option value="stackweaver">Stackweaver</option>
+            <option value="vega-atlas">Vega / Atlas</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <dl class="overview" id="overview" aria-label="Workstream summary"></dl>
+    <div class="board">
+      <section class="panel" aria-labelledby="sessions-title">
+        <div class="panel-title">
+          <h2 id="sessions-title">Sessions</h2>
+          <div class="filters" role="group" aria-label="Filter sessions">
+            <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="filter" data-filter="active" aria-pressed="false">In progress</button>
+            <button type="button" class="filter" data-filter="blocked" aria-pressed="false">Blocked</button>
+            <button type="button" class="filter" data-filter="done" aria-pressed="false">Finished</button>
+          </div>
+        </div>
+        <ul class="sessions" id="sessions"></ul>
+        <p class="empty" id="sessions-empty" hidden>No sessions match this filter.</p>
+      </section>
+      <aside class="side" aria-label="Owner decisions">
+        <section class="panel needs" aria-labelledby="needs-title">
+          <div class="panel-title"><h2 id="needs-title">Needs you</h2><span id="decision-count" class="side-count"></span></div>
+          <div id="asks"></div>
+        </section>
+        <section class="panel" aria-labelledby="decisions-title">
+          <div class="panel-title"><h2 id="decisions-title">Recent decisions</h2></div>
+          <ul class="decisions" id="decisions"></ul>
+        </section>
+      </aside>
+    </div>
+    <p class="footnote" id="snapshot-note"></p>
+  </main>
+  <script>
+    const workstreams = {
+      stackweaver: {
+        title: "Stackweaver",
+        description: "Audit trail, API and release work",
+        note: "Example snapshot. Audit trail blockers and next step come from the supplied screenshot. Other rows and decisions are sample data.",
+        focus: "1127",
+        sessions: [
+          {
+            id: "1127", name: "Complete the audit trail", state: "blocked",
+            activity: "Waiting on the startup probe and API error-case fixes.",
+            blockers: ["#1120 Startup probe", "#1171 API error cases"],
+            next: "Merge main once both land, then re-review the spec.",
+            owner: "Nothing needed.", host: "fedora-43", harness: "Claude Code", checked: "27 min before snapshot"
+          },
+          {
+            id: "1115", name: "Set resource limits for job pods", state: "attention",
+            activity: "Review paused until you choose the scope of the fix.",
+            blockers: ["Owner decision"], next: "Apply the chosen scope and run a focused review.",
+            owner: "Choose the patch scope.", host: "fedora-43", harness: "Claude Code", checked: "4 min before snapshot"
+          },
+          {
+            id: "1120", name: "Fix the chart startup probe", state: "active",
+            activity: "Checking that the startup probe handles slower starts.",
+            blockers: [], next: "Record the chart check before handing it back.",
+            owner: "Nothing needed.", host: "fedora-43", harness: "Claude Code", checked: "6 min before snapshot"
+          },
+          {
+            id: "1171", name: "Cover the API error cases", state: "active",
+            activity: "Reviewing the retry and error responses.",
+            blockers: [], next: "Finish the error-case review and report the result.",
+            owner: "Nothing needed.", host: "Mac", harness: "Codex", checked: "9 min before snapshot"
+          },
+          {
+            id: "1143", name: "Split the website from the frontend image", state: "unknown",
+            activity: "Last report covered the packaging split. Latest progress is unknown.",
+            blockers: [], next: "Check in with the worker on the next pass.",
+            owner: "Nothing needed.", host: "fedora-43", harness: "Claude Code", checked: "2 h before snapshot"
+          },
+          {
+            id: "1220", name: "Fix the local cluster startup", state: "done",
+            activity: "The shared test harness starts again.",
+            blockers: [], next: "Workers can use the repaired harness.",
+            owner: "Nothing needed.", host: "fedora-43", harness: "Claude Code", checked: "45 min before snapshot"
+          }
+        ],
+        ask: {
+          issue: "1115",
+          title: "How much should the job resource fix cover?",
+          reason: "The worker needs a scope decision before the next review.",
+          recommendation: "Keep the resource defaults and defer the extra test harness work.",
+          allows: "This authorizes the smaller patch and another review.",
+          reply: "1115 narrow"
+        },
+        decisions: [
+          { time: "18 min before snapshot", title: "Keep API compatibility in scope", outcome: "Review checks retry behavior and existing error responses." },
+          { time: "1 h before snapshot", title: "Resume the local cluster checks", outcome: "The worker recorded a clean harness start." }
+        ]
+      },
+      "vega-atlas": {
+        title: "Vega / Atlas",
+        description: "Environment overview and run history",
+        note: "Illustrative workstream. All sessions and decisions in this view are sample data.",
+        focus: "V-01",
+        sessions: [
+          {
+            id: "V-01", name: "Vega environment overview", state: "active",
+            activity: "Comparing how quickly a reader can find an unhealthy environment.",
+            blockers: [], next: "Review the environment list with the operator.",
+            owner: "Nothing needed yet.", host: "Mac", harness: "Claude Code", checked: "5 min before snapshot"
+          },
+          {
+            id: "A-01", name: "Atlas run history", state: "active",
+            activity: "Reviewing the run summary and failure reason.",
+            blockers: [], next: "Check the layout with simultaneous runs.",
+            owner: "Nothing needed yet.", host: "Mac", harness: "Codex", checked: "12 min before snapshot"
+          },
+          {
+            id: "VA-01", name: "Shared status labels", state: "done",
+            activity: "The sample views use the same names for common states.",
+            blockers: [], next: "Use the labels in both review fixtures.",
+            owner: "Nothing needed.", host: "Mac", harness: "Codex", checked: "30 min before snapshot"
+          }
+        ],
+        ask: null,
+        decisions: [
+          { time: "30 min before snapshot", title: "Use one vocabulary across both views", outcome: "Vega and Atlas fixtures share status labels." }
+        ]
+      }
+    };
+
+    const stateLabels = {
+      active: "In progress", blocked: "Blocked", attention: "Needs you", unknown: "Unknown", done: "Finished"
+    };
+
+    const escapeCharacters = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const text = (value) => String(value).replace(/[&<>"']/g, (character) => escapeCharacters[character]);
+    const idLabel = (id) => /^\d+$/.test(id) ? "#" + id : id;
+
+    const picker = document.getElementById("workstream");
+    const filters = Array.from(document.querySelectorAll("[data-filter]"));
+    const sessionsList = document.getElementById("sessions");
+    const asks = document.getElementById("asks");
+    let currentFilter = "all";
+
+    function renderSessions() {
+      const stream = workstreams[picker.value];
+      const visible = stream.sessions.filter((session) => currentFilter === "all" || session.state === currentFilter);
+      document.getElementById("sessions-empty").hidden = visible.length > 0;
+      sessionsList.innerHTML = visible.map((session) => {
+        const blockers = session.blockers.map((blocker) => "<span>" + text(blocker) + "</span>").join("");
+        const open = session.id === stream.focus || (visible.length === 1 && currentFilter !== "all");
+        return `
+          <li>
+            <details class="session" ${open ? "open" : ""}>
+              <summary>
+                <span>
+                  <span class="session-name"><span class="issue">${text(idLabel(session.id))}</span><strong>${text(session.name)}</strong></span>
+                  <span class="session-activity">${text(session.activity)}</span>
+                </span>
+                <span class="status ${session.state}">${stateLabels[session.state]}</span>
+              </summary>
+              <div class="session-detail">
+                <dl class="facts">
+                  <div class="fact"><dt>Waiting on</dt><dd>${blockers || (session.state === "unknown" ? "Unknown" : "Nothing")}</dd></div>
+                  <div class="fact"><dt>Next step</dt><dd>${text(session.next)}</dd></div>
+                  <div class="fact"><dt>From you</dt><dd>${text(session.owner)}</dd></div>
+                </dl>
+                <p class="pointer">${text(session.harness)} on ${text(session.host)} · Checked ${text(session.checked)}</p>
+              </div>
+            </details>
+          </li>`;
+      }).join("");
+    }
+
+    function renderAsks(ask) {
+      document.getElementById("decision-count").textContent = ask ? "1 open" : "0 open";
+      if (!ask) {
+        asks.innerHTML = '<p class="empty">No decisions waiting for you.</p>';
+        return;
+      }
+
+      asks.innerHTML = `
+        <article class="ask">
+          <span class="issue">${text(idLabel(ask.issue))}</span>
+          <h3>${text(ask.title)}</h3>
+          <p>${text(ask.reason)}</p>
+          <p><strong>Recommendation</strong> ${text(ask.recommendation)}</p>
+          <p>${text(ask.allows)}</p>
+          <div class="reply">
+            <code id="reply">${text(ask.reply)}</code>
+            <button type="button" class="copy" id="copy-reply">Copy reply</button>
+          </div>
+          <div class="copy-note" id="copy-note" role="status"></div>
+        </article>`;
+
+      document.getElementById("copy-reply").addEventListener("click", async () => {
+        const note = document.getElementById("copy-note");
+        try {
+          await navigator.clipboard.writeText(ask.reply);
+          note.textContent = "Copied for the orchestrator chat.";
+        } catch {
+          const selection = window.getSelection();
+          if (!selection) {
+            note.textContent = "Select and copy the reply above.";
+            return;
+          }
+          const range = document.createRange();
+          range.selectNodeContents(document.getElementById("reply"));
+          selection.removeAllRanges();
+          selection.addRange(range);
+          note.textContent = "Reply selected. Press Command-C to copy.";
+        }
+      });
+    }
+
+    function setFilter(value) {
+      currentFilter = value;
+      for (const button of filters) button.setAttribute("aria-pressed", String(button.dataset.filter === value));
+      renderSessions();
+    }
+
+    function renderWorkstream() {
+      const stream = workstreams[picker.value];
+      document.getElementById("workstream-title").textContent = stream.title;
+      document.getElementById("workstream-description").textContent = stream.description;
+      document.getElementById("snapshot-note").textContent = stream.note;
+      const metrics = [
+        { className: "", label: "Sessions", count: stream.sessions.length },
+        { className: "active", label: "In progress", count: stream.sessions.filter(({ state }) => state === "active").length },
+        { className: "blocked", label: "Blocked", count: stream.sessions.filter(({ state }) => state === "blocked").length },
+        { className: "attention", label: "Needs you", count: Number(Boolean(stream.ask)) }
+      ];
+      document.getElementById("overview").innerHTML = metrics.map(({ className, label, count }) =>
+        `<div class="metric ${className}"><dt>${label}</dt><dd>${count}</dd></div>`
+      ).join("");
+      renderAsks(stream.ask);
+      document.getElementById("decisions").innerHTML = stream.decisions.map((decision) =>
+        `<li><span class="decision-time">${text(decision.time)}</span><strong>${text(decision.title)}</strong><p>${text(decision.outcome)}</p></li>`
+      ).join("");
+      setFilter("all");
+    }
+
+    picker.addEventListener("change", renderWorkstream);
+    for (const button of filters) button.addEventListener("click", () => setFilter(button.dataset.filter));
+    renderWorkstream();
+  </script>
+</body>
+</html>
