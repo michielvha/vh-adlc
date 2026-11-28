@@ -111,3 +111,14 @@ test("the committed templates are what the builder produces from the conversatio
     }
   }
 });
+
+test("every committed fixture file meets the fixture's .editorconfig, so the unwired check is never violated (R-23 F-09)", async () => {
+  const { COMMITS } = await import("./fixture/data");
+  const files: Record<string, string> = {};
+  for (const commit of COMMITS) Object.assign(files, commit.files);
+  expect(files[".editorconfig"]).toContain("insert_final_newline = true");
+  for (const [path, text] of Object.entries(files)) {
+    expect({ path, finalNewline: text.endsWith("\n"), crlf: text.includes("\r\n") }).toEqual({ path, finalNewline: true, crlf: false });
+  }
+  expect(files[".prettierrc.json"]).toBeUndefined();
+});

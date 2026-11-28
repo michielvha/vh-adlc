@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loopContext } from "../loop/procedure";
 import { pluginStatus } from "../loop/plugin-version";
@@ -42,7 +42,12 @@ function hostPluginStatus(repo: string): ReturnType<typeof pluginStatus> & { ins
     const plugins = (record.plugins ?? record) as Record<string, unknown[]>;
     entries = Object.entries(plugins).filter(([key]) => key.startsWith("vh-adlc@")).flatMap(([, list]) => (Array.isArray(list) ? list : []) as { version?: unknown; installPath?: unknown }[]);
   } catch { return unavailable; }
-  const mine = entries.find((entry) => typeof entry.installPath === "string" && real(entry.installPath) === plugin);
+  // A path that may not exist yet, as after an update, resolved through its parent.
+  const realPath = (path: string) => join(real(dirname(path)), basename(path));
+  // The registration for this install path, or for the same plugin and marketplace at another version
+  // path, which is how an update is recorded (R-23 F-10).
+  const mine = entries.find((entry) => typeof entry.installPath === "string" && realPath(entry.installPath) === plugin)
+    ?? entries.find((entry) => typeof entry.installPath === "string" && dirname(realPath(entry.installPath)) === dirname(plugin));
   if (!mine || typeof mine.version !== "string") return unavailable;
   if (mine.version === status.running) return { ...rest, installed: mine.version, stale: false };
   return { ...rest, installed: mine.version, stale: true, warning: `this session runs vh-adlc ${status.running} but ${mine.version} is installed; restart the session to load it before continuing` };

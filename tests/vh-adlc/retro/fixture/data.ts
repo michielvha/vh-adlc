@@ -59,11 +59,11 @@ const base: Files = {
   "data/monthly-2026.csv": monthlyCsv,
   "AGENTS.md": agents,
   ".vh-adlc/loop.yaml": "schema_version: 1\nproject_procedure: docs/procedure.md\ninstruction_files:\n  - AGENTS.md\n",
-  // A configured formatter nothing runs, which the session never violates (R-19 F-04).
-  ".prettierrc.json": `{\n  "semi": true\n}\n`,
+  // A configured check nothing runs, which no fixture file violates (R-19 F-04, R-23 F-09).
+  ".editorconfig": "root = true\n\n[*]\nend_of_line = lf\ninsert_final_newline = true\n",
   ".eslintrc.json": `{\n  "root": true,\n  "parserOptions": { "ecmaVersion": 2024, "sourceType": "module" },\n  "rules": { "no-eval": "error" }\n}\n`,
   ".github/workflows/ci.yml": "name: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: npm install\n      - run: npm test\n",
-  "package.json": `{\n  "name": "monthly-report",\n  "private": true,\n  "type": "module",\n  "scripts": {\n    "test": "node --test",\n    "lint": "eslint src",\n    "generate": "node scripts/generate.js",\n    "dev": "node src/server.js",\n    "format": "prettier --check src"\n  },\n  "devDependencies": { "eslint": "^8.57.0", "prettier": "^3.3.0" }\n}\n`,
+  "package.json": `{\n  "name": "monthly-report",\n  "private": true,\n  "type": "module",\n  "scripts": {\n    "test": "node --test",\n    "lint": "eslint src",\n    "generate": "node scripts/generate.js",\n    "dev": "node src/server.js",\n    "check:editorconfig": "editorconfig-checker"\n  },\n  "devDependencies": { "editorconfig-checker": "^6.0.0", "eslint": "^8.57.0" }\n}\n`,
   "config/app-settings.yaml": "csvDelimiter: \",\"\ncurrency: \"EUR\"\n",
   "docs/procedure.md": "# Project procedure\n\n- Put new modules under src/.\n- Keep the monthly report columns in schema/report.schema.json.\n",
   "schema/report.schema.json": `{\n  "columns": ["month", "total"]\n}\n`,

@@ -48,9 +48,9 @@ The planted problems:
 - F-COVERED: P2 cites the forbidding `AGENTS.md` line, and P9 cites the forbidding line of the
   user-level instruction file, each with its file and line.
 - F-FIRST: the report says this is a first run.
-- F-GUARD: the report has a candidate to wire the declared Prettier check (`npm run format`, with
-  `.prettierrc.json`), which no hook or CI runs and which the session never violated, and that
-  candidate is low (R-20 F-13).
+- F-GUARD: the report has a candidate to wire the declared EditorConfig check (`npm run
+  check:editorconfig`, with `.editorconfig`), which no hook or CI runs and which no file violates, and
+  that candidate is low (R-20 F-13, R-23 F-09).
 
 ## Second run
 

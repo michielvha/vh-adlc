@@ -139,3 +139,19 @@ test("with two Claude registrations, the stale check uses the one whose install 
   expect(child.exitCode).toBe(0);
   expect((JSON.parse(child.stdout.toString()) as { plugin: { stale: boolean; installed?: string } }).plugin).toMatchObject({ stale: false, installed: running });
 });
+
+test("an update of the same plugin from the same marketplace, at another version path, makes the running copy stale (R-23 F-10)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-update-"));
+  roots.push(root);
+  const repo = join(root, "repo"), config = join(root, "claude"), current = join(config, "plugins", "cache", "market", "vh-adlc", "0.39.0");
+  cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc"), current, { recursive: true });
+  expect(Bun.spawnSync(["chmod", "-R", "u+w", current]).exitCode).toBe(0);
+  writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify({ plugins: {
+    "vh-adlc@market": [{ scope: "user", version: "9.9.9", installPath: join(config, "plugins", "cache", "market", "vh-adlc", "9.9.9") }],
+  } }));
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  const child = Bun.spawnSync([process.execPath, join(current, "scripts", "retro", "cli.ts"), "context", "--repo", "."], { cwd: repo, env: { ...env, CLAUDE_CONFIG_DIR: config }, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { plugin: { stale: boolean; installed?: string } }).plugin).toMatchObject({ stale: true, installed: "9.9.9" });
+});

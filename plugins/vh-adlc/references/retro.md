@@ -70,7 +70,8 @@ because they are newer or cannot be read, and every other report's candidates, e
 file name. It never returns saved prose.
 
 Compare each new candidate only with returned candidates of the same category and home class. When
-one is the same problem, put its report's file name in `recurs` and reuse its slug. Then set the
+one is the same problem, put its report's file name in `recurs` and reuse its slug; when several
+matching reports use different slugs, reuse the slug of the most recent one and list all their names. Then set the
 status as the skill says.
 
 ## Secret patterns

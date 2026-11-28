@@ -138,3 +138,15 @@ test.skipIf(process.platform !== "darwin")("an inherited macOS ACL never reaches
     expect({ path, acl: acl(path) }).toEqual({ path, acl: [] });
   }
 });
+
+test("save refuses an existing report folder that others can read, with the command that fixes it, as history does (R-23 F-08)", () => {
+  const dir = join(scratch.make("open-folder"), "reports");
+  mkdirSync(dir, { mode: 0o755 });
+  chmodSync(dir, 0o755);
+  const result = save(dir, record());
+  expect(result.code).not.toBe(0);
+  expect(result.body.status).toBe("unsaved");
+  expect(String(result.body.reason)).toContain("chmod 700");
+  expect(readdirSync(dir)).toEqual([]);
+  expect((statSync(dir).mode & 0o777).toString(8)).toBe("755");
+});

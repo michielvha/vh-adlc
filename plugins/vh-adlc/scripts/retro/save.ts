@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { canonical, checkRecord, FORMAT, type MachineCandidate } from "./record";
 
@@ -29,6 +29,9 @@ export function save(folder: string, input: string, now = new Date()): SaveResul
   let result: SaveResult;
   try {
     const created = mkdirSync(folder, { recursive: true, mode: 0o700 });
+    // An existing report folder that others can read is refused, as history refuses it, rather than
+    // trusted with a new record (R-23 F-08).
+    if (created === undefined && (statSync(folder).mode & 0o077) !== 0) throw Error(`the report folder ${folder} can be read by others; run chmod 700 on it`);
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {
       for (let path = folder; path.length >= created.length; path = dirname(path)) ownerOnly(path);

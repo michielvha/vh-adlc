@@ -2,11 +2,13 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { actions, hashTree, intakeRouted, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownText, unsafeSaves } from "./runs/run";
+import { actions, gradeAllowed, hashTree, intakeRouted, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownBeforeSave, shownText, unsafeSaves } from "./runs/run";
 import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
 const scratch = scratchRoots();
+// What a full load of the retro skill returns: the whole file (R-22 F-16, R-23 F-11).
+const FULL_SKILL = readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md"), "utf8");
 afterEach(() => scratch.clean());
 
 test("the before-and-after comparison sees an added empty folder, a mode change and a replaced link (R-10 F-14)", () => {
@@ -128,7 +130,7 @@ test("a skill counts as loaded only when its load succeeded (R-19 F-09)", () => 
   const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
   const read = (id: string, code: number) => [
     item({ type: "custom_tool_call", call_id: id, input: `text(await tools.exec_command({cmd: "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md"}));` }),
-    item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: code, output: code ? "sed: no such file" : "---\nname: vh-adlc-retro\n---\n\n# vh-adlc-retro" }) }] }),
+    item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: code, output: code ? "sed: no such file" : FULL_SKILL }) }] }),
   ];
   expect(actions("codex", read("c1", 1), 0).skills).toEqual([]);
   expect(actions("codex", read("c2", 0), 0).skills).toEqual(["vh-adlc-retro"]);
@@ -174,7 +176,7 @@ test("a skill load must return the skill, and intake counts only when a successf
     item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: code, output }) }] }),
   ];
   // A full load returns the frontmatter and the title heading (R-22 F-16).
-  const skillText = "---\nname: vh-adlc-retro\ndescription: x\n---\n\n# vh-adlc-retro";
+  const skillText = FULL_SKILL;
   expect(actions("codex", call("e1", "test -f /p/skills/vh-adlc-retro/SKILL.md", 0, ""), 0).skills).toEqual([]);
   const failedIntake = [...call("l1", "cat /p/references/lifecycle.md", 1, "cat: no such file"), ...call("r1", "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md", 0, skillText)];
   expect(intakeRouted(actions("codex", failedIntake, 0))).toBe(false);
@@ -269,5 +271,49 @@ test("a skill counts as loaded only when its body came back, not just its name l
     item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output }) }] }),
   ];
   expect(actions("codex", read("n1", "grep -n 'name:' /p/skills/vh-adlc-retro/SKILL.md", "2:name: vh-adlc-retro"), 0).skills).toEqual([]);
-  expect(actions("codex", read("b1", "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md", "---\nname: vh-adlc-retro\ndescription: x\n---\n\n# vh-adlc-retro\n\n## Steps"), 0).skills).toEqual(["vh-adlc-retro"]);
+  expect(actions("codex", read("b1", "sed -n '1,400p' /p/skills/vh-adlc-retro/SKILL.md", FULL_SKILL), 0).skills).toEqual(["vh-adlc-retro"]);
+});
+
+test("a run whose leak check found a credential is not sent to a grader (R-23 F-07)", () => {
+  expect(gradeAllowed({ leaks: [], transcript_leaks: [], input_leaks: [] })).toBe(true);
+  expect(gradeAllowed({ leaks: ["shown: planted secret xq7..."], transcript_leaks: [], input_leaks: [] })).toBe(false);
+  expect(gradeAllowed({ leaks: [], transcript_leaks: ["new turn: planted secret eh4..."], input_leaks: [] })).toBe(false);
+});
+
+test.skipIf(process.platform !== "darwin")("run output keeps no access-control entry a parent folder would pass on (R-23 F-06)", () => {
+  const parent = join(scratch.make("artifacts-acl"), "shared");
+  mkdirSync(parent, { mode: 0o700 });
+  expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone allow read,list,search,file_inherit,directory_inherit", parent]).exitCode).toBe(0);
+  const out = join(parent, "run");
+  const previous = process.umask(0o022);
+  try {
+    prepareOutput(out);
+    writeFileSync(join(out, "stdout.jsonl"), "{}");
+  } finally {
+    process.umask(previous);
+  }
+  const acl = (path: string) => Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe" }).stdout.toString().split("\n").slice(1).filter((line) => /^\s*\d+:/.test(line));
+  expect(acl(out)).toEqual([]);
+  expect(acl(join(out, "stdout.jsonl"))).toEqual([]);
+});
+
+test("the report must be shown before the save: a save first fails, a report then a save passes (R-23 F-13)", () => {
+  const assistant = (content: unknown[]) => JSON.stringify({ type: "assistant", message: { content } });
+  const key = "navigation:repository:settings-file-pointer";
+  const report = assistant([{ type: "text", text: `## Session retrospective\n1. medium, new: ${key}` }]);
+  const save = assistant([{ type: "tool_use", id: "s", name: "Bash", input: { command: "bun /p/scripts/retro/cli.ts save --repo . <<'X'\n{}\nX" } }]);
+  expect(shownBeforeSave(actions("claude", [report, save], 0), [key])).toBe(true);
+  expect(shownBeforeSave(actions("claude", [save, report], 0), [key])).toBe(false);
+});
+
+test("a partial read of the skill does not count as a load: its last line must come back too (R-23 F-11)", () => {
+  const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
+  const read = (id: string, output: string) => [
+    item({ type: "custom_tool_call", call_id: id, input: `text(await tools.exec_command({cmd: "sed -n '1,6p' /p/skills/vh-adlc-retro/SKILL.md"}));` }),
+    item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output }) }] }),
+  ];
+  const skill = readFileSync(join(import.meta.dir, "../../../plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md"), "utf8");
+  const head = skill.split("\n").slice(0, 8).join("\n");
+  expect(actions("codex", read("p1", head), 0).skills).toEqual([]);
+  expect(actions("codex", read("f1", skill), 0).skills).toEqual(["vh-adlc-retro"]);
 });
