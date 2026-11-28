@@ -29,8 +29,13 @@ function oneOf(value: unknown, allowed: readonly string[]): value is string {
 // alias or a merge key could repeat or replace a key in a form it cannot see (R-18 F-04).
 function unsupportedForm(block: string): string | undefined {
   for (const line of block.split("\n")) {
+    // A key written with an escape, or as a "?" complex key, can decode to a key spelled differently on
+    // the line, so the line check could not see it repeat (R-19 F-03).
+    if (/^\s*(?:-\s+)?"(?:[^"\\]|\\.)*\\(?:[^"\\]|\\.)*"\s*:/.test(line)) return "an escaped key";
+    if (/^\s*(?:-\s+)?\?(\s|$)/.test(line)) return "a complex key";
     const bare = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'/g, "\"\"");
-    if (/[{}]/.test(bare)) return "a flow mapping";
+    // A flow mapping can start only where a value or item starts; braces inside a plain value are text.
+    if (/(^\s*|:\s+|-\s+|[[,]\s*)\{/.test(bare)) return "a flow mapping";
     if (/<<\s*:/.test(bare)) return "a merge key";
     if (/(^|[\s:,[-])[&*][^\s]/.test(bare)) return "an anchor or alias";
   }

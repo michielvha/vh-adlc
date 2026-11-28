@@ -31,7 +31,7 @@ export function save(folder: string, draft: string, now = new Date()): SaveResul
     temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
     const handle = openSync(temporary, "wx", 0o600);
     try {
-      writeSync(handle, text);
+      writeAll(handle, Buffer.from(text, "utf8"));
       fsyncSync(handle);
     } finally {
       closeSync(handle);
@@ -53,6 +53,18 @@ export function save(folder: string, draft: string, now = new Date()): SaveResul
     }
   }
   return result;
+}
+
+// A write can stop short, for example at a file-size limit, without an error; publishing that file would
+// save a truncated report that history then skips. Keep writing until every byte is down, and fail the
+// save when the system takes no more (R-19 F-01).
+function writeAll(handle: number, bytes: Buffer): void {
+  let done = 0;
+  while (done < bytes.length) {
+    const written = writeSync(handle, bytes, done, bytes.length - done);
+    if (written <= 0) throw Error(`the report was cut short after ${done} of ${bytes.length} bytes`);
+    done += written;
+  }
 }
 
 function linkFree(temporary: string, folder: string, text: string, now: Date): SaveResult {

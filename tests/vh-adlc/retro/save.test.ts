@@ -14,6 +14,9 @@ const secrets: Record<string, [string, string]> = {
   // A credential quoted as a Markdown code span, as a report quotes evidence (R-18 F-03).
   headerCode: [`Authorization: \`Basic ${token("cGFzc3dk", 24)}\``, token("cGFzc3dk", 24)],
   keyCode: [`api_key: \`${token("kc", 18)}\``, token("kc", 18)],
+  // Longer code-span delimiters, as CommonMark allows (R-19 F-02).
+  headerDouble: [`Authorization: \`\` Basic ${token("ZGJsYmFj", 24)} \`\``, token("ZGJsYmFj", 24)],
+  keyTriple: [`client_secret: \`\`\`${token("kt", 18)}\`\`\``, token("kt", 18)],
   pem: [pem, pem],
   authorization: [`Authorization: Basic ${token("dXNlcjpw", 24)}`, token("dXNlcjpw", 24)],
   proxy: [`Proxy-Authorization: Basic ${token("cHJveHk6", 24)}`, token("cHJveHk6", 24)],
@@ -141,6 +144,8 @@ const refusals: Record<string, string> = {
   // Other YAML forms of a repeated key (R-18 F-04).
   flowDuplicate: "# Retro\n\n```retro-report\n{format: 2, format: 1, candidates: []}\n```\n",
   quotedDuplicate: report("Body.").replace("format: 1\n", "\"format\": 2\nformat: 1\n"),
+  // A key spelled with an escape decodes to the same key (R-19 F-03).
+  escapedDuplicate: report("Body.").replace("format: 1\n", "\"form\\u0061t\": 2\nformat: 1\n"),
   duplicateField: report("Body.").replace('    severity: "medium"\n', '    severity: "medium"\n    severity: "low"\n'),
   twoBlocks: report(report("First draft.").replace("# Session retrospective\n\n", "")),
 };
@@ -171,4 +176,27 @@ test("when the folder cannot be written, save prints the reason and the redacted
   } finally {
     chmodSync(parent, 0o700);
   }
+});
+
+test("a write the system cuts short is unsaved, publishes no report and leaves history unchanged (R-19 F-01)", async () => {
+  const { cli } = await import("./report");
+  const dir = join(scratch.make("short-write"), "reports");
+  const text = report("x".repeat(4000));
+  // A 1 KiB file-size limit: the kernel cuts the write short instead of failing it outright.
+  const child = Bun.spawnSync(["/bin/sh", "-c", `ulimit -f 1 && exec "$0" "$@"`, process.execPath, cli, "save", "--dir", dir], { stdin: new TextEncoder().encode(text), stdout: "pipe", stderr: "pipe" });
+  const body = JSON.parse(child.stdout.toString()) as { status: string; reason?: string };
+  expect(body.status).toBe("unsaved");
+  expect(child.exitCode).not.toBe(0);
+  expect(String(body.reason)).not.toBe("");
+  expect(existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".md")) : []).toEqual([]);
+  expect(run(["history", "--dir", dir]).body).toMatchObject({ first_run: true, skipped: [], candidates: [] });
+});
+
+test("a plain home value holding braces is a valid block-style report, not a flow mapping (R-19 F-03)", () => {
+  const dir = join(scratch.make("braces"), "reports");
+  const text = report("Body.").replace('    home: "AGENTS.md"\n', "    home: src/{a,b}/settings.ts\n");
+  expect(text).toContain("home: src/{a,b}/settings.ts");
+  const result = save(dir, text);
+  expect(result.body.status).toBe("saved");
+  expect((run(["history", "--dir", dir]).body.candidates as { home: string }[])[0].home).toBe("src/{a,b}/settings.ts");
 });
