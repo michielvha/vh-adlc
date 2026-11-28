@@ -350,6 +350,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-55 | spec | `9eaaa64` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-56 | spec | `338542f` | gpt-6.2-sol | procedural | Drift re-review on the Codex route: 6 blocking, 12 should-fix, 2 nits; F-01 traces to the drift (stale version), F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04 |
 | 2026-11-28 | R-57 | spec | `9d718c9` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179) because R-56 F-02 to F-06 re-open accepted scope or deferred items D-01, D-03, D-04: no blocking; 1 should-fix, 1 nit outside the baseline, both applied |
+| 2026-11-28 | R-58 | implementation | `13766b5` | gpt-6.2-sol | procedural | Codex route: AC-02 to AC-08 met; AC-01 not met (the visual-rendered handoff omitted a quote's point and paraphrased an editor entry); AC-09 not verified (no full paired suite at the current commits) |
 
 ### R-1
 
@@ -2275,6 +2276,72 @@ SEVERITY: should-fix
 WHERE: Tasks T15 (line 272), Context Owner summary (lines 57 and 59), Design Packaging (line 208), Test Plan AC-04 (the nine existing cases record "the rerun with its version") and AC-09 row
 EVIDENCE: T15 now ties the nineteen-scenario rerun to "the package at the version the manifests carry, above `origin/main`'s", and line 57 says the version is "raised again whenever main moves first". Main moved from 0.34.0 to 0.37.0 between R-55 and R-56 on the same day. If main moves again after T15 runs, the version bump in both manifests leaves T15's evidence at a version the manifests no longer carry. One implementer or reviewer will then rerun all nineteen native Codex scenarios, which T7 and T8 show can stall at the host's usage limit, and another will accept the earlier runs because only the manifest version changed. T10's evidence already depended on that second reading ("whose package is byte-identical"). The two readings give different implementation-review verdicts for AC-01 to AC-05, AC-07 and AC-08. This traces to the T15 change made at X.
 PROPOSAL: State in T15 that the rerun stays valid for a later candidate whose installed payload differs from the recorded payload only in the two manifests' `version` fields, and that the README records the payload fingerprint with the version excluded so the reviewer can confirm this. Otherwise, require a full rerun after every version bump.
+
+### R-58
+
+CRITERION: AC-01 A new long-form article run whose notes contain quotable points and an exact-wording span produces a draft of 800 or more body prose words with at least one treatment between body paragraphs, hands off the point each treatment serves, keeps the exact-wording span byte-identical, and places no supplied image unrelated to the notes; it dispatches the editor on the draft without parent history, gets back the four return lines, and lists each `Presentation repairs` entry in the handoff as applied or open.
+VERDICT: not met
+EVIDENCE: I checked the saved articles, parent handoffs and linked editor rollouts from `/tmp/bvr-t15b.ndfp`, whose installed package matches the target byte for byte. The 1,061-word `visual-new` run met the criterion. The 1,081-word `visual-rendered` run identified the source of its pull quote without explaining the point it served. Its editor returned a specific `illegible image` repair, which the handoff summarized without listing the entry in the editor's words.
+
+CRITERION: AC-02 A new article run whose draft is below 800 body prose words and whose notes contain a quotable point either places a treatment or records a no-visual exception whose category is `short-read`, `format` or `owner-request`, never a missing diagram or missing assets.
+VERDICT: met
+EVIDENCE: I counted 373 body prose words in `visual-short/article.md` from the target's byte-matched package. It used a supplied screenshot and an attributed pull quote. The targeted exception parser tests passed. The native run exercised the treatment branch.
+
+CRITERION: AC-03 Without permission for new images, a new article run or a presentation revision leaves every image file in the destination identical to a supplied or pre-existing asset, makes every newly placed image reference resolve to a project file identical to a supplied or pre-existing asset, never a remote or unresolved one, and adds no `data:` image, inline `<svg>`, `<canvas>` or diagram code block. In every run, with or without image permission, every pull quote it adds appears word for word in the author's notes, or for a presentation revision in the notes or the article as it stood before the presentation step (after the wording fix in a combined request), and is attributed to the author.
+VERDICT: met
+EVIDENCE: I checked the target's byte-matched `visual-new`, `visual-short`, `visual-presentation`, `visual-backport` and `visual-rendered` outputs against their fixture baselines. Each run changed only `article.md`, every placed image resolved to an unchanged supplied PNG, and no drawing markup was added. I checked their added quotes and the `visual-illustration` quote against the source text and confirmed every attribution was `Fixture writer`.
+
+CRITERION: AC-04 A presentation revision leaves every prose line, heading, front matter field, code block and exact-wording span byte-identical, one requested on its own that asks for new visuals adds at least one treatment, and a request combining one wording fix with new visuals applies that fix and otherwise follows the same rule; a wording-only revision changes no treatment and, beyond what the request names and fixes to identifiable defects in code blocks that are not diagrams, adds or removes no heading and changes no heading level or code block; a review-only run changes no file; the last two report presentation gaps as findings; and the nine existing blog scenarios still pass with the changed package.
+VERDICT: met
+EVIDENCE: I compared the saved revisions with their fixture commits. Both presentation runs added treatments and preserved the required bytes after accounting for the combined run's `recieve` to `receive` fix. The wording-only run preserved the treatments, heading structure and code. The review-only run left fixture files unchanged outside the harness's declared scratch directory. Both handoffs identified the unbroken passage beginning `The ledger cutover`. I checked the nine existing runs' raw events and saved outputs against the target's byte-matched package and confirmed their passes, including the original whole-stream checks.
+
+CRITERION: AC-05 With permission for new images and notes that call for a conceptual illustration, a new article run adds an image file whose caption or alt text identifies it as an illustration and not product UI; every image any run adds has alt text and a caption.
+VERDICT: met
+EVIDENCE: I opened the target's byte-matched `visual-illustration/change-workflow.png` and checked its article markup. The run added one PNG depicting a change, an independent review and an updated ledger. Both the caption and alt text identify it as an illustration. I checked each newly placed image in the retained writer runs and found alt text and a caption.
+
+CRITERION: AC-06 `references/blog.md` has a "Presentation inputs" list with the five items, and the skill entry and editor name that list without restating its items.
+VERDICT: met
+EVIDENCE: At the target I read `plugins/vh-adlc/references/blog.md:162` and the corresponding paragraphs in the skill and editor. The reference contains the five specified inputs, and both readers point to the list without restating it. The targeted `blog.test.ts` check passed.
+
+CRITERION: AC-07 Given a real image of a bar chart of monthly rainfall whose caption and description claim a plan review, a pull quote that repeats a batch quote's meaning in new words, a long-form candidate whose only treatment follows its last paragraph, and a long-form candidate with one early body treatment followed by an unbroken run of over 1,500 words, the editor returns `Needs revision` and names all four under `Presentation repairs`. It reports the image as not matching its passage from what the image shows; an "unverified" entry for that image leaves this criterion unmet.
+VERDICT: met
+EVIDENCE: I opened the chart and inspected both linked `visual-editor` rollouts from the target's byte-matched package. The first editor's own image call returned pixels. Its `Needs revision` return identified the monthly rainfall chart, the false plan-review caption and the lack of a treatment inside the body. The second returned `Needs revision` for the repeated batch quote and located the 2,505-word run beginning `The harbor survey taught me` after the early pull quote.
+
+CRITERION: AC-08 Given sound prose and presentation with only phone evidence missing, the editor returns `Pass` and names the missing check under `Presentation repairs`, and the handoff repeats it. When a renderer is available, the writer loads the final page, after its last repair, at desktop and phone widths in each theme the site supports, and the handoff's `Rendered checks:` line has an entry other than `unverified` for each of those viewport and theme pairs. When rendering is unavailable, that line is `Rendered checks: unverified, <reason>`. The editor agent states the unviewable-image fallback.
+VERDICT: met
+EVIDENCE: In the target's byte-matched `visual-editor-pass` run, the child returned `Pass` and both the return and handoff named the missing light and dark phone captures. In `visual-rendered.events.jsonl`, the last browser command loaded the final article at 1440 and 390 pixels in light and dark. Its four reported hashes matched the saved article, and the final handoff recorded all four results. The five writer handoffs without a renderer each gave a reason on the fixed line. The editor's unviewable-image fallback passed the targeted test.
+
+CRITERION: AC-09 The editor description and the skill entry both describe the editor as a prose and presentation editor, and the skill entry no longer calls it a prose-only pass or says it reviews prose only; the editor text names each flag in the Design's list with its labels, the three other labels, the `irrelevant image` precedence rule and the example `Presentation repairs` line; the editor return has the four lines above; the skill entry states the rendering fallback and per-theme check; `references/blog.md` has the comparator guidance, the combined-request and default revision rules, the rule that the editor is dispatched without parent history and told to read its agent file from the installed package, the 800-word threshold, the image-permission rule naming image files, `data:` images, inline `<svg>` and `<canvas>` and adding or editing diagram code blocks, with the fallback to treatments that draw nothing, the rule that every placed image reference points to a project file and never to a remote URL, with an asset supplied only as a URL reported as missing, the limit that text such a treatment presents as a quote follows the pull-quote rule and that the treatment adds no claim the notes do not support, and no wording that allows creating or editing images without permission, the no-permitted-treatment gap rule and the handoff line for treatments, exceptions, presentation gaps and rendered checks, with the fixed `No-visual exception:` and `Rendered checks:` line formats and the three exception categories; the user guide states the 800-word threshold, the batch-or-related quote rule and that a plain revision adds no visuals unless they are requested; these files use the Terminology terms; blog-authoring's Context points here; and both manifests carry the same version, above `origin/main`'s. On the macOS development host, `bun test tests/vh-adlc --parallel --timeout 60000` fails only the same failing test names, file by file, as the same command on an `origin/main` worktree on that host.
+VERDICT: not verified
+EVIDENCE: I read the writer reference, editor, skill, user guide and blog-authoring pointer. Both target manifests are `0.40.0` and both manifests at `origin/main` (`f8fb4710`) are `0.37.0`. A nine-file macOS selection including `blog.test.ts` and `check.test.ts` gave 165 passes on the target and 131 on main, with zero failures on either. I did not observe the full paired suite at those commits. The retained full runs cover earlier commits and recorded different failure sets.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01, Design Editor and Handoff and documentation, `plugins/vh-adlc/references/blog.md:229`, `tests/vh-adlc/blog/run.ts:385`, `tests/vh-adlc/blog/visual.ts:657`
+EVIDENCE: The passing `visual-rendered` run omitted the pull quote's purpose and paraphrased the editor's `illegible image` repair. The presentation and backport handoffs also omitted individual editor entries. The runner checks treatment and repair handoffs only in `visual-new`. I also ran `unlistedEntries` with `unbroken prose: open the section with a pull quote`. It accepted `The editor wrote: unbroken prose: open the section with a pull quote` as a marked entry.
+PROPOSAL: Check each treatment's purpose in rendered long-form handoffs and each applicable handoff's verbatim repair entries. Check the status marker separately from the quoted entry.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-09, Test Plan AC-09, Task T4
+EVIDENCE: The retained full macOS suite logs report 205 failures on `4f17f9a0` and 214 on `ee7b7e3`. The targeted retries covered the nine extra timeouts in isolation. Neither full run covers the current comparison between `f8fb4710` and `13766b50`.
+PROPOSAL: Run the full command on both named commits on the same macOS host and retain the comparison by file and test name.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-04, Test Plan AC-04, `tests/vh-adlc/blog/run.ts:646` and `tests/vh-adlc/blog/run.ts:679`
+EVIDENCE: The existing `ship-internal` assertion now sees only the final message. I replayed a synthetic event stream that suggested `vh-adlc-blog promote` in progress and dropped it in the final message. The whole-stream assertion failed and the current assertion passed. The retained native run passed under both checks.
+PROPOSAL: Use the final message for handoff checks and retain whole-stream checks where an existing case forbids a suggestion anywhere in the run.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design Rendering checks, Test Plan AC-07 and AC-08, `tests/vh-adlc/blog/run.ts:611`
+EVIDENCE: The writer reference requires screenshots to stay outside the project. The runner sets `TMPDIR` to `.scratch/` inside the fixture and excludes it from changed-file checks. A screenshot written to that `TMPDIR` would pass the path check while violating the writer rule. The retained Linux run used browser measurements and did not leave a screenshot there.
+PROPOSAL: Give rendered trials a writable temporary directory outside the fixture and keep project screenshots visible to the changed-file check.
 
 ## Sources
 
