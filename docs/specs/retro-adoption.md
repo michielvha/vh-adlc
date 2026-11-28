@@ -496,6 +496,7 @@ None.
 | 2026-11-28 | R-9 | spec | `6ab6ded6` | gpt-6.2-sol | procedural | Review of the owner's closing-question flow: 7 blocking, 3 should-fix |
 | 2026-11-28 | R-10 | spec | `1b9cb524` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix |
 | 2026-11-28 | R-11 | spec | `b5391442` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator, because R-10 F-01 is #101's accepted D-07 for the fourth time and F-02 and F-03 are fixed: no blocking, 1 should-fix, 5 nits |
+| 2026-11-28 | R-12 | spec | `df3ee8fa` | claude-opus-5-5 | procedural | Scoped host re-review of the R-11 fixes: 1 blocking |
 
 ### R-1
 
@@ -1259,6 +1260,17 @@ SEVERITY: nit
 WHERE: Test Plan, AC-06, `skill-commands.test.ts`
 EVIDENCE: The change made for R-10 F-10 makes the checker read inline spans and fenced lines, but "every command span" is still not defined. The checker at `0cb9e689`, `tests/vh-adlc/retro/skill-commands.test.ts`, `commandSpans`, keeps only text starting with six prefixes or containing `cli.ts` and a space. Both planted fixtures start with `bun`, so a checker that keeps that filter passes while a command such as `git log` in a span goes unchecked. The filter does catch any `adopt` or `usefulness` command run through `cli.ts`, so this does not affect the new commands.
 PROPOSAL: State which spans and lines count as commands, and note that the filter covers commands that run the plugin's scripts or the binary, or plant one disallowed command outside the prefixes.
+
+### R-12
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan, AC-06, `skill-commands.test.ts` (line 464)
+EVIDENCE: The definition added for R-11 F-06 takes as a command every inline span that "starts with `bun `, `cd `, `vh-adlc `, `sh `, `sudo ` or a script name of the retro CLI, or contains `cli.ts`, `ensure-vh-adlc` or `vh-adlc `", and every such span must match the allowed set, "which adds" only the `adopt` and `usefulness` commands. Spans that only name a command or a file meet that definition and match nothing in `ALLOWED` at `0cb9e689`, `tests/vh-adlc/retro/skill-commands.test.ts`. In `0cb9e689:plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `scripts/ensure-vh-adlc.sh` is a span at lines 25 and 32, bare `context` at 30, 34, 35 and 37, `delimiter` at 24, `save` at 24, 42, 47, 65, 67, 103, 109 and 112, `history` at 65, 70 and 174, and the result name `saved`, which starts with `save`, at 106. `references/retro.md` has bare `save` at 4, 31, 60 and 81 and `history` at 11 and 58. The old filter avoided these because its script names ended in a space and it did not look for `ensure-vh-adlc`. Read as written, the check therefore fails the unchanged skill and reference, and any prose that names `adopt` or `usefulness`, so it rejects a correct implementation. The row has not passed review in this form.
+PROPOSAL: Count a script name only when an argument follows it, as the old filter did with its trailing space, and count `ensure-vh-adlc` only when the span runs it, for example with `sh ` or `bash ` before it or an argument after it. Add bare `context`, `save`, `saved` and `scripts/ensure-vh-adlc.sh` as must-pass spans.
 
 ## Sources
 
