@@ -345,6 +345,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-53 | spec | `64bcde5` | gpt-6.2-sol | procedural | Review of the pattern revision on the Codex route: 7 blocking, 3 should-fix; new counterexamples to the widened patterns and re-opened deferred items; convergence trigger fires (7 after 1), no revision; added rerun task T15 (F-08); proportionality answer: narrow, decided by the orchestrator under the owner's delegation (ledger #179): the three free-text pattern checks become reviewer judgement from recorded transcripts, F-04 to F-07 stay deferred (#204) |
 | 2026-11-28 | R-54 | spec | `4129481` | gpt-6.2-sol | procedural | Review of the judged-outputs revision on the Codex route: 7 blocking, 6 should-fix, 1 nit; F-04 to F-07 re-open the #204 deferrals; F-01 to F-03 extend the same free-text concern to three more checks |
 | 2026-11-28 | R-55 | spec | `9eaaa64` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179): no blocking; 1 should-fix, 3 nits; summary nit F-04 applied outside the baseline |
+| 2026-11-28 | R-55 | spec | `9eaaa64` | n/a | n/a | accepted by owner |
 
 ### R-1
 
