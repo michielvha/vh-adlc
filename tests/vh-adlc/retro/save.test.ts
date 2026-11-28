@@ -70,6 +70,22 @@ test("save redacts every listed shape and key form and keeps the near-misses", (
   expect(saved).toContain("DB_PASSWORD=<REDACTED>");
 });
 
+test("save leaves no part of a quoted, structured or alphabetic credential (R-8 F-02)", () => {
+  const words = ["zq8vx", "kw3pl", "mm7rt"];
+  const basic = token("YWxpY2U6", 28), alphabetic = "QwErTyUiOpAsDfGhJkLzXcVb";
+  const lines = [
+    `DB_PASSWORD="${words.join(" ")}"`,
+    `{"Authorization": "Basic ${basic}"}`,
+    `curl -H "Authorization: Bearer ${alphabetic}" https://example.invalid`,
+    `Bearer ${alphabetic}`,
+    `api_key: '${words.join(" ")}'`,
+  ];
+  const result = save(join(scratch.make("structured"), "reports"), report(lines.join("\n\n")));
+  expect(result.body.status).toBe("saved");
+  const saved = String(result.body.text);
+  for (const part of [...words, basic, alphabetic]) expect({ part, leaked: saved.includes(part) }).toEqual({ part, leaked: false });
+});
+
 test("saving a saved report again leaves its text unchanged", () => {
   const root = scratch.make("idempotent");
   const first = save(join(root, "a"), report(Object.values(secrets).map(([line]) => line).join("\n")));
