@@ -562,6 +562,7 @@ None.
 | 2026-11-28 | R-9 | spec | `1e41339c7d2133dac72b711000c05dfb56d291b6` | gpt-6.2-sol | procedural | Six blocking and thirteen should-fix findings |
 | 2026-11-28 | R-10 | spec | `bceb67e7c83f26e42d166d5ff96179ec2aa36309` | gpt-6.2-sol | procedural | Eight blocking and eleven should-fix findings; the blocking ones re-raise recorded limits and decisions or raise new edge cases |
 | 2026-11-28 | R-11 | spec | `cb823c4b0c6f11e2c50aaff33def3edc8adf5a8f` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation (2026-11-28, ledger #179) after R-10 fired the convergence trigger: two blocking, five should-fix and three nit findings |
+| 2026-11-28 | R-12 | spec | `70f9f1af6e3614445beade2252922dd912a3afb6` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, four should-fix and two nit findings |
 
 ### R-1
 
@@ -1559,6 +1560,57 @@ SEVERITY: nit
 WHERE: Context, Background (recorded-run harness bullet; loop settings bullet)
 EVIDENCE: The Background says the harness "passes the host only `PATH`, `HOME`, `LANG`, `TERM` and `XDG_CACHE_HOME`" (`controller-clients.ts:11`). Line 12 also passes proxy and certificate variables, and the Claude branch sets `CLAUDE_CODE_OAUTH_TOKEN` (lines 20-27). The Scope login limit covers the token, but the Background claim is still wrong. The citation `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:97` now points into the spec review section; "An implementation review" starts at line 100.
 PROPOSAL: List the extra variables, or say "a minimal environment plus proxy settings and the host login", and update the reviewer citation to `:100-105`.
+
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Session and report folder (`<name>` in `<root>/vh-adlc/retro/<name>-<hash>/`); Design, History (`history --dir <dir>`); Design, Report and save (`save --dir <dir>` through the heredoc); Background (git-common-dir bullet, submodule case); Test Plan rows AC-06 (save-handoff proof) and AC-09
+EVIDENCE: `folder` puts `<name>` into the path unchanged (`plugins/vh-adlc/scripts/retro/folder.ts:48-50`). In a scratch bare repository named `x$(touch PWNED).git`, `cli.ts folder` returned `{"status":"ok","folder":".../state/vh-adlc/retro/x$(touch PWNED)-f8033ac71b66"}`. The skill then has the model type that folder into shell commands as `history --dir <folder>` and `save --dir <folder> <<'<delimiter>'` (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:43-44,67`). Neither the skill nor the Design says to quote the folder. The fixture's model run leaves it unquoted: `save --dir {{REPORT_FOLDER}}` (`tests/vh-adlc/retro/fixture/data.ts:213-215`). On macOS the default root, `Application Support`, contains a space, so the model has to quote the path, and double quotes still expand `$(...)`. For a submodule, the Design takes `<name>` from the common directory's own name, `.git/modules/<name>`. That name comes from the superproject's `.gitmodules`, so whoever wrote the superproject controls it. As far as I know, Git's submodule name check rejects only empty names and `..` components. I could not run `git submodule add` in this session because the worktree guard refused it, so that path is reasoned, not observed. A tarball-extracted checkout folder is another source of a name nobody chose locally. This is the same defect class as R-11 F-02 (quoted third-party text running as shell in the user's repository), reached through the folder argument instead of the heredoc body. The save-handoff test passes the folder in double quotes from a scratch path with no shell syntax, so it cannot catch this, and the AC-09 row has no name case.
+PROPOSAL: Have `folder` reduce `<name>` to a safe set such as `[A-Za-z0-9._-]` (other characters become `-`; the hash already keeps folders distinct), say so in the Design, and have the skill single-quote every path argument. Add an AC-09 case for a common directory whose name holds `$(...)`, a backtick and a space.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design, Report and save (the random-delimiter handoff); Test Plan row AC-06 (`save-handoff.test.ts` and the recorded-run checks); Tasks T13
+EVIDENCE: The fix for R-11 F-02 relies on the model following SKILL.md step 7 (`SKILL.md:64-69`). The only proof is `tests/vh-adlc/retro/save-handoff.test.ts`, which builds the safe heredoc command itself (`const script = ... <<'${name}'`) and never sees what the skill sends. The recorded runs do not check the save command either: `tests/vh-adlc/retro/runs/run.ts:193` strips every heredoc whatever its delimiter, and no check compares the save command's delimiter with what `delimiter` printed. A skill that runs `save` through `<<'EOF'`, or one whose step 7 is lost in an edit, passes every listed proof. `bun test tests/vh-adlc/retro` passed 55 of 55 at X.
+PROPOSAL: Add a recorded-run check that each `save` command ends its quoted heredoc with the exact value that this run's `delimiter` call printed, and fail the run otherwise. Add a package check that SKILL.md keeps the delimiter step.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01 ("a retrospective request without an operation name reaches it through intake"); Test Plan row AC-01 ("either through lifecycle intake or, as both hosts do, directly from the skill's description"); Design, Knowledge and invocation ("Intake routes to retro ..."); Scope (intake routing in `references/lifecycle.md`)
+EVIDENCE: The revised row now says both hosts skip lifecycle intake, yet it still passes them. `run.ts:204-206` records `intake_routed` as "Recorded, not required", and `tests/vh-adlc/retro/runs/evidence/README.md:16` records only "retro selected". No run has shown the retro row at `plugins/vh-adlc/references/lifecycle.md:58` routing a request, so the criterion's "through intake" is never observed, and a broken lifecycle row or generic entry passes. R-10 F-09 and R-11 F-03 raised this. This revision reworded the row without resolving it, and Scope has no stated limit or recorded decision for it.
+PROPOSAL: Either add one run per host that sends the request through the generic `vh-adlc` entry, for example by naming that skill, and passes only when `references/lifecycle.md` was read before retro loaded; or reword AC-01 to the selection actually proven and raise that wording change for the owner.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan rows AC-01, AC-02/AC-03/AC-04/AC-05 and AC-07 ("A recorded first run per host ... pass when every item passes"); Tasks T13 (3 first runs with at least 2 passing, 2 second runs with 2 passing, 1 intake run, 2 ambiguous runs); Owner summary, proof paragraph
+EVIDENCE: The per-host sample and pass thresholds appear only in T13 and the Owner summary. Each Test Plan row describes a single passing run, so read literally, one passing first run per host out of any number meets AC-02 to AC-05. T13 requires at least 2 of 3. An implementation reviewer working from the normative Test Plan could accept a hand-picked run. R-10 F-13 raised this. This revision corrected who decided each threshold but left the rule outside the Test Plan.
+PROPOSAL: Put the per-host sample sizes and pass thresholds in the Test Plan rows, require every run to be reported, and attribute the first-run rate to the owner and the second-run threshold to the author.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (second paragraph, "It also reads the repository's instruction files"; the paragraph "Limits accepted on 2026-11-28 (Scope lists them)"); Scope (the R-11 F-05 limit); Deferred D-14
+EVIDENCE: This revision adds the Scope limit "project-level `AGENTS.override.md` and instruction files in folders between the repository root and the working directory ... are not read; a candidate can then cite an inactive rule or miss the one that applied (R-11 F-05)" and D-14. The Owner summary's list of limits leaves it out, still says every listed limit was accepted on 2026-11-28 (this one is new and not yet accepted), and still says without qualification that the skill reads the repository's instruction files. The limit changes whether a candidate is reported `covered` or `new`, which the owner is asked to accept.
+PROPOSAL: Add the limit to the summary's list, mark it as new since the last owner decision, and qualify the sentence about instruction files.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Session and report folder ("An absent folder is a first run"); Design, History; Test Plan rows AC-07 and AC-08
+EVIDENCE: T17 implemented R-10 F-15 and F-16 in code only. An unreadable folder now raises an error rather than a first run (`plugins/vh-adlc/scripts/retro/history.ts:25-32`), repeated YAML keys are refused, and CRLF line endings are accepted (commits 75f95954, 98d86d6d). The Design still defines only the absent-folder outcome, the AC-07 and AC-08 rows list none of these cases, and SKILL.md gives no step for a `history` error. Two implementers could treat an unreadable folder differently.
+PROPOSAL: State in the Design that a folder that cannot be listed is an error the skill reports and stops on, that the block's keys must be unique and that CRLF is accepted, and name those cases in the AC-07 and AC-08 rows.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T13, T16, T15 and T17
+EVIDENCE: T13 repeats the runs "with the R-8 and R-9 checks", but the runs now also carry R-10 and R-11 checks (the grader for the ambiguous answer, Git errors failing a run, entry kinds and modes compared; T17). T16 sits between T14 and T15, and the checked tasks T15 and T17 follow the open tasks, which does not match ordering by dependency.
+PROPOSAL: Say "with the checks through R-11" in T13, and order the open tasks T13, T14 and T16 after the checked ones.
 
 ## Sources
 
