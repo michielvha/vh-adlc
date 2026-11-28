@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/owner-ask-links; T8 done, T4 and T9 to T12 open."
+status_description: "In progress on feat/owner-ask-links; T4, T8 and T9 done, T10 to T12 open."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -385,14 +385,16 @@ pre-merge check, recorded in the PR, not a task.
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000`: 3 pass, 0 fail, both manifests at `0.41.0`. No failing run first: before T3 and T4 the package is unchanged, so the version test returns early, and a bump without a package change has nothing to fail on.
 - [x] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T3: L-01 and L-02 no longer reported; every remaining failure names only O-01 or cannot find O-01 to mutate.
-- [ ] T4 `plugins/vh-adlc/references/orchestrate.md` - O-01 as the paragraph directly after S-27; `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes its O-01 cases locally (AC-03)
+- [x] T4 `plugins/vh-adlc/references/orchestrate.md` - O-01 as the paragraph directly after S-27; `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes its O-01 cases locally (AC-03)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T9: O-01 is reported by no case, so its presence and placement cases pass; O-01 has stood after S-27 since `291b6069`, and this task needed no further change.
 - [x] T6 `tests/vh-adlc/loop/owner-asks.test.ts` - drop HTML comments and backtick or tilde fences before finding section boundaries, with cases for a fenced heading and a tilde fence; the new cases fail before the fix and pass after (R-6 F-01; AC-01, AC-02, AC-03)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before the fix: 6 pass, 2 fail, the fenced-heading and tilde-fence cases; after: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, 86 pass, 0 fail.
 - [x] T7 `tests/vh-adlc/loop/owner-asks.test.ts` - check the reference as Bun's Markdown renderer sees it: top-level paragraphs and lists of the section count, code, block quotes and comments do not, and the block before O-01 equals S-27; new cases for a fenced comment opener, an indented code block, a fence inside a block quote and an extra instruction in the S-27 paragraph fail before and pass after (R-7 F-01, F-02; AC-01, AC-02, AC-03)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before the change: 8 pass, 3 fail, the three new cases; after: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, 89 pass, 0 fail.
 - [x] T8 `tests/vh-adlc/loop/owner-asks.test.ts` - read L-03, K-01 and K-02 too, with the new L-02 text, and add the position cases and must-fail moves the Test Plan names; the new cases fail because the references still hold the old wording (AC-02, AC-06)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before T9 and T10: 2 pass, 12 fail; the presence case reports the old L-01 and L-02 wording and the missing L-03, K-01 and K-02, and the must-fail cases cannot find those sentences to move.
-- [ ] T9 `plugins/vh-adlc/references/loop.md` - the new L-01 and L-02 text, and L-03 in place of step 5's first spec-acceptance sentence; T8's L-01, L-02 and L-03 cases pass (AC-01, AC-02, AC-06)
+- [x] T9 `plugins/vh-adlc/references/loop.md` - the new L-01 and L-02 text, and L-03 in place of step 5's first spec-acceptance sentence; T8's L-01, L-02 and L-03 cases pass (AC-01, AC-02, AC-06)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T9: L-01, L-02 and L-03 are reported by no case, including the L-03 removal and move cases; every remaining failure names only K-01 or K-02, which T10 adds.
 - [ ] T10 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - K-01 in review mode step 5 and K-02 as the last paragraph of Owner-facing summary, then move the spec baseline to this commit with a comment naming this feature; T8 and the compatibility test pass (AC-06)
 - [ ] T11 `tests/vh-adlc/loop/owner-asks-live.sh`, `tests/vh-adlc/loop/fixtures/owner-asks/`, `tests/vh-adlc/loop/owner-asks-live.test.ts` - the runner and fixtures Design names, with the token handling and output guards; the test, run with `HOME` and `TMPDIR` in empty temporary folders and neither CLI on `PATH`, passes the cases the AC-05 row names (AC-05)
 - [ ] T12 `docs/internal/evidence/owner-ask-links/` - run the runner with the token file the orchestrator fills, keep the transcripts and judge them against the AC-05 pass conditions (AC-05)

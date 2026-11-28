@@ -19,9 +19,9 @@ it matters. For unpublished work, label it local and link the actual file using 
 When a link is unavailable, give the repository and exact path or identifier. Use links the reader is
 authorized to open.
 
-Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
+Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming what it approves when it authorises an action and naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
 
-Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
+Link a document kept in Git at the exact commit the owner is deciding on, and an issue or pull request as it stands; when that commit exists only locally, push it first if the current operation may publish exactly that change to that repository and branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure; for uncommitted material, say where it is and what state the owner is deciding on.
 
 ## Weigh the harm before building machinery
 
@@ -202,9 +202,8 @@ or `OWNER/REPO`, and never paste a raw URL as plain text. A local file keeps its
 documents and PR and issue bodies you write. A commit message, or other text where Markdown does not
 render, gives the full URL instead. Quoted records stay as returned.
 
-When reporting finished spec work to the owner or requesting spec acceptance, including through resume,
-present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation before the
-acceptance question. Keep the full document and review status available as supporting detail.
+When reporting finished spec work to the owner, including through resume, present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation; when the spec procedure asks for acceptance, place the acceptance item after it, laid out as Link the work you refer to requires, with the reviewed commit linked or located as it says and replies that name that commit, followed only by any `All unapplied nits` section.
+Keep the full document and review status available as supporting detail.
 
 ## Clean up when the session's work is done
 
