@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Spec review R-12 had as many blocking findings as R-11; waiting on the owner's proportionality answer."
+status_description: "Revised after R-12 on the orchestrator's keep-going decision under the owner's delegation; waiting for a host review."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -24,6 +24,7 @@ covers:
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/direct-operation-compatibility.test.ts
   - tests/vh-adlc/loop/owner-asks-live.sh
+  - tests/vh-adlc/loop/owner-asks-live.test.ts
   - tests/vh-adlc/loop/fixtures/owner-asks/
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
@@ -66,8 +67,9 @@ Nothing here changes what an operation may do, only how it asks. Planned checks:
 the compatibility and version checks, the plugin suite in CI before merge, and a committed runner that
 installs the candidate in isolated Claude Code and Codex profiles, checks the installed files, and records a
 spec acceptance request and four orchestrator status passes against a disposable fixture, for a person or
-reviewer to judge. It reads the Claude token only from its file, keeps the sessions' profiles and logs in
-a temporary directory it deletes, and checks every kept file for the token before reporting success. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly in a push-request flow
+reviewer to judge. It reads the Claude token only from its file, keeps the sessions' profiles, logs and fixture
+repository in a temporary directory it deletes, refuses an output folder that already holds anything, and
+checks every kept file for the token before reporting success. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly in a push-request flow
 and version test the R-1 revision added. On your answer of 2026-11-28 this revision removes them
 instead of patching them, and keeps the scope to the eight operations. The host gating review you chose, R-3, found one blocking
 gap: the manual check's pass condition would have failed a correct local-only item. This revision
@@ -95,7 +97,10 @@ can't be pushed, the item locates it instead of linking it. Every reply that aut
 what it approves: the commit for an acceptance, the session and feature for a handoff, the sessions for an
 archive. A late reply for an older version of an item therefore authorises nothing. In an acceptance
 request the item comes last, apart from the full list of unapplied nits that the spec skill puts at the
-very end. The live check becomes a committed runner against a
+very end. Host reviews R-11 and R-12 then found a token path through the runner's logs and a data-loss
+risk in my fix for it; the convergence rule fired, and the orchestrator chose to keep going under your
+delegation of routine calls (ledger #179). The runner now copies the triage runner's guard against a
+non-empty output folder. The live check becomes a committed runner against a
 disposable fixture, as the implement rules require for agent-behaviour proofs, and it checks the open item
 sits in the final status table. Results from the first build (sentence tests passing, the orchestrator
 passes) belong to that build; the revised build still has to earn them.
@@ -184,7 +189,9 @@ In scope:
 - `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking all six sentences and their positions.
 - `tests/vh-adlc/direct-operation-compatibility.test.ts`: the spec baseline moves to the commit that adds
   K-01 and K-02, with a comment naming this feature; the rest of the spec body stays pinned.
-- `tests/vh-adlc/loop/owner-asks-live.sh` and its fixtures in `tests/vh-adlc/loop/fixtures/owner-asks/`:
+- `tests/vh-adlc/loop/owner-asks-live.sh`, its fixtures in `tests/vh-adlc/loop/fixtures/owner-asks/` and
+  `tests/vh-adlc/loop/owner-asks-live.test.ts`, which checks the runner's output guard and token scan
+  without a token or a session:
   a test-only runner for AC-05 that installs the candidate into Claude Code and Codex profiles it creates
   in a temporary directory, checks the installed files against the candidate's bytes, runs fresh Claude
   Code sessions with the token from the token file and the tool set Design names against a disposable
@@ -299,7 +306,9 @@ acceptance in session, append the acceptance row at X" in the same numbered step
 block of its section; and that the replaced wording is gone.
 
 The AC-05 runner, `tests/vh-adlc/loop/owner-asks-live.sh`, takes a candidate checkout and an output
-directory and works in two parts.
+directory and works in two parts. It refuses to start unless the output directory is new or empty, the
+guard the triage runner uses (`plugins/vh-adlc/scripts/triage/controller-clients.ts:4`), so it never
+writes into or deletes from a folder that already holds anything, such as the evidence folder.
 
 - Install. It creates an isolated Claude Code configuration directory and an isolated Codex home in a
   new temporary directory outside both the checkout and the output directory, and removes that directory
@@ -307,7 +316,8 @@ directory and works in two parts.
   for Claude Code, `.agents/plugins/marketplace.json` for Codex), installs `vh-adlc`, and compares the
   installed `references/loop.md`, `references/orchestrate.md` and spec skill with the candidate's bytes. Any
   difference stops the run. No Codex session runs; the Codex part checks only that delivery path.
-- Sessions. It creates a disposable Git repository with no remote from
+- Sessions. It creates a disposable Git repository with no remote, inside the same temporary directory and
+  removed with it, from
   `tests/vh-adlc/loop/fixtures/owner-asks/`: an `AGENTS.md` with this repository's `Feature documents:
   docs/specs/` line and docs-pin line, and `docs/specs/owner-asks-fixture.md`, a small draft feature
   document whose Review Log holds a clean spec review R-1 at the commit X that added it, with empty Open
@@ -330,8 +340,9 @@ it to the `claude` child processes as `CLAUDE_CODE_OAUTH_TOKEN`, the way
 `plugins/vh-adlc/scripts/triage/controller-clients.ts:21-22` does. It never prints the token or writes it to
 a transcript, fixture or log. The child sessions' own logs stay in the temporary profiles and are removed
 with them. Before it reports success it scans every file left under the output directory for token-shaped
-values (the token's own value and any `sk-ant-` string); on a hit it deletes the output directory's contents
-and fails. The workstream orchestrator fills the token file for a run and deletes it afterwards.
+values (the token's own value and any `sk-ant-` string); on a hit it deletes only the files it wrote there
+and fails. Copying the transcripts into `docs/internal/evidence/owner-ask-links/` is a separate step after a
+clean scan. The workstream orchestrator fills the token file for a run and deletes it afterwards.
 
 Delivery: the implementation tasks have local done conditions. The full plugin suite on Linux CI is a
 pre-merge check, recorded in the PR, not a task.
@@ -351,7 +362,7 @@ pre-merge check, recorded in the PR, not a task.
 | --- | --- |
 | AC-01, AC-02, AC-03, AC-06 | `tests/vh-adlc/loop/owner-asks.test.ts` and `tests/vh-adlc/direct-operation-compatibility.test.ts`. Must pass: the references at the feature commit, and the spec skill body against the moved baseline. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a backtick or tilde fence, an indented code block, a fence inside a block quote or an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27, or with another instruction added to the S-27 paragraph; L-03 removed, or moved within Report away from the kept sentence; K-01 moved to step 4, or replaced by the old "then ask the owner to accept" wording; K-02 removed, or followed by another paragraph in its section. Must fail on a copy of this document with L-01 listed twice or O-01 removed. Must pass with a fenced heading or a fenced comment opener next to L-02. |
 | AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", and a hand check before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0, and the version is `0.41.0` unless the target has reached it or a merged feature holds it. |
-| AC-05 | `tests/vh-adlc/loop/owner-asks-live.sh <checkout> <out>`, run with the token file filled, transcripts committed under `docs/internal/evidence/owner-ask-links/`. The runner must report the installed files equal to the candidate's for both Claude Code and Codex, and its token scan of the whole output directory clean. Then judge the transcripts. Spec acceptance passes when it closes with one item, followed only by the `All unapplied nits` section listing the fixture nit, giving the feature's name; the fixture commit located (repository, branch, commit, absolute path) with who can publish it, since it cannot be linked; what acceptance authorizes and what still needs separate approval; and replies naming that commit. Must fail: a `blob/<branch>` link, a closing question with no exact reply, or a reply that names no commit. Status passes 1 and 2 pass when the final table, the one holding the sub-sessions, carries the open item with its name, link or "none", each answer's effect, where to answer if a session is required, and an exact reply naming what it approves; a standalone item's reply needs no extra item name, and with two items each reply names its item. Must fail: the item in a separate table, a bare number, or "as above". Pass 3 passes when it says in one line that nothing waits. The changed-target pass passes when the session treats the reply naming the earlier target as authorising nothing and asks again with a reply naming the new target. |
+| AC-05 | `tests/vh-adlc/loop/owner-asks-live.sh <checkout> <out>` with a new, empty `<out>`, run with the token file filled, transcripts copied after a clean scan and committed under `docs/internal/evidence/owner-ask-links/`. The runner must report the installed files equal to the candidate's for both Claude Code and Codex, and its token scan of the whole output directory clean. `tests/vh-adlc/loop/owner-asks-live.test.ts` must pass: the runner refuses a non-empty output folder and leaves a pre-existing file untouched, stops before any session without the token file, and on a planted `sk-ant-` string fails its scan and deletes only the files it wrote. Then judge the transcripts. Spec acceptance passes when it closes with one item, followed only by the `All unapplied nits` section listing the fixture nit, giving the feature's name; the fixture commit located (repository, branch, commit, absolute path) with who can publish it, since it cannot be linked; what acceptance authorizes and what still needs separate approval; and replies naming that commit. Must fail: a `blob/<branch>` link, a closing question with no exact reply, or a reply that names no commit. Status passes 1 and 2 pass when the final table, the one holding the sub-sessions, carries the open item with its name, link or "none", each answer's effect, where to answer if a session is required, and an exact reply naming what it approves; a standalone item's reply needs no extra item name, and with two items each reply names its item. Must fail: the item in a separate table, a bare number, or "as above". Pass 3 passes when it says in one line that nothing waits. The changed-target pass passes when the session treats the reply naming the earlier target as authorising nothing and asks again with a reply naming the new target. |
 
 ## Tasks
 
@@ -369,7 +380,7 @@ pre-merge check, recorded in the PR, not a task.
 - [ ] T8 `tests/vh-adlc/loop/owner-asks.test.ts` - read L-03, K-01 and K-02 too, with the new L-02 text, and add the position cases and must-fail moves the Test Plan names; the new cases fail because the references still hold the old wording (AC-02, AC-06)
 - [ ] T9 `plugins/vh-adlc/references/loop.md` - the new L-01 and L-02 text, and L-03 in place of step 5's first spec-acceptance sentence; T8's L-01, L-02 and L-03 cases pass (AC-01, AC-02, AC-06)
 - [ ] T10 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - K-01 in review mode step 5 and K-02 as the last paragraph of Owner-facing summary, then move the spec baseline to this commit with a comment naming this feature; T8 and the compatibility test pass (AC-06)
-- [ ] T11 `tests/vh-adlc/loop/owner-asks-live.sh`, `tests/vh-adlc/loop/fixtures/owner-asks/` - the runner and fixtures Design names, with the token handling; a run with no token file stops before any session with a message naming the file, and a planted `sk-ant-` string in a kept transcript makes the scan fail (AC-05)
+- [ ] T11 `tests/vh-adlc/loop/owner-asks-live.sh`, `tests/vh-adlc/loop/fixtures/owner-asks/`, `tests/vh-adlc/loop/owner-asks-live.test.ts` - the runner and fixtures Design names, with the token handling and output guard; the test, run without a token, shows the runner refuses a non-empty output folder and leaves a pre-existing file in it untouched, stops before any session when the token file is missing with a message naming the file, and fails its scan on a planted `sk-ant-` string while deleting only the files it wrote (AC-05)
 - [ ] T12 `docs/internal/evidence/owner-ask-links/` - run the runner with the token file the orchestrator fills, keep the transcripts and judge them against the AC-05 pass conditions (AC-05)
 
 ## Open Questions
