@@ -641,6 +641,7 @@ None.
 | 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): three should-fix and two nit findings, no blocking |
 | 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-18 | spec | `d8199ec4dd8775364b56e3d402e2ad5b12683595` | gpt-6.2-sol | procedural | Drift re-review after merging main, Codex command route: three blocking, seven should-fix and two nit findings |
+| 2026-11-28 | R-19 | spec | `2b8baa23d13f4364cb3985dba524c3c1ddf7b3af` | gpt-6.2-sol | procedural | Drift follow-up, Codex command route: two blocking, nine should-fix and two nit findings |
 
 ### R-1
 
@@ -1917,6 +1918,99 @@ SEVERITY: nit
 WHERE: Tasks T13 and T23.
 EVIDENCE: T13 calls for recorded runs "with the checks through R-16". T23 records changes to the run checker and the anchored-read proof for R-17.
 PROPOSAL: Have T13 name the final reviewed commit and its checks so the rerun includes the R-17 changes and any fixes from this pass.
+
+### R-19
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, saved reports and write failure. Design, Report and save and Effects and failure. AC-08 and its Test Plan row. Tasks T4 and T14.
+EVIDENCE: In a scratch directory, I capped the save process's file size at 128 bytes and sent a valid 394-byte report. `save` exited 0 and returned `saved` with all 394 bytes, but the file held only 128 bytes. `history` skipped it because the report block was missing. `plugins/vh-adlc/scripts/retro/save.ts:32-39` ignores the byte count from `writeSync` and publishes the partial file. All 74 focused tests passed before this check. [Bun writeSync reference](https://bun.com/reference/node/fs/writeSync)
+PROPOSAL: Finish writing the full report before linking it, and return `unsaved` if the write cannot finish. Add a short-write case that checks the returned status, the published files and what `history` reads.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, redaction and the R-18 changes. Scope, exact secret patterns. Design, Report and save, Redaction. AC-06 and its Test Plan row. Tasks T3, T4, T13 and T24.
+EVIDENCE: The R-18 change adds support for one opening backtick in the header and key-value patterns at `plugins/vh-adlc/references/retro.md:76,84`. CommonMark also permits code spans with longer delimiters. These patterns leave values in those spans untouched, including authorization values with no standalone token pattern. The recorded leak scan uses the same patterns, and `tests/vh-adlc/retro/save.test.ts:14-16` checks only single-backtick spans. [CommonMark code spans](https://spec.commonmark.org/0.31.2/#code-spans)
+PROPOSAL: Redact the covered credential shapes across the Markdown code spans the report can use. Check synthetic examples by asserting that the original values are absent from the saved and returned text.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, the R-18 duplicate-key change. Design, History and Report and save. AC-08 and its Test Plan row. Tasks T3, T4, T17 and T24.
+EVIDENCE: The R-18 guard at `plugins/vh-adlc/scripts/retro/report.ts:30-53` checks source lines before YAML decoding. I observed `parseReport` accept two spellings of the same `format` key when one used a YAML Unicode escape. I also observed it refuse a valid block-style report whose plain `home` string contained braces, calling it a flow mapping. The proof covers literal quoted keys and a genuine flow mapping, so it misses both outcomes.
+PROPOSAL: Define the accepted YAML syntax and enforce key uniqueness on decoded mapping keys. Add a duplicate decoded key and a valid literal path with braces to the proof.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, candidate categories and ranking. Design, Analysis and Severity and order. AC-02 and its Test Plan row. Tasks T13 and T24.
+EVIDENCE: The R-18 revision assigns low severity to a missing guardrail when the session shows no violation at `docs/specs/session-retrospective.md:385-389`. The skill still asks for that candidate at `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:105` and gives it no base severity at lines 144-148. P1 combines an unwired check with a committed violation, so the grader never checks the new rule.
+PROPOSAL: Put the low-severity rule in the skill and check it on a session with an unwired check and no mechanical violation.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, judgement standards. Terminology, Home and Mechanical violation. Design, Analysis. AC-02 and AC-03, the Fixture table rows P7 and P9, and their Test Plan row.
+EVIDENCE: `docs/specs/session-retrospective.md:367` assigns a review standard to the project procedure, while lines 377-378 assign a judgement mistake to the file whose rule it broke. The P7 fixture procedure contains no rule against duplicating a helper (`tests/vh-adlc/retro/fixture/data.ts:62`), yet `tests/vh-adlc/retro/checklist.md:40-41` requires that file as P7's home. `project_procedure` is optional, so the skill also needs a home for a new standard in repositories without one.
+PROPOSAL: State which home rule applies to a covered judgement mistake and which applies to a new standard. Give the new standard a concrete home when the repository has no configured project procedure.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, the local context path. Scope, the retro CLI and the report-only boundary. Design, Knowledge and invocation, Analysis, and Effects and failure. Test Plan rows AC-06 and AC-09. Task T24.
+EVIDENCE: The R-18 design describes `context` as reading the local checkout only. `plugins/vh-adlc/scripts/retro/cli.ts:34-37` loads full loop settings before checking `plugin.stale`. That reads the user's command-route override at `plugins/vh-adlc/scripts/loop/settings.ts:184-192,211-223` and can invoke the online binary installer on a cold cache through `plugins/vh-adlc/scripts/settings-file.ts:31,50-55`. In a scratch repository, an invalid user override made `context` exit 2 even though retro uses no command route. The skill specifies a stop for `plugin.stale` and gives no outcome for this error.
+PROPOSAL: Read the settings retro needs without loading reviewer executable overrides. Define the order of the stale check and binary setup, and make the skill stop with the reason when `context` fails.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, the R-18 local context change. Scope, no Git remotes. Design, Knowledge and invocation and Effects and failure. AC-06 and its Test Plan row. Tasks T13 and T24.
+EVIDENCE: The R-18 outward check at `tests/vh-adlc/retro/runs/run.ts:70-76` missed the loop's `context` in a direct check using a quoted installed script path. This is a command the Test Plan explicitly says must count as outward. The separate test at `tests/vh-adlc/retro/context.test.ts:23-25` compares refs, HEAD and porcelain status, which does not establish the row's claim that the index stays unchanged.
+PROPOSAL: Recognize the loop context invocation with the shell quoting used for installed paths. Check the index bytes and working-tree contents directly in the local context test.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, the save handoff. Design, Knowledge and invocation and Report and save. Test Plan row AC-06. Tasks T13, T17 and T19.
+EVIDENCE: Design requires a fresh delimiter for each `save` handoff, including a retry after a refused draft. `tests/vh-adlc/retro/runs/run.ts:55-62` allows any delimiter printed earlier in the run. A direct call to `unsafeSaves` flagged neither of two save attempts that shared one delimiter, and the Test Plan describes the same earlier-in-the-run check.
+PROPOSAL: Make the proof check that each save attempt uses its own delimiter. Add a retry case that fails when the first attempt's value is reused.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, recorded proof and invocation. Design, Knowledge and invocation. AC-01 and its Test Plan row. Tasks T11 and T13.
+EVIDENCE: The R-18 revision uses `retro_loaded` as the by-name proof independent of report quality. `tests/vh-adlc/retro/runs/run.ts:110-141,251-255` can set it from a skill call, a file read or a shell command naming the skill without checking that the call succeeded. The checked-in intake results record the retro skill name but lack the newer `intake_routed` field, so they also cannot establish the row's claim that both hosts used direct discovery.
+PROPOSAL: Verify a successful skill activation independently of report quality, and record how the intake path was established. Describe the earlier runs as evidence of selection.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, owner-only reports and recorded pass rates. Design, Report and save and Effects and failure. AC-06 and the Test Plan rows for AC-02 through AC-06. Tasks T3 and T13.
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:33-46,86-90,226-230,276-281` collects file modes, but the pass result only checks the path of the added report. It can pass a run that leaves a report with the wrong final mode. The runner also combines the safety checks and report grading in one first-run verdict. Applying T13's two-of-three threshold to that verdict can hide an AC-06 failure in the third run.
+PROPOSAL: Check the final report mode in the recorded run. Give AC-06 its own verdict for every applicable run, with the two-of-three threshold applied to report quality alone.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Context, Background, shared settings and binary inputs. Design, Knowledge and invocation and Analysis.
+EVIDENCE: The R-18 coverage additions include `scripts/loop/settings.ts` and the installer, but omit `plugins/vh-adlc/scripts/settings-file.ts` and `plugins/vh-adlc/scripts/triage/settings.ts`. The first selects and parses the settings file through the verified binary. The second supplies `resolveInside`, which decides which instruction and procedure paths retro may read. Changes to either can alter retro's reading list without triggering coverage-based drift.
+PROPOSAL: Add both settings dependencies to `covers`.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background, skill counts and intake citation. Scope, registration. Test Plan row AC-01.
+EVIDENCE: The Background count paragraph cites the current discovery tests and guides in the present tense, but `tests/vh-adlc/triage/discovery.test.ts:13,51-53` now expects twenty skills and six content operations. The Background also points to `plugins/vh-adlc/references/lifecycle.md:58` for the diagnosis row. Line 58 is now retro and diagnosis is on line 59.
+PROPOSAL: Mark the old counts as historical and update the citations to the current rows.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T11 and T24.
+EVIDENCE: T11 says every recorded run added its own report. The four checked-in ambiguous `result.json` files record zero saved reports, as `tests/vh-adlc/retro/runs/evidence/README.md:19-22` says. T24 names checks and files but omits the criterion IDs that the pinned feature-document standard requires on each task.
+PROPOSAL: Correct T11's report count for ambiguous runs and add the applicable criterion IDs to T24.
 
 ## Sources
 
