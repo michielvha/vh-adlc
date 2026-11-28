@@ -141,10 +141,16 @@ function prose(words: number, first: string, seed = 0): string {
   }
   return sentences.join(" ");
 }
+/** Splits prose into paragraphs of about `size` words, always ending a paragraph at the end of a sentence. */
 const paragraphs = (text: string, size: number) => {
-  const words = text.split(" ");
+  const sentences = text.match(/[^.!?]+[.!?]+(\s+|$)/g) ?? [text];
   const chunks: string[] = [];
-  for (let i = 0; i < words.length; i += size) chunks.push(words.slice(i, i + size).join(" "));
+  let current: string[] = [];
+  for (const sentence of sentences) {
+    current.push(sentence.trim());
+    if (current.join(" ").split(/\s+/).length >= size) { chunks.push(current.join(" ")); current = []; }
+  }
+  if (current.length) chunks.push(current.join(" "));
   return chunks;
 };
 const figure = (src: string, alt: string, caption: string) => `<figure>\n<img src="${src}" alt="${alt}">\n<figcaption>${caption}</figcaption>\n</figure>`;

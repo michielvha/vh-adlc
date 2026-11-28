@@ -229,7 +229,8 @@ their evidence and expose changed recommendations or unknowns to the owner.
 Let the editor finish its turn and use its final return; do not interrupt or
 close it after an earlier message. List every entry of the editor's last
 `Presentation repairs` line in the handoff, quoting each entry in the editor's own
-words, label included, on its own line marked `applied` or `open`. Quote every
+words, label included, on its own line marked `applied` or `open` on that same
+line. Quote every
 entry even when you also summarize them, for example:
 
 ```text

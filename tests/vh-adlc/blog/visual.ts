@@ -523,6 +523,9 @@ export function literalArguments(input: string, names: string[]): { name: string
   for (const match of input.matchAll(pattern)) {
     const start = match.index + match[0].length - 1;
     const body = input.slice(start, jsClose(input, start) + 1);
+    // A call whose only argument is the map variable receives each array element whole.
+    const whole = maps.find((m) => m.start < start && start < m.end && body.replace(/\s/g, "") === `(${m.variable})`);
+    if (whole) { for (const v of whole.values) found.push({ name: match[1], literal: v }); continue; }
     const map = maps.find((m) => m.start < start && start < m.end && body.includes(`\${${m.variable}}`));
     for (const lit of body.matchAll(LITERAL)) {
       if (lit[3] === undefined) { found.push({ name: match[1], literal: decode(lit[1] ?? lit[2] ?? "") }); continue; }
@@ -741,6 +744,11 @@ export function addedTreatmentsBetweenParagraphs(original: string, revised: stri
   return kinds.every((b, n) => {
     if (b.kind !== "figure" && b.kind !== "quote") return true;
     if (before.has(b.lines.join("\n"))) return true;
-    return kinds[n - 1]?.kind === "prose" && kinds[n + 1]?.kind === "prose";
+    // Step over neighbouring treatments: the nearest other blocks on both sides must be paragraphs.
+    const isTreatment = (k?: Block) => k?.kind === "figure" || k?.kind === "quote";
+    let a = n - 1, z = n + 1;
+    while (isTreatment(kinds[a])) a--;
+    while (isTreatment(kinds[z])) z++;
+    return kinds[a]?.kind === "prose" && kinds[z]?.kind === "prose";
   });
 }

@@ -624,3 +624,17 @@ describe("visual reading R-61 checks", async () => {
     expect(fold(raw(EDITOR))).toMatch(/is labelled `irrelevant image` and not also `unsupported visual`/);
   });
 });
+
+describe("visual reading mapped call objects", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("a call mapped over an array of argument objects reads each object's strings", () => {
+    const js = 'const p="/pkg"; const r=await Promise.allSettled([{cmd:`cat ${p}/agents/vh-adlc-blog-editor.agent.md`},{cmd:"ls -a; cat AGENTS.md"}].map(x=>tools.exec_command(x)));';
+    expect(visual.literalArguments(js, ["tools.exec_command"]).map((l) => l.literal)).toEqual(["cat /pkg/agents/vh-adlc-blog-editor.agent.md", "ls -a; cat AGENTS.md"]);
+  });
+  test("added treatments placed together still sit between two paragraphs", () => {
+    const original = "# T\n\nOne.\n\nTwo.\n";
+    const fig = '<figure>\n<img src="a.png" alt="a">\n<figcaption>c</figcaption>\n</figure>';
+    const quote = '<blockquote class="pull-quote">\n<p>q</p>\n<cite>F</cite>\n</blockquote>';
+    expect(visual.addedTreatmentsBetweenParagraphs(original, original.replace("One.\n\nTwo.", `One.\n\n${fig}\n\n${quote}\n\nTwo.`))).toBe(true);
+  });
+});
