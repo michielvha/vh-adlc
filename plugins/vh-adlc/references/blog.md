@@ -67,6 +67,31 @@ Read a new editing setup against a small representative sample before a batch.
 One unchanged keep-example does not establish that every article can be rewritten
 without review.
 
+## Write a task guide
+
+Put the audience's starting state, required checks, steps and visible end result
+on the reader path. Separate journeys such as first setup, restore and migration
+when they start from different states. Put operator internals, fixture notes and
+release machinery in repository reference docs. Keep them out of the main
+steps and promotional links. Link a prerequisite or exception at the step that
+needs it. Keep commands and safety checks in text the reader can use without
+the images.
+
+During rehearsal, capture a real screenshot where readers need to find a
+control, recognize a key state or confirm success. Capture the matching release
+and role using a disposable setup and synthetic data. Use screenshots of the
+form and result beside the steps they explain. Crop to the relevant region,
+inspect the image for readable UI and private data, and add descriptive alt text
+and a short caption. Keep screenshots of real credentials and internal data out
+of public material. A mockup cannot serve as evidence of the released UI.
+
+Check each screenshot in the rendered draft at a narrow reader width when a
+preview is available. Follow the adopter's asset rules and keep capture and
+publication within the authorized scope. If the screen, capture or rendered
+preview is unavailable, record the exact gap in the handoff. A successful run
+through the product does not establish that the guide has a usable screenshot.
+A short guide still needs this pass when it asks the reader to use a UI.
+
 ## Promote mode
 
 `vh-adlc-blog promote <project or article>` reuses this writer and editor. Start
@@ -96,7 +121,9 @@ Implementation tests alone do not prove that the article or social copy is sound
 
 Dispatch `agents/vh-adlc-blog-editor.agent.md` in a separate context with the
 original and candidate, source-position inventory, edit reasons, source evidence,
-voice references and protected spans. For a new article, supply the brief and
+voice references and protected spans. For task guides, also supply the actual
+screenshots, their provenance and placements, and observed rehearsal results.
+For a new article, supply the brief and
 notes instead of an original. Include social copy in a promotion run. Reuse a
 site-specific critic if the adopter explicitly requires it, but run one editorial
 procedure rather than two competing rewrites. Keep the shared editor as the

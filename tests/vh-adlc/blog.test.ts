@@ -69,6 +69,20 @@ describe("shared article and promotion contract", () => {
     expect(rehearsal).toContain("publication-ready");
   });
 
+  test("routes task guides through reader rehearsal and real UI screenshot review", () => {
+    expect(read("references/lifecycle.md")).toContain("public task guides");
+    expect(read("skills/vh-adlc-blog/SKILL.md")).toContain("real UI screenshot checks");
+    const guide = read("references/blog.md").split("## Write a task guide")[1]?.split("## ")[0];
+    expect(guide).toContain("visible end result");
+    expect(guide).toContain("release machinery in repository reference docs");
+    expect(guide).toContain("capture a real screenshot");
+    expect(guide).toContain("matching release and role");
+    expect(guide).toContain("record the exact gap");
+    const editor = read("agents/vh-adlc-blog-editor.agent.md");
+    expect(editor).toContain("Inspect each supplied screenshot against the adjacent step");
+    expect(editor).toContain("name the unverified check");
+  });
+
   test("shipping only suggests explicit promotion for public-facing work", () => {
     const ship = read("skills/vh-adlc-ship/SKILL.md");
     expect(ship).toContain("vh-adlc-blog promote");

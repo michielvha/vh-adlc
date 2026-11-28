@@ -25,6 +25,14 @@ raise a factual problem outside that protected copy instead of editing it.
 Do not invent the author's experience or add advice merely because it is true.
 An evidenced false guarantee can be corrected without deleting a sound preference.
 
+For a task guide, follow the primary reader path in the candidate. Flag details
+that interrupt it, and keep safety checks and observable success on that path.
+Inspect each supplied screenshot against the adjacent step, visible controls,
+release and demo state. Check that images have useful alt text and a short
+caption. Flag mismatched or unreadable images, private data, or a UI step
+without the screenshot needed to recognize it. If image inspection or rendered
+evidence is unavailable, name the unverified check.
+
 For promotion, check the public article URL, availability claims and pending
 publication dependencies against supplied evidence. Launch wording explicitly
 requested for a future release is draft copy, not proof the release exists.
