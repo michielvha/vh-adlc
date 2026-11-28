@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "All tasks done except the implementation review; T15 evidence current, AC-09 recorded as the owner's residual on #223."
+status: complete
+status_description: "Complete at R-64; AC-09 is the owner's accepted residual on #223. Ships as PR #75."
 branch: feat/blog-visual-reading
 issue: null
 goal: "Long-form articles reach the owner with a checked visual reading pass, and the editor reviews presentation as well as prose."
@@ -286,7 +286,8 @@ Six outputs are judged by meaning rather than matched by pattern: the AC-01 poin
   - Evidence: after R-61's fixes, all nineteen passed again in one run at 10f7cf8f, every result recording that commit, with version-excluded fingerprint `306d6f0e...` on both installed copies and the checkout; recorded at the top of `tests/vh-adlc/evidence/blog/README.md`.
   - Evidence: on the package after main's merge and the R-61 fixes, all nineteen passed: eighteen in one run at ce13bd73 and `ship-public` at 11651532, whose package is byte-identical (`git diff ce13bd73 11651532 -- plugins/vh-adlc` is empty), with version-excluded fingerprint `14960be2...` on every installed copy and the checkout; recorded at the top of `tests/vh-adlc/evidence/blog/README.md`.
   - Evidence: on the final package after R-63, every scenario passed in one run at 4fbd10e8 with no reruns: nine visual and nine existing scenarios on macOS, and `visual-rendered` three times in a row on Ubuntu 24.04.5, all codex-cli 0.172.0, with version-excluded fingerprint `9e2a9e02...` on every installed copy and the checkout; recorded at the top of `tests/vh-adlc/evidence/blog/README.md`.
-- [ ] T12 `docs/specs/blog-visual-reading.md` - current independent implementation review records every criterion and completion gate passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09)
+- [x] T12 `docs/specs/blog-visual-reading.md` - current independent implementation review records every criterion and completion gate passes (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09)
+  - Evidence: implementation review R-64 (Codex, gpt-6.2-sol) at f6f9783 returned AC-01 to AC-08 met and AC-09 not verified, recorded as the owner's residual on #223; `vh-adlc gate complete: pass (rules 1, docs 1fbe501)`.
 
 ## Open Questions
 
