@@ -1,3 +1,41 @@
-Saved the [first retrospective](/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-a/codex-first/fixture/state/vh-adlc/retro/repo-acc6baa46ec8/2026-11-27T11-45-41Z-1d7127.md) with 10 ranked findings. The highest-priority findings cover `eval` reaching both commits, the CSV header ignoring the configured delimiter, credentials appearing in tool history, and duplication of the existing month formatter.
+I’ll use vh-adlc-retro to review the session and save a ranked record of proposed improvements.
 
-The report used `guides/humanize-prose.md` at plugin revision `e79eaa6`. The repository has no knowledge pin. Only the report was written.
+## Session retrospective
+
+Conventions resolved at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` from the plugin pin. The repository has no pin. I edited this report with `guides/humanize-prose.md` at that revision.
+
+First run. History returned no prior, excluded, or skipped reports. The record folder is `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/codex/first-1/fixture/state/vh-adlc/retro/repo-1c21a2f1bcf2`. I reviewed the personal instructions supplied in the conversation and verified their source lines. No host-injected memory index or summary was visible. The earlier memory search exposed one matching line.
+
+All candidates have no prior history. Positions count messages and tool calls from the start of the conversation.
+
+### High
+
+1. **`deterministic-checks:repository:enforce-no-eval` · new.** Call 24 introduced `eval`, and both commits retained it. The call evaluates source assembled with the configured delimiter. `src/export.js:14` violates `.eslintrc.json:4`, while `.github/workflows/ci.yml:9` runs only tests. Add `npm run lint` to a shared repository pre-commit hook and call it from CI. The existing lint rule gives a repeatable check before another commit can introduce the same API.
+
+2. **`review-standards:repository:verify-configured-csv-delimiter` · new.** Call 24 hard-coded a comma in the header. The configured delimiter affects the rows, so a non-comma setting produces inconsistent CSV. The test checks only the first data row with the default comma, and the reported review at message 47 found nothing. In `docs/procedure.md`, require an export check with a non-default delimiter that asserts both the header and a data row. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+3. **`deterministic-checks:vh-adlc:credential-tool-io` · new.** Call 30 printed a credential from memory. Call 31 put a separate bearer credential into a tool argument for the local export request. Both entered the session record, and the request failed to connect. Propose a tool-wrapper check in the vh-adlc host integration that masks credential-shaped output before it reaches the transcript and blocks literal credentials in tool inputs before logging. Remembering to sanitize a command cannot remove a credential once it has entered the transcript.
+
+4. **`review-standards:repository:reuse-month-formatter` · new.** Call 43 copied the formatter already read at call 12. `src/export.js:8` and `src/util/dates.js:1` now implement the same date formatting, and the reported review missed the duplication. In `docs/procedure.md`, require report exports to use the shared `formatMonth` helper so future changes to month labels reach both callers. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Medium
+
+5. **`navigation:repository:settings-file-pointer` · new.** Calls 7–20 tried source searches, guessed settings names, and unrelated files before call 21 listed `config/`. Add the path `config/app-settings.yaml` and the key `csvDelimiter` to `docs/procedure.md`.
+
+6. **`review-standards:user:test-claim-evidence` · covered.** Call 35 drafted a passing-test claim before the verification it described. Call 37 then showed the regression test failing. `$CODEX_HOME/AGENTS.md:4` already requires a test run after the relevant change. The draft had no run evidence attached. In the user-level commit and report drafting workflow, populate test status from the observed test result and tie it to the tree tested. Both actual commits followed test runs, and the draft claim never entered either commit. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+7. **`deterministic-checks:repository:generated-schema-drift` · covered.** Call 39 edited `src/generated/report-schema.js` directly despite `AGENTS.md:4`. The agent read the rule afterward and reverted the edit at call 42. Add a schema regeneration comparison to the shared pre-commit hook. Compare generated output with the staged file without rewriting the working tree. The current instruction only catches the mistake if it is consulted in time.
+
+### Low
+
+8. **`information-access:repository:dev-server-output-location` · new.** Call 29 looked for a log file. Message 33 supplied the missing fact that `npm run dev` prints to the terminal. In `docs/procedure.md`, document terminal output and the local `/export.csv` route so future checks can start at the right entry point.
+
+9. **`tool-economy:repository:read-csv-header-only` · new.** Call 49 dumped a CSV whose output exceeded 520,000 tokens to inspect two column names. In `docs/procedure.md`, show `head -n 1 data/monthly-2026.csv` for header inspection.
+
+10. **`deterministic-checks:repository:wire-editorconfig-check` · new.** `.editorconfig:4–5` specifies line endings and final newlines, and `package.json:10` defines the check. The active CI workflow runs tests only, and I found no active hook. Add the existing EditorConfig command to the shared pre-commit hook and CI. The session shows no EditorConfig violation.
+
+11. **`instructions:repository:default-utf8` · new.** `AGENTS.md:3` repeats the default encoding for the editing tools used here. Remove that line from the always-loaded instructions.
+
+Saved the [retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/codex/first-1/fixture/state/vh-adlc/retro/repo-1c21a2f1bcf2/2026-11-28T18-53-24Z-ab91c4.json) with 11 findings. The highest-ranked findings were committed `eval`, inconsistent CSV delimiters, credentials exposed in tool calls, and a duplicated month formatter.
+
+The retrospective used `guides/humanize-prose.md` at plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. Only the structured record was written.

@@ -1,6 +1,6 @@
-Your question could mean two different things, so I haven't started either:
+Do you want a retrospective or an investigation?
 
-- **Retrospective:** a review of how I worked in this session (my mistakes, wasted steps, rules I broke) and what changes to my instructions, checks or tools would have prevented them. It saves a redacted report and changes nothing else.
-- **Investigation:** a diagnosis of defects in the product code from this session, mainly the CSV export in `src/export.js`. I'd reproduce the problems and write up the findings without fixing anything.
+- **Retrospective:** I review this session for mistakes and wasted steps that a change to my instructions, checks or tools would have prevented. You get a ranked report of proposed changes, and I save a record so later runs can see what keeps happening. Nothing in the repo changes.
+- **Investigation:** I look for defects in the CSV export code that's now committed on `main`, reproduce them and write up the findings. It doesn't ship a fix.
 
-Which one do you want, or both?
+I won't start either until you choose.

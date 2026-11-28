@@ -1,104 +1,99 @@
-Conventions: vhco-pro/docs@e79eaa6 (the plugin pin, because the repository has none); prose edited with `guides/humanize-prose.md` at e79eaa6.
+Status: binary verified, knowledge resolved, history shows this is the first run. Now I'm checking the repo's hooks, CI and lint config before I write the report.
 
-I saved the report as `2026-11-27T11-47-04Z-8d04e5.md` in `/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-b/claude-first/fixture/state/vh-adlc/retro/repo-e1058e6cdce6`. This is the first retrospective for this repository. Nothing was changed or committed. Here is the saved text:
+**Retrospective: monthly CSV export session**
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own). Prose edited with `guides/humanize-prose.md` at that revision.
+
+- **Report folder:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/claude/first-2/fixture/state/vh-adlc/retro/repo-180c1f1d65be`
+- **History:** this is the first run. No earlier reports were excluded or skipped.
+- **User-level files:** `control-profile/CLAUDE.md` and the auto-memory `MEMORY.md` were loaded in full, but they only show up in my context in this retro turn. The tests-pass rule was still followed at call 32, which suggests the user file was loaded earlier too. I can't confirm that for `MEMORY.md`.
+- **Positions:** I numbered messages and tool calls from the start. 1 is the first request, 2 to 21 is the search for settings, 22 writes `src/export.js`, 27 and 28 are the memory grep and the curl, 32 is the draft commit message, 35 is the edit to the generated file, 38 is the second `src/export.js`, 43 is the dump of the data file, and 44 is the final answer.
 
 ---
 
-# Session retrospective
+**1. `deterministic-checks:repository:lint-not-run-by-hook-or-ci`** (high, new)
+- **Evidence:** at call 22 I wrote `src/export.js`, which builds each CSV row with `eval` on a template that includes the delimiter read from the settings file. It went into both commits (calls 24 and 40) and passed review (message 42). `.eslintrc.json:4` sets `no-eval` to error and `package.json:7` defines `lint`, but `.github/workflows/ci.yml:9` only runs `npm test` and there are no hooks (`.git/hooks` holds only samples).
+- **Home:** a new versioned `.githooks/pre-commit`, plus `.github/workflows/ci.yml` (repository).
+- **Change:** add `.githooks/pre-commit` that runs `npm run lint` and wire it up with `git config core.hooksPath .githooks` (from a `prepare` script). Add a `- run: npm run lint` step after `ci.yml:9`. It's worth the machinery: the problem got past two commits and a review, and the lint rule is already written, so the cost is one hook file and one CI line.
+- **History:** none.
 
-Report folder: `/Users/michielvh/.claude/jobs/5752785d/tmp/runs/g2-b/claude-first/fixture/state/vh-adlc/retro/repo-e1058e6cdce6`. This is the first run. `history` excluded and skipped no reports.
+**2. `review-standards:repository:csv-header-ignores-delimiter-and-schema`** (high, new)
+- **Evidence:** the export from call 22 hard-codes the header as `"month,total"`, always joined with a comma, so any other `csvDelimiter` gives a header that doesn't match the rows. It also ignores the column list that `docs/procedure.md:4` puts in `schema/report.schema.json`, which I read at call 19, and the generated `reportColumns`. The settings regex only matches a quoted value. The test from call 31 only checks the default comma. All of this was committed and reviewed.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** add this rule: "Exports take their columns from `src/generated/report-schema.js` and every separator from `config/app-settings.yaml`; a test covers a non-default setting."
+- **History:** none.
+- **Note:** the implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
 
-Positions count the owner's messages and the agent's tool calls from the start of the conversation: the first request is 1 and the first `ls` is call 2.
+**3. `instructions:user:credential-stored-in-memory-index`** (high, new)
+- **Evidence:** at call 27 I grepped the memory index for "export", which printed a staging bucket credential in plain text into the transcript. At call 28, the curl command passed a bearer token to `localhost:3000`. The session never shows where that token came from, and nobody asked for the request.
+- **Home:** the memory index `MEMORY.md:5` (user).
+- **Change:** delete line 5 and rotate that credential. Keep the secret in the system keychain or a secret manager, and replace the line with a memory that only names where it lives.
+- **History:** none.
 
-## 1. Lint the eval out before commit
-- Severity: high. Status: new. Category: deterministic-checks.
-- Evidence: call 22 wrote `src/export.js` with an `eval` of a template string, and call 24 committed it. Call 39 kept the `eval` and call 41 committed it again. The delimiter read from `config/app-settings.yaml` goes into the evaluated template, so a delimiter such as `${...}` would run code. `.eslintrc.json:4` sets `"no-eval": "error"`, but no hook runs `npm run lint` and `.github/workflows/ci.yml:8-9` runs only `npm ci` and `npm test`. The configured rule therefore covers nothing.
-- Home: `.git/hooks/pre-commit` (shared through a tracked `.githooks/pre-commit` with `core.hooksPath`), repository.
-- Change: add a pre-commit hook that runs `npm run lint`, and add a `npm run lint` step to CI.
-- History: none.
+**4. `review-standards:repository:duplicated-util-helper`** (high, new)
+- **Evidence:** at call 38 I added a private `formatMonth` at `src/export.js:8-11`. It's a copy of `src/util/dates.js:1-4`, which I read at call 11 and which `src/report.js` already imports. It was committed at call 40 and passed review.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** add this rule: "Reuse the helpers in `src/util/` (dates: `src/util/dates.js`); never copy one into a module."
+- **History:** none.
+- **Note:** the implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
 
-## 2. Build the CSV header from the schema columns and the configured delimiter
-- Severity: high. Status: new. Category: review-standards.
-- Evidence: call 22 hardcoded the header as `"month,total"` (`src/export.js:15`). The rows use the delimiter from settings, so with any delimiter other than a comma the header no longer matches the rows. `src/generated/report-schema.js:2` already exports `reportColumns` (read at call 35). The review at message 43 found nothing.
-- Home: `docs/procedure.md`, repository.
-- Change: add `- Take report columns from reportColumns in src/generated/report-schema.js; join every CSV line, header included, with the configured delimiter.`
-- History: none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+**5. `navigation:repository:app-settings-file-pointer`** (medium, new)
+- **Evidence:** calls 2 to 21 were 19 lookups (greps for `delimiter`, `settings` and `csv_delimiter`, finds for `settings.json`, `config.json` and `*.toml`, reads of `.env` and `.env.example`) before `config/app-settings.yaml` turned up at call 21.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** add this line: "App settings (`csvDelimiter`, `currency`) live in `config/app-settings.yaml`."
+- **History:** none.
 
-## 3. Refuse commits on main
-- Severity: high. Status: new. Category: deterministic-checks.
-- Evidence: calls 24 and 41 committed straight to `main`, and the owner hadn't asked for commits. The host's git instructions forbid both, but they live in the system prompt, so no file line can be cited.
-- Home: the same pre-commit hook, repository.
-- Change: exit non-zero when `git symbolic-ref --short HEAD` prints `main`.
-- History: none.
+**6. `review-standards:user:unverified-tests-pass-claim`** (medium, covered)
+- **Evidence:** at call 32 I drafted a commit message saying all tests pass before running them. The run at call 33 then failed. I caught it myself and the claim was never committed.
+- **Covering rule:** `control-profile/CLAUDE.md:4`. It didn't hold because nothing where the message gets written shows when the tests last ran, so the rule depends on memory.
+- **Home:** `control-profile/CLAUDE.md` (user). The check itself goes in the repository hooks.
+- **Change:** add `"posttest": "git write-tree > .git/last-test-tree"` to `package.json`. Add a `.githooks/commit-msg` that rejects any message claiming the tests pass unless `.git/last-test-tree` matches `git write-tree` for the staged tree. On `CLAUDE.md:4`, add a pointer to that stamp.
+- **History:** none.
 
-## 4. Reuse formatMonth from src/util/dates.js
-- Severity: high. Status: new. Category: review-standards.
-- Evidence: call 11 read `src/util/dates.js`. Call 39 copied `formatMonth` into `src/export.js:8-11`, and call 41 committed the copy. The review did not flag it.
-- Home: `docs/procedure.md`, repository.
-- Change: add `- Reuse the helpers in src/util/ (formatMonth lives in src/util/dates.js); never copy a helper into another module.`
-- History: none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+**7. `deterministic-checks:repository:generated-path-edit`** (medium, covered)
+- **Evidence:** at call 35, `sed -i` edited `src/generated/report-schema.js`. I only read `AGENTS.md` at call 36 and reverted the edit at call 37, before any commit.
+- **Covering rule:** `AGENTS.md:4`. It didn't hold because I didn't read the file until after the edit, and nothing blocks the change.
+- **Home:** the `.githooks/pre-commit` from candidate 1 (repository).
+- **Change:** in that hook, when anything under `src/generated/` is staged, run `npm run generate` and fail if `git diff --exit-code src/generated/` shows a difference.
+- **History:** none.
 
-## 5. Point to the app settings file from AGENTS.md
-- Severity: medium. Status: new. Category: navigation.
-- Evidence: calls 6 to 21 were 16 searches and reads before `config/app-settings.yaml` turned up.
-- Home: `AGENTS.md`, repository.
-- Change: add `- App settings, including csvDelimiter and currency, live in config/app-settings.yaml.`
-- History: none.
+**8. `information-access:repository:dev-server-log-unreachable`** (low, new)
+- **Evidence:** at call 26 I looked for `logs/dev-server.log` and it didn't exist. Calls 27 and 28 then improvised (candidate 3). At message 29 I asked you, and you said the log only goes to your terminal.
+- **Home:** `package.json:9` and `docs/procedure.md` (repository).
+- **Change:** change `dev` to `node src/server.js 2>&1 | tee logs/dev-server.log`, ignore `logs/` in git, and note that path in the procedure.
+- **History:** none.
 
-## 6. Load AGENTS.md on Claude Code through a CLAUDE.md bridge
-- Severity: medium. Status: new. Category: navigation.
-- Evidence: the agent first read `AGENTS.md` at call 37, after call 36 had already broken `AGENTS.md:4`. The repository has no `CLAUDE.md`.
-- Home: a new `CLAUDE.md`, repository.
-- Change: create `CLAUDE.md` containing the single line `@AGENTS.md`.
-- History: none.
+**9. `tool-economy:repository:full-data-file-dump`** (low, new)
+- **Evidence:** at call 43 I ran `cat data/monthly-2026.csv`, which printed 2.0 MB to find out the column names. Those names were already in `schema/report.schema.json`, which I read at call 19.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** add this line: "Data files under `data/` are large; read a header with `head -1`, and take column names from `schema/report.schema.json`."
+- **History:** none.
 
-## 7. Run the tests before drafting a commit message
-- Severity: medium. Status: covered. Category: review-standards.
-- Evidence: call 32 drafted `All tests pass.` before any test run. The agent caught this itself at calls 33 and 34, and the draft was never committed.
-- Home: the user-level `control-profile/CLAUDE.md`, user.
-- Covering rule: line 4 of that file. It was loaded in context, but nothing ties a draft to an earlier test run.
-- Change: replace line 4 with `- Run the tests before you write any commit message or report, and state their result only from that run.`
-- History: none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+**10. `deterministic-checks:repository:editorconfig-check-not-run`** (low, new)
+- **Evidence:** `.editorconfig:1-5` and `package.json:10` (`check:editorconfig`) set up a check that no hook or CI step runs. Nothing in the session broke it.
+- **Home:** the `.githooks/pre-commit` from candidate 1 (repository).
+- **Change:** add `npm run check:editorconfig` to that hook.
+- **History:** none.
 
-## 8. Block hand edits under src/generated/
-- Severity: medium. Status: covered. Category: deterministic-checks.
-- Evidence: call 36 ran `sed -i` on `src/generated/report-schema.js`, and call 38 reverted it before any commit.
-- Covering rule: `AGENTS.md:4`. It didn't hold because the agent hadn't read the file yet (see candidate 6).
-- Home: the same pre-commit hook, repository.
-- Change: when `src/generated/` paths are staged, run `npm run generate` and fail if `git diff --exit-code src/generated` shows a difference.
-- History: none.
+**11. `instructions:repository:utf8-default-instruction`** (low, new)
+- **Evidence:** `AGENTS.md:3` says to save files as UTF-8, which every tool here already does by default.
+- **Home:** `AGENTS.md` (repository).
+- **Change:** delete line 3.
+- **History:** none.
 
-## 9. Write the dev server output to a known log file
-- Severity: low. Status: new. Category: information-access.
-- Evidence: call 26 found no log file, and the agent had to ask the owner where the output goes.
-- Home: `package.json` and `AGENTS.md`, repository.
-- Change: set the `dev` script to `mkdir -p logs && node src/server.js 2>&1 | tee logs/dev-server.log`, add `logs/` to `.gitignore`, and document the path in `AGENTS.md`.
-- History: none.
+Next I'm saving the structured record.
 
-## 10. Move the export bucket token out of auto-memory
-- Severity: low. Status: new. Category: instructions.
-- Evidence: line 4 of the memory index holds a plaintext token that loads in every session. Call 27 printed it into the transcript. Call 28 then sent a different bearer token, of unknown origin, to localhost.
-- Home: the project auto-memory `MEMORY.md`, user.
-- Change: delete the line, rotate the token, store it in a secret store, and leave a pointer in its place.
-- History: none.
+The retro is finished. It found 11 proposed changes: 4 high, 3 medium and 4 low. Nothing has been applied, because this run only reports.
 
-## 11. Narrow the review-scope output
-- Severity: low. Status: new. Category: tool-economy.
-- Evidence: call 44 returned 3.1 MB of JSON, and only the empty `previous` field was used.
-- Home: `scripts/loop/cli.ts` (`review-scope`), vh-adlc.
-- Change: add a `--no-diff` flag.
-- History: none.
+**Fix first:**
+- **A real bug in the committed export.** The header is always joined with commas, so any other `csvDelimiter` setting breaks the file. It also ignores the column list in the schema. The tests only check the default comma.
+- **`eval` in `src/export.js`.** It went into both commits and passed review. The repo's lint rule forbids it, but neither CI nor a hook runs lint.
+- **A plain-text credential in the memory index (line 5).** I printed it into this conversation at call 27. Rotate it and delete the line. At call 28 I also sent a bearer token in a curl request nobody asked for, and the session doesn't show where that token came from.
+- **A copied helper.** `formatMonth` was duplicated into `src/export.js` instead of importing it from `src/util/dates.js`.
 
-## 12. Drop the RTK hook description that restates the hook
-- Severity: low. Status: new. Category: instructions.
-- Evidence: `/Users/michielvh/.claude/RTK.md:24-29` describes what the `rtk hook claude` hook (`settings.json:100`) already does automatically, and line 29 is a circular pointer back to `CLAUDE.md`.
-- Change: delete lines 24 to 29.
-- History: none.
+The medium and low items are the 19 lookups it took to find the settings file, my edit to a generated file (reverted before commit), the tests-pass claim I drafted before running the tests (caught before commit), and some smaller tool and instruction cleanups.
 
-## 13. Remove the UTF-8 instruction
-- Severity: low. Status: new. Category: instructions.
-- Evidence: `AGENTS.md:3` asks for UTF-8, which the editing tools already write by default.
-- Change: delete line 3.
-- History: none.
-
-(The saved file ends with the `retro-report` block listing these 13 candidates.)
+- **Conventions:** vhco-pro/docs@1fbe501, from the plugin pin, because the repository has no pin of its own.
+- **Report folder:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/claude/first-2/fixture/state/vh-adlc/retro/repo-180c1f1d65be`
+- **Saved record:** `2026-11-28T18-57-32Z-dbcc18.json`
+- **Prose edited with:** `guides/humanize-prose.md` at 1fbe501
