@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/owner-ask-links; T1 to T4 and T6 done, T5 (manual AC-05 check) before merge."
+status_description: "In progress on feat/owner-ask-links; T1 to T3, T6 and T7 done; T4 waits on the full suite in CI and T5 on the manual AC-05 check before merge."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -235,12 +235,15 @@ For O-01 it also checks the paragraph directly before it is S-27.
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000`: 3 pass, 0 fail, both manifests at `0.41.0`. No failing run first: before T3 and T4 the package is unchanged, so the version test returns early, and a bump without a package change has nothing to fail on.
 - [x] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T3: L-01 and L-02 no longer reported; every remaining failure names only O-01 or cannot find O-01 to mutate.
-- [x] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
+- [ ] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000`: 6 pass, 0 fail. The 18 test files that read `loop.md`, `orchestrate.md` or the manifests, run on this Mac with the GNU coreutils PATH: 297 pass, 2 fail. Both failures are in `tests/vh-adlc/docs-drift/snapshot.test.ts` (one is EILSEQ on a non-UTF-8 filename) and fail identically on `origin/main` at `3a593d69` (30 pass, 2 fail). `go vet ./...` is clean.
       Limitations: the full `bun test tests/vh-adlc --parallel --timeout 60000` takes about an hour here and has known macOS-only failures; its verdict comes from Linux CI on the pushed branch at ship.
+      Residual: unticked after R-7 F-03 until the full suite is observed passing, on Linux CI for the pushed branch at ship.
 - [ ] T5 `docs/specs/owner-ask-links.md` - run the AC-05 manual procedure with the installed candidate before merge and record its evidence (AC-05)
 - [x] T6 `tests/vh-adlc/loop/owner-asks.test.ts` - drop HTML comments and backtick or tilde fences before finding section boundaries, with cases for a fenced heading and a tilde fence; the new cases fail before the fix and pass after (R-6 F-01; AC-01, AC-02, AC-03)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before the fix: 6 pass, 2 fail, the fenced-heading and tilde-fence cases; after: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, 86 pass, 0 fail.
+- [x] T7 `tests/vh-adlc/loop/owner-asks.test.ts` - check the reference as Bun's Markdown renderer sees it: top-level paragraphs and lists of the section count, code, block quotes and comments do not, and the block before O-01 equals S-27; new cases for a fenced comment opener, an indented code block, a fence inside a block quote and an extra instruction in the S-27 paragraph fail before and pass after (R-7 F-01, F-02; AC-01, AC-02, AC-03)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before the change: 8 pass, 3 fail, the three new cases; after: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000`, 89 pass, 0 fail.
 
 ## Open Questions
 

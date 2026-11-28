@@ -45,48 +45,61 @@ function requiredSentences(doc: string): Map<string, string> {
   return out;
 }
 
-// live blanks every HTML comment and every backtick or tilde code fence, so neither a fenced heading nor
-// fenced or commented text counts as part of the reference.
-function live(reference: string): string[] {
+// blocks renders a reference with Bun's Markdown renderer and returns the top-level blocks of one `## `
+// section, in order. A paragraph or a list keeps its text; anything else (code, block quotes, tables,
+// raw HTML) is kept as an empty block, so it holds its place but never counts as guidance. Comments are
+// dropped after rendering, where a comment opener inside code is already escaped.
+function blocks(reference: string, heading: string): string[] {
+  const html = Bun.markdown.html(reference).replace(/<!--[\s\S]*?-->/g, "");
   const out: string[] = [];
-  let fence = "";
-  for (const line of reference.replace(/<!--[\s\S]*?-->/g, "\n\n").split("\n")) {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
-    if (fence === "" && marker) {
-      fence = marker;
-      out.push("");
-    } else if (fence !== "") {
-      if (line.trim().startsWith(fence[0].repeat(fence.length)) && line.trim().replace(/[`~]/g, "") === "") fence = "";
-      out.push("");
-    } else out.push(line);
+  const tag = /<(\/?)([a-z][a-z0-9]*)\b[^>]*>/g;
+  const stack: string[] = [];
+  let section = "";
+  let open = -1;
+  let m: RegExpExecArray | null;
+  while ((m = tag.exec(html)) !== null) {
+    const [whole, close, name] = m;
+    if (!/^(p|ul|ol|li|blockquote|pre|table|div|h[1-6]|hr)$/.test(name)) continue;
+    if (!close) {
+      if (stack.length === 0) open = m.index + whole.length;
+      if (name !== "hr") stack.push(name);
+      else if (stack.length === 0 && section === heading) out.push("");
+      continue;
+    }
+    stack.pop();
+    if (stack.length > 0) continue;
+    const inner = html.slice(open, m.index);
+    if (name === "h2") section = `## ${text(inner)}`;
+    else if (section === heading) out.push(name === "p" || name === "ul" || name === "ol" ? text(inner) : "");
   }
   return out;
 }
 
-// paragraphs splits one `## ` section of a reference into its live paragraphs, each block between blank
-// lines being one paragraph.
-function paragraphs(reference: string, heading: string): string[] {
-  const lines = live(reference);
-  const start = lines.indexOf(heading);
-  if (start < 0) return [];
-  const after = lines.findIndex((l, i) => i > start && /^## /.test(l));
-  const body = lines.slice(start + 1, after < 0 ? undefined : after).join("\n");
-  return body.split(/\n\s*\n/).map(normalise).filter((p) => p !== "");
+function text(html: string): string {
+  return normalise(
+    html
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&"),
+  );
 }
 
 // missing lists every required sentence that is not live guidance in its named section, and O-01 when
-// the paragraph right before it is not S-27.
+// the block right before it is not exactly S-27.
 function missing(sentences: Map<string, string>, references: Record<string, string>, s27: string): string[] {
   const out: string[] = [];
   for (const [id, place] of Object.entries(PLACES)) {
-    const text = sentences.get(id);
-    if (text === undefined) {
+    const sentence = sentences.get(id);
+    if (sentence === undefined) {
       out.push(id);
       continue;
     }
-    const paras = paragraphs(references[place.file], place.section);
-    const at = paras.findIndex((p) => p.includes(normalise(text)));
-    if (at < 0 || (id === "O-01" && (at === 0 || !paras[at - 1].includes(normalise(s27))))) out.push(id);
+    const section = blocks(references[place.file], place.section);
+    const at = section.findIndex((b) => b.includes(normalise(sentence)));
+    if (at < 0 || (id === "O-01" && (at === 0 || section[at - 1] !== normalise(s27)))) out.push(id);
   }
   return out;
 }
@@ -156,6 +169,31 @@ describe("owner asks the owner can act on", () => {
       const changed = { ...references, [file]: references[file].replace(at, "~~~text\n" + at + "\n~~~") };
       expect(missing(sentences, changed, sentence27)).toEqual([id]);
     }
+  });
+
+  test("a fenced comment opener before L-02 and a comment after it leave L-02 live", () => {
+    const loop = references[LOOP];
+    const text = normalise(sentences.get("L-02")!);
+    const at = loop.split(/\n\s*\n/).find((p) => normalise(p).includes(text))!;
+    const changed = { ...references, [LOOP]: loop.replace(at, "```html\n<!--\n```\n\n" + at + "\n\n<!-- note -->") };
+    expect(missing(sentences, changed, sentence27)).toEqual([]);
+  });
+
+  test("L-02 as an indented code block, or fenced inside a block quote, fails the check", () => {
+    const loop = references[LOOP];
+    const text = normalise(sentences.get("L-02")!);
+    const at = loop.split(/\n\s*\n/).find((p) => normalise(p).includes(text))!;
+    for (const wrapped of ["    " + at, "> ```\n> " + at + "\n> ```"]) {
+      const changed = { ...references, [LOOP]: loop.replace(at, wrapped) };
+      expect(missing(sentences, changed, sentence27)).toEqual(["L-02"]);
+    }
+  });
+
+  test("another instruction added to the S-27 paragraph fails the O-01 placement", () => {
+    const orchestrate = references[ORCHESTRATE];
+    const changed = { ...references, [ORCHESTRATE]: orchestrate.replace(sentence27, `${sentence27} Verify that the issue labels are current.`) };
+    expect(changed[ORCHESTRATE]).not.toBe(orchestrate);
+    expect(missing(sentences, changed, sentence27)).toEqual(["O-01"]);
   });
 
   test("a document listing L-01 twice, or missing O-01, fails", () => {
