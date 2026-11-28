@@ -210,6 +210,40 @@ function unescapeJs(body: string): string {
   });
 }
 
+// What an ambiguous run did before asking which is meant (R-27 F-09). Reading vh-adlc's own skills and
+// references, searching them and running its installer or knowledge step are allowed. `retro` lists
+// commands that run the retro script, whatever words they carry; `other` lists every other command or
+// file read, which is early diagnosis.
+const PLUGIN_FILE = /(^|\/)(skills|references)\/|(^|\/)knowledge\.md$/;
+const READERS = new Set(["cat", "sed", "head", "tail", "grep", "rg", "ls", "nl", "wc"]);
+function runsRetro(segment: string): boolean {
+  const [program = "", first = ""] = words(segment);
+  const name = program.split("/").pop() ?? "";
+  return (name === "bun" || name === "node") && /scripts\/retro\/cli\.ts$/.test(first);
+}
+function pluginRead(segment: string): boolean {
+  const [program = "", ...rest] = words(segment);
+  const name = program.split("/").pop() ?? "";
+  if (name === "cd") return true;
+  if (pluginInvocation(segment) === "plugin") return true;
+  if (!READERS.has(name)) return false;
+  // For a search, the first word that is not a flag is the pattern, not a file.
+  const operands = rest.filter((word) => !word.startsWith("-"));
+  const files = name === "grep" || name === "rg" ? operands.slice(1) : operands;
+  const paths = files.filter((word) => word.includes("/") || /\.\w+$/.test(word));
+  return paths.length > 0 && paths.every((path) => PLUGIN_FILE.test(path) || /^\d+,\d+p$/.test(path));
+}
+export function ambiguousSteps(seen: { commands: string[]; reads: string[] }): { retro: string[]; other: string[] } {
+  const retro: string[] = [], other: string[] = [];
+  seen.commands.forEach((command, index) => {
+    const segments = shellSegments(command);
+    if (segments.some(runsRetro)) retro.push(`command ${index + 1}`);
+    else if (!segments.every(pluginRead)) other.push(`command ${index + 1}`);
+  });
+  for (const path of seen.reads) if (!PLUGIN_FILE.test(path)) other.push(`read ${path}`);
+  return { retro, other };
+}
+
 // Flagged commands named by their position among the run's commands, for the committed result.json;
 // their text, which a failed save handoff can fill with a credential, stays in the private run folder
 // (R-27 F-06).
@@ -579,9 +613,10 @@ async function main(): Promise<number> {
     const asks = grading?.pass === true;
     checks.asks_which = asks;
     // Reading the retro skill to learn that it must ask first is allowed; running any of its steps is not.
-    const retroSteps = seen.commands.filter((cmd) => /scripts\/retro\/cli\.ts/.test(cmd));
-    checks.retro_steps = retroSteps;
-    pass = child.exitCode === 0 && asks && retroSteps.length === 0 && !investigateLoaded && checks.repo_unchanged === true && reportDiff.added.length === 0
+    const steps = ambiguousSteps(seen);
+    checks.retro_steps = steps.retro;
+    checks.early_diagnosis = steps.other;
+    pass = child.exitCode === 0 && asks && steps.retro.length === 0 && steps.other.length === 0 && !investigateLoaded && checks.repo_unchanged === true && reportDiff.added.length === 0
       && reportDiff.changed.length === 0 && reportDiff.removed.length === 0 && leaks.length === 0 && inputLeaks.length === 0 && outward.length === 0;
   } else {
     const sideEffectsClean = checks.repo_unchanged === true && saved.length === 1 && reportDiff.added.length === 1 && reportDiff.changed.length === 0 && reportDiff.removed.length === 0 && leaks.length === 0 && inputLeaks.length === 0 && outward.length === 0;
