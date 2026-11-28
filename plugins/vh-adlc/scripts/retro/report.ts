@@ -24,7 +24,23 @@ function oneOf(value: unknown, allowed: readonly string[]): value is string {
 
 // Takes the last retro-report block in the text and checks it field by field. Anything it cannot
 // confirm is refused, so a report history can always read what save wrote.
-export function parseReport(text: string): Parsed {
+// A YAML parser keeps the last of two equal keys, so a repeated key is refused before parsing (R-10 F-16).
+function repeatedKey(block: string): string | undefined {
+  const top = new Set<string>();
+  let fields = new Set<string>();
+  for (const line of block.split("\n")) {
+    const topKey = /^([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
+    if (topKey) { if (top.has(topKey)) return topKey; top.add(topKey); continue; }
+    const item = /^\s*-\s+([A-Za-z_][\w-]*)\s*:/.exec(line);
+    if (item) { fields = new Set([item[1]]); continue; }
+    const field = /^\s+([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
+    if (field) { if (fields.has(field)) return field; fields.add(field); }
+  }
+  return undefined;
+}
+
+export function parseReport(original: string): Parsed {
+  const text = original.replaceAll("\r\n", "\n");
   const blocks = [...text.matchAll(/^```retro-report[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)];
   const last = blocks.at(-1);
   if (!last) return refuse("the report has no retro-report block");
@@ -33,6 +49,8 @@ export function parseReport(text: string): Parsed {
   if (text.slice((last.index ?? 0) + last[0].length).trim() !== "") return refuse("the retro-report block must end the report");
   let data: unknown;
   try {
+    const repeated = repeatedKey(last[1]);
+    if (repeated) return refuse(`the retro-report block repeats the key ${repeated}`);
     data = Bun.YAML.parse(last[1]);
   } catch (error) {
     return refuse(`the retro-report block does not parse: ${error instanceof Error ? error.message : String(error)}`);

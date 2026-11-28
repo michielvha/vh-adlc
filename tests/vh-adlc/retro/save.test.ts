@@ -88,6 +88,11 @@ test("save leaves no part of a quoted, structured or alphabetic credential (R-8 
   for (const part of [...words, `${words[0]}x`, `${words[1]}y`, `${words[2]}z`, basic, alphabetic]) expect({ part, leaked: saved.includes(part) }).toEqual({ part, leaked: false });
 });
 
+test("a valid report with Windows line endings is saved (R-10 F-16)", () => {
+  const result = save(join(scratch.make("crlf"), "reports"), report("Body.").replaceAll("\n", "\r\n"));
+  expect(result.body.status).toBe("saved");
+});
+
 test("saving a saved report again leaves its text unchanged", () => {
   const root = scratch.make("idempotent");
   const first = save(join(root, "a"), report(Object.values(secrets).map(([line]) => line).join("\n")));
@@ -129,6 +134,8 @@ const refusals: Record<string, string> = {
   keyMismatch: report("Body.", [candidate({ key: "tool-economy:repository:settings-file-pointer" })]),
   recursNotList: report("Body.", [candidate({ recurs: "earlier.md" })]),
   proseAfterBlock: `${report("Body.")}\nA closing paragraph after the block.\n`,
+  duplicateFormat: report("Body.").replace("format: 1\n", "format: 1\nformat: 1\n"),
+  duplicateField: report("Body.").replace('    severity: "medium"\n', '    severity: "medium"\n    severity: "low"\n'),
   twoBlocks: report(report("First draft.").replace("# Session retrospective\n\n", "")),
 };
 
