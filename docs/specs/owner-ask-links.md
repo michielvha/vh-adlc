@@ -261,6 +261,7 @@ None.
 | 2026-11-28 | R-5 | spec | `bf9c7e21` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 summary nit |
 | 2026-11-28 | R-5 | spec | `bf9c7e21` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-6 | implementation | `78359ccd` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 1 nit |
+| 2026-11-28 | R-7 | implementation | `115d353a` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 2 nits |
 
 ### R-1
 
@@ -563,6 +564,49 @@ SEVERITY: nit
 WHERE: Context / Owner summary, `docs/specs/owner-ask-links.md:70`
 EVIDENCE: The summary says “no test has run yet” at `78359ccd`. The same commit records automated evidence for AC-01 through AC-04, and both checker files passed in this review.
 PROPOSAL: Update the summary with the observed automated checks and the pending live-session check.
+
+### R-7
+
+CRITERION: AC-01 `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+VERDICT: met
+EVIDENCE: At `115d353a`, I compared `plugins/vh-adlc/references/loop.md:22` with accepted L-01. The text matches exactly and appears as a standalone paragraph under the required heading. All eight tests in `owner-asks.test.ts` passed, including the case that removes the exact-reply requirement.
+
+CRITERION: AC-02 `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
+VERDICT: met
+EVIDENCE: At `115d353a`, `plugins/vh-adlc/references/loop.md:24` matches accepted L-02 exactly and appears as a standalone paragraph under the required heading. It includes the fallback for denied, failed and unknown pushes. The eight sentence tests passed on the unmodified reference. F-01 records limits in that checker.
+
+CRITERION: AC-03 `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+VERDICT: met
+EVIDENCE: At `115d353a`, I compared `plugins/vh-adlc/references/orchestrate.md:148` and `:150` with S-27 and accepted O-01. The text matches exactly, and the two are consecutive standalone paragraphs in Communication and stops. The eight sentence tests passed on the unmodified reference. F-02 records a limit in the placement check.
+
+CRITERION: AC-04 Both plugin manifests carry the same version, changed from `origin/main`'s.
+VERDICT: met
+EVIDENCE: Both manifests at `115d353a` carry `0.41.0`, and both at the dispatch clone's `origin/main` (`f8fb4710`) carry `0.37.0`. Both named version tests passed, and the two checker files passed all 86 tests together. I stopped the full macOS plugin suite after it reported failures, including diagram and process tests that also failed at accepted baseline `bf9c7e21`.
+
+CRITERION: AC-05 A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
+VERDICT: not verified
+EVIDENCE: I installed `115d353a` from a scratch copy in isolated Claude Code and Codex configurations. Both installed references matched the candidate byte for byte, and `bun scripts/loop/cli.ts context` reported `0.41.0` from each installed package. Both hosts reported they were signed out, so I did not observe the acceptance request, the two status tables or the empty state.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / sentence check, Test Plan / AC-01 to AC-03, `tests/vh-adlc/loop/owner-asks.test.ts:48`
+EVIDENCE: In a scratch copy of `115d353a`, I put a fenced example containing the literal `<!--` before the unchanged L-02 paragraph and a separate closed HTML comment after it. Bun rendered L-02 as a live paragraph, but the checker reported it missing. The checker strips comments before identifying fences, so the comment match swallowed the live paragraph. All eight tests also passed when I moved L-02 into a four-space-indented code block or a fenced code block within a block quote.
+PROPOSAL: Identify Markdown block boundaries before checking for the required prose. Add regression cases for the live paragraph between the fence and comment and for both forms of code block.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Design / O-01 placement and sentence check, Test Plan / AC-01 to AC-03, `tests/vh-adlc/loop/owner-asks.test.ts:89`
+EVIDENCE: In a scratch copy of `115d353a`, I added "Verify that the issue labels are current." after S-27 in the same paragraph. All eight tests passed even though the paragraph immediately before O-01 now contains another instruction after S-27. The checker accepts a substring match. This only widens the wrong-placement check in the Test Plan row already reviewed in R-5.
+PROPOSAL: Compare the preceding live paragraph with the normalised S-27 text.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks / T4, `docs/specs/owner-ask-links.md:238`
+EVIDENCE: Checked T4 includes a passing full plugin suite in its done condition. The evidence beneath it reports an 18-file run with two failures, and the limitations leave the full run to Linux CI at ship.
+PROPOSAL: Record the focused result as observed and mark the full-suite check as pending until a passing run is observed at the applicable commit.
 
 ## Sources
 
