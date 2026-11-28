@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised for Codex drift re-review R-5; waiting for the follow-up spec review and renewed acceptance."
+status_description: "Follow-up review R-6 still blocks; waiting for the owner's proportionality answer before any revision."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when the forge shows its work finished, or when the sub-session is taken over and its worktree, branch and uncommitted changes are kept, and archives nothing outside its workstream that the owner has not picked."
@@ -290,6 +290,7 @@ None.
 | 2026-11-27 | R-4 | spec | `0ae4eab6` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
 | 2026-11-27 | R-4 | spec | `0ae4eab6` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-5 | spec | `bcdc2ea3` | gpt-6.2-sol | procedural | drift re-review: 1 blocking, 11 should-fix, 3 nit |
+| 2026-11-28 | R-6 | spec | `e23b29e8` | gpt-6.2-sol | procedural | drift follow-up: 2 blocking, 6 should-fix, 3 nit; convergence trigger fired, stopped for the owner |
 
 ### R-1
 
@@ -482,6 +483,85 @@ SEVERITY: nit
 WHERE: Context, Owner summary (cleanup paragraph). Design, Glossary (Taken over), Required sentences (S-36, S-56 and S-59), and How the rules read together (Cleanup listing).
 EVIDENCE: The wording left for implementation in R-4 is still in the shipped reference at `plugins/vh-adlc/references/orchestrate.md:211`. “No other session has taken over” can describe an approved replacement that has yet to start, even though the glossary counts the original session as taken over. A cleanup pick in that interval can trigger an unnecessary abandonment question. [Owner acceptance on #180](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7217295952)
 PROPOSAL: Use the defined term Taken over for the cleanup decision in each location.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary (paused sessions and worktree preservation). Scope, In scope (required sentences) and Out of scope (host archive action). Design, Glossary (Taken over) and Required sentences (S-36, S-56, S-57 and S-45). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).
+EVIDENCE: This revision tells the orchestrator to leave the session unarchived under S-57 but expressly keeps S-45 unchanged. S-45 directs the orchestrator to archive an approved paused session "as soon as its report is in the workstream ledger, before its replacement starts" (`docs/specs/workstream-orchestration.md:429`, `plugins/vh-adlc/references/orchestrate.md:172`). The reference's cross-reference applies both instructions to the same session. When the report is recorded and the host would remove a dirty worktree, one instruction says to archive immediately and the other says to wait. Acting on S-45 can destroy uncommitted work. S-57 also makes its uncertainty check explicit for the worktree alone, though S-56 requires preserving the branch and uncommitted changes too.
+PROPOSAL: Amend S-45 through this document so that batched approval permits archiving a paused session only after the ledger and preservation checks pass. Apply S-57 whenever preservation of the worktree, branch or uncommitted changes cannot be established.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (R-5 F-04 stated limit). Frontmatter goal. Context, Owner summary (Work finished). Design, Glossary (Work finished), Required sentences (S-55 and S-59), and How the rules read together (Forge read and Taken over is not finished).
+EVIDENCE: The new Scope limit says that "a closed issue with unpublished work is the risk the owner accepted under Q1". Q1 accepts mistaken issue closure for work with nothing to merge, such as an investigation. Unpublished changes may still need to be merged. Using issue closure as proof in that case can make the same open work disappear from the app that this feature is meant to protect. [Owner answer to Q1](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213902293)
+PROPOSAL: Keep the stated limit on fresh reads and extra cleanup states. Say that the orchestrator must establish that the item has nothing to merge before using issue closure as finish evidence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary (pending or failed sessions and general cleanup). Design, Required sentences (S-36 and S-59) and How the rules read together (Pending and failed sessions and Cleanup listing).
+EVIDENCE: This revision adds the pending or failed exception to the first part of S-59. Its last clause still requires an abandonment answer for any picked sub-session whose work is open and that is not taken over. A failed session the owner expressly approves ending while its feature stays open meets both clauses. S-36 permits archiving it, while the final clause of S-59 can leave it unarchived or elicit an abandonment decision the owner never intended to make.
+PROPOSAL: Limit the abandonment question to picked workstream sub-sessions with open work that qualify for neither takeover nor the approved pending or failed exception. Say that ending a pending or failed session leaves its work item open unless it independently meets a finish condition.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope (R-5 F-06 stated limit). Design, Upgrade, rollback and concurrency.
+EVIDENCE: The new Scope text says "a stale orchestrator follows the earlier rules until it is replaced". The existing rules at `plugins/vh-adlc/references/orchestrate.md:112,164-170` require an orchestrator that detects staleness to stop writing before doing anything else. An older running version and detected staleness are different conditions. Design also calls a source revert a rollback, but a running session keeps the plugin it loaded, and the documented update procedures include refreshing or reinstalling the plugin and starting a new session (`plugins/vh-adlc/references/loop-settings.md:124-127`, `docs/user-guides/managing-plugins.md:5-35`).
+PROPOSAL: Distinguish an older session that has yet to detect an update from an orchestrator that must stop after detecting staleness. Describe rollback through the running session, including publishing the reverted package, updating the client and starting a new session.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, In scope (required sentences and checker). Design, Required sentences (S-57) and Test changes. Acceptance Criteria and Test Plan (AC-01). Tasks (T8 and T9).
+EVIDENCE: AC-01's proof checks for the presence of the required text. T8's new uniqueness check is limited to the source documents. In a scratch copy with the revised S-56, S-57 and S-59 installed, I left the old ask-first S-57 paragraph in Close-out beside the new leave-unarchived rule. `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t 'workstream orchestration'` reported 15 passes. The planned checks can still pass with the conflicting instruction that prompted this revision.
+PROPOSAL: Require replacement of the old Close-out instructions in AC-01. Add a must-fail example that leaves the old ask-first S-57 paragraph beside the revised rule.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, In scope (glossary and checker). Design, Glossary and Test changes. Acceptance Criteria and Test Plan (AC-02). Tasks (T8 and T9).
+EVIDENCE: Design requires both definitions as rows of the glossary table. The revised AC-02 proof checks that the row text occurs inside `## Glossary` and tests moving it to another section. I put both revised rows in a fenced text block inside `## Glossary` in a scratch copy. The orchestration checks gave 15 passes. The proposed section restriction still sees both strings, even though neither is a table row.
+PROPOSAL: Check membership in the glossary table itself. Add a must-fail example with the two verbatim lines in a code block under the same heading.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test changes (version comparison). Acceptance Criteria and Test Plan (AC-04). Tasks (T7 and T9).
+EVIDENCE: The cited check returns early when `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` fails (`tests/vh-adlc/check.test.ts:226-233`). I ran the named Bun test in a scratch repository without an `origin/main` ref and observed one pass with no assertions. Manifest agreement and a green run in that state cannot establish the default-branch comparison required by AC-04.
+PROPOSAL: Require evidence of a successful read of the default-branch manifest and a comparison against that value. Treat an unavailable base as unverified for AC-04.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers. Context, Owner summary (plugin release). Scope, In scope (plugin manifests). Design, Upgrade, rollback and concurrency.
+EVIDENCE: The pinned `conventions/delivery.md:111-118` requires the document to name the affected artifacts and their publishing paths. Design names a plugin release but leaves out how the package reaches clients. Both marketplace catalogs point to `plugins/vh-adlc`. Antigravity also installs that directory directly from `main` (`.agents/plugins/marketplace.json:18-21`, `.claude-plugin/marketplace.json:18-19`, `docs/get-started/installation.md:98-106`). The catalogs and the skill that loads the reference are absent from `covers`, so changes to those paths can escape the feature's drift check (`internal/fresh/fresh.go:165-189`).
+PROPOSAL: Name the shared source package and its catalog and direct-install paths. Add the two catalogs and the orchestration skill to `covers` because they determine whether clients load the revised rules.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (incident and old grant) and Background (rejected alternative and baseline grant).
+EVIDENCE: The new rejected-alternative paragraph counts two archived open-PR sessions as workstream members. The ledger marks SEO #76 as outside the workstream and says another harness owns it. The old grant also expressly covered only the workstream's sub-sessions (`plugins/vh-adlc/references/orchestrate.md:29` at `4f17f9a0`), so the Owner summary overstates what that grant allowed when it attributes all three archives to it. [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Use blog visual reading as the example that the narrower change would still allow. Describe the outside-workstream archives separately from the early archive allowed by the old finish rule.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (validation and version) and Background (main release). Tasks (T7 evidence).
+EVIDENCE: The revised summary says the full suite matched main's macOS failures. T7 records one additional timeout in the feature suite and a pass in a separate run of that test. Background also credits `d0deac94` with releasing 0.34.0, but both manifests changed to 0.34.0 in `d57e27ac`. The later `d0deac94` is the base that already carried that version. [0.34.0 manifest change](https://github.com/michielvha/vh-adlc/commit/d57e27ac551b07dad02193019e9e6e534f70cd8e), [Later main base](https://github.com/michielvha/vh-adlc/commit/d0deac947b0a4c332783eccb37da2cd4adc8d8e6)
+PROPOSAL: Qualify the macOS comparison with the extra timeout and its separate rerun. Cite `d57e27ac` for the version change and `d0deac94` for the rebase comparison.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: nit
+WHERE: Scope (R-5 F-07 stated limit). Design, Upgrade, rollback and concurrency.
+EVIDENCE: The new Scope line lists the second-orchestrator, session-ID and unclear-result cases but gives no reason for the limit. The pinned feature-document convention requires a reason on the Scope line. The ledger already records the reason for the cut. [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Add the recorded reason that these mechanisms go beyond the accepted scope.
 
 ## Sources
 
