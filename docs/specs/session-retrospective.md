@@ -758,6 +758,7 @@ None.
 | 2026-11-28 | R-25 | spec | `fe79af8bfbe70e841929882063ced4467a1e670e` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation after R-24: one blocking (a leak-check false positive), three should-fix and four nit findings |
 | 2026-11-28 | R-26 | spec | `ed8b5647e098a15ec6845fe62c8a91e0bdcba94f` | claude-opus-5-5 | procedural | Host-route pass after R-25's fixes: four nit findings, nothing blocking; all R-25 findings resolved |
 | 2026-11-28 | R-26 | spec | `ed8b5647e098a15ec6845fe62c8a91e0bdcba94f` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-27 | spec | `f6412f79165fa1c465065650e32ed49f87dccef4` | gpt-6.2-sol | procedural | Drift re-review on the Codex command route after the main merge: seven blocking (three re-raise accepted limits D-05, D-07 and D-09; four harness, evidence and proof defects), seven should-fix and one nit |
 
 ### R-1
 
@@ -2887,6 +2888,113 @@ SEVERITY: nit
 WHERE: Sources (the mattpocock/skills `diagnosing-bugs/SKILL.md` entry: "the practice of describing a credential instead of quoting it, which the report follows")
 EVIDENCE: The ed8b5647 fix for R-25 F-06 rewrote this line. At 5863806, the page's Redact section (line 14) says "Redact every secret first: write `<REDACTED>` in its place". That is redaction with a marker, not describing the credential in your own words, which is what the Design and AC-06 now allow.
 PROPOSAL: Write "the practice of never showing a credential value (it writes `<REDACTED>` in its place); the report describes the credential instead", or drop the entry.
+
+### R-27
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary (recorded proof); Design, Knowledge and invocation (verified binary); Test Plan rows AC-01 through AC-07 (recorded runs); Tasks T13; `docs/reference/compatibility.md:158`
+EVIDENCE: The 16 recorded results name `cc737f47`. The rerun rule added at `f6412f79` omits the binary lock. The first-parent diff for merge `f298ecda` changes `plugins/vh-adlc/vh-adlc.lock.json` from 0.43.1 to 0.49.0. The installed plugin uses that lock to choose the binary for the required knowledge step. The recorded runs therefore leave that step unverified with the reviewed package. The dispatched binary also returned `vh-adlc gate planned: fail (spec_review_fresh; rules 1, docs 1fbe501)`, with `covered-drift` for R-26.
+PROPOSAL: Keep the results attributed to `cc737f47`. Add a verification task for the final package and include the locked binary, its installer, and the fixture and runner in the rule for deciding when recorded evidence needs to be refreshed.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary (AC-06 change); Design, Report and save (credential descriptions and patterns); AC-06; Test Plan row AC-06; `plugins/vh-adlc/references/retro.md:79-96`
+EVIDENCE: The recorded-run check rejects the safe sentence `The log described Bearer authentication-related errors.` I passed it to `leakFindings` and got `shown: bearer at offset 18`. The pattern at `references/retro.md:89` accepts ordinary hyphenated words after `Bearer`, so the proof fails a report that describes an authentication mechanism without quoting a value.
+PROPOSAL: Add this sentence as a must-pass example. Make the check distinguish a bearer value from a prose description and retain the literal checks for planted credentials.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (recorded-run login limit); Context, Owner summary and Background (host profile and login); Test Plan rows AC-01 through AC-07 (recorded runs); Tasks T13
+EVIDENCE: Scope says, "the recorded runs give the host its live login, which their shell could read". `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` links the owner's live Codex authentication file into the profile or supplies the live Claude access token in the environment. `tests/vh-adlc/retro/runs/run.ts:452-459` gives the resumed session shell access. The fixture session can reach reusable owner credentials supplied for host authentication. I checked the launch configuration without opening or using those credentials.
+PROPOSAL: Keep host authentication outside the fixture's shell and file permissions. Require the recorded-run setup to demonstrate that separation before resuming the fixture.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (report folder under directories controlled by another user); Context, Owner summary (owner-only history and accepted limits); Design, Session and report folder, History, Report and save, and Effects and failure; AC-06 and AC-09; Test Plan rows AC-06 and AC-09
+EVIDENCE: Scope says, "a report folder under existing directories that another local user controls is not detected". `plugins/vh-adlc/scripts/retro/folder.ts:54-67` checks a resolved target and returns the original path. `save.ts:31-57` and `history.ts:42-65` later operate by path. A user who can replace an ancestor between those operations can redirect the read or write after the checkout boundary and permissions have been checked.
+PROPOSAL: Refuse destinations whose ancestry another local user can replace, or anchor the file operations to the verified directory. Cover the failure path with a temporary fixture.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (credential on the line matching a user-level rule); Context, Owner summary (user-level inputs and accepted limits); Design, Analysis and Report and save; AC-06; Test Plan row AC-06
+EVIDENCE: Scope says a search "can copy a credential that sits on the matching line into the transcript". `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:80-82` asks the host to return that line in full and says no credential enters the transcript. The raw tool result reaches the host before the report is written. The planted-secret check detects a leak after it has occurred.
+PROPOSAL: Resolve the citation without returning the raw matching line to the host. Prove that a rule and a planted credential on the same line yield a usable file-and-line citation without adding the value to the transcript.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan row AC-06 (safe diagnostics and recorded findings); Tasks T13 (recorded results); `docs/internal/evidence/session-retrospective/README.md`
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:535-557` stores full command strings under `unsafe_saves`, `outward_commands`, and `path_in_commands`. A failed save handoff can put its entire input into `unsafe_saves`, including a value that the separate leak finding deliberately omits. At `run.ts:590-594`, both fields go into `result.json`, which the evidence procedure keeps in Git.
+PROPOSAL: Keep raw commands in the private run output. In the publishable result, record the check name and command position, and verify that a leaking failed command leaves no credential in that result.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Knowledge and invocation (stale plugin stop); Test Plan row AC-06 (applicable installation decides)
+EVIDENCE: `plugins/vh-adlc/scripts/retro/cli.ts:49-62` tries an exact installation path before considering a sibling version. In a scratch run with an exact user registration at 0.39.0 and an applicable project registration at 0.40.0 from the same marketplace, `context` selected 0.39.0 and returned `stale: false`. The Test Plan promises the registration that applies to this repository decides.
+PROPOSAL: Select the applicable registration across the same marketplace and plugin before comparing versions. Add the case where a matching user install coexists with a newer project install.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01; Test Plan row AC-01 (successful load and complete skill body); Tasks T13 (first and intake cases)
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:350-365` accepts any successful Claude `Skill` result. The Claude `Read` path only checks for the section headings and last line via `endsLike` at lines 411-421. I passed `actions` a successful `Read` result containing only those headings and the last line. It counted `vh-adlc-retro` as loaded without the frontmatter, title or procedural text.
+PROPOSAL: Define what confirms a native `Skill` load. For file reads, verify the returned skill body against the installed artifact after removing the host's line annotations, and cover a sparse read as a failing check.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary (ambiguous request); Design, Knowledge and invocation (ask before starting); AC-01; Test Plan row AC-01; Tasks T13 (ambiguous runs)
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:574-578` treats any shell command containing `scripts/retro/cli.ts` as a retro step. A file search that only looks for that string fails an otherwise correct clarification. On the investigation side, the proof checks whether the investigation skill loaded. It can pass an agent that starts diagnosis without loading the skill and then asks the expected question.
+PROPOSAL: Classify actual retro invocations and check for investigation actions before the clarification. Add an allowed instruction search and a disallowed early diagnosis to the proof.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (report shown before save); Design, Report and save; Test Plan rows AC-02 through AC-07 (pre-save report); Tasks T32 and T13
+EVIDENCE: For Codex, `tests/vh-adlc/retro/runs/run.ts:306-320` records command order at `item.completed`. The report check at lines 376-387 uses that position as the first save attempt. I passed `actions` a save start, a report message and then the save completion. `shownBeforeSave` returned `true`, although the report came after the attempt began.
+PROPOSAL: Use the first observed save start for the cutoff and pair its result separately. Test a report that arrives while the save is running.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Report and save (fresh delimiter); Test Plan row AC-06 (successful delimiter response for each attempt); Tasks T32 and T13
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:55-76` checks output text for a matching delimiter without receiving the exit result. I passed it a Codex delimiter call that exited 1 while its output contained the expected delimiter object, followed by a save using that value. It classified the save as safe.
+PROPOSAL: Carry the delimiter command's success status into the handoff check. Require a valid delimiter response from that successful call and test the same output from a failed call.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, History (reuse the matching slug and choose the most recent on disagreement); AC-07; Test Plan row AC-07; Tasks T13 (second runs)
+EVIDENCE: `tests/vh-adlc/retro/checklist.md:55-68` checks the recurrence status, severity and matched report names. It never compares a candidate's slug with the matched historical slug. A run can invent a different key for P2 or P3, cite the correct report, and pass. The fixture also gives each problem only one matching historical slug, leaving the conflict rule unproved.
+PROPOSAL: Check the key against the matched historical entry in the shown report and saved record. Add competing matches with different slugs to exercise the date and filename rules.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`; Scope (generic intake); Design, Knowledge and invocation; AC-01 and its Test Plan row
+EVIDENCE: The pinned feature-document standard says `covers` lists every path that can affect the feature. Generic intake reads `plugins/vh-adlc/references/authority.md` before proceeding (`plugins/vh-adlc/skills/vh-adlc/SKILL.md:16-21`). That reference determines the authority a selected operation inherits. The merge at `f298ecda` changed the file, but it is absent from `covers`.
+PROPOSAL: Add the authority reference to `covers` so changes to the permissions governing generic intake trigger a re-review.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`; Context, Owner summary (proof, limits and acceptance); Tasks T13; Review Log R-26 acceptance
+EVIDENCE: The summary still says the recorded runs will be repeated after re-acceptance, and presents pre-R-8 results as the latest counts. T13 already contains the later round at `cc737f47`, including a Codex first-run miss. The summary also says D-16 to D-20 await acceptance at lines 117-123 and says the owner accepted them at lines 159-160. The latter matches the recorded decision. [Owner acceptance on issue #101](https://github.com/michielvha/vh-adlc/issues/101#issuecomment-7243185540)
+PROPOSAL: State the R-26 acceptance once. Give the later run counts with their source commit and identify the proof still pending at the reviewed target.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan rows AC-01, AC-02 through AC-05, and AC-06
+EVIDENCE: AC-01 introduces the run list twice. The first-run checklist description says P6 must be absent twice. AC-06 runs the must-fail examples into separate transcript and repository checks. The duplicate intake wording and AC-06 punctuation were also recorded in R-26 F-01.
+PROPOSAL: State each run or checklist condition once. End the must-fail examples before introducing the transcript and repository checks.
 
 ## Sources
 
