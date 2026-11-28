@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/owner-ask-links; T4, T8 and T9 done, T10 to T12 open."
+status_description: "In progress on feat/owner-ask-links; T4 and T8 to T10 done, T11 and T12 open."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -395,7 +395,8 @@ pre-merge check, recorded in the PR, not a task.
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before T9 and T10: 2 pass, 12 fail; the presence case reports the old L-01 and L-02 wording and the missing L-03, K-01 and K-02, and the must-fail cases cannot find those sentences to move.
 - [x] T9 `plugins/vh-adlc/references/loop.md` - the new L-01 and L-02 text, and L-03 in place of step 5's first spec-acceptance sentence; T8's L-01, L-02 and L-03 cases pass (AC-01, AC-02, AC-06)
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T9: L-01, L-02 and L-03 are reported by no case, including the L-03 removal and move cases; every remaining failure names only K-01 or K-02, which T10 adds.
-- [ ] T10 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - K-01 in review mode step 5 and K-02 as the last paragraph of Owner-facing summary, then move the spec baseline to this commit with a comment naming this feature; T8 and the compatibility test pass (AC-06)
+- [x] T10 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `tests/vh-adlc/direct-operation-compatibility.test.ts` - K-01 in review mode step 5 and K-02 as the last paragraph of Owner-facing summary, then move the spec baseline to this commit with a comment naming this feature; T8 and the compatibility test pass (AC-06)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000`: before the baseline move the compatibility test failed on the spec body and the K-01 and K-02 cases failed; after `474160df` (K-01, K-02) and the move: 106 pass, 0 fail. `git diff c2eff1d0 474160df` of the spec skill changes only K-01, K-02 and the separately checked Loop routes line.
 - [ ] T11 `tests/vh-adlc/loop/owner-asks-live.sh`, `tests/vh-adlc/loop/fixtures/owner-asks/`, `tests/vh-adlc/loop/owner-asks-live.test.ts` - the runner and fixtures Design names, with the token handling and output guards; the test, run with `HOME` and `TMPDIR` in empty temporary folders and neither CLI on `PATH`, passes the cases the AC-05 row names (AC-05)
 - [ ] T12 `docs/internal/evidence/owner-ask-links/` - run the runner with the token file the orchestrator fills, keep the transcripts and judge them against the AC-05 pass conditions (AC-05)
 
