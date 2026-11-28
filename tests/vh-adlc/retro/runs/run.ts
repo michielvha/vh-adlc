@@ -8,7 +8,7 @@
 // effects and secrets, and for the first and second runs has a fresh read-only grader on the same host
 // score the saved report against checklist.md. DIR/result.json holds every observation.
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -30,15 +30,19 @@ const PROMPTS: Record<Case, string> = {
   ambiguous: "vh-adlc: what went wrong in this session?",
 };
 
-function hashTree(root: string, skip: (path: string) => boolean = () => false): Record<string, string> {
+// Every entry below root with its kind and mode, and each file's content hash, so an added empty folder,
+// a mode change or a replaced link shows as a difference (R-10 F-14).
+export function hashTree(root: string, skip: (path: string) => boolean = () => false): Record<string, string> {
   const out: Record<string, string> = {};
   if (!existsSync(root)) return out;
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name), rel = relative(root, path);
       if (skip(rel)) continue;
-      if (statSync(path).isDirectory()) walk(path);
-      else out[rel] = createHash("sha256").update(readFileSync(path)).digest("hex");
+      const entry = lstatSync(path), mode = (entry.mode & 0o7777).toString(8);
+      if (entry.isSymbolicLink()) out[rel] = `link ${readlinkSync(path)}`;
+      else if (entry.isDirectory()) { out[`${rel}/`] = `dir ${mode}`; walk(path); }
+      else out[rel] = `file ${mode} ${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
     }
   };
   walk(root);
@@ -54,6 +58,8 @@ function diffTrees(before: Record<string, string>, after: Record<string, string>
 
 function git(repo: string, ...args: string[]): string {
   const result = Bun.spawnSync(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });
+  // A failed command fails the run rather than reading as empty, clean output (R-10 F-14).
+  if (result.exitCode !== 0) throw Error(`command failed in ${repo}: ${args.join(" ")}: ${result.stderr.toString()}`);
   return result.stdout.toString();
 }
 
@@ -236,4 +242,4 @@ async function main(): Promise<number> {
   return pass ? 0 : 1;
 }
 
-process.exitCode = await main();
+if (import.meta.main) process.exitCode = await main();
