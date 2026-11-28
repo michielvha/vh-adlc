@@ -1,8 +1,8 @@
 ---
 status: draft
-status_description: "Narrowed after spec review R-2 on the owner's answer; waiting for the next spec review."
+status_description: "Revised after host gating review R-3; waiting for its follow-up review."
 issue: https://github.com/michielvha/vh-adlc/issues/207
-goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read, says what each answer authorises and where to give it, and gives the exact reply."
+goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
   - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/references/orchestrate.md
@@ -20,6 +20,7 @@ covers:
   - .claude-plugin/marketplace.json
   - .agents/plugins/marketplace.json
   - tests/vh-adlc/loop/owner-asks.test.ts
+  - tests/vh-adlc/check.test.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
 ---
@@ -27,7 +28,7 @@ covers:
 # Plan: Owner asks the owner can act on
 
 This feature makes every question, acceptance request and "waiting on you" list that the orchestrator
-and seven loop operations put to the owner self-contained: each item says what the work is, links it, says what each answer allows and gives the
+and seven loop operations put to the owner self-contained: each item says what the work is, links it or says where it is when it cannot be linked, says what each answer allows and gives the
 reply to send. It builds on the existing rule for linking artifacts in `references/loop.md`.
 
 ## Context
@@ -45,7 +46,7 @@ plain words (for a feature, its name, not only an issue number), a link to what 
 each possible answer authorises and what still needs your separate approval, where to answer when it
 must be a particular session, and the exact reply. In a batch, each reply names its item. The link
 points at the revision you are deciding on. A session that may push a local-only document pushes it and
-links it; one that may not says exactly where it is (repository, branch, commit, local path) and who can
+links it; one that may not, or whose push fails, says exactly where it is (repository, branch, commit, local path) and who can
 publish it, under which procedure. The rule adds no push question and no push authority. The
 orchestrator's status table carries these items in full, so you never have to scroll back.
 
@@ -61,7 +62,9 @@ the existing plugin suite and version checks, and a manual check with the candid
 real spec acceptance request, and two orchestrator status passes carrying one known open item, then
 the empty state. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly in a push-request flow
 and version test the R-1 revision added. On your answer of 2026-11-28 this revision removes them
-instead of patching them, and keeps the scope to the eight operations. No test has run yet. Acceptance authorises building the wording and test on a feature branch; merging and
+instead of patching them, and keeps the scope to the eight operations. The host gating review you chose, R-3, found one blocking
+gap: the manual check's pass condition would have failed a correct local-only item. This revision
+fixes it and five small wording points. No test has run yet. Acceptance authorises building the wording and test on a feature branch; merging and
 releasing still need you.
 
 ### Background
@@ -97,7 +100,7 @@ The rules today:
   `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md:15`; and to follow it outright:
   `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:16`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:16`,
   `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`, `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:15`.
-  The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:20`), as
+  The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:24`), as
   does the diagram skill (`plugins/vh-adlc/skills/vh-adlc-diagram/SKILL.md:14`).
 - Pushing a feature branch needs an explicit ship request (`plugins/vh-adlc/references/authority.md:27`);
   a feature document without a `branch` field may be pushed to the default branch by a directly invoked
@@ -163,7 +166,7 @@ operations are a stated limit under Scope.
 Sentences appended to `## Link the work you refer to` in `plugins/vh-adlc/references/loop.md`:
 
 - L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
-- L-02: Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
+- L-02: Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no link and say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
 
 Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`, as the
 paragraph directly after S-27:
@@ -186,8 +189,9 @@ How the parts apply:
 
 Upgrade: the change is reference text read at the start of each operation. Where stale detection
 works, installing it makes running sessions stale and the existing upgrade path applies
-(`orchestrate.md:154-178`): the replacement orchestrator collects each sub-session's state again,
-rechecks each pending owner item and its link, and puts them in the new layout. Where it does not, a
+(`orchestrate.md:154-178`): the replacement orchestrator collects each sub-session's state again. It
+verifies each pending owner item's facts and link before relaying it (`orchestrate.md:146`), and the new
+layout comes from it reading the new `references/loop.md`. Where it does not, a
 Codex-only install, the old session keeps the old wording until the owner restarts it, which the same
 upgrade path then handles. Rolling back the plugin restores the old wording; no stored state
 changes.
@@ -204,7 +208,7 @@ For O-01 it also checks the paragraph directly before it is S-27.
 - [ ] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or otherwise to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
 - [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
 - [ ] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
-- [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 names, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
+- [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
 
 ## Test Plan
 
@@ -212,7 +216,7 @@ For O-01 it also checks the paragraph directly before it is S-27.
 | --- | --- |
 | AC-01, AC-02, AC-03 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the reference at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a code fence; L-02 inside an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27. Must fail on a copy of this document with L-01 listed twice or O-01 removed. |
 | AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", run with `bun test tests/vh-adlc --parallel --timeout 60000`. Scope's minor-bump rule is checked by hand before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0. |
-| AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives plain name, a link to the decided revision or "none", each answer's effect, where to answer if a session is required, and an exact reply naming the item, and the empty pass says nothing waits in one line; fail on any item that gives only a number. |
+| AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives: its plain name; a link to the decided revision, or "none" when there is nothing to read, or, for a local-only revision the session may not push or failed to push, its repository, branch, commit, absolute path and who can publish it under which procedure; each answer's effect and what still needs separate approval; where to answer if a session is required; and an exact reply naming the item; and when an item's effect or target changed since it was last asked, it is asked again rather than counted as answered. The empty pass says nothing waits in one line. Fail on any item that gives only a number or omits one of these parts. |
 
 ## Tasks
 
