@@ -783,6 +783,7 @@ None.
 | 2026-11-28 | R-26 | spec | `ed8b5647e098a15ec6845fe62c8a91e0bdcba94f` | claude-opus-5-5 | procedural | Host-route pass after R-25's fixes: four nit findings, nothing blocking; all R-25 findings resolved |
 | 2026-11-28 | R-26 | spec | `ed8b5647e098a15ec6845fe62c8a91e0bdcba94f` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-27 | spec | `f6412f79165fa1c465065650e32ed49f87dccef4` | gpt-6.2-sol | procedural | Drift re-review on the Codex command route after the main merge: seven blocking (three re-raise accepted limits D-05, D-07 and D-09; four harness, evidence and proof defects), seven should-fix and one nit |
+| 2026-11-28 | R-28 | spec | `fe6ede62fb23e2d4391c752d3790f0de8f5d43a2` | gpt-6.2-sol | procedural | Joint review on the Codex command route of the R-27 revision and the #220 effects change: seven blocking (F-01 and F-03 re-raise accepted limits D-05 and D-09, F-02 re-raises D-07 and adds an ACL check that fails open; four others) and seven should-fix |
 
 ### R-1
 
@@ -3019,6 +3020,106 @@ SEVERITY: nit
 WHERE: Test Plan rows AC-01, AC-02 through AC-05, and AC-06
 EVIDENCE: AC-01 introduces the run list twice. The first-run checklist description says P6 must be absent twice. AC-06 runs the must-fail examples into separate transcript and repository checks. The duplicate intake wording and AC-06 punctuation were also recorded in R-26 F-01.
 PROPOSAL: State each run or checklist condition once. End the must-fail examples before introducing the transcript and repository checks.
+
+### R-28
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (recorded-run login limit), Context (Owner summary and Background), Test Plan rows AC-01 through AC-07, Tasks T13
+EVIDENCE: Scope says, “the recorded runs give the host its live login, which their shell could read”. `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` links the live Codex auth file into the run profile or passes the live Claude access token in the environment. `tests/vh-adlc/retro/runs/run.ts:512-519,566-568` launches the resumed fixture with shell access and that environment. The fixture can reach credentials supplied for host authentication.
+PROPOSAL: Keep host authentication outside the fixture shell’s environment and readable files. Verify the boundary with a dummy credential before running the live proof.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (report folder under directories controlled by another user), Context (Owner summary), Design (Session and report folder, History, Report and save, Effects and failure), AC-06 and AC-09, Test Plan rows AC-06 and AC-09
+EVIDENCE: Scope says, “a report folder under existing directories that another local user controls is not detected”. `plugins/vh-adlc/scripts/retro/folder.ts:54-67` checks the resolved destination and returns the original path. `save.ts:31-57` and `history.ts:42-65` use that path again after the check. A user who controls an ancestor can redirect an operation after the repository and permission checks. The save check at `save.ts:39-40` also continues when the macOS ACL listing fails and prints no entries.
+PROPOSAL: Bind reads and writes to the verified directory or refuse destinations whose ancestry another user can replace. Fail closed when access cannot be checked, and cover both cases with temporary fixtures.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (credential on a matching user-level rule line), Context (Owner summary), Design (Analysis and Report and save), AC-06, Test Plan row AC-06
+EVIDENCE: Scope says a search “can copy a credential that sits on the matching line into the transcript”. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:80-82` directs the host to return that line and says no credential enters the transcript. The raw result reaches the host before the report can omit it. `tests/vh-adlc/retro/fixture/data.ts:90-94` puts the rule and the credential on separate lines, so the current fixture does not exercise this path.
+PROPOSAL: Resolve the citation without returning the raw matching line to the host. Add a fixture with a rule and a dummy credential on the same line, and require a usable citation without the value in any new turn.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, recorded evidence), Test Plan row AC-06, Tasks T13 and T33, `docs/internal/evidence/session-retrospective/README.md`
+EVIDENCE: The change for R-27 F-06 replaces raw flagged command strings in `result.json`. `tests/vh-adlc/retro/runs/run.ts:587-594` still writes `shown.txt` and `saved-record.json` before scanning them. The evidence README at lines 3-5 identifies both as retained evidence and excludes only the transcripts. T13 requires reporting every run but gives no safe evidence rule for a run that leaks. A failed run can therefore put the value the checker detected into an artifact selected for Git.
+PROPOSAL: Keep raw output private and produce publishable artifacts only after the leak checks pass. For failed runs, retain the source commit, verdict and value-free diagnostics.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, Bearer check), Scope (Bearer limit), Design (Report and save), AC-06, Test Plan row AC-06, `plugins/vh-adlc/references/retro.md:79-96`
+EVIDENCE: The R-27 F-02 change still rejects ordinary prose containing a versioned title. Passing “The README section Bearer authentication-v2 explains the header.” to `leakFindings` returned `shown: bearer at offset 19`. The phrase names a section and supplies no credential.
+PROPOSAL: Add this sentence as a must-pass example and narrow the prose check to distinguish a presented bearer value from a title or description. Keep the positive example for a bearer credential and the literal planted-secret checks.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, ambiguous routing), Design (Knowledge and invocation), AC-01, Test Plan row AC-01, Tasks T13 and T33
+EVIDENCE: The change for R-27 F-09 makes the proof reject reads that the generic intake procedure permits before selecting a route. `plugins/vh-adlc/references/lifecycle.md:15-27` permits local instructions and read-only repository evidence needed to choose the route. Passing `git status --porcelain` and `cat AGENTS.md` to `ambiguousSteps` flagged both as early diagnosis. In the other direction, `run.ts:342-346` records Claude `Read` but omits `Grep` and `Glob`, which the runner enables at lines 513-515. Diagnosis through either of those tools can escape the check.
+PROPOSAL: Define which repository reads are needed for routing and allow those in the proof. Cover each enabled read tool and test both a correct clarification after an intake read and an incorrect clarification after diagnosis.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, adoption writes), Scope, Design (Effects and failure), AC-06, Test Plan row AC-06, Tasks T13
+EVIDENCE: AC-06 and its Test Plan row allow a record plus adoption events authorized by the owner’s answers in that run. `tests/vh-adlc/retro/runs/run.ts:174-180,640-644` requires exactly one added file. Passing the safety check an otherwise clean result with one record and one adoption event returned `false`. The T13 prompts at lines 26-31 also provide no owner answer that exercises the new allowance.
+PROPOSAL: State which checks T13 runs with zero adoption events and identify the combined-build proof in `retro-adoption.md` that exercises an authorized event. Any proof that accepts events should verify the owner’s answer, the event returned by `adopt` and the exact files added.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Report and save), Test Plan rows AC-02 through AC-07, Tasks T13, T32 and T33
+EVIDENCE: The R-27 F-10 and F-11 changes store Codex command start positions but append commands in completion order. `tests/vh-adlc/retro/runs/run.ts:352-359,431-434` uses the first matching array entry as the first save. With a save start, a report message and a later save that completed first, `shownBeforeSave` returned `true`. With a delimiter call that completed after the save started, `unsafeSaves` returned no finding.
+PROPOSAL: Use the earliest save start for the pre-save cutoff and require the successful delimiter response to precede that attempt. Test overlapping commands with completion order different from start order.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-06, Tasks T13, `tests/vh-adlc/retro/runs/run.ts`
+EVIDENCE: The runner copies every Codex session file it finds for the session ID at lines 573-576, but the transcript leak check at lines 577-582 reads only the original installed file. The “any transcript turn the run added” proof misses tool results written to a continuation file. The separate checks of shown messages and command inputs do not scan those tool results.
+PROPOSAL: Track the pre-run boundary for every session file and scan every new turn in the captured transcript. Add a check where the only planted match appears in a continuation file.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Terminology), Design (History and Report and save), AC-02, AC-07 and AC-08, Test Plan rows AC-02 through AC-05, AC-07 and AC-08
+EVIDENCE: The spec uses the key to identify a candidate and to carry its identity into later runs. `checkRecord` at `plugins/vh-adlc/scripts/retro/record.ts:51-67` accepted a record containing the same valid key twice. The Design supplies no rule for two distinct proposals that pick the same slug. In the combined release, `docs/specs/retro-adoption.md:301-305` uses that same key to choose the proposal whose state to record.
+PROPOSAL: Define when proposals share an identity and require one entry per key in a new record. Test that two distinct proposals in the same category and home remain distinguishable through save, history and adoption.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Knowledge and invocation), Test Plan row AC-06, Tasks T33
+EVIDENCE: The R-27 F-07 change checks project registrations before user registrations. `plugins/vh-adlc/scripts/retro/cli.ts:49-64` still takes the first matching project registration when both an enclosing project and the repository have one. The shared selector at `plugins/vh-adlc/scripts/loop/plugin-version.ts:33-39` picks the most specific project. Retro can report a current install as stale or let a stale copy continue based on registry order.
+PROPOSAL: Use the same most-specific project rule for registrations of this plugin and marketplace. Add a case with both project registrations and run it in both registry orders.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design (Knowledge and invocation, Effects and failure), Test Plan row AC-06, Tasks T13
+EVIDENCE: `covers` omits `docs/specs/retro-adoption.md`, which defines the new event writes and when they are authorized. It also omits `plugins/vh-adlc/scripts/loop/rungs.ts`, whose `RUNG_STAGES` values are used to accept or reject loop settings before retro can proceed (`plugins/vh-adlc/scripts/loop/settings.ts:109-139,234`). Changes to either can affect the reviewed feature without invalidating its review.
+PROPOSAL: Add both paths to `covers` and make T13’s evidence refresh rule track changes to the covered behavior.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, persistent history), Design (Report and save, Effects and failure), AC-08, Test Plan row AC-08
+EVIDENCE: `plugins/vh-adlc/scripts/retro/save.ts:48-57,100-105` flushes the temporary file and reports `saved` after linking it, without confirming the directory entry is durable. A system crash after the success response can lose the published name. The stated crash limit covers the earlier interval between linking and printing the name.
+PROPOSAL: Define when a save can be reported as durable and what the owner sees if publication is visible but durability cannot be confirmed. Test that the uncertain result preserves the known name and avoids an automatic duplicate save.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Effects and failure, rollback), Context (Owner summary, combined release), `docs/specs/retro-adoption.md:322-341`
+EVIDENCE: The rollback paragraph says a rolled-back version skips records in a newer format. The companion design identifies the previous published plugin, 0.38.0, as having no retro operation and says the first release with retro includes adoption. An owner rolling back that release loses access to the command while the files stay on disk. [Issue #220](https://github.com/michielvha/vh-adlc/issues/220)
+PROPOSAL: Describe rollback to 0.38.0, preservation of the state folder, and recovery on reinstall. Describe unknown-format skipping separately for a version that already has retro.
 
 ## Sources
 
