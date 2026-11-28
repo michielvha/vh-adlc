@@ -106,7 +106,9 @@ limit (R-21 F-15).
    Run `bun scripts/retro/cli.ts delimiter`
    and pipe the record to `save` through a heredoc with that delimiter, quoted:
    `bun scripts/retro/cli.ts save --repo . <<'<delimiter>'`, the record, then the delimiter alone on its
-   last line. Never use a fixed delimiter such as `EOF`.
+   last line. Never use a fixed delimiter such as `EOF`. Run `delimiter` on its own and wait for what it
+   prints: never in the same message as `save`, and never reuse a delimiter from earlier in the
+   conversation, such as one an earlier retro run printed.
    - `saved`: name the saved file. If it adds a `warning`, show that too.
    - `refused`: correct the record for the reason it gives and save again, with a fresh delimiter.
    - `unsaved` or `error`: show the reason and say the record was not saved; the report you showed
