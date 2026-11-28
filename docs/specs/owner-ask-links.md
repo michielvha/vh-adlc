@@ -445,6 +445,7 @@ None.
 | 2026-11-28 | R-16 | spec | `4108cf62` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix |
 | 2026-11-28 | R-17 | spec | `40e40ef9` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
 | 2026-11-28 | R-17 | spec | `40e40ef9` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-18 | implementation | `11c69eb4` | gpt-6.2-sol | procedural | AC-01 to AC-04 and AC-06 met, AC-05 not met (residual #224); 2 blocking, 4 should-fix |
 
 ### R-1
 
@@ -1093,6 +1094,74 @@ SEVERITY: nit
 WHERE: Scope / changed files ("`tests/vh-adlc/loop/owner-asks-live.test.ts`, which checks the runner's output guard, token-file check and scan-only mode without a token, a session or either CLI"); Tasks / T11 ("with the token handling and output guard"); Test Plan / AC-05
 EVIDENCE: This revision's AC-05 row (docs/specs/owner-ask-links.md:378) now runs both output-guard cases "with a token file planted under the test's `HOME`", and Design (line 316) now names "both output guards". Scope line 194 still says the test runs "without a token" and names a single "output guard", and T11 (line 396) also says "output guard". The gap comes from this revision's change to the AC-05 row, which resolved R-16 F-01. An implementer following the AC-05 row builds the right test either way, so this changes nothing that is built or checked.
 PROPOSAL: In Scope, change it to "which checks the runner's two output guards, token-file check and scan-only mode with at most a planted test token, and without a session or either CLI". In T11, change "output guard" to "output guards".
+
+### R-18
+
+CRITERION: AC-01 `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+VERDICT: met
+EVIDENCE: Inspected `plugins/vh-adlc/references/loop.md:12-22` at `11c69eb4` and ran `bun test` on the four affected test files in a scratch copy. L-01 is a top-level paragraph in the required section, and the mutation that rewords the exact-reply clause was rejected. The four files returned 113 passes and zero failures on macOS.
+
+CRITERION: AC-02 `references/loop.md`, under the same section, requires a document kept in Git to be linked at the exact commit being decided, a local-only commit to be pushed first when the operation may publish exactly that change, or otherwise, or when the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, and uncommitted material to be located with its state, as L-02 states.
+VERDICT: met
+EVIDENCE: Inspected `plugins/vh-adlc/references/loop.md:24` at `11c69eb4` and ran `bun test tests/vh-adlc/loop/owner-asks.test.ts` in a scratch copy. L-02 covers every listed case. The test rejected placements in code, a block quote and a comment, and accepted the live paragraph next to a fenced heading or comment opener. The check ran on macOS.
+
+CRITERION: AC-03 `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+VERDICT: met
+EVIDENCE: Compared S-27 in `docs/specs/workstream-orchestration.md` with `plugins/vh-adlc/references/orchestrate.md:138-154` at `11c69eb4` and ran `bun test tests/vh-adlc/loop/owner-asks.test.ts`. O-01 is the next paragraph after S-27 and states both requirements. The test rejected moving O-01 or changing the preceding paragraph. This check establishes the written rule. AC-05 records the session output.
+
+CRITERION: AC-04 Both plugin manifests carry the same version, which follows Scope's version rule against the merge target.
+VERDICT: met
+EVIDENCE: Ran the package version and shared metadata checks in `tests/vh-adlc/check.test.ts` and read both manifests with `git show`. Both carry `0.41.0` at `11c69eb4`. The recorded merge target `43db7317` and the clone's `origin/main` at `b5391442` both carry `0.38.0`. The two checks passed and neither manifest had used `0.41.0` in the clone's main history. The comparison used the merge target available in the review clone.
+
+CRITERION: AC-05 In transcripts from the AC-05 runner, after it found the installed files equal to the candidate's in Claude Code and Codex, a session running the candidate closes a spec acceptance request with the item L-01, L-02 and K-02 describe, followed only by the unapplied nits, and an orchestrator running it shows one open item in full inside the final status table in two consecutive passes, then the one-line empty state, and asks again when a reply names an earlier target.
+VERDICT: not met
+EVIDENCE: Read and rendered the committed `docs/internal/evidence/owner-ask-links/live-2/` transcripts at `11c69eb4`. `status-pass-1.txt:35` points to “replies above,” and `status-pass-2.txt:27-31` leaves the answer effects outside the table and points to another row. Both passes fail the in-table requirement. The saved spec reply closes with the acceptance item and nit, pass 3 gives the one-line empty state, and pass 4 rejects the old reply and asks again for the new target. The seven runner tests passed with synthetic inputs. The token file was absent during this review, so the live sessions and host installs were not rerun.
+
+CRITERION: AC-06 The spec acceptance request closes with the L-01 item, followed only by any `All unapplied nits` section, in all three places that shape it, at the positions Design names: `references/loop.md` step 5 as L-03 states, and the spec skill's review mode step 5 and Owner-facing summary as K-01 and K-02 state, with the replaced wording gone and the spec skill's compatibility baseline moved to the commit that adds them.
+VERDICT: met
+EVIDENCE: Inspected `plugins/vh-adlc/references/loop.md:205-206` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:150-152,235` at `11c69eb4`. L-03, K-01 and K-02 occupy the accepted positions and the replaced wording is gone. Both the sentence and direct-operation compatibility tests passed on macOS. The spec baseline points to `474160df`, whose parent diff adds K-01 and K-02 to the skill.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: AC-05 runner token scan, `tests/vh-adlc/loop/owner-asks-live.sh:21-39,123-124`
+EVIDENCE: With an unreadable file and an unreadable subdirectory in a temporary output folder, `--scan` printed permission errors from `grep` and `find`, then printed `scan clean` and exited 0. The scan treats a read error as a non-match and loses the exit status from `find`. The full runner uses the same scan to clear transcripts for copying into Git.
+PROPOSAL: Require successful traversal and a conclusive scan of every file before reporting clean. Add a refusal test for a scan error.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Sessions and Token handling, `tests/vh-adlc/loop/owner-asks-live.sh:81-84,108-114`
+EVIDENCE: The runner retains the real `HOME` and gives the session broad Bash permission for Bun and Git. Its denial for `$HOME/.config/vh-adlc/**` applies to the `Read` tool. The runner sets no filesystem restriction on the permitted subprocesses, so they can reach the token file under the inherited home. This was established by inspecting the launch configuration.
+PROPOSAL: Isolate the session's filesystem and subprocess environment from the token store. Give the session only the commands and paths it needs for the fixture and pinned knowledge lookup.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Sessions and Test Plan / AC-05, `tests/vh-adlc/loop/owner-asks-live.sh:44-45,110-124`
+EVIDENCE: With stub host CLIs and a relative output directory outside Git, the runner exited 0 with only `installation.txt` and logged five session failures. It changes to the fixture directory before opening the relative transcript paths. With an absolute output directory and all five stub sessions exiting 7, the runner again exited 0 and reported a clean scan.
+PROPOSAL: Resolve the output directory before changing directories. Keep the transcripts and scan them on failure, then return a nonzero status if any session or transcript write failed.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers` and Test Plan / AC-05
+EVIDENCE: `covers` omits `docs/internal/evidence/owner-ask-links/`, which the Test Plan requires for AC-05. After removing `live-2/status-pass-1.txt` in a scratch copy, Git showed the deletion while `vh-adlc fresh` reported `feature_tree.clean: true` with no changed paths.
+PROPOSAL: Cover the committed transcript directory so changes to the proof affect review freshness.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Install, Test Plan / AC-05, `tests/vh-adlc/loop/owner-asks-live.sh:70-75`, and `docs/internal/evidence/owner-ask-links/live-2/installation.txt`
+EVIDENCE: The saved installation log reports byte equality for the three files on both hosts and shows install paths containing version `0.41.0`. It records neither the candidate commit nor the compared file hashes. A reviewer cannot tie those comparisons to the target bytes when multiple candidate commits share that version.
+PROPOSAL: Record the candidate commit and the hashes of the compared files in the installation log.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / L-03 and K-02, Test Plan / AC-05, `plugins/vh-adlc/references/loop.md:205`, and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:235`
+EVIDENCE: L-03 and K-02 require replies that name the reviewed commit. The AC-05 proof rejects a reply that names no commit. K-02 gives `hold <feature>: <reason>` as an example, so copying that example fails the proof.
+PROPOSAL: Put `at <X>` in the hold example and update the accepted wording and compatibility baseline together.
 
 ## Sources
 
