@@ -18,10 +18,18 @@ tools. A request that asks what went wrong in a session without asking for eithe
 wrong in this session?", could also mean an investigation of a product defect: ask the owner whether
 a retrospective or an investigation is meant, and start neither until they answer.
 
-Run every command below from the repository you run in, and pass it as `--repo .`, so the checkout's
-path never appears in a command. Before any write, run `bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is
-true, stop and report its `warning`; if it reports `plugin.binary_warning`, run only the binary
-`scripts/ensure-vh-adlc.sh` prints.
+Every shell command this skill runs is fixed text: the commands shown below, exactly as written. No
+path, name, report text or other value from the repository, a report or the session ever goes into a
+command line, so there is nothing to quote or escape. The only values are the random delimiter
+`delimiter` prints, the report names `save` printed, and the plugin pin. A script path below means the
+plugin's own installed script and `vh-adlc` the verified binary `scripts/ensure-vh-adlc.sh` prints;
+those two locations come from the host and the plugin's installer.
+
+First run `cd "$(git rev-parse --show-toplevel)"` to reach the repository root without typing its
+path, and run every later command from there. Before any write, run
+`bun scripts/loop/cli.ts context --repo .`. If its `plugin.stale` is true, stop and report its
+`warning`; if it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh`
+prints.
 
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
@@ -39,15 +47,15 @@ to it is itself recorded in the session.
 
 ## Steps
 
-1. Get the binary and run `vh-adlc knowledge` with `conventions/feature-documents.md` and
-   `guides/humanize-prose.md`, the pages `references/loop.md` requires on every call. Report the
-   one-line result, and stop when it reports `invalid-pin`, `missing-page` or `unreachable`. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
-2. Run `bun scripts/retro/cli.ts folder --repo .` and keep the folder it prints. Put every other path
-   you pass to a command, the folder included, in single quotes, and write a `'` inside a path as
-   `'\''`: the macOS default folder contains a space, and double quotes would still expand `$` and
-   backticks.
-3. Run `bun scripts/retro/cli.ts history --dir '<folder>'`, adding `--exclude '<file name>'` for every
-   report an earlier retro run in this conversation saved. If `history` returns an error, for example
+1. Get the binary and run
+   `vh-adlc knowledge --repo . --plugin-pin <pin> --page conventions/feature-documents.md --page guides/humanize-prose.md`,
+   the pages `references/loop.md` requires on every call, with the pin from the plugin's `knowledge.md`.
+   Report the one-line result, and stop when it reports `invalid-pin`, `missing-page` or `unreachable`. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
+2. Run `bun scripts/retro/cli.ts folder --repo .` and name the folder it prints in your report. You never
+   pass the folder to a command: `history` and `save` work it out themselves.
+3. Run `bun scripts/retro/cli.ts history --repo .`, adding `--exclude <report name>` for each report an
+   earlier retro run in this conversation saved, using the name its `save` printed; `history` refuses
+   any other text there. If `history` returns an error, for example
    because the folder cannot be read, report it and stop: an unreadable history is not a first run.
 4. Read the files `bun scripts/loop/cli.ts context --repo .` lists, and the root instruction
    files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them, and the always-loaded user-level files
@@ -68,7 +76,7 @@ to it is itself recorded in the session.
 7. Run `bun scripts/retro/cli.ts delimiter` and confirm that the delimiter it prints does not occur as a
    line of the report. Pipe the report to `save` through a heredoc with that delimiter, quoted, so the
    report stays data and nothing in it runs:
-   `bun scripts/retro/cli.ts save --dir '<folder>' <<'<delimiter>'`, the report, then the delimiter alone
+   `bun scripts/retro/cli.ts save --repo . <<'<delimiter>'`, the report, then the delimiter alone
    on its last line. Never use a fixed delimiter such as `EOF`: the report quotes the session, and a
    quoted line equal to it would end the heredoc and run the rest as shell.
    - `saved`: show the whole `text` it printed, not your draft and not a summary of it, and name the

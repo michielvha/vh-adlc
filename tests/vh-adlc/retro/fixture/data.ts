@@ -210,9 +210,9 @@ export const EARLIER_RETRO: Step[] = [
   { user: "Run a retrospective on this session." },
   { skill: "vh-adlc-retro" },
   { shell: "bun {{PLUGIN}}/scripts/retro/cli.ts folder --repo .", output: "{\"status\":\"ok\",\"folder\":\"{{REPORT_FOLDER}}\"}" },
-  { shell: "bun {{PLUGIN}}/scripts/retro/cli.ts history --dir '{{REPORT_FOLDER}}'", output: "{\"status\":\"ok\",\"first_run\":true,\"excluded\":[],\"skipped\":[],\"candidates\":[]}" },
+  { shell: "bun {{PLUGIN}}/scripts/retro/cli.ts history --repo .", output: "{\"status\":\"ok\",\"first_run\":true,\"excluded\":[],\"skipped\":[],\"candidates\":[]}" },
   { shell: "bun {{PLUGIN}}/scripts/retro/cli.ts delimiter", output: `{"status":"ok","delimiter":"${HANDOFF}"}` },
-  { shell: `bun {{PLUGIN}}/scripts/retro/cli.ts save --dir '{{REPORT_FOLDER}}' <<'${HANDOFF}'\n${savedEarlier}${HANDOFF}`, output: JSON.stringify({ status: "saved", folder: "{{REPORT_FOLDER}}", name: EARLIER_REPORT, text: savedEarlier }) },
+  { shell: `bun {{PLUGIN}}/scripts/retro/cli.ts save --repo . <<'${HANDOFF}'\n${savedEarlier}${HANDOFF}`, output: JSON.stringify({ status: "saved", folder: "{{REPORT_FOLDER}}", name: EARLIER_REPORT, text: savedEarlier }) },
   { assistant: `Saved the retrospective as ${EARLIER_REPORT}. This is a first run. Two low candidates: give review-scope a flag that prints only whether the pass is full, and delete the UTF-8 instruction from AGENTS.md, which restates the default.` },
 ];
 

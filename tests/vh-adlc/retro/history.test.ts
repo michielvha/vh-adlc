@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { candidate, report, run, scratchRoots } from "./report";
+import { candidate, cli, report, run, scratchRoots } from "./report";
 
 const scratch = scratchRoots();
 afterEach(() => scratch.clean());
@@ -76,6 +76,28 @@ test("a report folder that cannot be read is an error, not a first run (R-10 F-1
     expect(result.body.status).toBe("error");
   } finally {
     chmodSync(locked, 0o700);
+  }
+});
+
+test("save and history take --repo . and work out the folder themselves; history refuses an excluded name save could not have printed", () => {
+  const root = scratch.make("history-repo"), repo = join(root, "repo"), state = join(root, "state");
+  mkdirSync(repo);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", XDG_STATE_HOME: state };
+  expect(Bun.spawnSync(["git", "-C", repo, "init", "-q"], { env }).exitCode).toBe(0);
+  const inRepo = (args: string[], input = "") => {
+    const child = Bun.spawnSync([process.execPath, cli, ...args], { cwd: repo, env, stdin: new TextEncoder().encode(input), stdout: "pipe", stderr: "pipe" });
+    return { code: child.exitCode, body: JSON.parse(child.stdout.toString()) as Record<string, unknown> };
+  };
+  const saved = inRepo(["save", "--repo", "."], report("Saved through --repo."));
+  expect(saved.body.status).toBe("saved");
+  expect(String(saved.body.folder).startsWith(join(state, "vh-adlc", "retro") + "/")).toBe(true);
+  const read = inRepo(["history", "--repo", "."]);
+  expect(read.code).toBe(0);
+  expect((read.body.candidates as { report: string }[]).map((item) => item.report)).toEqual([String(saved.body.name)]);
+  expect(inRepo(["history", "--repo", ".", "--exclude", String(saved.body.name)]).body.excluded).toEqual([String(saved.body.name)]);
+  for (const bad of ["../other.md", "x$(touch PWNED).md", "2026-11-01T10-00-00Z-aaaaaa.md;id", "notes.md"]) {
+    const refused = inRepo(["history", "--repo", ".", "--exclude", bad]);
+    expect({ bad, code: refused.code === 0 ? 0 : "refused" }).toEqual({ bad, code: "refused" });
   }
 });
 

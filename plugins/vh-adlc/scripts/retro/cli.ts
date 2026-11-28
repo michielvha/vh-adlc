@@ -1,12 +1,23 @@
 #!/usr/bin/env bun
 // Session retrospective helper: locate the report folder, read report history, save a redacted report.
+// The skill calls it with fixed text only (`--repo .` from the repository root); the script works out
+// every path itself, so nothing from the repository, a report or the session reaches a command line.
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 import { reportFolder } from "./folder";
 import { readHistory } from "./history";
 import { save } from "./save";
 
-const USAGE = "usage: cli.ts folder --repo PATH | history --dir PATH [--exclude NAME]... | delimiter | save --dir PATH < report.md";
+const USAGE = "usage: cli.ts folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < report.md";
+// The only names history accepts to exclude: the names save prints.
+const REPORT_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z-[0-9a-f]{6}\.md$/;
+
+function target(values: { repo?: string; dir?: string }): string {
+  if (values.repo && values.dir) throw Error(USAGE);
+  if (values.repo) return reportFolder(values.repo);
+  if (values.dir) return values.dir;
+  throw Error(USAGE);
+}
 
 async function main(argv: string[]): Promise<number> {
   const parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
@@ -20,8 +31,10 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "history") {
-    if (!parsed.values.dir) throw Error(USAGE);
-    console.log(JSON.stringify(readHistory(parsed.values.dir, parsed.values.exclude ?? [])));
+    const exclude = parsed.values.exclude ?? [];
+    const bad = exclude.filter((name) => !REPORT_NAME.test(name));
+    if (bad.length) throw Error(`--exclude takes only report names save printed, not ${JSON.stringify(bad)}`);
+    console.log(JSON.stringify(readHistory(target(parsed.values), exclude)));
     return 0;
   }
   // A fresh heredoc delimiter for piping the report to save: quoted, it keeps report text from running as
@@ -31,8 +44,8 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "save") {
-    if (!parsed.values.dir) throw Error(USAGE);
-    const result = save(parsed.values.dir, await Bun.stdin.text());
+    const folder = target(parsed.values);
+    const result = save(folder, await Bun.stdin.text());
     console.log(JSON.stringify(result));
     return result.status === "saved" ? 0 : 3;
   }
