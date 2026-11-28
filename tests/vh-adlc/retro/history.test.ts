@@ -155,3 +155,13 @@ test.skipIf(process.platform !== "darwin")("history treats an access-control ent
   const listing = Bun.spawnSync(["/bin/ls", "-le", join(dir, "2026-11-01T10-00-00Z-bbbbbb.json")], { stdout: "pipe" }).stdout.toString();
   expect(listing).toContain("everyone allow read");
 });
+
+test("a report folder that is a link to an owner-only folder is read like the folder save wrote to (R-24 F-07)", () => {
+  const root = scratch.make("history-link"), target = join(root, "target"), link = join(root, "reports");
+  mkdirSync(target, { mode: 0o700 });
+  // The link is made as a user's shell makes it, under umask 022, so the link itself is not owner-only.
+  const previous = process.umask(0o022);
+  try { symlinkSync(target, link); } finally { process.umask(previous); }
+  expect(run(["save", "--dir", link], record()).body.status).toBe("saved");
+  expect(history(link).candidates.length).toBe(1);
+});

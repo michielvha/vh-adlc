@@ -32,11 +32,17 @@ export function save(folder: string, input: string, now = new Date()): SaveResul
     // An existing report folder that others can read is refused, as history refuses it, rather than
     // trusted with a new record (R-23 F-08).
     if (created === undefined && (statSync(folder).mode & 0o077) !== 0) throw Error(`the report folder ${folder} can be read by others; run chmod 700 on it`);
+    // On macOS an existing folder's access-control entries are the owner's to keep or remove; save refuses
+    // the folder, as history does, rather than strip them (R-24 F-11).
+    if (created === undefined && process.platform === "darwin") {
+      const listing = Bun.spawnSync(["/bin/ls", "-lde", folder], { stdout: "pipe", stderr: "pipe" });
+      if (listing.stdout.toString().split("\n").slice(1).some((line) => /^\s*\d+:/.test(line))) throw Error(`the report folder ${folder} has access-control entries that may grant others access; run chmod -N on it`);
+    }
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {
       for (let path = folder; path.length >= created.length; path = dirname(path)) ownerOnly(path);
     }
-    ownerOnly(folder);
+    if (created !== undefined) ownerOnly(folder);
     temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
     const handle = openSync(temporary, "wx", 0o600);
     try {

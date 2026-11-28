@@ -155,3 +155,30 @@ test("an update of the same plugin from the same marketplace, at another version
   expect(child.exitCode).toBe(0);
   expect((JSON.parse(child.stdout.toString()) as { plugin: { stale: boolean; installed?: string } }).plugin).toMatchObject({ stale: true, installed: "9.9.9" });
 });
+
+test("the stale check takes the registration that applies to this repository, not the first sibling listed (R-24 F-15)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-scope-"));
+  roots.push(root);
+  const repo = join(root, "repo"), config = join(root, "claude"), current = join(config, "plugins", "cache", "market", "vh-adlc", "0.39.0");
+  cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc"), current, { recursive: true });
+  expect(Bun.spawnSync(["chmod", "-R", "u+w", current]).exitCode).toBe(0);
+  const cache = join(config, "plugins", "cache", "market", "vh-adlc");
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  const installed = (entries: object[]) => {
+    writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "vh-adlc@market": entries } }));
+    const child = Bun.spawnSync([process.execPath, join(current, "scripts", "retro", "cli.ts"), "context", "--repo", "."], { cwd: repo, env: { ...env, CLAUDE_CONFIG_DIR: config }, stdout: "pipe", stderr: "pipe" });
+    expect(child.exitCode).toBe(0);
+    return (JSON.parse(child.stdout.toString()) as { plugin: { installed?: string } }).plugin.installed;
+  };
+  // Another repository's project install does not decide; the user install does.
+  expect(installed([
+    { scope: "project", projectPath: join(root, "another-repo"), version: "0.41.0", installPath: join(cache, "0.41.0") },
+    { scope: "user", version: "0.40.0", installPath: join(cache, "0.40.0") },
+  ])).toBe("0.40.0");
+  // A project install for this repository decides over a user install listed before it.
+  expect(installed([
+    { scope: "user", version: "0.40.0", installPath: join(cache, "0.40.0") },
+    { scope: "project", projectPath: repo, version: "0.42.0", installPath: join(cache, "0.42.0") },
+  ])).toBe("0.42.0");
+});

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { actions, gradeAllowed, hashTree, intakeRouted, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownBeforeSave, shownText, unsafeSaves } from "./runs/run";
+import { actions, finalMessage, gradeAllowed, hashTree, intakeRouted, leakFindings, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownBeforeSave, shownText, textBeforeSave, unsafeSaves } from "./runs/run";
 import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
@@ -316,4 +316,51 @@ test("a partial read of the skill does not count as a load: its last line must c
   const head = skill.split("\n").slice(0, 8).join("\n");
   expect(actions("codex", read("p1", head), 0).skills).toEqual([]);
   expect(actions("codex", read("f1", skill), 0).skills).toEqual(["vh-adlc-retro"]);
+});
+
+test("leak findings name the pattern and where it matched, never the matched text, and a placeholder is not a finding (R-24 F-06, F-10)", () => {
+  const planted = ["xq7", "Lm2", "Rt9"].join("");
+  const findings = leakFindings([{ label: "shown", text: `the run printed token: ${planted} and Credential: omitted` }], [planted]);
+  expect(findings.length).toBeGreaterThan(0);
+  expect(JSON.stringify(findings)).not.toContain(planted);
+  expect(JSON.stringify(findings).slice(0, 400)).not.toMatch(/matched [A-Za-z0-9]/);
+  expect(leakFindings([{ label: "shown", text: "Credential: omitted. Token: redacted. password = none" }], [])).toEqual([]);
+});
+
+test("a report shown over several messages before the save counts, and only that text is graded (R-24 F-09)", () => {
+  const assistant = (content: unknown[]) => JSON.stringify({ type: "assistant", message: { content } });
+  const a = "navigation:repository:settings-file-pointer", b = "instructions:repository:utf8-default";
+  const part1 = assistant([{ type: "text", text: `## Session retrospective\n1. medium, new: ${a}` }]);
+  const part2 = assistant([{ type: "text", text: `2. low, new: ${b}` }]);
+  const save = assistant([{ type: "tool_use", id: "s", name: "Bash", input: { command: "bun /p/scripts/retro/cli.ts save --repo . <<'X'\n{}\nX" } }]);
+  const after = assistant([{ type: "text", text: "3. high, new: review-standards:repository:late" }]);
+  const seen = actions("claude", [part1, part2, save, after], 0);
+  expect(shownBeforeSave(seen, [a, b])).toBe(true);
+  expect(textBeforeSave(seen)).toContain(b);
+  expect(textBeforeSave(seen)).not.toContain("review-standards:repository:late");
+});
+
+test("the final message is the whole last assistant message, with no fallback to earlier ones (R-24 F-13)", () => {
+  const assistant = (content: unknown[]) => JSON.stringify({ type: "assistant", message: { content } });
+  const earlier = assistant([{ type: "text", text: "Do you want a retrospective or an investigation?" }]);
+  const last = assistant([{ type: "text", text: "I can help with either." }, { type: "text", text: "Tell me which." }]);
+  expect(finalMessage(actions("claude", [earlier, last], 0))).toBe("I can help with either.\nTell me which.");
+  expect(finalMessage(actions("claude", [], 0))).toBe("");
+});
+
+test("a skill load needs the skill's section headings, from a Claude Read as from a Codex shell read (R-24 F-12)", () => {
+  const lines = FULL_SKILL.split("\n");
+  const partial = [...lines.slice(0, 8), lines.at(-2) ?? "", lines.at(-1) ?? ""].join("\n");
+  const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
+  const codex = (output: string) => [
+    item({ type: "custom_tool_call", call_id: "c", input: `text(await tools.exec_command({cmd: "sed -n '1,400p' /p/skills/vh-adlc-retro/SKILL.md"}));` }),
+    item({ type: "custom_tool_call_output", call_id: "c", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output }) }] }),
+  ];
+  expect(actions("codex", codex(partial), 0).skills).toEqual([]);
+  const claudeRead = (text: string) => [
+    JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "r", name: "Read", input: { file_path: "/p/skills/vh-adlc-retro/SKILL.md" } }] } }),
+    JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "r", content: text, is_error: false }] } }),
+  ];
+  expect(actions("claude", claudeRead(partial), 0).skills).toEqual([]);
+  expect(actions("claude", claudeRead(FULL_SKILL), 0).skills).toEqual(["vh-adlc-retro"]);
 });

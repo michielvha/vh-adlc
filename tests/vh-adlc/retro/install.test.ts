@@ -122,3 +122,12 @@ test("every committed fixture file meets the fixture's .editorconfig, so the unw
   }
   expect(files[".prettierrc.json"]).toBeUndefined();
 });
+
+test("the conversation shows the commit IDs the installed fixture repository really has (R-24 F-17)", async () => {
+  const { installFixture } = await load();
+  const root = scratch.make("commit-ids");
+  const installed = installFixture({ host: "claude", run: "first", root, profile: join(root, "profile") });
+  const ids = git(installed.repo, "log", "--reverse", "--format=%h").trim().split("\n");
+  const text = readFileSync(installed.sessionFile, "utf8");
+  for (const id of ids.slice(1)) expect(text).toContain(`[main ${id}]`);
+});

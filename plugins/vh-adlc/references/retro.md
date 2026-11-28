@@ -6,7 +6,8 @@ of machine fields (owner decision 2026-11-28, "101 b").
 
 ## Report
 
-Write the report in Markdown and show it in full. Open with the report folder, whether this is a first
+Write the report in Markdown and show it in full. Open with the knowledge line `references/loop.md`
+requires, then the report folder, whether this is a first
 run, the earlier reports `history` excluded or skipped, each by file name, and any user-level memory or
 instruction file the host did not load, or loaded only in part. Then list the candidates in the order
 the skill gives. For each candidate give:
@@ -71,7 +72,8 @@ file name. It never returns saved prose.
 
 Compare each new candidate only with returned candidates of the same category and home class. When
 one is the same problem, put its report's file name in `recurs` and reuse its slug; when several
-matching reports use different slugs, reuse the slug of the most recent one and list all their names. Then set the
+matching reports use different slugs, reuse the slug of the most recent one, by the time in its name,
+with the name that sorts last winning a tie, and list all their names. Then set the
 status as the skill says.
 
 ## Secret patterns

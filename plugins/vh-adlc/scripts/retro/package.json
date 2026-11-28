@@ -1,0 +1,9 @@
+{
+  "name": "vh-adlc-retro-checks",
+  "private": true,
+  "scripts": { "typecheck": "bash typecheck.sh" },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}

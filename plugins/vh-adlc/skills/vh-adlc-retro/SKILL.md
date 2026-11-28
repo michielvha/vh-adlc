@@ -33,9 +33,9 @@ session's folder, a `cd` does not carry over, so `context` carries the same fixe
 prints.
 This is retro's own `context`: it reads the reading list and plugin status from the local checkout
 only. Do not run the loop's `context` instead, because it fetches origin, and retro makes no remote
-call and changes no Git state. Run `context` first, before the knowledge step: reading the settings may
-install the verified binary, the same install the knowledge step uses. If `context` returns an error,
-report its `reason` and stop.
+call and changes no Git state. Run the knowledge step first, as `references/loop.md` requires, then
+`context` before any write; reading the settings uses the same verified binary. If `context` returns an
+error, report its `reason` and stop.
 
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary

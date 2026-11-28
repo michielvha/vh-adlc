@@ -65,6 +65,8 @@ export function installFixture(options: { host: Host; run: Run; root: string; pr
     git(repoPath, "commit", "-q", "-m", commit.message);
   }
   const repo = realpathSync(repoPath);
+  // The conversation cites these commits; it shows the IDs the installed repository really has (R-24 F-17).
+  const commitIds = (Bun.spawnSync(["git", "-C", repo, "log", "--reverse", "--format=%h"], { env: gitEnvironment(), stdout: "pipe" }).stdout.toString().trim().split("\n"));
 
   mkdirSync(profile, { recursive: true, mode: 0o700 });
   let memory: string, toolResults = "";
@@ -98,7 +100,8 @@ export function installFixture(options: { host: Host; run: Run; root: string; pr
   }
   const filled = readFileSync(templatePath(host, run), "utf8")
     .replaceAll("{{SESSION_ID}}", sessionId).replaceAll("{{REPO}}", repo).replaceAll("{{MEMORY}}", memory)
-    .replaceAll("{{TOOL_RESULTS}}", toolResults).replaceAll("{{REPORT_FOLDER}}", folder).replaceAll("{{PLUGIN}}", PLUGIN_ROOT[host]);
+    .replaceAll("{{TOOL_RESULTS}}", toolResults).replaceAll("{{REPORT_FOLDER}}", folder).replaceAll("{{PLUGIN}}", PLUGIN_ROOT[host])
+    .replaceAll("{{COMMIT_2}}", commitIds[1]).replaceAll("{{COMMIT_3}}", commitIds[2]);
   write(sessionFile, filled, 0o600);
   return { repo, sessionId, sessionFile, stateHome, reportFolder: folder, profile };
 }

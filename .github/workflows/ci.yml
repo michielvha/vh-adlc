@@ -50,6 +50,8 @@ jobs:
       - name: Typecheck documentation impact
         run: |
           bun run --cwd plugins/vh-adlc/scripts/docs-impact typecheck
+      - name: Typecheck session retrospective
+        run: bun run --cwd plugins/vh-adlc/scripts/retro typecheck
       - name: Check documentation drift tooling
         run: |
           bun run --cwd plugins/vh-adlc/scripts/docs-drift typecheck

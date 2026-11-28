@@ -23,7 +23,8 @@ function yamlValue(value: unknown): string {
 // The structured record save stores (owner decision 2026-11-28, "101 b"): machine fields only.
 export type Machine = { key: string; category: string; home_class: string; severity: string; status: string; recurs: string[] };
 
-export function machine(overrides: Partial<Record<keyof Machine, unknown>> = {}): Record<string, unknown> {
+// Overrides may name fields outside the record, to test that save refuses them.
+export function machine(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return { key: "navigation:repository:settings-file-pointer", category: "navigation", home_class: "repository", severity: "medium", status: "new", recurs: [], ...overrides };
 }
 

@@ -150,3 +150,14 @@ test("save refuses an existing report folder that others can read, with the comm
   expect(readdirSync(dir)).toEqual([]);
   expect((statSync(dir).mode & 0o777).toString(8)).toBe("755");
 });
+
+test.skipIf(process.platform !== "darwin")("save refuses an existing report folder with an access-control entry, as history does, and leaves it in place (R-24 F-11)", () => {
+  const dir = join(scratch.make("acl-existing"), "reports");
+  mkdirSync(dir, { mode: 0o700 });
+  expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone allow read,list", dir]).exitCode).toBe(0);
+  const result = save(dir, record());
+  expect(result.body.status).toBe("unsaved");
+  expect(String(result.body.reason)).toContain("chmod -N");
+  expect(Bun.spawnSync(["/bin/ls", "-led", dir], { stdout: "pipe" }).stdout.toString()).toContain("everyone allow");
+  expect(readdirSync(dir)).toEqual([]);
+});

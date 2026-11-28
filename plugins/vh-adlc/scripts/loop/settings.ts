@@ -93,7 +93,8 @@ function file(root: string, value: unknown, field: string): string {
 function lenses(value: unknown): Lens[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) fail("lenses");
-  const out = value.map((item, index) => {
+  // The return type keeps the severity's literal union, which an object literal would widen to string.
+  const out = value.map((item, index): Lens => {
     const field = `lenses[${index}]`, lens = object(item, field);
     keys(lens, ["name", "check", "severity"], field);
     const name = text(lens.name, `${field}.name`);

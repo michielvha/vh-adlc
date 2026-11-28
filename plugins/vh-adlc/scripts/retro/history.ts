@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync, type Stats } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import { checkRecord, REPORT_NAME, type MachineCandidate } from "./record";
 import { legacyCandidates } from "./report";
@@ -44,7 +44,8 @@ export function readHistory(folder: string, exclude: readonly string[] = []): Hi
     if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "ENOENT") return result;
     throw error;
   }
-  const folderProblem = notOwnerOnly(folder, lstatSync(folder), "folder");
+  // The folder is checked through any link to it, as save checks it (R-24 F-07).
+  const folderProblem = notOwnerOnly(folder, statSync(folder), "folder");
   if (folderProblem) throw Error(`the report folder is not owner-only: ${folderProblem}`);
   const status = (name: string) => { try { return lstatSync(join(folder, name)); } catch (error) { return message(error); } };
   const names = entries
