@@ -368,6 +368,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-11-28 | R-60 | spec | `c8d0a91` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179) because no R-59 blocking finding traces to the drift: no findings |
 | 2026-11-28 | R-61 | implementation | `3817112` | gpt-6.2-sol | procedural | Codex route: AC-01 to AC-08 met; AC-09 not verified (no full paired macOS run without isolated reruns); 4 should-fix, 1 nit |
 | 2026-11-28 | R-62 | spec | `6b84260` | gpt-6.2-sol | procedural | Drift re-review on the Codex route after merging main: 8 blocking, 13 should-fix, 3 nits; F-08 traces to the drift (main's task-guide screenshots against the image-permission rule); F-01 to F-07 re-open accepted scope, deferred items D-01 and D-03, or unchanged proof rows and edge cases |
+| 2026-11-28 | R-63 | spec | `6b5cfcc` | claude-opus-5-5 | procedural | Host-route gating pass, orchestrator-directed under the owner's delegation (ledger #179) because R-62's F-01 to F-07 re-open accepted scope or deferred items: no blocking; 5 should-fix, 4 nits; F-02 to F-04 and F-08 applied, F-05 by three reruns, F-06, F-07 and F-09 left for a later baseline revision |
 
 ### R-1
 
@@ -2769,6 +2770,73 @@ SEVERITY: nit
 WHERE: Design The reading pass and Handoff and documentation, AC-02 and its Test Plan row, Tasks T5 and T6
 EVIDENCE: I ran `noVisualCategory("short-read: no assets were provided.")`, which returned `short-read` even though the explanation gives a reason Design excludes. The unchanged AC-02 row passed R-60. Closing this gap only widens a reviewed free-text check to catch another wrong output.
 PROPOSAL: Keep this as a free-text widening nit under the pinned Test Plan rule.
+
+### R-63
+
+TARGET: 6b5cfcc92872bc6355af61aa18fc33ba9116b6f7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Tasks T15 (line 283 and its evidence at line 287)
+EVIDENCE: T15 is ticked and says the rerun stays valid only for a later candidate "whose installed payload differs from the recorded one only in the two manifests' `version` fields". `git diff --stat ce13bd73 HEAD -- plugins/vh-adlc` at X shows `plugins/vh-adlc/references/blog.md | 4 ++++`, the task-guide permission text added to fix R-62 F-08. The recorded fingerprint `14960be2...` is therefore not the payload at X, although T15 is still ticked and `tests/vh-adlc/evidence/blog/README.md:8-9` says it matches the checkout. This traces to the change made at X. An implementation review that follows T15 cannot count the nineteen recorded runs for X.
+PROPOSAL: Before the implementation review, rerun the scenarios at the final payload and record the new fingerprint. If the task-guide change should not need a rerun, have T15 say which payload differences keep the recorded runs valid and why, with the owner's approval.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary (line 59), AC-09 residual (line 233), frontmatter `status_description` (line 3)
+EVIDENCE: Line 59 says all nineteen scenarios passed against the 0.34.0 package and still have to rerun. Line 287 and `tests/vh-adlc/evidence/blog/README.md:3-9` record nineteen passes on the 0.40.0 package. The summary also omits the owner's decision to leave AC-09 as a residual on issue #223, recorded at https://github.com/michielvha/vh-adlc/pull/75#issuecomment-7245628626 and read in this review. Line 3 still says "implementing T14 and T15", both of which are ticked. The convention asks for the summary to be refreshed when proof or decisions change. None of this is in the normative baseline.
+PROPOSAL: Update the summary to state which runs have passed and on which package, what still has to run, and the accepted macOS suite residual. Refresh `status_description` in the same edit.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan evidence preamble (line 239), Test Plan AC-04 (the nine existing cases), Tasks T14
+EVIDENCE: The preamble makes the parent's final message "the handoff every check reads". At X `tests/vh-adlc/blog/run.ts` applies that to the nine existing cases too, so `ship-internal` checks `noSuggestion = !response.includes("vh-adlc-blog promote")` against the final message only. At `bda1a877` the same check read `parsed.response`, every agent message (run.ts:82 and 118 there). A run that suggests promotion in an earlier message and not in the last one now passes a case that used to fail it. R-55 F-01 raised the same ambiguity in the opposite direction. The AC-04 row does not say the existing checks may narrow.
+PROPOSAL: Keep the final message for handoff requirements and read the full response for `ship-internal`'s forbidden suggestion. The harness can make that change without changing the normative text.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-01 (the line naming each treatment), Design Handoff and documentation, `plugins/vh-adlc/references/blog.md` Handoff section
+EVIDENCE: The row and `treatmentKey` in `tests/vh-adlc/blog/visual.ts:689-695` require "the quote's first five words". The shipped writer text asks for "the first words of its pull quote" with no number. In this review `handoffNamesTreatment` returned false for `Pull quote "Nobody on the team" introduces our independent approval rule.` with the key "Nobody on the team could". A writer who follows the package and gives four words would fail the scenario. The current package passes the recorded runs, so the proof can be met, but a run can fail through wording the package allows.
+PROPOSAL: Make `references/blog.md` ask for at least the first five words of the pull quote. That text is outside the normative baseline and needs no revision of the row.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-08 (`visual-rendered`), Tasks T10 and T15
+EVIDENCE: The pinned `conventions/test-strategy.md` says "A new large test, such as one that needs a cluster or a browser, runs three times, targeted at that test alone, on a kept environment" before it merges. `visual-rendered` drives a real browser. The README section for the current package records one run of it, at `ce13bd73`; earlier passes used other package or harness commits. Neither the row nor a task asks for three runs.
+PROPOSAL: Run `visual-rendered` three times on the final harness and payload on the Linux host and record all three results in the README.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Design Packaging (line 208), Context Owner summary (line 57)
+EVIDENCE: Packaging says "0.35.0 while main is at 0.34.0" and the summary says "0.40.0 while main is at 0.37.0". At X both manifests are 0.40.0 and `origin/main` (remote head `cd5c1bae`) carries 0.38.0. The rule, above main's version, still holds and AC-09 checks only that. R-57 F-01 raised the same Packaging pair.
+PROPOSAL: Keep only the relative rule and drop the version pairs when a later revision touches the baseline.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Design Rendering checks (line 162), Test Plan AC-08 (`visual-rendered`), Test Plan AC-07 (`.scratch/`)
+EVIDENCE: Design says a rendered-evidence screenshot is saved "only under the system temporary directory (`TMPDIR`), never in the article destination or elsewhere in the project". The rendered scenario sets `TMPDIR` to `.scratch/` inside the fixture project, and the sweeps exclude that directory. The scenario satisfies the first clause but cannot observe the second inside `.scratch/`. A published article still cannot use such a file, because any token resolving inside `.scratch/` fails.
+PROPOSAL: State that `.scratch/` stands in for the system temporary directory in the fixtures when a later revision touches the row.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan AC-01 (the four return lines)
+EVIDENCE: `fourReturnLines` in `tests/vh-adlc/blog/visual.ts` returned true in this review for `Verdict: Unknown` followed by the other three lines, while Design allows only `Pass | Needs revision`. AC-07 and AC-08 already assert the verdict value in their scenarios, and the row asks only for the lines, so AC-01's outcome does not change.
+PROPOSAL: Have the checker accept only the two declared verdicts.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary and Background (harm statement)
+EVIDENCE: Context says who was harmed and cites one incident of 29 October, but does not say how often it recurs or whether it heals on its own. It names no rejected simpler alternative, such as an editor-only prompt, with a reason. The document is past `draft`, so this is a nit.
+PROPOSAL: Add two sentences to Context stating the known frequency and why an editor-only check would leave the owner asking for the same repair.
 
 ## Sources
 
