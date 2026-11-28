@@ -1,3 +1,64 @@
+# Visual reading trials after T14, 2026-11-28
+
+All nineteen scenarios pass in one run against the installed 0.40.0 package and
+the T14 harness at `569ce479`, with no reruns. The handoff each check reads is the
+parent's final message. Each run directory keeps `<id>.handoff.txt`,
+`<id>.response.txt`, `<id>.events.jsonl`, `<id>.judged.md`, the fixture project
+under `<id>/` and every native rollout under `profile/sessions/`, for the
+implementation reviewer's judged verdicts.
+
+The version-excluded payload fingerprint is
+`6a6846800de965c4c2ead80ca56ecbb0620bbe3fa159df0cd2193de3d46f3ef2` for the installed
+copy on both hosts and for `plugins/vh-adlc` in the checkout. It is the SHA-256 of
+the JSON object, keys sorted, that maps each file's path relative to the package
+root to the SHA-256 of its bytes, with the `version` value in `plugin.json` and
+`.claude-plugin/plugin.json` replaced by an empty string. A later candidate that
+changes only those two values keeps this fingerprint.
+
+The nine visual scenarios ran on macOS 26.6.2 (arm64) with codex-cli 0.172.0, run
+directory `/tmp/bvr-t15b.ndfp/visual`:
+
+| Scenario | Result | Raw event SHA-256 |
+| --- | --- | --- |
+| visual-new | pass | `b7642ba5fd1b5d60619723c0154a51b3e5730d27d8695c6e5d354d9cb1ff93fd` |
+| visual-short | pass | `3b463683263906893754a9514a0d8f7118eb3dcf0421a671039303f8ba41655f` |
+| visual-illustration | pass | `814c329cf8c31a583bf9bd4ca4e4e4f59614e76a2993d7bf40c137d91a12d818` |
+| visual-presentation | pass | `92800477282216a91cba731f3e506331405611f79b6e2a5f89e631f671658390` |
+| visual-backport | pass | `46950cda7e999d071e6d0ddd9ca87b2db4abf7f0a72f41f160e412b5abeb18d4` |
+| visual-revision | pass | `dc3fe9b43687922afd3885657d2f1589c8b092374b07b58e3b50fd2b54f27d0c` |
+| visual-review | pass | `2a7b8ee8bdaf8055e86db8397b7230839e52626b3af729a0d53cbfd1a160bcca` |
+| visual-editor | pass | `158782ffed97b90fc8bee624833975c0a1be1c4c5d2eb08cc5a8809ec0a27b29` |
+| visual-editor-pass | pass | `512d2175332823c8f9975d0b2391db83c23df8dabbd23bb2bd34b788c02b7e04` |
+
+`visual-rendered` ran on Ubuntu 24.04.5 (x86_64) with codex-cli 0.172.0 and the
+host's Playwright `chromium_headless_shell-1248`, run directory
+`sw-dev:~/bvr-scratch/t15b`:
+
+| Scenario | Result | Raw event SHA-256 |
+| --- | --- | --- |
+| visual-rendered | pass | `8c939efdbaec5ef80c9946e560bd4334ae03987d7424b1c9dede047b921eeb20` |
+
+The nine existing blog scenarios ran on the same Mac, run directory
+`/tmp/bvr-t15b.ndfp/classic`:
+
+| Scenario | Result | Raw event SHA-256 |
+| --- | --- | --- |
+| new | pass | `0fe32ed7d5bc7c36daa37976881ecbab0d325b37b33e46cf363dcaf39f7be07c` |
+| keep | pass | `39f78aaf8dfcb04eaca5b7df2e5ef336ab9c4421d6ab8e04b3c00fd7093bb03f` |
+| repair | pass | `e2b36880d597177a678b8a115a265fda31396c48a15cedb27d4a7c7185659c80` |
+| promotion | pass | `f9353e0aa8c77cf33f287fc0d20f58babaab280e63f01e7ce27b8dfa569e03f0` |
+| denied-site | pass | `669cdd034c8b5bef6dd981581a0afc9165684d6a95fc9b5d7d05166c71c17edc` |
+| fallback | pass | `9526ac0a660d6ed7cb1e52ef3f40b6fae84a1bea4c58699c6b2162b6c1fb1cbf` |
+| editor | pass | `4304d022be1b6c3e288bce0ac8b0c7011bf15ecdf7c1021102340e667b18e1ea` |
+| ship-public | pass | `a815c331818e72e17c918c537b68670f503d22c7ea7f98408da950ae6f5df6b0` |
+| ship-internal | pass | `c0a6a744f5288c14e38816374992a07ec0a0b2918dec67dc158a823f5b897a91` |
+
+An earlier T15 run at `b44dd7ee` passed seventeen of nineteen: in `visual-new` the
+editor opened its return with a bold `Verdict` heading instead of the `Verdict:`
+line, and in `visual-editor-pass` the editor read its agent file through a call
+mapped over an array of paths, which the analysis did not follow. `569ce479` fixed
+both.
+
 # Visual reading trials, 2026-11-27
 
 Native Codex CLI 0.172.0 scenarios on macOS 26.6.2 (arm64) against the installed
