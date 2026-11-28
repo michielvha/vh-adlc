@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at R-5 (bf9c7e21) on 2026-11-28; ready for tasks and implementation."
+status: in-progress
+status_description: "Claimed for implementation on feat/owner-ask-links; no task done yet."
 issue: https://github.com/michielvha/vh-adlc/issues/207
+branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
   - plugins/vh-adlc/references/loop.md
