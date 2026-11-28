@@ -616,6 +616,7 @@ None.
 | 2026-11-28 | R-16 | spec | `da6c654b3d4d5e85543bb9de79bff7bc017da831` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): two should-fix findings, no blocking |
 | 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): three should-fix and two nit findings, no blocking |
 | 2026-11-28 | R-17 | spec | `f38f02dd2844f3061f571b42f16d55d23dd0b57b` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-18 | spec | `d8199ec4dd8775364b56e3d402e2ad5b12683595` | gpt-6.2-sol | procedural | Drift re-review after merging main, Codex command route: three blocking, seven should-fix and two nit findings |
 
 ### R-1
 
@@ -1806,6 +1807,92 @@ SEVERITY: nit
 WHERE: Frontmatter `status_description` ("stated limits D-04 to D-14")
 EVIDENCE: This revision added `D-15: Holding Codex shell reads and searches to fixed text ... From: R-16 F-01, stated limit.`, but `status_description` still says D-04 to D-14.
 PROPOSAL: Change it to "stated limits D-04 to D-15".
+
+### R-18
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Background. Scope, report-only effects and remotes. Design, Knowledge and invocation, Analysis, and Effects and failure. AC-06 and Test Plan rows AC-06 and AC-09. Tasks T13, T21 and T23.
+EVIDENCE: Scope excludes "reading git remotes (owner decisions)" and Design requires `context --repo .` before any write. The shared helper now calls `fetchTip` before it checks `plugin.stale` (`plugins/vh-adlc/scripts/loop/procedure.ts:16-28`). `plugins/vh-adlc/scripts/loop/freshness.ts:31-48` reads origin, can query it for HEAD, and fetches into the checkout's remote-tracking ref. In a scratch clone with a local origin, running the required context command advanced `refs/remotes/origin/main` from `0c061379` to `dbe2ad1d`. The recorded fixture initializes Git without an origin, and the outward-command check only sees the outer tool command. All 68 focused tests passed with this behavior present.
+PROPOSAL: Use a local-only context path for retro that returns the reading list and plugin status without consulting origin. Prove that running it against a clone with an advanced origin makes no remote call and changes no Git state.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, fixed-text commands. Scope, `references/retro.md`. Design, Knowledge and invocation, Session and report folder, and History. Test Plan rows AC-06, AC-07 and AC-09. Task T20.
+EVIDENCE: The skill tells the agent to read `references/retro.md` and never pass the report folder to a command (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:12-14,55-61`). The reference it loads still directs `history --dir <folder>` (`plugins/vh-adlc/references/retro.md:57-65`). That command remains valid, and its `--dir` branch bypasses the repository-derived folder check (`plugins/vh-adlc/scripts/retro/cli.ts:11-19,33-37`). Following the reference reintroduces a derived path into the shell invocation that T20 removed. The fixed-command test reads only `SKILL.md`.
+PROPOSAL: Use the fixed `history --repo .` command in the reference and check the command examples in every reference retro loads.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, redaction. Scope, exact secret patterns. Design, Report and save and Redaction. AC-06 and its Test Plan row. Tasks T3, T4 and T13.
+EVIDENCE: Design promises to redact `Authorization` header values. The pattern in `plugins/vh-adlc/references/retro.md:76` excludes a value that starts with a Markdown code delimiter. I called `redact` with a synthetic Basic authorization value. The plain header lost the placeholder, while the same header with the value formatted as inline code retained it. Retro produces Markdown and quotes evidence, so a credential in this form can reach the saved and shown report. The recorded leak check uses the same pattern (`tests/vh-adlc/retro/runs/run.ts:223-227`).
+PROPOSAL: Cover credentials inside Markdown code spans and assert independently that a synthetic header value is absent from both the saved and shown text.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, History and Report and save. AC-08 and its Test Plan row. Tasks T3, T4 and T17.
+EVIDENCE: Design forbids repeated YAML keys. `plugins/vh-adlc/scripts/retro/report.ts:28-39` checks only keys in block-style lines. A direct call to `parseReport` accepted a flow-style block containing `format: 2` followed by `format: 1`. Both duplicate-key fixtures use block style (`tests/vh-adlc/retro/save.test.ts:137-138`), so the named proof passes while another YAML form can silently replace a format or candidate field.
+PROPOSAL: Reject repeated keys across the YAML forms the report format accepts. Add a flow-style duplicate to the refusal cases and verify it leaves the folder unchanged.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, intake routing and the unpinned list. Design, Knowledge and invocation. Test Plan row AC-01. Tasks T7, T8 and T14.
+EVIDENCE: The AC-01 row says `bun test tests/vh-adlc` checks the retro entries in `loop.md` and `lifecycle.md`. The package and discovery assertions cover the skill, counts and public docs. Their lifecycle checks name other operations (`tests/vh-adlc/check.test.ts:311-318,700-701` and `tests/vh-adlc/triage/discovery.test.ts:30-34`). A native host selection is a valid AC-01 result, so the recorded run also allows both promised entries to disappear.
+PROPOSAL: Add focused checks for retro's lifecycle route and unpinned loop entry. Keep the recorded run's accepted native-selection route.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, recorded-run thresholds. AC-01 and Test Plan rows AC-01 and AC-02 through AC-05. Task T13.
+EVIDENCE: AC-01 says each recorded run must pass and counts the three first runs as the by-name proof. The next row accepts two of three first runs per host for report quality. The runner gives a first run one aggregate `pass` that includes the report grader (`tests/vh-adlc/retro/runs/run.ts:266-276`). A host that loads retro three times and produces two qualifying reports can pass or fail AC-01 depending on which result the reviewer uses.
+PROPOSAL: State that AC-01 judges by-name activation independently of report quality and name the result fields that prove it. Keep the two-of-three report threshold for AC-02 through AC-05.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary, candidate categories and ranking. Design, Analysis and Severity and order. AC-02 and its Test Plan row.
+EVIDENCE: Analysis calls for a deterministic-check candidate when a repository has no check wired, even if the session shows no violation. The severity rules cover mistakes, waste, no-ops and instruction size. They assign no severity to the standing absence of a check. P1 tests a committed violation with unwired lint, so its high rating does not settle where a standalone guardrail proposal appears.
+PROPOSAL: Give a standalone missing guardrail a base severity and record the reason. Include a case with no mechanical violation to distinguish it from P1.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Context, Background. Design, Knowledge and invocation and Analysis.
+EVIDENCE: Frontmatter covers the loop command and procedure but omits `plugins/vh-adlc/scripts/loop/freshness.ts`, which currently determines its Git effects and which settings it reports. It also omits `plugins/vh-adlc/knowledge.md`, which supplies the pin that determines which rules an unpinned consumer gets. The pinned feature-document standard says `covers` includes paths whose changes can affect the feature.
+PROPOSAL: Add the plugin knowledge pin and the files that implement the final context path to `covers`.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, pending work. Test Plan row AC-01. Tasks T8 and T16.
+EVIDENCE: T16's done condition allows a full local run "compared by name with an origin/main baseline" or a CI run on the PR. Neither clause requires a passing result. T8 already records a checked task despite a failing suite. The pinned testing convention says a failure shared with the base branch is still a failure.
+PROPOSAL: Specify the passing full-suite result T16 needs and bind it to the final reviewed commit. Keep baseline comparisons as diagnostic evidence.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`. Context, Owner summary, accepted limits and next step. Tasks T13 and T14. Review Log, R-17 acceptance row.
+EVIDENCE: The summary calls D-14 and D-15 unaccepted and says R-17 acceptance is next. The Review Log records an acceptance for R-17 at `f38f02dd`, and the owner decision on issue #101 explicitly includes D-14 and D-15. That leaves the summary asking for a decision the owner already made at the earlier commit. [Session retrospective issue and owner decisions](https://github.com/michielvha/vh-adlc/issues/101)
+PROPOSAL: Record what the owner accepted at R-17 and describe the current drift review and pending verification separately.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary, report location. Design, Session and report folder. AC-09 and its Test Plan row.
+EVIDENCE: The summary says the folder is "outside every checkout". Design and `plugins/vh-adlc/scripts/retro/folder.ts:54-66` protect the current repository's Git directory and worktrees. An absolute `XDG_STATE_HOME` under an unrelated checkout is still accepted.
+PROPOSAL: State the repository-specific boundary in the summary, or specify and prove the wider guarantee if that is the intended contract.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T13 and T23.
+EVIDENCE: T13 calls for recorded runs "with the checks through R-16". T23 records changes to the run checker and the anchored-read proof for R-17.
+PROPOSAL: Have T13 name the final reviewed commit and its checks so the rerun includes the R-17 changes and any fixes from this pass.
 
 ## Sources
 
