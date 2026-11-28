@@ -238,6 +238,7 @@ None.
 | 2026-11-28 | R-2 | spec | `f98331e1` | gpt-6.2-sol | procedural | 5 blocking, 6 should-fix, 1 nit; convergence trigger fired, no revision |
 | 2026-11-28 | R-3 | spec | `1122b93a` | claude-opus-5-5 | procedural | 1 blocking, 0 should-fix, 5 nits; host gating pass the owner chose after R-2 |
 | 2026-11-28 | R-4 | spec | `d4beb7d8` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
+| 2026-11-28 | R-5 | spec | `bf9c7e21` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 summary nit |
 
 ### R-1
 
@@ -491,6 +492,15 @@ SEVERITY: nit
 WHERE: Design / L-02 and How the parts apply
 EVIDENCE: L-02 now says "give no link" (added in d4beb7d8). It will be appended to the same section of `plugins/vh-adlc/references/loop.md` that already says, at lines 14 and 18, "In updates, approval requests and handoffs ... For unpublished work, label it local and link the actual file using its absolute path." Design says the existing local-path fallback "stay[s] for ordinary updates" and that L-01 and L-02 are stricter for owner items. That explanation lives only in this document, not in the reference the agent reads. The existing sentence also names approval requests directly. So one agent may give a local file link and another none, depending on which sentence it treats as taking precedence. Either output would still give the location, so the effect on the owner is small.
 PROPOSAL: Write "give no hosted link" in L-02, or add "instead of the local file link above" to it, so that the reference itself says which sentence wins for owner items.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary (fourth paragraph, review and validation state)
+EVIDENCE: The summary's validation paragraph ends with R-3: "The host gating review you chose, R-3, found one blocking gap ... This revision fixes it and five small wording points. No test has run yet." The Review Log now also has R-4 at `d4beb7d8` ("0 blocking, 1 should-fix, 1 nit"), and the current revision (bf9c7e21) applies R-4 F-01 and F-02: it makes the failed or unknown push fallback the same in the Owner summary, L-02, AC-02 and AC-05, and adds "give no hosted link and, instead of the local file link above" to L-02. The summary does not mention R-4 or those changes. `conventions/feature-documents.md` (Owner summary in Context) says to refresh the summary "when scope, proof or decisions change and before asking for acceptance". This changes nothing an implementer builds or a proof checks. I checked the rest of the diff since d4beb7d8 and the sections that state L-02 and its fallback (Owner summary, Design / L-02, AC-02, Test Plan / AC-05). All four now state the same rule, and L-02's "the local file link above" correctly points to `plugins/vh-adlc/references/loop.md:18` in the section L-02 is appended to. `vh-adlc lint` passes. `vh-adlc gate planned` fails only on `spec_review_fresh` (baseline-changed) and `accepted`, which is expected before this review and acceptance are recorded.
+PROPOSAL: Add one sentence to the summary's validation paragraph saying R-4 found no blocking issues and that this revision makes the failed or unknown push fallback the same everywhere and says the hosted link rule replaces the local file link for owner items.
 
 ## Sources
 
