@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after spec review R-11; waiting for its follow-up review."
+status_description: "Spec review R-12 had as many blocking findings as R-11; waiting on the owner's proportionality answer."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -396,6 +396,7 @@ None.
 | 2026-11-28 | R-9 | spec | `d286dd2b` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 1 nit |
 | 2026-11-28 | R-10 | spec | `c8c13068` | claude-opus-5-5 | procedural | host gating pass: 0 blocking, 5 should-fix, 1 nit |
 | 2026-11-28 | R-11 | spec | `1acd84f6` | claude-opus-5-5 | procedural | 1 blocking, 1 should-fix, 3 nits |
+| 2026-11-28 | R-12 | spec | `7e4f7c0e` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; convergence trigger fired, no revision |
 
 ### R-1
 
@@ -952,6 +953,24 @@ EVIDENCE: This revision adds `plugins/vh-adlc/scripts/triage/controller-clients.
 PROPOSAL: Drop the entry, or say in Design that the runner reuses that file.
 
 R-10 resolution: F-01 resolved in Design, AC-05 and its proof, apart from the AC-06 and Scope wording in F-03 above. F-02 resolved (L-01 binds every authorising reply; the changed-target pass condition requires a reply naming the new target), though the summary is not refreshed (F-02 above). F-03 resolved (unchecked tail re-planned with local done conditions T4 and T8 to T12; Tasks is outside the baseline). F-04 resolved for the spec session (fixture AGENTS.md lines, clean R-1 at X, empty Open Questions, tool set, prompt). The orchestrator passes have no literal prompt, but the first build's step3a to step3c evidence shows such passes run. F-05 resolved (Codex install and byte check restored; `codex plugin add` exists in codex-cli 0.172.0 and is used at `controller-clients.ts:44-45`). F-06 resolved (`0.38.0` matches both manifests on origin/main; archive rules document in the tree, #213 merged at b251cc2d). `vh-adlc lint` passes at the target, and `next` returns `spec review`. I did not run a live Codex install in a scratch home because the host's safety guard blocked it. Scope: scoped re-review since c8c13068; no covered path outside the document changed. Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Token handling; Design / AC-05 runner paragraph ("takes a candidate checkout and an output directory"); Test Plan / AC-05
+EVIDENCE: This revision adds "on a hit it deletes the output directory's contents and fails". Nothing in Design or the Test Plan requires the output directory to be new or empty, or limits the deletion to files the runner wrote. The Test Plan commits the transcripts under `docs/internal/evidence/owner-ask-links/`, which is the obvious `<out>`. That directory already holds the first build's evidence (`step2.txt`, `step3a.txt` to `step3c.txt`, committed in bead8c59), and Design links `step2.txt` as the live-check evidence. A token hit therefore wipes evidence the document cites. A mistaken `<out>`, such as the checkout root or a directory with uncommitted work, loses data the user cannot regenerate. The precedent Design cites refuses a non-empty output (`plugins/vh-adlc/scripts/triage/controller-clients.ts:4`, `throw Error("native profile output is not empty")`), but the document does not carry that guard over. The product profile names the user's repositories as what is at stake, so unguarded deletion of a caller-named directory is a data-loss defect, which is always blocking. This traces to the change that answered R-11 F-01.
+PROPOSAL: Require `<out>` to be a new or empty directory outside the checkout's tracked evidence, refuse to start otherwise, and on a token hit delete only the files the runner wrote there. Then copy the transcripts into `docs/internal/evidence/owner-ask-links/` as a separate step after a clean scan.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Design / AC-05 runner paragraph (Sessions bullet); Design / Token handling
+EVIDENCE: The runner "creates a disposable Git repository with no remote", but Design does not say where that repository lives or whether it is removed. The sessions have `bun` and `CLAUDE_CODE_OAUTH_TOKEN` in their environment, so they can write files into the fixture repository. If that repository sits outside both the temporary profile directory and the output directory, it is neither scanned nor deleted. Any token written there stays on the local disk. The exposure stays on the owner's own machine, so this changes little.
+PROPOSAL: Create the fixture repository inside the temporary directory that is removed on exit, or say that it is removed with that directory.
+
+R-11 resolution: F-01 resolved. Both profiles now live in a temporary directory outside the checkout and the output directory and are removed on every exit, the scan covers every file under the output directory, the Owner summary is narrowed to match, and the sessions cannot read `~/.config/vh-adlc/` through Read. The new deletion step raises F-01 above. F-02 resolved: the R-9 paragraph of the summary now says that every authorising reply names its target (commit, session and feature, or sessions) and that the item comes last apart from `All unapplied nits`. F-03 resolved: AC-06 and the Scope L-03 bullet now say "closes with ... followed only by any `All unapplied nits` section". F-04 resolved: the Scope runner bullet matches Design (Claude Code and Codex profiles the runner creates, the token file, the named tool set). F-05 resolved: `controller-clients.ts` is no longer in `covers`. `vh-adlc lint docs/specs/owner-ask-links.md` passes at the target, and `next` returns `spec review` (baseline changed). Scope: scoped re-review since 1acd84f6; only the document changed between the two commits. Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
