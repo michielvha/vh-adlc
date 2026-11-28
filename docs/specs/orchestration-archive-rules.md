@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Gating pass R-9 is clean; waiting for the owner's renewed acceptance."
+status_description: "Accepted again at R-9; waiting for the drift re-review after merging main."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over and its open work is kept; and it archives nothing outside its workstream that the owner has not picked."
@@ -312,6 +312,7 @@ None.
 - D-09: The marketplace catalogs, direct-install path and orchestrate skill in `covers`, with the delivery path named. From: drift re-review R-6. Verdict: pending.
 - D-10: When a replacement may start while its paused session can't be archived safely, and whether the batched approval covers a later safe archive. From: drift re-review R-7. Verdict: pending.
 - D-11: A must-fail case for the old S-45 left beside the amended one. From: drift re-review R-7. Verdict: pending.
+- D-12: For a pending or failed session with no worker, the orchestrator's own ledger record that it found no worktree, branch or uncommitted changes standing in for the handoff or state report S-56 asks for. From: R-9 F-01, deferred at acceptance. Verdict: pending.
 
 ## Review Log
 
@@ -327,6 +328,7 @@ None.
 | 2026-11-28 | R-7 | spec | `9940c726` | gpt-6.2-sol | procedural | after the narrowing: 2 blocking, 5 should-fix, 1 nit; stopped, no further revision without a decision |
 | 2026-11-28 | R-8 | spec | `c0d460c3` | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix, 1 nit; F-01 traces to the R-7 revision, F-02 to the pending-or-failed exception the earlier rules already had |
 | 2026-11-28 | R-9 | spec | `c82dd924` | claude-opus-5-5 | procedural | gating pass on the host route, directed by the orchestrator under the owner's delegation (ledger #179) after Codex passes R-5 to R-8 kept raising new edge cases; clean: 0 blocking, 1 should-fix, 2 nit |
+| 2026-11-28 | R-9 | spec | `c82dd924` | n/a | n/a | accepted by owner |
 
 ### R-1
 
