@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { candidate, report, run, scratchRoots } from "./report";
 
@@ -63,6 +63,20 @@ test("every report save writes is read back by history with all its candidates",
   const saved = run(["save", "--dir", dir], report("Round trip.", candidates));
   expect(saved.body.status).toBe("saved");
   expect(history(dir).candidates).toEqual(candidates.map((item) => ({ ...item, report: String(saved.body.name) })));
+});
+
+test("a report folder that cannot be read is an error, not a first run (R-10 F-15)", () => {
+  const root = scratch.make("history-locked"), locked = join(root, "locked"), dir = join(locked, "reports");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "2026-11-01T10-00-00Z-aaaaaa.md"), report("Hidden."));
+  chmodSync(locked, 0o000);
+  try {
+    const result = run(["history", "--dir", dir]);
+    expect(result.code).not.toBe(0);
+    expect(result.body.status).toBe("error");
+  } finally {
+    chmodSync(locked, 0o700);
+  }
 });
 
 test("history reads only regular report files and lists linked or dangling entries as skipped (R-8 F-04)", () => {

@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseReport, type Candidate } from "./report";
 
@@ -21,10 +21,18 @@ function message(error: unknown): string {
 // so a rerun never makes its own findings look recurring.
 export function readHistory(folder: string, exclude: readonly string[] = []): History {
   const result: History = { status: "ok", first_run: true, excluded: [], skipped: [], candidates: [] };
-  if (!existsSync(folder)) return result;
+  // An absent folder, or one that vanishes now, is a first run; any other failure to list it is an error,
+  // so an unreadable folder never passes for a first run (R-10 F-15).
+  let entries: string[];
+  try {
+    entries = readdirSync(folder);
+  } catch (error) {
+    if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "ENOENT") return result;
+    throw error;
+  }
   // An entry can vanish or become unreadable between listing and reading; it is skipped with its reason.
   const status = (name: string) => { try { return lstatSync(join(folder, name)); } catch (error) { return message(error); } };
-  const names = readdirSync(folder)
+  const names = entries
     .filter((name) => { if (!name.endsWith(".md") || name.startsWith(".")) return false; const entry = status(name); return typeof entry === "string" || !entry.isDirectory(); })
     .sort();
   result.first_run = names.length === 0;
