@@ -201,6 +201,10 @@ form and result beside the steps they explain. Crop to the relevant region,
 inspect the image for readable UI and private data, and add descriptive alt text
 and a short caption. Keep screenshots of real credentials and internal data out
 of public material. A mockup cannot serve as evidence of the released UI.
+Capturing or cropping a screenshot creates an image file, so it needs the
+permission that asset and quote integrity requires, from the owner's request or
+the adopter's instructions. Without it, use a supplied screenshot or describe the
+step in text and report the missing screenshot as a presentation gap.
 
 Check each screenshot in the rendered draft at a narrow reader width when a
 preview is available. Follow the adopter's asset rules and keep capture and

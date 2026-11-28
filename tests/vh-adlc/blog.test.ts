@@ -687,3 +687,11 @@ describe("visual reading status beside the entry", async () => {
     expect(fold(raw(EDITOR))).toMatch(/Open each image by itself and print its file name beside it/);
   });
 });
+
+describe("visual reading and task guides", () => {
+  test("capturing a task-guide screenshot needs the same image permission", () => {
+    const section = raw(REF).split(/^## Write a task guide\s*$/m)[1]?.split(/^## /m)[0] ?? "";
+    expect(fold(section)).toMatch(/Capturing or cropping a screenshot creates an image file, so it needs the permission that asset and quote integrity requires/);
+    expect(fold(section)).toMatch(/Without it, use a supplied screenshot or describe the step in text and report the missing screenshot as a presentation gap/);
+  });
+});
