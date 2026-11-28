@@ -319,6 +319,7 @@ None.
 | 2026-11-28 | R-5 | spec | `bcdc2ea3` | gpt-6.2-sol | procedural | drift re-review: 1 blocking, 11 should-fix, 3 nit |
 | 2026-11-28 | R-6 | spec | `e23b29e8` | gpt-6.2-sol | procedural | drift follow-up: 2 blocking, 6 should-fix, 3 nit; convergence trigger fired, stopped for the owner |
 | 2026-11-28 | R-7 | spec | `9940c726` | gpt-6.2-sol | procedural | after the narrowing: 2 blocking, 5 should-fix, 1 nit; stopped, no further revision without a decision |
+| 2026-11-28 | R-8 | spec | `c0d460c3` | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix, 1 nit; F-01 traces to the R-7 revision, F-02 to the pending-or-failed exception the earlier rules already had |
 
 ### R-1
 
@@ -648,6 +649,57 @@ SEVERITY: nit
 WHERE: Frontmatter goal. Context, Owner summary (takeover preservation). Scope, Out of scope (host archive action). Design, Required sentences (S-45, S-56 and S-57), and the S-45 explanation.
 EVIDENCE: The revised S-57 covers the worktree, branch and uncommitted changes. The Scope paragraph still describes leaving the session unarchived only when the worktree would be removed or its preservation is uncertain.
 PROPOSAL: Make the Scope paragraph refer to all three forms of preservation, as S-57 does.
+
+### R-8
+
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Frontmatter goal. Context, Owner summary (takeover and approved ending). Scope, Out of scope (host archive action). Design, Glossary (Taken over), Required sentences (S-36, S-55 to S-57 and S-59), and How the rules read together (Pending and failed sessions and Cleanup listing). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).  
+EVIDENCE: The R-7 revision adds the recreation clause to S-36 but keeps its unconditional instruction to archive a pending or failed session under the owner's approval to end it. If the owner approves both ending a failed session and recreating it, S-36 still gives the orchestrator a route that bypasses S-57. S-59 excludes taken-over sessions from that exception during general cleanup, while ordinary Close-out keeps the conflicting instruction. A host that removes the worktree can destroy the changes the replacement needs. The existing reference and authority checks passed 15 of 15 after I applied the T9 text in a scratch copy.  
+PROPOSAL: Say in S-36 and S-59 that the takeover safeguards govern whenever another session is carrying on the work or the owner has approved one to do so. Limit the approved-ending exception to the remaining pending or failed sessions and use the same boundary in the summary and explanations.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Frontmatter goal. Context, Owner summary (approved ending and general cleanup). Scope, Out of scope (host archive action). Design, Required sentences (S-36, S-57 and S-59), How the rules read together (Pending and failed sessions and Cleanup listing), and Authority row. Acceptance Criteria and Test Plan (AC-01 and AC-03). Tasks (T9).  
+EVIDENCE: The revised goal expressly permits ending a failed session whose work is still open and has no successor. A session can fail after writing uncommitted changes. S-36 and S-59 permit archiving it on approval to end the session alone, and S-57 covers only takeovers. On the destructive host described in Scope, that can erase irreplaceable work even after the takeover exception is fixed. `plugins/vh-adlc/references/authority.md:31-32` gives ending a live session and destructive Git or data operations separate approval requirements.  
+PROPOSAL: State that approval to end a pending or failed session leaves its open work intact. If the archive would remove that work or its effects are uncertain, leave the session unarchived and ask the owner how to proceed under the existing destructive-action rule.
+
+FINDING: F-03  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Frontmatter goal. Context, Owner summary (takeover and recreation). Design, Glossary (Taken over), Required sentences (S-36 and S-56 to S-57), and How the rules read together (Pending and failed sessions). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).  
+EVIDENCE: The R-7 revision makes every owner-approved recreation a takeover, and S-56 requires a ledger report naming the old worktree. The inherited Admission rules expressly cover a pending session with no worker, and incident 15 records one that had to be recreated (`plugins/vh-adlc/references/orchestrate.md:76-82,255`). A start that failed before provisioning has no worktree to name. The revised rule gives the orchestrator no way to safely archive that session when it occupies a slot needed for admission.  
+PROPOSAL: Allow the orchestrator to record that it verified no worktree, branch or uncommitted changes were created. Keep the existing refusal when it cannot establish what the old session holds, and keep the admission checks for its replacement.
+
+FINDING: F-04  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Scope, In scope (required sentences and incident table). Design, Required sentences (S-36 and S-56 to S-57). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).  
+EVIDENCE: The new S-36 tells the orchestrator that “S-56 and S-57 apply to it.” The shipped Close-out section prints the rules as unnumbered prose (`plugins/vh-adlc/references/orchestrate.md:201-213`), and T9 carries the sentences verbatim without adding those labels. The skill directs the orchestrator to that reference, while the sentence IDs are defined in the feature document. The required-sentence test accepts the unresolved pointer.  
+PROPOSAL: Refer to the taken-over archive rules under Close-out by name, as S-45 does.
+
+FINDING: F-05  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Context, Owner summary (work finished). Scope (R-5 F-04 stated limit). Design, Glossary (Work finished and Taken over), Required sentences (S-55 and S-59), and How the rules read together (Forge read, Taken over is not finished and Cleanup listing). Acceptance Criteria and Test Plan (AC-01 and AC-02). Tasks (T9).  
+EVIDENCE: The R-7 revision adds the ledger condition to the shipped sentence and glossary. Design also says the issue-closure route requires the item to have “no branch or PR of its own.” T9 ships no instruction to reconcile those two facts. If an investigation later produces a branch while its ledger entry still says there is nothing to merge, following the shipped wording can archive it when the issue closes. The owner's answer accepts mistaken issue closure for work that actually has nothing to merge. [Owner answer to Q1](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213902293)  
+PROPOSAL: Carry the no-branch-or-PR condition into the shipped close-out rule. Make clear that a known branch or PR disqualifies the issue-closure route even if the ledger still has an earlier classification.
+
+FINDING: F-06  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Context, Owner summary (version and validation). Scope, In scope (plugin manifests). Design, Test changes (version comparison). Acceptance Criteria and Test Plan (AC-04). Tasks (T7 and T9).  
+EVIDENCE: The revised Test Plan adds a direct comparison but labels every no-difference run unverified. In a scratch Git repository, both branch manifests and the readable `origin/main` manifest were `0.35.0`. Both named tests passed because the version-change test returned early, while the direct comparison established that AC-04 was not met. T9 still names AC-04 with only a passing Bun command as its done condition.  
+PROPOSAL: Make T9's evidence include the three version values and their comparison. Treat equal branch and base versions as a failed criterion and reserve unverified for a comparison that could not be completed.
+
+FINDING: F-07  
+KIND: factual  
+SEVERITY: nit  
+WHERE: Context, Owner summary (scope of the change). Scope, Out of scope (script or watcher). Design, Required sentences (S-55) and How the rules read together (Forge read).  
+EVIDENCE: The revised summary keeps “No new code or tool runs” and then says the orchestrator reads the work item's state with the forge CLI before archiving. S-55 adds that read to Close-out, while the existing status pass requires forge reads for recorded blockers (`plugins/vh-adlc/references/orchestrate.md:130-134`).  
+PROPOSAL: Say that the feature adds no script or watcher and that Close-out uses the existing forge CLI to check whether work has finished.
 
 ## Sources
 
