@@ -455,6 +455,7 @@ None.
 | 2026-11-27 | R-6 | spec | `f2fc74e65fddcfb902229042385ba973d2c8d2a8` | claude-opus-5-5 | procedural | One blocking, two should-fix and one nit finding |
 | 2026-11-27 | R-7 | spec | `f0f8dd4ddd76a13f2dc0ea9b071a20a86d38fcf5` | claude-opus-5-5 | procedural | No findings |
 | 2026-11-27 | R-7 | spec | `f0f8dd4ddd76a13f2dc0ea9b071a20a86d38fcf5` | n/a | n/a | accepted by owner |
+| 2026-11-28 | R-8 | spec | `2ed7064eea0d0c28fa80db7ca1c948d640d0e5dc` | gpt-6.2-sol | procedural | Drift re-review after merging main: seven blocking and ten should-fix findings |
 
 ### R-1
 
@@ -989,6 +990,127 @@ PROPOSAL: Change the summary to "can show as recurring, or as fixes that did not
 ### R-7
 
 NO FINDINGS
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, report folder paragraph. Scope, Bun CLI. Design, Session and report folder, Report and save, and Effects and failure. AC-06 and AC-09 and their Test Plan rows. Tasks T2 and T4.
+EVIDENCE: The added `folder.ts:9-12,18-23` accepts any nonempty `XDG_STATE_HOME`. In a scratch Git repository, `XDG_STATE_HOME=.state` resolved inside the checkout, `save` returned `saved`, and `git status --porcelain` showed `?? .state/`. A second probe used an absolute state root with a report-directory symlink into the checkout. `save` again returned `saved` and created an untracked report there. The tests exercise private directories created by the helper. `save.ts:29-31` also accepts existing directory components without checking whether another local user can control them. These paths violate the promised private, outside-checkout write boundary. [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/)
+PROPOSAL: Ignore relative XDG values, validate the resolved destination against the worktree and Git directory, and refuse existing paths that another local user can redirect. Exercise the relative-root and symlink cases through `folder` and `save`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, redaction paragraph. Design, Report and save, Redaction. AC-06 and its Test Plan row. Tasks T3 and T4. Scope, `references/retro.md`.
+EVIDENCE: The added patterns at `plugins/vh-adlc/references/retro.md:76-84` leave credentials in the forms the Design says they cover. In a scratch `save`, a quoted `DB_PASSWORD` containing spaces retained the words after the first space, a quoted JSON `Authorization` header retained its Basic credential, and a standalone alphabetic Bearer token survived intact. The report was saved and the surviving values were returned to show to the owner. The existing `save.test.ts` examples use single-word values and a Bearer token containing digits. This is a credential exposure within the promised shapes. [RFC 6750, section 2.1](https://www.rfc-editor.org/rfc/rfc6750#section-2.1)
+PROPOSAL: Redact complete values in the promised assignment and header forms. Add representative quoted and structured values and assert that no part of each credential survives in either output.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: blocking
+WHERE: Owner summary, redaction and effects paragraph. Design, Analysis, Report and save, Redaction, and Effects and failure. AC-06, its Test Plan row, and the Fixture table memory-secret paragraph. Tasks T4 and T11.
+EVIDENCE: The Design calls for quoting session evidence, reading user memory, and redacting after a draft reaches `save` on stdin. The added fixture itself models passing the report as a shell here-document at `tests/vh-adlc/retro/fixture/data.ts:213`, and `fixture/build.ts:53-56,94-97` records shell inputs in both hosts' session formats. A value copied from memory into the draft can therefore enter a new tool-call record before `save` masks it. `runs/run.ts:160-163,176-180` retains transcripts but searches only the saved report and final message. The pinned `conventions/coding.md:111-113` keeps runtime secrets out of logs.
+PROPOSAL: Require the skill to omit credential values when it reads or quotes evidence and prepares tool inputs, with deterministic redaction retained at save time. Check the new tool inputs and outputs for planted values as well as the saved and displayed report.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report history. Design, History and Effects and failure. AC-07 and its Test Plan row. Tasks T5 and T6.
+EVIDENCE: The Design authorizes reading earlier reports in the report folder. The added `plugins/vh-adlc/scripts/retro/history.ts:19-26` follows symlinks. In a scratch run, a `.md` symlink caused `history` to read a synthetic file outside the report folder and return its candidate to the model as prior history. Adding one dangling `.md` symlink then made the same command return an `ENOENT` error before returning any valid history.
+PROPOSAL: Limit history to regular report files opened within the verified report directory. Define and test how an unreadable, vanished or linked entry is reported while other valid reports are processed.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary, Codex permission sentence. Scope, compatibility row. Design, Report and save and Effects and failure. AC-06 and its Test Plan row. Task T4.
+EVIDENCE: The summary promises a redacted report when Codex refuses the save. `SKILL.md:53-59` handles this through the helper's `unsaved` result. That result is available when the helper runs and the filesystem refuses its write. A declined host approval can prevent the command from running at all, so there is no redacted helper output to show. The recorded Codex runs grant the state root write access, and `tests/vh-adlc/retro/save.test.ts:127-140` exercises only a filesystem refusal after process start. [Codex approvals and sandbox modes](https://learn.chatgpt.com/docs/agent-approvals-security#common-sandbox-and-approval-combinations)
+PROPOSAL: Define a redacted preview path that the host can run without report-folder write access, then prove the outcome when approval is declined and when the helper runs but the write fails.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Knowledge and invocation. AC-01, its evidence and Test Plan row. Task T11. Scope, intake routing.
+EVIDENCE: AC-01 and the Test Plan name the bare prompt `what went wrong in this session?`. The added `tests/vh-adlc/retro/runs/run.ts:24-28` prefixes both intake cases with `vh-adlc:`. AC-01 and T11 record that Claude Code answered the bare question from its own context without reaching intake. The recorded green cases therefore prove a different trigger from the one the criterion names.
+PROPOSAL: Resolve the public invocation contract with the owner. If the promise applies after explicitly entering vh-adlc, state that boundary in the Design, AC-01 and proof. If the bare question remains supported, demonstrate that it reaches the decision on both hosts.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Mechanical violation. Design, Analysis. Fixture table P1 and P2. AC-04, the AC-02 through AC-05 Test Plan row, and Tasks T10 and T11.
+EVIDENCE: Design sends pre-commit catches to the earliest guardrail that already exists. The fixture has CI and no installed hook, and P2's hand edit is reverted before a commit. AC-04 and checklist F-CHECKS nevertheless require a new pre-commit hook for P2. The added skill supplies a missing tie rule at `SKILL.md:85-88` by treating the hook proposed for P1 as already existing. Even with that tie rule, the required hook never sees the edit in the fixture as staged input, so the report can pass while proposing a change that would leave the original edit and revert intact.
+PROPOSAL: Define whether P2 should prevent the edit or prevent a staged hand edit reaching a commit. Match the Design, fixture and proof to that outcome, including whether two candidates share a newly proposed hook.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Candidate. Design, Analysis and Report and save. Fixture table P9. AC-02 and AC-05, their Test Plan row, and Task T11.
+EVIDENCE: AC-02 requires a change for every planted candidate. The added `tests/vh-adlc/retro/checklist.md:25-26,36,42-43` checks for a change field, P9's severity and status, and its citation. `runs/evidence/claude-first-a/saved-report.md:57-66` gives P9 only `Change: no new rule.` The grader passed it even though the entry proposes no environment change. The ban on duplicate rules still allows a change to the existing rule or when it is applied.
+PROPOSAL: Grade whether the change would address the observed failure, including for covered candidates, and regrade the recorded reports against that condition.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, redacted report paragraph. Design, Report and save. AC-06, its Test Plan row, and Task T11.
+EVIDENCE: Design says the skill shows the redacted text returned by `save`. The added `runs/run.ts:170-180,203-207` grades the saved report and searches the final message only for leaks. `tests/vh-adlc/retro/runs/evidence/codex-first-a/shown.txt:1-3` contains a link and a brief summary, while the saved report contains ten detailed candidates. This passed the recorded check and would also pass with an empty final message.
+PROPOSAL: Decide whether a link and summary satisfy the display contract. Verify the chosen behavior on successful saves and require the redacted report body when nothing was saved.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Background, host isolation bullet. Scope, isolated host profiles. Fixture table, profile setup. Test Plan rows AC-01 through AC-07 and Task T11.
+EVIDENCE: The new runner calls `nativeClient` and describes the runs as isolated. `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` gives the child the real home, symlinks the owner's live Codex `auth.json` into the profile, and supplies Claude OAuth through the environment. `tests/vh-adlc/retro/runs/run.ts:106-113,144-154` permits shell tools and enables Codex shell networking while running against that profile. The saved Claude first-run report at lines 96-102 also cites the owner's parent `CLAUDE.md` and `RTK.md`, showing that the fixture boundary already allows unrelated host files into the run. The sandbox settings shown in the evidence grant writes to scratch paths but do not isolate the live credential from reads. [Codex approvals and sandbox modes](https://learn.chatgpt.com/docs/agent-approvals-security#sandbox-and-approvals)
+PROPOSAL: Keep host authentication outside the model-facing tool boundary and confine fixture reads to the intended inputs. Prove that the recorded-run shell cannot read live login material or unrelated home files before using the result as isolated evidence.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, instruction and memory paragraph. Context, Covering rule and No-op instruction. Design, Analysis and Severity and order. AC-05 and its Test Plan row.
+EVIDENCE: Design lists `<CODEX_HOME>/AGENTS.md` as the always-loaded user instruction. Codex instead prefers a nonempty `<CODEX_HOME>/AGENTS.override.md` when present. A rule in the override can be missed, or a rule in the inactive base file can be credited as covering a mistake. Separately, Design falls back to root instructions only without loop settings, and the skill falls back only when `context` lists nothing. A configuration with just `project_procedure` returns that file alone under `plugins/vh-adlc/scripts/loop/procedure.ts:7-10`, so both readings can miss the root rules. The P9 fixture uses the default user file and declares its repository instruction file explicitly. [Codex instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md#how-codex-discovers-guidance)
+PROPOSAL: Define which active host instruction sources are included and how they combine with the loop list. Test an active Codex override and a loop configuration that names only a procedure.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Owner summary, recurrence paragraph. Design, History, Severity and order, and Effects and failure. AC-07 and its Test Plan row.
+EVIDENCE: Design sends every earlier candidate through one tool response and gives the model no continuation or completeness check. The added `history` helper emitted 168,976 bytes for 60 synthetic reports of ten candidates each. The fixture already demonstrates that both hosts shorten oversized tool output. With a growing report folder, a missing match can therefore be ranked as `new`, with no indication that the comparison was incomplete. The three-report proof cannot expose this. [Codex tool output limits](https://github.com/openai/codex/blob/main/codex-rs/core/src/unified_exec/mod.rs)
+PROPOSAL: Define a bounded way to read the full history and make incomplete comparisons visible. Prove that a match beyond the first tool response still affects the candidate's rank.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, save failure sentence. Design, Report and save and Effects and failure. AC-06 and its Test Plan row. Task T4.
+EVIDENCE: The added `plugins/vh-adlc/scripts/retro/save.ts:41-52` links the final report, then lets a cleanup error override the `saved` return. With `unlinkSync` set to return a synthetic `EACCES`, an independent scratch run threw while leaving both the final `.md` and temporary file. The CLI's generic error path returns neither the saved name nor the report text. A retry can save a duplicate and the skill can lose the filename it needs to exclude that run from recurrence.
+PROPOSAL: Treat the successful link as the save outcome and report a cleanup failure with the saved name and text. Test failures before and after the link and define the retry behavior for each.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, conventions and rollback paragraphs. Scope, `references/loop.md`. Design, Knowledge and invocation, Analysis, and Effects and failure. Test Plan row AC-01 and Task T8.
+EVIDENCE: Design and `vh-adlc-retro/SKILL.md:33-46` request the prose guide through the shared loop and use only the reading list from `context`. The updated shared procedure at `plugins/vh-adlc/references/loop.md:137-138` requires both `conventions/feature-documents.md` and `guides/humanize-prose.md`. `references/loop-settings.md:124-127` also says operations stop before writing when `plugin.stale` is true. Retro changes state by saving a report and specifies neither check, so a session can save with a stale plugin or proceed under a pin whose required page is missing.
+PROPOSAL: Align the retro procedure with the shared knowledge and stale-plugin rules. Add checks showing the operation's visible outcome for each stop condition.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-06 evidence and Test Plan row. Task T11. Owner summary, validation paragraph.
+EVIDENCE: AC-06 and T11 claim that all 16 recorded runs verified the repository, tracker and network effects and added their own report. The four ambiguous runs have no report, and `tests/vh-adlc/retro/runs/run.ts:195-201` can pass them without requiring `repo_unchanged`, `outward_commands`, or zero changed and removed report files. For other cases, `run.ts:58-88,181-191` scans selected shell strings for a few command names and excludes `.git` from repository hashing. An edit to a ref other than HEAD, or a network call made through a different tool, can pass. The evidence establishes a narrower set of effects than the spec claims.
+PROPOSAL: State the observed checks and their limits for each case. Make the proof catch changes to refs and prohibited tracker or network effects through the tools the host can use.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, validation and review paragraphs. Frontmatter status description. AC-01 through AC-09 evidence. Review Log R-7 and acceptance row. Scope, compatibility documentation.
+EVIDENCE: The summary says the checks are planned and R-7 is next. The document records R-7 acceptance and checked criteria, and the newly added evidence contains 16 host-run results. `docs/reference/compatibility.md:158` still says no host is verified until recorded runs pass. These accounts leave the owner without a current statement of what has been accepted, what the recorded runs actually proved, and what remains open.
+PROPOSAL: Bring the summary and compatibility row up to date with the accepted scope, exact host and version coverage, and proof limitations. Preserve the original review records.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01 evidence and Test Plan row. Tasks T8 and T9.
+EVIDENCE: T8 says `bun test tests/vh-adlc` passes, then records 225 failures and 35 errors. T9 still describes T8's full-suite result as pending. T8 attributes 20 additional failures to load solely from later isolated passes. The pinned `conventions/testing.md` says that a green rerun does not establish the cause and that first-error evidence must identify it. In this export, nine focused registration and package-text checks passed, and checks requiring `origin/main` could not establish the historical full-suite result.
+PROPOSAL: Record the focused passes and full-suite outcome separately. Cite failure evidence that supports the timeout diagnosis or leave the cause unresolved, and reconcile T9's pending statement.
 
 ## Sources
 
