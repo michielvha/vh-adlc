@@ -574,6 +574,7 @@ None.
 | 2026-11-28 | R-10 | spec | `bceb67e7c83f26e42d166d5ff96179ec2aa36309` | gpt-6.2-sol | procedural | Eight blocking and eleven should-fix findings; the blocking ones re-raise recorded limits and decisions or raise new edge cases |
 | 2026-11-28 | R-11 | spec | `cb823c4b0c6f11e2c50aaff33def3edc8adf5a8f` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator under the owner's delegation (2026-11-28, ledger #179) after R-10 fired the convergence trigger: two blocking, five should-fix and three nit findings |
 | 2026-11-28 | R-12 | spec | `70f9f1af6e3614445beade2252922dd912a3afb6` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, four should-fix and two nit findings |
+| 2026-11-28 | R-13 | spec | `e6bb986ab590dc0bb34da1d8820d54014e249913` | claude-opus-5-5 | procedural | Gating pass on the host route, directed by the workstream orchestrator (2026-11-28, ledger #179): one blocking, two should-fix and one nit finding |
 
 ### R-1
 
@@ -1622,6 +1623,38 @@ SEVERITY: nit
 WHERE: Tasks T13, T16, T15 and T17
 EVIDENCE: T13 repeats the runs "with the R-8 and R-9 checks", but the runs now also carry R-10 and R-11 checks (the grader for the ambiguous answer, Git errors failing a run, entry kinds and modes compared; T17). T16 sits between T14 and T15, and the checked tasks T15 and T17 follow the open tasks, which does not match ordering by dependency.
 PROPOSAL: Say "with the checks through R-11" in T13, and order the open tasks T13, T14 and T16 after the checked ones.
+
+### R-13
+
+TARGET: e6bb986ab590dc0bb34da1d8820d54014e249913
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Session and report folder ("The skill single-quotes every path it passes to a command"); Design, Analysis (`bun scripts/loop/cli.ts context --repo <dir>`); Design, Knowledge and invocation (`bun scripts/loop/cli.ts context`); Test Plan row AC-09; Tasks T18
+EVIDENCE: This revision answers R-12 F-01 by cleaning `<name>` and single-quoting paths. That makes the report folder safe, but the checkout path still reaches the shell. `folder --repo '<repository>'` (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:44`) and `context --repo <repository>` (`SKILL.md:21`, `:50`, not quoted there at all) carry the repository path as the model types it. Plain single quotes do not protect a path that itself contains `'`. In a scratch folder named `repo'$(touch PWNED)'x`, the command `echo folder --repo '<that path>'`, built exactly as step 2 says, printed `.../repox` and created a file `PWNED`: the substitution ran. GitHub clone names cannot contain `'`. A folder extracted from an archive, a hand-named worktree, or a clone from a host that allows the character can, and none of those names is necessarily chosen by the user. That is the same class R-11 F-02 and R-12 F-01 rated blocking: text nobody chose locally runs as shell in the user's repository. It traces to this revision, which adopted single quoting as the safety rule without saying how an embedded `'` is handled. The AC-09 row tests a hostile common-directory name, but no row covers a hostile checkout path.
+PROPOSAL: Have the skill run its commands from the repository and pass `--repo .`, or state in the Design that a `'` inside a path is written as `'\''` and that the rule covers every `--repo` argument, `context` included. Add a test or checked example where a checkout path holding `'`, `$(...)` and a backtick reaches the script unchanged and runs nothing.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-06 ("The recorded runs fail any `save` command that did not use that handoff, with a quoted delimiter from a `delimiter` call in the same run (`tests/vh-adlc/retro/run-checks.test.ts`)"); Tasks T18; Acceptance Criteria, Fixture table (second-run variant with an earlier, completed retro run)
+EVIDENCE: `unsafeSaves` (`tests/vh-adlc/retro/runs/run.ts:54-61`) passes a save if it has any quoted `RETRO_REPORT_<32 hex>` delimiter, comes after any `delimiter` call and ends with that delimiter. It never compares the value with what this run's `delimiter` call printed, though R-12 F-02 asked for exactly that. The second-run fixture conversation contains an earlier save that uses the fixed value `RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835` as a line on its own (`tests/vh-adlc/retro/fixture/data.ts:209-215`). A model that calls `delimiter` and then reuses that visible value is exactly the fixed-delimiter case the handoff exists to prevent, because the report can quote the earlier save. Running `unsafeSaves([<delimiter call>, <save through '<that fixed value>'>])` from a scratch script returned `[]`, so the run passes. `bun test tests/vh-adlc/retro` passed 57 of 57 at X.
+PROPOSAL: Read the delimiter from the `delimiter` call's recorded output in the same run, and fail any save whose quoted heredoc delimiter is not that value. Add the reused-fixture-delimiter case to `run-checks.test.ts`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan row AC-01 (recorded runs per host for the intake and ambiguous prompts); Tasks T13 ("1 intake and 2 ambiguous runs ... and the intake and ambiguous runs pass"); Owner summary, proof paragraph ("1 intake and 2 ambiguous runs per host")
+EVIDENCE: This revision answered R-12 F-04 by putting the sample sizes and thresholds into the AC-02 to AC-05 and AC-07 rows. That finding's WHERE also named the AC-01 row, which still describes one passing run per prompt, with no count, no "every one reported" and no rule that every run must pass. Read literally, one passing ambiguous run out of any number meets AC-01, while T13 and the Owner summary plan two per host that must both pass.
+PROPOSAL: State in the AC-01 row the per-host runs (one intake, two ambiguous; the by-name case covered by the first runs), that every run is reported, and that each must pass.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (second paragraph, "It also reads the repository's root instruction files and the files its loop settings list"; review paragraph, "Spec reviews R-1 to R-11 have run")
+EVIDENCE: The Design reads the root `AGENTS.md` and `CLAUDE.md` only "when that list names none of them" (Design, Analysis), but the summary says it always reads them. At X, R-12 has also run and is stored (Review Log row R-12), and the same paragraph goes on to describe R-12's finding.
+PROPOSAL: Say the root instruction files are read when the loop list names none, and "Spec reviews R-1 to R-12 have run".
 
 ## Sources
 
