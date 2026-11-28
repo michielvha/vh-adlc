@@ -1,11 +1,12 @@
 #!/usr/bin/env bun
 // Session retrospective helper: locate the report folder, read report history, save a redacted report.
+import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 import { reportFolder } from "./folder";
 import { readHistory } from "./history";
 import { save } from "./save";
 
-const USAGE = "usage: cli.ts folder --repo PATH | history --dir PATH [--exclude NAME]... | save --dir PATH < report.md";
+const USAGE = "usage: cli.ts folder --repo PATH | history --dir PATH [--exclude NAME]... | delimiter | save --dir PATH < report.md";
 
 async function main(argv: string[]): Promise<number> {
   const parsed = parseArgs({ args: argv, allowPositionals: true, strict: true, options: {
@@ -21,6 +22,12 @@ async function main(argv: string[]): Promise<number> {
   if (command === "history") {
     if (!parsed.values.dir) throw Error(USAGE);
     console.log(JSON.stringify(readHistory(parsed.values.dir, parsed.values.exclude ?? [])));
+    return 0;
+  }
+  // A fresh heredoc delimiter for piping the report to save: quoted, it keeps report text from running as
+  // shell, and its random suffix keeps a quoted line from ending the heredoc early (R-11 F-02).
+  if (command === "delimiter") {
+    console.log(JSON.stringify({ status: "ok", delimiter: `RETRO_REPORT_${randomBytes(16).toString("hex").toUpperCase()}` }));
     return 0;
   }
   if (command === "save") {

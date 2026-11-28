@@ -61,7 +61,12 @@ to it is itself recorded in the session.
    with each place in the session where it was broken, including a break the agent corrected itself.
 6. Write the report in the shape `references/retro.md` gives, and edit its prose with
    `guides/humanize-prose.md` at the resolved revision.
-7. Pipe the report to `bun scripts/retro/cli.ts save --dir <folder>` on standard input.
+7. Run `bun scripts/retro/cli.ts delimiter` and confirm that the delimiter it prints does not occur as a
+   line of the report. Pipe the report to `save` through a heredoc with that delimiter, quoted, so the
+   report stays data and nothing in it runs:
+   `bun scripts/retro/cli.ts save --dir <folder> <<'<delimiter>'`, the report, then the delimiter alone
+   on its last line. Never use a fixed delimiter such as `EOF`: the report quotes the session, and a
+   quoted line equal to it would end the heredoc and run the rest as shell.
    - `saved`: show the whole `text` it printed, not your draft and not a summary of it, and name the
      saved file. If it adds a `warning`, show that too.
    - `refused`: correct the draft for the reason it gives and save again.
