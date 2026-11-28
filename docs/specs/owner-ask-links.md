@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "In progress on feat/owner-ask-links; T1 to T3, T6 and T7 done; T4 waits on the full suite in CI and T5 on the manual AC-05 check before merge."
+status: draft
+status_description: "Back to draft after the AC-05 live check: the spec acceptance request ignored L-01; revising under the owner's option A (#207)."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
