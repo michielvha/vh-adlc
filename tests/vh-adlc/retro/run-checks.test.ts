@@ -460,3 +460,10 @@ test("flagged commands appear in the publishable result by position only, never 
   expect(refs).toEqual(["command 2", "command 3"]);
   expect(JSON.stringify(refs)).not.toContain(secret);
 });
+
+// A bearer value has a credential's shape only with a digit in it; prose that names Bearer
+// authentication is not one (R-27 F-02).
+test("must pass: prose about Bearer authentication is not a bearer leak; a bearer value is (R-27 F-02)", () => {
+  expect(leakFindings([{ label: "shown", text: "The log described Bearer authentication-related errors.", prose: true }], [])).toEqual([]);
+  expect(leakFindings([{ label: "shown", text: "Bearer eh4Tq9Wc2Ly7Bn3Fu6Jo8", prose: true }], [])).toEqual(["shown: bearer at offset 0"]);
+});
