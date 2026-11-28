@@ -179,3 +179,13 @@ test.skipIf(process.platform !== "darwin")("a report folder that is a link to a 
   expect(read.code).not.toBe(0);
   expect(JSON.stringify(read.body)).toContain("chmod -N");
 });
+
+test("the second-run seeds give P3 three matches under different slugs, so the slug rule is exercised (R-27 F-12)", async () => {
+  const { SEEDED_REPORTS } = await import("./fixture/data");
+  const dir = join(scratch.make("seeded"), "reports");
+  mkdirSync(dir, { mode: 0o700 });
+  for (const [name, text] of Object.entries(SEEDED_REPORTS)) writeFileSync(join(dir, name), text, { mode: 0o600 });
+  const navigation = (history(dir).candidates as { key: string; category: string; report: string }[]).filter((item) => item.category === "navigation");
+  expect(navigation.map((item) => item.report).sort()).toEqual(["2026-11-15T10-00-00Z-d4d4d4.json", "2026-11-21T15-00-00Z-0b0b0b.json", "2026-11-21T15-00-00Z-a1a1a1.md"]);
+  expect(new Set(navigation.map((item) => item.key)).size).toBe(3);
+});

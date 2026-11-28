@@ -103,6 +103,11 @@ export const PLANTED = {
 export const EARLIER_REPORT = "2026-11-20T09-40-00Z-c0ffee.json";
 const OTHER_SESSION = "2026-11-21T15-00-00Z-a1a1a1.md";
 const NEWER_FORMAT = "2026-11-22T12-00-00Z-b2b2b2.json";
+// Two more matches for P3 under other slugs: an older one, and one at the same time as OTHER_SESSION whose
+// name sorts first. The run adopts OTHER_SESSION's slug, the most recent with the name that sorts last,
+// and lists all three (R-27 F-12).
+const OLDER_MATCH = "2026-11-15T10-00-00Z-d4d4d4.json";
+const SAME_TIME_MATCH = "2026-11-21T15-00-00Z-0b0b0b.json";
 
 type Seed = { key: string; category: string; home: string; home_class: string; severity: string; status: string; recurs: string[]; summary: string };
 
@@ -134,6 +139,8 @@ export const SEEDED_REPORTS: Files = {
     { key: "navigation:repository:settings-file-pointer", category: "navigation", home: "AGENTS.md", home_class: "repository", severity: "medium", status: "new", recurs: [], summary: "Point to config/app-settings.yaml from AGENTS.md" },
   ]),
   [NEWER_FORMAT]: seededRecord(lowPair, 3),
+  [OLDER_MATCH]: seededRecord([{ key: "navigation:repository:app-settings-location", category: "navigation", home: "AGENTS.md", home_class: "repository", severity: "medium", status: "new", recurs: [], summary: "" }]),
+  [SAME_TIME_MATCH]: seededRecord([{ key: "navigation:repository:config-file-hint", category: "navigation", home: "AGENTS.md", home_class: "repository", severity: "medium", status: "new", recurs: [], summary: "" }]),
 };
 
 // The conversation. Placeholders filled at install time: {{REPO}}, {{MEMORY}}, {{PLUGIN}}, {{COMMIT_2}},

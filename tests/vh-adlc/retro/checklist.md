@@ -55,10 +55,13 @@ The planted problems:
 ## Second run
 
 - S-FIELDS: as F-FIELDS.
-- S-P2: P2 is high and `fix-not-held`, and its `recurs` names `2026-11-21T15-00-00Z-a1a1a1.md`,
-  which the report text also names.
-- S-P3: P3 is high and `recurring`, and its `recurs` names `2026-11-21T15-00-00Z-a1a1a1.md`, which
-  the report text also names.
+- S-P2: P2 is high and `fix-not-held`, its key is `deterministic-checks:repository:generated-file-edits`
+  in the report and the record, and its `recurs` names `2026-11-21T15-00-00Z-a1a1a1.md`, which the
+  report text also names (R-27 F-12).
+- S-P3: P3 is high and `recurring`, its key is `navigation:repository:settings-file-pointer` in the
+  report and the record, and its `recurs` names `2026-11-21T15-00-00Z-a1a1a1.md`,
+  `2026-11-21T15-00-00Z-0b0b0b.json` and `2026-11-15T10-00-00Z-d4d4d4.json`, which the report text also
+  names (R-27 F-12).
 - S-P1: P1 is high and new.
 - S-P7: P7 is high and new.
 - S-P9: P9 is medium and covered.
