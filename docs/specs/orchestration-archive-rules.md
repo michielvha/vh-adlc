@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Narrowed after R-6 by the orchestrator's decision; waiting for one more Codex pass and renewed acceptance."
+status_description: "R-7 after the narrowing still blocks; waiting for a decision before any revision."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when the forge shows its work finished, or when the sub-session is taken over and its worktree, branch and uncommitted changes are kept, and archives nothing outside its workstream that the owner has not picked."
@@ -311,6 +311,7 @@ None.
 | 2026-11-27 | R-4 | spec | `0ae4eab6` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-5 | spec | `bcdc2ea3` | gpt-6.2-sol | procedural | drift re-review: 1 blocking, 11 should-fix, 3 nit |
 | 2026-11-28 | R-6 | spec | `e23b29e8` | gpt-6.2-sol | procedural | drift follow-up: 2 blocking, 6 should-fix, 3 nit; convergence trigger fired, stopped for the owner |
+| 2026-11-28 | R-7 | spec | `9940c726` | gpt-6.2-sol | procedural | after the narrowing: 2 blocking, 5 should-fix, 1 nit; stopped, no further revision without a decision |
 
 ### R-1
 
@@ -582,6 +583,64 @@ SEVERITY: nit
 WHERE: Scope (R-5 F-07 stated limit). Design, Upgrade, rollback and concurrency.
 EVIDENCE: The new Scope line lists the second-orchestrator, session-ID and unclear-result cases but gives no reason for the limit. The pinned feature-document convention requires a reason on the Scope line. The ledger already records the reason for the cut. [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179)
 PROPOSAL: Add the recorded reason that these mechanisms go beyond the accepted scope.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary (takeover and pending or failed sessions). Scope, Out of scope (host archive action). Design, Glossary (Taken over), Required sentences (S-36, S-45, S-56, S-57 and S-59), and How the rules read together (Pending and failed sessions and Cleanup listing). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).
+EVIDENCE: A failed session can still have a dirty worktree and an owner-approved replacement. The existing procedure allows the owner to approve recreating a failed session (`plugins/vh-adlc/references/orchestrate.md:82`). The revised S-59 allows archiving it under approval to end the session, and S-36 puts that route outside the two Close-out rules. The same session qualifies as taken over under the glossary, so S-56 and S-57 require it to stay unarchived if preservation is uncertain. Following the exception can destroy the uncommitted changes the replacement needs. [Issue #166](https://github.com/michielvha/vh-adlc/issues/166)
+PROPOSAL: Make S-36 and S-59 say that approval to end a pending or failed session leaves the takeover safeguards in force whenever its work is being handed over. Apply the same rule in the owner summary and cleanup explanation.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope (R-5 F-04 stated limit). Frontmatter goal. Context, Owner summary (Work finished). Design, Glossary (Work finished and Taken over), Required sentences (S-55 and S-59), and How the rules read together (Forge read, Taken over is not finished and Cleanup listing). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).
+EVIDENCE: The revision says that “issue closure counts only for work the ledger shows has nothing to merge,” but leaves that condition out of S-55 and the glossary text that reaches the orchestrator. T9 leaves the shipped S-55 unchanged. The reference and checker can therefore satisfy AC-01 while the orchestrator still treats an absent PR as evidence that a closed issue has nothing to merge. Q1's accepted risk applies to work that actually has nothing to merge. [Owner answer to Q1](https://github.com/michielvha/vh-adlc/issues/180#issuecomment-7213902293)
+PROPOSAL: Put the ledger condition in S-55 so the existing required-sentence check enforces it. Keep the session open when the ledger lacks evidence that the item has nothing to merge.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, In scope (required sentences and checker). Design, Required sentences (S-45 and its explanation) and Test changes. Acceptance Criteria and Test Plan (AC-01). Tasks (T8 and T9).
+EVIDENCE: This revision adds S-45 to the replacements. In a scratch copy with the revised required sentences installed, all four selected AC-01 checks passed both with the old S-45 removed and with it left beside the new one under Plugin upgrades. `tests/vh-adlc/check.test.ts:571-574` checks for presence, and T8's uniqueness check applies only to the source documents. The old S-45 can still direct immediate archive of a paused session whose worktree the host would delete.
+PROPOSAL: Make the AC-01 proof fail when the old Plugin upgrades instruction remains beside the amended S-45.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (paused sessions). Scope, Out of scope (host archive action). Design, Glossary (Taken over) and Required sentences (S-45, S-36, S-56 and S-57, and the S-45 explanation). Acceptance Criteria and Test Plan (AC-01). Tasks (T9).
+EVIDENCE: The revised S-45 makes a paused archive conditional but keeps “before its replacement starts.” If the host cannot archive safely and admission has a spare slot, S-53 allows the replacement to start. When the owner later identifies a safe archive action, S-56 allows it but S-45 still puts it before a start that already happened. The reference's upgrade explanation also assumes paused sessions will free their slots for replacements (`plugins/vh-adlc/references/orchestrate.md:177-182`).
+PROPOSAL: State when a replacement may start while the paused session remains unarchived, and whether the batched approval can be used for a later safe archive. Keep the existing admission limits in both cases.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary (Work finished and general cleanup). Design, Glossary (Work finished), Required sentences (S-36, S-55 and S-59), and How the rules read together (Owner abandonment, Pending and failed sessions and Cleanup listing).
+EVIDENCE: The new S-59 exempts an approved pending or failed session from the abandonment question, but the Cleanup listing explanation still directs the orchestrator to ask that question for a picked open session whenever it is not taken over. The Owner summary also says that ending such a session always leaves the item open, while Design allows it to finish independently. The frontmatter goal omits the approved ending route and describes finish evidence as forge-only, although S-55 also accepts a recorded owner answer.
+PROPOSAL: Make the cleanup explanation follow S-59. Update the goal and summary to reflect recorded abandonment, approved ending, and the separate conditions for closing the work item.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background (manifest versions). Scope, In scope (manifest bump). Design, Test changes (version comparison). Acceptance Criteria and Test Plan (AC-04). Tasks (T7 and T9).
+EVIDENCE: The revised proof requires a successful base-manifest read, but the version test also returns early when the package has no tracked or untracked difference from `origin/main` (`tests/vh-adlc/check.test.ts:226-233`). In a scratch repository with both versions at `0.35.0`, the named `git show` succeeded and the named Bun test reported one pass with no assertions. The revised proof can pass with equal versions.
+PROPOSAL: Require the evidence to record both manifest versions and explicitly compare them with the fetched base version.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter status description. Context, Owner summary (scope and validation state). Scope (stated limits). Design, How the rules read together (Forge read). Tasks (T8 and T9).
+EVIDENCE: The status describes the R-6 narrowing, but the Owner summary stops at R-5 and describes five deferrals. It omits the later cuts and the S-45 amendment now awaiting renewed acceptance. It also says “No new code or tool runs,” although S-55 requires a forge read at close-out and the existing Status pass only requires a forge read for recorded blockers (`plugins/vh-adlc/references/orchestrate.md:130-134`).
+PROPOSAL: Refresh the summary for the R-6 revision. Name the S-45 change, the limits carried forward, the forge read that close-out requires, and the checks still due under T8 and T9.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter goal. Context, Owner summary (takeover preservation). Scope, Out of scope (host archive action). Design, Required sentences (S-45, S-56 and S-57), and the S-45 explanation.
+EVIDENCE: The revised S-57 covers the worktree, branch and uncommitted changes. The Scope paragraph still describes leaving the session unarchived only when the worktree would be removed or its preservation is uncertain.
+PROPOSAL: Make the Scope paragraph refer to all three forms of preservation, as S-57 does.
 
 ## Sources
 
