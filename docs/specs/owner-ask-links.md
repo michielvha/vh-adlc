@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Back to draft after the AC-05 live check: the spec acceptance request ignored L-01; revising under the owner's option A (#207)."
+status_description: "Revised after the AC-05 live check under the owner's option A; waiting for a spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -74,6 +74,14 @@ gating review R-8 found AC-01 to AC-04 met with nothing blocking. The live-sessi
 full-suite run in CI are still to come before merge. Acceptance authorises building the wording and test on a feature branch; merging and
 releasing still need you.
 
+**Revision after the live check.** The live check of the first build (AC-05) passed for the orchestrator but
+failed for a spec acceptance request: the session followed the spec skill's own summary layout, linked
+`blob/main` and ended with an open question. On your answer of 2026-11-28 (option A), this revision adds
+one sentence to the spec skill's acceptance step and one to its summary, replaces `loop.md` step 5's
+acceptance paragraph to match, and makes L-02 ask for the exact commit. That is the only skill edit; the
+other operations stay on `loop.md` alone. All criteria are reset, a new AC-06 checks the three new
+sentences, and the build, its review and a rerun of the failed live step follow re-acceptance.
+
 ### Background
 
 Harm: the owner can't act on a waiting item, or approves without knowing what they approve, and the
@@ -142,7 +150,13 @@ In scope:
 - One sentence added to the Communication and stops section of
   `plugins/vh-adlc/references/orchestrate.md`, as the paragraph directly after S-27, given under
   Design as O-01.
-- `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking those three sentences.
+- A third sentence in `plugins/vh-adlc/references/loop.md`: L-03 replaces the first sentence of the
+  spec-acceptance paragraph in step 5 (Report), so the acceptance request ends with the item L-01 lays out.
+- Two sentences in `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`: K-01 replaces the first sentence of
+  review mode step 5, and K-02 is a new last paragraph of its Owner-facing summary section. The owner
+  chose this on 2026-11-28 after the live check failed
+  ([#207 answer](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7243305257)).
+- `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking all six sentences.
 - The minor version bump in both plugin manifests, to `0.41.0` as the ledger assigns; if a feature
   merged before this one has taken it, the next free minor version over `origin/main` at merge.
 
@@ -151,7 +165,8 @@ Out of scope:
 - Any script, template or hook that formats or checks owner messages.
 - Changes to `docs/specs/workstream-orchestration.md`, its required sentences, or
   `tests/vh-adlc/check.test.ts`.
-- Edits to any skill. The in-scope operations inherit the rule from `references/loop.md`.
+- Edits to any skill other than `vh-adlc-spec`. The other in-scope operations inherit the rule from
+  `references/loop.md`; only the spec skill has its own acceptance layout that competes with it.
 - New push authority, and any new owner question asking for a push. Who may publish stays with
   `references/authority.md`.
 - Not handled: owner questions from the blog, diagram, audit, triage, maintenance, docs-drift and
@@ -170,15 +185,38 @@ status messages and every owner question or acceptance request from the spec, ta
 ship, resume and investigate operations, including when they ask the owner directly. The other
 operations are a stated limit under Scope.
 
+The spec operation needs more than the shared paragraph. Its acceptance step says to present the
+owner-facing summary and then ask the owner to accept (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:150-151`),
+and that summary's layout (`:214-234`) has no reply or exact-commit part; `references/loop.md` step 5
+also hands spec acceptance to that summary (`plugins/vh-adlc/references/loop.md:205-207`). In the live
+check of the first build, a candidate spec session followed the skill's layout: it linked `blob/main`
+and ended with an open question instead of an exact reply
+([step 2 output](https://github.com/michielvha/vh-adlc/blob/feat/owner-ask-links/docs/internal/evidence/owner-ask-links/step2.txt)).
+L-03, K-01 and K-02 make the acceptance request end with the L-01 item in all three places, and L-02
+now asks for the exact commit.
+
 Sentences appended to `## Link the work you refer to` in `plugins/vh-adlc/references/loop.md`:
 
 - L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
-- L-02: Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
+- L-02: Link the revision the owner is deciding on at its exact commit; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
 
 Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`, as the
 paragraph directly after S-27:
 
 - O-01: In the table that ends each status pass, give every open owner question as `references/loop.md` (Link the work you refer to) lays it out, and when nothing waits on the owner, say so in one line, so the owner never has to look back at an earlier message.
+
+Sentence that replaces the first sentence of the spec-acceptance paragraph in `## 5. Report` of
+`plugins/vh-adlc/references/loop.md` (today ending "before the acceptance question"); the paragraph's
+second sentence stays:
+
+- L-03: When reporting finished spec work to the owner or requesting spec acceptance, including through resume, present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation, then end with the acceptance item laid out as Link the work you refer to requires, with the document linked at the reviewed commit and the exact replies.
+
+Sentences in `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`. K-01 replaces the first sentence of step 5
+in `## Review mode` (today "present the owner-facing summary below, then ask the owner to accept"); the
+rest of that step is unchanged. K-02 is the last paragraph of `## Owner-facing summary`:
+
+- K-01: When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and end it with the acceptance item that section describes.
+- K-02: End every acceptance or renewed acceptance request with one item laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document linked at the reviewed commit X, what acceptance authorizes and what still needs separate approval, and the exact replies, such as accept and hold with a reason.
 
 How the parts apply:
 
@@ -203,29 +241,27 @@ Codex-only install, the old session keeps the old wording until the owner restar
 upgrade path then handles. Rolling back the plugin restores the old wording; no stored state
 changes.
 
-The test reads L-01, L-02 and O-01 by those exact IDs from this document's Design section and fails if
-any is missing or appears twice. It checks each sentence appears in its named section of the reference
-as a plain paragraph or list line, outside code fences and HTML comments, after whitespace
-normalisation, the comparison the orchestration check uses (`tests/vh-adlc/check.test.ts:557-561`).
-For O-01 it also checks the paragraph directly before it is S-27.
+The test reads L-01, L-02, L-03, O-01, K-01 and K-02 by those exact IDs from this document's Design
+section and fails if any is missing or appears twice. It renders each reference with Bun's Markdown
+renderer and checks each sentence appears in a top-level paragraph or list of its named section; code,
+block quotes and HTML comments do not count. Text is compared after whitespace normalisation, as the
+orchestration check does (`tests/vh-adlc/check.test.ts:557-561`). For O-01 it also checks the block
+directly before it is exactly S-27, and for L-03 and K-01 that the replaced wording is gone.
 
 ## Acceptance Criteria
 
-- [x] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
-      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000`, `a53b0792`, 11 pass, 0 fail: L-01 is a top-level paragraph in loop.md's "Link the work you refer to", and rewording its exact-reply clause fails the check, none
-- [x] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
-      Evidence: same run, `a53b0792`: L-02 is a top-level paragraph of the same section in the rendered Markdown; moving it into a backtick or tilde fence, an indented code block, a fence inside a block quote or an HTML comment fails the check, while a fenced heading or a fenced comment opener near it does not, none
-- [x] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
-      Evidence: same run, `a53b0792`: O-01 is live in orchestrate.md's Communication and stops directly after S-27, and moving it to Close-out or to the end of its section, or adding another instruction to the S-27 paragraph, fails the check, none
-- [x] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
-      Evidence: `bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000`, `291b6069`, 3 pass, 0 fail, both manifests `0.41.0` against `origin/main`'s `0.37.2`; the minor-bump hand check against the merge target is repeated before merge
+- [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+- [ ] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided at its exact commit, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
+- [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+- [ ] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
 - [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
+- [ ] AC-06: The spec acceptance request ends with the L-01 item in all three places that shape it: `references/loop.md` step 5 as L-03 states, and the spec skill's review mode step 5 and Owner-facing summary as K-01 and K-02 state, with the replaced wording gone.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01, AC-02, AC-03 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the reference at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a code fence; L-02 inside an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27. Must fail on a copy of this document with L-01 listed twice or O-01 removed. |
+| AC-01, AC-02, AC-03, AC-06 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the references at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a backtick or tilde fence, an indented code block, a fence inside a block quote or an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27, or with another instruction added to the S-27 paragraph; L-03 or K-02 removed; K-01 replaced by the old "then ask the owner to accept" wording. Must fail on a copy of this document with L-01 listed twice or O-01 removed. Must pass with a fenced heading or a fenced comment opener next to L-02. |
 | AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", run with `bun test tests/vh-adlc --parallel --timeout 60000`. Scope's minor-bump rule is checked by hand before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0. |
 | AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives: its plain name; a link to the decided revision, or "none" when there is nothing to read, or, for a local-only revision the session may not push, whose push failed, or whose push result is unknown, its repository, branch, commit, absolute path and who can publish it under which procedure; each answer's effect and what still needs separate approval; where to answer if a session is required; and an exact reply naming the item; and when an item's effect or target changed since it was last asked, it is asked again rather than counted as answered. The empty pass says nothing waits in one line. Fail on any item that gives only a number or omits one of these parts. |
 
