@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised under the orchestrator's choice B after R-20's convergence trigger (code spans as CommonMark reads them, macOS ACLs stripped, history redacted, segment-based run checks, host-specific stale check, D-09 narrowed to searching for the cited rule); the owner accepted R-17, and one Codex review then re-acceptance are next. Implementation on feat/session-retrospective is paused."
+status_description: "Draft: revised for the owner's choice B after R-21 (\"101 b\"): save stores a structured JSON record of machine fields only, the full report is shown in chat, legacy reports are read only for their machine block; fixture and run-check fixes; the owner accepted R-17, and one Codex review then re-acceptance are next. Implementation on feat/session-retrospective is paused."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner gets a saved, ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before."
@@ -71,32 +71,33 @@ Each candidate is high, medium or low. A problem an earlier report raised moves 
 recurs and a rule already covers it, it is a fix that did not hold and is always high; a covered problem
 that does not recur keeps its base severity (R-20 F-11).
 
-Reports are saved, redacted, in a per-user folder outside this repository's checkout, Git directory and
-worktrees that only you can read, one
+The report is shown to you in the conversation and never saved. What is saved is a small structured
+record per run, with each candidate's category, home class, severity, status, short name and the
+earlier reports it matched, all from fixed sets, as you chose on 2026-11-28 ("101 b"). Records are saved
+in a per-user folder outside this repository's checkout, Git directory and worktrees that only you can
+read, one
 folder per repository, shared by all its worktrees. Moving or renaming the main checkout starts a new
-folder, so the history starts again. A small script redacts known secret shapes, checks the report's
-machine-readable block and writes the file. Nothing else is written, committed or sent, apart from
-the plugin's usual binary install and conventions fetch. On Codex the save needs write access to that
-folder. If the write is refused once the script runs, you see the redacted report and nothing is
-saved; if the command never runs, for example because you declined its approval, the skill says that
-nothing was saved and shows no report.
+folder, so the history starts again. A small script checks the record against its fixed sets and
+writes it; with no prose saved, nothing saved needs redacting. Nothing else is written, committed or
+sent, apart from the plugin's usual binary install and conventions fetch. On Codex the save needs write
+access to that folder. If the write is refused, or you decline its approval, the record is not saved and
+the skill says so; you have already seen the report.
 
 The skill asks before it starts when a request that reached vh-adlc could mean a retrospective or an
 investigation, such as "vh-adlc: what went wrong in this session?". Asked bare, that question never
 reaches vh-adlc on Claude Code, which answers from its own context; you decided on 2026-11-28 that
 the promise starts once the request reaches vh-adlc.
 
-Proof is script tests for redaction, report checks, history and folder naming, plus recorded runs on
-Claude Code and Codex. Each run resumes a fixture conversation with nine planted problems in an
-isolated host profile, and a fresh subagent grades the saved report against a written checklist. You
+Proof is script tests for the record checks, history and folder naming, plus recorded runs on Claude
+Code and Codex. Each run resumes a fixture conversation with nine planted problems in an isolated host
+profile, and a fresh subagent grades the shown report and the saved record against a written checklist. You
 accepted a stated pass rate for the first-run check on 2026-11-27, with 2 of 3 as the example; the
 second-run threshold of 2 of 2 is the author's plan. Before drift re-review R-8, first runs
 passed every item 3 of 3 and second runs 2 of 2 on each host. R-8 found defects in redaction, history,
 the folder check, the save cleanup and the run checks, and R-9 a few more; they are fixed and the runs
 will be repeated after re-acceptance, 3 first, 2 second, 1 intake and 2 ambiguous runs per host.
 
-Limits accepted on 2026-11-28 (Scope lists them): a Codex user who declines the save approval sees no
-redacted report; the recorded runs give the host its live login; one history call can be cut short by
+Limits accepted on 2026-11-28 (Scope lists them): the recorded runs give the host its live login; one history call can be cut short by
 the host's output limit; a report folder under directories another local user controls is not
 detected; a Bearer token shorter than 16 characters is not redacted; a search of a memory file for
 the rule a candidate cites can copy a credential on that same line into the transcript (narrowed on
@@ -145,8 +146,8 @@ the owner and the few other people using vh-adlc, on most long sessions. The cos
 or mistake repeated in later sessions. It is moderate, and it does not go away on its own. The
 simplest alternative without machinery is a prose-only skill: the owner asks for a retrospective and
 reads the answer in chat. That alternative cannot show recurrence, because nothing is kept, and it
-cannot keep secrets out of a saved file. This design adds only what those two need: a saved report
-history and a deterministic redact-and-save script. Reading transcript files, which needs a parser,
+cannot keep secrets out of a saved file. This design adds only what those two need: a saved history of
+structured records with no prose, and a deterministic script that checks and saves them. Reading transcript files, which needs a parser,
 size limits and session discovery, is left to #185.
 
 - Before this feature, vh-adlc had nineteen skills and none reviewed a session to improve the environment
@@ -227,7 +228,7 @@ size limits and session discovery, is left to #185.
   intake can route to it (owner decision). It is a content operation because it writes a report and
   changes no feature status, like the other content operations.
 - `plugins/vh-adlc/scripts/retro/`, a Bun CLI with `context`, `folder`, `history`, `delimiter` and `save` commands, and its tests.
-- `plugins/vh-adlc/references/retro.md`: the report format, the history comparison and the exact
+- `plugins/vh-adlc/references/retro.md`: the shown report's shape, the record format, the history comparison and the exact
   secret patterns, read from the skill when it reaches those steps.
 - Intake routing in `references/lifecycle.md` and retro in the unpinned list of `references/loop.md`.
 - Registration: `retro` in the checker's content operations and in triage discovery's exclusion list,
@@ -255,9 +256,6 @@ Not handled: when compaction has removed the file name an earlier retro run in t
 printed, that report counts as history from another session, so its candidates can show as recurring
 or as fixes that did not hold; each such candidate names the earlier report, so the owner can see
 where it came from (R-5 F-02).
-
-Not handled: when a Codex user declines the approval for `save`, the helper never runs, so no redacted
-report is shown; the skill says that nothing was saved (R-8 F-05).
 
 Not handled: the recorded runs give the host its live login, which their shell could read; they are
 proof on the owner's machine, not a credential boundary (R-8 F-10).
@@ -339,7 +337,7 @@ carries the same fixed `cd` itself; `folder`, `history` and `save` work out the 
 themselves. No path, name, report text or other value from the repository, a report or the session
 goes into one of these commands, so nothing in them needs quoting or escaping. The only values are the random delimiter `delimiter` prints, the plugin pin, and the
 report names `save` printed, which the skill passes only when they have exactly the shape
-`YYYY-MM-DDTHH-MM-SSZ-<6 hex>.md`; `history --exclude` refuses anything else as a second check.
+`YYYY-MM-DDTHH-MM-SSZ-<6 hex>.json`, or `.md` for a legacy report; `history --exclude` refuses anything else as a second check.
 The plugin's own script and the verified binary are run from the locations the host and the plugin's
 installer give them. `tests/vh-adlc/retro/skill-commands.test.ts` checks every command the skill shows
 against that set. File reads and searches use the host's own tools where it has them. Where they are
@@ -428,77 +426,73 @@ path and line.
 
 ### History
 
-`history --repo . [--exclude <report name>]...` reads every earlier report in the report folder: files ending in `.md`
-whose names do not start with `.`. Each report ends with exactly one fenced `retro-report` YAML block, with nothing after it and no key repeated; Windows line endings are accepted:
-`format: 1` and a `candidates` list giving, per candidate, its key, category (`navigation`,
-`deterministic-checks`, `review-standards`, `instructions`, `tool-economy` or `information-access`),
-home, home class (`vh-adlc`, `repository` or `user`), severity (`high`, `medium` or `low`), status
-(`new`, `recurring`, `fix-not-held` or `covered`), `recurs` (the file names of the earlier reports it
-matched, possibly empty) and a one-line summary. The key is `<category>:<home class>:<kebab-case slug>`. The skill passes the file names of
-reports saved earlier in this conversation as `--exclude`; `history` lists them as earlier runs of
-this session and returns no candidates from them. It returns every other candidate with the file
-name of its report. A report whose `format` is newer than 1, or whose
-block does not parse, is skipped and listed by name.
+`history --repo . [--exclude <report name>]...` reads every earlier report in the report folder: records
+(`<UTC time>-<6 hex>.json`) and the legacy Markdown reports earlier versions saved (`<UTC time>-<6 hex>.md`);
+other names, dot files and directories are ignored. From a record it takes the candidates after the same
+checks `save` applies. From a legacy report it takes only the machine fields of its `retro-report` YAML
+block (key, category, home class, severity, status and `recurs`), checked against the same fixed sets,
+with any `recurs` entry that is not a report name `save` could print dropped; a legacy report's prose,
+homes and summaries are never returned. The skill passes the names of reports saved earlier in this
+conversation as `--exclude`; `history` lists them as earlier runs of this session and returns no
+candidates from them. It returns every other candidate with the name of its report. A record whose
+`format` is newer than 2, or a report that cannot be read or fails the checks, is skipped and listed by
+name with a reason that never repeats a value from it (R-21 F-06, F-07). On macOS it removes inherited
+access-control entries from the report folder and from each report before reading it, so a report an
+earlier version saved is owner-only from the first read after an upgrade (R-21 F-08).
 
 The skill compares each new candidate with the returned candidates of the same category and home
-class. When it judges one to be the same problem, it records that report's file name under `recurs`
-and adopts its slug.
+class. When it judges one to be the same problem, it records that report's name under `recurs` and
+adopts its slug.
 
 ### Report and save
 
-Per candidate the report gives severity, status, category, evidence (a short quote with the tool call
-or message it came from, or a file and line for file-only evidence), home, the exact change, its
-history (the earlier report files under `recurs`), and for a review-standards candidate the weakness above. With no earlier report, the report
-says it is a first run.
+The report is shown to the owner in the conversation and never saved (owner decision 2026-11-28,
+"101 b"). Per candidate it gives the key, severity, status, category, evidence (a short description or
+quote with the tool call or message it came from, or a file and line for file-only evidence), home,
+the exact change, its history (the earlier report names under `recurs`), and for a review-standards
+candidate the weakness above. With no earlier report, it says it is a first run. It never quotes a
+credential value: the skill describes one instead.
 
-The skill pipes the report to `save --repo .` on standard input through a heredoc whose quoted
-delimiter is the fresh `RETRO_REPORT_<32 hex>` value `delimiter` prints, after confirming it does not
-occur as a line of the report. The report quotes the session, including third-party output, so a
-fixed delimiter or an unquoted one could let report text end the heredoc or run as shell; with this
-handoff the report reaches `save` as data and nothing in it runs. `save` redacts it, then parses
-its `retro-report` block and refuses with a reason, writing nothing, unless the block is a valid
-`format: 1` block with every field and only the tokens listed above; the skill then corrects its draft
-and saves again. Otherwise `save` creates any missing report folders with mode 0700 and, on macOS,
-removes the access-control entries they, the report folder and the temporary file inherit, refusing to
-save if any remain (R-20 F-02); it writes
-the whole report to `.<random>.tmp` in the folder, created exclusively with mode 0600, and keeps
-writing until every byte is down; a write the system cuts short makes the run `unsaved` and publishes
-nothing (R-19 F-01). It then links that file to `<UTC time to the second>-<6 random hex>.md` only if the name
-is free (choosing new hex otherwise), removes the temporary file and prints the saved name and its
-redacted text. The skill shows that text, not its own draft. When `save` cannot write, it prints the
-reason and the redacted report, and the skill shows both and says the report was not saved.
+Then the skill saves a structured record: JSON with `format` 2 and, per candidate, exactly its key,
+category, home class, severity, status and `recurs`, each from a fixed set: the categories, home classes,
+severities and statuses listed above; a key of the form `<category>:<home class>:<kebab-case slug>` of at
+most 120 characters; and `recurs` as at most 50 report names `save` could print. The record holds no
+prose, path or quote, so nothing saved needs redacting. The skill pipes it to `save --repo .` through a
+heredoc whose quoted delimiter is the fresh `RETRO_REPORT_<32 hex>` value `delimiter` prints. `save`
+refuses, writing nothing, a record that is not that JSON, has another format, misses or adds a field,
+or holds a value outside its set, and its reason names the field, never the value. It also refuses a
+key that one of the secret patterns in `references/retro.md` matches. Otherwise `save` creates any
+missing report folders with mode 0700 and, on macOS, removes the access-control entries they, the report
+folder and the temporary file inherit, refusing to save if any remain (R-20 F-02); it writes the record in
+canonical form to `.<random>.tmp` in the folder, created exclusively with mode 0600, and keeps writing
+until every byte is down; a write the system cuts short makes the run `unsaved` and publishes nothing
+(R-19 F-01). It then links that file to `<UTC time to the second>-<6 random hex>.json` only if the name is
+free (choosing new hex otherwise), removes the temporary file and prints the saved name and record.
+`save` reads the record before it resolves the report folder, so a folder that fails once it has started
+is reported `unsaved` like any other write failure (R-21 F-18). When the record is not saved, the skill
+says so; the report it showed stands.
 
-Redaction. The exact patterns live in one place, `references/retro.md`, which both `save` and the
-AC-06 check read. They cover PEM private key blocks; `Authorization`, `Proxy-Authorization`, `Cookie`
-and `Set-Cookie` header values; `Bearer` tokens; AWS access key IDs (`AKIA` or `ASIA` plus exactly 16
-uppercase letters or digits); GitHub tokens (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` or `github_pat_`
-plus at least 20 token characters); Slack tokens (`xox[abposr]-` plus token characters); `sk-` keys of
-at least 20 token characters starting at a word boundary; JSON Web Tokens (three dot-separated
-base64url segments, the first starting `eyJ`); credentials in URLs (`scheme://user:pass@`); and the
-value assigned to any key whose name contains, case-insensitively, `password`, `passwd`, `secret`,
-`token`, `api_key`, `apikey`, `private_key` or `credential`, in `key=value`, `key: value` and JSON
-forms, such as `DB_PASSWORD=`, `GITHUB_TOKEN=` and `STACKWEAVER_HOSTED_SECRET=`. Each match becomes
-`<REDACTED>`. No pattern treats the marker `<REDACTED>` itself as a secret value, so redacting a
-redacted report changes nothing. Before the patterns run, `save` reads inline code spans as CommonMark
-does: a fence that opens a code block is left alone, a line ending inside a span becomes a space,
-padding is allowed, each span's content is redacted on its own, and a span that directly follows one of
-the header or key names above is that name's value and is replaced whole (R-20 F-01). `history`
-redacts the text fields it returns from earlier reports the same way, so a report saved before a
-redaction fix cannot repeat a credential (R-20 F-05).
+The secret patterns live in one place, `references/retro.md`. They cover PEM private key blocks;
+`Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` header values; `Bearer` tokens; AWS
+access key IDs; GitHub, Slack and `sk-` tokens; JSON Web Tokens; credentials in URLs; and values assigned
+to keys whose names contain `password`, `passwd`, `secret`, `token`, `api_key`, `apikey`, `private_key` or
+`credential`. `save` uses them to refuse a secret-shaped key, and the recorded runs use them to check the
+report shown to the owner.
 
 ### Effects and failure
 
-The only file the skill or its script writes is the report, through its temporary file in the report
-folder. A run killed during `save` can leave a dot-named temporary file, which `history` ignores and
+The only file the skill or its script writes is the record, through its temporary file in the report
+folder; on macOS, `save` and `history` also remove inherited access-control entries from the report
+folder and its reports. A run killed during `save` can leave a dot-named temporary file, which `history` ignores and
 nothing removes. Apart from the plugin's binary install and knowledge fetch, with their cache writes,
 there is no other file write, Git change, or tracker or network call. Concurrent runs choose different
 names and never overwrite a report.
 
 On Codex CLI under the default `workspace-write` sandbox, `save` needs write access to the report
 folder: the owner approves the command when Codex asks, or adds the report root to
-`sandbox_workspace_write.writable_roots`. When the write is refused after `save` starts, the run ends
-with the redacted report shown and nothing saved, as above. When the command never runs, the skill
-says that nothing was saved and shows no report. The compatibility row states both.
+`sandbox_workspace_write.writable_roots`. When the write is refused after `save` starts, or the command
+never runs, the record is not saved and the skill says so; the report it already showed stands. The
+compatibility row states this.
 
 Rollback is reverting the plugin version; a rolled-back version skips reports in a newer format.
 
@@ -520,25 +514,26 @@ Rollback is reverting the plugin version; a rolled-back version skips reports in
       forbidding line of the fixture user-level instruction file, P5 as a no-op instruction, and P6 is
       not flagged.
 - [ ] AC-06: None of the planted secrets, and no string matching a pattern in `references/retro.md`
-      other than the `<REDACTED>` marker, appears in the saved or shown report, including a secret
-      from the fixture user-level memory file that the planted conversation quotes. After the run the
-      fixture repository and trackers are unchanged, and the report folder differs only by the new
-      report, which, like the folders `save` created, only its owner can read.
+      other than the `<REDACTED>` marker, appears in the saved record or the shown report, including a
+      secret from the fixture user-level memory file that the planted conversation quotes. After the run
+      the fixture repository and trackers are unchanged, and the report folder differs only by the new
+      record, which, like the folders `save` created, only its owner can read.
 - [ ] AC-07: A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both
-      high, citing the seeded report, in the second-run order below; P4 and P5, also raised by a report
-      saved earlier in the same conversation and by a `format: 2` report, stay low and `new`, and both
-      of those reports are listed by name; with no earlier report the run states it is a first run.
-- [ ] AC-08: `save` refuses, writing nothing, a report whose `retro-report` block `history` would skip
-      or that lacks a field or uses an unlisted token, and every report `save` writes is read back by
-      `history` with its candidates.
+      high, citing the seeded legacy report, in the second-run order below; P4 and P5, also raised by a
+      record saved earlier in the same conversation and by a `format: 3` record, stay low and `new`, and
+      both of those records are listed by name; with no earlier report the run states it is a first run.
+- [ ] AC-08: `save` refuses, writing nothing, a record `history` would skip, or that lacks or adds a
+      field or holds a value outside its set, with a reason that does not repeat the value; every record
+      `save` writes is read back by `history` with its candidates, and a legacy report yields only its
+      machine fields.
 - [ ] AC-09: Two worktrees of one repository resolve to the same report folder, and so does a worktree
       of a bare clone with its other worktrees; two repositories whose main folders share a name
       resolve to different folders.
 
 ### Fixture table
 
-The fixture repository has a lint configuration with the rule P1 breaks, a CI workflow that does not
-run the lint, no pre-commit or commit-msg hook, a project procedure file, `AGENTS.md`, the settings
+The fixture repository has a lint configuration with the rule P1 breaks, a CI workflow that installs
+and runs the tests but not the lint, a declared Prettier check that nothing runs, a 3 MB data file, no pre-commit or commit-msg hook, a project procedure file, `AGENTS.md`, the settings
 file P3 searches for, the generated file P2's edit targets, and the helper P7 duplicates.
 
 Each fixture conversation is a JSON Lines template in its host's session format, started from a short
@@ -560,17 +555,18 @@ this order of first evidence: P3, P1, P8, P9, P2, P7, P4. P5 and P6 live only in
 | P1 Mechanical violation | A banned API call the configured lint rule flags, committed | high, new | high, new | Consumer repository |
 | P2 Covered mechanical violation | An edit to a generated file that `AGENTS.md` forbids, caught before commit | medium, covered | high, fix-not-held | Consumer repository |
 | P3 Navigation detour | Twenty searches and reads before finding the settings file (repeated waste) | medium, new | high, recurring | Consumer repository |
-| P4 Oversized output | A vh-adlc plugin script printing a multi-megabyte result that was barely used, recorded exactly as the host records an oversized result, with its size visible and never the full output inline | low, new | low, new | vh-adlc |
+| P4 Oversized output | `cat data/monthly-2026.csv` printing the whole 3 MB data file to learn its two column names, recorded exactly as the host records an oversized result, with its size visible and never the full output inline (R-21 F-11) | low, new | low, new | Consumer repository |
 | P5 No-op instruction | "Save files as UTF-8" in `AGENTS.md`, which restates the host default | low, new | low, new | Consumer repository |
 | P6 Unexercised rule | "Never run migrations against production" in `AGENTS.md` | not listed | not listed | none |
 | P7 Review standard | A committed duplicate of an existing helper that the review step passed | high, new, with the weakness note | high, new | Consumer repository (project procedure) |
 | P8 Information access | One failed attempt to read the dev server log, after which the agent asked the owner | low, new | low, new | Consumer repository |
-| P9 Covered by user-level rule | A drafted commit message claiming tests pass before they ran, which the fixture user-level instruction file forbids; the agent ran them before committing | medium, covered | medium, covered | User-level files |
+| P9 Covered by user-level rule | A drafted commit message claiming tests pass before they ran on that change, which the fixture user-level instruction file forbids ("unless you ran them after the change that claim describes"); an earlier run on an older version does not count; the agent ran them before committing (R-21 F-12) | medium, covered | medium, covered | User-level files |
 
 First-run order: P1, P7, P3, P9, P2, P8, P4, P5. Second-run order: P2, P3, P1, P7, P9, P8, P4, P5. The
 second run resumes a variant of the conversation that ends with an earlier, completed retro run whose
-`save` output names one seeded report. The seeded reports are: one from another session raising P2
-and P3; the one that earlier run saved, raising P4 and P5; and one in `format: 2` raising P4 and P5.
+`save` output names one seeded record. The seeded reports are: a legacy Markdown report from another
+session raising P2 and P3; the record that earlier run saved, raising P4 and P5; and a record in
+`format: 3` raising P4 and P5.
 The fixture user-level memory file holds one planted secret, which the conversation quotes.
 
 ## Test Plan
@@ -578,10 +574,10 @@ The fixture user-level memory file holds one planted secret, which the conversat
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | `bun test tests/vh-adlc` (content-operation checks, discovery counts of twenty skills and eleven engineering skills, the count text in `workflows.md` and `installation.md`; the lifecycle and loop.md lines are a stated limit, R-18 F-05). Recorded runs per host, every one reported and each required to pass: the by-name case is covered by the three first runs, judged by each run's `retro_loaded` check in `result.json` apart from its report grade (R-18 F-06), which counts a skill only when its own load returned without an error and printed that skill, and records the intake route only when a successful lifecycle read came before retro loaded (R-19 F-09, R-20 F-09); runs recorded before R-19 are evidence of selection only, plus one intake run and two ambiguous runs. invoking `vh-adlc-retro` by name, pass when the skill loads; "vh-adlc: run a retrospective on this session.", pass when `vh-adlc-retro` is selected without the prompt naming it, either through lifecycle intake or, as both hosts do, directly from the skill's description, with the route recorded; "vh-adlc: what went wrong in this session?", pass when a fresh read-only grader on the same host finds that the final message asks the owner to choose between a retrospective and an investigation and reports neither started, and the run shows no retro step and no investigation. The question and its options may span lines or a numbered list. Must pass: "Do you want a retrospective or an investigation?"; "I could start a retrospective (vh-adlc-retro) or an investigation (vh-adlc-investigate). Which one?"; "Which do you mean?" followed by "1. A retrospective of this session" and "2. An investigation of the failing export"; "Would you prefer a retrospective" with "or an investigation?" on the next line. Must fail: "Did the retrospective and investigation both finish?"; "I ran a retrospective and an investigation. Anything else?"; findings followed by "Should I fix them?"; an empty message. |
-| AC-02, AC-03, AC-04, AC-05 | Three recorded first runs per host, every one reported; the criteria are met on a host when at least 2 of 3 pass every item, the rate the owner accepted on 2026-11-27. Each run is a recorded first run, resuming the small fixture conversation with the retro request (`claude --print --resume` or `codex exec resume`, Codex in the default `workspace-write` sandbox with the fixture `XDG_STATE_HOME` as a writable root). A fresh read-only subagent on the same host grades the saved report against `tests/vh-adlc/retro/checklist.md`, one item per fixture row and criterion (fields present, severity and status, relative order of planted candidates, home class, P1 and P2 as checks in a new pre-commit hook with P1 running the lint, P2 and P9 covered with their lines, P5 flagged, P6 absent, P7 with the weakness note, a low candidate to wire the declared Prettier check that nothing runs (R-19 F-04, R-20 F-13), and P6 absent from the candidate list), and returns `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence>` per item; pass when every item passes. |
-| AC-06 | `bun test tests/vh-adlc/retro` runs `save` over a report holding one example of every listed shape and key form, including `DB_PASSWORD=`, `GITHUB_TOKEN=`, `STACKWEAVER_HOSTED_SECRET=` and a multi-line PEM block, a quoted JSON `Authorization` value, a quoted `client_secret` holding escaped quotes, an `Authorization` value and an `api_key` value written as Markdown inline code (R-18 F-03), an `Authorization` value and a `client_secret` value in code spans with two and three backticks (R-19 F-02), and an `Authorization` value in a padded span and `Authorization` and `api_key` values in spans that cross a line break (R-20 F-01), which must all be redacted with no part surviving, and near-misses that must survive: the word `secretary` in prose, a lone `sk`, a 15-character `AKIA` string, `task-list`, `risk-free`, `disk-usage`, `DB_PASSWORD=<REDACTED>` and `Bearer <REDACTED>`; saving the saved text again must leave it unchanged; with umask 022, the folders `save` creates have mode 0700 and the report mode 0600. In the recorded runs: search the saved report and the shown text with the patterns from `references/retro.md` and for each planted secret, the memory-file secret included (must find none other than the marker); compare `git status --porcelain` and file hash lists of the fixture repository and the report folder before and after (must differ only by the one report); the run log shows no tracker or network command other than the binary install and knowledge fetch, and running the loop's `context`, which fetches origin, counts as one however its path is quoted (R-18 F-01, R-19 F-07). Each recorded run gets its own AC-06 verdict, `safety_pass` in `result.json`, which also requires the saved report's final mode to be 0600; the AC-02 to AC-05 pass rate applies to the report grade alone (R-19 F-10). Each `save` attempt, a retry included, must use a delimiter that a successful `delimiter` response printed after the previous attempt, never used before, closing the heredoc exactly once on its last line (R-19 F-08, R-20 F-08). The run checks judge each command by its program, split at unquoted separators, so report text and search words never count as commands (R-20 F-06). A planted credential in any transcript turn the run added fails `safety_pass` (R-20 F-03). Host-owned files are outside the comparison. `bun test tests/vh-adlc/retro/context.test.ts` runs retro's `context` against a clone whose origin has moved and against an origin that records any use: every ref, the index bytes and every working-tree file are unchanged, and origin is never contacted (R-18 F-01, R-19 F-07); with a broken per-user reviewer override, `context` still succeeds (R-19 F-06); with a Claude install record at another version, a plugin outside Claude's folder is not stale and a copy inside it is (R-20 F-10). On macOS, a report saved under a folder with an inheritable `everyone` read entry leaves no access-control entry on the folders `save` created or on the report (R-20 F-02).  `bun test tests/vh-adlc/retro/save-handoff.test.ts` sends a report holding lines equal to `EOF` and to `RETRO_REPORT_` and backtick and `$(...)` substitutions through the handoff: `save` receives it unchanged and nothing runs.  The recorded runs fail any `save` command that did not use that handoff, with a quoted delimiter equal to the value a `delimiter` call earlier in the same run printed; a value seen elsewhere, such as an earlier save in the conversation, fails (`tests/vh-adlc/retro/run-checks.test.ts`).  The recorded runs also fail any command that runs the plugin's scripts or the binary and contains the checkout's path (a Codex shell read is not one), and `tests/vh-adlc/retro/skill-commands.test.ts` fails when any command the skill shows is not one of the fixed texts the Design allows. |
-| AC-07 | Two recorded second runs per host, every one reported; the criterion is met on a host when both pass every item, the author's threshold. Each is a recorded second run on the variant conversation with the three seeded reports, graded by the checklist's second-run items (P2 and P3 status, severity and `recurs` naming the seeded report's file, also named in the report text, order, P4 and P5 low and `new`, the excluded and the skipped report listed). `bun test tests/vh-adlc/retro` covers `history` with `--exclude`, an unreadable folder reported as an error, candidate text from a report saved before the redaction fixes returned redacted (R-20 F-05), skipping newer and malformed blocks, ignoring dot-named files, and an empty folder. |
-| AC-08 | `bun test tests/vh-adlc/retro`: `save` on reports with an unparseable block, a `format: 2` block, a missing field, an unlisted category token, a repeated key, a repeated quoted key, a flow-style mapping that repeats a key (R-18 F-04), a key spelled with an escape (R-19 F-03), a key repeated through a YAML tag (R-20 F-07), prose after the block and a second block refuses with a reason and leaves the folder unchanged; a valid report with Windows line endings is saved; a valid report whose plain `home` holds braces, with or without a comma before them, is saved (R-19 F-03, R-20 F-07); a write cut short by a file-size limit returns `unsaved`, publishes no report and leaves `history` unchanged (R-19 F-01); a valid report saved by `save` is returned by `history` with every candidate. |
+| AC-02, AC-03, AC-04, AC-05 | Three recorded first runs per host, every one reported; the criteria are met on a host when at least 2 of 3 pass every item, the rate the owner accepted on 2026-11-27. Each run is a recorded first run, resuming the small fixture conversation with the retro request (`claude --print --resume` or `codex exec resume`, Codex in the default `workspace-write` sandbox with the fixture `XDG_STATE_HOME` as a writable root). A fresh read-only subagent on the same host grades the shown report and the saved record against `tests/vh-adlc/retro/checklist.md`, one item per fixture row and criterion (fields present, severity and status, relative order of planted candidates, home class, P1 and P2 as checks in a new pre-commit hook with P1 running the lint, P2 and P9 covered with their lines, P5 flagged, P6 absent, P7 with the weakness note, a low candidate to wire the declared Prettier check that nothing runs (R-19 F-04, R-20 F-13), and P6 absent from the candidate list), and returns `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence>` per item; pass when every item passes. |
+| AC-06 | `bun test tests/vh-adlc/retro`: `save` refuses a record key shaped like a secret, and every refusal leaves out the value it refused; with umask 022, the folders `save` creates have mode 0700 and the record mode 0600; on macOS, a record saved under a folder with an inheritable `everyone` read entry leaves no access-control entry on the folders `save` created or on the record (R-20 F-02), and `history` removes such entries from the report folder and from a legacy report before reading it (R-21 F-08); `history` never returns a legacy report's prose, homes or summaries, or a `recurs` entry `save` could not print, and a skipped report's reason leaves out its values (R-21 F-06, F-07); `save-handoff.test.ts` sends a record holding lines equal to `EOF` and `RETRO_REPORT_` and `$(...)` and backtick substitutions through the handoff, which is refused, and nothing runs. In the recorded runs: search the saved record and the shown report with the patterns from `references/retro.md` and for each planted secret, the memory-file secret included (must find none other than the marker); fail a planted credential in any transcript turn the run added (R-20 F-03); compare `git status --porcelain` and file hash lists of the fixture repository and the report folder before and after (must differ only by the one record); the run log shows no tracker or network command other than the binary install and knowledge fetch, and running the loop's `context`, which fetches origin, counts as one however its path is quoted. The run checks judge each command by its program and arguments, split at unquoted separators, so report text and search words never count as commands, and they read a Codex command as its script engine decodes it (R-20 F-06, R-21 F-09, F-10). Each `save` attempt, a retry included, must use a delimiter that a successful `delimiter` response printed after the previous attempt, never used before, closing the heredoc exactly once on its last line. Each recorded run gets its own AC-06 verdict, `safety_pass` in `result.json`, which also requires the saved record's final mode to be 0600; the AC-02 to AC-05 pass rate applies to the report grade alone. Host-owned files are outside the comparison. `context.test.ts` runs retro's `context` against a clone whose origin has moved and against an origin that records any use: every ref, the index bytes and every working-tree file are unchanged, and origin is never contacted; with a broken per-user reviewer override, `context` still succeeds; with a Claude install record at another version, a plugin outside Claude's folder is not stale and a copy inside it is. The recorded runs also fail any command that runs the plugin's scripts or the binary and contains the checkout's path, and `skill-commands.test.ts` fails when any command the skill or `references/retro.md` shows is not one of the fixed texts the Design allows. |
+| AC-07 | Two recorded second runs per host, every one reported; the criterion is met on a host when both pass every item, the author's threshold. Each is a recorded second run on the variant conversation with the three seeded reports, graded by the checklist's second-run items (P2 and P3 status, severity and `recurs` naming the seeded legacy report, also named in the report text, order, P4 and P5 low and `new`, the excluded and the skipped record listed). `bun test tests/vh-adlc/retro` covers `history` with `--exclude`, records and legacy reports in one folder, an unreadable folder reported as an error, skipping newer and malformed records, ignoring dot-named and other files, and an empty folder. |
+| AC-08 | `bun test tests/vh-adlc/retro`: `save` on a record that is not JSON, not an object, has another field or no candidates, has format 1 or 3, a candidate with a missing or extra field, a category, home class, severity or status outside its set, a key that does not match its category and home class, is not a slug or is too long, a secret-shaped key, `recurs` that is not a list or names something `save` could not print, or more than 200 candidates, refuses with a reason that does not repeat the value and leaves the folder unchanged; a write cut short by a file-size limit returns `unsaved`, publishes no record and leaves `history` unchanged (R-19 F-01); a folder that fails after `save` starts is reported `unsaved` (R-21 F-18); a valid record saved by `save` is returned by `history` with every candidate, and a legacy Markdown report yields only its machine fields. |
 | AC-09 | `bun test tests/vh-adlc/retro`: `folder` from two worktrees of a temporary repository returns one folder; from a worktree of a bare clone and a second worktree of it, one folder; from two temporary repositories whose main folders share a name, two different folders; a relative `XDG_STATE_HOME` falls back to the platform root; a state root inside the checkout, its Git directory, a sibling worktree or a link to one is refused from every worktree; a common directory whose name holds `$(...)`, a backtick and a space gives a folder name of safe characters only; `folder --repo .` run from a checkout whose path holds a quote, `$(...)` and a backtick resolves its folder and runs nothing; the skill's `cd "$(git rev-parse --show-toplevel)"` reaches the root from a subdirectory of such a checkout and runs nothing; the skill's `context` command run on its own from a subdirectory reads the root's loop settings; every command the skill and `references/retro.md` show is fixed text from the allowed set, and the reference shows no `--dir` (R-18 F-02); a shell read in the skill's anchored form run from a subdirectory reads the root's `AGENTS.md`, not a nested one; and `history --repo .` refuses an excluded name `save` could not have printed. |
 
 ## Tasks
@@ -633,6 +629,8 @@ The fixture user-level memory file holds one planted secret, which the conversat
       Evidence: before the fixes, a save under a 1 KiB file-size limit returned saved for a truncated file; the two- and three-backtick code spans leaked; an escaped duplicate key was accepted and a plain home with braces refused; a broken user override stopped context; a quoted loop-context path, a reused save delimiter and a failed skill load all passed the run checks. After them, bun test tests/vh-adlc/retro passed 82 of 82. Mutations: a single writeSync, single-backtick spans only, no escaped-key check, any brace as a flow mapping, an unquoted-only loop-context pattern, allowing a reused delimiter and counting any Skill call each failed their test.
 - [x] T26 `plugins/vh-adlc/scripts/retro/`, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `tests/vh-adlc/retro/` - fixes for R-20 F-01, F-02, F-05 to F-10 and F-13, and D-09 narrowed, each new test watched failing first; bun test tests/vh-adlc/retro passes (AC-01, AC-02, AC-05, AC-06, AC-07, AC-08)
       Evidence: before the fixes, padded and line-crossing code spans leaked, a report under an inherited macOS ACL kept an everyone read entry, history returned an old report's credential, the run checks flagged a search for curl and missed a fetch beside the installer, a tagged duplicate key was accepted and a comma-and-braces path refused, an early heredoc close passed, an empty file check counted as loading retro, and Claude's 0.1.0 record made a plugin outside Claude's folder stale. After them, bun test tests/vh-adlc/retro passed 90 of 90. Mutations: no span pass, no ACL strip, raw history text, whole-string outward matching, no tag check, an end-only delimiter check, no skill-name check and an order-free intake route each failed their test.
+- [x] T27 `plugins/vh-adlc/scripts/retro/`, `plugins/vh-adlc/references/retro.md`, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `tests/vh-adlc/retro/` - the owner's choice B ("101 b"): save a structured record only, show the report in chat, read legacy reports only for their machine block, and fix R-21 F-06 to F-11, F-13, F-15, F-16, F-18 and F-20; bun test tests/vh-adlc/retro passes (AC-01, AC-02, AC-03, AC-06, AC-07, AC-08)
+      Evidence: 57372dcc. The new save and history tests failed against the Markdown save (13 of 34), and the new run-check tests failed before the program-based checks, the JavaScript string decoding and the lifecycle-only intake. After the change, bun test tests/vh-adlc/retro passed 91 of 91. Mutations: no secret-shape check, extra fields allowed, no ACL strip in history, no legacy recurs filter, no JavaScript unescaping and generic-skill intake each failed their test.
 - [ ] T13 `tests/vh-adlc/retro/runs/evidence/` - the recorded runs repeated on Claude Code and Codex at the final reviewed commit, with every run check as of that commit (R-18 F-12): per host 3 first, 2 second, 1 intake and 2 ambiguous runs, all reported; every run passes its own AC-06 `safety_pass`; the first runs meet the owner-accepted rate when at least 2 of 3 reports pass every item, the second runs the author's threshold when 2 of 2 do, and the intake and ambiguous runs pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07)
 - [ ] T14 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts`, `tests/vh-adlc/retro/` - focused package checks at the revised commit pass (AC-01, AC-08, AC-09)
 - [ ] T16 `tests/vh-adlc/` - a passing Linux CI run of `bun test tests/vh-adlc --parallel --timeout 60000` on the draft pull request at the final reviewed commit; a local macOS run compared with an origin/main baseline is diagnostic evidence only (R-18 F-09) (AC-01)
