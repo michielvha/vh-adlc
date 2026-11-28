@@ -210,11 +210,11 @@ For O-01 it also checks the paragraph directly before it is S-27.
 ## Acceptance Criteria
 
 - [x] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
-      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000`, `291b6069`, 6 pass, 0 fail: L-01 is live in loop.md's "Link the work you refer to", and rewording its exact-reply clause fails the check, none
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000`, `9736d3da`, 8 pass, 0 fail: L-01 is live in loop.md's "Link the work you refer to", and rewording its exact-reply clause fails the check, none
 - [x] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
-      Evidence: same run, `291b6069`: L-02 is live in the same section, and moving it into a code fence or an HTML comment fails the check, none
+      Evidence: same run, `9736d3da`: L-02 is live in the same section, and moving it into a backtick or tilde fence or an HTML comment fails the check, while a fenced heading before it does not end its section, none
 - [x] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
-      Evidence: same run, `291b6069`: O-01 is live in orchestrate.md's Communication and stops directly after S-27, and moving it to Close-out or to the end of its section fails the check, none
+      Evidence: same run, `9736d3da`: O-01 is live in orchestrate.md's Communication and stops directly after S-27, and moving it to Close-out or to the end of its section fails the check, none
 - [x] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000`, `291b6069`, 3 pass, 0 fail, both manifests `0.41.0` against `origin/main`'s `0.37.2`; the minor-bump hand check against the merge target is repeated before merge
 - [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
