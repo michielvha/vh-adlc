@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3, R-4 and R-5; waiting for the next spec review."
+status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-6; waiting for the next spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -57,8 +57,8 @@ The latest event for a key decides its state, so you can correct a decision by s
 write names the latest event it read and is refused if another event came since, so a stale or replayed
 request never undoes a newer decision. The one exception is a retry: when exactly one event came since
 and it holds the state the request asks for, `adopt` treats it as the request's own earlier success and
-reports it unchanged instead of writing twice; the skill retries a lost reply with the same request,
-while a new statement starts from a fresh `usefulness` read. When a write is
+reports it unchanged instead of writing twice; the skill retries a lost reply by sending the same
+input through a fresh delimiter, while a new statement starts from a fresh `usefulness` read. When a write is
 refused, fails or isn't confirmed on disk, the skill tells you what happened and that nothing, or nothing
 confirmed, was recorded.
 
@@ -187,6 +187,10 @@ catalogs, as #101 states (#101's D-11, R-2 F-13).
 Not handled: the recorded runs give `adopt` a writable report folder, so a declined Codex write approval
 is specified but not exercised by a recorded run, as #101 states for `save` (#101's D-20, R-3 F-09).
 
+Not handled: bringing main into #101's branch after this feature merged there can change paths this
+document covers, `references/lifecycle.md` above all, and only #101's checks run at that combined head,
+so main's changes are not re-proved for the adoption and usefulness routes (R-6 F-02).
+
 Not handled: how the skill reports an `unconfirmed`, `unsaved` or `error` result is specified but not
 exercised by a recorded run; the script tests prove that `adopt` returns each of them, and the recorded
 runs prove the `saved`, `refused` and ambiguous paths (R-5 F-02).
@@ -312,8 +316,8 @@ runs `delimiter`, pipes `{key, state, after}` to `adopt`, and reports what `adop
 event; the unchanged event; an `unconfirmed` event, saying it is visible but not confirmed on disk; a
 `refused`, `unsaved` or `error` result with its reason, such as a key no saved report lists or an
 unreadable latest entry, saying nothing was recorded; and any `warning`. When the command did not run, as
-when a write approval is declined, it says nothing was recorded. After a lost reply it retries the same
-request, with the same `after`. On a refusal
+when a write approval is declined, it says nothing was recorded. After a lost reply it retries with the same
+`{key, state, after}` input through a fresh `delimiter`. On a refusal
 for a newer event, it reads `usefulness` again and asks the owner before trying again.
 
 Showing: when the owner asks how useful the retro has been, the skill runs `usefulness` and shows, in
@@ -339,8 +343,7 @@ rule, which today says the record is the only file the skill or its script write
 events, through its own review and owner acceptance; and then runs its implementation review,
 verification and completion gate at the combined branch head. Only #101's checks run there; this
 feature's implementation review and recorded runs are evidence for the `feat/retro-adoption` head that
-merged into #101's branch, and the conflict resolution after it touches only manifest versions and the
-workflow guide's text. Acceptance of this document authorises none of that. The
+merged into #101's branch. Acceptance of this document authorises none of that. The
 first main commit that carries the retro then carries adoption tracking too, and both catalogs, which
 install from main, expose them together. Each merge stays a separate owner approval. Reason: the owner
 wants both in the same release, and #101 is still being implemented.
@@ -373,9 +376,8 @@ this version with a reason, and `adopt` refuses to write over its slot.
       and skips an event that is a link, special file, readable by others or invalid, by name with a
       reason that repeats no value.
 - [ ] AC-05: Through intake, when the owner says a proposal was applied or declined, no retrospective
-      step runs, and the folder holds the matching event when `adopt` returned `saved` or `unchanged`;
-      otherwise the reply states the outcome `adopt` returned, or that the command did not run, and that
-      nothing, or nothing confirmed, was recorded. When the words match several keys, the skill asks, writes
+      step runs; the folder holds the matching event when `adopt` returned `saved` or `unchanged`, and
+      when `adopt` refuses, the reply gives its reason and says nothing was recorded. When the words match several keys, the skill asks, writes
       nothing and runs no retrospective step. When the owner asks how useful the retro has been, the
       reply shows every key by state, an unreadable latest entry marked with whether a last readable
       decision exists, the counts, and every applied key's recurrence as `usefulness` reports them.
@@ -406,6 +408,7 @@ None.
 - D-01: A later retro detecting that a proposed change landed in its home and recording it as applied, with the hard cases R-1 to R-3 raised: a reformatted existing rule that Git attributes to a new commit, which branch or worktree counts as landed, a proposal to delete a rule, a fix that fails at the first follow-up, and a local-only, conversion-free Git read ([#214](https://github.com/michielvha/vh-adlc/issues/214)). From: owner cut on 2026-11-28. Verdict: pending.
 - D-02: A check that fails when the lifecycle retro row omits the adoption or usefulness route, testing behaviour rather than text. From: R-4 F-09, stated limit. Verdict: pending.
 - D-03: A recorded run with an injected `adopt` failure, proving how the skill reports `unconfirmed`, `unsaved` and `error`. From: R-5 F-02, stated limit. Verdict: pending.
+- D-04: Rerunning this feature's recorded runs at #101's combined head when its merge of main changes a path this document covers. From: R-6 F-02, stated limit. Verdict: pending.
 
 ## Review Log
 
