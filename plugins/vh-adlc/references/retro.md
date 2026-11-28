@@ -81,5 +81,5 @@ github g \b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20
 slack g \bxox[abposr]-[A-Za-z0-9-]+
 sk g \bsk-[A-Za-z0-9_-]{20,}
 jwt g \beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+
-keyvalue gi [A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey|private_key|credential)[A-Za-z0-9_.-]*"?[ \t]*[:=][ \t]*(?<secret>(?![*`]|<REDACTED>|"<REDACTED>"|'<REDACTED>')(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s"',;}`]+))
+keyvalue gi [A-Za-z0-9_.-]*(?:password|passwd|secret|token|api_key|apikey|private_key|credential)[A-Za-z0-9_.-]*"?[ \t]*[:=][ \t]*(?<secret>(?![*`]|<REDACTED>|"<REDACTED>"|'<REDACTED>')(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'|[^\s"',;}`]+))
 ```
