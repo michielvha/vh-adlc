@@ -1,0 +1,266 @@
+import { readFile } from "node:fs/promises";
+
+const startMarker = "<!-- vh-adlc:workstream:start -->";
+const endMarker = "<!-- vh-adlc:workstream:end -->";
+const dataMarker = "<!-- vh-adlc:workstream:data:v1";
+const dashboardSlot = '<script type="application/json" id="ledger-snapshot">null</script>';
+
+export const sessionStates = Object.freeze({
+  active: "In progress",
+  blocked: "Blocked",
+  attention: "Needs you",
+  unknown: "Unknown",
+  done: "Finished",
+  failed: "Failed",
+});
+
+function requireFields(value, fields, label) {
+  if (value === null || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).length !== fields.length || !fields.every((key) => Object.hasOwn(value, key))) {
+    throw new Error(label + " has missing or unsupported fields");
+  }
+  return value;
+}
+
+function line(value, label) {
+  if (typeof value !== "string" || !value.trim() || value.length > 500 || /[\u0000-\u001f\u007f]/.test(value)) {
+    throw new Error(label + " must be a short, nonempty line of text");
+  }
+  return value;
+}
+
+function identifier(value, label) {
+  if (typeof value !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(value)) {
+    throw new Error(label + " is not a valid ID");
+  }
+  return value;
+}
+
+function instant(value, label) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
+    throw new Error(label + " must be an ISO timestamp in UTC");
+  }
+  const date = new Date(value);
+  if (!Number.isFinite(date.valueOf()) || date.toISOString() !== value) {
+    throw new Error(label + " must be an ISO timestamp in UTC");
+  }
+  return value;
+}
+
+function sessionRecord(input) {
+  const row = requireFields(input,
+    ["id", "name", "state", "activity", "blockers", "next", "owner", "host", "harness", "checkedAt"], "Session");
+  if (typeof row.state !== "string" || !Object.hasOwn(sessionStates, row.state)) {
+    throw new Error("Unsupported session state");
+  }
+  if (!Array.isArray(row.blockers)) throw new Error("Blockers must be a list");
+  if (row.state === "blocked" && row.blockers.length === 0) {
+    throw new Error("A blocked session must name its blockers");
+  }
+  const blockers = row.blockers.map((input) => {
+    const blocker = requireFields(input, ["id", "label"], "Blocker");
+    return { id: identifier(blocker.id, "Blocker"), label: line(blocker.label, "Blocker label") };
+  });
+  if (new Set(blockers.map(({ id }) => id)).size !== blockers.length) {
+    throw new Error("Duplicate blocker ID");
+  }
+  return {
+    id: identifier(row.id, "Session ID"),
+    name: line(row.name, "Session name"),
+    state: row.state,
+    activity: line(row.activity, "Activity"),
+    blockers,
+    next: line(row.next, "Next step"),
+    owner: line(row.owner, "Owner action"),
+    host: line(row.host, "Host"),
+    harness: line(row.harness, "Harness"),
+    checkedAt: row.checkedAt === null ? null : instant(row.checkedAt, "Session check"),
+  };
+}
+
+function sessionList(value, publishedAt) {
+  if (!Array.isArray(value)) throw new Error("Sessions must be a list");
+  const sessions = value.map(sessionRecord);
+  if (new Set(sessions.map(({ id }) => id)).size !== sessions.length) {
+    throw new Error("Duplicate session ID");
+  }
+  if (sessions.some(({ checkedAt }) => checkedAt !== null && checkedAt > publishedAt)) {
+    throw new Error("A session check is newer than its publication");
+  }
+  return sessions;
+}
+
+function version(input) {
+  if (input.schemaVersion !== 1) throw new Error("Unsupported workstream schema version");
+}
+
+function checkRevision(value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error("Invalid snapshot revision");
+}
+
+function validateSnapshot(input) {
+  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot");
+  version(row);
+  checkRevision(row.revision);
+  const workstream = requireFields(row.workstream, ["id", "title", "description"], "Workstream");
+  const publishedAt = instant(row.publishedAt, "Publication");
+  return {
+    schemaVersion: row.schemaVersion,
+    revision: row.revision,
+    publishedAt,
+    workstream: {
+      id: identifier(workstream.id, "Workstream ID"),
+      title: line(workstream.title, "Workstream title"),
+      description: line(workstream.description, "Workstream description"),
+    },
+    sessions: sessionList(row.sessions, publishedAt),
+  };
+}
+
+function managedSection(body) {
+  const start = body.indexOf(startMarker);
+  const end = body.indexOf(endMarker);
+  const data = body.indexOf(dataMarker);
+  if (start < 0 && end < 0 && data < 0) return null;
+  if (start < 0 || end <= start || data <= start || data >= end ||
+      body.lastIndexOf(startMarker) !== start || body.lastIndexOf(endMarker) !== end ||
+      body.lastIndexOf(dataMarker) !== data ||
+      body.slice(end - 5, end) !== "\n-->\n" || body[data + dataMarker.length] !== "\n") {
+    throw new Error("Workstream ledger section is incomplete or ambiguous");
+  }
+  return { start, end: end + endMarker.length, json: body.slice(data + dataMarker.length + 1, end - 5) };
+}
+
+export function readSnapshot(body) {
+  const section = managedSection(body);
+  if (!section) throw new Error("The ledger has no workstream snapshot");
+  return validateSnapshot(JSON.parse(section.json));
+}
+
+const markdownCell = (value) => value
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/[\\\u0060*_[\]~|]/g, "\\$&");
+
+function blockerText(blocker) {
+  const prefix = /^\d+$/.test(blocker.id) ? "#" : "";
+  return prefix + blocker.id + " " + blocker.label;
+}
+
+function renderSection(snapshot) {
+  const rows = snapshot.sessions.map((session) =>
+    "| " + [
+      session.name,
+      sessionStates[session.state],
+      session.blockers.map(blockerText).join(", ") || (session.state === "unknown" ? "Unknown" : "None"),
+      session.next,
+      session.owner,
+    ].map(markdownCell).join(" | ") + " |",
+  );
+  const serialized = JSON.stringify(snapshot).replace(/--/g, "\\u002d\\u002d");
+  return [
+    startMarker,
+    "## Workstream overview",
+    "",
+    "Snapshot " + snapshot.revision + " · " + snapshot.publishedAt,
+    "",
+    "| Work | State | Waiting on | Next step | From you |",
+    "| --- | --- | --- | --- | --- |",
+    ...rows,
+    "",
+    dataMarker,
+    serialized,
+    "-->",
+    endMarker,
+  ].join("\n");
+}
+
+export function initializeLedger(body, input) {
+  if (managedSection(body)) throw new Error("The ledger already has a workstream snapshot");
+  const snapshot = validateSnapshot(input);
+  if (snapshot.revision !== 1) throw new Error("The first snapshot must have revision 1");
+  return renderSection(snapshot) + "\n\n" + body;
+}
+
+export function publishLedger(body, input) {
+  const section = managedSection(body);
+  if (!section) throw new Error("The ledger has no workstream snapshot");
+  const current = validateSnapshot(JSON.parse(section.json));
+  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update");
+  version(batch);
+  checkRevision(batch.expectedRevision);
+  if (batch.workstreamId !== current.workstream.id) throw new Error("Update targets a different workstream");
+  const publishedAt = instant(batch.publishedAt, "Publication");
+  const sessions = new Map(current.sessions.map((session) => [session.id, session]));
+  const changes = sessionList(batch.sessions, publishedAt)
+    .filter((session) => JSON.stringify(sessions.get(session.id)) !== JSON.stringify(session));
+
+  if (batch.expectedRevision > current.revision || (changes.length && batch.expectedRevision !== current.revision)) {
+    throw new Error("Snapshot revision changed. Read the ledger and prepare the update again.");
+  }
+  if (!changes.length) return { body, revision: current.revision, changed: 0 };
+  if (publishedAt < current.publishedAt) throw new Error("The publication is older than the current snapshot");
+
+  for (const session of changes) {
+    const existing = sessions.get(session.id);
+    if (existing?.checkedAt && (!session.checkedAt || session.checkedAt < existing.checkedAt)) {
+      throw new Error("Session " + session.id + " has an older observation");
+    }
+    sessions.set(session.id, session);
+  }
+
+  const updated = validateSnapshot({
+    ...current, revision: current.revision + 1, publishedAt, sessions: [...sessions.values()],
+  });
+  return {
+    body: body.slice(0, section.start) + renderSection(updated) + body.slice(section.end),
+    revision: updated.revision,
+    changed: changes.length,
+  };
+}
+
+export function renderDashboard(template, body) {
+  if (!template.includes(dashboardSlot) || template.indexOf(dashboardSlot) !== template.lastIndexOf(dashboardSlot)) {
+    throw new Error("Dashboard template has no unique snapshot slot");
+  }
+  const snapshot = readSnapshot(body);
+  const json = JSON.stringify(snapshot).replace(/</g, "\\u003c");
+  return template.replace(dashboardSlot,
+    () => '<script type="application/json" id="ledger-snapshot">' + json + "</script>");
+}
+
+async function run([command, path, ...rest]) {
+  if (!path || rest.length || !["init", "publish", "read", "view"].includes(command)) {
+    throw new Error("Usage: bun ledger.mjs init|publish|read|view <ledger.md>");
+  }
+  const body = await readFile(path, "utf8");
+  switch (command) {
+    case "init":
+      process.stdout.write(initializeLedger(body, await Bun.stdin.json()));
+      break;
+    case "publish": {
+      const next = publishLedger(body, await Bun.stdin.json());
+      process.stdout.write(next.body);
+      console.error(next.changed
+        ? "✓ Prepared revision " + next.revision + " (" + next.changed + " changed sessions)"
+        : "∅ Unchanged at revision " + next.revision);
+      break;
+    }
+    case "read":
+      console.log(JSON.stringify(readSnapshot(body), null, 2));
+      break;
+    case "view":
+      process.stdout.write(renderDashboard(await readFile(new URL("./index.html", import.meta.url), "utf8"), body));
+      break;
+  }
+}
+
+if (import.meta.main) {
+  try {
+    await run(Bun.argv.slice(2));
+  } catch (error) {
+    console.error("✗ " + error.message);
+    process.exitCode = 1;
+  }
+}

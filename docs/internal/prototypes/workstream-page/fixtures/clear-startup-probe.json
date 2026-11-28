@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "workstreamId": "stackweaver-rehearsal",
+  "expectedRevision": 1,
+  "publishedAt": "2026-11-28T22:05:00.000Z",
+  "sessions": [
+    {
+      "id": "1127",
+      "name": "Complete the audit trail",
+      "state": "blocked",
+      "activity": "The startup probe has landed. The API error cases still block the audit trail.",
+      "blockers": [
+        {
+          "id": "1171",
+          "label": "API error cases"
+        }
+      ],
+      "next": "After the API fixes land, merge main once and re-review the spec.",
+      "owner": "Nothing needed.",
+      "host": "fedora-43",
+      "harness": "Claude Code",
+      "checkedAt": "2026-11-28T22:05:00.000Z"
+    },
+    {
+      "id": "1120",
+      "name": "Fix the chart startup probe",
+      "state": "done",
+      "activity": "The startup probe fix has landed.",
+      "blockers": [],
+      "next": "The audit trail can continue when its other dependency lands.",
+      "owner": "Nothing needed.",
+      "host": "fedora-43",
+      "harness": "Claude Code",
+      "checkedAt": "2026-11-28T22:05:00.000Z"
+    }
+  ]
+}

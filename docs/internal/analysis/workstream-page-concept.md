@@ -8,6 +8,8 @@ Local prototype · 28 November 2026
 
 Open the [dashboard prototype](../prototypes/workstream-page/index.html) on the Mac. From the repository root, run `open docs/internal/prototypes/workstream-page/index.html`. It uses built-in sample data and runs offline.
 
+The [local rehearsal](#local-rehearsal) runs the same dashboard against data prepared by the publisher.
+
 Open one page to see what the orchestrator is running, what is blocked, and what needs your answer. When you come back after a few hours away, you can also see what you decided and what happened next. The orchestrator supplies those summaries as it works.
 
 ## Why a page
@@ -99,8 +101,27 @@ The part worth building is the workstream view that uses vh-adlc's own decisions
 | The page is cheap to open and honest about outages. | Refresh repeatedly with a fake GitHub response and assert zero agent calls. Try a timeout, invalid data and recovery. Check the last-known view and timestamps, the first-load error, and the transition back to a valid view. |
 | The source stays reviewable and permission stays with the existing workflow. | Verify a write preserves unrelated issue text, conflicts are surfaced, and the viewer exposes neither credentials nor a write route. Exercise the page at two widths and confirm every state can be read without color. |
 
-Start with the static prototype. The Stackweaver view distills the audit trail session from the supplied screenshot into a blocker, next step and owner action. The Vega / Atlas view uses fictional records to show how a second workstream fits the same interface. The next slice can use one real ledger side by side with the chat. A useful pilot outcome is that the owner opens the page to catch up and uses chat mainly to give instructions or answer. Instrument one count of full chat recaps and one count of missed or stale decisions. The results can guide whether the page should become a default.
+The Stackweaver view distills the audit trail session from the supplied screenshot into a blocker, next step and owner action. The Vega / Atlas view uses fictional records to show how a second workstream fits the same interface. A useful pilot outcome is that the owner opens the page to catch up and uses chat mainly to give instructions or answer. Instrument one count of full chat recaps and one count of missed or stale decisions. The results can guide whether the page should become a default.
+
+## Local rehearsal
+
+The [publisher prototype](../prototypes/workstream-page/ledger.mjs) uses a Markdown file in place of a GitHub issue. It validates a batch of complete session records on stdin, replaces those records in the marked section and writes the resulting body to stdout. `read` prints the machine snapshot. `view` puts that snapshot into the dashboard. The same update supplies the Markdown rows and the browser data.
+
+Run this from the repository root with Bun. Write each revision to a new file so the shell preserves the input.
+
+```sh
+cd docs/internal/prototypes/workstream-page
+workstream_rehearsal=$(mktemp -d)
+bun ledger.mjs init fixtures/ledger.md < fixtures/initial.json > "$workstream_rehearsal/before.md"
+bun ledger.mjs publish "$workstream_rehearsal/before.md" < fixtures/clear-startup-probe.json > "$workstream_rehearsal/after.md"
+bun ledger.mjs view "$workstream_rehearsal/before.md" > "$workstream_rehearsal/before.html"
+bun ledger.mjs view "$workstream_rehearsal/after.md" > "$workstream_rehearsal/after.html"
+open "$workstream_rehearsal/before.html" "$workstream_rehearsal/after.html"
+bun test ledger.test.mjs
+```
+
+Revision 1 shows two dependencies blocking the audit trail. Revision 2 marks the startup probe finished and leaves the audit trail blocked by the API error cases. Submitting the revision 2 batch again returns the same body, and a stale update that would restore the cleared blocker is rejected. Both ledger rehearsals show decisions as unavailable because this slice only publishes session records.
 
 ## Pilot boundary
 
-The owner chose a Mac-local pilot. The prototype opens as one HTML file. It reads its own fixtures and copies sample reply text locally. The proposed connected version uses the selected workstream ledger. Both can support the same page layout for Vega and Atlas through the workstream, session and decision records.
+The owner chose a Mac-local pilot. Open the static example or generate a page from a local ledger body. The next connected slice needs the GitHub adapter, the call from the orchestrator skill and the owner decision records. Both views use a layout that can serve Vega and Atlas through the same workstream, session and decision records.

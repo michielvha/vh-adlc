@@ -214,7 +214,7 @@
     }
     .status::before { content: ""; width: .38rem; height: .38rem; border-radius: 50%; background: currentColor; }
     .status.active { --state-color: var(--active); }
-    .status.blocked { --state-color: var(--blocked); }
+    .status.blocked, .status.failed { --state-color: var(--blocked); }
     .status.attention { --state-color: var(--attention); }
     .status.done { --state-color: var(--done); }
     .status.unknown { --state-color: var(--unknown); }
@@ -304,7 +304,7 @@
   <header class="masthead">
     <div class="shell">
       <div class="brand"><span class="mark" aria-hidden="true">vh</span><span>vh-adlc</span><span class="brand-divider" aria-hidden="true"></span><span class="brand-section">Workstreams</span></div>
-      <span class="preview-tag">Local preview · sample data</span>
+      <span class="preview-tag" id="preview-source">Local preview · sample data</span>
     </div>
   </header>
   <main class="shell" id="main">
@@ -346,11 +346,13 @@
         <section class="panel" aria-labelledby="decisions-title">
           <div class="panel-title"><h2 id="decisions-title">Recent decisions</h2></div>
           <ul class="decisions" id="decisions"></ul>
+          <p class="empty" id="decision-history-unavailable" hidden>This snapshot carries session updates. Decision history is unavailable.</p>
         </section>
       </aside>
     </div>
     <p class="footnote" id="snapshot-note"></p>
   </main>
+  <script type="application/json" id="ledger-snapshot">null</script>
   <script>
     const workstreams = {
       stackweaver: {
@@ -443,7 +445,7 @@
     };
 
     const stateLabels = {
-      active: "In progress", blocked: "Blocked", attention: "Needs you", unknown: "Unknown", done: "Finished"
+      active: "In progress", blocked: "Blocked", attention: "Needs you", unknown: "Unknown", done: "Finished", failed: "Failed"
     };
 
     const escapeCharacters = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -455,6 +457,27 @@
     const sessionsList = document.getElementById("sessions");
     const asks = document.getElementById("asks");
     let currentFilter = "all";
+
+    const snapshot = JSON.parse(document.getElementById("ledger-snapshot").textContent);
+    if (snapshot) {
+      const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+      workstreams.ledger = {
+        title: snapshot.workstream.title,
+        description: snapshot.workstream.description,
+        note: "Local ledger rehearsal. Snapshot prepared " + dateTime.format(new Date(snapshot.publishedAt)) + ".",
+        revision: snapshot.revision,
+        focus: snapshot.sessions.find((session) => session.state === "blocked")?.id,
+        sessions: snapshot.sessions.map((session) => ({
+          ...session,
+          blockers: session.blockers.map(({ id, label }) => idLabel(id) + " " + label),
+          checked: session.checkedAt ? dateTime.format(new Date(session.checkedAt)) : null,
+        })),
+        ask: null,
+        decisions: null,
+      };
+      picker.add(new Option("Ledger rehearsal", "ledger"));
+      picker.value = "ledger";
+    }
 
     function renderSessions() {
       const stream = workstreams[picker.value];
@@ -479,14 +502,19 @@
                   <div class="fact"><dt>Next step</dt><dd>${text(session.next)}</dd></div>
                   <div class="fact"><dt>From you</dt><dd>${text(session.owner)}</dd></div>
                 </dl>
-                <p class="pointer">${text(session.harness)} on ${text(session.host)} · Checked ${text(session.checked)}</p>
+                <p class="pointer">${text(session.harness)} on ${text(session.host)} · ${session.checked ? "Checked " + text(session.checked) : "Last check unknown"}</p>
               </div>
             </details>
           </li>`;
       }).join("");
     }
 
-    function renderAsks(ask) {
+    function renderAsks(ask, decisionsAvailable) {
+      if (!decisionsAvailable) {
+        document.getElementById("decision-count").textContent = "";
+        asks.innerHTML = '<p class="empty">This snapshot carries session updates. Open decisions are unavailable.</p>';
+        return;
+      }
       document.getElementById("decision-count").textContent = ask ? "1 open" : "0 open";
       if (!ask) {
         asks.innerHTML = '<p class="empty">No decisions waiting for you.</p>';
@@ -538,17 +566,20 @@
       document.getElementById("workstream-title").textContent = stream.title;
       document.getElementById("workstream-description").textContent = stream.description;
       document.getElementById("snapshot-note").textContent = stream.note;
+      document.getElementById("preview-source").textContent = stream.revision
+        ? "Ledger rehearsal · revision " + stream.revision : "Local preview · sample data";
       const metrics = [
         { className: "", icon: "▤", label: "Sessions", count: stream.sessions.length },
         { className: "active", icon: "◉", label: "In progress", count: stream.sessions.filter(({ state }) => state === "active").length },
         { className: "blocked", icon: "⊘", label: "Blocked", count: stream.sessions.filter(({ state }) => state === "blocked").length },
-        { className: "attention", icon: "◇", label: "Needs you", count: Number(Boolean(stream.ask)) }
+        { className: "attention", icon: "◇", label: "Needs you", count: stream.decisions ? Number(Boolean(stream.ask)) : "?" }
       ];
       document.getElementById("overview").innerHTML = metrics.map(({ className, icon, label, count }) =>
         `<div class="metric ${className}" title="${label}"><dt class="visually-hidden">${label}</dt><dd><span class="metric-icon" aria-hidden="true">${icon}</span>${count}</dd></div>`
       ).join("");
-      renderAsks(stream.ask);
-      document.getElementById("decisions").innerHTML = stream.decisions.map((decision) =>
+      renderAsks(stream.ask, Boolean(stream.decisions));
+      document.getElementById("decision-history-unavailable").hidden = Boolean(stream.decisions);
+      document.getElementById("decisions").innerHTML = (stream.decisions ?? []).map((decision) =>
         `<li><span class="decision-time">${text(decision.time)}</span><strong>${text(decision.title)}</strong><p>${text(decision.outcome)}</p></li>`
       ).join("");
       setFilter("all");

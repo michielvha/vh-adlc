@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "publishedAt": "2026-11-28T22:00:00.000Z",
+  "workstream": {
+    "id": "stackweaver-rehearsal",
+    "title": "Stackweaver",
+    "description": "Audit trail and its dependencies"
+  },
+  "sessions": [
+    {
+      "id": "1127",
+      "name": "Complete the audit trail",
+      "state": "blocked",
+      "activity": "Waiting on the startup probe and API error-case fixes.",
+      "blockers": [
+        {
+          "id": "1120",
+          "label": "Startup probe"
+        },
+        {
+          "id": "1171",
+          "label": "API error cases"
+        }
+      ],
+      "next": "Merge main once both land, then re-review the spec.",
+      "owner": "Nothing needed.",
+      "host": "fedora-43",
+      "harness": "Claude Code",
+      "checkedAt": "2026-11-28T22:00:00.000Z"
+    },
+    {
+      "id": "1120",
+      "name": "Fix the chart startup probe",
+      "state": "active",
+      "activity": "Checking that the startup probe handles slower starts.",
+      "blockers": [],
+      "next": "Run the chart checks before handing it back.",
+      "owner": "Nothing needed.",
+      "host": "fedora-43",
+      "harness": "Claude Code",
+      "checkedAt": "2026-11-28T22:00:00.000Z"
+    },
+    {
+      "id": "1171",
+      "name": "Cover the API error cases",
+      "state": "active",
+      "activity": "Reviewing the retry and error responses.",
+      "blockers": [],
+      "next": "Record the review result.",
+      "owner": "Nothing needed.",
+      "host": "Mac",
+      "harness": "Codex",
+      "checkedAt": "2026-11-28T22:00:00.000Z"
+    }
+  ]
+}
