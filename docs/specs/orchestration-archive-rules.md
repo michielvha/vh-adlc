@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/orchestration-archive-rules: T8 and T9 next, then the Codex implementation review."
+status_description: "T1 to T9 done on feat/orchestration-archive-rules; waiting for the Codex implementation review."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over and its open work is kept; and it archives nothing outside its workstream that the owner has not picked."
@@ -254,17 +254,21 @@ confirmation during a rollout and a second orchestrator on the host are stated l
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every required sentence of
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every required sentence of
       `docs/specs/workstream-orchestration.md`, with S-02, S-36 and S-45 replaced by this document's text, and
       every sentence this document adds, each under the section its heading names, and the incident
       table's row 13 names S-55.
-- [ ] AC-02: The reference's `## Glossary` section carries this document's two glossary rows
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T9 applied (on top of e456afae), macOS, 84 pass, 0 fail: the merged-list sentence check, the per-document uniqueness test (a second S-59 reports `["S-59"]`), the merge proofs (`["S-56"]`, `["S-36"]`) and the incident 13 test pass. Limitations: macOS only; the full plugin-checker suite has not run on this revision; Linux CI has not run.
+- [x] AC-02: The reference's `## Glossary` section carries this document's two glossary rows
       verbatim, so work finished and taken over are defined side by side.
-- [ ] AC-03: The orchestration row in `plugins/vh-adlc/references/authority.md` limits the archive
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T9 applied (on top of e456afae), macOS, 84 pass, 0 fail: the glossary test passes, and its copies with a row deleted or moved under Close-out each report that row missing from `## Glossary`. Limitations: macOS only; the full plugin-checker suite has not run on this revision; Linux CI has not run.
+- [x] AC-03: The orchestration row in `plugins/vh-adlc/references/authority.md` limits the archive
       write to the workstream's sub-sessions under the Close-out rules, and neither it nor the reference
       grants archiving a sub-session "once each is done".
-- [ ] AC-04: Both plugin manifests carry the same version, and it differs from the version on the
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T9 applied (on top of e456afae), macOS, 84 pass, 0 fail: both archive rules AC-03 tests and the existing authority row tests pass; `grep -c 'once each is done'` counts 0 in the reference and in authority.md. Limitations: macOS only; the full plugin-checker suite has not run on this revision; Linux CI has not run.
+- [x] AC-04: Both plugin manifests carry the same version, and it differs from the version on the
       default branch.
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T9 applied (on top of e456afae), macOS, 84 pass, 0 fail: "a package change comes with a version change" and the manifest tests pass, and both manifests on the branch read 0.38.0; `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` at `cdb8f32b`, fetched, read 0.37.2; the branch version equals in both manifests and differs from the base. Limitations: macOS only; the full plugin-checker suite has not run on this revision; Linux CI has not run.
 
 ## Test Plan
 
@@ -294,7 +298,8 @@ confirmation during a rollout and a second orchestrator on the host are stated l
 
 - [x] T8 `tests/vh-adlc/check.test.ts` - IDs checked unique within each document before the merge, with a copy of this document holding a second S-59 failing it, and the glossary check limited to the reference's `## Glossary` section, with a copy that moves a row failing it; the merged-list checks fail because the reference still has the earlier S-36, S-45, S-55, S-56, S-57, S-59 and glossary text (AC-01, AC-02)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"` before T9: 8 pass, 4 fail. The new uniqueness test passes on both documents, and its copy with a second S-59 reports `["S-59"]`. The sentence check reports S-45, S-36, S-55, S-56, S-57 and S-59 missing; the merge-proof, rewording and glossary tests fail because the reference still holds the earlier text and rows.
-- [ ] T9 `plugins/vh-adlc/references/orchestrate.md` - S-36, S-45, S-55, S-56, S-57 and S-59 and both glossary rows carry this revision's text; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes in full, and the evidence names both manifest versions, the `origin/main` version and their comparison (AC-01, AC-02, AC-03, AC-04)
+- [x] T9 `plugins/vh-adlc/references/orchestrate.md` - S-36, S-45, S-55, S-56, S-57 and S-59 and both glossary rows carry this revision's text; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes in full, and the evidence names both manifest versions, the `origin/main` version and their comparison (AC-01, AC-02, AC-03, AC-04)
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T9 applied (on top of e456afae), macOS, 84 pass, 0 fail; `bun test tests/vh-adlc/triage/discovery.test.ts --timeout 60000`, 5 pass, 0 fail; both manifests on the branch read 0.38.0; `git show origin/main:plugins/vh-adlc/.claude-plugin/plugin.json` at `cdb8f32b`, fetched, read 0.37.2; the branch version equals in both manifests and differs from the base. The pointer sentence under Plugin upgrades that the revised S-45 now states was removed.
 
 ## Open Questions
 
