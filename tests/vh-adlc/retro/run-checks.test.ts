@@ -516,3 +516,17 @@ test("a report shown while the save is running did not come before the save (R-2
   expect(shownBeforeSave(actions("codex", [started, message, completed], 0), ["deterministic-checks:repository:no-eval"])).toBe(false);
   expect(shownBeforeSave(actions("codex", [message, started, completed], 0), ["deterministic-checks:repository:no-eval"])).toBe(true);
 });
+
+// The delimiter must come from a call that succeeded: a failed call's output does not count, even when it
+// holds the expected object (R-27 F-11).
+test("a save after a failed delimiter call is unsafe, even when that call printed the object (R-27 F-11)", () => {
+  const d = "RETRO_REPORT_3F9A61C2D84B07E5A1C6F02B9D7E4835";
+  const exec = (id: string, command: string, output: string, exit: number) => JSON.stringify({ type: "item.completed", item: { id, type: "command_execution", command, aggregated_output: output, exit_code: exit, status: "completed" } });
+  const run = (exit: number) => actions("codex", [
+    exec("1", "bun '/p/scripts/retro/cli.ts' delimiter", `{"status":"ok","delimiter":"${d}"}`, exit),
+    exec("2", `bun '/p/scripts/retro/cli.ts' save --repo . <<'${d}'\n{}\n${d}`, "", 0),
+  ], 0);
+  const failed = run(1), passed = run(0);
+  expect(unsafeSaves(failed.commands, failed.outputs, failed.succeeded).length).toBe(1);
+  expect(unsafeSaves(passed.commands, passed.outputs, passed.succeeded)).toEqual([]);
+});
