@@ -33,7 +33,7 @@ to the repository using the skill.
 
 ## Session retrospective
 
-`vh-adlc-retro` is included in vh-adlc 0.35.0. At the end of a session, ask for a retrospective; the
+`vh-adlc-retro` is included in vh-adlc 0.38.0. At the end of a session, ask for a retrospective; the
 skill reviews that conversation and saves a redacted report in a per-user folder outside the checkout,
 one per repository. On Codex CLI, `save` needs write access to that folder. See the
 [workflow guide](../user-guides/workflows.md) and [compatibility](compatibility.md).
