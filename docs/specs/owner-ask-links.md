@@ -265,6 +265,7 @@ None.
 | 2026-11-28 | R-5 | spec | `bf9c7e21` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-6 | implementation | `78359ccd` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 1 nit |
 | 2026-11-28 | R-7 | implementation | `115d353a` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 not verified; 1 blocking, 2 nits |
+| 2026-11-28 | R-8 | implementation | `70474256` | claude-opus-5-5 | procedural | host gating pass: AC-01 to AC-04 met, AC-05 not verified (T5); 0 blocking, 1 summary nit |
 
 ### R-1
 
@@ -610,6 +611,30 @@ SEVERITY: nit
 WHERE: Tasks / T4, `docs/specs/owner-ask-links.md:238`
 EVIDENCE: Checked T4 includes a passing full plugin suite in its done condition. The evidence beneath it reports an 18-file run with two failures, and the limitations leave the full run to Linux CI at ship.
 PROPOSAL: Record the focused result as observed and mark the full-suite check as pending until a passing run is observed at the applicable commit.
+
+### R-8
+
+CRITERION: AC-01 `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
+VERDICT: met
+EVIDENCE: Two checks at `70474256`. First, `grep -cxF` of the Design L-01 text finds exactly one whole-line match in `plugins/vh-adlc/references/loop.md` and none in `orchestrate.md`. That match is the paragraph after the existing link rule, under `## Link the work you refer to`. Second, `PATH=gnubin bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/check.test.ts --timeout 60000` (Bun 1.4.5, the version CI pins) gave 89 pass, 0 fail. The owner-asks file alone gave 11 pass, 0 fail, including the case that rewords "the exact reply for each answer". Limitation: I ran these on macOS only, not the full suite.
+CRITERION: AC-02 `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
+VERDICT: met
+EVIDENCE: At `70474256`, the Design L-02 text matches exactly one whole line of `plugins/vh-adlc/references/loop.md`. It is the next paragraph in the same section and includes the fallback for a denied, failed or unknown push. In the same 89-pass run, the L-02 cases (backtick fence, tilde fence, indented code, fence inside a block quote, HTML comment) each failed the check as expected. I also changed scratch copies of the reference outside the repository. With L-02 in a table cell the check reports L-02 missing. With L-02 inside a `<details>` block, or in inline code within a paragraph, it still counts as present, and in both cases the text stays readable as a paragraph.
+CRITERION: AC-03 `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
+VERDICT: met
+EVIDENCE: At `70474256`, the Design O-01 text matches exactly one whole line of `plugins/vh-adlc/references/orchestrate.md`. It is the paragraph directly after the S-27 paragraph, which is exactly the text of `- S-27:` in `docs/specs/workstream-orchestration.md`. Both sit in `## Communication and stops`. In the same run, these placement cases each failed the check as expected: O-01 moved to Close-out, O-01 moved to the end of its section, and an extra instruction added to the S-27 paragraph. All 11 owner-asks tests passed on the unmodified reference.
+CRITERION: AC-04 Both plugin manifests carry the same version, changed from `origin/main`'s.
+VERDICT: met
+EVIDENCE: At `70474256`, `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` both read `0.41.0`. Both files read `0.37.2` at `origin/main` `3a593d69`, which is also the merge base. `PATH=gnubin bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000` gave 3 pass, 0 fail. `git diff --stat 3a593d69 HEAD` touches only the spec, the two manifests, `loop.md`, `orchestrate.md` and the new test file, as Scope says. Limitations: the full `bun test tests/vh-adlc --parallel` suite was not run on this Mac, and the minor-bump hand check against the merge target is due before merge.
+CRITERION: AC-05 A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
+VERDICT: not verified
+EVIDENCE: The Test Plan's AC-05 manual procedure exists. I did not install the candidate in a live session or watch a spec acceptance request, two status passes or the empty state; that is task T5, which is still open. Limitations: I did not run this check.
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary (fourth paragraph, review and validation state)
+EVIDENCE: The summary says "Since acceptance, the sentence test and the version checks pass on the feature branch, and the Codex implementation review R-6 found AC-01 to AC-04 met. The live-session check (AC-05) is still to run before merge." The Review Log also has R-6 and R-7 each recording "1 blocking", and T6 and T7 rebuilt the sentence test on Bun's Markdown renderer in response. The summary mentions none of this, so it reads as if implementation review found nothing to fix. The previous revisions left this out. It changes nothing an implementer builds or a proof checks.
+PROPOSAL: Add one sentence saying R-6 and R-7 each found one blocking gap in how the sentence test read Markdown, and that T6 and T7 fixed both.
 
 ## Sources
 
