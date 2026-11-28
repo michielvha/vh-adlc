@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-7 and for the owner's agent-driven flow, R-9 to R-12; waiting for the next spec review."
+status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-7 and for the owner's agent-driven flow; R-13 is clean at 8a050cd2; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -480,6 +480,14 @@ None.
 - D-04: Rerunning this feature's recorded runs at #101's combined head when its merge of main changes a path this document covers. From: R-6 F-02, stated limit. Verdict: pending.
 - D-05: Recorded runs of the closing question after a failed `save` or `usefulness` read, and of an answer given after the conversation moved to another repository. From: R-9 F-05, stated limit. Verdict: pending.
 - D-06: A bounded `usefulness` read, or one that detects a cut-short result, for the closing list and the report. From: R-10 F-08, stated limit. Verdict: pending.
+- D-07: Ordering reports and events within one second, and across clock changes between runs. From: R-2 F-01, stated limit. Verdict: pending.
+- D-08: Placing a retro whose `save` overlaps an `adopt` call on the right side of the anchor. From: R-3 F-06, stated limit. Verdict: pending.
+- D-09: Counting retros that ran between applying a fix and recording it. From: R-4 F-08, stated limit. Verdict: pending.
+- D-10: Leaving a rerun in the conversation that applied a fix out of recurrence. From: R-1 F-07, stated limit. Verdict: pending.
+- D-11: Matching recurrence when the retro saved the problem under a newer slug. From: R-2 F-18, stated limit. Verdict: pending.
+- D-12: Binding event reads and writes to the checked folder, so a swapped path cannot redirect them. From: R-10 F-01, stated limit. Verdict: pending.
+- D-13: Recorded runs through the published catalogs. From: R-2 F-13, stated limit. Verdict: pending.
+- D-14: A recorded run of a declined Codex write approval for `adopt`. From: R-3 F-09, stated limit. Verdict: pending.
 
 ## Review Log
 
@@ -497,6 +505,7 @@ None.
 | 2026-11-28 | R-10 | spec | `1b9cb524` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix |
 | 2026-11-28 | R-11 | spec | `b5391442` | claude-opus-5-5 | procedural | Host gating pass directed by the orchestrator, because R-10 F-01 is #101's accepted D-07 for the fourth time and F-02 and F-03 are fixed: no blocking, 1 should-fix, 5 nits |
 | 2026-11-28 | R-12 | spec | `df3ee8fa` | claude-opus-5-5 | procedural | Scoped host re-review of the R-11 fixes: 1 blocking |
+| 2026-11-28 | R-13 | spec | `8a050cd2` | claude-opus-5-5 | procedural | Scoped host re-review of the R-12 fix: no blocking, 1 nit |
 
 ### R-1
 
@@ -1271,6 +1280,17 @@ SEVERITY: blocking
 WHERE: Test Plan, AC-06, `skill-commands.test.ts` (line 464)
 EVIDENCE: The definition added for R-11 F-06 takes as a command every inline span that "starts with `bun `, `cd `, `vh-adlc `, `sh `, `sudo ` or a script name of the retro CLI, or contains `cli.ts`, `ensure-vh-adlc` or `vh-adlc `", and every such span must match the allowed set, "which adds" only the `adopt` and `usefulness` commands. Spans that only name a command or a file meet that definition and match nothing in `ALLOWED` at `0cb9e689`, `tests/vh-adlc/retro/skill-commands.test.ts`. In `0cb9e689:plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `scripts/ensure-vh-adlc.sh` is a span at lines 25 and 32, bare `context` at 30, 34, 35 and 37, `delimiter` at 24, `save` at 24, 42, 47, 65, 67, 103, 109 and 112, `history` at 65, 70 and 174, and the result name `saved`, which starts with `save`, at 106. `references/retro.md` has bare `save` at 4, 31, 60 and 81 and `history` at 11 and 58. The old filter avoided these because its script names ended in a space and it did not look for `ensure-vh-adlc`. Read as written, the check therefore fails the unchanged skill and reference, and any prose that names `adopt` or `usefulness`, so it rejects a correct implementation. The row has not passed review in this form.
 PROPOSAL: Count a script name only when an argument follows it, as the old filter did with its trailing space, and count `ensure-vh-adlc` only when the span runs it, for example with `sh ` or `bash ` before it or an argument after it. Add bare `context`, `save`, `saved` and `scripts/ensure-vh-adlc.sh` as must-pass spans.
+
+### R-13
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria, AC-06 (line 444); Context, Owner summary ("Every command stays fixed text"); Test Plan, AC-06 (line 464)
+EVIDENCE: The revision for R-12 adds to the AC-06 row that "commands outside the plugin's scripts and the binary, such as a repository read, are not its subject". The criterion still says "Every command the retro skill and `references/retro.md` show is fixed text from the allowed set", and the summary says "Every command stays fixed text", both without that limit. The skill at `0cb9e689` scopes its own rule the way the row does: "Every command that runs the plugin's scripts or the vh-adlc binary is fixed text". Its step 4 tells the agent to quote file names in shell reads, which are not fixed text. This is wording only: a simulation of the row's definition over the skill and reference, at `0cb9e689` and at the current `origin/feat/session-retrospective`, takes 9 skill spans and 1 reference span as commands, all in the allowed set, and takes no fenced line as a command. R-12 F-01 no longer applies.
+PROPOSAL: Say "Every command that runs the plugin's scripts or the binary" in AC-06 and in the Owner summary, as the skill and the row do.
 
 ## Sources
 
