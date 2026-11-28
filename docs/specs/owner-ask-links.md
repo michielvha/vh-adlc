@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after host gating review R-3; waiting for its follow-up review."
+status_description: "Spec review R-5 at bf9c7e21 is clean; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
@@ -46,7 +46,7 @@ plain words (for a feature, its name, not only an issue number), a link to what 
 each possible answer authorises and what still needs your separate approval, where to answer when it
 must be a particular session, and the exact reply. In a batch, each reply names its item. The link
 points at the revision you are deciding on. A session that may push a local-only document pushes it and
-links it; one that may not, or whose push fails, says exactly where it is (repository, branch, commit, local path) and who can
+links it; one that may not, or whose push fails or has an unknown result, says exactly where it is (repository, branch, commit, local path) and who can
 publish it, under which procedure. The rule adds no push question and no push authority. The
 orchestrator's status table carries these items in full, so you never have to scroll back.
 
@@ -64,7 +64,9 @@ the empty state. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly
 and version test the R-1 revision added. On your answer of 2026-11-28 this revision removes them
 instead of patching them, and keeps the scope to the eight operations. The host gating review you chose, R-3, found one blocking
 gap: the manual check's pass condition would have failed a correct local-only item. This revision
-fixes it and five small wording points. No test has run yet. Acceptance authorises building the wording and test on a feature branch; merging and
+fixes it and five small wording points. R-4 found no blocking issue; the revision after it states the
+failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
+local file link. R-5 at `bf9c7e21` is clean. These are spec reviews only; no test has run yet. Acceptance authorises building the wording and test on a feature branch; merging and
 releasing still need you.
 
 ### Background
@@ -166,7 +168,7 @@ operations are a stated limit under Scope.
 Sentences appended to `## Link the work you refer to` in `plugins/vh-adlc/references/loop.md`:
 
 - L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
-- L-02: Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no link and say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
+- L-02: Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
 
 Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`, as the
 paragraph directly after S-27:
@@ -205,7 +207,7 @@ For O-01 it also checks the paragraph directly before it is S-27.
 ## Acceptance Criteria
 
 - [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
-- [ ] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or otherwise to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
+- [ ] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
 - [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
 - [ ] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
 - [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
@@ -216,7 +218,7 @@ For O-01 it also checks the paragraph directly before it is S-27.
 | --- | --- |
 | AC-01, AC-02, AC-03 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the reference at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a code fence; L-02 inside an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27. Must fail on a copy of this document with L-01 listed twice or O-01 removed. |
 | AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", run with `bun test tests/vh-adlc --parallel --timeout 60000`. Scope's minor-bump rule is checked by hand before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0. |
-| AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives: its plain name; a link to the decided revision, or "none" when there is nothing to read, or, for a local-only revision the session may not push or failed to push, its repository, branch, commit, absolute path and who can publish it under which procedure; each answer's effect and what still needs separate approval; where to answer if a session is required; and an exact reply naming the item; and when an item's effect or target changed since it was last asked, it is asked again rather than counted as answered. The empty pass says nothing waits in one line. Fail on any item that gives only a number or omits one of these parts. |
+| AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives: its plain name; a link to the decided revision, or "none" when there is nothing to read, or, for a local-only revision the session may not push, whose push failed, or whose push result is unknown, its repository, branch, commit, absolute path and who can publish it under which procedure; each answer's effect and what still needs separate approval; where to answer if a session is required; and an exact reply naming the item; and when an item's effect or target changed since it was last asked, it is asked again rather than counted as answered. The empty pass says nothing waits in one line. Fail on any item that gives only a number or omits one of these parts. |
 
 ## Tasks
 
@@ -237,6 +239,8 @@ None.
 | 2026-11-28 | R-1 | spec | `92079848` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 2 nits |
 | 2026-11-28 | R-2 | spec | `f98331e1` | gpt-6.2-sol | procedural | 5 blocking, 6 should-fix, 1 nit; convergence trigger fired, no revision |
 | 2026-11-28 | R-3 | spec | `1122b93a` | claude-opus-5-5 | procedural | 1 blocking, 0 should-fix, 5 nits; host gating pass the owner chose after R-2 |
+| 2026-11-28 | R-4 | spec | `d4beb7d8` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
+| 2026-11-28 | R-5 | spec | `bf9c7e21` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 summary nit |
 
 ### R-1
 
@@ -474,6 +478,33 @@ SEVERITY: nit
 WHERE: Frontmatter / goal; Introduction
 EVIDENCE: The goal says every item "links what to read". The introduction says each item "links it". L-01 allows "a plain statement that there is none", and L-02 allows giving a location instead of a link for a local-only revision the session may not push. The Owner summary states both exceptions correctly.
 PROPOSAL: Change the goal and the introduction to say "links what to read, or says where it is when it cannot be linked", to match L-01 and L-02.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-05 row; Design / L-02; Acceptance Criteria / AC-02; Context / Owner summary (second paragraph)
+EVIDENCE: The revision after R-3 (d4beb7d8, applying R-3 F-04) extends L-02 to "otherwise, or when the push fails or its result is unknown, give no link and say exactly where it is". The other places that state this fallback now say different things. The AC-05 pass condition allows the location form only "for a local-only revision the session may not push or failed to push" and then says "Fail on any item that gives only a number or omits one of these parts". The Owner summary says "one that may not, or whose push fails". AC-02 still says only "pushed first when the operation may push it, or otherwise to be located exactly", with no mention of a failed push. Take an item whose push result is unknown, such as a push that timed out, and that correctly follows L-02 by giving the location with no link. Under a strict reading that item matches none of the AC-05 alternatives and would be failed, so the manual proof could reject a correct output. Whether "failed to push" includes "result unknown" is left to the tester. The case is rare during a manual run, so this is should-fix and not blocking.
+PROPOSAL: Use L-02's wording in the AC-05 pass condition ("may not push, whose push failed, or whose push result is unknown") and in the Owner summary. Add "or the push fails or its result is unknown" to AC-02 so that all four places state the same rule.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: nit
+WHERE: Design / L-02 and How the parts apply
+EVIDENCE: L-02 now says "give no link" (added in d4beb7d8). It will be appended to the same section of `plugins/vh-adlc/references/loop.md` that already says, at lines 14 and 18, "In updates, approval requests and handoffs ... For unpublished work, label it local and link the actual file using its absolute path." Design says the existing local-path fallback "stay[s] for ordinary updates" and that L-01 and L-02 are stricter for owner items. That explanation lives only in this document, not in the reference the agent reads. The existing sentence also names approval requests directly. So one agent may give a local file link and another none, depending on which sentence it treats as taking precedence. Either output would still give the location, so the effect on the owner is small.
+PROPOSAL: Write "give no hosted link" in L-02, or add "instead of the local file link above" to it, so that the reference itself says which sentence wins for owner items.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary (fourth paragraph, review and validation state)
+EVIDENCE: The summary's validation paragraph ends with R-3: "The host gating review you chose, R-3, found one blocking gap ... This revision fixes it and five small wording points. R-4 found no blocking issue; the revision after it states the
+failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
+local file link. R-5 at `bf9c7e21` is clean. These are spec reviews only; no test has run yet." The Review Log now also has R-4 at `d4beb7d8` ("0 blocking, 1 should-fix, 1 nit"), and the current revision (bf9c7e21) applies R-4 F-01 and F-02: it makes the failed or unknown push fallback the same in the Owner summary, L-02, AC-02 and AC-05, and adds "give no hosted link and, instead of the local file link above" to L-02. The summary does not mention R-4 or those changes. `conventions/feature-documents.md` (Owner summary in Context) says to refresh the summary "when scope, proof or decisions change and before asking for acceptance". This changes nothing an implementer builds or a proof checks. I checked the rest of the diff since d4beb7d8 and the sections that state L-02 and its fallback (Owner summary, Design / L-02, AC-02, Test Plan / AC-05). All four now state the same rule, and L-02's "the local file link above" correctly points to `plugins/vh-adlc/references/loop.md:18` in the section L-02 is appended to. `vh-adlc lint` passes. `vh-adlc gate planned` fails only on `spec_review_fresh` (baseline-changed) and `accepted`, which is expected before this review and acceptance are recorded.
+PROPOSAL: Add one sentence to the summary's validation paragraph saying R-4 found no blocking issues and that this revision makes the failed or unknown push fallback the same everywhere and says the hosted link rule replaces the local file link for owner items.
 
 ## Sources
 
