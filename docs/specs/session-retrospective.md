@@ -301,12 +301,14 @@ proof on the owner's machine, not a credential boundary (R-8 F-10).
 Not handled: one `history` call can be cut short by the host's tool-output limit when a report folder
 holds many reports, and the comparison then misses the cut part without saying so (R-8 F-12). The cut
 can look complete, so a recurring problem can be reported as new with nothing to show that history was
-missing. #220's session measured this on 2026-11-28, one call per host and model on one Mac at default
-settings, with the model told to set no output limit, printing JSON rows. Claude Code 2.1.332 received
-23,893 bytes whole, and of 31,978 and of 63,877 bytes only the first 14 rows. Codex CLI 0.172.0 received
-31,978 bytes whole on two models, and of 63,877 bytes lost the middle on both while keeping the end. This
+missing. #220's session
+[measured this](https://github.com/michielvh/vh-adlc/blob/67d1b61b/docs/internal/evidence/retro-adoption/output-limits/README.md)
+on 2026-11-28, one call per host and model on one Mac at default
+settings, with the model told to set no output limit, printing JSON rows. Claude Code 2.1.332 (claude-opus-5-5)
+received 23,893 bytes whole, and of 31,978 and of 63,877 bytes only the first 14 rows. Codex CLI 0.172.0 received
+31,978 bytes whole on gpt-6.1-sol and gpt-6.2-sol, and of 63,877 bytes lost the middle on both while keeping the end. This
 gives no exact limit and says nothing of other settings or of a model that sets its own output limit, and
-the raw output is not committed.
+the raw host streams are not kept, so the runs can be repeated but not rechecked.
 
 Not handled: a report folder under existing directories that another local user controls is not
 detected (R-8 F-01).
