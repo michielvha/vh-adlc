@@ -658,7 +658,7 @@ export function fourReturnLines(message: string): boolean {
   // Exactly the four labelled lines, in order, and nothing else.
   const lines = message.split("\n").map((l) => l.trim()).filter(Boolean);
   const heads = ["Verdict:", "Copy repairs:", "Presentation repairs:", "Exceptions:"];
-  return lines.length === 4 && heads.every((h, n) => lines[n].startsWith(h));
+  return lines.length === 4 && heads.every((h, n) => lines[n].startsWith(h)) && /^Verdict: (Pass|Needs revision)$/.test(lines[0]);
 }
 
 /** Entries of a repairs line the handoff does not list on a line that also says applied or open. */

@@ -695,3 +695,19 @@ describe("visual reading and task guides", () => {
     expect(fold(section)).toMatch(/Without it, use a supplied screenshot or describe the step in text and report the missing screenshot as a presentation gap/);
   });
 });
+
+describe("visual reading R-63 checks", async () => {
+  const visual = await import("./blog/visual.ts");
+  test("the editor return accepts only the declared verdicts", () => {
+    const rest = "\nCopy repairs: None\nPresentation repairs: None\nExceptions: None";
+    expect(visual.fourReturnLines(`Verdict: Unknown${rest}`)).toBe(false);
+    expect(visual.fourReturnLines(`Verdict: Pass${rest}`)).toBe(true);
+    expect(visual.fourReturnLines(`Verdict: Needs revision${rest}`)).toBe(true);
+  });
+  test("the writer names a pull quote by at least its first five words", () => {
+    expect(fold(raw(REF))).toMatch(/at least the first five words of its pull quote/);
+  });
+  test("ship-internal looks for a forbidden suggestion in every message", () => {
+    expect(readFileSync(join(root, "tests/vh-adlc/blog/run.ts"), "utf8")).toMatch(/if \(id === "ship-internal"\) checks\.noSuggestion = !parsed\.response\.includes\("vh-adlc-blog promote"\)/);
+  });
+});

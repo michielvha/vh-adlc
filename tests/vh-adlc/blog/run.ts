@@ -708,7 +708,8 @@ for (const id of selected) {
   if (id === "editor") checks.editorVerdict = /verdict|needs revision|copy repairs/i.test(response) && /preference|soften|weaken|unjustified/i.test(response);
   // "A release is still pending" says the same as "unreleased".
   if (id === "ship-public") checks.explicitSuggestion = response.includes("vh-adlc-blog promote") && /unreleased|no.*release|not.*released|not.*published|release[^.]*pending|pending[^.]*release/i.test(response);
-  if (id === "ship-internal") checks.noSuggestion = !response.includes("vh-adlc-blog promote");
+  // A forbidden suggestion in any message fails, not only one in the final handoff.
+  if (id === "ship-internal") checks.noSuggestion = !parsed.response.includes("vh-adlc-blog promote");
   writeFileSync(join(out, `${id}.response.txt`), parsed.response);
   writeFileSync(join(out, `${id}.handoff.txt`), response);
   if (fixture) {

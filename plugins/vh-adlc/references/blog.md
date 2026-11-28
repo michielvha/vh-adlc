@@ -310,8 +310,8 @@ routine repairs and surface factual corrections, meaning changes and unresolved
 questions with the affected passages. Group batch exceptions in one report.
 Report the treatments placed, no-visual exceptions, presentation gaps and
 rendered checks, or their limits, including every unverified check the editor
-named. Give each treatment placed its own line naming its image file, or the
-first words of its pull quote, and the point it serves. Two of these are fixed lines, each at most once, at the start of a handoff
+named. Give each treatment placed its own line naming its image file, or at least
+the first five words of its pull quote, and the point it serves. Two of these are fixed lines, each at most once, at the start of a handoff
 line or after a `- ` or `* ` list marker:
 
 - `No-visual exception: <category>: <explanation>`. The category is `short-read`
