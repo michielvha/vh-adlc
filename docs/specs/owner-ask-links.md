@@ -112,7 +112,7 @@ The rules today:
   (`docs/specs/orchestration-archive-rules.md` on `origin/spec/orchestration-archive-rules`, Scope). A
   separate test file keeps the two features apart.
 - A package change must come with a version change, and the two manifests must match
-  (`tests/vh-adlc/check.test.ts:169-180`, `:226-233`). Both are at `0.37.0`
+  (`tests/vh-adlc/check.test.ts:169-180`, `:226-233`). Both are at `0.37.2` on main at this revision
   (`plugins/vh-adlc/plugin.json:4`, `plugins/vh-adlc/.claude-plugin/plugin.json:3`). The orchestrator
   assigned this feature `0.41.0` in the [workstream ledger](https://github.com/michielvha/vh-adlc/issues/179);
   a feature that merges later bumps again.
