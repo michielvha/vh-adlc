@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress on feat/owner-ask-links; T1 and T2 done."
+status_description: "In progress on feat/owner-ask-links; T1 to T3 done."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -227,7 +227,8 @@ For O-01 it also checks the paragraph directly before it is S-27.
       Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` before T3 and T4: 2 pass, 4 fail; the presence case reports L-01, L-02 and O-01 missing, and the three must-fail cases cannot find the sentences to mutate.
 - [x] T2 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests to `0.41.0`; the two check.test.ts version tests pass (AC-04)
       Evidence: `bun test tests/vh-adlc/check.test.ts -t "version change|one shared package" --timeout 60000`: 3 pass, 0 fail, both manifests at `0.41.0`. No failing run first: before T3 and T4 the package is unchanged, so the version test returns early, and a bump without a package change has nothing to fail on.
-- [ ] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
+- [x] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
+      Evidence: `bun test tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` after T3: L-01 and L-02 no longer reported; every remaining failure names only O-01 or cannot find O-01 to mutate.
 - [ ] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
 - [ ] T5 `docs/specs/owner-ask-links.md` - run the AC-05 manual procedure with the installed candidate before merge and record its evidence (AC-05)
 

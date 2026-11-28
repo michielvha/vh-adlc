@@ -19,6 +19,10 @@ it matters. For unpublished work, label it local and link the actual file using 
 When a link is unavailable, give the repository and exact path or identifier. Use links the reader is
 authorized to open.
 
+Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
+
+Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
+
 ## Weigh the harm before building machinery
 
 Machinery is any new mechanism a fix adds: code, a workflow, a credential or account, a gate, or
