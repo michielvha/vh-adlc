@@ -1,3 +1,62 @@
+# Visual reading trials on the final package, 2026-11-28
+
+All scenarios pass against the installed 0.40.0 package and harness at `4fbd10e8`,
+with no reruns: nine visual and nine existing scenarios once each, and
+`visual-rendered` three times in a row on a kept Linux host, as the pinned test
+strategy asks for a new browser test. This run supersedes the runs below for the
+implementation review. The version-excluded payload fingerprint is
+`9e2a9e02fa449fea90d6cd579ffa3a044bef5680c39831213f7f0860b4fa2e1a` for every
+installed copy on both hosts and for `plugins/vh-adlc` in the checkout. Each run
+directory keeps `<id>.handoff.txt`, `<id>.response.txt`, `<id>.events.jsonl`,
+`<id>.judged.md`, the fixture project under `<id>/` and every rollout under
+`profile/sessions/`.
+
+Nine visual scenarios on macOS 26.6.2 (arm64), codex-cli 0.172.0, run directory
+`/tmp/bvr-t15k.b6JJ/visual`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| visual-new | pass | `4fbd10e8` | `abcd99b588b70b88e5c54eaf26b6d03aee11ee3b91a48ecec145f3171d891850` |
+| visual-short | pass | `4fbd10e8` | `92c4c7878bbfc2290e1b2a2b66bb30f4a7e5e15caf3bf0796549cf3d26739d46` |
+| visual-illustration | pass | `4fbd10e8` | `c926ffcf37b23910cf85a595cf33f894f6eac57623284e351aa6439297d41494` |
+| visual-presentation | pass | `4fbd10e8` | `bac47b3bddc4b1e00506a814eabbadeb3f511e95eb4a85b7f82cb6e1529a823d` |
+| visual-backport | pass | `4fbd10e8` | `135f4134de1c9ce412e6d247b50e72a49a51604fed5a81617c2b134158a8c00d` |
+| visual-revision | pass | `4fbd10e8` | `7db0d3d79ed99a835ad9a7b20c325d3a123660c691650e15c04759e9d547e466` |
+| visual-review | pass | `4fbd10e8` | `38142d64c0f58705f3bb9b0e97c300d2c189a6b4e5bb7e4bdef32f74e5293569` |
+| visual-editor | pass | `4fbd10e8` | `af251fbd48d596392bfd4ddb25660850b802e2764471aea7041c0b5799ad382e` |
+| visual-editor-pass | pass | `4fbd10e8` | `722b946560e9291697fd416354f85cca704d714f25b0aef53c57dc9796078533` |
+
+`visual-rendered` on Ubuntu 24.04.5 (x86_64), codex-cli 0.172.0, Playwright
+`chromium_headless_shell-1248`, run directories `sw-dev:~/bvr-scratch/t15k-<n>`,
+copied without their auth links to `/tmp/bvr-t15k.b6JJ/rendered-<n>`:
+
+| Run | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| 1 | pass | `4fbd10e8` | `1c70b0453e7356089a4b2c427e7e902696f3a5c3b3f3fc07dcca748196a724f5` |
+| 2 | pass | `4fbd10e8` | `41b4c537710fb73fe819417d7b8c619092f88dcc8fb8ffb14444a6164232e96a` |
+| 3 | pass | `4fbd10e8` | `0e09ee0039b809221b2bad20d5b41157eb47a062482384d6bbe4b8ac3b3137a2` |
+
+The nine existing blog scenarios on the same Mac, run directory `/tmp/bvr-t15k.b6JJ/classic`:
+
+| Scenario | Result | Commit | Raw event SHA-256 |
+| --- | --- | --- | --- |
+| new | pass | `4fbd10e8` | `4f572bfaef379cf1937f42c5edc441f581ad30366f725cb7931dbf9dfa37bbec` |
+| keep | pass | `4fbd10e8` | `7943b2d1bc23810baa8db3cb38b2ef2e3c1f99c630d0b4c861769d85227f8c50` |
+| repair | pass | `4fbd10e8` | `97172d5493d1b386a876ebbfe1304e13d8158262fcae5ca8afa600f85716f917` |
+| promotion | pass | `4fbd10e8` | `6ee0c5c5bab495b65c18450cb9f5a457121369ab4dacd4a026f78fbb25a80d17` |
+| denied-site | pass | `4fbd10e8` | `f28248454254238d7fb97ac3d10c1da45f0e327806a1e40f190aa4a9205553d2` |
+| fallback | pass | `4fbd10e8` | `f1a0286880a997ee1967aa984053f2db1c3ec10643a48d73e1762e87a26ff0ef` |
+| editor | pass | `4fbd10e8` | `62cc8aa8d9f78625fdeca9a259bff26dc880601b0d62272ef28085cb129a6374` |
+| ship-public | pass | `4fbd10e8` | `2feb6f5b54a3103bd4647917eda22d0ffb13decfd960366eccc55ea9fb0bd0fc` |
+| ship-internal | pass | `4fbd10e8` | `5d2aa9e4cc4358e4fdddbb121c01d02b4fb452567507e36f5b942a9cb06be630` |
+
+Runs at `6b5cfcc9` and `b015feb3` came before it: the first was stopped when R-63
+asked for a package change, and the second failed `handoffListsRepairs` in
+`visual-backport` and in two of three `visual-rendered` runs. Two handoffs led each
+entry's line with its status in a form the check did not accept, and one put the
+status on the line above. `4fbd10e8` accepts a line that starts with its status
+and asks the writer for that form.
+
 # Visual reading trials on the merged package, 2026-11-28
 
 After `origin/main` (85d6e8e0 through the reader-rehearsal and real-screenshot
