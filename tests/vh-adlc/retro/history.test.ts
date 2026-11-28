@@ -1,10 +1,13 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { candidate, cli, machine, record, report, run, scratchRoots } from "./report";
 
 // Reports are owner-only, as save writes them; history skips any others (R-22 F-05).
-process.umask(0o077);
+// Set per test and restored: a umask left behind changes file modes in every later test of this worker.
+let inheritedUmask: number;
+beforeEach(() => { inheritedUmask = process.umask(0o077); });
+afterEach(() => { process.umask(inheritedUmask); });
 const scratch = scratchRoots();
 afterEach(() => scratch.clean());
 

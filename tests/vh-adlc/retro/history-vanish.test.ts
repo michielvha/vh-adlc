@@ -1,11 +1,14 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { join } from "node:path";
 import { readHistory } from "../../../plugins/vh-adlc/scripts/retro/history";
 import { record, scratchRoots } from "./report";
 
 // Reports are owner-only, as save writes them; history skips any others (R-22 F-05).
-process.umask(0o077);
+// Set per test and restored: a umask left behind changes file modes in every later test of this worker.
+let inheritedUmask: number;
+beforeEach(() => { inheritedUmask = process.umask(0o077); });
+afterEach(() => { process.umask(inheritedUmask); });
 const scratch = scratchRoots();
 afterEach(() => scratch.clean());
 
