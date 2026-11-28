@@ -46,7 +46,6 @@ function hostPluginStatus(repo: string): ReturnType<typeof pluginStatus> & { ins
   const realPath = (path: string) => join(real(dirname(path)), basename(path));
   // The registration for this install path, or for the same plugin and marketplace at another version
   // path, which is how an update is recorded (R-23 F-10).
-  const exact = entries.filter((entry) => typeof entry.installPath === "string" && realPath(entry.installPath) === plugin);
   const siblings = entries.filter((entry) => typeof entry.installPath === "string" && dirname(realPath(entry.installPath)) === dirname(plugin));
   // Among them, the registration that applies here: a project install for a folder holding this
   // repository, else the user install (R-24 F-15).
@@ -56,7 +55,10 @@ function hostPluginStatus(repo: string): ReturnType<typeof pluginStatus> & { ins
     return scoped.find((entry) => entry.scope === "project" && typeof entry.projectPath === "string" && (here === real(entry.projectPath) || here.startsWith(real(entry.projectPath) + "/")))
       ?? scoped.find((entry) => entry.scope === "user" || entry.scope === undefined);
   };
-  const mine = applies(exact) ?? applies(siblings);
+  // The applicable registration is chosen across this install path and its sibling versions together
+  // (siblings includes the exact match), so an exact user match never outranks a project install for this
+  // repository (R-27 F-07).
+  const mine = applies(siblings);
   if (!mine || typeof mine.version !== "string") return unavailable;
   if (mine.version === status.running) return { ...rest, installed: mine.version, stale: false };
   return { ...rest, installed: mine.version, stale: true, warning: `this session runs vh-adlc ${status.running} but ${mine.version} is installed; restart the session to load it before continuing` };

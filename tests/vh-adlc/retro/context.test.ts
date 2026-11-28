@@ -176,6 +176,12 @@ test("the stale check takes the registration that applies to this repository, no
     { scope: "project", projectPath: join(root, "another-repo"), version: "0.41.0", installPath: join(cache, "0.41.0") },
     { scope: "user", version: "0.40.0", installPath: join(cache, "0.40.0") },
   ])).toBe("0.40.0");
+  // A project install for this repository decides even when a user install matches the running copy's
+  // own path exactly (R-27 F-07).
+  expect(installed([
+    { scope: "user", version: "0.39.0", installPath: current },
+    { scope: "project", projectPath: repo, version: "0.40.0", installPath: join(cache, "0.40.0") },
+  ])).toBe("0.40.0");
   // A project install for this repository decides over a user install listed before it.
   expect(installed([
     { scope: "user", version: "0.40.0", installPath: join(cache, "0.40.0") },
