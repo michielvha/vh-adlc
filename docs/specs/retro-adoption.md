@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Planned: the owner accepted the document at R-13 (8a050cd2) on 2026-11-28; tasks are next, then the claim and implementation on feat/retro-adoption."
+status: draft
+status_description: "Draft: accepted at R-13 (8a050cd2), then reopened to name the three seeded reports AC-05 and AC-08 use, after #101 added others; waiting for the revision, its review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
