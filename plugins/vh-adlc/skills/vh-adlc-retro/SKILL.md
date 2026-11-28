@@ -101,7 +101,7 @@ limit (R-21 F-15).
    `key`, `category`, `home_class`, `severity`, `status` and `recurs`, from the fixed values
    `references/retro.md` lists. It holds no prose, path or quote. Write each slug in plain words that
    name the problem, such as `settings-file-pointer`; never copy a value from the session or a file into
-   it. A record holds at most 200 candidates and each `recurs` at most 50 names: past those limits, keep
+   it. Each key appears once, so give two different problems different slugs. A record holds at most 200 candidates and each `recurs` at most 50 names: past those limits, keep
    the highest-ranked candidates and the most recent names, and say in the report what was left out.
    Run `bun scripts/retro/cli.ts delimiter`
    and pipe the record to `save` through a heredoc with that delimiter, quoted:
@@ -110,6 +110,8 @@ limit (R-21 F-15).
    prints: never in the same message as `save`, and never reuse a delimiter from earlier in the
    conversation, such as one an earlier retro run printed.
    - `saved`: name the saved file. If it adds a `warning`, show that too.
+   - `unconfirmed`: name the saved file, give the reason, and say it is visible but may not survive a
+     crash. Never save again: that would add a duplicate. Treat its name as one `save` printed.
    - `refused`: correct the record for the reason it gives and save again, with a fresh delimiter.
    - `unsaved` or `error`: show the reason and say the record was not saved; the report you showed
      stands. On Codex CLI under the default `workspace-write` sandbox, `save` needs write access to the

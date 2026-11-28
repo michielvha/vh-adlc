@@ -62,6 +62,8 @@ export function checkRecord(text: string): Checked {
   for (const [index, entry] of top.candidates.entries()) {
     const checked = checkCandidate(entry, `candidate ${index + 1}`);
     if (!checked.ok) return refuse(checked.reason);
+    // A key identifies one proposal, for history and for recording its adoption (R-28 F-10).
+    if (candidates.some((earlier) => earlier.key === checked.candidate.key)) return refuse(`candidate ${index + 1} repeats the key of an earlier candidate`);
     candidates.push(checked.candidate);
   }
   return { ok: true, candidates };

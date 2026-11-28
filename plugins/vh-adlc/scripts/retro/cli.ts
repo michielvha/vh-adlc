@@ -52,8 +52,13 @@ function hostPluginStatus(repo: string): ReturnType<typeof pluginStatus> & { ins
   const here = real(repo);
   const applies = (list: typeof entries) => {
     const scoped = list as { scope?: unknown; projectPath?: unknown; version?: unknown; installPath?: unknown }[];
-    return scoped.find((entry) => entry.scope === "project" && typeof entry.projectPath === "string" && (here === real(entry.projectPath) || here.startsWith(real(entry.projectPath) + "/")))
-      ?? scoped.find((entry) => entry.scope === "user" || entry.scope === undefined);
+    // Of several projects holding this repository, the most specific, as the shared selector picks (R-28 F-11).
+    const holding = scoped.flatMap((entry) => {
+      if (entry.scope !== "project" || typeof entry.projectPath !== "string") return [];
+      const path = real(entry.projectPath);
+      return here === path || here.startsWith(path + "/") ? [{ entry, length: path.length }] : [];
+    }).sort((a, b) => b.length - a.length);
+    return holding[0]?.entry ?? scoped.find((entry) => entry.scope === "user" || entry.scope === undefined);
   };
   // The applicable registration is chosen across this install path and its sibling versions together
   // (siblings includes the exact match), so an exact user match never outranks a project install for this

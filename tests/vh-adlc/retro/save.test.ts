@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { aclProblem, save as saveRecord } from "../../../plugins/vh-adlc/scripts/retro/save";
 import { cli, machine, record, run, scratchRoots } from "./report";
 
 const scratch = scratchRoots();
@@ -54,6 +55,7 @@ const refusals: Record<string, string> = {
   secretShapedKey: record([machine({ key: `navigation:repository:sk-${"a1b2c3d4e5".repeat(3)}` })]),
   recursNotList: record([machine({ recurs: "2026-11-01T10-00-00Z-aaaaaa.json" })]),
   recursBadName: record([machine({ recurs: [`../${echoed}.json`] })]),
+  duplicateKey: record([machine(), machine({ severity: "high" })]),
   tooManyCandidates: record(Array.from({ length: 201 }, (_, i) => machine({ key: `navigation:repository:item-${i}` }))),
 };
 
@@ -160,4 +162,29 @@ test.skipIf(process.platform !== "darwin")("save refuses an existing report fold
   expect(String(result.body.reason)).toContain("chmod -N");
   expect(Bun.spawnSync(["/bin/ls", "-led", dir], { stdout: "pipe" }).stdout.toString()).toContain("everyone allow");
   expect(readdirSync(dir)).toEqual([]);
+});
+
+test("a folder whose access-control entries cannot be listed is refused, not trusted (R-28 F-02)", () => {
+  expect(aclProblem("/r", { exitCode: 1, stdout: "" })).toContain("could not be checked");
+  expect(aclProblem("/r", { exitCode: 0, stdout: "drwx------+ 2 me staff 64 /r\n 0: group:everyone allow list\n" })).toContain("chmod -N");
+  expect(aclProblem("/r", { exitCode: 0, stdout: "drwx------ 2 me staff 64 /r\n" })).toBeUndefined();
+});
+
+test("a record whose folder sync fails is unconfirmed under its own name, with one record on disk (R-28 F-13)", () => {
+  const dir = join(scratch.make("unconfirmed"), "reports");
+  const result = saveRecord(dir, record(), new Date(), () => { throw Error("sync failed"); });
+  expect(result.status).toBe("unconfirmed");
+  if (result.status !== "unconfirmed") throw Error("unreachable");
+  expect(result.name).toMatch(REPORT_NAME);
+  expect(result.reason).toContain("sync failed");
+  expect(readdirSync(dir)).toEqual([result.name]);
+  expect(run(["history", "--dir", dir]).body.candidates).toHaveLength(1);
+});
+
+test("a save syncs the folder after the record is linked (R-28 F-13)", () => {
+  const dir = join(scratch.make("synced"), "reports");
+  const seen: string[][] = [];
+  const result = saveRecord(dir, record(), new Date(), (folder) => { seen.push(readdirSync(folder).filter((name) => !name.startsWith("."))); });
+  expect(result.status).toBe("saved");
+  expect(seen).toEqual([[(result as { name: string }).name]]);
 });

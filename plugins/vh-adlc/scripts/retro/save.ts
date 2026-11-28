@@ -5,6 +5,7 @@ import { canonical, checkRecord, FORMAT, type MachineCandidate } from "./record"
 
 export type SaveResult =
   | { status: "saved"; folder: string; name: string; record: { format: number; candidates: MachineCandidate[] }; warning?: string }
+  | { status: "unconfirmed"; folder: string; name: string; record: { format: number; candidates: MachineCandidate[] }; reason: string; warning?: string }
   | { status: "refused"; reason: string }
   | { status: "unsaved"; reason: string };
 
@@ -20,7 +21,7 @@ function errorCode(error: unknown): string | undefined {
 // Check the record against its fixed alphabets, then write its canonical form through an owner-only
 // temporary file that is linked to a free name and never renamed over a report. A refusal names the
 // field, never the value, and nothing saved holds prose (owner decision 2026-11-28, "101 b").
-export function save(folder: string, input: string, now = new Date()): SaveResult {
+export function save(folder: string, input: string, now = new Date(), sync: (folder: string) => void = syncFolder): SaveResult {
   const checked = checkRecord(input);
   if (!checked.ok) return { status: "refused", reason: checked.reason };
   const text = canonical(checked.candidates);
@@ -37,7 +38,8 @@ export function save(folder: string, input: string, now = new Date()): SaveResul
     if (created === undefined && process.platform === "darwin") {
       // ls -ld describes a link itself, so the entries are read from the folder the link resolves to (R-25 F-02).
       const listing = Bun.spawnSync(["/bin/ls", "-lde", realpathSync(folder)], { stdout: "pipe", stderr: "pipe" });
-      if (listing.stdout.toString().split("\n").slice(1).some((line) => /^\s*\d+:/.test(line))) throw Error(`the report folder ${folder} has access-control entries that may grant others access; run chmod -N on it`);
+      const problem = aclProblem(folder, { exitCode: listing.exitCode, stdout: listing.stdout.toString() });
+      if (problem) throw Error(problem);
     }
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {
@@ -55,6 +57,12 @@ export function save(folder: string, input: string, now = new Date()): SaveResul
       closeSync(handle);
     }
     result = linkFree(temporary, folder, record, now);
+    // The record is visible once linked. When the folder cannot be synced, its name may not survive a
+    // crash, so it is reported unconfirmed under that name rather than unsaved: a retry would save a
+    // duplicate (R-28 F-13).
+    if (result.status === "saved") {
+      try { sync(folder); } catch (error) { result = { status: "unconfirmed", folder, name: result.name, record, reason: message(error) }; }
+    }
   } catch (error) {
     result = { status: "unsaved", reason: message(error) };
   }
@@ -66,11 +74,24 @@ export function save(folder: string, input: string, now = new Date()): SaveResul
     } catch (error) {
       if (errorCode(error) !== "ENOENT") {
         const note = `the temporary file ${temporary} was left behind: ${message(error)}`;
-        result = result.status === "saved" ? { ...result, warning: note } : result.status === "unsaved" ? { ...result, reason: `${result.reason}; ${note}` } : result;
+        result = result.status === "saved" || result.status === "unconfirmed" ? { ...result, warning: note } : result.status === "unsaved" ? { ...result, reason: `${result.reason}; ${note}` } : result;
       }
     }
   }
   return result;
+}
+
+// Make a linked name durable.
+export function syncFolder(folder: string): void {
+  const handle = openSync(folder, "r");
+  try { fsyncSync(handle); } finally { closeSync(handle); }
+}
+
+// What an `ls -lde` of a folder says about others' access; a listing that failed is a problem, never a
+// pass (R-28 F-02).
+export function aclProblem(folder: string, listing: { exitCode: number; stdout: string }): string | undefined {
+  if (listing.exitCode !== 0) return `the report folder ${folder}: its access could not be checked`;
+  return listing.stdout.split("\n").slice(1).some((line) => /^\s*\d+:/.test(line)) ? `the report folder ${folder} has access-control entries that may grant others access; run chmod -N on it` : undefined;
 }
 
 // A write can stop short, for example at a file-size limit, without an error; publishing that file would

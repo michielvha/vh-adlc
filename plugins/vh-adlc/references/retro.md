@@ -80,13 +80,13 @@ status as the skill says.
 
 Saved records hold no prose, so nothing is redacted. `save` refuses a record key that one of these
 patterns matches. The recorded runs check the saved record against all of them and the report shown to
-the owner against all but `header` and `keyvalue`, since a report may describe a credential in its own
-words. Each line holds a name, the regular expression flags and the expression.
+the owner against all but `header`, `keyvalue` and `bearer`, since a report may describe a credential in
+its own words; a planted value is found literally. Each line holds a name, the regular expression flags and the expression.
 
 ```retro-patterns
 pem g -----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
 header gi \b(?:Proxy-Authorization|Authorization|Set-Cookie|Cookie)"?[ \t]*:[ \t]*(?:``+ ?|`)?(?<secret>(?![ \t`*]|<REDACTED>|"<REDACTED>")(?:"(?:[^"\\\r\n]|\\.)*"|[^\r\n"`]+))
-bearer gi \bBearer[ \t]+(?<secret>(?!<REDACTED>)(?=[A-Za-z._~+/=-]*[0-9])[A-Za-z0-9._~+/=-]{16,})
+bearer gi \bBearer[ \t]+(?<secret>(?!<REDACTED>)[A-Za-z0-9._~+/=-]{16,})
 url g \b[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]+:(?<secret>(?!<REDACTED>)[^\s@/]+)@
 aws g \b(?:AKIA|ASIA)[A-Z0-9]{16}\b
 github g \b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}
