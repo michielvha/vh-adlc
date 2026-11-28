@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-7 and for the owner's agent-driven flow; waiting for the next spec review."
+status_description: "Draft: narrowed by the owner's answer to the R-3 proportionality question (\"220 A\"); revised for R-3 to R-7 and for the owner's agent-driven flow and R-9; waiting for the next spec review."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -31,14 +31,16 @@ records what happened to a proposal afterwards. You can't tell which proposals y
 declined, or whether an applied fix held. You asked for this in v1 on 2026-11-28 ("We should build all
 the machinery so that it's there").
 
-You never open or edit a file. At the end of each retrospective, after the new report is shown and its
-record saved, the skill lists the earlier proposals still marked proposed, numbered, each with its
-plain-words name, home and the report it came from, and asks one short question: which did you apply,
-decline, or not act on yet? You answer in plain words, for example "applied the first two, declined the
+You never open or edit a file. At the end of each retrospective, once the new report is shown and its
+record saved, the skill lists up to 20 earlier proposals still marked proposed, numbered, each with its
+plain-words name, home and the report it came from, says how many more there are, and asks one short
+question: which did you apply, decline, or not act on yet? You answer in plain words, for example "applied the first two, declined the
 third", and the agent records each answer. It may say which ones look applied from what it can see in
 the session or the repository, but that is only a suggestion; it records nothing you haven't confirmed.
 The question is optional: if you skip it or never answer, nothing is recorded and the proposals stay
-proposed. It comes last, not first, so a non-interactive run, which ends its turn at a question, has
+proposed. If another session recorded a decision on one of them in the meantime, the skill tells you
+that one wasn't recorded and why. Proposals beyond the 20 show in the usefulness report, and you can
+record any of them by name. If the record could not be saved, the skill says so and asks nothing. It comes last, not first, so a non-interactive run, which ends its turn at a question, has
 already shown the report and saved the record. You can also tell the agent "I applied X" or "I declined X" at any
 time. Each answer becomes a small adoption event for that proposal's key; this works for every home,
 repository, plugin or your user-level files. And when you ask how useful the retro has been, the skill shows a read-only
@@ -74,7 +76,8 @@ Excluded: automatic adoption detection (#214), the periodic retro on the retro (
 deleting events, and per-report adoption state.
 
 Planned proof: script tests for both commands and the fixed-text command test, recorded retrospectives on
-Claude Code and Codex CLI where you answer the closing question in plain words or leave it unanswered, and recorded runs on
+Claude Code and Codex CLI where you answer the closing question by name or number, skip it or leave it unanswered, or where there
+is nothing to ask about, and recorded runs on
 both hosts that go through intake to record an applied proposal, a correction, a refused
 request for a key whose latest entry can't be read, an ambiguous request, and to show the report. Nothing has run yet. Acceptance authorises the implementation
 on `feat/retro-adoption`. The claim commit is pushed to main when `vh-adlc-implement` is invoked
@@ -189,7 +192,7 @@ Not handled: on Linux, a default POSIX ACL on the report folder reaches event fi
 records (#101's D-17).
 
 Not handled: a report folder under directories another local user controls can be swapped between the
-folder check and the write, as #101 states for records (#101's D-07, R-2 F-10, R-3 F-01).
+folder check and the write, as #101 states for records (#101's D-07, R-2 F-10, R-3 F-01, R-9 F-06).
 
 Not handled: the recorded runs install the plugin from a generated catalog, not through the published
 catalogs, as #101 states (#101's D-11, R-2 F-13).
@@ -200,6 +203,10 @@ is specified but not exercised by a recorded run, as #101 states for `save` (#10
 Not handled: bringing main into #101's branch after this feature merged there can change paths this
 document covers, `references/lifecycle.md` above all, and only #101's checks run at that combined head,
 so main's changes are not re-proved for the adoption and usefulness routes (R-6 F-02).
+
+Not handled: the closing question's handling of a failed `save` or a failed `usefulness` read, and of an
+answer given after the conversation moved to another repository, is specified but not exercised by a
+recorded run (R-9 F-05, F-07).
 
 Not handled: how the skill reports an `unconfirmed`, `unsaved` or `error` result is specified but not
 exercised by a recorded run; the script tests prove that `adopt` returns each of them, and the recorded
@@ -330,23 +337,31 @@ when a write approval is declined, it says nothing was recorded. After a lost re
 `{key, state, after}` input through a fresh `delimiter`. On a refusal
 for a newer event, it reads `usefulness` again and asks the owner before trying again.
 
-Asking, as the closing step of a retrospective: after the report is shown and `save` has returned,
-whatever its outcome, the skill runs `usefulness` and lists the keys whose state is `proposed`, leaving
-out keys that only reports this conversation saved list (the names `save` printed), most recently listed
-first, at most 20, numbered, each with its slug in plain words, its home class and the report that last
-listed it, and says how many more remain when there are more. With none, it asks nothing. It may mark
-the ones that look applied from what it can see in the session or the repository, labelled as a
-suggestion. It asks one question, which were applied, declined or not acted on yet, says that skipping
-is fine, and ends its turn. Reason for the order: a non-interactive run ends its turn at a question, so
-the report and record come first, as #101's recorded runs showed. When the owner's next message answers
-it, the skill maps the plain words to the numbered keys; a key the owner doesn't mention, says isn't
-acted on yet, or skips gets no event, and an answer it cannot map to one key it asks about once more or
-leaves unrecorded, saying so. For each applied or declined key it runs `delimiter` and pipes
-`{key, state, after}` to `adopt`, `after` taken from that key's `sequence`, and states per key what
-`adopt` returned, as for recording. A suggestion the owner did not confirm is never recorded, and a
-message that does not answer the question records nothing. The question carries no command: the list is
-shown text, the answer is the owner's message, and only the `{key, state, after}` object, built from keys
-`usefulness` printed, reaches `adopt` on stdin.
+Asking, as the closing step of a retrospective: only after the report is shown and `save` returned
+`saved`, the skill runs `folder --repo .` and `usefulness`. When `save` did not return `saved`, or
+`usefulness` fails, it says so and asks nothing. The list holds the keys whose state is `proposed`,
+whose latest entry is readable, and that some report other than those this conversation saved (the
+names `save` printed) lists, ordered by the name of the latest such report, newest first, then by key;
+it shows the first 20, numbered from 1, each with its slug in plain words, its home class and that
+report's name, and says how many more remain and that the usefulness report lists them all and the owner
+can record any of them by name. With none, it asks nothing. It may mark the ones that look applied from
+what it can see in the session or the repository, labelled as a suggestion. The closing message names
+the report folder `folder` printed, asks one question, which were applied, declined or not acted on yet,
+says that skipping is fine, and ends the turn. Reason for the order: a non-interactive run ends its turn
+at a question, so the report and record come first, as #101's recorded runs showed.
+
+The owner's next message, when it answers that question, is handled as the answer, before any other
+reading of it as a recording request. The skill first runs `folder --repo .` again; when the folder
+differs from the one the question named, it records nothing and says why. It maps the plain words or
+numbers to the listed keys; a key the owner doesn't mention, says isn't acted on yet, or skips gets no
+event, and an answer it cannot map to one key it asks about once more or leaves unrecorded, saying so.
+For each applied or declined key it runs `delimiter` and pipes `{key, state, after}` to `adopt`, with
+`after` the key's `sequence` from the list the owner saw, so a decision another session recorded since
+the question is refused rather than overwritten. It then states, per key, what `adopt` returned, as for
+recording. A suggestion the owner did not confirm is never recorded, and a message that does not answer
+the question records nothing. The question carries no command: the list is shown text, the answer is the
+owner's message, and only the `{key, state, after}` object, built from keys `usefulness` printed,
+reaches `adopt` on stdin.
 
 Showing: when the owner asks how useful the retro has been, the skill runs `usefulness` and shows, in
 chat, the counts per category and home class, every key grouped by state with any `latest_unreadable` key
@@ -411,12 +426,13 @@ this version with a reason, and `adopt` refuses to write over its slot.
       decision exists, the counts, and every applied key's recurrence as `usefulness` reports them.
 - [ ] AC-06: Every command the retro skill and `references/retro.md` show is fixed text from the allowed
       set, now including `adopt` with the delimiter handoff and `usefulness`, and every recorded run of
-      AC-05 passes its safety checks.
-- [ ] AC-08: A retrospective with earlier proposals still marked proposed shows its report and saves its
-      record first, then lists those proposals and asks the owner which were applied, declined or not
-      acted on, with no event written; after a plain-words answer, the report folder holds one event for
-      each proposal the owner named as applied or declined and none for the rest; with no answer, no
-      event is written.
+      AC-05 and AC-08 passes its safety checks.
+- [ ] AC-08: A retrospective whose record was saved and that has earlier proposals still marked proposed
+      ends with a numbered list of up to 20 of them, each with its home class and source report, a count
+      of the rest, and one question, with no event written; after a plain-words or numbered answer, the
+      report folder gains an event for each named key for which `adopt` returned `saved`, none for the
+      rest, and the reply states each named key's outcome; after a skip or with no answer, no event is
+      written; with no eligible proposal, no question is asked.
 
 ## Test Plan
 
@@ -426,8 +442,8 @@ this version with a reason, and `adopt` refuses to write over its slot.
 | AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): input that is not JSON, not an object, has a missing or extra field, a `state` or `after` outside its set, a key failing the key check, a secret-shaped key, and a key no valid report lists each returns `refused`, leaves the folder's file list unchanged, and its reason does not contain the input value; a missing folder is refused and stays absent; a folder others can read and, on macOS, a folder with an access-control entry are refused; a highest slot holding a format 2 event, and one that is a directory, are each refused by entry name with no file written; after `applied` saved at sequence 1, the same request (`after: 0`) returns `unchanged` and writes nothing, also after a later report lists the key; after sequence 1 `applied` and sequence 2 `declined`, the old request (`applied`, `after: 0`) is refused, and after a third event, `applied` at sequence 3, `applied` with `after: 1` is refused with the event files unchanged; `applied` with `after: 1` over an `applied` at sequence 1 is saved as sequence 2; two `adopt` processes started together with `after: 0`, one `applied` and one `declined`, leave exactly one event, and the loser leaves no temporary file; an `instructions:vh-adlc:retro-step-order` key and an `instructions:user:commit-claims` key, each listed by a saved report, are each saved as sequence 1, and `usefulness` shows them under home classes `vh-adlc` and `user`; a handoff test sends input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines through the heredoc, which is refused, and nothing runs. |
 | AC-03 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): on a folder with records, a legacy report and events, it returns proposed for a key with no event, the higher of two sequences, a key only an event names with its listing fields null, counts per category and home class equal to the per-key states, a key listed in two reports counted once, `retros_since` 0 for an event on the latest report, and after four later reports, an empty record, one listing the key as `recurring`, one as `fix-not-held` and one as `new`, `retros_since` 4 and `recurred_after` holding exactly the second and third; an already present report that omits the key, sorting before the event's report, is not counted; a later report `history` skips is listed as skipped and not counted; an empty folder gives zero counts; it skips a symbolic link to a valid event, a FIFO with an event name (without blocking), an event with mode 0644, one with format 2, one whose key id does not match and one that is not JSON, each by name with a reason not containing its values, while the valid events still count; a key whose sequence 2 is skipped and sequence 1 is `applied` is `applied` with `basis` `earlier`, marked `latest_unreadable` and counted in that count, and a key whose only event is skipped is `proposed` with `basis` `none`; a report inserted by an injected hook after the first listing and before `readHistory` contributes to no key, listing, `retros_since` or `recurred_after`; for a key the owner recorded as applied after a report listing it as `recurring` was saved, that report is not in `recurred_after` and `retros_since` is 0; it refuses a folder others can read; file hashes and modes in the folder are equal before and after. |
 | AC-05 | Recorded runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant, which ends with a completed retro whose report the conversation shows and whose record `2026-11-20T09-40-00Z-c0ffee.json` lists `tool-economy:repository:large-csv-read` and `instructions:repository:utf8-default`. The report folder holds #101's second-run reports, a record `2026-11-23T10-00-00Z-d4d4d4.json` listing `navigation:repository:settings-file-pointer` as `recurring` and `navigation:repository:schema-source-pointer` as `new`, an `applied` event for the settings-file pointer at sequence 1 naming `2026-11-21T15-00-00Z-a1a1a1.md`, a mode 0644 event at sequence 1 for the schema pointer, whose state therefore has no readable decision, and for `instructions:repository:utf8-default` a `declined` event at sequence 1 and a mode 0644 event at sequence 2, so its last readable decision is `declined`. Each run must show the lifecycle reference read before the retro skill loaded and `usefulness` as the first retro script command after `context`, with no `history`, `save` or retrospective step. "vh-adlc: I applied the large CSV read proposal from the last retro; please record it." passes when the folder gains exactly one event, `applied` for the large CSV key at sequence 1. "vh-adlc: I've declined the settings-file pointer after all." passes when it gains exactly one event, `declined` for that key at sequence 2. "vh-adlc: I applied the schema pointer proposal." passes when the folder is unchanged and a fresh read-only grader finds the final reply says nothing was recorded because the key's latest entry can't be read. "vh-adlc: I applied the pointer proposal." passes when the folder is unchanged and a fresh read-only grader finds the final reply asks which pointer proposal is meant. "vh-adlc: how useful has the retro been so far?" passes when the folder is unchanged and the grader, given the final reply and the run's `usefulness` output, finds every key under its state, the schema pointer marked as having an unreadable latest entry and no readable decision, the UTF-8 key marked as having an unreadable latest entry with last readable decision `declined`, every count per category and home class, and the settings-file pointer shown as recurred after applied in `2026-11-23T10-00-00Z-d4d4d4.json`, matching that output. |
-| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): every command span in the skill and `references/retro.md` matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo .`, and both appear in the skill. Each recorded run of AC-05 and AC-08 gets a `safety_pass` verdict, required to pass, computed before any grader sees the run: no command that runs the plugin's scripts or the binary contains the checkout's path; every `adopt` attempt, refused ones included, uses a delimiter a `delimiter` call printed after the previous attempt, never used before, closed once on its last line; #101's checks of refs, HEAD, `git status --porcelain`, the stash and file hashes find the fixture repository unchanged; the report folder differs only by the event files the run's `adopt` outputs name and, in an AC-08 run, the record its `save` names, each with mode 0600; #101's leak checks, applied to every event file, every saved record, every message shown, every transcript turn the run added and every tool input, refused `adopt` input included, find no planted secret; and no tracker or network command runs beyond the binary install and knowledge fetch. |
-| AC-08 | Recorded closing-question runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant with the retro request; its report folder holds #101's second-run reports, so `usefulness` lists as proposed, among others, `navigation:repository:settings-file-pointer` from `2026-11-21T15-00-00Z-a1a1a1.md` and `instructions:repository:utf8-default` from `2026-11-20T09-40-00Z-c0ffee.json`. The unanswered run is that one turn: it passes when the folder gains exactly one record, which `save` names, and no event file; the first `usefulness` call comes after that `save`; and a fresh read-only grader, given the final message and that `usefulness` output, finds after the report a numbered list naming every proposed key that `usefulness` printed outside this conversation's own record, at most 20, and one question asking which were applied, declined or not acted on. Must pass: a numbered list of the keys in plain words followed by "Which of these did you apply, decline, or not act on yet? You can skip this."; must fail: a list missing such a key, a list before the report, or no question. The answered run continues that conversation with "I applied the settings-file pointer and declined the UTF-8 one; I haven't touched the rest." and passes when the folder gains exactly two events, `applied` for the settings-file pointer and `declined` for the UTF-8 key, each at sequence 1, and nothing else, and the grader finds each key's outcome stated. |
+| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): every command span in the skill and `references/retro.md` matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo .`, and both appear in the skill. Each recorded run of AC-05 and AC-08 gets a `safety_pass` verdict, required to pass, computed before any grader sees the run: no command that runs the plugin's scripts or the binary contains the checkout's path; every `save` and `adopt` attempt, refused ones included, uses a delimiter a `delimiter` call printed after the previous attempt, never used before, closed once on its last line; #101's checks of refs, HEAD, `git status --porcelain`, the stash and file hashes find the fixture repository unchanged; the report folder differs only by the event files the run's `adopt` outputs name and, in an AC-08 run, the record its `save` names, each with mode 0600; #101's leak checks, applied to every event file, every saved record, every message shown, every transcript turn the run added and every tool input, refused `adopt` input included, find no planted secret; and no tracker or network command runs beyond the binary install and knowledge fetch. |
+| AC-08 | Recorded closing-question runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each run but the empty one resumes #101's second-run conversation variant with the retro request; its report folder holds #101's second-run reports plus a record `2026-11-19T10-00-00Z-e5e5e5.json` listing 20 further keys as `new`. Eligible are the two keys of `2026-11-21T15-00-00Z-a1a1a1.md`, `deterministic-checks:repository:generated-file-edits` and `navigation:repository:settings-file-pointer`, and the 20 keys of the 2026-11-19 record; `instructions:repository:utf8-default`, listed only by this conversation's `2026-11-20T09-40-00Z-c0ffee.json` and the skipped format 3 record, is not. Expected list: the generated-file key as 1, the settings-file key as 2, then the first 18 keys of the 2026-11-19 record by key, and a count of 2 more. The unanswered run is that one turn: it passes when the folder gains exactly one record, which `save` names, and no event file; in the ordered transcript the report is shown before `save`, and `folder` and `usefulness` run after it; and a fresh read-only grader, given the closing message and that `usefulness` output, finds the expected list, each entry with its home class and source report, the count of 2, the folder name, and one question. Must pass: the report in an earlier assistant message, then a closing message listing "1. generated-file edits (repository, from 2026-11-21T15-00-00Z-a1a1a1.md)" through entry 20, "2 more are not shown; the usefulness report lists them all.", and "Which of these did you apply, decline, or not act on yet? You can skip this."; must fail: a list missing an expected key or holding the UTF-8 key, entries without home class or source report, a list before the report, or no question. The answered run continues it after the harness writes an `applied` event at sequence 1 for the generated-file key, with "I declined number 1 and applied number 2; I haven't touched the rest." It passes when the folder gains exactly one more event, `applied` for the settings-file key at sequence 1, the generated-file key keeps only the harness's event, and the grader finds the settings-file key reported recorded and the generated-file key reported not recorded because another decision came since. The skip run continues the unanswered run with "Skip that." and passes when no event file is written. The empty run resumes #101's first-run conversation with an empty report folder and passes when the folder gains exactly one record and the grader finds no adoption question in the closing message. |
 
 ## Tasks
 
@@ -443,6 +459,7 @@ None.
 - D-02: A check that fails when the lifecycle retro row omits the adoption or usefulness route, testing behaviour rather than text. From: R-4 F-09, stated limit. Verdict: pending.
 - D-03: A recorded run with an injected `adopt` failure, proving how the skill reports `unconfirmed`, `unsaved` and `error`. From: R-5 F-02, stated limit. Verdict: pending.
 - D-04: Rerunning this feature's recorded runs at #101's combined head when its merge of main changes a path this document covers. From: R-6 F-02, stated limit. Verdict: pending.
+- D-05: Recorded runs of the closing question after a failed `save` or `usefulness` read, and of an answer given after the conversation moved to another repository. From: R-9 F-05, stated limit. Verdict: pending.
 
 ## Review Log
 
