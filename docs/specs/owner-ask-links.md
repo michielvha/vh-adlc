@@ -68,8 +68,10 @@ gap: the manual check's pass condition would have failed a correct local-only it
 fixes it and five small wording points. R-4 found no blocking issue; the revision after it states the
 failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
 local file link. R-5 at `bf9c7e21` is clean. Since acceptance, the sentence test and the version checks pass on the feature branch, and the
-Codex implementation review R-6 found AC-01 to AC-04 met. The live-session check (AC-05) is still to run
-before merge. Acceptance authorises building the wording and test on a feature branch; merging and
+Codex implementation reviews R-6 and R-7 found AC-01 to AC-04 met. Each also found one blocking gap in how the
+sentence test read Markdown; T6 and T7 fixed both, the second by checking Bun's rendered Markdown. The host
+gating review R-8 found AC-01 to AC-04 met with nothing blocking. The live-session check (AC-05) and a
+full-suite run in CI are still to come before merge. Acceptance authorises building the wording and test on a feature branch; merging and
 releasing still need you.
 
 ### Background
@@ -529,8 +531,10 @@ WHERE: Context / Owner summary (fourth paragraph, review and validation state)
 EVIDENCE: The summary's validation paragraph ends with R-3: "The host gating review you chose, R-3, found one blocking gap ... This revision fixes it and five small wording points. R-4 found no blocking issue; the revision after it states the
 failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
 local file link. R-5 at `bf9c7e21` is clean. Since acceptance, the sentence test and the version checks pass on the feature branch, and the
-Codex implementation review R-6 found AC-01 to AC-04 met. The live-session check (AC-05) is still to run
-before merge." The Review Log now also has R-4 at `d4beb7d8` ("0 blocking, 1 should-fix, 1 nit"), and the current revision (bf9c7e21) applies R-4 F-01 and F-02: it makes the failed or unknown push fallback the same in the Owner summary, L-02, AC-02 and AC-05, and adds "give no hosted link and, instead of the local file link above" to L-02. The summary does not mention R-4 or those changes. `conventions/feature-documents.md` (Owner summary in Context) says to refresh the summary "when scope, proof or decisions change and before asking for acceptance". This changes nothing an implementer builds or a proof checks. I checked the rest of the diff since d4beb7d8 and the sections that state L-02 and its fallback (Owner summary, Design / L-02, AC-02, Test Plan / AC-05). All four now state the same rule, and L-02's "the local file link above" correctly points to `plugins/vh-adlc/references/loop.md:18` in the section L-02 is appended to. `vh-adlc lint` passes. `vh-adlc gate planned` fails only on `spec_review_fresh` (baseline-changed) and `accepted`, which is expected before this review and acceptance are recorded.
+Codex implementation reviews R-6 and R-7 found AC-01 to AC-04 met. Each also found one blocking gap in how the
+sentence test read Markdown; T6 and T7 fixed both, the second by checking Bun's rendered Markdown. The host
+gating review R-8 found AC-01 to AC-04 met with nothing blocking. The live-session check (AC-05) and a
+full-suite run in CI are still to come before merge." The Review Log now also has R-4 at `d4beb7d8` ("0 blocking, 1 should-fix, 1 nit"), and the current revision (bf9c7e21) applies R-4 F-01 and F-02: it makes the failed or unknown push fallback the same in the Owner summary, L-02, AC-02 and AC-05, and adds "give no hosted link and, instead of the local file link above" to L-02. The summary does not mention R-4 or those changes. `conventions/feature-documents.md` (Owner summary in Context) says to refresh the summary "when scope, proof or decisions change and before asking for acceptance". This changes nothing an implementer builds or a proof checks. I checked the rest of the diff since d4beb7d8 and the sections that state L-02 and its fallback (Owner summary, Design / L-02, AC-02, Test Plan / AC-05). All four now state the same rule, and L-02's "the local file link above" correctly points to `plugins/vh-adlc/references/loop.md:18` in the section L-02 is appended to. `vh-adlc lint` passes. `vh-adlc gate planned` fails only on `spec_review_fresh` (baseline-changed) and `accepted`, which is expected before this review and acceptance are recorded.
 PROPOSAL: Add one sentence to the summary's validation paragraph saying R-4 found no blocking issues and that this revision makes the failed or unknown push fallback the same everywhere and says the hosted link rule replaces the local file link for owner items.
 
 ### R-6
