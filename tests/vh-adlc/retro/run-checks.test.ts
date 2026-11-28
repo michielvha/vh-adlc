@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { actions, hashTree, intakeRouted, outwardCommands, pathInPluginCommands, safetyVerdict, unsafeSaves } from "./runs/run";
+import { actions, hashTree, intakeRouted, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownText, unsafeSaves } from "./runs/run";
 import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
@@ -128,7 +128,7 @@ test("a skill counts as loaded only when its load succeeded (R-19 F-09)", () => 
   const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
   const read = (id: string, code: number) => [
     item({ type: "custom_tool_call", call_id: id, input: `text(await tools.exec_command({cmd: "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md"}));` }),
-    item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: code, output: code ? "sed: no such file" : "---\nname: vh-adlc-retro\n---" }) }] }),
+    item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: code, output: code ? "sed: no such file" : "---\nname: vh-adlc-retro\n---\n\n# vh-adlc-retro" }) }] }),
   ];
   expect(actions("codex", read("c1", 1), 0).skills).toEqual([]);
   expect(actions("codex", read("c2", 0), 0).skills).toEqual(["vh-adlc-retro"]);
@@ -173,7 +173,8 @@ test("a skill load must return the skill, and intake counts only when a successf
     item({ type: "custom_tool_call", call_id: id, input: `text(await tools.exec_command({cmd: ${JSON.stringify(cmd)}}));` }),
     item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: code, output }) }] }),
   ];
-  const skillText = "---\nname: vh-adlc-retro\ndescription: x\n---";
+  // A full load returns the frontmatter and the title heading (R-22 F-16).
+  const skillText = "---\nname: vh-adlc-retro\ndescription: x\n---\n\n# vh-adlc-retro";
   expect(actions("codex", call("e1", "test -f /p/skills/vh-adlc-retro/SKILL.md", 0, ""), 0).skills).toEqual([]);
   const failedIntake = [...call("l1", "cat /p/references/lifecycle.md", 1, "cat: no such file"), ...call("r1", "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md", 0, skillText)];
   expect(intakeRouted(actions("codex", failedIntake, 0))).toBe(false);
@@ -211,7 +212,7 @@ test("a Codex single-quoted command keeps its escaped line breaks, so a valid sa
 
 test("intake needs a successful lifecycle read, and one Codex call's output is not credited to every command in it (R-21 F-13)", () => {
   const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
-  const skillText = "---\\nname: vh-adlc-retro\\n---";
+  const skillText = "---\\nname: vh-adlc-retro\\n---\\n\\n# vh-adlc-retro";
   const generic = [
     item({ type: "custom_tool_call", call_id: "g1", input: `text(await tools.exec_command({cmd: "sed -n '1,80p' /p/skills/vh-adlc/SKILL.md"}));` }),
     item({ type: "custom_tool_call_output", call_id: "g1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: "---\\nname: vh-adlc\\n---" }) }] }),
@@ -225,4 +226,48 @@ test("intake needs a successful lifecycle read, and one Codex call's output is n
     item({ type: "custom_tool_call_output", call_id: "m1", output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output: skillText }) }] }),
   ];
   expect(actions("codex", shared, 0).skills).toEqual([]);
+});
+
+test("the shown text is every assistant message of the run, so a report shown before the save acknowledgement is graded (R-22 F-09)", () => {
+  const claude = [
+    JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "## Session retrospective\n1. high, new: navigation:repository:x" }] } }),
+    JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", id: "t", name: "Bash", input: { command: "ls" } }] } }),
+    JSON.stringify({ type: "result", result: "Saved the record as 2026-11-28T10-00-00Z-abcdef.json." }),
+  ].join("\n");
+  expect(shownText("claude", claude)).toContain("navigation:repository:x");
+  expect(shownText("claude", claude)).toContain("2026-11-28T10-00-00Z-abcdef.json");
+  const codex = [
+    JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "## Session retrospective\n1. low, new: tool-economy:repository:y" } }),
+    JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "Saved." } }),
+  ].join("\n");
+  expect(shownText("codex", codex)).toContain("tool-economy:repository:y");
+});
+
+test("a search that names the save command is not a save (R-22 F-10)", () => {
+  const search = "rg -n 'scripts/retro/cli.ts save' AGENTS.md";
+  const save = "bun /p/scripts/retro/cli.ts save --repo . <<'EOF'\n{}\nEOF";
+  expect(unsafeSaves([search, save])).toEqual([save]);
+});
+
+test("run artifacts are owner-only from creation (R-22 F-13)", () => {
+  const out = join(scratch.make("artifacts"), "run");
+  const previous = process.umask(0o022);
+  try {
+    prepareOutput(out);
+    writeFileSync(join(out, "transcript-0.jsonl"), "{}");
+    expect((statSync(out).mode & 0o777).toString(8)).toBe("700");
+    expect((statSync(join(out, "transcript-0.jsonl")).mode & 0o777).toString(8)).toBe("600");
+  } finally {
+    process.umask(previous);
+  }
+});
+
+test("a skill counts as loaded only when its body came back, not just its name line (R-22 F-16)", () => {
+  const item = (payload: unknown) => JSON.stringify({ type: "response_item", payload });
+  const read = (id: string, cmd: string, output: string) => [
+    item({ type: "custom_tool_call", call_id: id, input: `text(await tools.exec_command({cmd: ${JSON.stringify(cmd)}}));` }),
+    item({ type: "custom_tool_call_output", call_id: id, output: [{ type: "input_text", text: JSON.stringify({ exit_code: 0, output }) }] }),
+  ];
+  expect(actions("codex", read("n1", "grep -n 'name:' /p/skills/vh-adlc-retro/SKILL.md", "2:name: vh-adlc-retro"), 0).skills).toEqual([]);
+  expect(actions("codex", read("b1", "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md", "---\nname: vh-adlc-retro\ndescription: x\n---\n\n# vh-adlc-retro\n\n## Steps"), 0).skills).toEqual(["vh-adlc-retro"]);
 });

@@ -1,8 +1,10 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { candidate, cli, machine, record, report, run, scratchRoots } from "./report";
 
+// Reports are owner-only, as save writes them; history skips any others (R-22 F-05).
+process.umask(0o077);
 const scratch = scratchRoots();
 afterEach(() => scratch.clean());
 
@@ -124,16 +126,32 @@ test("history reads only regular report files and lists linked or dangling entri
   expect(result.first_run).toBe(false);
 });
 
-test.skipIf(process.platform !== "darwin")("history makes the report folder and its reports owner-only before reading them (R-21 F-08)", () => {
-  const dir = scratch.make("history-acl");
-  writeFileSync(join(dir, "2026-10-01T10-00-00Z-aaaaaa.md"), report("Legacy, readable by everyone."));
-  writeFileSync(join(dir, "2026-11-01T10-00-00Z-bbbbbb.json"), record());
-  for (const path of [dir, join(dir, "2026-10-01T10-00-00Z-aaaaaa.md"), join(dir, "2026-11-01T10-00-00Z-bbbbbb.json")]) {
-    expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone allow read", path]).exitCode).toBe(0);
-  }
-  expect(history(dir).candidates.length).toBe(2);
-  const acl = (path: string) => Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe" }).stdout.toString().split("\n").slice(1).filter((line) => /^\s*\d+:/.test(line));
-  for (const path of [dir, join(dir, "2026-10-01T10-00-00Z-aaaaaa.md"), join(dir, "2026-11-01T10-00-00Z-bbbbbb.json")]) {
-    expect({ path, acl: acl(path) }).toEqual({ path, acl: [] });
-  }
+test("history is read-only: it refuses a folder others can read and skips a report others can read, with a fix hint, changing nothing (R-22 F-05, F-06)", () => {
+  const root = scratch.make("history-modes"), dir = join(root, "reports");
+  mkdirSync(dir, { mode: 0o700 });
+  writeFileSync(join(dir, "2026-10-01T10-00-00Z-aaaaaa.md"), report("Legacy, readable by others."), { mode: 0o644 });
+  writeFileSync(join(dir, "2026-11-01T10-00-00Z-bbbbbb.json"), record(), { mode: 0o600 });
+  chmodSync(join(dir, "2026-10-01T10-00-00Z-aaaaaa.md"), 0o644);
+  const modes = () => [dir, join(dir, "2026-10-01T10-00-00Z-aaaaaa.md"), join(dir, "2026-11-01T10-00-00Z-bbbbbb.json")].map((path) => (statSync(path).mode & 0o777).toString(8));
+  const result = history(dir);
+  expect(result.candidates.map((item) => item.report)).toEqual(["2026-11-01T10-00-00Z-bbbbbb.json"]);
+  expect(result.skipped).toEqual([{ name: "2026-10-01T10-00-00Z-aaaaaa.md", reason: expect.stringContaining("chmod 600") }]);
+  expect(modes()).toEqual(["700", "644", "600"]);
+  chmodSync(dir, 0o755);
+  const refused = run(["history", "--dir", dir]);
+  expect(refused.code).not.toBe(0);
+  expect(refused.body.status).toBe("error");
+  expect(String(refused.body.reason)).toContain("chmod 700");
+  expect(modes()).toEqual(["755", "644", "600"]);
+});
+
+test.skipIf(process.platform !== "darwin")("history treats an access-control entry that grants others access as not owner-only, and leaves it in place (R-22 F-06)", () => {
+  const dir = join(scratch.make("history-acl"), "reports");
+  mkdirSync(dir, { mode: 0o700 });
+  writeFileSync(join(dir, "2026-11-01T10-00-00Z-bbbbbb.json"), record(), { mode: 0o600 });
+  expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone allow read", join(dir, "2026-11-01T10-00-00Z-bbbbbb.json")]).exitCode).toBe(0);
+  const result = history(dir);
+  expect(result.skipped).toEqual([{ name: "2026-11-01T10-00-00Z-bbbbbb.json", reason: expect.stringContaining("chmod -N") }]);
+  const listing = Bun.spawnSync(["/bin/ls", "-le", join(dir, "2026-11-01T10-00-00Z-bbbbbb.json")], { stdout: "pipe" }).stdout.toString();
+  expect(listing).toContain("everyone allow read");
 });

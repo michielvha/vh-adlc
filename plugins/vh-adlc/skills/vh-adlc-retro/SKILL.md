@@ -65,13 +65,14 @@ limit (R-21 F-15).
    pass the folder to a command: `history` and `save` work it out themselves.
 3. Run `bun scripts/retro/cli.ts history --repo .`, adding `--exclude <report name>` for each report an
    earlier retro run in this conversation saved, using the name its `save` printed. Pass a name only
-   when it has exactly the shape `YYYY-MM-DDTHH-MM-SSZ-<6 hex>.md`; anything else never goes into the
+   when it has exactly the shape `YYYY-MM-DDTHH-MM-SSZ-<6 hex>.json`, or `.md` for a report an earlier
+   version saved; anything else never goes into the
    command. `history` refuses any other text there as a second check. If `history` returns an error, for example
    because the folder cannot be read, report it and stop: an unreadable history is not a first run.
 4. Read the files `cd "$(git rev-parse --show-toplevel)" && bun scripts/retro/cli.ts context --repo .` lists, and the root instruction
    files (`AGENTS.md`, `CLAUDE.md`) when it lists none of them. Never read the user-level instruction
-   and memory files whole: the host has already loaded them into this session, so review the copies in
-   your context. They are `<config>/CLAUDE.md` and
+   and memory files whole: review what the host loaded of them into this session, which can be only part
+   of a file or nothing, and say so in the report when it is. They are `<config>/CLAUDE.md` and
    the project's auto-memory index on Claude Code, where `<config>` is `CLAUDE_CONFIG_DIR` or `~/.claude`;
    `<CODEX_HOME>/AGENTS.md`, or `<CODEX_HOME>/AGENTS.override.md` instead when that file exists and
    is not empty, because Codex then loads it in place of `AGENTS.md`; `<CODEX_HOME>/memories/MEMORY.md` and
@@ -94,7 +95,11 @@ limit (R-21 F-15).
    instead, for example "the curl command passed a bearer token".
 7. Save the structured record: JSON with `format` 2 and one entry per candidate holding exactly its
    `key`, `category`, `home_class`, `severity`, `status` and `recurs`, from the fixed values
-   `references/retro.md` lists. It holds no prose, path or quote. Run `bun scripts/retro/cli.ts delimiter`
+   `references/retro.md` lists. It holds no prose, path or quote. Write each slug in plain words that
+   name the problem, such as `settings-file-pointer`; never copy a value from the session or a file into
+   it. A record holds at most 200 candidates and each `recurs` at most 50 names: past those limits, keep
+   the highest-ranked candidates and the most recent names, and say in the report what was left out.
+   Run `bun scripts/retro/cli.ts delimiter`
    and pipe the record to `save` through a heredoc with that delimiter, quoted:
    `bun scripts/retro/cli.ts save --repo . <<'<delimiter>'`, the record, then the delimiter alone on its
    last line. Never use a fixed delimiter such as `EOF`.
@@ -112,7 +117,7 @@ limit (R-21 F-15).
 | Category | Trigger | Typical change |
 | --- | --- | --- |
 | `navigation` | Many searches or reads before the right file was found | A pointer in an instruction file or reference |
-| `deterministic-checks` | A mechanical violation, or a repository with no check wired | Wire or add the check in a guardrail, as below |
+| `deterministic-checks` | A mechanical violation, or a check the repository configures that no hook or CI runs, even when other checks are wired | Wire or add the check in a guardrail, as below |
 | `review-standards` | A judgement-level mistake the review step did not catch | A rule in the consumer's project procedure, with the weakness note |
 | `instructions` | A no-op instruction, or always-loaded files large enough to crowd the context | Delete it, or move text behind a pointer |
 | `tool-economy` | A tool call whose output or cost was far larger than its use | A narrower command, script or flag |
@@ -160,8 +165,8 @@ caught before commit, or repeated waste; `low` for any other waste, a no-op inst
 size. A navigation or information-access candidate with no resulting mistake is `medium` when it is
 repeated waste and `low` otherwise. Asking the owner for a fact the agent could not find is not a
 mistake that reached the owner, and a single oversized output that led to no mistake is `low`. A
-`deterministic-checks` candidate for a repository with no check wired, where the session shows no
-violation of it, is `low`: it is a missing guardrail, not a mistake.
+`deterministic-checks` candidate for a configured check that no hook or CI runs, where the session shows
+no violation of it, is `low`: it is a missing guardrail, not a mistake.
 
 A lint rule or other check that is configured but that no hook or CI runs is not a covering rule, so
 it never makes a candidate `covered`.

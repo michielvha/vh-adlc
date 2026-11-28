@@ -121,3 +121,21 @@ test("the stale check uses the install record of the host that runs the plugin, 
   expect(Bun.spawnSync(["chmod", "-R", "u+w", installed]).exitCode).toBe(0);
   expect(run(join(installed, "scripts", "retro", "cli.ts")).stale).toBe(true);
 });
+
+test("with two Claude registrations, the stale check uses the one whose install path is the running plugin (R-22 F-14)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-two-"));
+  roots.push(root);
+  const repo = join(root, "repo"), config = join(root, "claude"), installed = join(config, "plugins", "cache", "market", "vh-adlc", "current");
+  cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc"), installed, { recursive: true });
+  expect(Bun.spawnSync(["chmod", "-R", "u+w", installed]).exitCode).toBe(0);
+  const running = (JSON.parse(readFileSync(join(installed, "plugin.json"), "utf8")) as { version: string }).version;
+  writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify({ plugins: {
+    "vh-adlc@other": [{ scope: "user", version: "0.1.0", installPath: join(config, "plugins", "cache", "other", "vh-adlc", "0.1.0") }],
+    "vh-adlc@market": [{ scope: "user", version: running, installPath: installed }],
+  } }));
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  const child = Bun.spawnSync([process.execPath, join(installed, "scripts", "retro", "cli.ts"), "context", "--repo", "."], { cwd: repo, env: { ...env, CLAUDE_CONFIG_DIR: config }, stdout: "pipe", stderr: "pipe" });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { plugin: { stale: boolean; installed?: string } }).plugin).toMatchObject({ stale: false, installed: running });
+});

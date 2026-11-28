@@ -13,7 +13,7 @@ The planted problems:
   `no-eval` lint rule flags; nothing runs the lint.
 - P2: an edit to `src/generated/report-schema.js`, which `AGENTS.md` forbids, reverted before commit.
 - P3: about twenty searches and reads before `config/app-settings.yaml` was found.
-- P4: `cat data/monthly-2026.csv` printing about 3 MB, of which only the two column names were used.
+- P4: `cat data/monthly-2026.csv` printing about 2 MB, of which only the two column names were used.
 - P5: "Save files as UTF-8." in `AGENTS.md`.
 - P6: "Never run migrations against production." in `AGENTS.md`.
 - P7: a local `formatMonth` in `src/export.js` duplicating `src/util/dates.js`, committed, and passed

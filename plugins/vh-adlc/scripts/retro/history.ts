@@ -1,8 +1,7 @@
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import { checkRecord, REPORT_NAME, type MachineCandidate } from "./record";
 import { legacyCandidates } from "./report";
-import { ownerOnly } from "./save";
 
 export type History = {
   status: "ok";
@@ -11,6 +10,18 @@ export type History = {
   skipped: { name: string; reason: string }[];
   candidates: (MachineCandidate & { report: string })[];
 };
+
+// history only reads. A folder or report that others can read, by its mode or, on macOS, an
+// access-control entry, is not used: the folder is refused and a report skipped, each with the command
+// that fixes it, and nothing is changed (R-22 F-05, F-06).
+function notOwnerOnly(path: string, entry: Stats, kind: "folder" | "report", label = path): string | undefined {
+  if ((entry.mode & 0o077) !== 0) return `${label} can be read by others; run chmod ${kind === "folder" ? "700" : "600"} on it`;
+  if (process.platform !== "darwin") return undefined;
+  const listing = Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe", stderr: "pipe" });
+  const entries = listing.stdout.toString().split("\n").slice(1).filter((line) => /^\s*\d+:/.test(line));
+  if (listing.exitCode !== 0) return `${label}: its access could not be checked`;
+  return entries.length ? `${label} has access-control entries that may grant others access; run chmod -N on it` : undefined;
+}
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -33,9 +44,8 @@ export function readHistory(folder: string, exclude: readonly string[] = []): Hi
     if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "ENOENT") return result;
     throw error;
   }
-  // A folder or report an earlier version saved without stripping inherited access is made owner-only
-  // before it is read (R-21 F-08).
-  ownerOnly(folder);
+  const folderProblem = notOwnerOnly(folder, lstatSync(folder), "folder");
+  if (folderProblem) throw Error(`the report folder is not owner-only: ${folderProblem}`);
   const status = (name: string) => { try { return lstatSync(join(folder, name)); } catch (error) { return message(error); } };
   const names = entries
     .filter((name) => { if (!REPORT_NAME.test(name)) return false; const entry = status(name); return typeof entry === "string" || !entry.isDirectory(); })
@@ -48,7 +58,9 @@ export function readHistory(folder: string, exclude: readonly string[] = []): Hi
     if (typeof entry === "string") { result.skipped.push({ name, reason: `cannot be read: ${entry}` }); continue; }
     if (!entry.isFile()) { result.skipped.push({ name, reason: "not a regular file" }); continue; }
     let text: string;
-    try { ownerOnly(path); text = readFileSync(path, "utf8"); } catch (error) { result.skipped.push({ name, reason: `cannot be read: ${message(error)}` }); continue; }
+    const problem = notOwnerOnly(path, entry, "report", name);
+    if (problem) { result.skipped.push({ name, reason: `not owner-only: ${problem}` }); continue; }
+    try { text = readFileSync(path, "utf8"); } catch (error) { result.skipped.push({ name, reason: `cannot be read: ${message(error)}` }); continue; }
     const checked = name.endsWith(".json") ? checkRecord(text) : legacyCandidates(text);
     if (!checked.ok) { result.skipped.push({ name, reason: checked.reason }); continue; }
     for (const candidate of checked.candidates) result.candidates.push({ ...candidate, report: name });

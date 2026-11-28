@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { readHistory } from "../../../plugins/vh-adlc/scripts/retro/history";
 import { record, scratchRoots } from "./report";
 
+// Reports are owner-only, as save writes them; history skips any others (R-22 F-05).
+process.umask(0o077);
 const scratch = scratchRoots();
 afterEach(() => scratch.clean());
 
