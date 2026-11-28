@@ -511,6 +511,7 @@ None.
 | 2026-11-28 | R-13 | spec | `8a050cd2` | claude-opus-5-5 | procedural | Scoped host re-review of the R-12 fix: no blocking, 1 nit |
 | 2026-11-28 | R-13 | spec | `8a050cd2` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-14 | spec | `1fbaf815` | gpt-6.2-sol | procedural | Review of the seeded-report wording: 3 blocking, 3 should-fix, 1 nit |
+| 2026-11-28 | R-15 | spec | `9676784f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 
 ### R-1
 
@@ -1347,6 +1348,57 @@ SEVERITY: nit
 WHERE: Frontmatter, `status_description` (line 3).
 EVIDENCE: The new description says the draft is waiting for the revision even though this commit contains the changed criterion and both revised proof rows.
 PROPOSAL: Say the revised draft is awaiting spec review and owner acceptance.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut-short results (lines 211-213) and Deferred D-06. Context, Owner summary (lines 34-54, 69-76). Design, usefulness output and Skill recording, conflict, closing question and showing. Acceptance Criteria, AC-05 and AC-08. Test Plan, AC-03, AC-05 and AC-08.
+EVIDENCE: The revision for R-14 F-02 makes the final `complete: true` field the test for completeness. In this review, a Codex command result lost the middle of a 500-row JSON object and still displayed the final `"complete": true` field and closing brace. The skill can therefore accept a partial result and record a decision when one of two matching proposals was omitted. Scope says the truncated case “writes nothing” and defers exercising it in a recorded run. The new AC-03 check only proves that the producer prints the field. [Codex output truncation](https://github.com/openai/codex/blob/main/codex-rs/utils/output-truncation/src/lib.rs)
+PROPOSAL: Require a successful command and a verified intact payload before reporting results, asking an adoption question or resolving a name for a write. Prove that a result with the middle removed and the final field intact cannot trigger an `adopt` call.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder path swap (lines 197-199) and Deferred D-12. Context, Owner summary (lines 60-67). Design, adopt folder check and write, usefulness reads, and Skill closing answer and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-05, AC-06 and AC-08.
+EVIDENCE: Scope says “a report folder under directories another local user controls can be swapped between the folder check and the write.” The inherited resolver checks the resolved target against protected Git paths and returns the original pathname for later operations. The answer turn also compares only the printed pathname. An ancestor replacement can redirect an authorized write outside the checked folder, including into a protected checkout. This defect remains from R-14 F-01. [Report-folder resolver](https://github.com/michielvha/vh-adlc/blob/fe6ede62fb23e2d4391c752d3790f0de8f5d43a2/plugins/vh-adlc/scripts/retro/folder.ts#L45-L67)
+PROPOSAL: Bind reads and writes to the directory that passed the checks, or refuse a path whose identity cannot be kept stable. Bind a closing answer to the directory used to build the list.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary (lines 44-51). Scope, cut-short results (lines 211-213). Design, Skill dispatch and recording (lines 334-349). Acceptance Criteria and Test Plan, AC-05.
+EVIDENCE: The revision makes AC-05's report requirement conditional on complete output but leaves “When the words match several keys, the skill asks” unconditional. If the owner says “I applied the pointer proposal” and the host truncates the lookup, the saved data still contains two matches. The criterion requires a question while Scope says “the skill can't show the report, ask the closing question or record a proposal” and Design says it asks nothing. The proof only exercises the complete lookup.
+PROPOSAL: Make the clarification rule apply after a complete lookup establishes ambiguity. State the incomplete-result behavior in AC-05 and verify that neither an incomplete nor an ambiguous lookup sends an `adopt` request.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed commands (lines 63-65 and 124-127). Scope, command checks (lines 160-161). Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The revision for R-14 F-06 detects literal paths ending in `vh-adlc`, but `"$VH_ADLC" knowledge` still escapes the documented command detector. The loop reference uses that form for the verified binary, and the inherited recorded-run checker already recognizes an executable variable followed by `knowledge`. A non-allowlisted invocation in that form can pass the static proof. [Loop reference](https://github.com/michielvha/vh-adlc/blob/9676784f839c336b11d0d909a167fe7f5f05a39b/plugins/vh-adlc/references/loop.md#L90-L96) [Recorded-run checker](https://github.com/michielvha/vh-adlc/blob/fe6ede62fb23e2d4391c752d3790f0de8f5d43a2/tests/vh-adlc/retro/runs/run.ts#L106-L119)
+PROPOSAL: Apply the allowlist to invocations through the documented binary variable as well as literal paths. Plant a disallowed invocation through that variable to prove the checker sees it.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and planned proof (lines 69-85). Scope, recorded refusal proof (lines 219-221). Design, adopt input and refusals, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-05 and AC-08.
+EVIDENCE: The checks added for R-14 F-04 verify the key, `after: 0` and the `refused` status. A malformed `state` can produce that status before `adopt` reaches either the unreadable slot check or the intervening-decision check. The grader can still pass a reply that gives the expected explanation from the fixture instead of the reason `adopt` returned.
+PROPOSAL: Check the full request and the actual refusal reason in both runs. Have the grader verify that the reply explains that returned reason.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology (lines 49-53 and 144-145). Design, usefulness output and Skill showing. Acceptance Criteria and Test Plan, AC-03 and AC-05.
+EVIDENCE: The revised AC-05 proof checks one retro since adoption for the staging-log key but only checks the recurrence filename for the settings-file pointer. The skill can omit the latter key's `retros_since` and pass, although Design says the report shows it for every applied key. The row also seeds a skipped format 3 report without requiring the reply to disclose it, as Design specifies.
+PROPOSAL: Check the reported `retros_since` and recurrence for both applied keys against the CLI output. Require the reply to disclose the skipped report and event entries.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background and Terminology (lines 119-123 and 144-145). Design, usefulness report selection and follow-up (lines 298-304, 319-330). Acceptance Criteria and Test Plan, AC-03 and AC-05.
+EVIDENCE: Design assumes the second directory listing enumerates every report seen in the first. If a report is removed during cleanup between those listings, `readHistory` never sees it and does not add it to `skipped`. Subtracting the skipped names from the first listing can count that report in `retros_since` even if it was invalid and never passed validation. The proof exercises insertion between the two listings only. [History reader](https://github.com/michielvha/vh-adlc/blob/fe6ede62fb23e2d4391c752d3790f0de8f5d43a2/plugins/vh-adlc/scripts/retro/history.ts#L36-L69)
+PROPOSAL: Count reports whose contents were validated, including valid empty records. Use the existing test hook to remove an invalid report between listings and verify that it contributes nothing to the follow-up count.
 
 ## Sources
 
