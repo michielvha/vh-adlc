@@ -28,6 +28,9 @@ export function parseReport(text: string): Parsed {
   const blocks = [...text.matchAll(/^```retro-report[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)];
   const last = blocks.at(-1);
   if (!last) return refuse("the report has no retro-report block");
+  // Exactly one block, and it ends the report (R-9 F-09).
+  if (blocks.length > 1) return refuse(`the report has ${blocks.length} retro-report blocks; keep one, at the end`);
+  if (text.slice((last.index ?? 0) + last[0].length).trim() !== "") return refuse("the retro-report block must end the report");
   let data: unknown;
   try {
     data = Bun.YAML.parse(last[1]);

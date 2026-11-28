@@ -127,6 +127,8 @@ const refusals: Record<string, string> = {
   unlistedStatus: report("Body.", [candidate({ status: "fixed" })]),
   keyMismatch: report("Body.", [candidate({ key: "tool-economy:repository:settings-file-pointer" })]),
   recursNotList: report("Body.", [candidate({ recurs: "earlier.md" })]),
+  proseAfterBlock: `${report("Body.")}\nA closing paragraph after the block.\n`,
+  twoBlocks: report(report("First draft.").replace("# Session retrospective\n\n", "")),
 };
 
 for (const [label, text] of Object.entries(refusals)) {
