@@ -226,7 +226,7 @@ irreversible step, and every rule here only adds conditions before it.
       Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: both archive rules AC-03 tests and the existing authority row tests pass; `origin/main`'s reference still contains "once each is done", the branch's does not. Limitations: macOS only; the full suite at `e6b430ea` matches `origin/main`'s macOS failures apart from one load timeout that passes alone; Linux CI has not run.
 - [x] AC-04: Both plugin manifests carry the same version, and it differs from the version on the
       default branch.
-      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: "a package change comes with a version change" and the manifest tests pass with both manifests at 0.34.0 against 0.33.0 on `origin/main`. Limitations: other branches also target 0.34.0, so whoever merges later rebumps.
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-archive-rules with T1 to T7 applied, 83 pass, 0 fail: "a package change comes with a version change" and the manifest tests pass with both manifests at 0.34.0 against 0.33.0 on `origin/main`. After merging `origin/main` `d0deac94`, which released 0.34.0, both manifests moved to 0.35.0 and the same file passed again, 83 pass, 0 fail. Limitations: a later release on main means another rebump before merge.
 
 ## Test Plan
 
