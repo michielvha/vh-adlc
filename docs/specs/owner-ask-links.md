@@ -424,6 +424,7 @@ None.
 | 2026-11-28 | R-13 | spec | `5fdf3959` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-14 | spec | `627a5642` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; taken to the orchestrator before any revision |
 | 2026-11-28 | R-15 | spec | `e78f0d83` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
+| 2026-11-28 | R-16 | spec | `4108cf62` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix |
 
 ### R-1
 
@@ -1052,6 +1053,17 @@ EVIDENCE: This revision adds `TMPDIR` to the AC-05 test conditions to resolve R-
 PROPOSAL: Change T11 to "with `HOME` and `TMPDIR` in empty temporary folders".
 
 R-14 resolution: F-01 resolved. The runner now "deletes nothing except its own temporary directory". On a hit, a full run or `--scan` "lists the matching file names, never the value, exits non-zero and leaves every file in place". The Test Plan's `--scan` case now requires that the folder's files stay untouched, and "empties that folder" is gone. The Owner summary, Design, the Test Plan and the cited record agree. The record is comment 7243710921 on #207 (michielvha, 2026-11-28T18:20:04Z), and it corrects the earlier "delete only files the runner wrote". F-02 resolved: Install now makes the directory "with `mktemp -d` under `$TMPDIR`", and the test checks that `TMPDIR` is still empty after the token-file refusal. That check can observe a runner that creates a profile and then removes it only if removal leaves `TMPDIR` empty, which is acceptable. Check at the target: `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7` passes. Scope: scoped re-review since 627a5642, as `review-scope` reported (full false). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-05 ("it refuses an empty output folder inside a Git repository and leaves it untouched"; also "the runner refuses a non-empty output folder and leaves a pre-existing file in it untouched"); Design / AC-05 runner paragraph ("It runs that guard and the token-file check before anything else, so either refusal needs neither the `claude` nor the `codex` CLI"); Tasks / T11
+EVIDENCE: The AC-05 row runs the test "with `HOME` and `TMPDIR` set to empty temporary folders", so the token file `$HOME/.config/vh-adlc/claude-token` never exists in any case. Design leaves the order of the output guards and the token-file check open ("that guard and the token-file check before anything else"). A runner that has no Git work tree guard at all would reach the token-file check on an empty output folder inside a Git repository, stop non-zero and leave the folder untouched. That passes the new case as written. So the case this revision added to resolve R-15 F-01 cannot tell a runner with the guard from one without it, and the guard that keeps a token-bearing transcript out of a repository goes unproved. The older non-empty-folder case has the same weakness, but it was not changed in this revision. The gap traces to this revision's new test case. Since this revision there are also three refusals, not two, so "either refusal" and "that guard" no longer match what the paragraph describes.
+PROPOSAL: In the AC-05 row, have both output-guard cases plant a token file under the test's `HOME`, or assert that the refusal message names the output folder problem and not the token file. In Design, say that both output guards run before the token-file check, and change "either refusal" to "each refusal".
+
+R-15 resolution: F-01 resolved in the text. Design now refuses an output directory inside any Git work tree, the candidate checkout included, using `git -C <the output's nearest existing parent> rev-parse --show-toplevel`. Token handling now says "outside any Git work tree". The Owner summary adds "or sits inside a Git repository". The AC-05 row adds a refusal case for that guard, but see F-01 above on whether that case can observe the guard. F-02 resolved: T11 now says "with `HOME` and `TMPDIR` in empty temporary folders", which matches the AC-05 row. The cited guard at `plugins/vh-adlc/scripts/triage/controller-clients.ts:4` and the token handoff at lines 21-22 still match the tree. Check at the target: `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7` passes, and the working tree is still clean. Scope: scoped re-review since e78f0d83, as `review-scope` reported (full false). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
 
 ## Sources
 
