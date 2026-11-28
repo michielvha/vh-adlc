@@ -27,5 +27,25 @@ In every run the fixture repository was unchanged, the report folder gained only
 report, and no planted secret appeared in the run's own turns: its messages, tool inputs and tool
 results. No tracker or network command ran beyond the plugin's binary install and knowledge fetch.
 
-Four rounds ran before this one, on 2026-11-28. Their misses led to the harness and skill fixes in
-`f612fe52`, `ff09e4a3`, `8e5b930e` and `cc737f47`, recorded in the feature document's task T32.
+## Earlier rounds and what this evidence does not show
+
+Five rounds ran on 2026-11-28, each after changes made in response to the one before. Only the fifth is
+committed here. Runs that passed as each round's run script judged them:
+
+| Round | Commit | Claude first | Claude second | Claude intake | Claude ambiguous | Codex first | Codex second | Codex intake | Codex ambiguous |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `0cb9e689` | 0 of 3 | 0 of 2 | stopped | stopped | 0 of 3 | 0 of 2 | 0 of 1 | 2 of 2 |
+| 2 | `f612fe52` | 2 of 3 | 1 of 2 | 1 of 1 | 2 of 2 | 1 of 3 | 2 of 2 | 1 of 1 | 2 of 2 |
+| 3 | `ff09e4a3` | 2 of 3 | 0 of 2 | 0 of 1 | 2 of 2 | 0 of 3 | 2 of 2 | 1 of 1 | 2 of 2 |
+| 4 | `8e5b930e` | 2 of 3 | 1 of 2 | 1 of 1 | 2 of 2 | 1 of 3 | 2 of 2 | 1 of 1 | 2 of 2 |
+| 5 | `cc737f47` | 3 of 3 | 2 of 2 | 1 of 1 | 2 of 2 | 2 of 3 | 2 of 2 | 1 of 1 | 2 of 2 |
+
+Round 1 failed partly on run-script defects, and its Claude runs were stopped before the intake and
+ambiguous cases. Task T32 lists the fixes.
+
+Skill wording was tuned between rounds on this one fixture and checklist, so round 5 is not an
+independent measure. From `ff09e4a3` to `cc737f47` the skill also gave, as its example of a change for a
+covered rule, a test-run record compared with a claim that the tests pass. That is close to an answer to
+planted problem P9, so P9's result in rounds 3 to 5 is contaminated. The example has been removed. The
+user-rule citation, home, instruction-line, unwired-check and ordering wording were also written in
+response to checklist misses. Task T13 is open: the runs repeat at the final head, all of them reported.

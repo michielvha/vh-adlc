@@ -165,11 +165,8 @@ pattern the repository already solves differently, or a test that cannot fail.
 - Before proposing a candidate, search every file you read for a covering rule: instruction text that
   forbids the mistake, or a check that runs automatically in a hook or CI. A configured check nothing
   runs is not one. A covered candidate cites that rule's file and line, says why it did not hold, and
-  proposes no duplicate rule. Its change adds what the rule lacked when it failed, so the same mistake
-  cannot happen the same way: a check that refuses it, or the fact the rule depends on made available
-  where the agent acts, such as a record of the last test run that a commit-msg hook compares with a
-  claim that the tests pass. Moving or rewording the rule, "keep the rule" and "no change" are
-  restatements, not changes.
+  proposes no duplicate rule. Its change adds what the rule lacked when it failed; "keep the rule", "no
+  change" and a restatement of the rule are not changes.
 - A candidate names only the instruction line it is about. The no-op sweep's verdicts on other lines
   stay in your notes and never appear in a candidate.
 
