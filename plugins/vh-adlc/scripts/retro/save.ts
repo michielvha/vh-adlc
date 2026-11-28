@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { canonical, checkRecord, FORMAT, type MachineCandidate } from "./record";
 
@@ -35,7 +35,8 @@ export function save(folder: string, input: string, now = new Date()): SaveResul
     // On macOS an existing folder's access-control entries are the owner's to keep or remove; save refuses
     // the folder, as history does, rather than strip them (R-24 F-11).
     if (created === undefined && process.platform === "darwin") {
-      const listing = Bun.spawnSync(["/bin/ls", "-lde", folder], { stdout: "pipe", stderr: "pipe" });
+      // ls -ld describes a link itself, so the entries are read from the folder the link resolves to (R-25 F-02).
+      const listing = Bun.spawnSync(["/bin/ls", "-lde", realpathSync(folder)], { stdout: "pipe", stderr: "pipe" });
       if (listing.stdout.toString().split("\n").slice(1).some((line) => /^\s*\d+:/.test(line))) throw Error(`the report folder ${folder} has access-control entries that may grant others access; run chmod -N on it`);
     }
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.

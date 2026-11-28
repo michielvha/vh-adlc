@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { candidate, cli, machine, record, report, run, scratchRoots } from "./report";
 
@@ -164,4 +164,18 @@ test("a report folder that is a link to an owner-only folder is read like the fo
   try { symlinkSync(target, link); } finally { process.umask(previous); }
   expect(run(["save", "--dir", link], record()).body.status).toBe("saved");
   expect(history(link).candidates.length).toBe(1);
+});
+
+test.skipIf(process.platform !== "darwin")("a report folder that is a link to a folder with an access-control entry is refused by save and history alike (R-25 F-02)", () => {
+  const root = scratch.make("history-link-acl"), target = join(root, "target"), link = join(root, "reports");
+  mkdirSync(target, { mode: 0o700 });
+  expect(Bun.spawnSync(["/bin/chmod", "+a", "group:everyone allow list,search,file_inherit,directory_inherit", target]).exitCode).toBe(0);
+  symlinkSync(target, link);
+  const saved = run(["save", "--dir", link], record()).body;
+  expect(saved.status).toBe("unsaved");
+  expect(String(saved.reason)).toContain("chmod -N");
+  expect(readdirSync(target)).toEqual([]);
+  const read = run(["history", "--dir", link]);
+  expect(read.code).not.toBe(0);
+  expect(JSON.stringify(read.body)).toContain("chmod -N");
 });

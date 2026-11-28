@@ -79,8 +79,9 @@ status as the skill says.
 ## Secret patterns
 
 Saved records hold no prose, so nothing is redacted. `save` refuses a record key that one of these
-patterns matches, and the recorded runs check the report shown to the owner against them. Each line
-holds a name, the regular expression flags and the expression.
+patterns matches. The recorded runs check the saved record against all of them and the report shown to
+the owner against all but `header` and `keyvalue`, since a report may describe a credential in its own
+words. Each line holds a name, the regular expression flags and the expression.
 
 ```retro-patterns
 pem g -----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----
