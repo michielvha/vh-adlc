@@ -232,6 +232,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 | R-1 | spec | `92079848` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 2 nits |
 | 2026-11-28 | R-2 | spec | `f98331e1` | gpt-6.2-sol | procedural | 5 blocking, 6 should-fix, 1 nit; convergence trigger fired, no revision |
+| 2026-11-28 | R-3 | spec | `1122b93a` | claude-opus-5-5 | procedural | 1 blocking, 0 should-fix, 5 nits; host gating pass the owner chose after R-2 |
 
 ### R-1
 
@@ -425,6 +426,50 @@ SEVERITY: nit
 WHERE: Introduction, Context / Owner summary, Scope / In-scope operations, Design / Shared rule and How the parts apply, Acceptance Criteria / AC-05, Test Plan / AC-05
 EVIDENCE: The revised introduction and summary say “every” owner question without qualifying the operation, while the goal and Scope enumerate the operations. The summary also promises a manual check of this feature's acceptance request, while AC-05's proof names an implementation-review request. These are mismatches between the summary and the detailed plan.
 PROPOSAL: Name the covered operations and the link exception in the summary. Describe the same owner decision and status passes there as in the final Test Plan.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan / AC-05 row; Acceptance Criteria / AC-05; Design / L-01 and L-02; Context / Owner summary (planned manual check)
+EVIDENCE: The AC-05 pass condition reads "Pass when every item gives plain name, a link to the decided revision or \"none\", each answer's effect, where to answer if a session is required, and an exact reply naming the item". L-02 says that when the revision "exists only on a local branch", a session that may not push it should "say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure". The owner chose that fallback on #207 (comment 7241481613). An item that follows L-02 that way has no link and does not say "none", because a document does exist. So the manual proof fails a correct implementation in exactly the local-only case behind the incident ("Two of the specs existed only on local branches"). The same pass condition also leaves out two parts L-01 requires: "what still needs their separate approval" and the rule that an answer to an earlier, changed version of an item "authorises nothing, so ask again". An item that omits either one would still pass.
+PROPOSAL: Write the AC-05 pass condition as L-01 and L-02 state them: a link to the decided revision, "none" when there is nothing to read, or for a local-only revision the session may not push, its repository, branch, commit, absolute path and who can publish it under which procedure. Also require each item to say what still needs separate approval.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background (blog and diagram skill citations)
+EVIDENCE: Background cites "The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:20`)". At 1122b93a, line 20 of that file is about the reader rehearsal in `references/blog.md`. The step 5 sentence is at line 24 (`grep -n loop.md` shows `skills/vh-adlc-blog/SKILL.md:24`). The line moved when main merged #154 (5e18d3e3) under this document. The diagram citation (`SKILL.md:14`) is still correct.
+PROPOSAL: Cite `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:24`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter / covers; Test Plan / AC-04 row
+EVIDENCE: The AC-04 proof depends on two tests in `tests/vh-adlc/check.test.ts`: "a package change comes with a version change" (lines 226-234) and "portable and Claude metadata describe one shared package" (lines 169-180). That file is not in `covers`. R-2 F-09 named `tests/vh-adlc/check.test.ts:169-180,226-233` as a proof dependency. The revision after it added the other paths but not this one, and recorded no limit. The archive rules feature (#180) is editing that file now, so a change to these tests would not mark this review stale. The harm stays small because the implementation review runs the tests again.
+PROPOSAL: Add `tests/vh-adlc/check.test.ts` to `covers`, or say in Design why it is left out.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: nit
+WHERE: Design / L-02 and How the parts apply; Acceptance Criteria / AC-02
+EVIDENCE: L-02 says "push it first if your operation may push that branch, and otherwise say exactly where it is". The case where the operation may push but the push fails, such as a non-fast-forward rejection on the default branch while other sessions push specs there, is not covered. "Otherwise" refers only to the operation having no push authority. A session could hold the request back, or send it with a link to a revision that does not exist on the remote.
+PROPOSAL: Add to L-02 that a push which fails or whose result is unknown is handled the same as a branch the operation may not push: say exactly where the revision is, with no link.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Design / Upgrade paragraph
+EVIDENCE: Design says the existing upgrade path (`orchestrate.md:154-178`) means "the replacement orchestrator collects each sub-session's state again, rechecks each pending owner item and its link, and puts them in the new layout". Those lines say only that the replacement "asks each paused sub-session to report its state again by message, records those reports and replaces the sub-sessions". The link check comes from `orchestrate.md:146` ("Verify every fact and link before relaying it."). Nothing in 154-178 rechecks owner items.
+PROPOSAL: Cite `orchestrate.md:146` for the link recheck, and say that the new layout comes from the replacement reading the new `references/loop.md`.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter / goal; Introduction
+EVIDENCE: The goal says every item "links what to read". The introduction says each item "links it". L-01 allows "a plain statement that there is none", and L-02 allows giving a location instead of a link for a local-only revision the session may not push. The Owner summary states both exceptions correctly.
+PROPOSAL: Change the goal and the introduction to say "links what to read, or says where it is when it cannot be linked", to match L-01 and L-02.
 
 ## Sources
 
