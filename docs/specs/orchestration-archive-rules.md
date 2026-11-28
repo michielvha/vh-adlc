@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Accepted again at R-9; waiting for the drift re-review after merging main."
+status: planned
+status_description: "Accepted again at R-9; drift passes R-10 to R-13 leave the baseline unchanged. Ready for T8 and T9."
 issue: https://github.com/michielvha/vh-adlc/issues/180
 branch: feat/orchestration-archive-rules
 goal: "An orchestrator archives a sub-session only when its work is finished, as the forge or a recorded owner answer shows, when it is taken over and its worktree, branch and uncommitted changes are kept, or when the owner approves ending a pending or failed session that nobody takes over and its open work is kept; and it archives nothing outside its workstream that the owner has not picked."
