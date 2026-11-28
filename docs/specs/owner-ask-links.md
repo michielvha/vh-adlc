@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Spec review R-5 at bf9c7e21 is clean; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at R-5 (bf9c7e21) on 2026-11-28; ready for tasks and implementation."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
@@ -241,6 +241,7 @@ None.
 | 2026-11-28 | R-3 | spec | `1122b93a` | claude-opus-5-5 | procedural | 1 blocking, 0 should-fix, 5 nits; host gating pass the owner chose after R-2 |
 | 2026-11-28 | R-4 | spec | `d4beb7d8` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-5 | spec | `bf9c7e21` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 summary nit |
+| 2026-11-28 | R-5 | spec | `bf9c7e21` | n/a | n/a | accepted by owner |
 
 ### R-1
 
