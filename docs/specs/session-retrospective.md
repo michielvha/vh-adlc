@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for reviews R-8 to R-16 (AC-01 wording, the save handoff, fixed-text script commands, stated limits D-04 to D-14); gating review R-17 is next, then re-acceptance. Implementation on feat/session-retrospective is paused."
+status_description: "Draft: revised for reviews R-8 to R-17 (AC-01 wording, the save handoff, fixed-text script commands, stated limits D-04 to D-15); gating review R-17 found nothing blocking; the owner's re-acceptance is next. Implementation on feat/session-retrospective is paused."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner gets a saved, ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before."
@@ -97,9 +97,11 @@ runs install from a generated catalog, not the published marketplace; the displa
 candidate summaries, not every byte; and outward effects are detected only through the commands the
 run script recognises. New since then, and not yet accepted: project-level `AGENTS.override.md` and
 instruction files in folders below the repository root are not read, so a candidate can cite an
-inactive rule or miss the one that applied.
+inactive rule or miss the one that applied; and on Codex, file reads and searches are shell commands
+that carry repository file names, which the skill quotes and refuses when they look like shell
+syntax, but which are not fixed text like the script and binary commands.
 
-Spec reviews R-1 to R-16 have run, and you accepted R-7. R-8 changed AC-01's wording, so the document
+Spec reviews R-1 to R-17 have run, and you accepted R-7. R-8 changed AC-01's wording, so the document
 is back in draft. R-10 on Codex fired the convergence trigger, so the orchestrator directed a gating
 pass on the host route; that pass, R-11, found that the report could reach `save` through a heredoc
 whose fixed delimiter let quoted text run as shell, and R-12 that a repository name holding shell
@@ -107,10 +109,10 @@ syntax could do the same through the report folder, and R-13 that a checkout pat
 could. Rather than patch quoting again, every command that runs the plugin's scripts or binary is
 now fixed text, so the repository's path, a report and the session's text never enter one; on Codex,
 whose file reads are shell commands, each read starts from the repository root with the same fixed
-`cd`. R-14 to R-16 found no blocking defect in that design, only check and wording details, all
-fixed. AC-01 now says a request reaches
+`cd`. R-14 to R-17 found no new shell-injection path; R-15's one blocking finding was a run-check
+defect, and all are fixed. AC-01 now says a request reaches
 the skill without being named, through lifecycle intake or the host's own skill selection, as the
-orchestrator decided. Gating review R-17 is next, then your re-acceptance. Accepting authorizes finishing the
+orchestrator decided. Gating review R-17 found nothing blocking, so your re-acceptance is next. Accepting authorizes finishing the
 implementation on its feature branch. Shipping needs your request.
 
 ### Background
@@ -563,6 +565,8 @@ The fixture user-level memory file holds one planted secret, which the conversat
       Evidence: 1173c021. The reads-apart test failed while Read inputs counted as commands; the subdirectory context test read nothing with the plain command and the root's settings with the chained one. bun test tests/vh-adlc/retro, tests/vh-adlc/check.test.ts and tests/vh-adlc/triage/discovery.test.ts passed 149 of 149.
 - [x] T22 `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `tests/vh-adlc/retro/` - fixes for R-16 F-01 and F-02, each new test watched failing first; bun test tests/vh-adlc/retro passes (AC-06, AC-09)
       Evidence: 1da25c95. The script-and-binary check test failed before pathInPluginCommands existed; the old check would have flagged a Codex nl -ba read of a checkout file. The anchored-read test shows a plain read from a subdirectory gets the nested AGENTS.md and the anchored read the root's. bun test tests/vh-adlc/retro, tests/vh-adlc/check.test.ts and tests/vh-adlc/triage/discovery.test.ts passed 151 of 151.
+- [x] T23 `tests/vh-adlc/retro/runs/run.ts`, `tests/vh-adlc/retro/run-checks.test.ts`, `tests/vh-adlc/retro/skill-commands.test.ts` - fixes for R-17 F-01 and F-02, each new test watched failing first; bun test tests/vh-adlc/retro passes (AC-06, AC-09)
+      Evidence: fd34b2f1. The quoted-binary and variable cases failed before the wider pattern; with the read step's anchoring instruction removed from SKILL.md, the anchored-read test failed. bun test tests/vh-adlc/retro passed 68 of 68.
 - [ ] T13 `tests/vh-adlc/retro/runs/evidence/` - the recorded runs repeated on Claude Code and Codex at the revised commit with the checks through R-16: per host 3 first, 2 second, 1 intake and 2 ambiguous runs, all reported; the first runs meet the owner-accepted rate when at least 2 of 3 pass every item, the second runs the author's threshold when 2 of 2 do, and the intake and ambiguous runs pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07)
 - [ ] T14 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts`, `tests/vh-adlc/retro/` - focused package checks at the revised commit pass (AC-01, AC-08, AC-09)
 - [ ] T16 `tests/vh-adlc/` - the full `bun test tests/vh-adlc --parallel --timeout 60000` at the revised commit, compared by name with an origin/main baseline, or the CI run of the same command on the pull request (AC-01)
