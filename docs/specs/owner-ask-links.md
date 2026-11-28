@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after host review R-16; waiting for its follow-up review."
+status_description: "Spec review R-17 at 40e40ef9 is clean; waiting for the owner's renewed acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/207
 branch: feat/owner-ask-links
 goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
@@ -425,6 +425,7 @@ None.
 | 2026-11-28 | R-14 | spec | `627a5642` | claude-opus-5-5 | procedural | 1 blocking, 1 nit; taken to the orchestrator before any revision |
 | 2026-11-28 | R-15 | spec | `e78f0d83` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
 | 2026-11-28 | R-16 | spec | `4108cf62` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix |
+| 2026-11-28 | R-17 | spec | `40e40ef9` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
 
 ### R-1
 
@@ -1064,6 +1065,15 @@ EVIDENCE: The AC-05 row runs the test "with `HOME` and `TMPDIR` set to empty tem
 PROPOSAL: In the AC-05 row, have both output-guard cases plant a token file under the test's `HOME`, or assert that the refusal message names the output folder problem and not the token file. In Design, say that both output guards run before the token-file check, and change "either refusal" to "each refusal".
 
 R-15 resolution: F-01 resolved in the text. Design now refuses an output directory inside any Git work tree, the candidate checkout included, using `git -C <the output's nearest existing parent> rev-parse --show-toplevel`. Token handling now says "outside any Git work tree". The Owner summary adds "or sits inside a Git repository". The AC-05 row adds a refusal case for that guard, but see F-01 above on whether that case can observe the guard. F-02 resolved: T11 now says "with `HOME` and `TMPDIR` in empty temporary folders", which matches the AC-05 row. The cited guard at `plugins/vh-adlc/scripts/triage/controller-clients.ts:4` and the token handoff at lines 21-22 still match the tree. Check at the target: `vh-adlc lint docs/specs/owner-ask-links.md --repo <dir> --plugin-pin e79eaa6a0126f2e8ddca2cf14e3db3067b244cc7` passes, and the working tree is still clean. Scope: scoped re-review since e78f0d83, as `review-scope` reported (full false). Document: /Users/michielvh/code/vh-adlc/.claude/worktrees/owner-asks-links/docs/specs/owner-ask-links.md.
+
+### R-17
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Scope / changed files ("`tests/vh-adlc/loop/owner-asks-live.test.ts`, which checks the runner's output guard, token-file check and scan-only mode without a token, a session or either CLI"); Tasks / T11 ("with the token handling and output guard"); Test Plan / AC-05
+EVIDENCE: This revision's AC-05 row (docs/specs/owner-ask-links.md:378) now runs both output-guard cases "with a token file planted under the test's `HOME`", and Design (line 316) now names "both output guards". Scope line 194 still says the test runs "without a token" and names a single "output guard", and T11 (line 396) also says "output guard". The gap comes from this revision's change to the AC-05 row, which resolved R-16 F-01. An implementer following the AC-05 row builds the right test either way, so this changes nothing that is built or checked.
+PROPOSAL: In Scope, change it to "which checks the runner's two output guards, token-file check and scan-only mode with at most a planted test token, and without a session or either CLI". In T11, change "output guard" to "output guards".
 
 ## Sources
 
