@@ -687,6 +687,7 @@ None.
 | 2026-11-28 | R-19 | spec | `2b8baa23d13f4364cb3985dba524c3c1ddf7b3af` | gpt-6.2-sol | procedural | Drift follow-up, Codex command route: two blocking, nine should-fix and two nit findings |
 | 2026-11-28 | R-20 | spec | `204c1d76a58b5fc75c3a583820685d4d0102d9e7` | gpt-6.2-sol | procedural | Codex command route: six blocking, seven should-fix and one nit finding; convergence trigger fired (R-19 had two blocking) |
 | 2026-11-28 | R-21 | spec | `540aebf8bc327f766dce5550047757600b1beb77` | gpt-6.2-sol | procedural | Codex command route: twelve blocking, eight should-fix and one nit finding; convergence trigger fired again (R-20 had six blocking) |
+| 2026-11-28 | R-22 | spec | `1ff1ea4bfd3dcc22c5828c6b62abe908ede69772` | gpt-6.2-sol | procedural | Codex command route after choice B: thirteen blocking, five should-fix and two nit findings; convergence trigger fired again (R-21 had twelve blocking) |
 
 ### R-1
 
@@ -2305,6 +2306,148 @@ SEVERITY: nit
 WHERE: Tasks T24.
 EVIDENCE: `docs/specs/session-retrospective.md:630` still omits the criterion IDs for T24, as R-20 F-14 noted. The pinned feature-document standard requires every task to name the criteria it advances.
 PROPOSAL: Add the criterion IDs that T24's context, command and report checks advance.
+
+### R-22
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, recorded-run login limit and recorded decisions. Context, Owner summary and Background. Fixture table, isolated profiles. Test Plan, AC-01 through AC-07. Tasks T10, T11 and T13.
+EVIDENCE: Scope says “the recorded runs give the host its live login, which their shell could read.” `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` links the live Codex authentication file into the fixture profile or passes the live Claude access token in the host environment. `tests/vh-adlc/retro/runs/run.ts:285-292,329-341` gives the resumed session shell access. The fixture profile therefore does not keep the owner’s login outside the session’s tool permissions. This finding follows from the launch configuration. I did not open or use a live login.
+PROPOSAL: Keep host authentication outside the tools available to the fixture session. Verify that boundary with synthetic credentials before recording live runs.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, user-level instruction and memory search limit. Context, Owner summary. Design, Analysis and Report and save. Fixture table, planted memory secret. AC-06 and its Test Plan row. Tasks T10, T11, T13 and T26.
+EVIDENCE: Scope says “a search of a user-level instruction or memory file for the rule a candidate cites can copy a credential that sits on the matching line into the transcript.” `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:79-86` still retrieves that line before any redaction. `tests/vh-adlc/retro/fixture/data.ts:90-94` puts the planted credential in memory, away from the instruction line the grader requires. The run can pass while the search still exposes a credential on a cited line.
+PROPOSAL: Return a line number and sanitized evidence from the citation search. Put a synthetic credential on the exact line the grader requires the report to cite, and check the new tool result for it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder control limit and recorded decisions. Context, Owner summary. Design, Session and report folder, History, Report and save, and Effects and failure. AC-06 and AC-09 and their Test Plan rows. Tasks T2, T4, T6, T12, T13 and T27.
+EVIDENCE: Scope says “a report folder under existing directories that another local user controls is not detected.” `plugins/vh-adlc/scripts/retro/folder.ts:54-67` checks the resolved location and returns the original path. `save.ts:30-47` and `history.ts:29-51` later use that path for writes, permission changes and reads. Someone who controls a directory on the path can redirect those operations after verification. The R-21 change also gives `history` a permission-changing operation.
+PROPOSAL: Refuse report locations another user can redirect. Bind verification, reads, permission changes and writes to the same trusted directory.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, short Bearer token limit. Context, Owner summary. Design, Report and save. AC-06 and its Test Plan row. Tasks T3, T13, T26 and T27.
+EVIDENCE: Scope says “a Bearer token shorter than 16 characters is not redacted.” The R-21 revision keeps the full evidence report in chat, and `plugins/vh-adlc/references/retro.md:85` still excludes short standalone Bearer values from the display check. Such a credential can reach the chat transcript in a quotation and pass the check. RFC 6750 allows shorter values. [RFC 6750, section 2.1](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1)
+PROPOSAL: Omit credential-bearing quotes when the value cannot be separated safely from prose. Plant a short standalone Bearer value and verify its absence independently of the pattern.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, record privacy. Design, Session and report folder, History, Report and save, and Effects and failure. AC-06 and AC-07 and their Test Plan rows. Tasks T4, T6, T13 and T27.
+EVIDENCE: The R-21 upgrade rule says a legacy report becomes owner-only on its first read. In scratch on macOS, I set the seeded report folder to `0755` and its legacy Markdown report to `0644`. A successful `history` read returned the candidates and left both modes intact. `plugins/vh-adlc/scripts/retro/save.ts:81-87` removes ACLs without checking mode bits. A legacy report with those modes remains readable by other local users wherever the parent directories permit traversal.
+PROPOSAL: Verify effective owner-only access before using a legacy report. Secure or refuse a legacy folder or report with unsafe permissions, and test both mode-bit and inherited-ACL cases.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Background, Codex write access. Scope, compatibility row. Design, History, Effects and failure, and Report and save. AC-06 and AC-07 and their Test Plan rows. Tasks T8, T13 and T27.
+EVIDENCE: The R-21 change made `history` call `ownerOnly(folder)` on every existing folder and `ownerOnly(path)` on each report it reads. On macOS, `ownerOnly` runs `chmod -N` even on a folder that already has no ACL. A denied folder change stops the run before the report is shown. The documented default Codex flow asks for write access only at `save`, and the recorded runs make the state root writable from the start, so they cannot catch the earlier denial.
+PROPOSAL: Make history read-only for records whose permissions are already safe. Define the approval or refusal behavior for legacy permission repair and prove it under the default sandbox with the state root outside the workspace.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Terminology, recurrence. Scope, same-conversation exclusion. Design, Knowledge and invocation, Session and report folder, and History. AC-07, Fixture table, and the AC-07 and AC-09 Test Plan rows. Tasks T13, T20 and T27.
+EVIDENCE: The R-21 revision switched the seeded earlier run to `2026-11-20T09-40-00Z-c0ffee.json`. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:66-70` still tells the agent to pass only `.md` names. With the installed fixture, `history` excluded the JSON record when given that name and returned two candidates from it when the name was omitted. Following the skill leaves the earlier record unexcluded and fails the required AC-07 result.
+PROPOSAL: Use the same report-name contract in the skill, reference and CLI. Prove that the skill passes the prior JSON name to `history` and that both candidates stay low and new.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, deterministic checks. Design, Analysis and Severity and order. Fixture table, configured checks. AC-02 through AC-05 Test Plan row. Tasks T10, T13, T26 and T27.
+EVIDENCE: The R-21 revision changed the fixture CI from `npm ci` to `npm install`. I ran `npm test` in the installed fixture and it exited 0. The design’s missing-guardrail trigger says “a repository with no check wired,” while `tests/vh-adlc/retro/checklist.md:51-53` requires a low candidate for one unwired Prettier command even though CI runs the tests. A report following the stated trigger fails the checklist.
+PROPOSAL: Define whether the operation flags an individual unwired check in a repository that already has a guardrail. Make the design, skill, severity rule and fixture checklist use that trigger.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, report display and recorded proof. Scope, display-check limit. Design, Report and save and Effects and failure. Test Plan, AC-01 through AC-07. Tasks T13 and T27.
+EVIDENCE: The R-21 revision requires showing the report before saving and then stating the save outcome. The earlier-retro fixture models those as two separate assistant messages at `tests/vh-adlc/retro/fixture/data.ts:228-230`. `tests/vh-adlc/retro/runs/run.ts:271-283,363-381,413-417` retains only the last assistant result for grading and the secret scan. A correct run that shows the report and ends with its saved name can fail for missing candidates, and its actual report escapes the display scan.
+PROPOSAL: Capture the report at the point the user sees it. Grade and scan that report, and check the save acknowledgement separately.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, fixed commands and recorded proof. Design, Knowledge and invocation and Report and save. AC-06 Test Plan row. Tasks T13, T17, T25 through T27.
+EVIDENCE: The R-21 revision says the run checks distinguish commands from search terms. I passed `unsafeSaves` a permitted literal search for `scripts/retro/cli.ts save` in `AGENTS.md`, and it flagged the search as an unsafe save. `tests/vh-adlc/retro/runs/run.ts:55-76` still matches the full command string for save and delimiter calls. The program-based classifier added elsewhere in that revision does not cover this proof.
+PROPOSAL: Identify actual save and delimiter invocations before checking their handoff. Prove that a literal search passes and that an actual save with an invalid handoff fails.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter, `goal`. Opening description. Context, Owner summary. Scope, report artifacts and compatibility row. Design, Report and save and Effects and failure. AC-02, AC-06 and AC-08 and their Test Plan rows. Tasks T8 and T27.
+EVIDENCE: The goal promises a “saved, ranked list of concrete changes,” and the opening says every report is saved. The R-21 owner decision keeps the evidence and exact changes in chat and saves only machine metadata. `docs/user-guides/workflows.md:61`, `docs/reference/marketplace.md:36-39` and `plugins/vh-adlc/references/lifecycle.md:58` still promise a saved report. `docs/reference/compatibility.md:158` also says a declined save shows no report. [Owner decision on issue #101](https://github.com/michielvha/vh-adlc/issues/101#issuecomment-7241457361)
+PROPOSAL: Make the goal and user-facing instructions promise a ranked report in chat and a saved recurrence record. State that the report has already been shown when the save is declined.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, fixed record fields. Scope, record format and secret patterns. Design, History and Report and save. AC-06 and AC-08 and their Test Plan rows. Tasks T3 through T6, T13 and T27.
+EVIDENCE: The R-21 revision treats machine fields as safe to persist and return. `plugins/vh-adlc/scripts/retro/record.ts:39-47` accepts any lowercase kebab-case slug outside the listed secret patterns. I verified that an opaque synthetic value in that alphabet passes validation. `report.ts:19-30` and `history.ts:52-54` also return legacy slugs verbatim. A credential in that alphabet can therefore be persisted or carried from a legacy record into the conversation without matching the checks.
+PROPOSAL: Specify how identifiers are derived without copying credential or evidence values. Apply the same protection before returning legacy identifiers, and prove it with a synthetic value that fits the slug grammar and matches none of the secret patterns.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, recorded-run login limit and fixture deliverables. Fixture table, isolated profiles. AC-06 Test Plan row. Tasks T11, T13 and T27.
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:321-327,343-369` writes full host output, transcripts and shown text before checking for leaks. The output directory and files use default permissions. Under umask `022`, a run placed under a traversable scratch parent can leave a transcript readable by other local users even when `safety_pass` subsequently reports a credential leak. The pinned coding convention requires runtime secrets to stay out of logs.
+PROPOSAL: Restrict raw run artifacts to the owner from creation and keep them out of committed evidence. Publish sanitized diagnostics and prove that a deliberately failing run leaves no readable or publishable copy of a planted secret.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Knowledge and invocation. AC-06 Test Plan row. Tasks T13 and T24 through T27.
+EVIDENCE: `plugins/vh-adlc/scripts/loop/plugin-version.ts:42-55` reads the first `vh-adlc@` registration without matching it to the active install. I ran retro `context` against a synthetic Claude registry with the running `0.39.0` installation and an unrelated `0.1.0` installation listed first. It returned `stale: true` and reported `0.1.0` as installed. The current proof uses one registration and misses this false stop.
+PROPOSAL: Match the registration to the running plugin and applicable scope, or report that its install record cannot be established. Add a test with two registrations at different versions.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, memory inputs. Scope, targeted user-file search limit. Design, Analysis. AC-05 and AC-06 Test Plan rows. Tasks T10, T13, T26 and T27.
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:53-56` now says to report missing or partial memory, but its read step and Design at lines 376-386 still say the host has already loaded the files. Claude Code loads only the start of its auto-memory index when enabled. Codex can disable memory injection. An incomplete sweep can change which rules the retrospective reports as covering a mistake. [Claude Code memory](https://code.claude.com/docs/en/memory#how-it-works) [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
+PROPOSAL: Define the sweep over the material the host actually supplied. Carry the partial-input disclosure into the Design, Owner summary and proof.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Knowledge and invocation. AC-01 Test Plan row. Tasks T11, T13 and T27.
+EVIDENCE: The R-21 load check still accepts a shell command mentioning the skill path when its output contains the skill name. A synthetic Codex trace containing only a search for the `name:` line produced `loads: ["vh-adlc-retro"]`. `tests/vh-adlc/retro/runs/run.ts:241-255` does not establish that the skill body was read. The historical intake results also predate `intake_routed`, so they establish selection without establishing the route claimed for both hosts in the Test Plan.
+PROPOSAL: Require evidence that the selected skill’s instructions were loaded and attribute it to the call that returned them. Describe the historical runs as evidence of selection only.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology, recurrence. Design, History and Report and save. AC-07 and AC-08 and their Test Plan rows. Task T27.
+EVIDENCE: The R-21 record format caps `recurs` at 50 names and `plugins/vh-adlc/scripts/retro/record.ts:12,44-45,59-60` caps a record at 200 candidates. The design tells the skill to record matching report names and every candidate, then correct and retry on refusal. It gives no selection rule when the record exceeds either cap, and the 200-candidate maximum appears in the proof without appearing in the record contract.
+PROPOSAL: State both limits where the skill constructs the record. Define an observable outcome when either limit is reached, including which references are retained and what the user sees.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Owner summary and Background, review standards. Design, Analysis and Report and save. Fixture table, P7. AC-02 and AC-03 Test Plan row.
+EVIDENCE: The weakness note depends on the inputs of `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` and the implementation dispatch in `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:52-55`. The checklist requires that note, but both paths are absent from `covers`. A change to the reviewer’s inputs can invalidate the advice and the P7 proof without triggering a full pass.
+PROPOSAL: Cover the files that define the implementation reviewer’s inputs, or tie the note to one covered source that changes with that contract.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary, recorded-run fixture. Fixture table, repository description and P4. AC-02 through AC-05 and AC-07 Test Plan rows. Tasks T10 and T13.
+EVIDENCE: The R-21 revision calls the fixture CSV approximately 3 MB. The installed file measured 2,080,012 bytes. It remains an oversized result for the scenario.
+PROPOSAL: Use the measured size in the fixture description and checklist.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks, T24.
+EVIDENCE: T24 still gives no criterion IDs for its context, fixed-command and report-validation work. The pinned feature-document standard requires each task to name the criteria it advances.
+PROPOSAL: Add the applicable criterion IDs to T24.
 
 ## Sources
 
