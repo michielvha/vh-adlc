@@ -67,6 +67,14 @@ a fixed image quota or a replacement article. A missing rendered check or an
 image you could not view is listed but does not by itself make the verdict
 `Needs revision`.
 
+For a task guide, follow the primary reader path in the candidate. Flag details
+that interrupt it, and keep safety checks and observable success on that path.
+Inspect each supplied screenshot against the adjacent step, visible controls,
+release and demo state. Check that images have useful alt text and a short
+caption. Flag mismatched or unreadable images, private data, or a UI step
+without the screenshot needed to recognize it. If image inspection or rendered
+evidence is unavailable, name the unverified check.
+
 For promotion, check the public article URL, availability claims and pending
 publication dependencies against supplied evidence. Launch wording explicitly
 requested for a future release is draft copy, not proof the release exists.

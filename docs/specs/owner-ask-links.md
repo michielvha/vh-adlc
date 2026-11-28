@@ -1,8 +1,9 @@
 ---
-status: draft
-status_description: "Spec review R-2 had more blocking findings than R-1; waiting on the owner's proportionality answer."
+status: in-progress
+status_description: "Claimed for implementation on feat/owner-ask-links; no task done yet."
 issue: https://github.com/michielvha/vh-adlc/issues/207
-goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read, says what each answer authorises and where to give it, and gives the exact reply."
+branch: feat/owner-ask-links
+goal: "Every item the orchestrator, or the spec, tasks, implement, review, ship, resume or investigate operation, puts to the owner can be decided from that one message: it names the work in plain words, links what to read or says where it is when it cannot be linked, says what each answer authorises and where to give it, and gives the exact reply."
 covers:
   - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/references/orchestrate.md
@@ -15,15 +16,20 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md
+  - plugins/vh-adlc/scripts/loop/plugin-version.ts
+  - docs/specs/workstream-orchestration.md
+  - .claude-plugin/marketplace.json
+  - .agents/plugins/marketplace.json
   - tests/vh-adlc/loop/owner-asks.test.ts
+  - tests/vh-adlc/check.test.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
 ---
 
 # Plan: Owner asks the owner can act on
 
-This feature makes every question, acceptance request and "waiting on you" list put to the owner
-self-contained: each item says what the work is, links it, says what each answer allows and gives the
+This feature makes every question, acceptance request and "waiting on you" list that the orchestrator
+and seven loop operations put to the owner self-contained: each item says what the work is, links it or says where it is when it cannot be linked, says what each answer allows and gives the
 reply to send. It builds on the existing rule for linking artifacts in `references/loop.md`.
 
 ## Context
@@ -39,10 +45,11 @@ repeated status messages drift into shorthand.
 After this change, every item put to you has the same parts, every time it appears: what it is in
 plain words (for a feature, its name, not only an issue number), a link to what you would read, what
 each possible answer authorises and what still needs your separate approval, where to answer when it
-must be a particular session, and the exact reply. Work whose document is only on a local branch is
-pushed and linked first. The rule grants no new push: when the session may not push, the decision
-stays pending and a separate item asks you to push that branch at one named commit. The orchestrator's
-status table carries these items in full, so you never have to scroll back.
+must be a particular session, and the exact reply. In a batch, each reply names its item. The link
+points at the revision you are deciding on. A session that may push a local-only document pushes it and
+links it; one that may not, or whose push fails or has an unknown result, says exactly where it is (repository, branch, commit, local path) and who can
+publish it, under which procedure. The rule adds no push question and no push authority. The
+orchestrator's status table carries these items in full, so you never have to scroll back.
 
 The rule goes in the "Link the work you refer to" section of `references/loop.md`. The orchestrator
 and the spec, tasks, implement, review, ship, resume and investigate operations follow that file for
@@ -52,9 +59,15 @@ orchestration reference's Communication and stops section covers the status tabl
 checks all three sentences. The plugin's minor version goes up.
 
 Nothing here changes what an operation may do, only how it asks. Planned checks: the new test file,
-the plugin suite, and a manual check of this feature's own acceptance request and the next orchestrator
-status message. Spec review R-1 found 3 blocking issues; this revision answers them, and no test has
-run yet. Acceptance authorises building the wording and test on a feature branch; merging and
+the existing plugin suite and version checks, and a manual check with the candidate plugin installed: a
+real spec acceptance request, and two orchestrator status passes carrying one known open item, then
+the empty state. Spec review R-1 found 3 blocking issues and R-2 found 5, mostly in a push-request flow
+and version test the R-1 revision added. On your answer of 2026-11-28 this revision removes them
+instead of patching them, and keeps the scope to the eight operations. The host gating review you chose, R-3, found one blocking
+gap: the manual check's pass condition would have failed a correct local-only item. This revision
+fixes it and five small wording points. R-4 found no blocking issue; the revision after it states the
+failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
+local file link. R-5 at `bf9c7e21` is clean. These are spec reviews only; no test has run yet. Acceptance authorises building the wording and test on a feature branch; merging and
 releasing still need you.
 
 ### Background
@@ -90,7 +103,7 @@ The rules today:
   `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md:15`; and to follow it outright:
   `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:16`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:16`,
   `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`, `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:15`.
-  The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:20`), as
+  The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:24`), as
   does the diagram skill (`plugins/vh-adlc/skills/vh-adlc-diagram/SKILL.md:14`).
 - Pushing a feature branch needs an explicit ship request (`plugins/vh-adlc/references/authority.md:27`);
   a feature document without a `branch` field may be pushed to the default branch by a directly invoked
@@ -105,8 +118,12 @@ The rules today:
   (`docs/specs/orchestration-archive-rules.md` on `origin/spec/orchestration-archive-rules`, Scope). A
   separate test file keeps the two features apart.
 - A package change must come with a version change, and the two manifests must match
-  (`tests/vh-adlc/check.test.ts:169-180`, `:226-233`). Both are at `0.37.0`
-  (`plugins/vh-adlc/plugin.json:4`, `plugins/vh-adlc/.claude-plugin/plugin.json:3`).
+  (`tests/vh-adlc/check.test.ts:169-180`, `:226-233`). Both are at `0.37.2` on main at this revision
+  (`plugins/vh-adlc/plugin.json:4`, `plugins/vh-adlc/.claude-plugin/plugin.json:3`). The orchestrator
+  assigned this feature `0.41.0` in the [workstream ledger](https://github.com/michielvha/vh-adlc/issues/179);
+  a feature that merges later bumps again.
+- Stale detection reads Claude Code's install record and reports `stale: false` when it finds none
+  (`plugins/vh-adlc/scripts/loop/plugin-version.ts:42-56`), so a Codex-only install is not detected.
 - Both hosts install the plugin from this repository's marketplace: Claude Code through
   `.claude-plugin/marketplace.json` (`"source": "./plugins/vh-adlc"`), Codex through
   `.agents/plugins/marketplace.json`, checked by `tests/vh-adlc/check.test.ts` "native Codex
@@ -122,8 +139,8 @@ In scope:
   `plugins/vh-adlc/references/orchestrate.md`, as the paragraph directly after S-27, given under
   Design as O-01.
 - `tests/vh-adlc/loop/owner-asks.test.ts`, a new file checking those three sentences.
-- The minor version bump in both plugin manifests, to `0.41.0`, the version the orchestrator assigned
-  this feature; if a feature merged before this one has taken it, the next free minor version at merge.
+- The minor version bump in both plugin manifests, to `0.41.0` as the ledger assigns; if a feature
+  merged before this one has taken it, the next free minor version over `origin/main` at merge.
 
 Out of scope:
 
@@ -131,7 +148,8 @@ Out of scope:
 - Changes to `docs/specs/workstream-orchestration.md`, its required sentences, or
   `tests/vh-adlc/check.test.ts`.
 - Edits to any skill. The in-scope operations inherit the rule from `references/loop.md`.
-- New push authority. The rule only decides what the owner is asked when a push isn't allowed.
+- New push authority, and any new owner question asking for a push. Who may publish stays with
+  `references/authority.md`.
 - Not handled: owner questions from the blog, diagram, audit, triage, maintenance, docs-drift and
   other operations that use `references/loop.md` only for named steps; reaching them needs edits to
   those skills, and the blog skill is owned by another session now (R-1 F-03).
@@ -142,15 +160,16 @@ The rule lives in `references/loop.md`, which the in-scope operations follow for
 paragraph covers spec acceptance, task and implementation questions, review and ship requests, resume
 and investigation questions, and orchestrator status messages. The existing first-mention rule and the
 local-path fallback stay for ordinary updates; L-01 and L-02 are stricter for anything put to the
-owner to decide. The scope follows the owner's 2026-11-28 request and the orchestrator's reading of it, both recorded
-in the [#207 scope comment](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7239635275):
-orchestrator status messages and the owner questions of the operations that follow `references/loop.md`
-for every step. The other operations are a stated limit under Scope.
+owner to decide. The owner decided the scope on 2026-11-28
+([#207 answer](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7241481613)): orchestrator
+status messages and every owner question or acceptance request from the spec, tasks, implement, review,
+ship, resume and investigate operations, including when they ask the owner directly. The other
+operations are a stated limit under Scope.
 
 Sentences appended to `## Link the work you refer to` in `plugins/vh-adlc/references/loop.md`:
 
-- L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer.
-- L-02: Push and link a document that exists only on a local branch before you put it to the owner, when your operation may push that branch; otherwise keep the decision pending, label it local with its repository, branch and absolute path, and put the push to the owner as its own item naming the branch, its local path, the exact commit to push and what the owner gets to read once it is pushed, then push only that commit, ask again if the branch has moved, and after a rejected or uncertain push check the remote before trying again.
+- L-01: Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
+- L-02: Link the revision the owner is deciding on; when it exists only on a local branch, push it first if your operation may push that branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure.
 
 Sentence added to `## Communication and stops` in `plugins/vh-adlc/references/orchestrate.md`, as the
 paragraph directly after S-27:
@@ -165,16 +184,19 @@ How the parts apply:
 - An item with nothing to read, such as asking where the ledger lives (`orchestrate.md:119-124`), says
   so instead of linking.
 - A feature handoff names the receiving session as the place to answer (`orchestrate.md:144`).
-- The push request in L-02 is an ordinary owner question. A yes authorises pushing that one commit to
-  that branch and nothing else; it grants no pull request, merge or release. The original decision
-  waits until its link to the pushed revision opens.
+- L-02 adds no push and no push question. Whether an operation may push comes from
+  `references/authority.md`; for example a spec without a `branch` field is pushed to the default
+  branch by the spec operation, while a feature branch waits for ship.
 - O-01 does not add a second list: it says how S-38's table shows owner questions, and what the
   message says when there are none.
 
-Upgrade: the change is reference text read at the start of each operation. Installing it makes running
-sessions stale, and the existing upgrade path applies (`orchestrate.md:154-178`): the replacement
-orchestrator collects each sub-session's state again, rechecks each pending owner item and its link,
-and puts them in the new layout. Rolling back the plugin restores the old wording; no stored state
+Upgrade: the change is reference text read at the start of each operation. Where stale detection
+works, installing it makes running sessions stale and the existing upgrade path applies
+(`orchestrate.md:154-178`): the replacement orchestrator collects each sub-session's state again. It
+verifies each pending owner item's facts and link before relaying it (`orchestrate.md:146`), and the new
+layout comes from it reading the new `references/loop.md`. Where it does not, a
+Codex-only install, the old session keeps the old wording until the owner restarts it, which the same
+upgrade path then handles. Rolling back the plugin restores the old wording; no stored state
 changes.
 
 The test reads L-01, L-02 and O-01 by those exact IDs from this document's Design section and fails if
@@ -186,22 +208,26 @@ For O-01 it also checks the paragraph directly before it is S-27.
 ## Acceptance Criteria
 
 - [ ] AC-01: `references/loop.md`, under "Link the work you refer to", requires every item put to the owner to give its plain name, a link or a statement that there is none, what each answer authorises, where to answer when a rule requires a particular session, and the exact reply, as L-01 states.
-- [ ] AC-02: `references/loop.md`, under the same section, requires a local-only document to be pushed and linked before it is put to the owner, or, without push authority, the decision to stay pending while a separate item asks to push one named commit, as L-02 states.
+- [ ] AC-02: `references/loop.md`, under the same section, requires the link to point at the revision being decided, and a local-only document to be pushed first when the operation may push it, or, when it may not or the push fails or its result is unknown, to be located exactly (repository, branch, commit, absolute path) with who can publish it, as L-02 states.
 - [ ] AC-03: `references/orchestrate.md`, in Communication and stops directly after S-27, requires the status-pass table to give every open owner question in that layout and to say so when nothing waits, as O-01 states.
-- [ ] AC-04: Both plugin manifests carry the same version, a minor bump over `origin/main`'s at merge (`0.41.0` as assigned).
-- [ ] AC-05: A session running the candidate plugin puts an item to the owner with every part L-01 names, and the orchestrator's next status table does the same for each open owner question.
+- [ ] AC-04: Both plugin manifests carry the same version, changed from `origin/main`'s.
+- [ ] AC-05: A session running the installed candidate plugin puts a spec acceptance request to the owner with every part L-01 and L-02 name, and an orchestrator running it shows one known open item in full in two consecutive status tables, then the one-line empty state once nothing waits.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
 | AC-01, AC-02, AC-03 | `tests/vh-adlc/loop/owner-asks.test.ts`. Must pass: the reference at the feature commit. Must fail, each on a copy of the reference: L-01 with "the exact reply" reworded; L-02 moved into a code fence; L-02 inside an HTML comment; O-01 moved to another section; O-01 kept in its section but not directly after S-27. Must fail on a copy of this document with L-01 listed twice or O-01 removed. |
-| AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", plus a case in `owner-asks.test.ts` that parses `origin/main`'s `.claude-plugin/plugin.json` and the branch's and asserts the same major, a higher minor and patch 0; all run with `bun test tests/vh-adlc --parallel --timeout 60000`. |
-| AC-05 | Manual procedure: from the feature branch, load the candidate plugin in a Claude Code session with `claude --plugin-dir plugins/vh-adlc`, and in Codex through `.agents/plugins/marketplace.json`; in each, confirm `bun plugins/vh-adlc/scripts/loop/cli.ts context` reports `0.41.0` and the loaded `references/loop.md` holds L-01. Then inspect this feature's own implementation-review request to the orchestrator and the orchestrator's next status table: pass when every item gives plain name, link or "none", each answer's effect, where to answer if a session is required, and the exact reply; fail on any item that gives only a number. |
+| AC-04 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package", run with `bun test tests/vh-adlc --parallel --timeout 60000`. Scope's minor-bump rule is checked by hand before merge: `plugins/vh-adlc/.claude-plugin/plugin.json` on the branch against the same file at the merge target's commit shows the same major, a higher minor and patch 0. |
+| AC-05 | Manual procedure. Install the candidate from the feature checkout as a local marketplace, in an isolated Claude Code config directory (`claude plugin marketplace add <checkout>`, then `claude plugin install vh-adlc@vhco-tools`) and in an isolated Codex home through `.agents/plugins/marketplace.json`. In each, from the plugin root the session's skill base directory names, `bun scripts/loop/cli.ts context` reports the version in the candidate's `.claude-plugin/plugin.json`, and that root's `references/loop.md` holds L-01. Then, with candidate sessions: inspect the next real spec acceptance request; and keep one known owner item open across two orchestrator status passes, then answer it and inspect the next pass. Pass when every item gives: its plain name; a link to the decided revision, or "none" when there is nothing to read, or, for a local-only revision the session may not push, whose push failed, or whose push result is unknown, its repository, branch, commit, absolute path and who can publish it under which procedure; each answer's effect and what still needs separate approval; where to answer if a session is required; and an exact reply naming the item; and when an item's effect or target changed since it was last asked, it is asked again rather than counted as answered. The empty pass says nothing waits in one line. Fail on any item that gives only a number or omits one of these parts. |
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/loop/owner-asks.test.ts` - the sentence test the Test Plan names, with its must-pass and must-fail cases; the presence cases fail because L-01, L-02 and O-01 are not in the references yet (AC-01, AC-02, AC-03)
+- [ ] T2 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests to `0.41.0`; the two check.test.ts version tests pass (AC-04)
+- [ ] T3 `plugins/vh-adlc/references/loop.md` - append L-01 and L-02 to "Link the work you refer to"; T1's L-01 and L-02 cases pass (AC-01, AC-02)
+- [ ] T4 `plugins/vh-adlc/references/orchestrate.md` - add O-01 as the paragraph directly after S-27; all of T1 passes, and so does `bun test tests/vh-adlc --parallel --timeout 60000` (AC-03)
+- [ ] T5 `docs/specs/owner-ask-links.md` - run the AC-05 manual procedure with the installed candidate before merge and record its evidence (AC-05)
 
 ## Open Questions
 
@@ -217,6 +243,10 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 | R-1 | spec | `92079848` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 2 nits |
 | 2026-11-28 | R-2 | spec | `f98331e1` | gpt-6.2-sol | procedural | 5 blocking, 6 should-fix, 1 nit; convergence trigger fired, no revision |
+| 2026-11-28 | R-3 | spec | `1122b93a` | claude-opus-5-5 | procedural | 1 blocking, 0 should-fix, 5 nits; host gating pass the owner chose after R-2 |
+| 2026-11-28 | R-4 | spec | `d4beb7d8` | claude-opus-5-5 | procedural | 0 blocking, 1 should-fix, 1 nit |
+| 2026-11-28 | R-5 | spec | `bf9c7e21` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 summary nit |
+| 2026-11-28 | R-5 | spec | `bf9c7e21` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -411,9 +441,82 @@ WHERE: Introduction, Context / Owner summary, Scope / In-scope operations, Desig
 EVIDENCE: The revised introduction and summary say “every” owner question without qualifying the operation, while the goal and Scope enumerate the operations. The summary also promises a manual check of this feature's acceptance request, while AC-05's proof names an implementation-review request. These are mismatches between the summary and the detailed plan.
 PROPOSAL: Name the covered operations and the link exception in the summary. Describe the same owner decision and status passes there as in the final Test Plan.
 
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan / AC-05 row; Acceptance Criteria / AC-05; Design / L-01 and L-02; Context / Owner summary (planned manual check)
+EVIDENCE: The AC-05 pass condition reads "Pass when every item gives plain name, a link to the decided revision or \"none\", each answer's effect, where to answer if a session is required, and an exact reply naming the item". L-02 says that when the revision "exists only on a local branch", a session that may not push it should "say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure". The owner chose that fallback on #207 (comment 7241481613). An item that follows L-02 that way has no link and does not say "none", because a document does exist. So the manual proof fails a correct implementation in exactly the local-only case behind the incident ("Two of the specs existed only on local branches"). The same pass condition also leaves out two parts L-01 requires: "what still needs their separate approval" and the rule that an answer to an earlier, changed version of an item "authorises nothing, so ask again". An item that omits either one would still pass.
+PROPOSAL: Write the AC-05 pass condition as L-01 and L-02 state them: a link to the decided revision, "none" when there is nothing to read, or for a local-only revision the session may not push, its repository, branch, commit, absolute path and who can publish it under which procedure. Also require each item to say what still needs separate approval.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background (blog and diagram skill citations)
+EVIDENCE: Background cites "The blog skill points only to loop.md step 5 (`plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:20`)". At 1122b93a, line 20 of that file is about the reader rehearsal in `references/blog.md`. The step 5 sentence is at line 24 (`grep -n loop.md` shows `skills/vh-adlc-blog/SKILL.md:24`). The line moved when main merged #154 (5e18d3e3) under this document. The diagram citation (`SKILL.md:14`) is still correct.
+PROPOSAL: Cite `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md:24`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter / covers; Test Plan / AC-04 row
+EVIDENCE: The AC-04 proof depends on two tests in `tests/vh-adlc/check.test.ts`: "a package change comes with a version change" (lines 226-234) and "portable and Claude metadata describe one shared package" (lines 169-180). That file is not in `covers`. R-2 F-09 named `tests/vh-adlc/check.test.ts:169-180,226-233` as a proof dependency. The revision after it added the other paths but not this one, and recorded no limit. The archive rules feature (#180) is editing that file now, so a change to these tests would not mark this review stale. The harm stays small because the implementation review runs the tests again.
+PROPOSAL: Add `tests/vh-adlc/check.test.ts` to `covers`, or say in Design why it is left out.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: nit
+WHERE: Design / L-02 and How the parts apply; Acceptance Criteria / AC-02
+EVIDENCE: L-02 says "push it first if your operation may push that branch, and otherwise say exactly where it is". The case where the operation may push but the push fails, such as a non-fast-forward rejection on the default branch while other sessions push specs there, is not covered. "Otherwise" refers only to the operation having no push authority. A session could hold the request back, or send it with a link to a revision that does not exist on the remote.
+PROPOSAL: Add to L-02 that a push which fails or whose result is unknown is handled the same as a branch the operation may not push: say exactly where the revision is, with no link.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Design / Upgrade paragraph
+EVIDENCE: Design says the existing upgrade path (`orchestrate.md:154-178`) means "the replacement orchestrator collects each sub-session's state again, rechecks each pending owner item and its link, and puts them in the new layout". Those lines say only that the replacement "asks each paused sub-session to report its state again by message, records those reports and replaces the sub-sessions". The link check comes from `orchestrate.md:146` ("Verify every fact and link before relaying it."). Nothing in 154-178 rechecks owner items.
+PROPOSAL: Cite `orchestrate.md:146` for the link recheck, and say that the new layout comes from the replacement reading the new `references/loop.md`.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter / goal; Introduction
+EVIDENCE: The goal says every item "links what to read". The introduction says each item "links it". L-01 allows "a plain statement that there is none", and L-02 allows giving a location instead of a link for a local-only revision the session may not push. The Owner summary states both exceptions correctly.
+PROPOSAL: Change the goal and the introduction to say "links what to read, or says where it is when it cannot be linked", to match L-01 and L-02.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-05 row; Design / L-02; Acceptance Criteria / AC-02; Context / Owner summary (second paragraph)
+EVIDENCE: The revision after R-3 (d4beb7d8, applying R-3 F-04) extends L-02 to "otherwise, or when the push fails or its result is unknown, give no link and say exactly where it is". The other places that state this fallback now say different things. The AC-05 pass condition allows the location form only "for a local-only revision the session may not push or failed to push" and then says "Fail on any item that gives only a number or omits one of these parts". The Owner summary says "one that may not, or whose push fails". AC-02 still says only "pushed first when the operation may push it, or otherwise to be located exactly", with no mention of a failed push. Take an item whose push result is unknown, such as a push that timed out, and that correctly follows L-02 by giving the location with no link. Under a strict reading that item matches none of the AC-05 alternatives and would be failed, so the manual proof could reject a correct output. Whether "failed to push" includes "result unknown" is left to the tester. The case is rare during a manual run, so this is should-fix and not blocking.
+PROPOSAL: Use L-02's wording in the AC-05 pass condition ("may not push, whose push failed, or whose push result is unknown") and in the Owner summary. Add "or the push fails or its result is unknown" to AC-02 so that all four places state the same rule.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: nit
+WHERE: Design / L-02 and How the parts apply
+EVIDENCE: L-02 now says "give no link" (added in d4beb7d8). It will be appended to the same section of `plugins/vh-adlc/references/loop.md` that already says, at lines 14 and 18, "In updates, approval requests and handoffs ... For unpublished work, label it local and link the actual file using its absolute path." Design says the existing local-path fallback "stay[s] for ordinary updates" and that L-01 and L-02 are stricter for owner items. That explanation lives only in this document, not in the reference the agent reads. The existing sentence also names approval requests directly. So one agent may give a local file link and another none, depending on which sentence it treats as taking precedence. Either output would still give the location, so the effect on the owner is small.
+PROPOSAL: Write "give no hosted link" in L-02, or add "instead of the local file link above" to it, so that the reference itself says which sentence wins for owner items.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary (fourth paragraph, review and validation state)
+EVIDENCE: The summary's validation paragraph ends with R-3: "The host gating review you chose, R-3, found one blocking gap ... This revision fixes it and five small wording points. R-4 found no blocking issue; the revision after it states the
+failed or unknown push fallback the same way everywhere and says that, for owner items, it replaces the
+local file link. R-5 at `bf9c7e21` is clean. These are spec reviews only; no test has run yet." The Review Log now also has R-4 at `d4beb7d8` ("0 blocking, 1 should-fix, 1 nit"), and the current revision (bf9c7e21) applies R-4 F-01 and F-02: it makes the failed or unknown push fallback the same in the Owner summary, L-02, AC-02 and AC-05, and adds "give no hosted link and, instead of the local file link above" to L-02. The summary does not mention R-4 or those changes. `conventions/feature-documents.md` (Owner summary in Context) says to refresh the summary "when scope, proof or decisions change and before asking for acceptance". This changes nothing an implementer builds or a proof checks. I checked the rest of the diff since d4beb7d8 and the sections that state L-02 and its fallback (Owner summary, Design / L-02, AC-02, Test Plan / AC-05). All four now state the same rule, and L-02's "the local file link above" correctly points to `plugins/vh-adlc/references/loop.md:18` in the section L-02 is appended to. `vh-adlc lint` passes. `vh-adlc gate planned` fails only on `spec_review_fresh` (baseline-changed) and `accepted`, which is expected before this review and acceptance are recorded.
+PROPOSAL: Add one sentence to the summary's validation paragraph saying R-4 found no blocking issues and that this revision makes the failed or unknown push fallback the same everywhere and says the hosted link rule replaces the local file link for owner items.
+
 ## Sources
 
 - [Feature documents, at 1fbe501b](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md): sections, statuses, owner summary and test plan format.
 - [Feature document template, at 1fbe501b](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/feature-document-template.md): the document's layout.
 - [#207](https://github.com/michielvha/vh-adlc/issues/207) and its [scope comment](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7239635275): the incident and the owner's scope.
 - [#180](https://github.com/michielvha/vh-adlc/issues/180): the archive rules feature editing the same orchestration files.
+- [Owner answers on #207](https://github.com/michielvha/vh-adlc/issues/207#issuecomment-7241481613): narrow after R-2, and the scope of eight operations.
+- [Workstream ledger #179](https://github.com/michielvha/vh-adlc/issues/179): the `0.41.0` version assignment.
