@@ -21,29 +21,113 @@ const ALLOWED = [
   /^bun scripts\/retro\/cli\.ts history --repo \.( --exclude <report name>)?$/,
   /^bun scripts\/retro\/cli\.ts delimiter$/,
   /^bun scripts\/retro\/cli\.ts save --repo \. <<'<delimiter>'$/,
+  /^bun scripts\/retro\/cli\.ts usefulness --repo \.( --exclude <report name>)?$/,
+  /^bun scripts\/retro\/cli\.ts adopt --repo \. <<'<delimiter>'$/,
   /^vh-adlc knowledge --repo \. --plugin-pin <pin> --page conventions\/feature-documents\.md --page guides\/humanize-prose\.md$/,
 ];
 
-function commandSpans(text: string): string[] {
-  return [...text.matchAll(/`([^`\n]+)`/g)].map(([, span]) => span)
-    .filter((span) => /^(bun |cd |vh-adlc |history |save |folder )/.test(span) || /cli\.ts\s/.test(span));
+// Every inline code span and every line of a fenced or indented code block. A heredoc's body is data, so it
+// is not read once its command is an allowed one; the report folder may be named there and nowhere else (#220).
+type Span = { text: string; block: boolean };
+function codeSpans(markdown: string): Span[] {
+  const spans: Span[] = [], prose: string[] = [];
+  let fence = "", indented = false, blank = true, body = false;
+  for (const line of markdown.split("\n")) {
+    const mark = /^\s*(?:>\s*)*(```+|~~~+)/.exec(line)?.[1] ?? "";
+    if (fence) {
+      if (mark.startsWith(fence) && line.trim() === mark) { fence = ""; body = false; continue; }
+      if (body) { if (line.trim() === "<delimiter>") body = false; continue; }
+      body = allowed(line.trim()) && line.includes("<<'<delimiter>'");
+      spans.push({ text: line.trim(), block: true });
+      continue;
+    }
+    if (mark) { fence = mark; prose.push(""); continue; }
+    indented = /^(?: {4}|\t)/.test(line) && (blank || indented);
+    blank = line.trim() === "";
+    if (indented) spans.push({ text: line.trim(), block: true });
+    prose.push(line);
+  }
+  for (const paragraph of prose.join("\n").split(/\n\s*\n/)) {
+    for (const [, , text] of paragraph.matchAll(/(`+)((?:(?!\1)[\s\S]|(?<=`)`)+?)\1(?!`)/g)) spans.push({ text: text.replace(/\s*\n\s*/g, " ").trim(), block: false });
+  }
+  return spans;
 }
 
-test("every command the retro reference shows is fixed text from the allowed set, with no --dir (R-18 F-02)", () => {
-  const text = readFileSync(reference, "utf8");
-  expect(text).not.toMatch(/--dir\b/);
-  const spans = commandSpans(text);
-  expect(spans).toContain("bun scripts/retro/cli.ts history --repo .");
-  for (const span of spans) expect({ span, allowed: ALLOWED.some((rule) => rule.test(span)) }).toEqual({ span, allowed: true });
-});
+const allowed = (text: string) => ALLOWED.some((rule) => rule.test(text));
+const RUNNERS = /^(?:.*\/)?(?:bun|node|cd|vh-adlc|sh|bash|sudo|command|env|exec)$/;
+const CLI_COMMANDS = ["context", "folder", "history", "usefulness", "delimiter", "save", "adopt"];
 
-test("every command the retro skill shows is fixed text from the allowed set", () => {
+function isCommand({ text, block }: Span): boolean {
+  return text.split(/[;&|()`\n]|\$\(/).some((part) => {
+    const words = part.trim().split(/\s+/).map((word) => word.replace(/["']/g, ""));
+    while (/^\w+=/.test(words[0] ?? "")) words.shift();
+    if (!block && words.length < 2) return false;
+    const [first = "", ...rest] = words;
+    return RUNNERS.test(first) || /^\$(?!$)/.test(first) || rest.some((word) => /^(?:.*\/)?vh-adlc$/.test(word)) || CLI_COMMANDS.includes(first)
+      || words.some((word) => word.includes("cli.ts") || word.includes("ensure-vh-adlc.sh"));
+  });
+}
+
+function commandSpans(markdown: string): string[] {
+  return codeSpans(markdown).filter(isCommand).map(({ text }) => text);
+}
+const refusedCommands = (markdown: string) => commandSpans(markdown).filter((text) => !allowed(text));
+
+for (const [name, path] of Object.entries({ skill, reference })) {
+  test(`every command the retro ${name} shows is fixed text from the allowed set, with no --dir (R-18 F-02)`, () => {
+    const text = readFileSync(path, "utf8");
+    expect(text).not.toMatch(/--dir\b/);
+    expect(refusedCommands(text)).toEqual([]);
+  });
+}
+
+test("the skill and the reference show the commands they need", () => {
+  expect(commandSpans(readFileSync(reference, "utf8"))).toContain("bun scripts/retro/cli.ts history --repo .");
   const spans = commandSpans(readFileSync(skill, "utf8"));
-  expect(spans.length).toBeGreaterThan(5);
-  for (const span of spans) expect({ span, allowed: ALLOWED.some((rule) => rule.test(span)) }).toEqual({ span, allowed: true });
-  for (const required of ["cd \"$(git rev-parse --show-toplevel)\"", "bun scripts/retro/cli.ts delimiter", "bun scripts/retro/cli.ts save --repo . <<'<delimiter>'"]) {
+  for (const required of ["cd \"$(git rev-parse --show-toplevel)\"", "bun scripts/retro/cli.ts delimiter", "bun scripts/retro/cli.ts save --repo . <<'<delimiter>'", "bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'", "bun scripts/retro/cli.ts usefulness --repo ."]) {
     expect(spans).toContain(required);
   }
+});
+
+const inline = (text: string) => `Run ${text.includes("`") ? "``" : "`"}${text}${text.includes("`") ? "``" : "`"} first.\n`;
+const fenced = (text: string) => `Run this:\n\n\`\`\`bash\n${text}\n\`\`\`\n`;
+const indentedBlock = (text: string) => `Run this:\n\n    ${text}\n\nThen go on.\n`;
+
+test("the checker takes no bare name for a command, and passes what is allowed", () => {
+  for (const text of ["context", "save", "saved", "history", "adopt", "usefulness", "scripts/ensure-vh-adlc.sh", "vh-adlc", "$(...)"]) expect({ text, found: commandSpans(inline(text)) }).toEqual({ text, found: [] });
+  for (const text of ["cd \"$(git rev-parse --show-toplevel)\"", "bun scripts/retro/cli.ts usefulness --repo . --exclude <report name>", "bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'"]) {
+    for (const shape of [inline, fenced, indentedBlock]) expect({ text, found: commandSpans(shape(text)), refused: refusedCommands(shape(text)) }).toEqual({ text, found: [text], refused: [] });
+  }
+});
+
+const planted = [
+  "bun scripts/retro/cli.ts adopt --repo /tmp/x", "adopt --repo /tmp/x", "/opt/x/vh-adlc knowledge --repo /tmp/x", "\"$VH_ADLC\" knowledge --repo /tmp/x",
+  "command vh-adlc knowledge", "ls docs; \"$VH_ADLC\" knowledge", "echo \"$(vh-adlc knowledge)\"", "sh -c 'vh-adlc knowledge'",
+  "echo \"`vh-adlc knowledge`\"", "true && bun x.ts", "true | sudo tee x", "A=1 bun x.ts", "/usr/bin/env bun x.ts", "'bun' x.ts", "scripts/ensure-vh-adlc.sh --force", "node scripts/retro/cli.ts folder",
+  "bun scripts/retro/cli.ts usefulness --repo . --exclude 2026-11-20T09-40-00Z-c0ffee.json --exclude $(x)",
+  // The report folder's place is the heredoc's body, never a command (#220, agreed with #101).
+  "bun scripts/retro/cli.ts adopt --repo . --folder <folder> <<'<delimiter>'", "bun scripts/retro/cli.ts adopt --dir <folder> <<'<delimiter>'", "bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>' # <folder>",
+  "bun scripts/retro/cli.ts adopt --repo . <<<'{\"folder\": \"<folder>\"}'", "FOLDER=<folder> bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'", "bun scripts/retro/cli.ts adopt --repo . < <folder>/request.json",
+  "bun scripts/retro/cli.ts adopt --repo . <<<delimiter>", "bun scripts/retro/cli.ts adopt --repo . <<'EOF'", "echo '{\"folder\": \"<folder>\"}' | bun scripts/retro/cli.ts adopt --repo .",
+];
+for (const text of planted) {
+  test(`the checker refuses ${text}`, () => {
+    for (const shape of [inline, fenced, indentedBlock]) expect(refusedCommands(shape(text))).toContain(text);
+  });
+}
+
+test("in a block a bare command is one, and a span that wraps is read whole", () => {
+  for (const text of ["vh-adlc", "bun", "adopt", "scripts/ensure-vh-adlc.sh", "\"$VH_ADLC\""]) for (const shape of [fenced, indentedBlock]) expect(refusedCommands(shape(text))).toEqual([text]);
+  expect(refusedCommands("Run `bun scripts/retro/cli.ts\n   adopt --repo /tmp/x` first.\n")).toEqual(["bun scripts/retro/cli.ts adopt --repo /tmp/x"]);
+  expect(refusedCommands("- item\n\n  ~~~\n  vh-adlc knowledge\n  ~~~\n")).toEqual(["vh-adlc knowledge"]);
+});
+
+test("a heredoc's body is data only after an allowed command and up to its delimiter", () => {
+  const request = "{\"folder\": \"<folder>\", \"decisions\": [], \"confirm\": null}";
+  const adoptCommand = "bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'";
+  expect(refusedCommands(fenced(`${adoptCommand}\nadopt ${request}\n<delimiter>`))).toEqual([]);
+  expect(refusedCommands(fenced(`${adoptCommand}\n${request}\n<delimiter>\nadopt ${request}`))).toEqual([`adopt ${request}`]);
+  expect(refusedCommands(fenced(`bun scripts/retro/cli.ts adopt --repo /x <<'<delimiter>'\nadopt ${request}\n<delimiter>`))).toHaveLength(2);
 });
 
 test("the skill's context command, run on its own from a subdirectory, still reads the loop settings at the root (R-15 F-02, R-18 F-01)", () => {
