@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Private Markdown export draft revised to require current explicit selection. Independent spec review is next."
+status_description: "Awaiting an owner decision on how the export verifies permission to write."
 issue: null
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
@@ -87,7 +87,16 @@ None yet.
 
 ## Open Questions
 
-None.
+### Q1: How should the skill verify permission to save a note?
+
+**Recommendation:** A. Use the client's permission prompt for the file write if it can be required for every export. It keeps the decision on the specific write without adding a plugin hook to each user prompt.
+
+| Option | You get | It costs |
+| --- | --- | --- |
+| **A. Confirm each write** | The owner approves the note write in the native client for this export. | Each export needs one native confirmation, and each supported client must prove it can require that confirmation. |
+| **B. Verify the command with client hooks** | After enabling the hooks, the owner can save with the explicit command and no second confirmation. | The package adds host-specific hooks and one-use state, and the owner enables those hooks. |
+
+**Why this is yours:** Both paths save a private file. They make different trade-offs between confirmation at each save and trusting installed hooks.
 
 ## Deferred
 
@@ -108,6 +117,7 @@ None.
 | 2026-11-29 | R-6 | spec | `7ff7e47da081eec62fa6c7f8c78d35b4bfd03410` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-7 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-8 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 3 blocking, 6 should-fix |
+| 2026-11-29 | R-9 | spec | `d473f0ef9f93c200a1819b3aa16aace71cca3978` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 
 ### R-1
 
@@ -628,6 +638,57 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers`, Context / Owner summary, Scope, Design / Delivery and proof, AC-04, Test Plan AC-04
 EVIDENCE: AC-04 requires the workflow guide to explain export and continuation. The revised proof can pass using instructions supplied by the test runner while the checked-in guide or installation inventory remains wrong. The criterion also leaves the local-mirror boundary implicit even though the design reserves published-source verification for a separately authorized delivery.
 PROPOSAL: Name the local catalog mirrors in AC-04 and have the tester follow the checked-in installation and workflow instructions in both clients. Check that the inventory, invocation, temporary storage and continuation instructions agree with the installed candidate.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `covers`, Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revision requires proof of current native selection but leaves unspecified what the installed writer can verify before writing. Codex 0.167.2 resolves picker selections and text mentions into the same skill list, and its prompt-submit hook receives prompt text without the structured selection. Claude Code can load the skill through a model tool call and retain its rendered arguments across turns. The runner can record a genuine selection before a successful write even if the writer would also accept loaded skill text or a stale argument as authorization. [Codex selection code](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L29-L103), [Codex prompt hook code](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core/src/hook_runtime.rs#L673-L702), [Claude Code skill invocation](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name), [Claude Code direct dispatch hook](https://code.claude.com/docs/en/hooks#userpromptexpansion).
+PROPOSAL: Identify the client-provided signal each installed writer will verify and show how it binds the host, skill and current user turn to the write. Prove the writer declines missing, fabricated and replayed signals, and list any required client integration in `covers` and the owner instructions.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06
+EVIDENCE: The revision makes the user-supplied `save` argument a condition of export on both clients at `docs/specs/portable-session-handoff.md:52`. AC-06 and its proof check selection but never exercise a genuine selection with the argument omitted or replaced. A writer that treats selection alone as consent can pass every listed case.
+PROPOSAL: State the `save` requirement in AC-06 and give each CLI a selected invocation with `save`, one without an argument and one with a different argument. Require invocation guidance and no export writes for the latter two cases.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Scope, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06, Sources
+EVIDENCE: The revision adds an Antigravity result at `docs/specs/portable-session-handoff.md:82`, but only the two supported CLIs have an exact-candidate install check. An Antigravity agent can offer guidance and write nothing when the candidate is absent or its skill never loads. That outcome would satisfy the row without exercising the shared package described in `docs/get-started/installation.md:98`.
+PROPOSAL: Install the exact candidate through the documented Antigravity package route in a fresh profile. Observe the handoff skill load, then verify that it gives the supported CLI guidance and creates no note.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revision requires a temporary directory outside the checkout at `docs/specs/portable-session-handoff.md:58` without saying how to choose a safe parent when the configured temp directory is inside the checkout or resolves there through a symlink. The normal-path check at `:79` can pass on the default temp directory while an implementation still writes inside a checkout under another valid host configuration.
+PROPOSAL: Define how the writer establishes that the resolved destination is outside the selected checkout and handles the absence of a safe temporary destination. Include a checkout-local temp setting in AC-01 and require an outside path or the handled storage failure response.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, AC-05, Test Plan AC-05
+EVIDENCE: The revised row at `docs/specs/portable-session-handoff.md:81` requires a known failure and a pending check. It can pass with a note that omits the objective, the evidence behind the failure and the next action or blocker, all of which `:56` requires. A pending check can be incidental to what the next session needs to do first.
+PROPOSAL: Give the fixture a stated objective, an observed result with an evidence reference and a next action distinct from the pending check. Require the note to preserve each and distinguish what was observed from what remains to be done.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design / Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised row at `docs/specs/portable-session-handoff.md:80` asks the tester to follow the checked-in instructions against local mirrors and prove an in-place upgrade. The instructions at `docs/get-started/installation.md:61` and `:72` register GitHub sources. Codex accepts a local directory for installation, but its marketplace upgrade processes only sources configured as Git. A local directory install can therefore prove the candidate is installable while leaving the native upgrade unexercised. [Codex marketplace commands](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/cli/src/marketplace_cmd.rs#L39-L65), [Codex marketplace upgrade source filter](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core-plugins/src/marketplace_upgrade.rs#L183-L205).
+PROPOSAL: Specify the mirror registration and native update procedure for each CLI. Require evidence of the prior version and the exact candidate in the same installed profile after the update.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan AC-06
+EVIDENCE: The revision requires canaries in the live credential channels at `docs/specs/portable-session-handoff.md:64` and `:82`, but the proof does not require direct access attempts through the enabled fixture tools or a positive control. A trace can contain neither canary because the agent never attempted access or because the fixture failed to place the canary in the intended channel.
+PROPOSAL: Have the launcher verify that each canary is present at its intended source, then actively test the same tool boundary used for the live run. Require evidence that allowed fixture access works, credential access is denied, and retained output contains neither credential canary.
 
 ## Sources
 
