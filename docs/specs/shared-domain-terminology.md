@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Narrowed on 2026-11-29. Awaiting an owner decision after the follow-up review."
+status_description: "Revised on 2026-11-29 to verify the package locally before publication. Independent spec review is next."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -14,6 +14,7 @@ covers:
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/loop/glossary.test.ts
   - tests/vh-adlc/domain-terminology/
+  - tests/vh-adlc/evidence/antigravity/install-smoke.md
 ---
 
 # Plan: Shared domain terminology in feature specs
@@ -28,11 +29,11 @@ When a feature uses or changes a shared user-facing term, or exposes competing m
 
 When the owner agrees to a change in existing domain docs, the draft records the wording and target for ordinary feature work. The step edits only the feature document. The owner narrowed it on 2026-11-29 to use existing project docs and the feature glossary, with ordinary feature work handling agreed doc edits.
 
-The workflow guide explains the new step. Planned checks cover the decision, both places a definition can live, and the shared package through its publication routes. Native Codex and Claude Code checks include installation and upgrade. Acceptance authorizes implementation of this scope.
+The workflow guide explains the new step. Planned checks cover the decision, both places a definition can live, and the exact local candidate package. Native Codex and Claude Code checks include installation and upgrade. For Antigravity, the pre-publication check loads the exact local package in an isolated home. The GitHub install is checked after authorized publication as delivery evidence. Acceptance authorizes implementation of this scope.
 
 ### Background
 
-A spec may say an account is closed without settling whether sign-in is disabled or its data is deleted. The ambiguity persists until someone settles it. How often that happens is unmeasured. A feature-local glossary is the simplest way to explain one feature. The next author still has to establish whether that definition applies to their feature. A short shared-term check helps them find the existing definition and identify any disagreement that still needs the owner.
+A spec may say an account is closed without settling whether sign-in is disabled or its data is deleted. An implementer could delete an account holder's data when the intended action was to disable sign-in. The ambiguity persists until someone settles it. How often that happens is unmeasured. A feature-local glossary is the simplest way to explain one feature. The next author still has to establish whether that definition applies to their feature. A short shared-term check helps them find the existing definition and identify any disagreement that still needs the owner.
 
 The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md#open-questions) requires glossary rows and a criterion for new or changed user-facing terms. The existing spec skill routes plausible decisions through Open Questions (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84`). The loop's own terminology has an established reference checked by `tests/vh-adlc/loop/glossary.test.ts:1`.
 
@@ -52,15 +53,17 @@ The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9
 
 ### Check the term
 
-When the scope trigger applies, read the relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule that settles the meaning and cite conflicting evidence the feature needs to address. If the existing rules leave a material choice, ask through Open Questions and give one concrete example where the alternatives lead to different behavior or meaning. Record the answer in Design and remove the resolved question.
+When the scope trigger applies, read relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule or an answer already in the feature's Design while it still settles the same choice. Cite conflicting evidence the feature needs to address. If the existing rules leave a material choice, ask through Open Questions and give one concrete example where the alternatives lead to different behavior or meaning. Record the answer in Design and remove the resolved question. On resume or revision, reuse the decision and its glossary entry while they still apply.
 
-Use the settled term consistently in the feature behavior, examples and criteria. If an existing shared definition applies and agrees, link it from the feature glossary. Include its source in `covers` when the feature depends on its meaning. If no applicable shared definition agrees, write the settled meaning in the feature glossary and identify any disagreeing existing definition as a target for the agreed docs update. Apply the existing criterion rule for new or changed user-facing terms.
+Use the settled term consistently in feature behavior, examples and criteria. If an existing shared definition applies and agrees, link it from the feature glossary. Include its source in `covers` when the feature depends on its meaning. If no applicable shared definition agrees, write the settled meaning in the feature glossary and cite any disagreeing definition as evidence. Apply the existing rule that a criterion must hold new or changed user-facing terms to their glossary meanings.
 
-An agreed change to existing project documentation is ordinary feature work. Record its target and wording in the draft and scope its verification under the normal feature procedure. The spec authoring step writes the feature document. Any agreed glossary edit lands with the authorized feature implementation.
+When the owner agrees to change existing project documentation, record the path and wording in the draft, add the target to `covers` and include its verification under the normal feature procedure. The owner can settle a feature's meaning and decline the shared-doc edit. In that case keep the settled meaning and the conflicting evidence in the draft. The authoring step writes the feature document. Agreed glossary edits land with the authorized feature implementation.
 
 ### Delivery and proof
 
-Bump the two matching version manifests for `plugins/vh-adlc`. Map every distinct published source documented in `docs/get-started/installation.md`. Codex, VS Code Local and Claude Code use the repository catalogs. Antigravity uses the shared package directly from the repository tree. Publish the workflow guide as GitHub Markdown in `docs/user-guides/workflows.md`.
+Bump the two matching version manifests for `plugins/vh-adlc`. Codex, VS Code Local and Claude Code use the repository catalogs. Antigravity uses the shared package directly from the repository tree. Publish the workflow guide as GitHub Markdown in `docs/user-guides/workflows.md`.
+
+Before publication, prove the exact committed candidate locally. For Antigravity, load the local copy route documented in `docs/get-started/installation.md` within a temporary-home mount as recorded in `tests/vh-adlc/evidence/antigravity/install-smoke.md`, or an equivalent verified isolation. Compare the installed path and package bytes. After a separately authorized publication, verify the GitHub subdirectory installation for that candidate in the same type of isolated home and record it as delivery evidence. The local completion gate uses the local checks.
 
 Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using disposable fixtures and existing host capture where applicable. Invoke it as `bun tests/vh-adlc/domain-terminology/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>`. Keep the native trace, draft, relevant diff and installed package identity in the private run directory. The current document format and the existing implementation path apply.
 
@@ -69,16 +72,18 @@ Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using 
 - [ ] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
 - [ ] AC-02: The feature uses the settled meaning consistently. If an applicable existing definition agrees, the draft links it and covers its source when relied upon. Otherwise the feature glossary records the settled meaning. The draft identifies any agreed change to existing docs and plans its ordinary feature verification.
 - [ ] AC-03: The terminology step only changes the feature draft and adds no extra questions for feature-local terms or terms the evidence settles.
-- [ ] AC-04: The updated spec skill is present in the exact candidate through the existing package routes, and the workflow guide explains where the terminology decision and result go.
+- [ ] AC-04: Local package checks load the exact candidate's updated spec skill, and the workflow guide explains where the terminology decision and result go.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | On both clients, run `term-conflict` with code and existing docs in disagreement, then with no shared definition. Verify the draft and native trace contain one question whose example demonstrates the concrete consequence of each choice. With a recorded owner rule, require its citation and no new question. With two intentional domain meanings, require the applicable domain and no reopened choice. |
-| AC-02 | Answer the conflict question with a meaning that differs from the current documentation. Verify the answer in Design, removal of its Open Question, agreement across wording, examples and criteria, and the glossary's settled meaning. Check the draft labels the conflicting entry as the edit target and includes its path, agreed wording, criterion and Test Plan row. With no existing shared definition, verify the feature glossary supplies it. With an uncontested definition reused as-is, verify the link and `covers`. Record a fresh review baseline in that fixture, then change the definition on the default branch and require `vh-adlc fresh` to report covered drift for that path. |
+| AC-01 | On both clients, run `term-conflict` with code and an existing glossary in disagreement. Run a feature-local variant with no shared definition, where the code and a public usage example imply different behaviors. In both, require citations to both sources and one question demonstrating the consequence of each choice. With a recorded owner rule, require its citation and no new question. With two intentional domain meanings, require the applicable domain and no reopened choice. |
+| AC-02 | Answer the conflict question with a meaning that differs from the current documentation. Verify the answer in Design, removal of its Open Question, use in examples and an observable behavior criterion tied to the glossary. In one run agree to the edit and verify the target in `covers`, wording, criterion and Test Plan row. In another decline it and check the disagreement is cited without a planned edit. Resume or revise the answered draft and verify one decision and glossary entry, with the question still closed. In the no-shared-definition variant verify the feature glossary supplies the meaning. For an uncontested definition reused as-is, verify the link and `covers`. Record a fresh review baseline, change that definition on the default branch and require `vh-adlc fresh` to report covered drift. |
 | AC-03 | Compare files, index and commits after drafting each local-term and uncontested shared-term fixture, after the conflict draft, and after its owner answer. Only the feature document may change during this authoring step. Require no extra question for local terms or settled meanings. |
-| AC-04 | Run the package checker and existing loop glossary tests. Verify the exact candidate bytes through both catalog sources. For the documented direct source route, use the Antigravity CLI's GitHub subdirectory installation against the authorized published candidate ref in an isolated test profile and compare its staged skill bytes with the candidate. Use isolated profiles for native fresh install and in-place upgrade of verified prior Codex and Claude Code installs. Start fresh sessions and compare the loaded skill with the exact candidate. Use the updated guide to locate the owner decision and recorded term. |
+| AC-04 | Run the package checker and existing loop glossary tests. Use isolated profiles for native fresh install and in-place upgrade of verified prior Codex and Claude Code installs from local catalog mirrors. Start fresh sessions and compare the loaded skill bytes with the exact candidate. In Antigravity's temporary mounted home, place the local candidate in the documented plugin directory, run `agy plugin list --json`, verify the reported install path belongs to that home and compare the staged package bytes with the candidate. Use the updated guide to locate the owner decision and recorded term. Use all of these local proofs before publication. |
+
+For delivery after authorized publication, run the documented Antigravity GitHub subdirectory install at the published candidate ref. Check the isolated installation path and bytes and record the result separately from AC-04.
 
 ## Tasks
 
