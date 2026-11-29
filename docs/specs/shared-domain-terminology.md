@@ -107,6 +107,7 @@ None.
 | 2026-11-29 | R-3 | spec | `3d38902dd0f166a8df89b3095a769445fc255ccb` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix |
 | 2026-11-29 | R-4 | spec | `6b64acab278006ba10f94a5e252fa77f3e74ec5b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-5 | spec | `7ff7e47da081eec62fa6c7f8c78d35b4bfd03410` | gpt-6.2-sol | procedural | 7 should-fix |
+| 2026-11-29 | R-6 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 
 ### R-1
 
@@ -411,6 +412,64 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
 EVIDENCE: The revised AC-02 row replaces the earlier check for agreement across wording, examples and criteria with checks for examples and an observable behavior criterion. A draft can pass with the correct glossary, example and criterion while leaving a contradictory requirement in its Design.
 PROPOSAL: Check that the feature's normative behavior, examples and criteria all use the settled meaning. Treat a contradictory requirement anywhere in the draft as a failure.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04
+EVIDENCE: The native proof plan permits reuse of existing host capture and leaves the credential boundary unspecified. The existing Claude harness copies the owner's login into its temporary profile when no test token is configured, then starts Claude with `--dangerously-skip-permissions` (`tests/vh-adlc/scenarios/host.ts:25-30,94-107`). Reusing that path gives the fixture session's tools access to the copied login. A private output directory does not restrict what those tools can read.
+PROPOSAL: Define how both native clients authenticate for the proof while keeping owner credentials out of fixture profiles and beyond the reach of session tools. Permit reuse of process and transcript capture within that boundary.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / issue, Context / Owner summary, Design / Delivery and proof, Test Plan / post-publication paragraph, Sources / Pinned delivery convention
+EVIDENCE: The revision expands delivery verification to the public catalogs and workflow guide while retaining `issue: null`. The pinned `conventions/feature-documents.md:44-45` marks that value as local-only, and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:105-109` requires a linked issue for ordinary delivery. Separate publication authorization does not supply that link.
+PROPOSAL: State that switching to public delivery requires owner authorization and a real tracking issue before shipping. Keep the local completion checks independent of that decision.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The revised Antigravity row checks the staged bytes and the skill name in `agy plugin list --json`. AC-04 says the package checks load the updated spec skill. The list command reports inventory, including components listed under disabled plugins. Antigravity loads skill instructions on demand. The row can pass a package whose skill appears in inventory but never loads in a session. [Google Antigravity plugin documentation](https://antigravity.google/docs/cli/plugins/)
+PROPOSAL: Define Antigravity's local result as enabled discovery of the exact staged skill if that is the intended proof. If AC-04 requires session loading on Antigravity, exercise the registered operation and observe the skill read.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Design / Delivery and proof, Test Plan / AC-04 and post-publication paragraph
+EVIDENCE: The revised post-publication paragraph drops the prior requirement to verify the Antigravity install inside an isolated home. The normal GitHub install writes to the global plugin directory (`docs/get-started/installation.md:98-106`). The cited smoke-test procedure records that a profile override failed to redirect that installer (`tests/vh-adlc/evidence/antigravity/install-smoke.md:26-30`).
+PROPOSAL: Apply the verified temporary-home boundary to the published Antigravity install too. Check that the reported destination is inside that boundary before comparing it with the reviewed package.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised AC-02 row replaces the explicit link check for a reused definition with a freshness check. A draft can copy the correct definition into its glossary, cover the source and report covered drift after the source changes. That result passes the revised row while omitting the link AC-02 requires.
+PROPOSAL: Keep the drift check and also require the uncontested fixture's glossary row to link to the applicable definition. Resolve the link to verify its target.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02
+EVIDENCE: The revised recorded-rule variant checks the rule citation and the chosen meaning. The requirement to cite both competing sources applies only to the two open-choice runs, so a draft that hides the disagreement once a rule settles it can pass. The two-domain variant checks the selected domain and whether the question stays closed, but can pass a draft that names the correct domain while using the other domain's definition.
+PROPOSAL: Require the recorded-rule variant to cite the competing evidence alongside the owner rule. Require the two-domain variant's glossary and behavior criterion to use the selected domain's meaning.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02
+EVIDENCE: The revised coverage rule applies to any source whose change could affect the decision. The new unresolved-local fixture uses a public example, which can be outside the feature repository. `vh-adlc fresh` matches `covers` against repository-relative paths from a Git diff (`internal/doc/covers.go:11-16`, `internal/fresh/fresh.go:165-180`), so an external source cannot produce covered drift.
+PROPOSAL: Apply `covers` to relevant paths tracked in the feature repository. Cite relevant external evidence separately and use a tracked file for each covered-drift fixture.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-02 and AC-03
+EVIDENCE: The revision adds a supersession scenario starting from an answered draft. Scope also applies to normative revisions of accepted specs. The existing skill requires a separate gated commit back to `draft` before changing the baseline and requires prior ticks, evidence and residuals to be cleared (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:239-242`). The new scenario can pass if the terminology step runs before that transition and rewrites an accepted baseline in place.
+PROPOSAL: Place the terminology step after the existing return to `draft` when revising an accepted spec. Run the supersession scenario from an accepted fixture and inspect the transition commit before checking the revised draft.
 
 ## Sources
 

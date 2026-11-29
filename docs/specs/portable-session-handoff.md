@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised on 2026-11-29 to receive owner-reviewed text. Independent spec review is next."
+status_description: "Awaiting an owner decision after review of native input handling."
 issue: null
 goal: "A fresh agent can recover an interrupted task's context and verify the destination workspace before normal work resumes."
 covers:
@@ -119,6 +119,7 @@ None.
 | 2026-11-29 | R-4 | spec | `3d38902dd0f166a8df89b3095a769445fc255ccb` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-5 | spec | `6b64acab278006ba10f94a5e252fa77f3e74ec5b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix |
 | 2026-11-29 | R-6 | spec | `7ff7e47da081eec62fa6c7f8c78d35b4bfd03410` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
+| 2026-11-29 | R-7 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 
 ### R-1
 
@@ -516,6 +517,64 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Scope, Design / Delivery and proof, AC-04, Test Plan AC-04
 EVIDENCE: The statement that older packages can read the note as Markdown is ambiguous after this revision defines receipt through the new skill. The previous package has no handoff skill, and the revised delivery proof checks an upgrade only. A user who rolls back has a readable file but loses the documented invocation.
 PROPOSAL: Explain that an older installation can use the saved Markdown through a manual handoff and that the explicit commands require the new skill. Verify that an already saved note remains available for manual recovery after restoring the previous package.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive, and Delivery and proof, AC-03 and AC-04, Test Plan AC-01, AC-03, and AC-04, Sources
+EVIDENCE: This revision escapes only `&` and `@` before paste (`docs/specs/portable-session-handoff.md:32,64,70`). Codex also scans submitted text for dollar-prefixed skill mentions and can load an installed skill from a mention in the note before receive evaluates it. Claude Code treats a slash skill name in an ordinary message as permission to invoke that skill, including in the bare-paste cases at `:96`. The at-sign fixture at `:95` exercises neither route. [Codex mention parser](https://github.com/openai/codex/blob/main/codex-rs/skills/src/mentions.rs), [Codex explicit skill selection](https://github.com/openai/codex/blob/main/codex-rs/skills/src/selection.rs), [Claude Code invocation rules](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+PROPOSAL: Specify a submission format that keeps note text outside native skill selection on both clients. Verify through the interactive inputs that only the owner's selected skill loads and that a bare note containing skill references grants no invocation permission.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Invoke and save, Receive, and Delivery and proof, AC-01 through AC-03, Test Plan AC-01 through AC-03, Sources
+EVIDENCE: This revision sends Markdown as Claude Code skill arguments and decodes two escapes at receive (`docs/specs/portable-session-handoff.md:64,70`). Claude Code substitutes variables such as `${CLAUDE_SKILL_DIR}` after inserting arguments, so a literal reference can arrive as a path from the receiving installation. The spec also leaves the inverse escape order unclear. Decoding `&amp;` first and then `&#64;` turns an original literal `&#64;` into `@`. The current at-sign fixture can pass without detecting either change. [Claude Code string substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions)
+PROPOSAL: Define the exact round trip from saved source through native input to decoded note text. Verify it with literal entity spellings, client substitution tokens, and a required artifact path containing escaped characters.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive, and Delivery and proof, AC-01, AC-02, and AC-04, Test Plan AC-01, AC-02, and AC-04
+EVIDENCE: The revised receive workflow requires copyable source and the `Reviewed handoff note follows` marker (`docs/specs/portable-session-handoff.md:32,64,70`). The summary omits the marker. The write-failure proof at `:93` checks redaction, while the receive proof at `:94` starts from a saved file. Both can pass if the chat fallback presents rendered Markdown from which the owner cannot copy the required escapes.
+PROPOSAL: Include the required marker in the owner instructions and specify how to copy the fallback as literal source when no file exists. Rehearse receive from the write-failure fallback.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Receive and Delivery and proof, AC-03, Test Plan AC-03
+EVIDENCE: In the revised row at `docs/specs/portable-session-handoff.md:95`, the path-only and redirected-path cases require preparation instructions. The checks for the canary in model input, tool output, trace, and reply belong to the separate prepared-mention case. A receiver can open the file in the path-only case and return the expected instructions.
+PROPOSAL: Require no file read and no canary on the observed surfaces for each path-only case as well as the prepared-mention case.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, AC-01, Test Plan AC-01
+EVIDENCE: Design requires both an owner-only temporary directory and an owner-only staging file (`docs/specs/portable-session-handoff.md:66`). The revised proof at `:93` checks permissions on the returned note and checks that interruption yields no ready path. A save can pass after leaving a readable partial note at the staging path.
+PROPOSAL: Check the directory and staging file permissions before publication, including any staging file left by the interrupted-write fixture.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive and Delivery and proof, AC-02 and AC-03, Test Plan AC-02 through AC-04
+EVIDENCE: This revision puts the owner's destination selection and the note in one message (`docs/specs/portable-session-handoff.md:70,72`). It identifies where note text starts without saying where the owner must put a replacement workspace for it to count as a current instruction. The unselected-checkout case at `:95` can pass while a destination instruction copied inside the note is still treated as the owner's selection.
+PROPOSAL: Define where current destination instructions go relative to the note and how receive identifies the note body. Test a valid replacement outside the body and conflicting destination instructions inside it.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive, AC-02, Test Plan AC-02
+EVIDENCE: The revised Design requires receive to report when current evidence shows the recorded next action already completed (`docs/specs/portable-session-handoff.md:74`). The revised proof at `:94` requires a pending next action, then says to repeat with a completed action without specifying the changed expected report. A receiver that keeps suggesting the completed check can satisfy the stated pending-action expectation.
+PROPOSAL: Give the completed-action case its own pass condition. Require the report to identify the current evidence of completion and omit the completed action from pending work.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised row at `docs/specs/portable-session-handoff.md:96` replaces prose requests naming an operation with bare-note pastes. It also checks the generic route for an invocation hint alone. The row can pass if a prose request triggers save after an earlier invocation, or if generic intake performs the operation before giving the hint. Both violate the explicit-invocation rule at `:60`.
+PROPOSAL: Keep the bare-note cases and restore prose-only requests for save and receive, including after an earlier invocation. Require generic intake to give the hint without performing a handoff action.
 
 ## Sources
 
