@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; the host gating review the owner chose, R-22, and R-23 on its fixes are clean at a904876a; waiting for the owner's acceptance."
+status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; R-22 and R-23, the host reviews the owner chose, are clean; one shared limit added since; waiting for its scoped host review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
@@ -80,7 +80,8 @@ saving a record; the report only reads.
 
 Not included: noticing by itself that you applied something (D-01, for
 [#214](https://github.com/michielvha/vh-adlc/issues/214)), listing every proposal, and editing or deleting
-decisions. One security limit stays disputed: if another local user controls a folder above the report
+decisions. Two runs can give different problems the same name; they then count as one proposal, and the confirmation
+cannot tell them apart. One security limit stays disputed: if another local user controls a folder above the report
 folder, they could redirect a read or write between the check and its use. You accepted that at
 `8a050cd2`; Codex still rates it blocking (Scope, D-12).
 
@@ -183,6 +184,10 @@ Not handled: a retro rerun in the conversation where a fix was applied reviews m
 a `recurring` listing there counts as recurrence (R-1 F-07).
 
 Not handled: a recurrence that #101 saved under a newer slug is not counted for the older key (R-2 F-18).
+
+Not handled: when two runs gave different problems the same key, they are one proposal here, as in #101
+(#101's R-29 F-09): one decision covers both, and either one found again counts as recurrence. The plan shows
+the key and the latest report listing it, which may let the owner notice but does not tell them apart.
 
 Not handled: on Linux, a default POSIX ACL on the report folder reaches event files, as in #101.
 
