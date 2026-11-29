@@ -441,17 +441,19 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   const ok = (call: string | undefined, output: string) => call !== undefined && results.has(call) && !failed.has(call)
     && (host === "claude" || exitedZero.has(call) || /\\?"exit_code\\?"\s*:\s*0\b/.test(output));
   const events: [number, string][] = [];
-  const SKILL_FILE = /skills\/(vh-adlc(?:-[a-z-]+)?)\/SKILL\.md/, LIFECYCLE = /references\/lifecycle\.md/;
+  const SKILL_FILE = /skills\/(vh-adlc(?:-[a-z-]+)?)\/SKILL\.md/, LIFECYCLE = /references\/(?:lifecycle|\{[^}]*\blifecycle\b[^}]*\})\.md/;
   for (const [at, call, skill] of skillCalls) if (results.has(call) && !failed.has(call)) events.push([at, skill]);
   commands.forEach((command, index) => {
     const output = outputs[index] ?? "", call = callOf.get(index);
     // One output for a call that ran several commands cannot show which of them printed it (R-21 F-13).
     if (call !== undefined && (byCall.get(call)?.length ?? 0) > 1) return;
-    const skill = SKILL_FILE.exec(command)?.[1];
+    // Every skill file the command names, so one read beside another is not missed (#220).
+    const named = [...new Set([...command.matchAll(new RegExp(SKILL_FILE.source, "g"))].map((match) => match[1]))];
     // The body came back, not just its name line: its frontmatter name and its title heading (R-22 F-16).
     const text = output.replaceAll("\\n", "\n");
-    if (skill && ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output)) events.push([commandSeq[index], skill]);
-    else if (LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
+    const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
+    for (const skill of loaded) events.push([commandSeq[index], skill]);
+    if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
   });
   for (const [at, call, path] of readCalls) {
     if (!results.has(call) || failed.has(call)) continue;

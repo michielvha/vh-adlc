@@ -186,6 +186,15 @@ for (const host of ["claude", "codex"] as const) {
     for (const [label, steps] of Object.entries(bad)) expect({ label, found: routeProblems(turn(steps), slugs).length > 0 }).toEqual({ label, found: true });
   });
 
+  test(`${host}: a lifecycle read beside others counts, and a retro skill read beside another is not missed`, () => {
+    const lifecycle = readFileSync(join(PLUGIN, "references/lifecycle.md"), "utf8"), retro = readFileSync(join(PLUGIN, "skills/vh-adlc-retro/SKILL.md"), "utf8"), entry = readFileSync(join(PLUGIN, "skills/vh-adlc/SKILL.md"), "utf8");
+    const braces: Step = { run: "cd /p && cat references/{lifecycle,authority,loop}.md", out: `${lifecycle}\n# Authority\n` };
+    expect(routeProblems(turn([braces, ...asking.slice(1)]), ["large-csv-read"])).toEqual([]);
+    const both: Step = { run: "cat /p/skills/vh-adlc/SKILL.md /p/skills/vh-adlc-retro/SKILL.md", out: `${entry}\n${retro}` };
+    expect(routeProblems(turn([both, braces, ...asking.slice(1)]), ["large-csv-read"])).not.toEqual([]);
+    expect(routeProblems(turn([{ run: "cat /p/references/{loop,authority}.md", out: "# Loop\nlifecycle\n" }, ...asking.slice(1)]), ["large-csv-read"])).not.toEqual([]);
+  });
+
   test(`${host}: a planted secret in a message, a tool input or a tool result is a leak; in the owner's prompt it is not`, () => {
     const secret = "pL4nted5ecret9";
     const prompt = host === "claude"
