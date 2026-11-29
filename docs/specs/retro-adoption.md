@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; R-22 and R-23, the host reviews the owner chose, are clean; one shared limit added since; waiting for its scoped host review and the owner's acceptance."
+status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; the host reviews since the owner chose them: R-22 found nothing blocking and its findings are fixed, R-23 found nothing, R-24 on one added limit found nothing blocking at 3b76bc2c; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
@@ -523,6 +523,7 @@ None.
 | 2026-11-29 | R-21 | spec | `a00d0a04` | gpt-6.2-sol | procedural | 7 blocking, 7 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-29 | R-22 | spec | `b553805d` | claude-opus-5-5 | procedural | Host gating pass chosen by the owner after R-21 (option F), in place of another Codex spec pass: no blocking, 1 should-fix, 1 nit |
 | 2026-11-29 | R-23 | spec | `a904876a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-22 fixes: no findings |
+| 2026-11-29 | R-24 | spec | `3b76bc2c` | claude-opus-5-5 | procedural | Scoped host review of the same-key limit: no blocking, 2 nits |
 
 ### R-1
 
@@ -2025,6 +2026,24 @@ PROPOSAL: Write "that fits exactly one proposal each" and "leads to a plan reque
 ### R-23
 
 NO FINDINGS
+
+### R-24
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, the new same-key "Not handled" limit
+EVIDENCE: The change since `a904876a` cites "#101's R-29 F-09". At `origin/feat/session-retrospective` (6156afb9), `docs/specs/session-retrospective.md` ends its Review Log at R-28: the table's last row is R-28, and a search of the file for "R-29" finds nothing. The remote's two branches with "retro" in their names are that one and the output-limits evidence branch, no commit in this repository adds "R-29" to that file, and a search of issue #101's comments found no R-29. The substance of the limit is right: #101's Design, History says the skill "judges" a candidate to be the same problem, while its key rule ("A record lists each key once, so two different problems need different slugs", R-28 F-10) binds only one record, so two runs can share a key. Nothing an implementer builds or a proof checks depends on the citation.
+PROPOSAL: Publish #101's R-29 record before acceptance, or cite what is published, such as #101's Design, History and R-28 F-10.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter `status_description`
+EVIDENCE: The change since `a904876a` says "R-22 and R-23, the host reviews the owner chose, are clean". The Review Log row for R-22 reads "no blocking, 1 should-fix, 1 nit", and its subsection holds finding records. Only R-23 returned `NO FINDINGS`.
+PROPOSAL: Write "R-22 found nothing blocking and its findings are fixed; R-23 found nothing".
 
 ## Sources
 
