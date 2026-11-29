@@ -1,0 +1,15 @@
+commit 1f2931d91ab64355f915bde7fad52c53524cda6a
+changed files in the clone: 0
+files that import prepare-binary: 83
+each loaded alone, not prepared: 0
+all of them, six workers, loaded only: rc=1 downloads=1 pass=none
+run-approval alone: rc=0 downloads=1 pass=2
+run-directory alone: rc=0 downloads=1 pass=25
+settings alone: rc=0 downloads=1 pass=39
+three files, four workers: rc=0 downloads=1 pass=66
+paseo-hosts then settings, one serial run: rc=0 downloads=1 pass=40
+protocol, downloads refused: rc=0 downloads=0 pass=33
+settings, downloads refused: rc=1 downloads=2 pass=0
+workers wait while the lock is held
+holder killed: downloads by the waiting run=1, prepared=1
+unexpected results: 0

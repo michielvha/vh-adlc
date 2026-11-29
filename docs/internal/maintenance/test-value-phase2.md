@@ -4,12 +4,11 @@
 
 Outcome: cut the cost of the docs-drift tests under the
 [test strategy](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/test-strategy.md),
-as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvha/vh-adlc/issues/170),
+as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvh/vh-adlc/issues/170),
 and report what stays over its budgets with the reason.
 
 Preserved contract: no plugin runtime code, public behaviour, workflow or CI command changes. Every
-behaviour a changed test guarded stays guarded. A variant is dropped only with a full mutant set for its
-family.
+behaviour a changed test guarded stays guarded. No test or variant is removed.
 
 Task base: `b53914422bc17601a33069f53eaec77bb138efe5`.
 
@@ -24,18 +23,16 @@ Proposed change:
 - A. The docs-drift files that need the locked binary prepare it when they load, with one download per run when the
   installation succeeds. So each such file loads alone with an empty cache.
 - B. The fake GitHub service replies without starting `process.stdout`.
-- C. Heavy fixtures are built once per file and restored for each test.
-- D. Journey families prove each behaviour once, at the lowest layer that can show it (reverted, see Evidence).
-- E. `closure-controller` is split in two; what stays over the budgets is recorded with a reason.
+- E. `closure-controller` is split in two.
+
+Steps C (shared fixtures) and D (shared journey steps in `normal-preparation`) were tried and taken out. C's follow-up
+is [#235](https://github.com/michielvha/vh-adlc/issues/235).
 
 Required checks:
 
 - A: files run alone and in parallel with an empty cache, before and after, with a download count.
-  `tests/remote-gui` and `tests/paseo-hosts` are unaffected.
-- B: a differential check of the old and new fake.
-- C: the same tests run and pass, the helper's own tests fail on planted defects, and module-level state
-  keyed by path is searched for.
-- D: logged mutants for every family that loses a variant.
+- B: a differential check of the old and new fake, and a CI timing comparison.
+- E: the same test titles, each in one of the two files.
 - The docs-drift typecheck passes. CI passes on the final head on Linux and macOS.
 - Timing comes from CI. Changed files are compared with untouched files in the same run, because runner
   speed varies: untouched docs-drift files took 56% longer in one run than in another the same night.
@@ -43,46 +40,40 @@ Required checks:
 
 ## Evidence
 
-Scripts are in [`tests/vh-adlc/evidence/test-value-phase2/`](../../../tests/vh-adlc/evidence/test-value-phase2/).
+Scripts and outputs are in [`tests/vh-adlc/evidence/test-value-phase2/`](../../../tests/vh-adlc/evidence/test-value-phase2/).
 Linux CI, four workers, the `checker` job:
 
-| Run | Commit | Result | Test-seconds | Wall |
-| --- | --- | --- | ---: | ---: |
-| main [46175772699](https://github.com/michielvha/vh-adlc/actions/runs/46175772699) | `266c1c12` | 4,475 pass, 0 fail | 5,674 | 1,652 s |
-| A [46191359524](https://github.com/michielvha/vh-adlc/actions/runs/46191359524) | `67665845` | 4,475 pass, 0 fail | 4,578 | 1,308 s |
-| B [46193458136](https://github.com/michielvha/vh-adlc/actions/runs/46193458136) | `58378adc` | 4,475 pass, 0 fail | 6,746 | 1,959 s |
-| C [46196471182](https://github.com/michielvha/vh-adlc/actions/runs/46196471182) | `a57207eb` | 4,479 pass, 0 fail | 4,754 | 1,287 s |
-| E [46198524024](https://github.com/michielvha/vh-adlc/actions/runs/46198524024) | `2ce60bdc` | 4,479 pass, 0 fail | 4,109 | 1,080 s |
-| F, after review R-1 [46202884143](https://github.com/michielvha/vh-adlc/actions/runs/46202884143) | `aafb6e29` | 4,482 pass, 0 fail | 4,229 | 1,108 s |
-| G, after review R-2 [46208799352](https://github.com/michielvha/vh-adlc/actions/runs/46208799352) | `1f2deffb` | 4,483 pass, 0 fail | 6,451 | 1,714 s |
+| Run | Commit | What it has | Result | Test-seconds | Wall |
+| --- | --- | --- | --- | ---: | ---: |
+| main [46175772699](https://github.com/michielvha/vh-adlc/actions/runs/46175772699) | `266c1c12` | task base's predecessor | 4,475 pass, 0 fail | 5,674 | 1,652 s |
+| A [46191359524](https://github.com/michielvha/vh-adlc/actions/runs/46191359524) | `67665845` | A, with the root preload since removed | 4,475 pass, 0 fail | 4,578 | 1,308 s |
+| B [46193458136](https://github.com/michielvha/vh-adlc/actions/runs/46193458136) | `58378adc` | A and B | 4,475 pass, 0 fail | 6,746 | 1,959 s |
+| H, final code [46212143545](https://github.com/michielvha/vh-adlc/actions/runs/46212143545) | `1f2931d9` | A, B and E | 4,475 pass, 0 fail | 5,942 | 1,578 s |
 
 Three more main runs are used below: [46171616989](https://github.com/michielvha/vh-adlc/actions/runs/46171616989) (`b251cc2d`),
 [46158869250](https://github.com/michielvha/vh-adlc/actions/runs/46158869250) (`5e18d3e3`) and
 [46146714323](https://github.com/michielvha/vh-adlc/actions/runs/46146714323) (`f8fb4710`). Main runs also differ from each other in merged code.
 
-The totals do not measure the change. A changes no timing and is 1,100 s below main, and B, which makes tests cheaper, is the
-slowest: the runners differ. The only added tests are the shared helper's own: 4 in C, 3 more in F and 1 more in G.
-B and G ran at the same speed (untouched files 1.01), so these two compare directly: 6,746 to 6,451 test-seconds and 1,959 to 1,714 s wall, one run each.
-The step from B to G is C and E; A and B are in both.
-
-Every job passed in runs A, B, E, F and G. In run C, `remote-gui` failed "two inline taps edit a URL and a field through
-stock Chromium and noVNC" on its focus assertion. In the run of `f3a0e4bf` ([46207835923](https://github.com/michielvha/vh-adlc/actions/runs/46207835923), cancelled by a later push) it failed
-`TestDaemonReplacementRevokesTheSession` at `identity_test.go:262` with a read error on the proxy socket. The push changed no remote-gui file, and
-[#188](https://github.com/michielvha/vh-adlc/issues/188) has the same failure on branches without this work. The cause was not
-diagnosed and the job was not rerun. Runs A to E still had the root preload that R-1 led to removing; F does not.
+The totals do not measure the change: the runners differ. A changes no timing and is 1,100 s below main. Every job passed in all four runs of
+the table. `remote-gui` failed twice in earlier runs of this branch, with test failures also recorded in [#188](https://github.com/michielvha/vh-adlc/issues/188):
+the focus assertion of "two inline taps edit a URL and a field through stock Chromium and noVNC" in
+[46196471182](https://github.com/michielvha/vh-adlc/actions/runs/46196471182), and `TestDaemonReplacementRevokesTheSession` at `identity_test.go:262` in
+[46207835923](https://github.com/michielvha/vh-adlc/actions/runs/46207835923), which a later push cancelled. This branch changes no remote-gui file. Neither
+failure was diagnosed and no job was rerun.
 
 ### A
 
 `empty-cache-baseline.sh` ran each of the 121 docs-drift test files alone at the task base, on fedora-43 (Linux, Bun 1.4.3), with an empty
-cache and downloads refused (`empty-cache-baseline.txt`): 38 passed, 74 failed and named the binary, 8 failed and passed once it was present,
-and `evidence-input` failed with and without it. The 83 files that import `tests/vh-adlc/prepare-binary.ts` are exactly those 82 plus
-`closure-controller-resume`, which the split adds.
+cache and downloads refused. Its output, from a clean clone of the task base, is `empty-cache-baseline.txt`: 38 files passed, 74 failed and named the
+binary, 8 failed and passed once it was present, and `evidence-input` failed with and without it. So 82 of 121 need it. The three files named
+below, together with four workers at the task base: 38 pass, 28 fail, no download.
 
-`empty-cache.sh` checks the result with a stand-in for curl that counts calls and serves the locked asset. It exits 1 on any unexpected
-result, and reported none (`empty-cache.txt`; its first lines are the clone's commit and changed-file count, because the branch's tests were copied
-over a clone of `58378adc`):
+The 83 files that import `tests/vh-adlc/prepare-binary.ts` are exactly those 82 plus `closure-controller-resume`, which the split adds. The script
+`empty-cache.sh` refuses a clone with local changes and exits 1 on any unexpected result. Its output, from a clean clone of `1f2931d9`, is
+`empty-cache.txt` with no unexpected result. A stand-in for curl counts calls and serves the locked asset:
 
-- each of the 83 files loaded alone from an empty cache: all prepared, one download each. These runs select no test, so they do not run bodies
+- each of the 83 files loaded alone from an empty cache: all prepared, one download each. These runs select no test and the script requires Bun's
+  own no-match line and file count, so they prove loading and not the bodies
 - all 83 loaded at once with six workers: one download
 - `run-approval` 2, `run-directory` 25 and `settings` 39 pass alone
 - the three together with four workers: 66 pass, one download
@@ -90,86 +81,58 @@ over a clone of `58378adc`):
 - `protocol` with downloads refused: 33 pass, no download; `settings` fails, after the installer's two tries
 - the lock's holder killed with four workers waiting: one download by the waiting run, binary prepared
 
-One download per run holds when the installation succeeds. After a failed one, each worker tries again. The scope is docs-drift: files in `triage`,
-`maintenance`, `loop`, `audit` and other directories also need the binary and were left as they were.
+After a failed installation each worker tries again, so one download per run holds only when the installation succeeds. The lock is
+Perl's `flock`, which the kernel releases when the holder exits. The scope is docs-drift: files in `triage`, `maintenance`, `loop`, `audit` and other
+directories also need the binary and were left as they were. CI prepares the binary before the tests, so CI never saw the problem.
 
 ### B
 
 The fake no longer starts `process.stdout`, about 5 of 18 ms per call on a loaded host (`native-service-timing.ts`, two rounds of
 100 calls; a rough size). `native-service-differential.ts` compares old and new over 860 cases: exit code, stdout, stderr with source
-lines, carets and stack frames removed, state, call log and refs, refusals included. It now exits 1 on an unexpected difference, shown on a planted
+lines, carets and stack frames removed, state, call log and refs, refusals included. It exits 1 on an unexpected difference, shown on a planted
 defect (125 differences). Result: 0 unexpected differences at ordinary sizes. With a 1 MB blob, 4 cases where the old fake cut its output short
 and the new one returned exactly the blob's bytes; a truncation is allowed only then.
 
 `ci-compare.py` divides the changed files' ratio of total seconds by the ratio of total seconds of untouched docs-drift files over 5 s
-with the same test count, in the same two runs. The 18 files that use the fake:
+with the same test count, in the same two runs. `closure-controller` is left out because the split moved tests out of it. For the other 17 files
+that use the fake:
 
-| Compared with | A, where nothing changed for them | B |
+| Compared with | A, where nothing changed for them | Final code H |
 | --- | ---: | ---: |
-| main 46175772699 | 0.978 | 0.843 |
-| main 46171616989 | 1.045 | 0.899 |
-| main 46158869250 | 0.980 | 0.843 |
-| main 46146714323 | 1.017 | 0.876 |
-| A 46191359524 | n/a | 0.861 |
+| main 46175772699 | 0.976 | 0.821 |
+| main 46171616989 | - | 0.888 |
+| main 46158869250 | - | 0.821 |
+| main 46146714323 | - | 0.855 |
+| A 46191359524 | n/a | 0.841 |
 
-### C
-
-The shared helper has 8 tests, run ten times, including real Bun timeouts: a body that writes during the next test, a build abandoned
-while another fixture is in use, and a last test whose files must be kept and reported. 22 planted defects each fail the named test at its named source
-line and the unmutated helper passes (`shared-fixture-mutants.py`, which exits 1 otherwise). Reviews R-1 and R-2 found that earlier versions let a
-timed-out body or an abandoned build reach another test's fixture, and let tests share mutable values. Each build now has its own directory list, a
-fixture whose test fails or outlives its timeout is retired, and plain objects, arrays, maps, sets and bytes are copied for each test. Functions and class
-instances are still shared between tests.
-
-`ci-per-test.py` gives per-test seconds. File totals alone are not enough, because single files vary by up to 25% between runs. Here B and
-G have the same runner speed and the same fake, one run each:
-
-| File | B | G | Ratio | Tests that reuse the fixture | Other tests |
-| --- | ---: | ---: | ---: | --- | --- |
-| `trial-publication` | 534 | 409 | 0.77 | nine at 0.04 to 0.49 | 0.92 to 1.01 (tests over 3 s) |
-| `native-controller` | 437 | 359 | 0.82 | ten at 0.54 to 0.82 | 1.00 to 1.04 |
-| `audit-report` | 459 | 431 | 0.94 | four at 0.80 to 0.84 | 0.97 to 1.03 |
-| `closure-worker` | 438 | 443 | 1.01 | fifteen at 0.08 to 0.79, six at 1.03 to 1.13 | 1.06 to 1.48, first user 1.40 |
-
-An earlier version of this table averaged A and B as the baseline for `native-controller`; A has the slower fake, which flattered it (0.76).
-
-`closure-worker` shows no saving on CI. Its unshared tests read slower in every run after the change, for a reason that is not established. It used to
-run partly alone at the end of the run, and contention is the likely cause. Run alternately before and after on fedora-43 (base `58378adc`, then `aafb6e29`,
-twice, load 1.5 to 3), it took 515 and 452 s before and 320 and 324 s after, with the unshared tests at 0.96 to 1.00. CI is the evidence this work
-uses; the fedora result is recorded as what CI does not show.
-
-Setup apart from test time, as the helper prints it in G: each shared fixture is built in 6.9 to 20.4 s and copied in 0.2 s, and the restores
-of a file add up to 0.5 to 5.1 s (the most is 21 restores in `closure-worker`). Fixtures that are not shared are not measured, so the per-test
-times above still contain those.
-
-Module-level state was searched in `plugins/vh-adlc/scripts`: top-level `Map`, `Set`, `WeakMap`, `WeakSet` and `AsyncLocalStorage`
-everywhere, and `let` and `var` in `docs-drift`, `loop`, `triage`, `docs-impact` and the top-level files. One Map stores a path: `verified`
-in `settings-file.ts`, the installed binary's, outside the fixtures and rechecked on each use. The others are keyed by object, constant, or
-scoped to one command. `componentAudit` and `boundary` in `triage` were not read. A search cannot see state held in a closure inside a shared
-object; the one shared transport was checked by hand.
-
-### D
-
-No variant was dropped, so no family needed a mutant set. Sharing scan, prepare and verify between two `normal-preparation`
-variants was tried (`d53f9741`) and reverted (`19f9e655`): it saved 7 s of 156 on one fedora run per side, within noise. Phase 1's
-refusal mutants A, B, D and E were run on that version's `matching` variant and each failed at its refusal's assertion, with the unmutated
-control passing. They ran on freshly built state, and no test in that version covered the refusals on restored state. That file
-is now identical to the task base except for the setup import, so this is history, not evidence.
+Run B against H, where both have the fake, gives 0.98. So B takes about 11 to 18% off the files that use the fake, outside the 2 to 5% that
+no-change comparisons show.
 
 ### E
 
-`closure-controller` (9 cases) is split into `closure-controller` (5) and `closure-controller-resume` (4), the same titles. Each builds
-its own fixture, so the split costs about one more build. In run E they took 115 and 209 s, against 346 s in C. In G, on a slow runner, `closure-controller-resume` took 320 s.
+`closure-controller` (9 cases) is split into `closure-controller` (5) and `closure-controller-resume` (4), the same titles, checked against the task base.
+Both keep phase 1's shared fixture, so the split costs about one more build. In H they took 171 and 276 s, against 463 s for the undivided file in B, on a runner
+about 12% slower than H's. The split lowers the per-file number and saves no compute. The end of H's run has fewer idle workers: its last three full
+minutes average 3.8, 3.0 and 1.5 busy workers, where the last four of the main run average 1 or less. The order in which Bun hands out files was not established.
 
 ### Budgets
 
-They depend on the runner. In G, on a runner as slow as B's, 45 tests are over 30 s (52 in B) and 6 files are over 300 s: `closure-worker` 443,
-`audit-report` 431, `trial-publication` 409, `publication-bindings` 379, `native-controller` 359 and `closure-controller-resume` 320. B's six were
-`trial-publication` 537, `closure-controller` 463, `audit-report` 462, `closure-worker` and `native-controller` 440, and `publication-bindings` 380. In F, on
-a fast runner, 16 tests and no file are over. So the five-minute budget is not met on slow runners and not claimed. The list, the reasons and the next
-step are in [#230](https://github.com/michielvha/vh-adlc/issues/230). A lead, not established: in one profile the plugin's own Git calls and the binary
-digest are most of the cost ([#226](https://github.com/michielvha/vh-adlc/issues/226)). That issue counts calls and gives one profile; the CI time they cause was
-not measured.
+In H, 40 tests are over 30 s and five files over 300 s: `closure-worker` 530, `trial-publication` 431, `audit-report` 389, `native-controller` 370 and
+`publication-bindings` 323. On a fast runner (A, 1,308 s wall, before the split) four were over. The five-minute budget is not met and not
+claimed. `closure-worker` is unchanged apart from the setup import and reads 348 s on main, 440 in B and 530 in H. It used to run partly alone at the end of
+the run; contention is the likely reason and was not shown.
+
+[#230](https://github.com/michielvha/vh-adlc/issues/230) lists the 40 tests and the next step. A lead, not established: in one profile the plugin's own Git calls and the binary
+digest are most of the cost ([#226](https://github.com/michielvha/vh-adlc/issues/226)). That issue counts calls and gives one profile; the CI time they cause was not measured. This
+work leaves production code alone.
+
+Setup time is not reported apart from test time, as the test strategy asks. The logs give no setup measurement for most fixtures.
+
+### Taken out
+
+C built heavy fixtures once per file and restored them per test. Reviews R-1 to R-3 each found a blocking defect in its helper's handling of timeouts, so it was removed in
+`1f2931d9`; its last state is `4672b4c1`. D shared the first steps of two `normal-preparation` variants and saved 7 s of 156 on one fedora run per side,
+within noise; it was reverted in `19f9e655`.
 
 ### Final head
 
@@ -302,6 +265,53 @@ Dispositions: F-01, F-05 and F-07 are fixed in `1f2deffb`. F-03 is fixed by the 
 in the code comment, the Definition and this record. F-06 is fixed by the table in C, the printed fixture times and the setup figures. F-02 is the CI item: both
 checkers and every other job passed at `1f2deffb` (run G), and the final head's run is recorded below.
 
+### R-3
+
+Target: `4672b4c17c2ace80b4cf66b99e0b17b00eefb841`.
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-11-29T02-30-02-01a224ec-67bc-71f3-8acf-7205c1bb30a6.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural, the same separate-operator settings as R-1, with a fresh clone. The clone's branch tip was unchanged afterwards; its index and worktree were not checked.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `tests/vh-adlc/docs-drift/shared-fixture.ts:25-49,59-75,79-92`  
+EVIDENCE: In a Bun 1.4.5 probe, a build created a directory and stalled. The next test using that helper timed out behind the same build. Teardown received an empty cleanup list and emitted no retained-path diagnostic. In a second probe, a body resumed after its timeout while an unrelated test ran, and the wrapper put its live root back on the cleanup list. The existing regressions exercise a build that eventually resolves and a body that stays active until retirement.  
+PROPOSAL: Track build roots as they are allocated and retire a timed-out test independently of whether its promise settles. Add regressions for a build that never resolves and for a timed-out body that returns during a test using a different fixture.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `tests/vh-adlc/evidence/test-value-phase2/empty-cache.sh:23-46,57-69`, `tests/vh-adlc/evidence/test-value-phase2/empty-cache-baseline.sh:10-25`, `docs/internal/maintenance/test-value-phase2.md:31-34,76-91,301`  
+EVIDENCE: The standalone check ignores Bun’s exit status. The parallel check accepts exit 1 without checking why. With Bun 1.4.5, both a clean no-match run and an uncaught module-load error exited 1. The baseline launches separate standalone Bun processes and records no download-attempt count. The retained final output came from a modified checkout of `58378adc`. An independent macOS run at `4672b4c1` passed the 66 representative tests with one download, leaving the broader before-and-after check in the Definition unverified.  
+PROPOSAL: Make the script check Bun’s no-match diagnostic and the expected file count, and reject load errors. Retain commit-bound cold-cache results for the standalone and parallel runs promised by the Definition, with download counts and clear labels for runs that execute no test bodies.
+
+FINDING: F-03  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `docs/internal/maintenance/test-value-phase2.md:63-66,124-143,301-303`  
+EVIDENCE: The linked logs reproduce the timing tables and the new fixture build, copy and restore figures. Those setup costs still sit inside the reported test durations. The logs provide no separate setup measurement for B or for unshared fixtures, so the R-2 F-06 disposition remains incomplete. B and G also use different binary setup paths. B uses the root preload and G uses per-file imports, so the comparison includes that change alongside C and E. [Run B](https://github.com/michielvha/vh-adlc/actions/runs/46193458136), [Run G](https://github.com/michielvha/vh-adlc/actions/runs/46208799352), [Test strategy](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/test-strategy.md#time-budgets)  
+PROPOSAL: Report comparable setup and test execution times separately on CI. Describe the B-to-G totals as a comparison of the two tested configurations and keep the setup measurement open until both sides are measured.
+
+FINDING: F-04  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `docs/internal/maintenance/test-value-phase2.md:5-8,159-172`  
+EVIDENCE: The recorded owner authorization calls for files under the five-minute budget. Run G has six files above that budget, including `closure-controller-resume` at 320.07 seconds. Issue #230 tracks those overruns. The supplied direction to record journeys exceeding 30 seconds gives no disposition for the separate five-minute requirement. [Owner authorization](https://github.com/michielvha/vh-adlc/issues/170#issuecomment-7245881535), [Run G](https://github.com/michielvha/vh-adlc/actions/runs/46208799352), [Issue #230](https://github.com/michielvha/vh-adlc/issues/230)  
+PROPOSAL: Keep the per-file budget open until the files meet it on representative Linux CI or the owner explicitly accepts the six overruns as residuals.
+
+FINDING: F-05  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `docs/internal/maintenance/test-value-phase2.md:164-171`, issue #230’s run G update  
+EVIDENCE: Issue #230 lists the journeys from the faster run E and gives a count of 45 for run G without identifying the full set. The run G update also calls the two closure resumes at about 97 seconds the worst tests. Run G logs `normal resolve preserves the complete original hunk and recovers a lost close response` at 125.45 seconds. [Issue #230 update](https://github.com/michielvha/vh-adlc/issues/230#issuecomment-7248817880), [Run G](https://github.com/michielvha/vh-adlc/actions/runs/46208799352)  
+PROPOSAL: Record the over-30-second journeys and their measured times in #230, and correct the longest-test claim.
+```
+
+Dispositions: F-01 by the workstream orchestrator's rule, C is taken out (`1f2931d9`) and moves to a follow-up. F-02 the script checks Bun's own no-match line and file count and
+refuses a modified clone, and both sides were rerun from clean clones. F-03 the comparisons are between whole runs and the setup measurement is stated as missing. F-04
+the five-minute budget is not met; the owner's decision on the remaining files is asked in the merge request. F-05 #230 is corrected and lists the 40 tests.
+
 ## State
 
-Review pending: R-3 on the commit that records this, after its CI.
+Review pending: R-4 on the commit that records this, after its CI.
