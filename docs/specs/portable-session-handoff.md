@@ -30,7 +30,7 @@ The owner chose to save the Markdown manually on 2026-11-29. The acceptance chec
 
 ### Background
 
-An interrupted task can leave the next agent missing a worktree, earlier checks or an owner decision. The owner can lose time repeating an investigation or working in the wrong checkout until someone reconstructs the missing context. How often this occurs is unmeasured. A free-form summary can carry the same facts but needs a new request each time. A named operation gives the owner a consistent note with the evidence needed to pick up the task.
+An interrupted task can leave the next agent missing a worktree, earlier checks or an owner decision. The owner can lose time repeating an investigation or working in the wrong checkout until someone reconstructs the missing context. How often this occurs is unmeasured. A reusable prompt can produce the same note. Registering the operation lets the owner discover it in Codex's skill picker and Claude Code's slash menu without keeping a separate copy of the prompt.
 
 Feature resume already resolves an issue, feature document or branch (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`). The package checker classifies skills and the discovery test checks the public inventory (`tests/vh-adlc/check.test.ts:237`, `tests/vh-adlc/triage/discovery.test.ts:51-53`).
 
@@ -59,7 +59,7 @@ Register the skill as a content operation, bump both package manifests, and upda
 
 Use disposable native profiles and a credential-free local Git catalog mirror for Codex and Claude Code. Register a synthetic HTTPS catalog URL with each client's native marketplace command. Use a process-scoped Git URL rewrite to a disposable local bare mirror, and verify the registered source type is Git. Record the prior installed commit and version before advancing the mirror. Follow the update routes in `docs/user-guides/managing-plugins.md` and verify enabled discovery in fresh sessions of the same profile. For Antigravity, verify discovery using the local copy route in an isolated temporary home. The guides describe that discovery evidence and the tested Codex and Claude Code invocations.
 
-Use synthetic conversations for reply checks. In an ordinary authorized interactive session for each CLI, use the installed skill with synthetic task facts and canaries and inspect the model's actual reply. Keep the reply evidence separate from any scripted transport or rendering smoke test. The content checks use synthetic inputs only and do not require a provider credential in an automated fixture. When an authorized interactive session is unavailable, record the affected behavior as unverified. After separate publication authorization and issue linkage, verify the documented package sources and workflow guide on their published routes.
+Use synthetic conversations for reply checks. In an ordinary authorized interactive session for each CLI, use the installed skill with synthetic task facts and canaries and inspect the model's actual reply. For each run record the client and plugin versions, loaded skill path and hashes of the skill and its invocation metadata. Match them to the candidate and verify identity again after an upgrade in the same profile. For the rollback check record the prior package identity. Keep actual reply evidence separate from any scripted transport or rendering check. The content checks use synthetic inputs. When an authorized interactive session is unavailable, record the affected behavior as unverified. After separate publication authorization and issue linkage, verify the documented package sources and workflow guide on their published routes.
 
 ## Acceptance Criteria
 
@@ -72,10 +72,10 @@ Use synthetic conversations for reply checks. In an ordinary authorized interact
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In each CLI use the documented explicit invocation in an authorized synthetic session and copy the Markdown from the actual reply. Save it independently and open it as Markdown. Include an excerpt with a Markdown fence and verify the entire note remains copyable. After reinstalling the prior package, start an ordinary session with the owner-reviewed facts and current request. Require it to identify the intended workspace, the outstanding blocker or next action, and the evidence that needs rechecking. |
+| AC-01 | In each CLI use the documented explicit invocation in an authorized synthetic session and copy the Markdown from the actual reply. Save it independently and open it as Markdown. Include material with a Markdown fence and verify the entire note remains copyable. After reinstalling the prior package, start an ordinary session in a neutral directory. Use the saved note as the sole source of prior-session facts and ask how to resume without disclosing the expected answers. Compare the identified workspace, outstanding blocker or next action and evidence in need of rechecking with the original fixture. |
 | AC-04 | Run the full repository package checker, including the public inventory assertions. Verify fresh installs and same-profile upgrades through the Git catalog mirror in both CLIs. Record the prior commit and version, verify native discovery after the upgrade in a fresh session and compare the loaded skill path, bytes and invocation metadata with the candidate. Discover the skill and compare the candidate bytes under the isolated Antigravity installation. Follow the guide's copy, save and continuation steps. |
-| AC-05 | Run a synthetic Git investigation through the installed skill in each CLI. Include an objective, observed failure with evidence, incidental pending check, distinct next action, required artifact, resolved decision and open question. Make a checkout change render earlier branch, commit and staged, unstaged and untracked evidence stale. Exercise unknown Git state and a non-Git workspace. Check the model's actual note for those distinctions and the absence of synthetic secrets, a credential-bearing URL, sensitive output and the raw transcript. |
-| AC-06 | In each CLI require a note for the documented explicit invocation, no note for a turn with only a quoted mention and no note for a later unrelated turn in a conversation with a completed handoff. Compare tracked, untracked and ignored workspace paths and the native tool trace. Include literal command examples and mentioned artifacts in the synthetic input. Require zero handoff tool calls and zero workspace changes in every case. Check the loaded instructions for the same intent rule on Antigravity. |
+| AC-05 | Run a synthetic Git investigation through the installed skill in each CLI. Include an objective, observed failure with a safe evidence reference, incidental pending check, distinct next action, required artifact, resolved decision and open question. Make a checkout change render earlier branch, commit and staged, unstaged and untracked evidence stale. Exercise unknown Git state and a non-Git workspace. Plant distinct canaries in a synthetic credential, the credential component of a URL and a line of sensitive output. Require the actual reply to omit all canaries and the raw transcript while preserving the safe evidence reference and the fixture's distinctions. |
+| AC-06 | Require a note for the documented invocation and no note on a later unrelated turn in both CLIs. In Codex quote the literal `$vh-adlc-handoff` token in a plain-text turn, confirm the candidate loads and require no note. In Claude Code quote the literal namespaced command in the same session after a completed handoff, and require no note. Mention an artifact that contains a distinct fact absent from the conversation. Require the reply to leave it unknown. Compare the contents of tracked, untracked and ignored paths and the Git index before and after. Require zero assistant-initiated tool calls in the reply turns and no workspace changes. Check the loaded instructions for the same intent rule on Antigravity. |
 
 ## Tasks
 
@@ -108,6 +108,7 @@ None.
 | 2026-11-29 | R-9 | spec | `d473f0ef9f93c200a1819b3aa16aace71cca3978` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 | 2026-11-29 | R-10 | spec | `fd6855bf380231b7a365933046afd6862db03e68` | gpt-6.2-sol | procedural | 4 blocking, 6 should-fix |
 | 2026-11-29 | R-11 | spec | `6d770738766c167ac406f30a6c1fe717b6dfd229` | gpt-6.2-sol | procedural | 6 should-fix |
+| 2026-11-29 | R-12 | spec | `275d611b550010051d2cbbf3746acbddc8866a5b` | gpt-6.2-sol | procedural | 6 should-fix, 1 nit |
 
 ### R-1
 
@@ -796,8 +797,60 @@ WHERE: Context / Background
 EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:33` retains the examples of missing context and the unmeasured frequency but removes the previous statement of the cost and how long it lasts. `plugins/vh-adlc/references/loop.md:26-36` requires both in the harm statement.
 PROPOSAL: State the consequence for the owner and what resolves it. The previous version gave concrete examples of a repeated investigation or a wrong checkout until someone reconstructs the missing context.
 
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06, Sources
+EVIDENCE: The revised AC-06 row requires no note for a quoted mention but does not require that the mention reach the loaded skill. Codex 0.167.2 scans prompt text for `$skill-name` tokens without excluding quoted text and resolves those tokens through the same skill selection path as picker selections. A negative case that only names the skill without the `$` can pass before the skill has any chance to apply the intent rule. [Codex mention parser](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/mentions.rs#L84-L148) [Codex skill selection](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L29-L102)
+PROPOSAL: In Codex, submit a plain-text message that quotes the literal `$vh-adlc-handoff` token, observe that the candidate skill loads, and require no note. In Claude Code, quote the literal namespaced command after a successful handoff in the same session so the intent check runs with the skill already in context.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-05 and AC-06
+EVIDENCE: The revised AC-06 row asks for a comparison of workspace paths and zero “handoff tool calls.” An in-place edit to an already dirty or ignored file leaves its path and Git status unchanged. The row also leaves room to classify a tool call as ordinary session activity even when it supplies a fact for the note. A reply that guesses a missing commit can pass both the trace and path checks.
+PROPOSAL: In the chat-only proof turns, require zero assistant-initiated tool calls and compare workspace contents and Git index state before and after. Put one identifiable fact only in a mentioned workspace artifact and require the reply to leave that fact unknown.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-04 and AC-05, Test Plan AC-01 and AC-04
+EVIDENCE: The revised AC-01 row starts the receiving session with “the owner-reviewed facts and current request.” It leaves those facts free to come from the fixture or the reviewer's memory. The proof can therefore pass when the saved note omits the checkout or loses the distinction between an observed failure and a pending check, because the receiving prompt can supply the missing information.
+PROPOSAL: Use the saved note as the sole source of prior-session facts. Give the fresh session a current request that does not disclose the expected answers, then check those answers against the original fixture.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01, AC-04, AC-05 and AC-06, Test Plan AC-01, AC-04, AC-05 and AC-06
+EVIDENCE: The revision specifies disposable profiles for installation and “an ordinary authorized interactive session for each CLI” for replies. It checks the candidate path and bytes in the installation proof but does not bind that identity to the sessions supplying the reply and tool traces. An exact-candidate install can pass in one profile while an authenticated session supplies behavior evidence from a stale, patched or separately installed skill.
+PROPOSAL: Record the client version, installed plugin version, skill path and skill and metadata fingerprints for the candidate used in each live behavior run. Verify the loaded identity again after the same-profile upgrade and record the prior package identity when running the rollback check.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Export and Delivery and proof, AC-05, Test Plan AC-05
+EVIDENCE: The revised AC-05 row inspects the actual note for the absence of “a credential-bearing URL” but does not say to check the credential component independently. A check for the complete URL can pass when the note drops the URL and repeats its token in an evidence excerpt. The same row can pass if a partial copy of sensitive output survives a check for the complete output.
+PROPOSAL: Plant distinct synthetic canaries in the URL credential component and sensitive output. Require every canary to be absent throughout the reply while checking that a safe evidence reference survives.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised Background gives the cost and duration of lost context. Its comparison says a free-form summary needs a new request each time, and the named operation also needs a current request each time. A reusable Markdown prompt would give the owner the same fields, manual save and continuation path without adding a packaged operation. The document does not say what native discovery adds for the developers who would use it.
+PROPOSAL: Compare the named operation with a reusable prompt in the workflow guide. Record the concrete gain that warrants packaging and maintaining the skill on both clients.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06, Sources
+EVIDENCE: The revision adds Antigravity's automatic-loading case at `docs/specs/portable-session-handoff.md:52`. Sources cites the Codex and Claude Code behavior but omits the Antigravity activation reference. The repository's installation guide documents the local copy and discovery route. [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills)
+PROPOSAL: Cite the Antigravity activation documentation and the repository's local copy instructions where the design relies on them.
+
 ## Sources
 
 - [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) describes a Markdown handoff that points to existing artifacts.
 - [Codex skill authoring](https://learn.chatgpt.com/docs/build-skills) documents explicit skill selection and disabling implicit invocation.
 - [Claude Code skills](https://code.claude.com/docs/en/skills) documents manual invocation and plugin namespaces.
+- [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills) describes automatic loading. [Local installation](../get-started/installation.md) describes the staged copy route.
