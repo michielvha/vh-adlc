@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Native CLI proof uses a simulated provider. Independent review found no blockers. Awaiting owner acceptance."
+status: planned
+status_description: "Native CLI proof uses a simulated provider. Owner accepted the spec. Task breakdown is next."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -121,6 +121,7 @@ None.
 | 2026-11-30 | R-11 | spec | `275d611b550010051d2cbbf3746acbddc8866a5b` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix |
 | 2026-11-30 | R-12 | spec | `0cb287499cf8151644f77d3f7145a9326aca021c` | gpt-6.2-sol | procedural | 4 should-fix |
 | 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | gpt-6.2-sol | procedural | 3 should-fix |
+| 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | n/a | n/a | accepted by owner |
 
 ### R-1
 
