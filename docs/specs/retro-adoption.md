@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; the host reviews since the owner chose them: R-22 found nothing blocking and its findings are fixed, R-23 found nothing, R-24 on one added limit found nothing blocking at 3b76bc2c; waiting for the owner's acceptance."
+status: planned
+status_description: "Planned: the owner accepted the document at R-24 (3b76bc2c) on 2026-11-29; tasks are next, then the claim and implementation on feat/retro-adoption."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
@@ -524,6 +524,7 @@ None.
 | 2026-11-29 | R-22 | spec | `b553805d` | claude-opus-5-5 | procedural | Host gating pass chosen by the owner after R-21 (option F), in place of another Codex spec pass: no blocking, 1 should-fix, 1 nit |
 | 2026-11-29 | R-23 | spec | `a904876a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-22 fixes: no findings |
 | 2026-11-29 | R-24 | spec | `3b76bc2c` | claude-opus-5-5 | procedural | Scoped host review of the same-key limit: no blocking, 2 nits |
+| 2026-11-29 | R-24 | spec | `3b76bc2c` | n/a | n/a | accepted by owner |
 
 ### R-1
 
