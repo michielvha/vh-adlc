@@ -21,3 +21,11 @@ two runs only show that the agents waited. The raw host streams are not kept.
 
 `bounded.ts` is the earlier size prototype of the bounded report: with 400 keys of up to 119 characters it
 printed 7,801 bytes. Its second part checks number-and-key pairs, which option B1 no longer uses.
+
+## Every field of the plan sent back
+
+Run on 2026-11-29, after review R-20. `confirm2.ts` and `confirm2.py` are the scripts above, edited so that
+the write sends back the plan's folder, and each decision's current state and source as well, all under the
+confirm value. On Claude Code 2.1.332 and Codex CLI 0.172.0 (gpt-6.2-sol, `workspace-write`), one run each,
+the results were the same as in the table: no event before "Yes.", the two planned events after it with
+every field as printed, and no call for the second "Yes.". A damaged plan was not tried on a host.
