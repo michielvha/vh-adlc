@@ -109,7 +109,7 @@ function sessionList(value, publishedAt) {
 function outcomeList(value, publishedAt) {
   if (!Array.isArray(value)) throw new Error("Outcomes must be a list");
   const outcomes = value.map((input) => {
-    const outcome = requireFields(input, ["id", "kind", "title", "detail", "recordedAt"], "Outcome", ["source"]);
+    const outcome = requireFields(input, ["id", "kind", "title", "detail", "recordedAt"], "Outcome", ["source", "sessionId"]);
     if (!["built", "decision"].includes(outcome.kind)) throw new Error("Unsupported outcome kind");
     const recordedAt = instant(outcome.recordedAt, "Outcome date");
     if (recordedAt > publishedAt) throw new Error("An outcome is newer than its publication");
@@ -121,6 +121,10 @@ function outcomeList(value, publishedAt) {
       detail: line(outcome.detail, "Outcome detail"),
       recordedAt,
     };
+    if (Object.hasOwn(outcome, "sessionId")) {
+      if (outcome.kind !== "decision") throw new Error("Only decisions can link to a session");
+      record.sessionId = outcome.sessionId === null ? null : identifier(outcome.sessionId, "Decision session ID");
+    }
     if (Object.hasOwn(outcome, "source")) {
       const source = URL.parse(line(outcome.source, "Outcome source"));
       if (source?.protocol !== "https:" || source.username || source.password) {
@@ -150,6 +154,16 @@ function validateSnapshot(input) {
   checkRevision(row.revision);
   const workstream = requireFields(row.workstream, ["id", "title", "description"], "Workstream");
   const publishedAt = instant(row.publishedAt, "Publication");
+  const sessions = sessionList(row.sessions, publishedAt);
+  const outcomes = Object.hasOwn(row, "outcomes") ? outcomeList(row.outcomes, publishedAt) : undefined;
+  if (outcomes) {
+    const sessionIds = new Set(sessions.map(({ id }) => id));
+    for (const { id, sessionId } of outcomes) {
+      if (typeof sessionId === "string" && !sessionIds.has(sessionId)) {
+        throw new Error("Decision " + id + " references an unknown session");
+      }
+    }
+  }
   return {
     schemaVersion: row.schemaVersion,
     revision: row.revision,
@@ -159,8 +173,8 @@ function validateSnapshot(input) {
       title: line(workstream.title, "Workstream title"),
       description: line(workstream.description, "Workstream description"),
     },
-    sessions: sessionList(row.sessions, publishedAt),
-    ...(Object.hasOwn(row, "outcomes") ? { outcomes: outcomeList(row.outcomes, publishedAt) } : {}),
+    sessions,
+    ...(outcomes ? { outcomes } : {}),
     ...(Object.hasOwn(row, "progress") ? { progress: line(row.progress, "Queue summary") } : {}),
   };
 }
@@ -196,18 +210,21 @@ function blockerText(blocker) {
   return prefix + blocker.id + " " + blocker.label;
 }
 
-function renderOutcomes(outcomes) {
+function renderOutcomes({ outcomes, sessions }) {
   if (!outcomes) return [];
+  const sessionNames = new Map(sessions.map(({ id, name }) => [id, name]));
   const sections = [["built", "What’s been built"], ["decision", "What’s been decided"]];
   return [...sections.flatMap(([kind, label]) => {
     const entries = outcomes.filter((outcome) => outcome.kind === kind);
     return [
       "### " + label,
       "",
-      ...(entries.length ? entries.map((outcome) =>
-        "- **" + markdownCell(outcome.title) + "**. " + markdownCell(outcome.detail) +
-        (outcome.source ? " [Source](<" + outcome.source + ">)" : ""),
-      ) : ["None recorded."]),
+      ...(entries.length ? entries.map((outcome) => {
+        const scope = outcome.sessionId === null ? "Workstream" : sessionNames.get(outcome.sessionId) ?? "Session unlinked";
+        const context = kind === "decision" ? " (" + markdownCell(scope) + ")" : "";
+        return "- **" + markdownCell(outcome.title) + "**" + context + ". " + markdownCell(outcome.detail) +
+          (outcome.source ? " [Source](<" + outcome.source + ">)" : "");
+      }) : ["None recorded."]),
       "",
     ];
   }), "### Sessions", ""];
@@ -231,7 +248,7 @@ function renderSection(snapshot) {
     "Snapshot " + snapshot.revision + " · " + snapshot.publishedAt,
     "",
     ...(snapshot.progress ? [markdownCell(snapshot.progress), ""] : []),
-    ...renderOutcomes(snapshot.outcomes),
+    ...renderOutcomes(snapshot),
     "| Work | State | Waiting on | Next step | From you |",
     "| --- | --- | --- | --- | --- |",
     ...rows,

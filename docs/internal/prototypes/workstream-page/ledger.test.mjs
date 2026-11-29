@@ -91,6 +91,25 @@ test("an explicit empty outcome feed differs from a legacy snapshot with no outc
   expect(readSnapshot(after.body).outcomes).toEqual([]);
 });
 
+test("a decision links to its session or explicitly applies to the workstream", () => {
+  const [decision] = initial.outcomes;
+  const sessionDecision = { ...decision, sessionId: "1127" };
+  const sharedDecision = { ...decision, id: "shared-decision", title: "Use one review queue", sessionId: null };
+  const { sessionId, ...unlinked } = { ...decision, id: "legacy-decision" };
+  const ledger = initializeLedger(unmanaged, { ...initial, outcomes: [sessionDecision, sharedDecision, unlinked] });
+  expect(readSnapshot(ledger).outcomes).toEqual([sessionDecision, sharedDecision, unlinked]);
+  expect(ledger).toContain("Keep API compatibility in scope** (Complete the audit trail).");
+  expect(ledger).toContain("Use one review queue** (Workstream).");
+  expect(ledger).toContain("Keep API compatibility in scope** (Session unlinked).");
+
+  const update = { ...clearProbe, outcomes: [{ ...sessionDecision, sessionId: "missing" }] };
+  expect(() => publishLedger(ledger, update)).toThrow("references an unknown session");
+  expect(() => publishLedger(ledger, {
+    ...clearProbe,
+    outcomes: [{ ...clearProbe.outcomes[0], sessionId: "1127" }],
+  })).toThrow("Only decisions can link to a session");
+});
+
 test("a queue summary follows the current snapshot and an omitted replacement cannot leave stale prose", () => {
   const before = initializeLedger(unmanaged, { ...initial, progress: "Two fixes still block the audit trail." });
   expect(readSnapshot(before).progress).toBe("Two fixes still block the audit trail.");
@@ -135,17 +154,17 @@ test("unmanaged and damaged ledgers fail closed", () => {
 
 test("GitHub references stay optional and a state must match its item type", () => {
   const { reference, ...oldSession } = initial.sessions[0];
-  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [oldSession] });
+  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [oldSession], outcomes: [] });
   expect(readSnapshot(ledger).sessions[0]).toEqual(oldSession);
   const invalidIssue = { ...oldSession, reference: { ...reference, state: "merged" } };
-  expect(() => initializeLedger(unmanaged, { ...initial, sessions: [invalidIssue] }))
+  expect(() => initializeLedger(unmanaged, { ...initial, sessions: [invalidIssue], outcomes: [] }))
     .toThrow("Invalid GitHub reference");
 });
 
 test("the dashboard receives the exact validated snapshot and text stays inert", () => {
   const title = "Audit | cleanup <!-- note --> </script><script>changed</script>";
   const session = { ...initial.sessions[0], name: title };
-  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [session] });
+  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [session], outcomes: [initial.outcomes[0]] });
   const rendered = renderDashboard(template, ledger);
   const data = rendered.match(/<script type="application\/json" id="ledger-snapshot">(.*)<\/script>/)?.[1];
 
