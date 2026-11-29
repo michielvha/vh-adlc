@@ -1,4 +1,5 @@
-import { readGit, verifiedHelperEnvironment } from "./git";
+import { readGit, readGitWithEnvironment, verifiedHelperEnvironment } from "./git";
+import { commitReads, type CommittedSettingsRead } from "./immutable-reads";
 import { readYAML } from "../settings-file";
 import { protocolPath, sha256 } from "./protocol";
 import { PUBLISHER_ENTRIES, sameLogin, type PublisherEntry } from "./identity";
@@ -506,8 +507,37 @@ export function settingsProjections(settings: Settings): { ordinary: Record<stri
 }
 
 /** Read immutable Git blob bytes. Dirty checkout files and aliases cannot replace policy. */
-export function loadCommittedSettings(repo: string, sourceCommit: string): { settings: Settings; settings_sha256: string; source_commit: string } {
+export function loadCommittedSettings(repo: string, sourceCommit: string): CommittedSettings {
+  return committedSettings(repo, sourceCommit, true);
+}
+
+/** For a caller that has just run completeHistory(), which shows that every object of this commit is present. */
+export function loadCompleteCommitSettings(repo: string, sourceCommit: string): CommittedSettings {
+  return committedSettings(repo, sourceCommit, false);
+}
+
+type CommittedSettings = { settings: Settings; settings_sha256: string; source_commit: string };
+function committedSettings(repo: string, sourceCommit: string, checkObjects: boolean): CommittedSettings {
   if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(sourceCommit)) invalid("source_commit");
+  const reads = commitReads(repo, sourceCommit);
+  if (reads?.settings && checkObjects) requireSettingsObjects(repo, sourceCommit, reads.settings);
+  const read = reads?.settings ?? readCommittedSettings(repo, sourceCommit);
+  // Every caller gets its own validated copy, so no caller can change another's settings.
+  const settings = parseSettings(structuredClone(read.value));
+  if (reads) reads.settings = read;
+  return { settings, settings_sha256: read.sha256, source_commit: sourceCommit };
+}
+
+/** Reused settings still need their commit and blob in this repository, as a fresh read would. */
+function requireSettingsObjects(repo: string, sourceCommit: string, read: CommittedSettingsRead): void {
+  const [commit, blob, end, ...rest] = readGitWithEnvironment(repo, ["cat-file", "--batch-check"], { PATH: process.env.PATH },
+    Buffer.from(sourceCommit + "\n" + read.blob + "\n")).toString().split("\n");
+  const fields = /^([a-f0-9]+) commit [0-9]+$/u.exec(commit);
+  if (end !== "" || rest.length !== 0 || fields?.[1] !== sourceCommit) invalid("source_commit");
+  if (blob !== read.blob + " blob " + read.size) invalid("committed settings file");
+}
+
+function readCommittedSettings(repo: string, sourceCommit: string): CommittedSettingsRead {
   const resolved = readGit(repo, "rev-parse", "--verify", "--end-of-options", sourceCommit + "^{commit}").toString().trim();
   if (resolved !== sourceCommit) invalid("source_commit");
   const selected = ".vh-adlc/docs-drift.yaml";
@@ -519,7 +549,7 @@ export function loadCommittedSettings(repo: string, sourceCommit: string): { set
   if (!match) invalid("committed settings file");
   const bytes = readGit(repo, "cat-file", "blob", match[2]);
   const value = readYAML(bytes, reason => { throw new SetupRequired(reason); }, { offline: true, environment: verifiedHelperEnvironment() });
-  return { settings: parseSettings(value), settings_sha256: sha256(bytes), source_commit: sourceCommit };
+  return { blob: match[2], size: bytes.length, sha256: sha256(bytes), value };
 }
 
 

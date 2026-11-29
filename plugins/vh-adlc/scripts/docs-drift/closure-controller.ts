@@ -1,4 +1,5 @@
 import { readHostedExecutor } from "./hosted-executor";
+import { withImmutableReads } from "./immutable-reads";
 import { bindRunJournal, type RunDirectory } from "./run-directory";
 import { sameAccount } from "./identity";
 import { runtimePolicyBinding, selectOriginalOperationRuntime } from "./bootstrap";
@@ -97,6 +98,9 @@ async function currentState(options: Options, inventory?: ClosureInventory, expe
 
 /** Inspection checks exact actual authority but sends no effect and grants no permission to its caller. */
 export async function checkClosurePublication(input: Options) {
+  return withImmutableReads(() => checkOneClosure(input));
+}
+async function checkOneClosure(input: Options) {
   const options = structuredClone(input);
   const result = { schema_version: 1 as const, kind: "docs-drift-closure-publication-check" as const, authority: "none" as const,
     complete: false, diagnostics: [] as string[], plan: null as SealedPlan | null };
@@ -147,6 +151,9 @@ function publicationOptions(options: Options, initial: Awaited<ReturnType<typeof
 }
 
 export async function publishClosure(input: Options, run?: RunDirectory) {
+  return withImmutableReads(() => publishOneClosure(input, run));
+}
+async function publishOneClosure(input: Options, run?: RunDirectory) {
   const options = structuredClone(input), current = await currentState(options);
   requireExecutingRuntime(current.runtime);
   const prefix = join(options.artifact_root, current.plan.manifest.operation_id), targetPath = prefix + ".closure-target.json";
@@ -160,6 +167,9 @@ export async function publishClosure(input: Options, run?: RunDirectory) {
 }
 
 export async function resumeClosure(input: Options & { journal_directory: string }, run?: RunDirectory) {
+  return withImmutableReads(() => resumeOneClosure(input, run));
+}
+async function resumeOneClosure(input: Options & { journal_directory: string }, run?: RunDirectory) {
   const options = structuredClone(input);
   if (dirname(realpathSync(options.journal_directory)) !== realpathSync(options.artifact_root)) throw Error("Original closure journal artifact root required");
   const journal = readJournal(options.journal_directory, options.repo), invocation = readInvocation(options, journal.plan);
