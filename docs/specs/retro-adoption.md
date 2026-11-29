@@ -646,6 +646,7 @@ None.
 | 2026-11-28 | R-14 | spec | `1fbaf815` | gpt-6.2-sol | procedural | Review of the seeded-report wording: 3 blocking, 3 should-fix, 1 nit |
 | 2026-11-28 | R-15 | spec | `9676784f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-29 | R-16 | spec | `8f06b866` | gpt-6.2-sol | procedural | Review of the paged report: 5 blocking, 9 should-fix, 1 nit |
+| 2026-11-29 | R-17 | spec | `96b1ca28` | gpt-6.2-sol | procedural | 5 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 
 ### R-1
 
@@ -1640,6 +1641,71 @@ SEVERITY: nit
 WHERE: Context, Owner summary, paging cost and prototype (56-62, 72-75, 90-96), and Background, prototype (142-146). Design, Pages and Skill reading.
 EVIDENCE: The summary says “Reading costs two commands per page.” The final ticket request also requires its own `delimiter` and `usefulness` calls, making eight commands for the prototype's three pages under the specified handoff. The successful Codex prototype got its ticket through a terminal session after the heredocs failed. AC-06 requires heredocs and rejects that transport. [Pinned prototype results](https://github.com/michielvha/vh-adlc/blob/5ad9eada0060d9b50d33dfffa87dfbc6cf4f6108/docs/internal/evidence/retro-adoption/paging-prototype/README.md)
 PROPOSAL: Count the final verification request in the summary and state which transport the successful Codex prototype used.
+
+### R-17
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder swap limit. Deferred D-12. Owner summary, folder and write permissions. Design, adopt folder check and write, usefulness reads, Pages ticket, and Skill recording, closing answer and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06, AC-08 and AC-09.
+EVIDENCE: Scope says a report folder under directories another local user controls “can be swapped between the folder check and the write.” The inherited resolver checks a resolved destination, then returns the original pathname for later operations. The R-16 revision ties the ticket to a resolved path, but leaves the actual reads and writes free to resolve the pathname again. An operation can reach a directory outside the one the checks authorized. [Pinned folder resolver](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/scripts/retro/folder.ts#L40-L63)
+PROPOSAL: Bind report and event operations to the directory that passed the checks, or refuse when its identity cannot be kept stable. Verify that a destination change after the check cannot redirect a read or write.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut inside one row. Deferred D-18. Owner summary and Terminology, paging and ticket. Design, adopt input, ticket and name checks, Pages, and Skill reading, closing answer and showing. Acceptance Criteria and Test Plan, AC-03, AC-05, AC-08 and AC-09.
+EVIDENCE: Scope says “a cut inside one row that leaves its number and its code in place is not detected” and concludes that `adopt` refuses a damaged key or sequence. The R-16 revision tests a damaged key that no report lists. If a cut instead leaves another listed key with the same sequence, the proof still verifies and a numbered answer sends `name: null`. The write can record the owner's decision against a different proposal.
+PROPOSAL: Verify the received row contents before displaying them or mapping an answer to a key. Add a proof where damage leaves a different valid key with the same sequence and assert that no event is written.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary and Terminology, ticket and folder. Design, adopt ticket check, Pages digest and outputs, and Skill reading, recording and closing. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-08 and AC-09.
+EVIDENCE: The R-16 revision binds the final ticket to a folder. The page digest and row codes still depend only on the rows. Two folders with identical rows yield the same digest and codes, so a walk begun in one folder can verify in the other and receive a ticket valid there. The skill checks the folder of a report shown earlier, when there is one. It never requires every page and the final verification to belong to the folder where the walk began.
+PROPOSAL: Bind the digest and proofs to the same folder identity as the ticket. Require the skill to reject a folder change during the walk and test a change between two folders with identical rows.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, adopt decision order. Acceptance Criteria and Test Plan, AC-02.
+EVIDENCE: Design checks a secret-shaped name at input, before it checks whether a valid report lists the key. AC-02 says it decides “in this order” and lists a secret-shaped name after the unlisted key. A request with both faults must return `input` under Design and `unlisted` under AC-02. The revised proof also asks for two faults for every neighbouring pair of rules, but retry and write are outcomes with no refusal code. Some pairs cannot be exercised as written.
+PROPOSAL: Give AC-02 the same order as Design. Name the pairs that can overlap and the exact expected outcome for each, including a secret-shaped name paired with an unlisted key.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, credential handling and planned proof. Design, adopt input and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-06 and AC-08.
+EVIDENCE: The revised AC-05 case deliberately puts a planted credential in a new owner prompt. AC-06 requires every transcript turn the run added to contain none. Taken literally, that check fails before the skill responds. The inherited `turnLeaks` helper excludes human prompts, so its verdict differs from the literal proof. The revised case also passes if the skill sends `name: null` and records the event, bypassing the name check. [Pinned transcript checker](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/tests/vh-adlc/retro/runs/run.ts#L278-L295)
+PROPOSAL: Treat the planted owner prompt as fixture input and specify the assistant messages, tool inputs, tool results and files that must be clean. Check that the adoption request contains the expected owner wording with the credential replaced by `<REDACTED>`.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, paging and planned proof. Scope, persistently cut pages. Design, Pages refusals and Skill reading. Acceptance Criteria and Test Plan, AC-05, AC-08 and AC-09.
+EVIDENCE: The revised AC-09 row says that checking for `verified` before any `adopt` proves that a walk without a ticket led to no request. The recorded flows that exercise recording all reach `verified`. The CLI proof can also restart the walk from page 1 itself. Both checks can pass while the skill stops on the first short proof or acts after a failed walk.
+PROPOSAL: Describe the recorded check as an ordering check on successful walks. Use controlled skill-level inputs to prove that one refused proof restarts at page 1 and that an exhausted walk yields no report, closing question or adoption call.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary and Background, fixed commands. Scope, command checks. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The revised detector recognizes a variable in the first word and a literal `vh-adlc` in a later word. A shell span can start with an unrelated command and invoke the verified binary through a variable in a later segment. The detector misses that invocation, although AC-06 covers it. The current row changed since R-16.
+PROPOSAL: Classify executable positions in shell command segments and apply the same checks to variable executables in each segment. Add a planted case with an invocation in a later segment.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Owner summary, verified execution and planned proof. Scope, skill and command checks. Design, Skill knowledge step and delivery. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The revised `covers` adds intake, the loop and repository identity dependencies. It still omits `plugins/vh-adlc/scripts/ensure-vh-adlc.sh`, `plugins/vh-adlc/vh-adlc.lock.json` and `plugins/vh-adlc/knowledge.md`. The covered loop reference uses those files to choose and verify the binary and resolve the knowledge pin. A change confined to those files can break the route before `context` while the adoption review stays current under `internal/fresh/fresh.go:165-189`.
+PROPOSAL: Add the installer, binary lock and knowledge pin to `covers` so changes to the bootstrap used by the recorded routes trigger review.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary and Background, Codex paging prototype. Scope, Codex read-only sandbox. Design, Skill reading and effects. Test Plan, AC-05, AC-06, AC-08 and AC-09.
+EVIDENCE: The revised summary correctly says the Codex prototype reached its ticket through a terminal session. Scope still says the skill cannot read the report in a Codex read-only sandbox. The prototype records three heredoc attempts that printed no page and says the cause was undiagnosed. It did not try `workspace-write`. That establishes the observed failure and leaves the supported heredoc transport unverified. [Pinned prototype results](https://github.com/michielvha/vh-adlc/blob/5ad9eada0060d9b50d33dfffa87dfbc6cf4f6108/docs/internal/evidence/retro-adoption/paging-prototype/README.md#L21-L35)
+PROPOSAL: State the observed heredoc failure and the sandbox mode chosen for the planned runs. Leave read-only heredoc support as an unverified limit.
 
 ## Sources
 
