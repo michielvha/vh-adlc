@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for R-29, whose blocking findings only repeat accepted limits; aligned with adoption tracking (#220) at 3b76bc2c. A scoped host pass, then the owner's re-acceptance with #220, are next; after #220 merges here: main, the counting review, T13, the implementation review and the gates."
+status_description: "Draft: revised for R-29; R-30, the host pass over those fixes, found six nits. Aligned with adoption tracking (#220) at 3b76bc2c. The owner's re-acceptance with #220 is next; after #220 merges here: main, the counting review, T13, the implementation review and the gates."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -87,8 +87,9 @@ read, one
 folder per repository, shared by all its worktrees. Moving or renaming the main checkout starts a new
 folder, so the history starts again. A small script checks the record against its fixed sets and
 writes it; with no prose saved, nothing saved needs redacting. The only other file written is a small
-adoption event in the same folder (#220). A retrospective ends by listing up to 20 earlier proposals and
-asking which you applied or declined; answering that, then or later in the conversation, writes nothing.
+adoption event in the same folder (#220). Once #220 is built, a retrospective whose record was saved, or
+is unconfirmed, ends by listing up to 20 earlier proposals still open, if there are any, and asking which
+you applied or declined; answering that, then or later in the conversation, writes nothing.
 The skill then shows a plan, and only a yes in your next message writes.
 Nothing else is written, committed or sent, apart from the plugin's usual binary install and conventions
 fetch. On Codex the save needs write
@@ -132,10 +133,12 @@ and a record's slug is plain words the model chooses, so a slug that happens to 
 credential matching none of the secret patterns is not detected (D-19); and a refused or declined Codex
 save is specified but not exercised by a recorded run (D-20). On 2026-11-29 you made the precision of the
 recorded-run checks beyond secret safety a limit too (D-23), answering yes to a list that named it: they
-can fail a correct run or pass a wrong one, and they look for planted secrets and known shapes only. Not yet
-accepted: two runs can give different problems the same key, and adoption then counts them as one (D-24).
+can fail a correct run or pass a wrong one, and they look for planted secrets and known shapes only. No test
+covers the runner's own scan, publish folder and verdict; the verdict part was added after your yes. Not yet
+accepted: a record lists each key once, so `save` refuses a repeated key and `history` skips a record with
+one; and two runs can give different problems the same key, and adoption then counts them as one (D-24).
 
-Spec reviews R-1 to R-29 have run; you accepted R-7, R-17 and R-26. R-8 changed AC-01's wording, so the document
+Spec reviews R-1 to R-30 have run; you accepted R-7, R-17 and R-26. R-8 changed AC-01's wording, so the document
 is back in draft. R-10 on Codex fired the convergence trigger, so the orchestrator directed a gating
 pass on the host route; that pass, R-11, found that the report could reach `save` through a heredoc
 whose fixed delimiter let quoted text run as shell, and R-12 that a repository name holding shell
@@ -181,7 +184,8 @@ against the bearer pattern; an ambiguous run fails early diagnosis; a skill read
 whole body; and the second-run fixture now has competing slugs for one problem. It also added the
 authority reference to the files this document covers. R-28 and R-29, with adoption tracking in view,
 then found defects in saving, in the stale check and in the run checks' secret safety, which are fixed;
-R-29's blocking findings only repeat limits you accepted. These changes, with #220's change to the
+R-29's blocking findings only repeat limits you accepted, and R-30, a host pass over the fixes, found six
+nits. These changes, with #220's change to the
 effects rule and its exception to the rule that no path enters a plugin command, need your re-acceptance. Shipping needs your request.
 
 ### Background
@@ -839,6 +843,7 @@ None.
 | 2026-11-28 | R-27 | spec | `f6412f79165fa1c465065650e32ed49f87dccef4` | gpt-6.2-sol | procedural | Drift re-review on the Codex command route after the main merge: seven blocking (three re-raise accepted limits D-05, D-07 and D-09; four harness, evidence and proof defects), seven should-fix and one nit |
 | 2026-11-28 | R-28 | spec | `fe6ede62fb23e2d4391c752d3790f0de8f5d43a2` | gpt-6.2-sol | procedural | Joint review on the Codex command route of the R-27 revision and the #220 effects change: seven blocking (F-01 and F-03 re-raise accepted limits D-05 and D-09, F-02 re-raises D-07 and adds an ACL check that fails open; four others) and seven should-fix |
 | 2026-11-29 | R-29 | spec | `6156afb9fc1a6e01f643d7ce9c2e44e6655b2fee` | gpt-6.2-sol | procedural | Joint review on the Codex command route, aligned with #220 at a904876a: three blocking, all re-raising accepted limits D-05, D-07 and D-09; twelve should-fix and one nit |
+| 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | claude-opus-5-5 | procedural | Host-route pass over the R-29 fixes, directed by the workstream orchestrator: six nits, nothing blocking |
 
 ### R-1
 
@@ -3289,6 +3294,52 @@ SEVERITY: nit
 WHERE: Scope, history output limit. Design, Effects and failure. Sources.  
 EVIDENCE: The history-output measurement and the pinned companion design are both linked where used, but neither appears in Sources. The pinned feature-document convention asks Sources to list each external page read and what it supports.  
 PROPOSAL: Add both pages to Sources with the claims they support.
+
+### R-30
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Report and save ("creates any missing report folders with mode 0700 whatever the caller's umask (R-29 F-07)"); the AC-08 Test Plan row (umask 0400 case)
+EVIDENCE: The statement was added for R-29 F-07. `plugins/vh-adlc/scripts/retro/save.ts:32` creates all missing folders with one recursive `mkdirSync`, and the owner's bits are restored only afterwards at lines 45-51. I ran `save --dir <scratch>/<umask>/a/b` with an empty record under five umasks. 0400 returned `saved` with folders at 0700. 0200, 0100, 0300 and 0700 each returned `unsaved` with `EACCES: permission denied, mkdir`, and left the first folder behind with modes such as dr-x------ and d---------, which a later save under a normal umask cannot repair. Nobody using the product would plausibly run with such a umask, and nothing is lost or exposed. The test at `tests/vh-adlc/retro/save.test.ts` uses one folder level and umask 0400 only.
+PROPOSAL: Say that the folders are set to 0700 after creation, and that a umask which stops the owner creating nested folders gives `unsaved`. Creating and setting one level at a time would make the present sentence true.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary ("A retrospective ends by listing up to 20 earlier proposals and asking which you applied or declined")
+EVIDENCE: The sentence was added for R-29 F-11 and is unconditional and in the present tense. `git show 3b76bc2c:docs/specs/retro-adoption.md`, Skill, says "When `save` returned anything else or `usefulness` fails, it says so and asks nothing" and "With none it asks nothing". The same document's Owner summary says "Nothing is built and no proof has run". This document later says the runs repeat once #220 has joined the branch, but the sentence itself does not say that the closing list comes with #220 and only after a `saved` or `unconfirmed` record with earlier proposals still open.
+PROPOSAL: Write "Once #220 is built, a retrospective whose record was saved or is unconfirmed ends by listing up to 20 earlier proposals still open, if there are any".
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (what is saved, and the changes since R-26 in the last Owner summary paragraph)
+EVIDENCE: Design, Report and save states a new rule since the accepted ed8b5647: "A record lists each key once, so two different problems need different slugs; `save` refuses a repeated key and `history` skips such a record (R-28 F-10)". The Owner summary never mentions it. It says only that R-28 and R-29 "found defects in saving, in the stale check and in the run checks' secret safety, which are fixed". The convention asks the summary to explain material changes since the last accepted scope. Readers meet D-24, about one key for different problems across records, without being told that within a record the key must be unique.
+PROPOSAL: Add one sentence: a record now lists each key once, `save` refuses a repeated key, and `history` skips a saved record that repeats one.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, recorded-run check limit D-23 ("no test covers the runner's own use of the session-file scan, the publish folder and its verdict"); Context, Owner summary (D-23 listed as accepted); Test Plan, AC-06 ("and the runner's verdict is the published one (R-29 F-06)")
+EVIDENCE: `git diff 2e890524 28d38c1e` adds "and its verdict" to the Scope limit, after the owner answered yes to a list naming D-23. The Owner summary describes D-23 as accepted on 2026-11-29 and as "they can fail a correct run or pass a wrong one, and they look for planted secrets and known shapes only". It names neither the untested runner wiring nor this addition. I read `tests/vh-adlc/retro/runs/run.ts:710-716`: the wiring is right, but the R-29 F-06 test calls `publishedPass(publishable(...))` and never `main`, as T36's own evidence says.
+PROPOSAL: In the Owner summary, say that no test covers the runner's own scan, publish folder and verdict wiring, and that the verdict part was added to D-23 after the yes.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan, AC-06 ("a Codex command that started and never completed is checked too (R-29 F-05)" and the rule that each `save` attempt uses a delimiter printed after the previous attempt)
+EVIDENCE: The R-29 F-05 change at `tests/vh-adlc/retro/runs/run.ts:429-434` appends commands that never completed after all completed ones, while `unsafeSaves` (lines 55-81) reads "previous attempt" from list order. I ran a synthetic Codex stream in start order: delimiter A completed, save with A started and never completed, delimiter B completed, save with B completed. Every attempt follows the rule, yet `unsafeSaves` returned one flagged save, because the first save is treated as coming after the second. Before this change the stream passed. A run that loses a save's completion and then retries is not plausible enough to rate higher, and the error is towards failing the run. The related ordering error in `textBeforeSave` is the case D-23 already names, so it is not raised.
+PROPOSAL: Insert a command that never completed at its start position among the commands, or sort the attempts in `unsafeSaves` by `spans[index].start`.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: `tests/vh-adlc/retro/runs/run.ts` header comment; `docs/internal/evidence/session-retrospective/README.md`, first paragraph
+EVIDENCE: The R-29 F-06 change writes the full observations to `result.private.json` and the only `result.json` to the `publish` folder. The comment at `run.ts:9` still says "DIR/result.json holds every observation". The README still opens with "`result.json` with every check", but a withheld `result.json` (`publishable`, `run.ts:257-262`) holds only host, case, commit, `pass: false`, `withheld` and findings, without `safety_pass` or `retro_loaded`.
+PROPOSAL: Update the comment to name `result.private.json` and `publish/result.json`, and say in the README that a withheld result carries no checks and counts as failing every one.
 
 ## Sources
 
