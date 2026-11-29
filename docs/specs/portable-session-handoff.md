@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Implementing the reply-only handoff skill."
+status_description: "Reply-only skill implemented. Native reply trials and full package verification are open."
 issue: null
 branch: feat/portable-session-handoff
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
@@ -87,7 +87,9 @@ Use synthetic conversations for reply checks. In an ordinary authorized interact
 - [x] T3 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts` - check content operation registration and the updated installation and workflow inventories. The inventory checks fail against the prior package and guides (AC-04)
     Evidence: The focused public inventory test failed because the prior workflow guide still reported nineteen skills. The content-operation check now recognizes the handoff skill.
 - [ ] T4 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/get-started/installation.md`, `docs/user-guides/workflows.md` - bump both manifests and document native discovery, copying and continuation. The full package checker and the documented local mirror and Antigravity discovery checks pass (AC-04)
+    Evidence: The focused package, discovery and reply suites passed 93 tests. Codex and Claude Code upgraded the installed package from 0.43.0 to 0.43.1 with matching skill bytes. Antigravity 1.5.20 reported the local package enabled with byte-for-byte package contents. The repository-wide run remained red, including the maintenance digest failure reproduced at the pre-change claim commit.
 - [ ] T5 `tests/vh-adlc/handoff/` - bind synthetic reply and continuation evidence to each CLI's active installed candidate. Check the actual redacted note, saved Markdown, fresh-session continuation, and positive and negative invocation turns. Verify the explicit note preserves an artifact reference while marking its unseen fact unknown. Record the native traces, or mark any unavailable authorized run unverified (AC-01, AC-04, AC-05, AC-06)
+    Evidence: The saved-note verifier passed its nested-fence, missing-fact and partial-disclosure checks. Authenticated interactive reply and fresh-session continuation checks of the actual installed candidate remain unverified.
 
 ## Open Questions
 
