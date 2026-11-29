@@ -87,7 +87,7 @@ Main's run [46257614497](https://github.com/michielvha/vh-adlc/actions/runs/4625
 | main `ba3e3c70` to main `e9522559`, no change | 0.862 | 0.846 | 0.981 |
 
 So CI shows about 8 to 10% for the docs-drift files, where two main runs differ by 2%. The local journeys gain more: 26% of the elapsed time of this publish on the Mac. I do not know why CI shows less. Single
-files vary: `closure-worker` was slower than the controls in the last comparison (1.16) and faster in the first two.
+files vary: `closure-worker` was 0.85 and 0.87 against the controls at `c2f270f8` and 1.13 and 1.16 at `53c8f57f`, which has the same code.
 
 An earlier design kept commit-determined content for the length of one command. Review R-1 showed that it hid refusals the task base makes, so it was removed. Its record and measurements are in the branch history at `aadbca9d`.
 
