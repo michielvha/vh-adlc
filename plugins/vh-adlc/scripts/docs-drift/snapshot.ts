@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { mapGitBlobs, readGit } from "./git";
-import { settingsFromTree } from "./settings";
+import { requireExactCommit, settingsFromTree } from "./settings";
 import type { Settings } from "./settings";
 import { canonicalDigest, canonicalJSON, compareUTF8, createProtocolBindings, decodeUTF8, protocolPath, sha256, withinPrefix } from "./protocol";
 import type { BlobInput } from "./protocol";
@@ -51,17 +51,17 @@ function repositoryRoot(directory: string): string {
   return root;
 }
 
-/** A snapshot also needs the ID itself to name a commit and, in a checkout, the repository's root. Elsewhere --git-dir only keeps the order of the answers. */
-function completeHistory(repo: string, commit: string, snapshot?: "checkout" | "bare"): void {
+/** A snapshot also needs the commit its ID names, which this returns, and in a checkout the repository's root. Elsewhere --git-dir only keeps the order of the answers. */
+function completeHistory(repo: string, commit: string, snapshot?: "checkout" | "bare"): string | undefined {
   commitID(commit);
   const [shallow, grafts, root, resolved] = gitAnswers(repo, [["--is-shallow-repository"], ["--git-path", "info/grafts"],
     [snapshot === "checkout" ? "--show-toplevel" : "--git-dir"], ...(snapshot ? [[commit + "^{commit}"]] : [])]);
   if (snapshot === "checkout" && realpathSync(root) !== repo) incomplete("repository root required");
-  if (snapshot && resolved !== commit) incomplete("exact commit required");
   if (shallow !== "false") incomplete("shallow history");
   if (existsSync(grafts) && readFileSync(grafts).length > 0) incomplete("grafted history");
   const missing = readGit(repo, "rev-list", "--objects", "--missing=print", "--no-object-names", commit);
   if (missing.includes(63)) incomplete("missing history objects");
+  return resolved;
 }
 
 /** Answers Git gives for one repository, from one process. A path holding a newline falls back to one process each. */
@@ -81,7 +81,7 @@ export function readCommittedTree(repo: string, sourceCommit: string): TreeBlob[
 }
 
 /** The directories stay out of the blobs, and settings discovery sees them as ls-tree would name them. */
-function readTreeInventory(repo: string, sourceCommit: string): { blobs: TreeBlob[]; paths: Set<string> } {
+function readTreeInventory(repo: string, sourceCommit: string): { blobs: TreeBlob[]; paths: string[] } {
   commitID(sourceCommit);
   const directories: string[] = [], rows: Buffer[] = [];
   for (const row of nulFields(readGit(repo, "ls-tree", "-r", "-t", "--full-tree", "--long", "-z", sourceCommit))) {
@@ -107,7 +107,7 @@ function readTreeInventory(repo: string, sourceCommit: string): { blobs: TreeBlo
   let index = 0;
   const blobs = entries.map(({ path, mode, oid }) => ({ path, mode, oid,
     bytes: mode === "160000" ? Buffer.alloc(0) : contents[index++] }));
-  return { blobs, paths: new Set([...directories, ...blobs.map(blob => blob.path)]) };
+  return { blobs, paths: [...directories, ...blobs.map(blob => blob.path)] };
 }
 
 function sorted(values: string[]): string[] {
@@ -174,7 +174,7 @@ export function captureBareSnapshot(directory: string, sourceCommit: string, opt
 }
 
 function snapshotAt(repo: string, sourceCommit: string, options: { required_inputs?: RequiredInput[] }, kind: "checkout" | "bare") {
-  completeHistory(repo, sourceCommit, kind);
+  requireExactCommit(sourceCommit, completeHistory(repo, sourceCommit, kind) ?? "");
   const { blobs, paths } = readTreeInventory(repo, sourceCommit);
   const loaded = settingsFromTree(sourceCommit, paths, blobs);
   const policy = blobs.find(blob => blob.path === "AGENTS.md");

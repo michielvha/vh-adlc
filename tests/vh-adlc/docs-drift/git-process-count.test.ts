@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, realpathSync, renameSync, rmSync, truncateSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withRuntimeValidation } from "../../../plugins/vh-adlc/scripts/docs-drift/runtime-validation";
-import { captureRepositoryState, captureSnapshot, checkFreshness, externalArtifactDirectory } from "../../../plugins/vh-adlc/scripts/docs-drift/snapshot";
+import { captureBareSnapshot, captureRepositoryState, captureSnapshot, checkFreshness, externalArtifactDirectory } from "../../../plugins/vh-adlc/scripts/docs-drift/snapshot";
 import { loadCommittedSettings } from "../../../plugins/vh-adlc/scripts/docs-drift/settings";
 import { commitAll, git, populateRepository, put } from "./repository-fixture";
 
@@ -48,6 +48,37 @@ test("a snapshot and a settings read start few processes and repeat all of them 
   expect(boundary).toHaveLength(4);
   const artifacts = directory();
   expect(spawned(() => externalArtifactDirectory(artifacts, repo))).toEqual(["rev-parse", "worktree"]);
+});
+
+/** An owned bare store that holds the commit and its history. */
+function bare(repo: string, commit: string) {
+  const store = directory();
+  git(store, "init", "--bare", "--template=");
+  git(store, "fetch", "--no-tags", "--no-write-fetch-head", "--", repo, commit);
+  return store;
+}
+
+test.each(["tree", "tag", "blob"])("a bare store refuses an exact %s ID as a snapshot", kind => {
+  const { repo, commit } = fixture();
+  git(repo, "tag", "-a", "fixture", "-m", "Fixture tag");
+  const tag = git(repo, "rev-parse", "refs/tags/fixture"), store = bare(repo, tag);
+  expect(captureBareSnapshot(store, commit).source_commit).toBe(commit);
+  if (kind === "tag") expect(() => captureBareSnapshot(store, tag)).toThrow("source_commit");
+  else expect(() => captureBareSnapshot(store, git(repo, "rev-parse", kind === "tree" ? commit + "^{tree}" : commit + DOCUMENT))).toThrow();
+});
+
+test.each(["shallow", "grafts", "missing"])("a bare store that becomes incomplete during a command refuses the next capture: %s", change => {
+  const { repo, commit } = fixture(), store = bare(repo, commit);
+  withRuntimeValidation(() => {
+    captureBareSnapshot(store, commit);
+    if (change === "shallow") put(store, "shallow", commit + "\n");
+    if (change === "grafts") put(store, "info/grafts", commit + "\n");
+    if (change === "missing") {
+      const id = git(repo, "rev-parse", commit + DOCUMENT);
+      renameSync(join(store, "objects", id.slice(0, 2), id.slice(2)), join(store, "kept"));
+    }
+    expect(() => captureBareSnapshot(store, commit)).toThrow(change === "shallow" ? "shallow history" : change === "grafts" ? "grafted history" : "missing history objects");
+  });
 });
 
 function loose(repo: string, object: string) {
@@ -118,6 +149,7 @@ test("a history read that starts failing during a command cannot pass freshness"
 test.each(["tree", "tag", "blob"])("an exact %s ID is not a commit", kind => {
   const { repo, commit } = fixture();
   git(repo, "tag", "-a", "fixture", "-m", "Fixture tag");
+  if (kind === "tag") expect(() => captureSnapshot(repo, git(repo, "rev-parse", "refs/tags/fixture"))).toThrow("source_commit");
   const id = git(repo, "rev-parse", kind === "tree" ? commit + "^{tree}" : kind === "tag" ? "refs/tags/fixture" : commit + DOCUMENT);
   expect(() => captureSnapshot(repo, id)).toThrow();
   expect(() => loadCommittedSettings(repo, id)).toThrow();
@@ -143,12 +175,14 @@ test.each([
   ["an empty yml directory", "settings suffix conflict", (blob: string, tree: string) => [`100644 blob ${blob}\tdocs-drift.yaml`, `040000 tree ${tree}\tdocs-drift.yml`]],
   ["a symlink", "committed settings file", (blob: string) => [`120000 blob ${blob}\tdocs-drift.yaml`]],
   ["a directory", "committed settings file", (_: string, tree: string) => [`040000 tree ${tree}\tdocs-drift.yaml`]],
+  ["a file and a directory of one name", "committed settings file", (blob: string, tree: string) => [`100644 blob ${blob}\tdocs-drift.yaml`, `040000 tree ${tree}\tdocs-drift.yaml`]],
   ["two entries of one name", "committed settings file", (blob: string) => [`100644 blob ${blob}\tdocs-drift.yaml`, `100755 blob ${blob}\tdocs-drift.yaml`]],
   ["no settings", "committed settings file", (blob: string) => [`100644 blob ${blob}\tdocs-drift.yaml.bak`]],
 ])("both readers refuse settings committed as %s", (_, reason, entries) => {
   const { repo, commit } = withSettingsDirectory(entries);
   expect(() => loadCommittedSettings(repo, commit)).toThrow(reason);
   expect(() => captureSnapshot(repo, commit)).toThrow(reason);
+  expect(() => captureBareSnapshot(bare(repo, commit), commit)).toThrow(reason);
 });
 
 test("an executable settings file stays accepted by both readers", () => {
@@ -166,5 +200,5 @@ test("a path holding a newline still finds the repository's grafts", () => {
 test("a file named like the revision does not stand in for a missing commit", () => {
   const { repo, commit } = fixture(), missing = (commit[0] === "0" ? "1" : "0") + commit.slice(1);
   put(repo, missing + "^{commit}", "");
-  expect(() => captureSnapshot(repo, missing)).toThrow("exact commit required");
+  expect(() => captureSnapshot(repo, missing)).toThrow("missing history objects");
 });

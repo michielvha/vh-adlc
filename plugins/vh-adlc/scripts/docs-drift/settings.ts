@@ -526,11 +526,16 @@ export function loadCommittedSettings(repo: string, sourceCommit: string): Commi
 export type CommittedSettings = { settings: Settings; settings_sha256: string; source_commit: string };
 const SETTINGS_PATH = ".vh-adlc/docs-drift.yaml", SETTINGS_CONFLICTS = [".vh-adlc/docs-drift.json", ".vh-adlc/docs-drift.yml"];
 
-/** Read settings from a complete tree inventory of a verified commit. Every entry's path is present, directories included. */
-export function settingsFromTree(sourceCommit: string, paths: ReadonlySet<string>, blobs: ReadonlyArray<{ path: string; mode: string; bytes: Buffer }>): CommittedSettings {
-  if (SETTINGS_CONFLICTS.some(path => paths.has(path))) invalid("settings suffix conflict");
+/** Refuse an ID that Git resolves to another object, as a committed settings read does. */
+export function requireExactCommit(sourceCommit: string, resolved: string): void {
+  if (resolved !== sourceCommit) invalid("source_commit");
+}
+
+/** Read settings from a complete tree inventory of a verified commit. It lists every row's path, directories and duplicates included. */
+export function settingsFromTree(sourceCommit: string, paths: readonly string[], blobs: ReadonlyArray<{ path: string; mode: string; bytes: Buffer }>): CommittedSettings {
+  if (SETTINGS_CONFLICTS.some(path => paths.includes(path))) invalid("settings suffix conflict");
   const selected = blobs.filter(blob => blob.path === SETTINGS_PATH);
-  if (selected.length !== 1 || !["100644", "100755"].includes(selected[0].mode)) invalid("committed settings file");
+  if (selected.length !== 1 || paths.filter(path => path === SETTINGS_PATH).length !== 1 || !["100644", "100755"].includes(selected[0].mode)) invalid("committed settings file");
   return parseCommittedSettings(selected[0].bytes, sourceCommit);
 }
 
