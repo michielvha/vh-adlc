@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Owner saves the Markdown returned in chat. Independent review found no blockers. Awaiting owner acceptance."
+status: planned
+status_description: "Owner saves the Markdown returned in chat. Owner accepted the spec. Task breakdown is next."
 issue: null
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
@@ -112,6 +112,7 @@ None.
 | 2026-11-29 | R-13 | spec | `6f916e59e2e07a4e3d9294ebdf39cdf4e6fc57ac` | gpt-6.2-sol | procedural | 1 blocking, 4 should-fix |
 | 2026-11-30 | R-14 | spec | `390f0912202411c5c6c7fc235b3e367e84a9e7d5` | gpt-6.2-sol | procedural | 1 blocking, 3 should-fix |
 | 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | gpt-6.2-sol | procedural | 3 should-fix |
+| 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | n/a | n/a | accepted by owner |
 
 ### R-1
 
