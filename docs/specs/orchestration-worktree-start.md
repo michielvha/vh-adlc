@@ -149,6 +149,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `54174540` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 1 nit |
 | 2026-11-29 | R-2 | spec | `b9ed9501` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 2 nit; convergence trigger fired, waiting for the owner |
+| 2026-11-29 | R-3 | spec | `fb0197b0` | gpt-6.2-sol | procedural | 4 blocking, 7 should-fix, 1 nit |
 
 ### R-1
 
@@ -363,3 +364,89 @@ SEVERITY: nit
 WHERE: Context / Background and Owner summary, Sources
 EVIDENCE: The revised Background says the incident record reports an unchanged conversation ID and a changed local job ID. The linked comment records the stop and resume arguments and says the resumed session kept its context. It gives no post-resume IDs. The document also has no Sources section mapping its external references to the claims they support. [Incident record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278)
 PROPOSAL: Limit the incident claim to the commands and context retention the record describes, or cite the output that shows the two IDs. List the external sources and their supported claims in Sources.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary and Background, Design / S-60 and S-67 alongside inherited S-15, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision moves the default-branch fetch into the sub-session's first turn. Claude Code can create the worktree from local `HEAD` or a cached remote ref before that turn starts. The fetch cannot change where the turn began. It can also observe a new remote tip after a correct launch, or fail with no rule for deciding whether the sub-session may proceed. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Resolve the remote default tip before dispatch and verify that the launch path will use that commit. Make the first report a read-only check against the recorded launch commit and hold work if the check cannot establish a match.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Background, Design / S-60 alongside inherited S-43 and the Worktree provisioning field, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revised S-60 requires the host's worktree option for a new item and sends the decision to the owner when the host offers no way to do it. Inherited S-43 also permits project provisioning. `plugins/vh-adlc/references/orchestrate.md:226` names that field specifically for a host without a worktree tool. A project with that field already configured receives two different launch instructions.
+PROPOSAL: Keep both provisioning paths in S-60 and apply the same first-turn checkout check to each. Ask the owner when neither path can provide a verified linked worktree.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / S-60 and S-67 alongside inherited S-15, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The replacement AC-05 requires a session launched under S-60 to start at the remote default tip. S-60 also covers claimed features, whose owning worktree can correctly be ahead of that tip. The criterion rejects that valid launch, while its only fixture exercises a new work item.
+PROPOSAL: Require the verified default tip for new items and the existing owning branch and commit for claimed features. Exercise both paths, including a claimed branch ahead of the default tip.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-60 and S-67 alongside inherited admission rules, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: S-60 requires an unused worktree name, but gives no way to establish that a returned worktree belongs to this dispatch after a collision or an unconfirmed launch. Claude Code opens an existing worktree of the same name. A linked worktree at the expected commit can therefore satisfy the checks in AC-05 while another session already uses it. [Claude Code worktree name reuse](https://code.claude.com/docs/en/worktrees#reuse-a-worktree-name)
+PROPOSAL: Tie each launch attempt to its work item and verify the resulting session and checkout against that attempt. If the launch result is uncertain, reconcile it before retrying or assigning the checkout.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-60 and S-67, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The revised fixture puts the local default branch one commit behind, but permits a current remote-tracking ref. Claude Code can use that cached ref and pass without exercising stale-base handling. The row also accepts a later self-report and never checks the first-turn directory or the Remote Control connection that S-60 requests. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch), [Remote Control connection status](https://code.claude.com/docs/en/remote-control#check-connection-status)
+PROPOSAL: Make both local refs stale, then exercise the installed orchestration procedure. Verify the startup directory and commit independently of the report, compare the received brief with the original, and check that the session appears in Remote Control.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary and Background, Scope / prompt visibility limit, Design / S-65 and the S-21 explanation, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: S-65 requires checking ledger sessions but gives no rule for matching them to host entries. Claude Code guarantees `cwd`, `kind` and `startedAt`, but the short job ID is limited to background sessions and the full session ID and name may be absent. A successful listing can omit a ledger session or return entries that cannot be matched uniquely. Neither case is a failed read under the S-21 explanation. [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Match entries using the recorded host identity and mark missing or ambiguous matches as unknown in the owner-facing table. Distinguish an unknown wait from a known wait whose pending request the host cannot show.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-65 and the S-51 explanation, Design / Upgrade, rollback and delivery, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revised upgrade paragraph limits the new rules to sub-sessions started after the release and says earlier sessions keep running. That reading excludes a pre-existing blocked session from S-65, although it is still in the ledger and may be unable to send the report needed for replacement. The inherited rules also require stale sessions to pause after installation and the stale orchestrator to send its owner handoff, which conflicts with the new wording that it reports nothing. `plugins/vh-adlc/references/orchestrate.md:162-181`.
+PROPOSAL: Apply startup checks to new launches and permission reporting to every ledger session the current orchestrator can observe. State that a stale orchestrator sends its existing handoff and that stale sub-sessions follow the existing pause and replacement rules.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary and Background, Scope / prompt visibility limit, Design / S-65 and S-68, Acceptance Criteria, Test Plan / AC-01 and AC-05
+EVIDENCE: After the revision removed the restart scenario, every criterion can pass without a status pass ever reporting a permission wait. AC-01 checks the text, AC-04 checks the package, and AC-05 stops at the launch report. The owner retained permission reporting as an outcome in the [scope decision](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262468666).
+PROPOSAL: Give owner notification an observable criterion with a status pass over a harmless pending approval. Check the identified session and owner report, confirm that the prompt remains unanswered, and include a failed or unobservable status read.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / S-65 and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: Running the existing `missingSentences` helper on the new S-65 returned `["S-65"]` with the sentence absent, but returned `[]` with `waitingFor` changed to `waitingfor` and also returned `[]` with the sentence inside an HTML comment. The proposed missing-sentence case therefore passes while the check accepts an incorrect JSON key or a hidden rule. `tests/vh-adlc/check.test.ts:129-137,588-592`.
+PROPOSAL: Check S-65 as operative text with case-sensitive matching for the host field and value. Add negative cases for the wrong key and a hidden sentence.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Context / Owner summary, Design / Upgrade, rollback and delivery, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The revised AC-04 promises proof through each install path. Its Antigravity check compares a workspace copy of the candidate to the candidate itself. It never exercises the documented `agy plugin install` path or checks which package the host loads. The documented VS Code Local install has its own check path too. The installation guide is absent from `covers` even though it defines these paths. `docs/get-started/installation.md:27-39,98-108`.
+PROPOSAL: Include the installation guide in `covers` and identify the exact candidate source each client will install. Verify the loaded version and reference through the documented installer paths.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Context / Owner summary and Background, Scope, Design / S-62, S-63 and S-68, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The new sentences rely on `plugins/vh-adlc/references/authority.md` for writer handoff, allowed worktree creation and exact approval to end a live session. That path is absent from `covers`. A change to those permissions can alter how the new rules operate without triggering a full re-review under the pinned feature-document standard. `plugins/vh-adlc/references/authority.md:31,94-101,189-219`.
+PROPOSAL: Add `plugins/vh-adlc/references/authority.md` to `covers` as a dependency of the new rules.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: nit
+WHERE: Introduction, Context / Owner summary and Background, Sources
+EVIDENCE: The issue and the incident and decision comments are linked inline. The document still lacks the Sources section that the pinned feature-document standard requires for external pages.
+PROPOSAL: List the issue and each cited comment in Sources with the claim each supports.
