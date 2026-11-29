@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; the host gating review the owner chose, R-22, is clean at b553805d; waiting for the owner's acceptance."
+status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; revised for R-22; waiting for a scoped host review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
@@ -351,7 +351,8 @@ The yes: only when the owner's next message plainly accepts the plan just shown,
 and, unless that fails or reports a stale plugin, sends the plan's `folder`, `decisions` and
 `confirm` as printed, through a fresh delimiter. It tells the owner each result: recorded, with the full key and decision; already
 recorded; visible but not confirmed on disk; or not recorded, with the reason, and for `conflict` the
-decision that came since; and any `warning`. A write refused as a whole recorded nothing, and it gives the
+decision that came since; and any `warning`, with the file
+`temporary` names. A write refused as a whole recorded nothing, and it gives the
 reason. After `confirm` is refused it makes a new plan for all of them, and after
 `changed` for those refused as `changed`, and asks again. Any other message
 is not a yes: a changed answer gets a new plan, a no or another subject records nothing, and a plan is never
@@ -411,7 +412,7 @@ version, and `adopt` refuses to write over its slot.
 - [ ] AC-01: For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only
       file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence
       and whose bytes are the canonical event, with `report` the latest valid report; the folder sync
-      succeeded, the temporary file is gone or the result carries a `warning` naming it, no record changed,
+      succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed,
       and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
 - [ ] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
       applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do
@@ -444,8 +445,8 @@ version, and `adopt` refuses to write over its slot.
 - [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
       with proposals ends with those proposals, in order, each with its number, category, home class and
       source, a count of the rest, and one question, with no event written; an answer by name or number that
-      fits proposals of the list in the conversation leads to a plan holding exactly those, and a yes to the
-      results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
+      fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
+      those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
       a skip or no answer writes nothing; with no eligible key, no question is asked.
 
 ## Test Plan
