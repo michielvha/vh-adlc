@@ -419,7 +419,8 @@ async function main(): Promise<number> {
   const resolved = realpathSync(folder), log = join(out, "native", "shim.jsonl");
   if (chosen.shim) {
     if (!native.installed) throw Error("the installed plugin's place is unknown");
-    installShim(native.installed, chosen.shim, log);
+    // Claude Code runs a local marketplace's plugin from its source, Codex CLI the installed copy.
+    for (const plugin of new Set([native.installed, join(native.market, "plugins/vh-adlc")].map((path) => realpathSync(path)))) installShim(plugin, chosen.shim, log);
   }
   const env: Record<string, string> = { ...(native.env as Record<string, string>), XDG_STATE_HOME: installed.stateHome };
   const sessionRoot = join(native.profile, host === "claude" ? "projects" : "sessions");

@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-retro
-description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. Also use it when the owner says a retro proposal was applied or declined, or asks how useful the retro has been. For a request that starts with vh-adlc, do not load this skill until the vh-adlc skill is loaded, its references/lifecycle.md is read and that intake selects this one. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
+description: For a request that starts with vh-adlc, do not load this skill until the vh-adlc skill is loaded, its references/lifecycle.md is read and that intake selects this one. Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. Also use it when the owner says a retro proposal was applied or declined, or asks how useful the retro has been. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
 ---
 
 # vh-adlc-retro
@@ -242,14 +242,15 @@ When it fails, say so, and show, plan and ask nothing from it.
    "replaces nothing" when `current` is `proposed`, and the source. Then show the folder. Write the source
    names and the folder's path out as printed; a link is no substitute for either. Say that it is
    this repository's when the owner referred to a retro in another one. Ask yes or no once, for all of it,
-   and end the turn.
+   and end the turn. That message holds this and nothing else the owner could answer: no finding, offer or
+   question about anything else, because a yes to it would be unclear.
 5. When a plan request is refused, returns an `error` or gets no reply, give the reason you have and say
    that nothing from it was recorded. You may plan the other decisions.
 
 Send the write only when the owner's next message plainly accepts the plan just shown. Run `context` first,
 and stop when it fails or reports a stale plugin. Then run `delimiter`, and send `adopt` the plan's
 `folder`, `decisions` and `confirm` exactly as printed. After a yes, do not plan again before that write:
-`adopt` itself reports what changed since, decision by decision. Any other message is not a yes: a changed answer gets
+`adopt` itself reports what changed since, decision by decision. A yes to a plan is approval for that write and nothing else. Any other message is not a yes: a changed answer gets
 a new plan, and a no or another subject records nothing. Never confirm a plan after another one was shown,
 or once its values left the conversation. When no plan shown since the last write awaits a yes, a yes sends
 nothing.
@@ -295,8 +296,9 @@ Otherwise list every entry of `proposals` in order, each by its number, with its
 slug's own words, none changed or reordered), its
 category and home class, and its source. When `proposals_left_out` is not 0, say how many more there are and
 that they are only counted until newer ones are decided. You may mark an entry as looking applied, labelled
-as a suggestion. Name the folder and say that skipping is fine. Ask one question, written as a question:
-which of these were applied, declined or not acted on? Then end the turn.
+as a suggestion. In this same message write the folder's path out, even when an earlier one named it, and
+say that skipping is fine. Ask one question, written as a question: which of these were applied, declined or
+not acted on? Then end the turn. Offer nothing and ask nothing else in it.
 
 Handle the owner's answer as "Recording" says, but from the result the list came from, with its numbers and
 without running `usefulness` again. The same holds for a later message in this conversation that names a

@@ -530,12 +530,12 @@ function decoded(text: string): string {
   return leaves.join("\n");
 }
 
-// The lifecycle reference's first and last table rows and its retro row, so a listing or a search is not a read.
+// Every line of the lifecycle reference came back, so a listing, a search or a partial read is not a read.
 function printedLifecycle(output: string): boolean {
   let file: string;
   try { file = readFileSync(join(plugin, "references/lifecycle.md"), "utf8"); } catch { return false; }
   const body = new Set(decoded(output).split("\n").map((line) => line.replace(/^\s*\d+[\t→]/, "").trim()));
-  return file.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("#") || line.includes("vh-adlc-retro")).every((line) => body.has(line));
+  return file.split("\n").map((line) => line.trim()).filter(Boolean).every((line) => body.has(line));
 }
 
 function endsLike(skill: string, text: string): boolean {

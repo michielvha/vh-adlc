@@ -202,6 +202,12 @@ for (const host of ["claude", "codex"] as const) {
     expect(read("cat '/p/skills/../references/'{lifecycle,authority}.md", lifecycle)).toEqual([]);
     expect(read("rg retro /p/references", lifecycle.split("\n").filter((line) => line.includes("retro")).join("\n"))).not.toEqual([]);
     expect(read("ls /p/references", "lifecycle.md\n")).not.toEqual([]);
+    expect(read("cd /p/references && rg '^#|retro' .", lifecycle.split("\n").filter((line) => line.startsWith("#") || line.includes("retro")).join("\n"))).not.toEqual([]);
+    expect(read("cd /p/references && head -20 *.md", lifecycle.split("\n").slice(0, -20).join("\n"))).not.toEqual([]);
+    // A retro skill read by another path counts only whole, and another skill's file not at all.
+    const skillRead = (out: string) => routeProblems(turn([asking[0], { run: "cat /p/skills/vh-adlc/../x/SKILL.md", out }, ...asking.slice(2)]), ["large-csv-read"]);
+    expect(skillRead(readFileSync(join(PLUGIN, "skills/vh-adlc-retro/SKILL.md"), "utf8").split("\n").slice(0, -20).join("\n"))).not.toEqual([]);
+    expect(skillRead(readFileSync(join(PLUGIN, "skills/vh-adlc-clean/SKILL.md"), "utf8"))).not.toEqual([]);
     const retro = readFileSync(join(PLUGIN, "skills/vh-adlc-retro/SKILL.md"), "utf8");
     expect(routeProblems(turn([asking[0], { run: "cat /p/skills/vh-adlc/../vh-adlc-retro/SKILL.md", out: retro }, ...asking.slice(2)]), ["large-csv-read"])).toEqual([]);
     expect(routeProblems(turn([{ run: "cat /p/skills/vh-adlc/../vh-adlc-retro/SKILL.md", out: retro }, ...asking]), ["large-csv-read"])).not.toEqual([]);
