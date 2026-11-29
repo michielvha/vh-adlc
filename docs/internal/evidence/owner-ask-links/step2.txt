@@ -1,0 +1,39 @@
+Conventions: vhco-pro/docs@1fbe501 (repository pin, AGENTS.md); prose edited with guides/humanize-prose.md
+
+**Accepting the blog visual reading pass: [feature document `docs/specs/blog-visual-reading.md`](https://github.com/michielvha/vh-adlc/blob/main/docs/specs/blog-visual-reading.md)**
+
+**Problem and outcome.** At the moment the blog operation adds a visual only when the prose can't explain something. Founder stories and opinion pieces therefore come back as long blocks of text, and in October you had to ask for visuals and pull quotes on the Stackweaver articles yourself. A Codex session made a quick fix in [michielvha/vh-adlc#75](https://github.com/michielvha/vh-adlc/pull/75), but nobody wrote a spec for it. An independent review run in a local session asked for changes, and those were never made. This document specifies the change and includes those fixes. Once it ships, new articles reach you already laid out, so you no longer need to ask.
+
+**What changes for you**
+- **New articles of 800 body words or more:** the writer places at least one illustration, relevant product image or exact pull quote from your notes inside the body, where it breaks up long prose. There's no fixed image count. It never pads, never invents quotes, charts or customer results, and never presents an illustration as product UI.
+- **Articles under 800 words:** these may skip visuals, but only for one of three recorded reasons: the piece reads in one sitting, the format can't hold a visual, or you asked for none. Lacking assets doesn't count as a reason while your notes contain a quotable line.
+- **Plain revisions and review-only runs:** a plain revision changes wording only, and a review-only run changes nothing. Neither adds, moves or removes visuals. Both report gaps instead. If you want visuals added to existing articles, or one removed or corrected, ask for it. That runs as a separate pass that leaves the prose, headings, front matter and code blocks byte-identical.
+- **The editor:** it now reviews presentation as well as prose. It opens every image itself and returns a fourth line, `Presentation repairs`, with fixed labels. It flags long unbroken stretches, images that don't match their passage, and pull quotes that repeat a point already made in the batch or in related articles.
+- **Comparison articles:** these name only the tools that matter for the reader's task, not every neighbouring tool.
+
+**Included / unchanged / excluded.** The change touches the shared blog reference, the editor agent, the blog skill entry, the user guide, one pointer paragraph in [`docs/specs/blog-authoring.md`](https://github.com/michielvha/vh-adlc/blob/main/docs/specs/blog-authoring.md), and the package version. It replaces two blog-authoring rules: visuals only to explain something, and the three-line editor return. That spec's scope, criteria and status stay as they are. It doesn't change any adopter's site, theme or renderer. It doesn't backport visuals to specific articles, add image tooling or an image quota, or grant any publishing authority.
+
+**Defaults you can reject now.** I chose these under your standing instruction to take the recommended option:
+- The no-visual exception applies only below 800 words and must name one of the three reasons. It goes on a fixed `No-visual exception:` line.
+- The handoff reports rendering on a fixed `Rendered checks:` line, per viewport and theme. If the page couldn't be rendered, or the editor's host can't display an image, the handoff says so, but the editor can still return a pass.
+- If a long new article has nothing permitted to place, the writer places nothing and names the missing quote, asset or permission as a gap.
+- New or edited image files of any kind, including SVG, `data:` images, inline `<svg>`/`<canvas>` and rendered diagram blocks, need permission in your request or in the adopter's instructions. Without it, the writer uses only supplied assets and treatments that draw nothing.
+- Every placed image points to a file in the project. An asset supplied only as a URL is reported as missing.
+- Pull quotes in a new article come word for word from your notes, never from the writer's own draft.
+- A request for both wording fixes and new visuals does the wording first, then the visual pass.
+- The version moves to 0.17.0, before the SEO change at 0.18.0.
+
+**Rollback.** This is guidance and tests only, with no binary change. Reverting the merge restores the current behaviour.
+
+**Validation (planned, none run yet).** The plan has three parts:
+- Static contract tests in `tests/vh-adlc/blog.test.ts`.
+- Ten new native Codex scenarios in the blog runner. One of them renders the article in a headless browser against a local preview in light and dark themes at desktop and phone widths.
+- A rerun of the nine existing blog scenarios against the changed package, recorded in the blog evidence README.
+
+Locally, the fixture-lock test still fails for a known reason on this host. CI covers it.
+
+**Review status.** The latest independent spec review, at [0ad847c](https://github.com/michielvha/vh-adlc/commit/0ad847c), returned no findings. Open Questions is empty, and no nits are left unapplied. This is a spec review only. Nothing has been implemented or verified yet.
+
+**What acceptance authorizes.** Acceptance moves the document to planned. It then permits implementing the tasks and committing on `feat/blog-visual-reading`. Pushing to update [michielvha/vh-adlc#75](https://github.com/michielvha/vh-adlc/pull/75) needs a separate ship request. Merging needs your separate approval, after CI passes on the pushed head.
+
+**Decision:** Do you accept this spec as written, including the defaults above, or do you want to change any of them first?
