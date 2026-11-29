@@ -185,8 +185,8 @@ a `recurring` listing there counts as recurrence (R-1 F-07).
 
 Not handled: a recurrence that #101 saved under a newer slug is not counted for the older key (R-2 F-18).
 
-Not handled: when two runs gave different problems the same key, they are one proposal here, as in #101
-(#101's R-29 F-09): one decision covers both, and either one found again counts as recurrence. The plan shows
+Not handled: when two runs gave different problems the same key, they are one proposal here, although #101's
+history compares by judgement (#101's R-29 F-09): one decision covers both, and either one found again counts as recurrence. The plan shows
 the key and the latest report listing it, which may let the owner notice but does not tell them apart.
 
 Not handled: on Linux, a default POSIX ACL on the report folder reaches event files, as in #101.
