@@ -1,8 +1,8 @@
 ---
 status: draft
-status_description: "Revised after spec review R-1 with the owner's Q1 answer; waits for a new Codex spec review and the owner's acceptance."
+status_description: "Narrowed on the owner's answer after spec review R-2; waits for a new Codex spec review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/239
-goal: "Every orchestrated sub-session works in its own worktree from its first turn, and one waiting on a permission prompt is found by the status pass and put to the owner with the commands that restart it with its context."
+goal: "Every orchestrated sub-session works in its own worktree from its first turn, and one waiting on a permission prompt is reported to the owner by the status pass."
 covers:
   - docs/specs/workstream-orchestration.md
   - docs/specs/orchestration-archive-rules.md
@@ -10,140 +10,124 @@ covers:
   - tests/vh-adlc/check.test.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
+  - .agents/plugins/marketplace.json
+  - .claude-plugin/marketplace.json
 ---
 
 # Plan: Sub-sessions start in their worktree
 
 This feature adds the worktree rules of [#239](https://github.com/michielvha/vh-adlc/issues/239) to the
-orchestration reference. It amends the required sentences of
+orchestration reference. It adds required sentences to those of
 [workstream orchestration](workstream-orchestration.md) and
-[orchestration archive rules](orchestration-archive-rules.md), which stay unchanged.
+[orchestration archive rules](orchestration-archive-rules.md), and replaces none.
 
 ## Context
 
 ### Owner summary
 
 On 2026-11-29 a sub-session hung for hours on an `EnterWorktree` permission prompt that Remote Control
-never showed. With this feature, the orchestrator starts every sub-session in its worktree, and the
-session's first report shows that it is in the right place before it writes. Sub-sessions never call
-`EnterWorktree` or `ExitWorktree`, and moving the assigned work to another worktree takes a fresh session
-and the usual handoff.
+never showed. With this feature the orchestrator starts every sub-session in its worktree, and the session
+confirms that before it writes. Sub-sessions never call `EnterWorktree` or `ExitWorktree`. Moving the
+assigned work to another worktree takes a fresh session and the usual handoff; a new branch in the same
+worktree does not. Auxiliary worktrees use `git worktree add` only where a rule already allows them.
 
-The status pass also finds sub-sessions waiting on a permission prompt. The orchestrator reports each one
-to the owner with the exact stop and resume commands, and runs them only on the owner's yes for that
-restart. It never answers the prompt. This grants no standing permission, so the authority table stays as
-it is. It is narrower than the issue, where the status pass resumes the session itself; the owner chose
-it after R-1
-([answer](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262057216)).
+The status pass reports every sub-session waiting on a permission prompt to the owner. The orchestrator
+does nothing else about it: a restart stays with the owner, case by case, as today.
 
-The issue says a new branch needs a fresh session. This spec says another worktree does, as the
-orchestrator [clarified](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259560576) about
-its own wording. `git worktree add` gains no new grant.
+Since R-2 the owner [narrowed](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262468666)
+the feature: the written stop-and-resume procedure, the S-23 change and the live restart scenario are gone
+(D-01 to D-03). That replaces the owner's earlier
+[answer](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262057216), in which the
+orchestrator gave the exact commands. The same comment makes the branch wording the owner's choice; the
+issue's text says "new branch".
 
-There is no script, watcher or settings change. The commands are Claude Code's; another host uses its
-equivalent or the orchestrator asks the owner. Both manifests move to the next minor above main's, 0.44.0
-today. The planned proof is the rule-text test, one written Claude Code scenario and an isolated install
-through each catalog. None has been run. Acceptance authorises building this on its feature branch;
-merging and releasing stay separate.
+There is no new permission, script, watcher or settings change. Both manifests move to the next minor
+above main's, 0.44.0 today. The planned proof is the rule-text test, one observed launch and a check of
+each install path; none has been run. Acceptance authorises building this on its feature branch. Merging
+and releasing stay separate.
 
 ### Background
 
 Harm: a hidden prompt stops a sub-session until someone notices, and it doesn't heal. It happened once,
-for hours ([#239](https://github.com/michielvha/vh-adlc/issues/239)). The simplest alternative is to
-change nothing and let the owner notice, which is how those hours were lost. Rule text that makes the
-status pass look, and keeps sessions from reaching that prompt, adds no machinery. A standing permission
-to restart sessions was rejected: Claude Code reports `permission prompt` for prompts the owner can see
-too (R-1 F-01).
+for hours. The simplest alternative is to change nothing and let the owner notice, which is how those
+hours were lost. Rule text that keeps sessions from reaching that prompt, and makes the status pass look,
+adds no machinery.
 
 At `886a6915`:
 
-- S-15 already gives a new work item a fresh worktree from an up-to-date default branch, and S-43 says
-  where it comes from (`plugins/vh-adlc/references/orchestrate.md:95-97`). Neither says the session starts
-  in it before its first turn.
-- S-23 allows an interrupt only for an emergency stop, and the explanation says to steer everything else
-  by message (`plugins/vh-adlc/references/orchestrate.md:142-144`).
-- Ending a live session needs separate approval for that exact action
-  (`plugins/vh-adlc/references/authority.md`, the "Tag, release, deploy" row).
+- S-15 gives a new work item a fresh worktree from an up-to-date default branch, and S-43 says where it
+  comes from (`plugins/vh-adlc/references/orchestrate.md:95-97`). Neither says the session starts in it.
+- The status pass lists each sub-session's state, and the reference names no check for a permission
+  prompt (`plugins/vh-adlc/references/orchestrate.md`, Status pass).
 - A session in a linked worktree gets `continue` from `isolation()`
   (`plugins/vh-adlc/scripts/loop/claim.ts`).
 - Outside named roles, sessions never create a worktree (`plugins/vh-adlc/references/authority.md:93`).
-- The orchestrator stopped and resumed the stuck session; its
-  [record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278) gives the observed
-  fields and commands. It reports that the conversation stayed the same and the local job ID changed.
-- Required sentences are read from two documents and checked only for presence
-  (`tests/vh-adlc/check.test.ts`, `requiredSentences` and `missingSentences`).
+- The incident record shows the stuck session's `waitingFor: permission prompt` in `claude agents --json`
+  ([record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278)).
+- Required sentences are read from two documents (`tests/vh-adlc/check.test.ts`, `requiredSentences`).
 
 ## Scope
 
-In scope: the sentences under Design and the one explanation line S-23 makes wrong, both in
-`references/orchestrate.md`; the test that reads them; the version.
+In scope: the sentences under Design, in `references/orchestrate.md`; the test that reads them; the
+version.
 
-Out of scope: `references/authority.md`, `loop.md`, skills, scripts, a watcher, the `implement_worktree`
-setting, and the host's own prompts. The incident table keeps its sixteen rows, which a test fixes.
+Out of scope: stopping or resuming a session, S-23, `references/authority.md`, `loop.md`, skills, scripts,
+a watcher and the `implement_worktree` setting. The incident table keeps its sixteen rows, which a test
+fixes.
 
 Not handled: telling a hidden prompt from one the owner can see, because the host reports the same state;
-the owner decides each case (R-1 F-01).
-Not handled: rolling an installed client back, because a repository revert reaches clients only when they
-update; an orchestrator follows the rules of the plugin it runs (R-1 F-08).
+the status pass reports both (R-1 F-01).
 
 ## Design
 
 ### Required sentences
 
-A sentence here with an ID from an earlier document replaces it; a new ID adds one. Each is stated
-exactly in the reference, under the section its heading names.
+Each is stated exactly in the reference, under the section its heading names. All IDs are new.
 
 **The brief** (`## The brief`):
 
-- S-60: Start every sub-session in its own worktree from its first turn: for a new work item on Claude Code, `claude --bg --worktree <unused name> --remote-control "<title>" "<brief>"`; for a claimed feature, start the session with its owning linked worktree as the working directory and without `--worktree`.
-- S-67: The sub-session's first report gives its worktree path, branch and starting commit; when that is not a linked worktree of its own, or a new work item does not start at the up-to-date default branch, or a claimed feature's owning worktree is the primary checkout, it writes nothing and the orchestrator asks the owner.
+- S-60: Start every sub-session in its own worktree from its first turn: a new work item with the host's worktree option and an unused name (on Claude Code, `claude --bg --worktree` with `--remote-control`), a claimed feature with its owning linked worktree as the working directory; pass the title and brief as literal arguments, and when the owning worktree is the primary checkout or the host offers no way to do this, ask the owner before starting.
+- S-67: Before any write, the sub-session fetches the default branch and reports its worktree path, branch and commit; when the worktree is not its own linked one, or a new work item does not start at the fetched default-branch tip, it writes nothing and the orchestrator asks the owner.
 - S-61: A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
 - S-62: When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, and it writes only after the owner's handoff; a new branch in the same worktree needs no fresh session.
 - S-63: For auxiliary work an authority rule already lets a sub-session do in another worktree, it uses `git worktree add` and works there by absolute path; this rule grants no worktree creation and never moves the assigned work.
 
 **Status pass** (`## Status pass`):
 
-- S-65: On Claude Code, each status pass reads `claude agents --json` and puts every background sub-session in the workstream ledger that shows `waitingFor: permission prompt` to the owner under the stuck-prompt rule.
+- S-65: Each status pass checks whether any sub-session in the workstream ledger waits on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) and reports each one to the owner with its name, working directory and the pending request where the host shows it; where the host cannot show this, the status table says so.
+- S-68: A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
-**Communication and stops** (`## Communication and stops`):
-
-- S-23: Steer a sub-session by message; interrupt only for an emergency stop, tell the owner at once, and leave resuming it to the owner; the one other stop is a restart the owner approved under the stuck-prompt rule.
-- S-64: Stuck-prompt rule: ask the owner about that one restart, naming the session, its conversation ID and job ID, its working directory and whether that is its own linked worktree, the pending tool call when the host shows it, and the exact stop command and resume command with `--remote-control`; one yes covers one stop and one resume, and the orchestrator never approves, answers or bypasses the prompt and never removes the session or its worktree.
-- S-66: On that yes, record it in the workstream ledger, re-read the session and withdraw the ask if it no longer waits, then stop it, confirm it has stopped, and resume the full conversation ID from its original working directory; the conversation stays the same and the ledger records the new job ID, and when any step fails, is unknown, opens a copy or is found unfinished on a later pass, record the session as failed and ask the owner without retrying.
-
-The line `steer everything else by message` at `orchestrate.md:144` gains "apart from a restart the owner
-approved under the stuck-prompt rule". S-65 relies on S-21, so a failed read leaves the state unknown.
-S-51 comes first: a stale orchestrator follows the stale-session rules and restarts nothing. A session
-that shows the same prompt after a resume is a new ask. A resume is not a new start, so the batch limit
-does not apply, and the session already counts toward the live-session limit.
+S-65 relies on S-21, so a failed read is unknown and is retried on the next pass. S-51 comes first, so a
+stale orchestrator reports nothing until it is replaced. IDs S-64 and S-66 stay unused.
 
 ### Test changes
 
-`requiredSentences()` merges this document after the archive rules, so S-23 here replaces the earlier
-text. A new check asserts that the superseded S-23 is absent. The existing section, unique-ID and
-rewording checks run on the merged list.
+`requiredSentences()` merges this document after the archive rules. The existing section, unique-ID and
+rewording checks then run on the merged list.
 
 ### Upgrade, rollback and delivery
 
-The rules apply from the release that carries them. Sub-sessions started earlier keep running where they
-are; S-64 makes the orchestrator name a working directory that is not the session's own worktree, and the
-owner decides. The artifact is the `plugins/vh-adlc` package, which the Codex catalog
-(`.agents/plugins/marketplace.json`) and the Claude catalog (`.claude-plugin/marketplace.json`) publish
-from main. Reverting the commit restores the old text in the next release.
+The rules apply from the release that carries them, to sub-sessions started after it. Earlier ones keep
+running and fall under the existing stale-session rules. Reverting the commit restores the old text in the
+next release. The artifact is the `plugins/vh-adlc` package, which the Codex catalog
+(`.agents/plugins/marketplace.json`), the Claude catalog (`.claude-plugin/marketplace.json`) and
+Antigravity's direct install (`docs/get-started/installation.md`) deliver from main.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, no longer holds the S-23 it replaces, and its explanation allows the owner-approved restart.
-- [ ] AC-02: Both plugin manifests carry the next minor version above the default branch's, and a candidate installed through each catalog holds this document's sentences.
-- [ ] AC-03: On Claude Code, a session started as S-60 says begins its first turn in its own linked worktree at the default branch's tip, and a session restarted as S-66 says keeps its conversation and directory without its prompt being answered.
+AC-02 and AC-03 named other criteria in earlier drafts and stay unused.
+
+- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
+- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's, and the package each install path delivers holds this document's sentences.
+- [ ] AC-05: A Claude Code session started as S-60 says has its own linked worktree at the remote default branch's tip as its directory in its first turn.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/check.test.ts`, the existing sentence check on the merged list. New cases: a copy without S-64 reports `["S-64"]`; a copy holding the old and the new S-23 together fails the absence check; the explanation line contains "apart from a restart the owner approved". |
-| AC-02 | `tests/vh-adlc/check.test.ts`, the manifest checks, plus a recorded comparison: with `origin/main` fetched, both manifests equal the base's major, its minor plus one, and patch 0; anything else fails. Then, in an empty `CLAUDE_CONFIG_DIR` and an empty `CODEX_HOME`, add the candidate checkout as a marketplace, install `vh-adlc@vhco-tools` and compare the installed version and `references/orchestrate.md` with the candidate's; a difference fails. |
-| AC-03 | Written procedure in a disposable repository with a remote. Start a session with S-60's command and record the directory, branch and starting commit of its first turn and its Remote Control entry. Have it request a harmless command that needs approval, confirm `waitingFor: permission prompt`, then follow S-66 with the tester's yes. It passes when the directory is a linked worktree at the remote's default tip, the resumed session has the same conversation ID and directory, answers a question about its earlier turn, shows in Remote Control, only one process runs for it, and the requested command has not run. |
+| AC-01 | `tests/vh-adlc/check.test.ts`, the existing sentence check on the merged list; a new case shows that a copy without S-65 reports `["S-65"]`. |
+| AC-04 | `tests/vh-adlc/check.test.ts`, the manifest checks, plus a recorded comparison with `origin/main` fetched: both manifests have the base's major, its minor plus one, and patch 0; anything else fails. Then compare the candidate's version and `references/orchestrate.md` with an install through each catalog, in an empty `CLAUDE_CONFIG_DIR` and an empty `CODEX_HOME`, and with a copy of `plugins/vh-adlc` placed at `.agents/plugins/vh-adlc` as the Antigravity guide describes; any difference fails. |
+| AC-05 | Written procedure in a disposable repository whose local default branch is one commit behind its remote. Start a session as S-60 says, with a brief that holds a backtick and asks only for the S-67 report. It passes when the reported directory is a linked worktree of its own, its commit equals the remote tip and the brief arrived unchanged. |
 
 ## Tasks
 
@@ -152,6 +136,12 @@ None yet; written once the document is planned.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: The written stop-and-resume procedure for a session stuck on a permission prompt. From: owner cut on 2026-11-29. Verdict: pending.
+- D-02: The S-23 change that allows an owner-approved restart. From: owner cut on 2026-11-29. Verdict: pending.
+- D-03: The live restart scenario. From: owner cut on 2026-11-29. Verdict: pending.
 
 ## Review Log
 
