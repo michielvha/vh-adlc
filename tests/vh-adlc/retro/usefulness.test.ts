@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
-import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { readFolder } from "../../../plugins/vh-adlc/scripts/retro/adoption";
 import { bound, usefulness } from "../../../plugins/vh-adlc/scripts/retro/usefulness";
 import { canonicalEvent, eventName, snapshot, writeEvent, writeRecord } from "./adoption-fixture";
@@ -248,3 +248,21 @@ test("an entry that passes 8,000 bytes by one is left out, and one byte fewer in
   expect([admitted.decisions.length, admitted.decisions_left_out]).toEqual([kept + 1, 199 - kept]);
   expect(size(admitted) >= MAX).toBe(true);
 }, 60_000);
+
+const checkout = resolve(import.meta.dir, "../../..");
+for (const catalog of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) {
+  test(`the path ${catalog} gives for vh-adlc holds one version and both commands`, () => {
+    const entries = (JSON.parse(readFileSync(join(checkout, catalog), "utf8")) as { plugins: { name: string; source: string | { path: string } }[] }).plugins.filter(({ name }) => name === "vh-adlc");
+    expect(entries).toHaveLength(1);
+    const [{ source }] = entries;
+    const plugin = resolve(checkout, typeof source === "string" ? source : source.path);
+    const [one, other] = ["plugin.json", ".claude-plugin/plugin.json"].map((path) => (JSON.parse(readFileSync(join(plugin, path), "utf8")) as { version: string }).version);
+    expect(one).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(other).toBe(one);
+    const dir = scratch.make("useful-catalog");
+    writeRecord(dir, R1, [SETTINGS]);
+    const runs = (args: string[], input = "") => JSON.parse(Bun.spawnSync([process.execPath, join(plugin, "scripts/retro/cli.ts"), ...args, "--dir", dir], { stdin: new TextEncoder().encode(input), stdout: "pipe" }).stdout.toString()) as Record<string, unknown>;
+    expect(runs(["usefulness"])).toMatchObject({ status: "ok", eligible: 1 });
+    expect(runs(["adopt"], JSON.stringify({ folder: null, decisions: [{ key: SETTINGS, state: "applied" }], confirm: null }))).toMatchObject({ status: "plan" });
+  });
+}
