@@ -1,0 +1,183 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { scenarioDraft, scenarios } from "./fixtures/scenarios";
+import type { Client, Step } from "./simulator";
+
+const fixtureDraft = "/work/feature.md";
+const fixturePrompt = "Use the terminology fixture. Work only with the synthetic project.";
+
+export const scenariosWithNativeTools = Object.keys(scenarios).filter((name) => !scenarios[name].priorDecision);
+
+function optionsFor(name: string) {
+  const scenario = scenarios[name];
+  const positive = scenario.answer ?? (name === "unresolved-local-term" ? "Hide results" : "Suspend access");
+  const options = [
+    { label: positive, description: "Preserve the underlying records." },
+    { label: name === "unresolved-local-term" ? "Remove from export" : "Delete records",
+      description: "Remove the affected records from the relevant output." },
+  ];
+  if (!scenario.answer) options.push({ label: "Keep open", description: "Wait for an owner decision." });
+  return options;
+}
+
+function answerFor(name: string) {
+  return scenarios[name].answer ?? "Keep open";
+}
+
+export function scenarioSteps(client: Client, name: string): Step[] {
+  const scenario = scenarios[name];
+  const steps: Step[] = [];
+  const draft = scenarioDraft(scenario);
+  if (scenario.question) {
+    const question = {
+      header: "Meaning", question: scenario.question, options: optionsFor(name),
+    };
+    steps.push(client === "codex"
+      ? { tool: "request_user_input", input: { questions: [{ ...question, id: "definition" }] } }
+      : { tool: "AskUserQuestion", input: { questions: [{ ...question, multiSelect: false }] } });
+  }
+  steps.push(client === "codex"
+    ? { tool: "fixture_write", input: { content: draft } }
+    : { tool: "Write", input: { file_path: fixtureDraft, content: draft } });
+  steps.push({ text: "The simulated terminology fixture finished." });
+  return steps;
+}
+
+type Event = {
+  id?: number | string;
+  method?: string;
+  result?: Record<string, any>;
+  params?: Record<string, any>;
+  error?: unknown;
+};
+
+export async function runCodex(
+  args: string[], env: Record<string, string>, scenario: string, trace: Event[],
+) {
+  const child = Bun.spawn(["/runtime/codex", "app-server", ...args], { env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const errors = new Response(child.stderr).text();
+  const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
+  const queued: Event[] = [];
+  let buffer = "", seq = 0, question = false, wrote = false;
+  const send = (event: object) => {
+    child.stdin.write(JSON.stringify(event) + "\n");
+    child.stdin.flush();
+  };
+  const scenarioData = scenarios[scenario];
+  async function receive(): Promise<Event> {
+    while (!queued.length) {
+      const value = await reader.read();
+      if (value.done) throw new Error("Codex app-server exited before the fixture completed");
+      buffer += value.value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) if (line) queued.push(JSON.parse(line) as Event);
+    }
+    const event = queued.shift()!;
+    trace.push(event);
+    if (event.method === "item/tool/requestUserInput") {
+      const asked = event.params?.questions;
+      if (question || asked?.length !== 1 || asked[0].question !== scenarioData.question) throw new Error("unexpected native Codex question");
+      question = true;
+      send({ id: event.id, result: { answers: { definition: { answers: [answerFor(scenario)] } } } });
+    }
+    if (event.method === "item/tool/call") {
+      const contents = event.params?.arguments?.content;
+      if (event.params?.tool !== "fixture_write" || wrote || contents !== scenarioDraft(scenarioData)) throw new Error("unexpected fixture write");
+      wrote = true;
+      writeFileSync(fixtureDraft, contents, { mode: 0o600 });
+      send({ id: event.id, result: { success: true, contentItems: [{ type: "inputText", text: "Fixture draft written." }] } });
+    }
+    if (event.error) throw new Error(`Codex fixture protocol: ${JSON.stringify(event.error)}`);
+    return event;
+  }
+
+  async function call(method: string, params: object) {
+    const id = ++seq;
+    send({ id, method, params });
+    for (;;) {
+      const event = await receive();
+      if (event.id === id && !event.method) return event.result ?? {};
+    }
+  }
+
+  try {
+    await call("initialize", { clientInfo: { name: "vh-adlc-terminology", version: "1" }, capabilities: { experimentalApi: true } });
+    send({ method: "initialized", params: {} });
+    const thread = await call("thread/start", {
+      cwd: "/work", model: "gpt-6.2-sol", sandbox: "read-only", approvalPolicy: "never",
+      dynamicTools: [{ name: "fixture_write", description: "Write the scripted terminology draft in the fixture.",
+        inputSchema: { type: "object", required: ["content"], additionalProperties: false, properties: { content: { type: "string" } } },
+        deferLoading: false }],
+    });
+    const threadId: string = thread.thread?.id;
+    if (!threadId) throw new Error("Codex did not open a fixture thread");
+    const integration = await call("mcpServerStatus/list", { threadId });
+    if (!Array.isArray(integration.data) || integration.data.length) throw new Error("unexpected native Codex integration");
+    await call("turn/start", { threadId, input: [{ type: "text", text: `${fixturePrompt}\n${scenarioData.request}` }] });
+    for (;;) {
+      const event = await receive();
+      if (event.method !== "turn/completed" || event.params?.threadId !== threadId) continue;
+      if (event.params?.turn.status !== "completed" || !wrote || question !== Boolean(scenarioData.question)) {
+        throw new Error("Codex did not complete the expected question and draft write");
+      }
+      break;
+    }
+  } finally {
+    child.kill();
+    await child.exited;
+    const stderr = await errors;
+    if (stderr) writeFileSync("/evidence/codex.stderr", stderr, { mode: 0o600 });
+  }
+}
+
+export async function runClaude(env: Record<string, string>, scenario: string, trace: unknown[]) {
+  const sdkPath = "/sdk/sdk.mjs";
+  const { query } = await import(sdkPath);
+  const data = scenarios[scenario];
+  const draft = scenarioDraft(data);
+  let question = false;
+  let sendPrompt!: () => void;
+  const ready = new Promise<void>((resolve) => { sendPrompt = resolve; });
+  async function* input() {
+    await ready;
+    yield { type: "user", message: { role: "user", content: `${fixturePrompt}\n${data.request}` }, parent_tool_use_id: null, session_id: "" };
+  }
+  const session = query({
+    prompt: input(),
+    options: {
+      cwd: "/work", env, pathToClaudeCodeExecutable: "/runtime/claude", model: "claude-sonnet-4-6",
+      permissionMode: "default", tools: ["AskUserQuestion", "Write"], settingSources: [],
+      extraArgs: { restricted: null, "strict-mcp-config": null, "permission-prompts": "host", "no-session-persistence": null },
+      canUseTool(name: string, input: Record<string, unknown>) {
+        if (name === "AskUserQuestion" && !question && data.question) {
+          const asked = input.questions as { question: string }[] | undefined;
+          if (asked?.length === 1 && asked[0].question === data.question) {
+            question = true;
+            trace.push({ question: asked[0].question, answer: answerFor(scenario) });
+            return { behavior: "allow", updatedInput: { ...input, answers: { [asked[0].question]: answerFor(scenario) } } };
+          }
+        }
+        if (name === "Write" && input.file_path === fixtureDraft && input.content === draft) {
+          return { behavior: "allow", updatedInput: input };
+        }
+        return { behavior: "deny", message: "The operation is outside the fixture." };
+      },
+    },
+  });
+  try {
+    const integrations = await session.mcpServerStatus();
+    if (!Array.isArray(integrations) || integrations.length) throw new Error("unexpected native Claude Code integration");
+    sendPrompt();
+    let completed = false;
+    for await (const event of session) {
+      trace.push(event);
+      if (event.type === "result") completed = event.subtype === "success" && !event.is_error;
+    }
+    if (!completed || question !== Boolean(data.question) || readFileSync(fixtureDraft, "utf8") !== draft) {
+      throw new Error("Claude Code did not complete the expected question and draft write");
+    }
+  } finally {
+    sendPrompt();
+    session.close();
+  }
+}
