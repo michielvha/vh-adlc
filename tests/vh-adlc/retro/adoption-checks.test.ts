@@ -202,6 +202,10 @@ for (const host of ["claude", "codex"] as const) {
     expect(read("cat '/p/skills/../references/'{lifecycle,authority}.md", lifecycle)).toEqual([]);
     expect(read("rg retro /p/references", lifecycle.split("\n").filter((line) => line.includes("retro")).join("\n"))).not.toEqual([]);
     expect(read("ls /p/references", "lifecycle.md\n")).not.toEqual([]);
+    const retro = readFileSync(join(PLUGIN, "skills/vh-adlc-retro/SKILL.md"), "utf8");
+    const together = (names: string, out: string) => routeProblems(turn([{ run: `cat ${names}`, out }, ...asking.slice(2)]), ["large-csv-read"]);
+    expect(together("/p/references/lifecycle.md /p/skills/vh-adlc-retro/SKILL.md", `${lifecycle}${retro}`)).toEqual([]);
+    expect(together("/p/skills/vh-adlc-retro/SKILL.md /p/references/lifecycle.md", `${retro}${lifecycle}`)).not.toEqual([]);
   });
 
   test(`${host}: a script path written in touching quoted parts is still the retro script`, () => {

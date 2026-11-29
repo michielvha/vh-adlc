@@ -213,7 +213,8 @@ earlier is listed earlier, whatever its category.
 A proposal is a candidate key some saved report lists. `adopt` records that the owner applied or declined
 one, as an event beside the records, and `usefulness` counts how all of them fared; `references/retro.md`
 gives the formats. The owner's words are never copied into a command or its input, and a credential in
-them is not copied into a reply either.
+them is not copied into a reply either. Never write a credential value, from them or from the session, into
+any tool input, not even to search for it or to redact it: nothing these scripts print holds one.
 
 ### Reading
 
@@ -227,7 +228,8 @@ When it fails, say so, and show, plan and ask nothing from it.
    report shown earlier in this conversation only to understand which one is meant. A number means an entry
    of the closing list last shown in this conversation; without such a list, ask for the name. When no key
    fits, say so, say that a proposal the result left out is only counted, and ask which one is meant. When
-   several fit, ask which. In both cases plan nothing.
+   several fit, ask which. In both cases plan nothing. A key in `unreadable` or `decisions` is planned like
+   any other: `adopt`, not you, decides whether it can be recorded.
 2. Run `bun scripts/retro/cli.ts delimiter` on its own and wait for it. Then run
    `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` with the plan request, then the delimiter alone
    on its last line. The request has a null `folder` and a null `confirm`, and for each decision the `key`

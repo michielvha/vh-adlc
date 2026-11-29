@@ -454,6 +454,8 @@ export function actions(host: Host, transcript: string[], from: number): { comma
     // The body came back, not just its name line: its frontmatter name and its title heading (R-22 F-16).
     const text = output.replaceAll("\\n", "\n");
     const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
+    // One command that printed the lifecycle reference before a skill read it first (#220).
+    if (loaded.length && printedLifecycle(output) && decoded(output).search(/^\s*(?:\d+[\t→])?# Lifecycle intake and execution$/m) < Math.min(...loaded.map((skill) => decoded(output).indexOf(`name: ${skill}\n`)))) events.push([commandSeq[index], "lifecycle"]);
     for (const skill of loaded) events.push([commandSeq[index], skill]);
     if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
     // However its path was written, a read that printed the reference is one; a read of a skill in the same
