@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised on 2026-11-29 to isolate native proof credentials. Independent spec review is next."
+status_description: "Awaiting an owner decision after review of native fixture capability restrictions."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -110,6 +110,7 @@ None.
 | 2026-11-29 | R-4 | spec | `6b64acab278006ba10f94a5e252fa77f3e74ec5b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-5 | spec | `7ff7e47da081eec62fa6c7f8c78d35b4bfd03410` | gpt-6.2-sol | procedural | 7 should-fix |
 | 2026-11-29 | R-6 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
+| 2026-11-29 | R-7 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 
 ### R-1
 
@@ -472,6 +473,64 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Scope, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-02 and AC-03
 EVIDENCE: The revision adds a supersession scenario starting from an answered draft. Scope also applies to normative revisions of accepted specs. The existing skill requires a separate gated commit back to `draft` before changing the baseline and requires prior ticks, evidence and residuals to be cleared (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:239-242`). The new scenario can pass if the terminology step runs before that transition and rewrites an accepted baseline in place.
 PROPOSAL: Place the terminology step after the existing return to `draft` when revising an accepted spec. Run the supersession scenario from an accepted fixture and inspect the transition commit before checking the revised draft.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04
+EVIDENCE: The revision confines file tools and executable fixture tools. It leaves the live client's other capabilities unrestricted. Claude Code can load managed MCP servers independently of the temporary profile. An authenticated server can expose real data or perform real writes while both file and environment canaries remain unreadable. The existing native triage launcher restricts MCP configuration and disables Codex web search (`plugins/vh-adlc/scripts/triage/controller.ts:465-473`). [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
+PROPOSAL: Require an effective allowlist of fixture capabilities for both live clients, including their integrations. Check the resolved tool inventory before running a scenario and stop if an inherited capability falls outside that list.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The new preflight runs before authentication, and AC-04 starts fresh sessions. The plan does not bind the preflight to the tool configuration used by those sessions or require an observed denial from each relevant tool. A probe can pass against an unavailable tool or a credential-free configuration that differs from the live launch.
+PROPOSAL: Run the probes with the same tool policy and isolation settings as the live launch, using synthetic credentials in place of real ones. Require a successful in-workspace control and an observed denial for each applicable outside-boundary probe.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04
+EVIDENCE: The revised runner acquires authenticated processes and may create an authenticated profile. It specifies which evidence to retain but leaves cleanup after cancellation, timeout and partial launch undefined. The pinned `conventions/testing.md:85-103` requires unique ownership and checked cleanup of out-of-process resources. The repository already has an owned-process completion check in `plugins/vh-adlc/scripts/triage/owned-process.ts:154-160`.
+PROPOSAL: Give each run its own processes, profiles and evidence directory. Require confirmed cleanup of the processes and any credential-bearing state on success and failure, and start retries with fresh state.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / issue, Context / Owner summary, Design / Delivery and proof, Test Plan / post-publication paragraph
+EVIDENCE: The revised summary says acceptance authorizes local implementation and places publication after separate authorization and issue linkage. The ordinary implementation route first pushes a documentation-only claim to the default branch before creating the feature branch (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:82-99`). Generic lifecycle selection needs separate authority for that push (`plugins/vh-adlc/references/authority.md:12-15,44-47`). The summary leaves the owner unable to tell whether implementation can start under the stated permissions.
+PROPOSAL: Name the required documentation-only claim push and state what authorizes it. Keep the separate authorization and issue linkage for delivery of the package and guide.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Test Plan / AC-02
+EVIDENCE: The new instruction applies the return to `draft` to any accepted spec, and the proof starts from an accepted fixture with implementation evidence. That description also fits a `complete` feature. The pinned transition rules make `complete` terminal for its scope, and the existing revision procedure specifically addresses `planned` and `in-progress` documents (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:237-242`).
+PROPOSAL: Tie the terminology step to the existing revision procedure for `planned` and `in-progress` documents. Name `in-progress` as the supersession fixture's starting status so the proof can check both the valid transition and the implementation evidence reset.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-02
+EVIDENCE: The revised AC-02 row drops the explicit requirement that the owner's answer differ from the shared definition. The declined-edit check requires `covers` and the absence of a planned edit, which can pass with the disagreement omitted from the draft. The resume check counts decisions and glossary entries, so it can pass even if the same question is reopened.
+PROPOSAL: In the declined-edit fixture, choose a meaning that differs from the shared definition and check the settled glossary entry, the citation and the `covers` entry. On resume, verify that the same decision and glossary entry still govern and the question stays closed.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-01 through AC-04
+EVIDENCE: The revised package proof compares loaded skill bytes with the candidate but does not require the load to resolve from the installation being tested. A direct skill load or a second plugin installation can supply those bytes while the native upgrade leaves the old skill registered. The draft scenarios are also not explicitly tied to the installed candidate.
+PROPOSAL: Require the session trace to identify the loaded skill under the native installation path after both fresh install and in-place upgrade. Bind each live terminology scenario to that verified installation.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04 and post-publication paragraph
+EVIDENCE: The revised proof compares the whole Antigravity package, but `covers` includes only the manifests and `skills/vh-adlc-spec/` inside `plugins/vh-adlc/`. A later change to a bundled reference or script can leave the review fresh because freshness filters changes through `covers` (`internal/fresh/fresh.go:165-190`). The package checker compares the candidate version with `origin/main`, so a version bump already on the feature branch does not catch that later change (`tests/vh-adlc/check.test.ts:226-234`).
+PROPOSAL: Cover the package tree that the proof compares so a change to any of its files invalidates the earlier review.
 
 ## Sources
 
