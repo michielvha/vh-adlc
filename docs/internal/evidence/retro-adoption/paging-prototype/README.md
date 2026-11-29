@@ -39,3 +39,23 @@ In the Codex run:
 
 One run each, so this shows the walk is possible, not how often it succeeds. The raw host streams are not
 kept.
+
+## Check value on each key row
+
+Run on 2026-11-29, after review R-17. `check.ts` gives each key row the first four hex digits of the
+SHA-256 of `key:` and its key, removes every contiguous piece of the row's text, and keeps the results
+that still parse and still hold the row's number and code. The 11 keys were chosen so that cutting one can
+spell another.
+
+| Check value placed | Cuts | Still parse with number and code | Show another listed key | Accepted by the check |
+| --- | --- | --- | --- | --- |
+| At the row's start | 78,877 | 20,167 | 24 | 0 |
+| At its end | 78,877 | 20,167 | 27 | 0 |
+| Half at each end | 95,455 | 23,543 | 27 | 0 |
+
+The script also cuts across two neighbouring rows. Its `check_matches_the_key_shown` count is of keys shown
+with their own check value, so those keys are intact; it is not a count of wrong keys. The script does not
+judge which number, state or sequence is shown beside an intact key.
+
+Four digits give 65,536 values; among 200 sample keys, 198 were distinct. With the check value, folders of
+24, 60 and 200 keys took 2, 3 and 8 pages, the largest 7,793 bytes. No host was run for this part.
