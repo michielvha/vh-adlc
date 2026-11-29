@@ -71,7 +71,7 @@ binary, 8 failed and passed once it was present, and `evidence-input` failed wit
 below, together with four workers at the task base: 38 pass, 28 fail, no download.
 
 The 83 files that import `tests/vh-adlc/prepare-binary.ts` are exactly those 82 plus `closure-controller-resume`, which the split adds. The script
-`empty-cache.sh` refuses a clone with local changes and exits 1 on any unexpected result. Its output, from a clean clone of `1f2931d9`, is
+`empty-cache.sh` refuses a clone with local changes and exits 1 on any unexpected result. Its output, from a clean clone of `32268985`, is
 `empty-cache.txt` with no unexpected result. A stand-in for curl counts calls and serves the locked asset:
 
 - each of the 83 files loaded alone from an empty cache: all prepared, one download each. These runs select no test and the script requires Bun's
@@ -89,14 +89,17 @@ directories also need the binary and were left as they were. CI prepares the bin
 
 ### B
 
-The fake no longer starts `process.stdout`, about 5 of 18 ms per call on a loaded host (`native-service-timing.ts`, two rounds of
-100 calls; a rough size). `native-service-differential.ts` compares old and new over 860 cases: exit code, stdout, stderr with source
-lines, carets and stack frames removed, state, call log and refs, refusals included. It exits 1 on an unexpected difference, shown on a planted
-defect (125 differences). Result: 0 unexpected differences at ordinary sizes. With a 1 MB blob, 4 cases where the old fake cut its output short
-and the new one returned exactly the blob's bytes; a truncation is allowed only then.
+The fake no longer starts `process.stdout`. `native-service-timing.ts` times one `gh` call through the installed wrapper of the task base and of `32268985`, alternating, with
+each call's exit and reply checked: 18.4, 19.2 and 19.6 ms before and 13.2, 13.6 and 13.5 after (fedora-43, load 2.5, 100 calls a round; `native-service-timing.txt`).
+
+`native-service-differential.sh` compares the task base's fake with the new one over 860 cases in one process per case: exit code, stdout, stderr with source lines, carets and stack frames
+removed, state, call log and refs, refusals included. It exits 1 on any unexpected difference and must fail on a planted defect (every reply exits 0). Three runs on fedora-43 from a clean clone of
+`6cc6b50d`, kept as `native-service-differential-1.txt` to `-3.txt`: 0 unexpected differences at a 15 KB and at an 800 KB blob, and 125 on the planted defect. The old fake
+cuts long output short at exit on its own: comparing it with itself gives a truncation in two of the three runs, and against the new one 0 at 15 KB and 17 or 18 at 800 KB. A
+truncation is allowed only for two endpoints and only when the new fake returned exactly what the state holds. An earlier version of the script allowed it for one endpoint and reported differences on Linux, which were this.
 
 `ci-compare.py` divides the changed files' ratio of total seconds by the ratio of total seconds of untouched docs-drift files over 5 s
-with the same test count, in the same two runs. `closure-controller` is left out because the split moved tests out of it. For the other 17 files
+with the same test count, in the same two runs. `closure-controller` is left out because the split moved tests out of it. The script is `ci-compare.py`. For the other 17 files
 that use the fake:
 
 | Compared with | A, where nothing changed for them | Final code H | Final code K |
