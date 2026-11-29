@@ -617,6 +617,7 @@ None.
 | 2026-11-28 | R-13 | spec | `8a050cd2` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-14 | spec | `1fbaf815` | gpt-6.2-sol | procedural | Review of the seeded-report wording: 3 blocking, 3 should-fix, 1 nit |
 | 2026-11-28 | R-15 | spec | `9676784f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
+| 2026-11-29 | R-16 | spec | `8f06b866` | gpt-6.2-sol | procedural | Review of the paged report: 5 blocking, 9 should-fix, 1 nit |
 
 ### R-1
 
@@ -1504,6 +1505,113 @@ SEVERITY: should-fix
 WHERE: Context, Background and Terminology (lines 119-123 and 144-145). Design, usefulness report selection and follow-up (lines 298-304, 319-330). Acceptance Criteria and Test Plan, AC-03 and AC-05.
 EVIDENCE: Design assumes the second directory listing enumerates every report seen in the first. If a report is removed during cleanup between those listings, `readHistory` never sees it and does not add it to `skipped`. Subtracting the skipped names from the first listing can count that report in `retros_since` even if it was invalid and never passed validation. The proof exercises insertion between the two listings only. [History reader](https://github.com/michielvha/vh-adlc/blob/fe6ede62fb23e2d4391c752d3790f0de8f5d43a2/plugins/vh-adlc/scripts/retro/history.ts#L36-L69)
 PROPOSAL: Count reports whose contents were validated, including valid empty records. Use the existing test hook to remove an invalid report between listings and verify that it contributes nothing to the follow-up count.
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder path swap limit (223-225) and Deferred D-12. Context, Owner summary (68-76). Design, adopt folder check and write, usefulness reads, and Skill closing answer and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: Scope says a report folder under directories another local user controls “can be swapped between the folder check and the write.” The inherited resolver checks the resolved directory against the protected Git paths and returns the original pathname. Later reads and writes use that pathname, and the closing-answer check compares only the printed path. Replacing an ancestor can redirect an authorized operation outside the checked directory. This remains from R-15 F-02. [Pinned folder resolver](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/scripts/retro/folder.ts#L41-L67)
+PROPOSAL: Bind report and event operations to the directory that passed the checks, or refuse a destination whose identity cannot be kept stable. Verify that a closing answer still targets the directory used to build its list.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, Background and Terminology. Scope, paging limits (237-243) and Deferred D-15 and D-16. Design, adopt ticket check, Pages, and Skill reading, recording, closing and showing. Acceptance Criteria and Test Plan, AC-03, AC-05, AC-08 and AC-09.
+EVIDENCE: The R-15 revision checks row codes derived from the producer's digest and row numbers. It never checks the bytes the skill received for each row. In the pinned prototype, I shortened `sample-problem-slug-1` to `sample-slug-1` within a valid JSON page, kept its row codes, and received `verified`. AC-09 removes whole rows only, so that proof passes while a verified result can display a wrong key or state. Scope's limit on proving what the model understood does not cover missing bytes that leave a row code intact. [Paging prototype](https://github.com/michielvha/vh-adlc/blob/5ad9eada0060d9b50d33dfffa87dfbc6cf4f6108/docs/internal/evidence/retro-adoption/paging-prototype/proto.ts#L20-L44)
+PROPOSAL: Verify the received page contents before using them for a report, a closing list or a write. Add a check that removes bytes within a row while retaining every row code and the end of the page.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, fixed-text handoff and recording by name. Design, adopt input and name check, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-06 and AC-08.
+EVIDENCE: The new `name` field takes the owner's words unchanged and the skill copies them into a shell tool input. Only `key` gets the secret-pattern check. An owner can identify a proposal by quoting the credential it concerned. Even if `adopt` refuses the request and echoes nothing, the skill has copied the credential into a new tool input and transcript entry. The recorded prompts contain no credential in the proposal name, so the planned leak checks can pass with that behavior. [Pinned retro secret rules](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/references/retro.md#L79-L96)
+PROPOSAL: Keep credential-bearing owner text out of tool inputs. Ask the owner to confirm a safe key or label when their wording cannot be forwarded safely, and prove that the credential never reaches a tool call.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, recording by name and ticket. Design, adopt folder and ticket checks, Pages ticket, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-08 and AC-09.
+EVIDENCE: The R-15 ticket binds only the sorted keys. Design checks the folder on a closing answer, while direct recording can use a report shown earlier in the conversation with the keys from the current repository. If the owner switches from repository A to B and says “I applied the pointer proposal from the last retro,” B can have the same key and sequence. The request passes every `adopt` check and records the decision in B even though the owner identified A's proposal. Identical key sets also allow a ticket from A to pass in B.
+PROPOSAL: Bind the ticket and write request to the repository and report folder read. When the owner refers to a report from another repository, require confirmation of the intended destination before recording.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, closing question. Design, usefulness eligibility, Pages `exclude`, and Skill closing question. Acceptance Criteria and Test Plan, AC-03 and AC-08.
+EVIDENCE: AC-08 defines an eligible key using a valid report “from outside this conversation.” Design supplies only report names the agent can recover from `save` output. The pinned companion spec explicitly says compaction can remove an earlier `save` name and cause that same-conversation report to count as history. With one proposal listed only in that forgotten report, the specified mechanism asks a question where AC-08 requires none. The proof retains both `save` results in context. [Pinned companion scope](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/docs/specs/session-retrospective.md#L284-L298)
+PROPOSAL: Establish which reports belong to the conversation across compaction, or obtain the owner's decision to limit exclusion to recoverable names and state that limit in AC-08.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, paging recovery. Scope, persistently cut pages (241-243). Design, Pages refusal and Skill reading. Acceptance Criteria and Test Plan, AC-05, AC-08 and AC-09.
+EVIDENCE: A cut page 1 is detected when the script refuses the request for page 2. Design says the skill then “reads that page again.” Retrying page 2 with the same incomplete proof gives the same refusal even if the host would now return page 1 intact. The stated limit covers a host that keeps cutting pages. This failure needs only one cut.
+PROPOSAL: On a proof refusal, fetch the page whose proof failed again or restart the walk. Verify recovery from one cut separately from the bounded stop when cuts persist.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background and Terminology, valid reports and follow-up. Design, Event anchor, adopt write, and usefulness report selection. Acceptance Criteria and Test Plan, AC-01, AC-03 and AC-05.
+EVIDENCE: The R-15 fix intersects two listings by name and treats the remaining names as validated. That handles the planned insertion and removal fixtures. It does not establish that the same file was present between the listings. A local cleanup and restore can temporarily remove a report before `readHistory` enumerates the folder and restore it before the last listing. The report then contributes to `retros_since` even though `readHistory` saw neither its contents nor a name to put in `skipped`. The inherited reader does not return the names of validated empty reports. [Pinned history reader](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/scripts/retro/history.ts#L36-L70)
+PROPOSAL: Derive the report count, adoption anchor and candidate rows from files actually validated, including empty records. Keep the existing `history` output unchanged and exercise a report that disappears and returns during a read.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed commands. Scope, command checks. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The revised AC-06 detector catches the planted absolute path, variable and `sh` cases. It still classifies primarily by the first word, so a span such as `command vh-adlc knowledge` escapes the check despite running the binary. The row changed since R-15 and has not passed review in this form.
+PROPOSAL: Check executable invocations within shell command segments, including wrappers such as `command`. Plant a disallowed wrapped invocation and prove the checker rejects it.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, adopt input and ticket checks, and Pages final proof. Acceptance Criteria and Test Plan, AC-02 and AC-09.
+EVIDENCE: The new AC-09 row expects `adopt` to return code `ticket` for a request built from a truncated page that produced no ticket. A request with the required field missing fails the earlier input check. Supplying a well-formed but wrong ticket can produce the expected code, but that duplicates AC-02's wrong-ticket case and does not prove that a failed walk cannot trigger a write.
+PROPOSAL: Assert that the failed walk yields no ticket and the skill sends no adoption request. Keep a separate CLI check for a well-formed wrong ticket and specify the input error for an absent ticket.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Owner summary and Background, repository checks and catalogs. Scope, intake and delivery. Design, Skill and Delivery, compatibility and rollback. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The feature's `covers` omits both marketplace manifests, the generic intake skill, `references/loop.md` and the shared `scripts/git-read.ts`. The design relies on the catalogs to publish the combined feature, on intake and the loop to reach and run it, and on `git-read.ts` for the repository identity used by its folder resolver. `internal/fresh/fresh.go:165-189` filters its changed paths by `covers`, so changes to those dependencies can leave an adoption review current.
+PROPOSAL: Add the paths that can change this feature's routing, permission checks or delivery to `covers`, including the inherited dependencies the design calls.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, owner-only files and planned proof. Scope, script tests. Design, adopt writes and usefulness access checks. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03 and AC-06.
+EVIDENCE: AC-01 requires stripping macOS access-control entries. Its test checks for an empty ACL but does not seed an inheritable entry that would make a missing strip step fail. AC-03 tests a 0644 event only, so ignoring macOS ACLs can also pass. Neither the export's macOS CI command nor the companion branch's command includes `tests/vh-adlc/retro/`. [Pinned companion CI](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/.github/workflows/ci.yml#L100-L112)
+PROPOSAL: Require observed macOS cases that inherit an ACL on a new temporary event and give a stored event an ACL despite mode 0600. Show that removing either access check fails its case.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, adopt decision order, retry, conflict and exclusive link. Acceptance Criteria and Test Plan, AC-02.
+EVIDENCE: The row tests each refusal in isolation, so changing their required priority can pass. Its concurrency case checks that only one event remains and the loser leaves no temporary file, but it can pass if the loser returns a generic error instead of rerunning the slot check and returning `conflict`. The row also does not distinguish that outcome from a same-state contender returning `unchanged`.
+PROPOSAL: Add one request with two applicable refusal conditions and check which wins. Force competing writes through the same slot and assert the loser's exact result for different and matching states.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, release and merge sequence. Design, Delivery, compatibility and rollback.
+EVIDENCE: The adoption PR targets `feat/session-retrospective`. The ship procedure describes the completed feature's closing keyword in its PR body, but GitHub ignores that keyword for a PR whose base is not the default branch. The delivery design gives no point at which the adoption issue closes once the combined change lands on `main`. [GitHub issue-linking rules](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue#about-linked-issues-and-pull-requests)
+PROPOSAL: Specify how the stacked PR references the adoption issue and where closure is recorded after the combined change reaches `main`, subject to the owner's authorization.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, usefulness key rows (374-379). Acceptance Criteria and Test Plan, AC-03.
+EVIDENCE: `listed_in` is the number of valid reports that list the key, which is zero for a key known only from an event. The proof asks for that key “with its listing fields null.” That can be read to require `listed_in` to be null along with the latest report and status, leaving the expected output ambiguous.
+PROPOSAL: Assert `listed_in: 0` and name the two latest-listing fields that must be null.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary, paging cost and prototype (56-62, 72-75, 90-96), and Background, prototype (142-146). Design, Pages and Skill reading.
+EVIDENCE: The summary says “Reading costs two commands per page.” The final ticket request also requires its own `delimiter` and `usefulness` calls, making eight commands for the prototype's three pages under the specified handoff. The successful Codex prototype got its ticket through a terminal session after the heredocs failed. AC-06 requires heredocs and rejects that transport. [Pinned prototype results](https://github.com/michielvha/vh-adlc/blob/5ad9eada0060d9b50d33dfffa87dfbc6cf4f6108/docs/internal/evidence/retro-adoption/paging-prototype/README.md)
+PROPOSAL: Count the final verification request in the summary and state which transport the successful Codex prototype used.
 
 ## Sources
 
