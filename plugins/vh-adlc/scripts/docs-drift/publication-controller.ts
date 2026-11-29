@@ -1,5 +1,4 @@
 import { readHostedExecutor } from "./hosted-executor";
-import { withImmutableReads } from "./immutable-reads";
 import { bindRunJournal, type RunDirectory } from "./run-directory";
 import { runtimePolicyBinding } from "./bootstrap";
 import { policyDigest } from "./journal";
@@ -122,9 +121,6 @@ async function currentState(options: Options, inventory?: PublicationInventory, 
 
 /** Data-only inspection. Original scoped authority is checked but this command sends no effects. */
 export async function checkPublication(input: Options) {
-  return withImmutableReads(() => checkOnePublication(input));
-}
-async function checkOnePublication(input: Options) {
   const options = structuredClone(input);
   const result: { schema_version: 1; kind: "docs-drift-publication-check"; authority: "none"; complete: boolean; diagnostics: string[];
     plan: SealedPlan | null; resources: { object_store: OwnedObjectStore } | null } = {
@@ -185,9 +181,6 @@ function publicationOptions(options: Options, initial: Awaited<ReturnType<typeof
 }
 
 export async function publishPublication(input: Options, run?: RunDirectory) {
-  return withImmutableReads(() => publishOnePublication(input, run));
-}
-async function publishOnePublication(input: Options, run?: RunDirectory) {
   const options = structuredClone(input), current = await currentState(options);
   requireExecutingRuntime(current.runtime);
   importCandidate(current.store, current.candidate_store, current.plan);
@@ -199,9 +192,6 @@ async function publishOnePublication(input: Options, run?: RunDirectory) {
 }
 
 export async function resumePublication(input: Options & { journal_directory: string }, run?: RunDirectory) {
-  return withImmutableReads(() => resumeOnePublication(input, run));
-}
-async function resumeOnePublication(input: Options & { journal_directory: string }, run?: RunDirectory) {
   const options = structuredClone(input);
   if (dirname(realpathSync(options.journal_directory)) !== realpathSync(options.artifact_root)) throw Error("Original publication journal artifact root required");
   const journal = readJournal(options.journal_directory, options.repo);

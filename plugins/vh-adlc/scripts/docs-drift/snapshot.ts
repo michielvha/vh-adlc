@@ -5,8 +5,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { mapGitBlobs, readGit } from "./git";
-import { commitReads, copyTree, retainTree } from "./immutable-reads";
-import { loadCompleteCommitSettings } from "./settings";
+import { settingsFromTree } from "./settings";
 import type { Settings } from "./settings";
 import { canonicalDigest, canonicalJSON, compareUTF8, createProtocolBindings, decodeUTF8, protocolPath, sha256, withinPrefix } from "./protocol";
 import type { BlobInput } from "./protocol";
@@ -52,17 +51,19 @@ function repositoryRoot(directory: string): string {
   return root;
 }
 
-function completeHistory(repo: string, commit: string): void {
+function completeHistory(repo: string, commit: string, exactCommit = false): void {
   commitID(commit);
-  const [shallow, grafts] = gitPaths(repo, [["--is-shallow-repository"], ["--git-path", "info/grafts"]]);
+  const [shallow, grafts, resolved] = gitAnswers(repo, [["--is-shallow-repository"], ["--git-path", "info/grafts"],
+    ...(exactCommit ? [[commit + "^{commit}"]] : [])]);
+  if (exactCommit && resolved !== commit) incomplete("exact commit required");
   if (shallow !== "false") incomplete("shallow history");
   if (existsSync(grafts) && readFileSync(grafts).length > 0) incomplete("grafted history");
   const missing = readGit(repo, "rev-list", "--objects", "--missing=print", "--no-object-names", commit);
   if (missing.includes(63)) incomplete("missing history objects");
 }
 
-/** Paths Git names for one repository, from one process. A path holding a newline falls back to one process each. */
-function gitPaths(repo: string, questions: string[][]): string[] {
+/** Answers Git gives for one repository, from one process. A path holding a newline falls back to one process each. */
+function gitAnswers(repo: string, questions: string[][]): string[] {
   const output = decodeUTF8(readGit(repo, "rev-parse", "--path-format=absolute", ...questions.flat()));
   if (!output.endsWith("\n")) incomplete("unreadable Git directory");
   const answers = output.slice(0, -1).split("\n");
@@ -74,10 +75,21 @@ export { completeHistory as requireCompleteHistory };
 
 /** Read raw tree identities and bytes without checkout filters or automatic object fetching. */
 export function readCommittedTree(repo: string, sourceCommit: string): TreeBlob[] {
+  return readTreeInventory(repo, sourceCommit).blobs;
+}
+
+/** The directories stay out of the blobs, and settings discovery sees them as ls-tree would name them. */
+function readTreeInventory(repo: string, sourceCommit: string): { blobs: TreeBlob[]; paths: Set<string> } {
   commitID(sourceCommit);
-  const entries = nulFields(readGit(repo, "ls-tree", "-r", "--full-tree", "--long", "-z", sourceCommit)).map(row => {
+  const directories: string[] = [], rows: Buffer[] = [];
+  for (const row of nulFields(readGit(repo, "ls-tree", "-r", "-t", "--full-tree", "--long", "-z", sourceCommit))) {
     const tab = row.indexOf(9);
     if (tab < 0) incomplete("unreadable Git tree entry");
+    if (/^040000 tree [a-f0-9]{40}(?:[a-f0-9]{24})? +-$/u.test(row.subarray(0, tab).toString("ascii"))) directories.push(row.subarray(tab + 1).toString("utf8"));
+    else rows.push(row);
+  }
+  const entries = rows.map(row => {
+    const tab = row.indexOf(9);
     const metadata = row.subarray(0, tab).toString("ascii");
     const fields = /^(100644|100755|120000|160000) (blob|commit) ([a-f0-9]{40}(?:[a-f0-9]{24})?) +(-|[0-9]+)$/u.exec(metadata);
     if (!fields || (fields[1] === "160000") !== (fields[2] === "commit")
@@ -91,17 +103,9 @@ export function readCommittedTree(repo: string, sourceCommit: string): TreeBlob[
   const objects = entries.filter(entry => entry.mode !== "160000").map(({ oid, size }) => ({ oid, size }));
   const contents = mapGitBlobs(repo, objects, bytes => bytes);
   let index = 0;
-  return entries.map(({ path, mode, oid }) => ({ path, mode, oid,
+  const blobs = entries.map(({ path, mode, oid }) => ({ path, mode, oid,
     bytes: mode === "160000" ? Buffer.alloc(0) : contents[index++] }));
-}
-
-/** Reuse a commit's tree within one operation. The caller runs completeHistory() first, which stays live. */
-function committedTree(repo: string, sourceCommit: string): TreeBlob[] {
-  const reads = commitReads(repo, sourceCommit);
-  if (reads?.tree) return copyTree(reads.tree);
-  const tree = readCommittedTree(repo, sourceCommit);
-  if (reads) retainTree(reads, tree);
-  return tree;
+  return { blobs, paths: new Set([...directories, ...blobs.map(blob => blob.path)]) };
 }
 
 function sorted(values: string[]): string[] {
@@ -140,14 +144,9 @@ function isBound(path: string, readSet: ReadSet): boolean {
   return readSet.always_paths.includes(path) || readSet.prefixes.some(root => withinPrefix(path, root));
 }
 
-/** The caller runs completeHistory() first, so a shallow or grafted repository refuses before any reuse. */
 function historyDigest(repo: string, commit: string, readSet: ReadSet): string {
   const prefixes = sorted([...readSet.prefixes, ...readSet.always_paths]);
-  const history = commitReads(repo, commit)?.history, key = canonicalJSON(prefixes).toString(), known = history?.get(key);
-  if (known !== undefined) return known;
-  const digest = sha256(readGit(repo, "log", "--full-history", "--no-show-signature", "--no-notes", "--format=%H%x00%P%x00%at%x00", commit, "--", ...prefixes));
-  history?.set(key, digest);
-  return digest;
+  return sha256(readGit(repo, "log", "--full-history", "--no-show-signature", "--no-notes", "--format=%H%x00%P%x00%at%x00", commit, "--", ...prefixes));
 }
 
 function requiredInputs(values: RequiredInput[]): RequiredInput[] {
@@ -173,9 +172,9 @@ export function captureBareSnapshot(directory: string, sourceCommit: string, opt
 }
 
 function snapshotAt(repo: string, sourceCommit: string, options: { required_inputs?: RequiredInput[] }) {
-  completeHistory(repo, sourceCommit);
-  const loaded = loadCompleteCommitSettings(repo, sourceCommit);
-  const blobs = committedTree(repo, sourceCommit);
+  completeHistory(repo, sourceCommit, true);
+  const { blobs, paths } = readTreeInventory(repo, sourceCommit);
+  const loaded = settingsFromTree(sourceCommit, paths, blobs);
   const policy = blobs.find(blob => blob.path === "AGENTS.md");
   const classification = readFeatureClassification(policy?.bytes ?? null);
   const readSet = readSetFor(loaded.settings, classification.feature_root);
@@ -234,8 +233,9 @@ export function checkFreshness(snapshot: Snapshot, currentCommit: string, option
 
 /** Protect logical caller inputs while excluding ignored output and unrelated shared Git activity. */
 export function captureRepositoryState(directory: string, scope: "owning" | "full" = "owning") {
-  const repo = repositoryRoot(directory);
-  const names = ["shallow", "info/grafts"], paths = gitPaths(repo, names.map(name => ["--git-path", name]));
+  const repo = realpathSync(directory), names = ["shallow", "info/grafts"];
+  const [root, ...paths] = gitAnswers(repo, [["--show-toplevel"], ...names.map(name => ["--git-path", name])]);
+  if (realpathSync(root) !== repo) incomplete("repository root required");
   const boundary = names.map((name, index) => [name, existsSync(paths[index]) ? sha256(readFileSync(paths[index])) : null]);
   return { schema_version: 2, ...logicalSnapshot(repo, [], scope, { ignored: "exclude" }),
     local_config_sha256: repositoryConfigurationDigest(repo), history_boundary_sha256: canonicalDigest(boundary) };
@@ -324,7 +324,7 @@ function protectedResourcePaths(sourceRepo: string): string[] {
   const worktrees = nulFields(readGit(sourceRepo, "worktree", "list", "--porcelain", "-z"))
     .filter(field => field.subarray(0, 9).equals(Buffer.from("worktree ")))
     .map(field => realpathSync(decodeUTF8(field.subarray(9))));
-  return [...worktrees, ...gitPaths(sourceRepo, [["--git-common-dir"], ["--git-path", "objects"]]).map(path => realpathSync(path))];
+  return [...worktrees, ...gitAnswers(sourceRepo, [["--git-common-dir"], ["--git-path", "objects"]]).map(path => realpathSync(path))];
 }
 
 /** Record the exact assessment resource before creating or fetching into its new bare store. */

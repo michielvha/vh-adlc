@@ -1,5 +1,4 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { withImmutableReads } from "./immutable-reads";
 import type { ComponentInspection, ClientProbeResult } from "./bootstrap";
 import type { PreflightSnapshot } from "./preflight";
 import type { captureRepositoryState } from "./snapshot";
@@ -18,6 +17,5 @@ export function currentRuntimeValidation() { return validation.getStore(); }
 /** One command shares successful immutable checks. Every later invocation starts cold. */
 export function withRuntimeValidation<T>(work: () => T): T {
   if (validation.getStore()) return work();
-  return validation.run({ payloads: new Map(), clients: new Map(), preflights: new Map(), resources: new Map(), caller: null },
-    () => withImmutableReads(work));
+  return validation.run({ payloads: new Map(), clients: new Map(), preflights: new Map(), resources: new Map(), caller: null }, work);
 }

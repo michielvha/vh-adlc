@@ -1,46 +1,51 @@
-"""Plant each defect in a scratch copy and run immutable-reads.test.ts: python3 mutate.py <checkout> <scratch copy>"""
+"""Plant each defect in a scratch copy and run git-process-count.test.ts: python3 mutate.py <checkout> <scratch copy>"""
 import os, re, shutil, subprocess, sys
-SRC, C = (path.rstrip('/') + '/' for path in sys.argv[1:3])
-P='plugins/vh-adlc/scripts/docs-drift/'
-T='tests/vh-adlc/docs-drift/immutable-reads.test.ts'
-shutil.copy(SRC+T,C+T)
-M=[
-('skip completeHistory once a tree is kept','snapshot.ts','  completeHistory(repo, sourceCommit);\n  const loaded','  if (!commitReads(repo, sourceCommit)?.tree) completeHistory(repo, sourceCommit);\n  const loaded'),
-('drop rev-list missing check','snapshot.ts','  if (missing.includes(63)) incomplete("missing history objects");',''),
-('drop shallow check','snapshot.ts','  if (shallow !== "false") incomplete("shallow history");',''),
-('drop graft check','snapshot.ts','if (existsSync(grafts) && readFileSync(grafts).length > 0) incomplete("grafted history");',''),
-('skip settings object check','settings.ts','if (reads?.settings && checkObjects) requireSettingsObjects','if (false) requireSettingsObjects'),
-('settings check ignores commit','settings.ts','if (end !== "" || rest.length !== 0 || fields?.[1] !== sourceCommit) invalid("source_commit");',''),
-('settings check ignores blob','settings.ts','if (blob !== read.blob + " blob " + read.size) invalid("committed settings file");',''),
-('no copy on reuse','snapshot.ts','return copyTree(reads.tree)','return reads.tree'),
-('shallow copy of bytes','immutable-reads.ts','Buffer.from(blob.bytes)','blob.bytes'),
-('settings not cloned','settings.ts','parseSettings(structuredClone(read.value))','parseSettings(read.value)'),
-('key without repository','immutable-reads.ts','realpathSync(repo) + "\\0" + commit','commit'),
-('key without commit','immutable-reads.ts','realpathSync(repo) + "\\0" + commit','realpathSync(repo)'),
-('history not kept','snapshot.ts','  history?.set(key, digest);\n',''),
-('no command scope','runtime-validation.ts','() => withImmutableReads(work)','work'),
-('limit ignored','immutable-reads.ts','if (!store || store.bytes + size > store.limit) return;','if (!store) return;'),
-('settings kept before validation','settings.ts','  const settings = parseSettings(structuredClone(read.value));\n  if (reads) reads.settings = read;','  if (reads) reads.settings = read;\n  const settings = parseSettings(structuredClone(read.value));'),
-('newline fallback removed','snapshot.ts','return answers.length === questions.length ? answers : questions.map(question => gitPath(repo, ...question));','return answers;'),
-('scope never ends','immutable-reads.ts','reads.run({ commits: new Map(), bytes: 0, limit }, work)','(reads.enterWith({ commits: new Map(), bytes: 0, limit }), work())'),
-('no scope checkOnePublication','publication-controller.ts','return withImmutableReads(() => checkOnePublication(input));','return checkOnePublication(input);'),
-('no scope publishOnePublication','publication-controller.ts','return withImmutableReads(() => publishOnePublication(input, run));','return publishOnePublication(input, run);'),
-('no scope resumeOnePublication','publication-controller.ts','return withImmutableReads(() => resumeOnePublication(input, run));','return resumeOnePublication(input, run);'),
-('no scope checkOneClosure','closure-controller.ts','return withImmutableReads(() => checkOneClosure(input));','return checkOneClosure(input);'),
-('no scope publishOneClosure','closure-controller.ts','return withImmutableReads(() => publishOneClosure(input, run));','return publishOneClosure(input, run);'),
-('no scope resumeOneClosure','closure-controller.ts','return withImmutableReads(() => resumeOneClosure(input, run));','return resumeOneClosure(input, run);'),
-('read sets share history','snapshot.ts','key = canonicalJSON(prefixes).toString()','key = ""'),
+
+SOURCE, COPY = (path.rstrip("/") + "/" for path in sys.argv[1:3])
+SCRIPTS = "plugins/vh-adlc/scripts/docs-drift/"
+TEST = "tests/vh-adlc/docs-drift/git-process-count.test.ts"
+DEFECTS = [
+    ("shallow state unchecked", "snapshot.ts", 'if (shallow !== "false") incomplete("shallow history");', ""),
+    ("grafts unchecked", "snapshot.ts", 'if (existsSync(grafts) && readFileSync(grafts).length > 0) incomplete("grafted history");', ""),
+    ("missing objects unchecked", "snapshot.ts", 'if (missing.includes(63)) incomplete("missing history objects");', ""),
+    ("snapshot accepts another object type", "snapshot.ts", 'if (exactCommit && resolved !== commit) incomplete("exact commit required");', ""),
+    ("snapshot never asks for the commit", "snapshot.ts", "completeHistory(repo, sourceCommit, true);", "completeHistory(repo, sourceCommit);"),
+    ("directories left out of settings discovery", "snapshot.ts", "new Set([...directories, ...blobs.map(blob => blob.path)])", "new Set(blobs.map(blob => blob.path))"),
+    ("tree suffix conflict unchecked", "settings.ts", 'if (SETTINGS_CONFLICTS.some(path => paths.has(path))) invalid("settings suffix conflict");', ""),
+    ("tree mode unchecked", "settings.ts", '|| !["100644", "100755"].includes(selected[0].mode)', ""),
+    ("tree duplicate accepted", "settings.ts", "selected.length !== 1 ||", "selected.length === 0 ||"),
+    ("executable settings refused", "settings.ts", '["100644", "100755"].includes(selected[0].mode)', '["100644"].includes(selected[0].mode)'),
+    ("suffix conflict unchecked", "settings.ts", 'if (SETTINGS_CONFLICTS.some(path => rows.some(row => row.endsWith("\\t" + path)))) invalid("settings suffix conflict");', ""),
+    ("mode unchecked", "settings.ts", "/^(100644|100755) blob ([a-f0-9]{40}", "/^([0-9]{6}) blob ([a-f0-9]{40}"),
+    ("duplicate accepted", "settings.ts", "const match = rows.length === 1 ?", "const match = rows.length >= 1 ?"),
+    ("commit type unchecked", "settings.ts", '?.[1] !== sourceCommit) invalid("source_commit");', '?.[1] === "") invalid("source_commit");'),
+    ("blob unchecked", "settings.ts", 'if (blob?.[1] !== match[2] || output.length !== end + 1 || output[end] !== 10) invalid("committed settings file");', ""),
+    ("bytes one short", "settings.ts", "output.subarray(start, end)", "output.subarray(start, end - 3)"),
+    ("newline fallback removed", "snapshot.ts", "return answers.length === questions.length ? answers : questions.map(question => gitPath(repo, ...question));", "return answers;"),
+    ("root unchecked", "snapshot.ts", 'if (realpathSync(root) !== repo) incomplete("repository root required");', ""),
+    ("separate process per question", "snapshot.ts", "const output = decodeUTF8(readGit(repo, \"rev-parse\", \"--path-format=absolute\", ...questions.flat()));\n  if (!output.endsWith(\"\\n\")) incomplete(\"unreadable Git directory\");\n  const answers = output", "return questions.map(question => gitPath(repo, ...question));\n  const output = \"\";\n  const answers = output"),
 ]
-env=dict(os.environ,PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:"+os.environ['PATH'])
-def fresh():
-    for f in ('snapshot.ts','settings.ts','immutable-reads.ts','runtime-validation.ts','publication-controller.ts','closure-controller.ts'):
-        shutil.copy(SRC+P+f,C+P+f)
+environment = dict(os.environ, PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:" + os.environ["PATH"])
+
+
+def restore():
+    for name in ("snapshot.ts", "settings.ts"):
+        shutil.copy(SOURCE + SCRIPTS + name, COPY + SCRIPTS + name)
+
+
 def run():
-    r=subprocess.run(['bun','test',T,'--timeout','60000'],cwd=C,env=env,capture_output=True,text=True)
-    o=r.stdout+r.stderr
-    return r.returncode,re.findall(r'\(fail\) (.*?) \[',o)
-fresh(); print('clean',run())
-for name,f,a,b in M:
-    fresh(); s=open(C+P+f).read(); assert s.count(a)==1,(name,s.count(a)); open(C+P+f,'w').write(s.replace(a,b))
-    c,fails=run(); print('KILLED' if c else 'SURVIVED',name,fails[:3])
-fresh()
+    result = subprocess.run(["bun", "test", TEST, "--timeout", "60000"], cwd=COPY, env=environment, capture_output=True, text=True)
+    return result.returncode, re.findall(r"\(fail\) (.*?) \[", result.stdout + result.stderr)
+
+
+shutil.copy(SOURCE + TEST, COPY + TEST)
+restore()
+print("clean", run())
+for name, file, old, new in DEFECTS:
+    restore()
+    text = open(COPY + SCRIPTS + file).read()
+    assert text.count(old) == 1, (name, text.count(old))
+    open(COPY + SCRIPTS + file, "w").write(text.replace(old, new))
+    code, failures = run()
+    print("CAUGHT" if code else "SURVIVED", name, failures)
+restore()
