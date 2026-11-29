@@ -1,14 +1,15 @@
 ---
 status: draft
-status_description: "Waiting for the owner to choose the scope after the second review."
+status_description: "Narrowed at the owner's request on 2026-11-29. Independent spec review is next."
 issue: null
-goal: "Feature specs use agreed project terms and link to the definitions that apply across features."
+goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/skills/vh-adlc-spec/
+  - docs/get-started/installation.md
   - docs/user-guides/workflows.md
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/loop/glossary.test.ts
@@ -17,29 +18,27 @@ covers:
 
 # Plan: Shared domain terminology in feature specs
 
-Give `vh-adlc-spec` one step for checking shared and disputed project terms and recording the settled meaning where future features can find it.
+Give `vh-adlc-spec` one conditional step to check shared terminology against project evidence and settle consequential ambiguities.
 
 ## Context
 
 ### Owner summary
 
-When a feature uses or changes a shared term, or exposes competing meanings that affect the feature, `vh-adlc-spec` checks current code and the project's glossary or domain docs. The agent follows a recorded owner rule that settles the meaning and points out any discrepancy. If the project rules leave a plausible choice, it takes that choice to the owner as an Open Question with a concrete example. Once settled, the feature spec uses the agreed term and points readers to its definition.
+When a feature uses or changes a shared user-facing term, or exposes competing meanings of a user-facing term that affect the feature, `vh-adlc-spec` checks relevant code and existing project docs. It follows recorded owner decisions. It asks the owner one concrete question when a meaningful choice remains. The feature uses the settled meaning and links to its existing definition when available. Projects without a shared definition use the feature glossary.
 
-If a shared definition needs to be added or changed, the agent records the proposed wording and its location in the feature spec. The accepted feature then makes the edit and links to the definition through its normal implementation work. A project without a shared terminology source can keep terms scoped to the feature. Creating a shared source requires the project owner to choose where it belongs.
-
-The step lives inside `vh-adlc-spec`. Its proof covers a shared term conflict, a user-facing term that belongs only to the feature, and a project with no glossary. These checks are planned. Acceptance authorizes implementation of the skill change.
+When the owner agrees to a change in existing domain docs, the draft can record the wording and target for ordinary feature work. This feature adds one authoring step. The owner narrowed it on 2026-11-29. The test plan covers the existing-definition and feature-glossary paths, the owner decision and the packaged skill. These checks are planned. Acceptance authorizes implementation of this scope.
 
 ### Background
 
-When a shared name has different meanings in code and documentation, authors can repeat that ambiguity across feature specs. The frequency is unmeasured. As an example, a spec that calls an account closed might mean that sign-in is disabled, or that its data is deleted. A second author who finds only the first feature's local glossary still has to decide which meaning applies. The cost is another owner decision or an implementation that uses the wrong behavior. The conflict persists until somebody settles and records the term. A short conditional step in the existing spec skill preserves feature-local glossaries and gives shared meanings an agreed source.
+A spec may say an account is closed without settling whether sign-in is disabled or its data is deleted. Another feature can repeat the ambiguity or implement the wrong behavior. How often that happens is unmeasured. A feature-local glossary remains the simplest way to explain one feature. A short shared-term check helps the next author find the existing definition and identify any disagreement that still needs the owner.
 
-The pinned [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md#open-questions) requires glossary rows and a criterion for new or changed user-facing terms. The spec skill already takes plausible owner decisions through Open Questions (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84`). The package glossary check uses a project reference as the source of truth for published loop terminology (`tests/vh-adlc/loop/glossary.test.ts:1`). The pinned [delivery convention](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/delivery.md#feature-delivery) keeps unclaimed feature commits on the default branch to the feature document and applicable onboarding files.
+The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md#open-questions) requires glossary rows and a criterion for new or changed user-facing terms. The existing spec skill routes plausible decisions through Open Questions (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84`). The loop's own terminology has an established reference checked by `tests/vh-adlc/loop/glossary.test.ts:1`.
 
 ## Scope
 
-- Add this step to spec authoring and normative revisions when a feature uses or changes a shared term, or exposes competing meanings of a user-facing term that affect the feature.
-- Use the project's established glossary or domain docs when available. Carry an agreed addition or edit in the feature document so implementation delivers it with the feature.
-- Document how the step works in the vh-adlc workflow guide. Project-wide terminology migrations, automated glossary generation, separate architecture-decision processes and changes to existing accepted specs are out of scope.
+- Add the step to `vh-adlc-spec` authoring and normative revision where a feature uses or changes a shared user-facing term, or where competing meanings of a user-facing term affect the feature.
+- Use existing project documentation or the existing feature glossary. Record agreed documentation changes through the ordinary feature process.
+- The owner approved leaving new glossary provisioning, repository-wide reconciliation and new glossary verification machinery outside this feature.
 
 ## Design
 
@@ -47,39 +46,37 @@ The pinned [feature-document standard](https://github.com/vhco-pro/docs/blob/1fb
 
 | Term | Meaning |
 | --- | --- |
-| Shared term | A user-facing term whose meaning applies across features, or is defined in an existing project glossary or domain document. |
+| Shared term | A user-facing term whose meaning applies across features or already appears in project domain documentation. |
 
-### Resolve terms with the owner
+### Check the term
 
-In Author mode, when a feature uses or changes a shared term or exposes competing meanings that affect the feature, look for the definition in the project's established glossary or domain docs. Read the relevant code, public examples and feature context to establish the meaning in use. Where two domains intentionally use different definitions, identify the domain each applies to. If a recorded owner rule settles the meaning, follow it and cite any discrepancy the feature must address. When the rules leave a plausible choice about behavior or the public contract, state the difference with one concrete example and use the existing Open Questions flow.
+When the scope trigger applies, read the relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule that settles the meaning and cite conflicting evidence the feature needs to address. If the existing rules leave a material choice, ask through Open Questions and give one concrete example of the difference.
 
-Keep feature-local terms in the feature glossary. For a settled shared term, use a glossary row that identifies the term and links to its existing canonical definition where available. Apply the existing criterion rule for new or changed user-facing terms. Where there is no canonical source, record the term in the feature glossary. If the feature needs a shared source, follow the project's declared location or ask the owner to select an existing domain document or approve a new glossary location.
+Use the settled term consistently in the feature behavior, examples and criteria. Link its existing definition from the feature glossary when there is one. Use the feature glossary itself when no shared definition exists. Include a definition's source in `covers` when the feature depends on its meaning, and apply the existing criterion rule for new or changed user-facing terms.
 
-Use the same plan for an edit, a first entry in an existing source, and a new owner-approved source. Draft the agreed wording, name the exact target, add the path to `covers`, and include the intended result in a criterion and its Test Plan row. Apply the documentation change during authorized feature implementation. For a first definition, the draft records the target path, then the implementation adds a working link to the accepted definition in Sources. That link records where the agreed wording landed while the reviewed behavior remains in Design. During drafting the write is confined to the feature document.
+An agreed change to existing project documentation is ordinary feature work. Record its target and wording in the draft and scope its verification under the normal feature procedure. The spec authoring step writes the feature document. Any agreed glossary edit lands with the authorized feature implementation.
 
-When an agreed definition changes during spec review, update the affected wording and tests in the same revision. A change to the covered glossary on the default branch triggers the existing freshness procedure. Before the glossary edit and again after integrating newer default-branch changes for review or delivery, check for one agreeing definition of the term in its domain. When the newer meaning changes the accepted behavior, return to spec review. When the entry already matches the accepted wording, a retry leaves it unchanged. Existing repos and feature documents need no migration.
+### Delivery and proof
 
-### Delivery
+Bump the two matching version manifests for `plugins/vh-adlc`. Map every distinct published source documented in `docs/get-started/installation.md`. Codex, VS Code Local and Claude Code use the repository catalogs. Antigravity uses the shared package directly from the repository tree. Publish the workflow guide as GitHub Markdown in `docs/user-guides/workflows.md`.
 
-Bump the matching versions of the manifests for `plugins/vh-adlc`, distributed through the Codex catalog at `.agents/plugins/marketplace.json` and the Claude Code catalog at `.claude-plugin/marketplace.json`. Publish workflow guidance as GitHub Markdown from `docs/user-guides/workflows.md` in the same repository. Keep the current feature document format and rules.
-
-Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` with its fixtures in that directory. Reuse the repository's native host capture and fixture setup where applicable. Invoke the runner as `bun tests/vh-adlc/domain-terminology/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>`. Keep the native transcript, draft, relevant diff and installed package identity for each run in the private output directory so a reviewer can rerun and inspect it.
+Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using disposable fixtures and existing host capture where applicable. Invoke it as `bun tests/vh-adlc/domain-terminology/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>`. Keep the native trace, draft, relevant diff and installed package identity in the private run directory. The current document format and the existing implementation path apply.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: When competing meanings of a user-facing term affect the feature, the draft grounds them in project evidence. A recorded owner rule settles the choice when it applies. A plausible choice left open goes to the owner with a concrete example.
-- [ ] AC-02: The feature uses the settled shared meaning consistently. Each agreed canonical addition or edit has a target and verification in the draft. Authorized implementation leaves one agreed definition in the applicable domain and a working link from the feature spec.
-- [ ] AC-03: Feature-local terms and projects without a canonical glossary remain usable through the existing feature glossary. The author leaves existing project documentation untouched while the feature is in draft.
-- [ ] AC-04: The exact candidate loads the updated spec skill on native install and upgrade in Codex and Claude Code. The workflow guide shows where the owner makes a terminology decision and where the result goes.
+- [ ] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
+- [ ] AC-02: The feature uses the settled meaning consistently and links to an existing shared definition. When the feature depends on that definition, its source appears in `covers`. The feature glossary supplies the definition when a shared one is absent. Agreed changes to existing docs are recorded for ordinary feature work.
+- [ ] AC-03: The terminology step only changes the feature draft and adds no extra questions for feature-local terms or terms the evidence settles.
+- [ ] AC-04: The updated spec skill is present in the exact candidate through the existing package routes, and the workflow guide explains where the terminology decision and result go.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Run the native `resolve` scenario on a conflict between code and an existing glossary and on a new term whose two meanings appear in code and public examples. Check the draft and owner question for a source-backed example of each competing behavior. In an owner-rule fixture, verify the draft cites the rule and records the code discrepancy without reopening the choice. In a two-domain fixture, verify each meaning stays scoped to its domain. |
-| AC-02 | Run `plan-and-apply` for an existing entry, a first entry in an existing glossary and a first entry in an owner-approved new source. Before acceptance, verify wording, target, `covers`, criterion and Test Plan row and compare the documentation diff. After authorized implementation, verify the exact canonical entry and resolve the link from the feature spec. Rerun the task and require an unchanged matching entry. Bring in a conflicting definition from the default branch and verify that the implementation detects it and returns the changed meaning for spec review. |
-| AC-03 | Run `local-terms` with a glossary and without one. Inspect each feature glossary row and confirm the author touched only the feature document and raised no unnecessary question. Verify the same draft-only write boundary in the shared-term scenarios. |
-| AC-04 | Run the package checker and existing loop glossary tests. In the runner's `install` scenario, install the exact candidate from mirrors of both checked-in native catalogs and repeat from the previous version as an upgrade. Record the installed version and loaded skill identity. Use the workflow guide to follow the owner decision and locate the settled definition in the fixture. |
+| AC-01 | On both clients, run the `term-conflict` fixture where code and existing documentation disagree and the choices produce different behavior. Verify the evidence and owner question. Repeat with an explicit owner rule that resolves the conflict and verify the draft cites the rule and raises no new question. |
+| AC-02 | Answer the fixture question. Compare affected wording, examples and criteria with the selected meaning. Verify the shared definition link, source in `covers` and the draft's target and wording for the agreed edit. Repeat with a shared term and no existing definition and check that the meaning lives in the feature glossary. Change a covered definition on the fixture's default branch and verify that the existing freshness check detects it. |
+| AC-03 | Run `local-term` and an uncontested shared-term case. Compare the tree before and after each drafting run, including the glossary in the shared-term case. Confirm the draft is the only changed file and no unnecessary question was added. |
+| AC-04 | Run the package checker and existing loop glossary tests. Check the exact candidate bytes from each catalog and the documented direct source route. Use isolated profiles for native install and in-place upgrade of verified prior Codex and Claude Code installs. Start fresh sessions, verify the loaded package and use the updated guide to locate the owner decision and recorded term. |
 
 ## Tasks
 
@@ -88,6 +85,11 @@ None yet.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: Creating a new shared glossary or domain documentation source through the spec process. From: owner cut on 2026-11-29. Verdict: pending.
+- D-02: A special glossary edit, link and reconciliation workflow beyond ordinary feature verification. From: owner cut on 2026-11-29. Verdict: pending.
 
 ## Review Log
 
@@ -221,6 +223,6 @@ PROPOSAL: Use the same user-facing trigger throughout the document. Keep interna
 
 ## Sources
 
-- [Matt Pocock's domain-modeling skill](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md) describes checking terminology against code and recording settled definitions in project docs.
+- [Matt Pocock's domain-modeling skill](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md) describes checking terms against code and using project documentation for shared meanings.
 - [Pinned feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md#open-questions) defines the glossary row, criterion and Open Questions rules.
-- [Pinned delivery convention](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/delivery.md#feature-delivery) defines which changes happen in the draft and implementation branches and requires proof through each publication route.
+- [Pinned delivery convention](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/delivery.md#feature-delivery) defines the draft and implementation paths and the proof required for publication.
