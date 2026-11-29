@@ -230,7 +230,9 @@ When it fails, say so, and show, plan and ask nothing from it.
    fits, say so, say that a proposal the result left out is only counted, and ask which one is meant. When
    several fit, ask which. In both cases plan nothing. A key in `unreadable` or `decisions` is planned like
    any other: `adopt`, not you, decides whether it can be recorded.
-2. Run `bun scripts/retro/cli.ts delimiter` on its own and wait for it. Then run
+2. Run `bun scripts/retro/cli.ts delimiter` on its own and wait for what it prints, never in the same
+   message as `adopt`. The delimiter is exactly the `RETRO_REPORT_` value it just printed, for `adopt` too;
+   never make one up or change its name. Then, in a later message, run
    `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` with the plan request, then the delimiter alone
    on its last line. The request has a null `folder` and a null `confirm`, and for each decision the `key`
    and the `state`, `applied` or `declined`. Every `adopt` call takes a fresh delimiter. A plan writes nothing.
@@ -248,7 +250,7 @@ When it fails, say so, and show, plan and ask nothing from it.
    that nothing from it was recorded. You may plan the other decisions.
 
 Send the write only when the owner's next message plainly accepts the plan just shown. Run `context` first,
-and stop when it fails or reports a stale plugin. Then run `delimiter`, and send `adopt` the plan's
+and stop when it fails or reports a stale plugin. Then run `delimiter` on its own as before, and in a later message send `adopt` the plan's
 `folder`, `decisions` and `confirm` exactly as printed. After a yes, do not plan again before that write:
 `adopt` itself reports what changed since, decision by decision. A yes to a plan is approval for that write and nothing else. Any other message is not a yes: a changed answer gets
 a new plan, and a no or another subject records nothing. Never confirm a plan after another one was shown,
