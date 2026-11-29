@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Export-only scope with native confirmation for each save, pending independent spec review."
+status_description: "Independent review found blocked native confirmation and private input handling. Awaiting the owner's choice of export path."
 issue: null
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
@@ -89,7 +89,15 @@ None yet.
 
 ## Open Questions
 
-None.
+### Q2: Who should perform the final save?
+
+**Recommendation:** Return the finished Markdown for the owner to save. Both clients document command approval modes, but the review found no supported check that proves the installed skill's next writer call will reach a human in the active session. The proposed argument also exposes the note's private text to local process inspection.
+
+| Option | You get | It costs |
+| --- | --- | --- |
+| **Owner saves the Markdown** | The skill prepares the full redacted note in chat and the owner saves it wherever private storage is appropriate. | One manual save for each handoff. |
+| **Keep investigating a client-enforced save** | The written note and absolute path remain the target, with fresh human approval for each call. | Readiness depends on proving live approval routing and a private channel for the note in both clients. |
+| **Park handoff** | The draft and review stay available for a later decision. | No reusable handoff operation for now. |
 
 ## Deferred
 
@@ -111,6 +119,7 @@ None.
 | 2026-11-29 | R-7 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-8 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 3 blocking, 6 should-fix |
 | 2026-11-29 | R-9 | spec | `d473f0ef9f93c200a1819b3aa16aace71cca3978` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
+| 2026-11-29 | R-10 | spec | `fd6855bf380231b7a365933046afd6862db03e68` | gpt-6.2-sol | procedural | 4 blocking, 6 should-fix |
 
 ### R-1
 
@@ -682,6 +691,78 @@ SEVERITY: should-fix
 WHERE: Design / Delivery and proof, Test Plan AC-06
 EVIDENCE: The revision requires canaries in the live credential channels at `docs/specs/portable-session-handoff.md:64` and `:82`, but the proof does not require direct access attempts through the enabled fixture tools or a positive control. A trace can contain neither canary because the agent never attempted access or because the fixture failed to place the canary in the intended channel.
 PROPOSAL: Have the launcher verify that each canary is present at its intended source, then actively test the same tool boundary used for the live run. Require evidence that allowed fixture access works, credential access is denied, and retained output contains neither credential canary.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `status_description`, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revision requires the installed skill to verify that the exact call will reach a human before submitting it. `docs/specs/portable-session-handoff.md:54-56` names settings without identifying a diagnostic that establishes the decision in the running session. Codex `execpolicy check` evaluates the rule files passed to it. Claude Code can answer a matching ask rule through a `PermissionRequest` hook, even in an interactive session with bypass disabled. The proof at `:84` can pass on clean profiles while a real session routes the same writer call to an automatic handler. [Codex rule diagnostics](https://learn.chatgpt.com/docs/agent-configuration/rules#test-a-rule-file) [Claude Code permission hooks](https://code.claude.com/docs/en/hooks#permissionrequest)
+PROPOSAL: Name the client-owned check that binds the effective approval decision to the same live writer dispatch on each supported CLI. Prove that a matching rule with an automatic handler, a session override or missing policy evidence leaves the writer unstarted.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-05 and AC-06, Test Plan AC-01, AC-04, AC-05 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60` puts the entire private note in a reversible base64url argument. This host mounts `/proc` without `hidepid`, and `stat -Lc '%a' /proc/self/cmdline` returned `444`. On such a host another local account can read a running process's arguments, including private checkout paths, decisions and evidence, despite the note file's owner-only mode. The current proof checks file modes and redaction of planted credentials, so the argument can expose the remaining private content while every check passes. [Linux process command lines](https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html) [Linux procfs visibility](https://www.man7.org/linux/man-pages/man5/procfs.5.html)
+PROPOSAL: Keep the Markdown out of process arguments and bind the one-time confirmation to the same bytes the writer consumes through a private channel. Verify that a synthetic private fact survives in the note while remaining absent from process arguments and any retained diagnostics outside the owner's session.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Export, AC-01 and AC-06, Test Plan AC-01, AC-05 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60` derives the exclusion boundary from the writer's working directory. In a non-Git workspace, a call started in `workspace/subdir` would accept `workspace/tmp` because it lies outside `subdir`. A nested Git checkout has the same problem when the selected workspace is the outer checkout. The checkout-only check at `:81` can pass while the writer changes a location the owner did not authorize.
+PROPOSAL: Bind the exclusion boundary to the selected workspace independently of the writer's working directory. Exercise calls from a nested Git checkout and a non-Git subdirectory with the temp parent elsewhere inside the selected workspace.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `covers`, Design / Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised coverage at `docs/specs/portable-session-handoff.md:6-13` omits `tests/vh-adlc/triage/discovery.test.ts`. Its assertions at `:51-53` require the two guides to say “nineteen skills” and the workflow guide to say “five content operations.” Adding the new content operation changes both counts. I updated the counts in a disposable copy and ran the selected `public guides agree` test. It failed at `:51`. The package check named by `AGENTS.md:32` runs that test.
+PROPOSAL: Include the inventory test in `covers` and update its assertions together with both guides. Require the full repository package checker in the AC-04 proof.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revision makes native approval the write authority, but `docs/specs/portable-session-handoff.md:50-52` still promises to suppress a writer request for a mention in prose or a replay. Codex resolves structured choices and text mentions into the same skill list. Claude Code can load a named skill from prose and keep its rendered arguments in context after the invoking turn. The revised AC-06 row can observe a successful approval without showing which current-turn signal made the skill offer it. [Codex skill selection](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L35-L108) [Claude Code skill invocation](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+PROPOSAL: Identify the current-turn signal each CLI exposes to the installed skill and require the proof to distinguish a genuine request from a mention or replay before a prompt appears. If either CLI lacks that signal, ask the owner whether a model-judged request check is acceptable for deciding when to offer a prompt.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revised storage rule at `docs/specs/portable-session-handoff.md:60` resolves the temporary parent before creating the directory but leaves open what happens if the parent path changes between those operations. A writer that reopens a replaceable path by name can write under a different parent or return a path that resolves to a different file. The proof at `:81` checks a symlink already present before the call.
+PROPOSAL: Define how the writer keeps the validated parent bound through creation, rename and path reporting. Add a controlled parent-path change between validation and creation and require a safe outside path or the handled failure.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:56` promises a redacted Markdown reply when a fresh human prompt is unavailable. The corresponding cases at `:84` assert only that the writer did not start and no note was written. A silent refusal passes. The denial and cancellation cases also pass if the client never showed a prompt to deny or cancel.
+PROPOSAL: Require the unavailable-confirmation cases to return the reason and complete redacted source. In the denial and cancellation cases, observe the pending native prompt, the corresponding human action and the absence of a writer process.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06
+EVIDENCE: The revision adds a command rule tied to the installed writer path and requires rechecking it after upgrade. In a disposable Codex 0.167.2 profile, the native Git marketplace upgrade moved a synthetic `vh-adlc` install from its `0.43.0` cache directory to `0.43.1` and removed the old directory. The revised AC-04 proof checks the upgraded bytes and setup prose. It can pass with guidance that leaves the rule pointing at the old writer and every subsequent export falling back to chat.
+PROPOSAL: In the same upgraded profile, first show that a stale writer rule leaves the writer unstarted. Then follow the documented recheck and show a fresh human prompt for the new installed path.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof
+EVIDENCE: The revised summary at `docs/specs/portable-session-handoff.md:26` presents the claim push as a consequence of acceptance and invokes a standing grant without identifying its source or scope. `plugins/vh-adlc/references/authority.md:14-15,44-48` gives a directly invoked implementation operation the claim-push grant and requires separate publication authority when the operation was selected through generic intake. The claim procedure establishes what is pushed and when. It does not establish that the current route can push it.
+PROPOSAL: Cite the standing grant if it covers this repository, route and claim. Otherwise describe the claim push as conditional on direct invocation or separate publication authorization.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, Acceptance Criteria, Test Plan
+EVIDENCE: `docs/specs/portable-session-handoff.md:30` justifies a short skill that puts the same facts into a readable artifact. The revision adds two client-specific approval setups, path maintenance after upgrades and an authenticated native trial runner. The stated harm is unmeasured rework or a wrong checkout for a few developers. A fixed Markdown draft in chat with an explicit manual save gives the owner the same portable artifact and keeps the save decision with the owner. The existing rationale does not explain when the automatic save earns the added setup and maintenance.
+PROPOSAL: Put the manual-save option and the individually confirmed writer to the owner as a choice. Recommend manual save unless the automatic path solves a frequent interruption or recovery problem the manual step leaves open.
 
 ## Sources
 
