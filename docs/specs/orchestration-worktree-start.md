@@ -189,6 +189,7 @@ None.
 | 2026-11-29 | R-6 | spec | `4aa6e3c6` | gpt-6.2-sol | procedural | 4 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
 | 2026-11-30 | R-7 | spec | `eb792a6f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 2 nit |
 | 2026-11-30 | R-8 | spec | `275ce635` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix, 2 nit |
+| 2026-11-30 | R-9 | spec | `0e174295` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
 
 ### R-1
 
@@ -800,6 +801,57 @@ SEVERITY: nit
 WHERE: Design / Test changes, Test Plan / AC-01
 EVIDENCE: The revision after R-7 says the section, unique-ID and rewording checks fold case. In `tests/vh-adlc/check.test.ts:128-135,553-557,588-592,628-642`, sentence matching folds case and duplicate detection compares the IDs directly.
 PROPOSAL: Attribute case folding to the sentence matcher.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / S-60, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-8 retains the instruction to pass the title and brief as literal arguments on every Claude Code launch path. Shell quoting preserves argument boundaries but does not stop Claude Code from interpreting a whole argument as an option. A flag-shaped title or brief derived from an issue can therefore change the launch's permission mode. [Claude Code argument parsing](https://code.claude.com/docs/en/agent-view#prompts-that-contain---bg), [Claude Code CLI flags](https://code.claude.com/docs/en/cli-reference#cli-flags)
+PROPOSAL: Bind the title explicitly as an option value and put the brief after the host's end-of-options delimiter. Keep launch flags under the orchestrator's control.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope / ignored-files limit, Design / S-70 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-8 requires a destination that survives the host and `vh-adlc clean`. A shared local directory can satisfy both conditions and expose a copied credential file to another account. Two sub-sessions can also copy different irreplaceable captures to the same surviving path, where the second copy overwrites the first after the host has removed its original. Claude Code explicitly lists credential files among the ignored files that may be present in its worktrees. [Claude Code worktree files](https://code.claude.com/docs/en/worktrees#copy-gitignored-files-into-worktrees)
+PROPOSAL: Require an authorized private destination and a copy that refuses to overwrite an existing file. Keep copies for different work items separate.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope / ignored-files limit, Design / S-60, S-70 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: Scope says, "Not handled: ignored files a session loses before it copies them, for example in a crash, and any check that it copied them or that its path survives". The revision after R-8 tells the worker to ask for a destination when it knows of none. It permits the worker to make that request and then exit normally while the owner is deciding. The host can sweep the only copy even though the worker followed the escalation rule. [Claude Code worktree cleanup](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees)
+PROPOSAL: For work expected to produce irreplaceable ignored files, settle the destination before using a host-managed worktree or use authorized project provisioning. If the need arises after launch, preserve the source while the owner decides and until the copy succeeds.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary and Background, Scope / Worktree provisioning and launch-check limit, Design / S-60 and the Worktree provisioning field, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-8 makes the host path conditional on a start that is "known" to be current but leaves the pre-dispatch check undefined. Claude Code's `fresh` setting can still use a cached remote ref or fall back to local `HEAD`. Two orchestrators can reasonably read the rule differently and pick different paths against the same stale ref. The requirement already exists in `plugins/vh-adlc/references/orchestrate.md:95-97`. [Claude Code base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Define what establishes the host's starting ref before dispatch. Use authorized project provisioning when the host's actual base cannot be established.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-60, S-62, S-65 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-8 records every launch as pending before dispatch, but only specifies what to do with an uncertain result. Claude Code can refuse a launch from an untrusted directory before creating a session. If that confirmed refusal leaves the pre-launch entry pending, the inherited workerless-pending rule can hold subsequent admissions until a session is archived, even when this was the first launch and there is nothing to archive (`plugins/vh-adlc/references/orchestrate.md:76-82`). [Claude Code background launch and workspace trust](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell)
+PROPOSAL: Say how to update the ledger when the host confirms a start or confirms that it created no session. Keep the pending hold for unresolved outcomes and preserve the owner's existing authority over retries.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-60, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-8 puts `--remote-control` on every Claude Code path, which fixes the omission of the flag. The owner summary still promises Remote Control on every Claude Code start. Claude Code documents conditions where passing the flag leaves Remote Control off, including an ineligible login. S-60 only gives the orchestrator a stop-and-ask path for worktree provisioning, so a worker can start locally without the owner knowing it is unreachable through Remote Control. [Claude Code Remote Control requirements](https://code.claude.com/docs/en/remote-control#requirements)
+PROPOSAL: State what the orchestrator reports when Remote Control is unavailable and whether the owner may choose a local-only start. Use the same wording in the owner summary.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Scope / Worktree provisioning, Design / Worktree provisioning field and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revised AC-01 proof accepts the expanded field alone and rejects the old field alone or paired with the expanded field. A check that requires the expanded line and forbids the old line passes all three cases while accepting two copies of the expanded definition. Design requires exactly one definition under `## Project procedure section`.
+PROPOSAL: Add a failing case with two copies of the expanded definition. Express the exactly-once requirement in AC-01 so the proof and criterion agree.
 
 ## Sources
 
