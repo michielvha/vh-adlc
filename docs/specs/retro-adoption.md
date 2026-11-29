@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened, rewritten for the bounded report with a confirmation before each write, and revised for R-21; waiting for the host gating review the owner chose and the owner's acceptance."
+status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; the host gating review the owner chose, R-22, is clean at b553805d; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
@@ -515,6 +515,7 @@ None.
 | 2026-11-29 | R-19 | spec | `42f60889` | gpt-6.2-sol | procedural | Review of the bounded report (option B): 8 blocking, 8 should-fix |
 | 2026-11-29 | R-20 | spec | `eb1305e8` | gpt-6.2-sol | procedural | Review of the confirmed flow (option B1): 6 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-21 | spec | `a00d0a04` | gpt-6.2-sol | procedural | 7 blocking, 7 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
+| 2026-11-29 | R-22 | spec | `b553805d` | claude-opus-5-5 | procedural | Host gating pass chosen by the owner after R-21 (option F), in place of another Codex spec pass: no blocking, 1 should-fix, 1 nit |
 
 ### R-1
 
@@ -1995,6 +1996,24 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary, numbered answers. Design, usefulness proposal numbering and Skill recording, closing answers and Showing. Acceptance Criteria and Test Plan, AC-05 and AC-08.
 EVIDENCE: The revised Design gives numbers only to closing lists, and AC-05 now refers to Showing. The report proof asks the grader to find proposals “with the values printed” without excluding their `number` fields. A usefulness reply can use numbers and satisfy the written proof, leaving an owner who answers by number referring to a different list than the skill uses.
 PROPOSAL: Make the report grader require proposal names without numbers. Include a passing unnumbered report and a failing report that presents the proposals as numbered choices.
+
+### R-22
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-01; Design, adopt, Writing an event; Design, Skill, The yes; Test Plan AC-01 and AC-02
+EVIDENCE: The change made for R-21 F-09 gives a failed removal `warning: "temporary file left"` and, in a separate field, `temporary`, "the file's name without its folder". AC-01 still says "the temporary file is gone or the result carries a `warning` naming it", and the fixed warning text names no file, so AC-01 read literally is false for the result Design requires and the AC-01 proof checks. The skill's rule was not updated either: it tells the owner "any `warning`" and not `temporary`, so a skill that follows it says a file was left behind without saying which one.
+PROPOSAL: In AC-01 write "or the result carries a `warning` and the file's name in `temporary`". In The yes write "and any `warning`, with the file `temporary` names".
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria AC-08
+EVIDENCE: The reworded AC-08 says "an answer by name or number that fits proposals of the list in the conversation leads to a plan holding exactly those". Design's Recording, which handles that answer, asks and plans nothing when a name fits several proposals, and gives the reason when `adopt` refuses the plan or the plan arrives incomplete. AC-05 states those exceptions and AC-08 does not. The recorded answered run names each proposal unambiguously and its plan succeeds, so the proof is not affected.
+PROPOSAL: Write "that fits exactly one proposal each" and "leads to a plan request for exactly those, shown as AC-05 says when a complete plan comes back".
 
 ## Sources
 
