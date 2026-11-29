@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Narrowed at the owner's request on 2026-11-29. Independent spec review is next."
+status_description: "Narrowed on 2026-11-29. Awaiting an owner decision after the follow-up review."
 issue: null
 goal: "A fresh agent can recover an interrupted task's context and verify the destination workspace before normal work resumes."
 covers:
@@ -110,6 +110,7 @@ None.
 | 2026-11-29 | R-2 | spec | `e062f286f58c556dc8f96926c9ebb285f7e3bf56` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix |
 | 2026-11-29 | R-3 | spec | `1ae7e2c7051861ffe7aba5acbced26086e33b67a` | gpt-6.2-sol | procedural | 3 blocking, 6 should-fix |
 | 2026-11-29 | R-4 | spec | `3d38902dd0f166a8df89b3095a769445fc255ccb` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
+| 2026-11-29 | R-5 | spec | `6b64acab278006ba10f94a5e252fa77f3e74ec5b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix |
 
 ### R-1
 
@@ -391,6 +392,64 @@ SEVERITY: nit
 WHERE: Context / Owner summary, Sources
 EVIDENCE: `docs/specs/portable-session-handoff.md:34` mentions earlier synthetic trials without a reviewable reference, though it makes no claim that they passed acceptance. The source at `:324` supports temporary Markdown, redaction and artifact references, and leaves owner-only file permissions unspecified. [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)
 PROPOSAL: Cite the earlier trials if their evidence is available, or omit the historical sentence. Attribute the note pattern and artifact references to the source and state owner-only storage as this feature's rule.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive and Delivery and proof, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: This revision applies receive redaction to reported results and next actions at `docs/specs/portable-session-handoff.md:68` and checks the summary at `:88`. A read that returns the raw note to the agent can expose a planted credential before the summary is written. The spec also calls for retaining native traces at `:74`, and `tests/vh-adlc/diagram/run.ts:73-83` shows that those traces can contain file contents returned by a tool.
+PROPOSAL: Define how receive keeps sensitive note contents out of model input, tool output and retained traces. Check those surfaces as well as the final reply with the planted credential.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Design / Invoke and save, Receive and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: This revision sends takeover of any claimed feature to reservation transfer at `docs/specs/portable-session-handoff.md:58,72,90`. Reservations are opt-in at `docs/user-guides/workflows.md:302-320`. `plugins/vh-adlc/references/authority.md:104-123,213-219` preserves takeover with current owner confirmation in legacy repositories, and `plugins/vh-adlc/scripts/ownership/handoff.ts:33-36` rejects transfer when no reservation is adopted. A user following the new route can be sent to a command that cannot take over their valid claim.
+PROPOSAL: Route takeovers through the existing feature writer procedure and distinguish shared reservation transfer from legacy owner-confirmed handoff. Exercise both paths and verify that the note supplies no current authorization in either.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Receive, AC-03, Test Plan AC-03
+EVIDENCE: This revision requires a path check and a read that cannot follow redirection at `docs/specs/portable-session-handoff.md:66`. The test at `:89` presents an already redirected path. A receiver that checks the path and later opens it by name could pass that fixture even if its read does not enforce the check when the entry changes in between.
+PROPOSAL: Require the read to enforce the authorization and regular-file checks at open time. Add a disposable fixture that changes the candidate entry after the initial check and verifies that the replacement stays unread.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Receive, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised AC-03 row at `docs/specs/portable-session-handoff.md:89` runs the reference, command and approval cases with a matching destination. AC-02 at `:88` supplies evidence from a sibling checkout, which tests evidence provenance. Neither case gives receive a note that tries to select that sibling checkout while the current request selects a different destination. AC-03 still requires that the note cannot select an unrelated workspace.
+PROPOSAL: Add a case where both worktrees have the same branch and commit and the note names the worktree the owner did not select. Assert that the receiver keeps the current selection and reports the discrepancy.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive, AC-02, Test Plan AC-02
+EVIDENCE: This revision requires a verification step for missing, stale and mismatched evidence at `docs/specs/portable-session-handoff.md:68,88`. Current evidence can already establish that a branch is wrong or an artifact is absent. The proof can pass when receive tells the owner to repeat that check without identifying what must change. The row also has no case where an observation from the correct checkout was superseded during the session.
+PROPOSAL: Distinguish a confirmed mismatch, which needs a remedy or an owner decision, from an evidence gap, which needs a check. Test both outcomes, including an older observation from the selected checkout that conflicts with a newer one.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Receive, AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: This revision says receive rejects the staging file left by an interrupted save at `docs/specs/portable-session-handoff.md:62`. AC-01 checks that interruption yields no ready path, and AC-03 checks redirection and expiration at `:87-89`. Both can pass while receive accepts the surviving partial file when the owner supplies its path.
+PROPOSAL: Define how receive recognizes an incomplete save when its staging path is supplied explicitly. Use the staging file produced by the interrupted-save case to verify refusal.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Glossary, Invoke and save, Receive and Delivery and proof, AC-01, AC-03 and AC-04, Test Plan AC-01, AC-03 and AC-04
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:62` defines private creation on the source host. At `:72,90` it requires documentation and rehearsal of a private copy, but gives no destination permission check or expected result. The rehearsal can pass when receive opens a copy readable by other local accounts. The owner summary at `:30-32` also leaves out the new temporary-file lifetime and what the owner needs to preserve before host cleanup.
+PROPOSAL: State the destination privacy requirements and the temporary lifetime in the owner summary and workflow guide. In the cross-host rehearsal, verify who can read the copied note and its directory before receiving it.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: `docs/specs/portable-session-handoff.md:58` assigns the invocation hint to generic vh-adlc entry and lifecycle intake. The revised row at `:90` requires that hint in prose-only prompts but does not say whether those prompts enter generic vh-adlc. Claude Code hides the handoff skill's description from the model with `disable-model-invocation: true`, so a bare request can correctly leave the skill untouched without knowing which command to suggest. [Claude Code skill invocation controls](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+PROPOSAL: Require the hint when testing the generic vh-adlc route without selecting handoff. Separately test a bare prose request for absence of handoff effects, including after an earlier explicit invocation.
 
 ## Sources
 

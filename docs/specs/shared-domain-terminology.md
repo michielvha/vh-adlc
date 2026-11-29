@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Narrowed at the owner's request on 2026-11-29. Independent spec review is next."
+status_description: "Narrowed on 2026-11-29. Awaiting an owner decision after the follow-up review."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -100,6 +100,7 @@ None.
 | 2026-11-29 | R-1 | spec | `1a46139c6c157888555a64d4abdaf61455f1e131` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-2 | spec | `e062f286f58c556dc8f96926c9ebb285f7e3bf56` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-3 | spec | `3d38902dd0f166a8df89b3095a769445fc255ccb` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix |
+| 2026-11-29 | R-4 | spec | `6b64acab278006ba10f94a5e252fa77f3e74ec5b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 
 ### R-1
 
@@ -295,6 +296,64 @@ SEVERITY: should-fix
 WHERE: Context / Background
 EVIDENCE: The revised harm statement gives an example and says frequency is unmeasured, but removes the explanation of how long the conflict persists. It calls a feature-local glossary the simplest option for one feature without explaining what the next author still has to resolve when that is the only record.
 PROPOSAL: State that the ambiguity persists until someone settles it, and explain why an author working on a second feature cannot rely on the first feature's local definition alone.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter / issue, Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The revised AC-04 proof requires Antigravity to install from a published ref holding the exact candidate. The draft has `issue: null`, which the pinned `conventions/feature-documents.md:44` defines as local-only. The implementation skill prohibits pushing task commits, and the normal ship path checks completion before pushing the feature branch (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:127-129`, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:85-105`). The existing in-progress PR exception requires a separate owner request. Under the path stated in the draft, a correct local implementation cannot complete the required proof.
+PROPOSAL: Specify an executable pre-publication check for the exact candidate and make the GitHub installation a separate delivery check, or specify the separately authorized in-progress publication step before final implementation review. State the selected sequence and approval boundary in the owner summary.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised fallback tells the author to identify any disagreeing definition as a target for the agreed docs update. The summary, the following Design paragraph and AC-02 limit planned edits to changes the owner agrees to. The only conflicting-definition fixture assumes the edit is agreed. An owner can settle the feature's meaning and decline a shared-doc edit, leaving the author with conflicting instructions about whether to plan the edit.
+PROPOSAL: State that the draft records the applicable disagreement as evidence and plans a shared-doc edit only when the owner agrees to it. Exercise an owner answer that settles the feature's meaning while declining the edit.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised Design and proof require `covers` for a reused definition and check only the path, wording and verification for a definition the feature will edit. The pinned convention requires coverage for every path whose change can affect the feature. In a disposable Git fixture, `vh-adlc fresh` kept the spec review fresh after the planned glossary target changed on the default branch with the target absent from `covers`. With the target listed, it reported `covered-drift` for that file.
+PROPOSAL: Require the draft to cover the target of an agreed documentation edit and check that entry in the conflict fixture. Keep the existing freshness mechanism.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revised AC-01 row checks the question and example, then checks citation of the recorded owner rule in a separate run. Both open-choice runs can pass with an uncited question even though AC-01 requires the draft to cite the evidence. The no-definition variant also leaves the second evidence source unspecified. Removing the conflicting definition from a fixture whose only other source is code leaves a settled term, for which AC-03 requires no extra question.
+PROPOSAL: Give both open-choice fixtures two named sources that support materially different meanings and require the draft to cite both. Make the no-definition fixture an explicitly feature-local term with a consequential ambiguity so the proof distinguishes it from the settled local case.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03
+EVIDENCE: Scope includes normative revision. The revised proof stops once the first owner answer is recorded and its question removed. The code and shared docs can still disagree at that point because the doc edit waits for implementation. The proof can pass if a resumed or revising author overlooks the answer in Design, asks the same question again, or appends a second glossary entry.
+PROPOSAL: State that a recorded answer in the same feature settles the same choice while it remains applicable. Resume or revise the answered conflict fixture and verify that the answer and glossary entry are retained once and the question stays closed.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Design / Glossary and Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The pinned `conventions/feature-documents.md:176-177` requires a criterion that holds a new or changed user-facing term to its glossary row. The revised AC-02 proof checks agreement across whatever criteria the fixture already has and requires a criterion for the documentation edit. It can pass when the draft has a glossary definition and a doc-edit criterion but no criterion that holds feature behavior to the new meaning.
+PROPOSAL: Have one fixture introduce or change a user-facing term and require a criterion that applies its glossary meaning to observable feature behavior.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The revised Antigravity proof requires an isolated profile but gives no isolation procedure or installed-path check. `docs/get-started/installation.md:103-106` identifies the default destination as the global plugin directory. The repository's Antigravity smoke procedure records that its first profile override failed to redirect the installer and that a temporary home mount worked (`tests/vh-adlc/evidence/antigravity/install-smoke.md:26-30`). A byte comparison alone can pass against files staged in the ordinary profile.
+PROPOSAL: Name the existing temporary-home procedure or an equivalent verified boundary. Require the reported installation path to be inside that boundary before comparing the staged bytes.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background
+EVIDENCE: The revised background says how long ambiguity persists and what the next author must investigate. It drops the previous explanation that another feature can implement the wrong behavior. The account-closure example names two meanings but leaves the affected people and the consequence of choosing the wrong one implicit.
+PROPOSAL: State the consequence of carrying the ambiguity into implementation. For example, an implementer could delete account data when the intended action was to disable sign-in.
 
 ## Sources
 
