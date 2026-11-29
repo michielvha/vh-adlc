@@ -158,6 +158,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `54174540` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 1 nit |
+| 2026-11-29 | R-2 | spec | `b9ed9501` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 2 nit; convergence trigger fired, waiting for the owner |
 
 ### R-1
 
@@ -272,3 +273,103 @@ SEVERITY: nit
 WHERE: Context / Background and Owner summary, Sources
 EVIDENCE: `plugins/vh-adlc/references/orchestrate.md:95` already says a new work item starts in a fresh worktree. The missing detail is how the host starts the session there before its first turn. The owner request and recovery are also recorded in the linked issue's follow-up comment, which the draft leaves uncited.
 PROPOSAL: Describe the existing rule and the missing launch instruction separately. Add the issue and its follow-up comment to Sources with the claims each supports.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary and Background, Design / S-60 and S-67 alongside inherited S-15 and S-43, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revision adds an unused name and a first report, but S-60 still launches the work brief before establishing the base commit. Claude Code can use local `HEAD` when `worktree.baseRef` is `head`, or a cached default ref if its fetch fails or is skipped. S-67 detects a wrong base after the first turn has already started. It also puts the primary-checkout refusal in a report from a session that S-60 cannot start there. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Verify the current remote default tip and a supported provisioning path before dispatching the brief. Check the owning checkout before launching a claimed feature, and make the first report a read-only confirmation before work begins.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-23 and S-64 to S-66, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revision binds the owner's yes to one named restart in S-64, but S-66 withdraws it only when the session no longer waits. A session can still show `waitingFor: permission prompt` after its job ID, directory or visible pending request changes. A reread of that status alone can therefore lead to a stop outside the owner's exact approval, contrary to `plugins/vh-adlc/references/loop.md:22` and `plugins/vh-adlc/references/authority.md:31`.
+PROPOSAL: Require a reply that identifies the restart and revalidate the exact approved target and both commands before acting. If an identifier is missing or an observable detail changes what was approved, ask again.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary and Background, Design / S-23, S-64 to S-66 and the admission explanation, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revision requires the full conversation ID and confirms the old worker stopped, but S-66 notices a copy only after launch. Before Claude Code 2.1.257, background resume always copied the conversation, and later versions can still fall back to a copy. S-64 permits an exact resume command with work instructions, so a copy can start acting before the orchestrator learns that the approved in-place restart failed. [Claude Code background resume](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell)
+PROPOSAL: Check that the host supports in-place recovery before stopping the session. Resume without a work instruction, then verify the original conversation ID, approved checkout and Remote Control connection before sending work or recording success.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / S-60 and S-64 to S-66, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: S-60 gives a shell template with double-quoted title and brief placeholders. A brief containing ordinary Markdown backticks can run shell substitutions if inserted into that template literally. The same problem applies when rendering exact restart commands from titles or paths. This can execute a host command outside the approved session action. Pinned `conventions/coding.md`, Inputs and safety, requires data to be passed as arguments or through the environment.
+PROPOSAL: Specify that the orchestrator passes dynamic values as literal arguments. When it displays a shell command for approval, require shell-safe quoting of every dynamic value and exercise a brief containing inline code in the launch proof.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / S-64 to S-66, the S-51 precedence explanation and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revised upgrade paragraph says earlier sub-sessions keep running where they are, and prioritizes only the stale-orchestrator rule. `plugins/vh-adlc/references/orchestrate.md:162-176` makes pre-install sub-sessions stale and requires them to pause, report and go through the replacement and owner-handoff process. A current orchestrator following S-65 and S-66 can instead restart a stale worker, potentially in its old shared checkout, without that process.
+PROPOSAL: Apply the existing stale-session rules to the target as well as the orchestrator before any restart. Say how to report a blocked legacy session whose freshness or checkout cannot be established, and exercise that case through the status pass.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-64 to S-66 and the repeat-prompt and admission explanation, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revision records the yes before stopping and labels the session failed if an attempt is found unfinished. It never tells the next pass to reconcile unfinished ledger entries before making new asks. A crash after stop can leave the old job absent from `claude agents --json`, while a crash after resume can leave a running successor under a different job ID. Recording either case as a failed session also feeds the existing recreation rule in `plugins/vh-adlc/references/orchestrate.md:82`. [Claude Code session listing](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Persist a pending restart against the approved job before stopping and reconcile it before new asks or admissions, including stopped jobs and a possible successor. Record the attempt outcome separately from the observed session state, and ask the owner when either remains uncertain.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-60 and S-64 to S-66, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03
+EVIDENCE: The revised summary promises an equivalent or an owner question on other hosts. S-65 only detects Claude Code background jobs, and S-60 gives no background requirement for the claimed-feature path. A foreground claimed-feature session or a grandfathered interactive session can show a permission wait and still be skipped. The inherited host-equivalent rule in `plugins/vh-adlc/references/orchestrate.md:7-9` lists session actions and gives no detection or escalation rule for these cases. [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: State which sessions must be reported and which qualify for scripted recovery. Give a report-and-ask path when a wait is observable but the host cannot execute a verified in-place restart.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Design / S-62, Acceptance Criteria / AC-01, Test Plan / AC-01, Open Questions
+EVIDENCE: The earlier Q2 at `9c5180b3` asks whether changing branches in place after work has begun requires a fresh session. The revised summary cites an orchestrator clarification about its own wording, and the recorded owner answer identifies Q1 B. Neither records the owner's choice on the ongoing branch-change case raised in R-1 F-06. [Orchestrator clarification](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259560576), [Recorded owner decision](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262057216)
+PROPOSAL: Keep the ordinary feature claim in its existing worktree explicit. Reopen Q2 for in-place branch changes after work begins, or cite the owner's answer covering that case.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-60, S-67 and S-64 to S-66, Acceptance Criteria / AC-03, Test Plan / AC-03
+EVIDENCE: The new scenario can pass when the tester operates Claude Code directly and the installed orchestrator never finds the wait or asks the owner. It also allows a fixture where the local and remote tips match, and checking that the requested command has not run leaves open whether it still requires approval after resume. Pinned `conventions/testing.md`, Test against the real system, requires proof through the state the user ends in.
+PROPOSAL: Run the installed orchestration procedure against a disposable repository with distinguishable local and remote tips. Observe the first report and Remote Control branch, check that the status pass asks while the old worker remains live, then approve the restart and verify that a fresh attempt at the harmless action still requires approval.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / S-23, its explanation and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revised AC-01 row checks that the explanation line contains `apart from a restart the owner approved`. That fragment can appear on the line in a comment while the old instruction to steer everything by message remains in force. The existing normalized presence check in `tests/vh-adlc/check.test.ts:588-592` and the new check for the superseded S-23 sentence do not establish the separate explanation change.
+PROPOSAL: Assert the operative explanation and add a failing example that retains the old instruction while including the expected fragment.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Scope, Design / S-23 and S-64 to S-66 and Upgrade, rollback and delivery, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revision adds both marketplace manifests as live inputs to the install proof and makes the unchanged `references/authority.md` row the source of exact restart approval. None of those paths appears in `covers`. A catalog source change can break the install proof, and an authority change can alter who may stop a session, without triggering a full re-review under the pinned feature-document standard.
+PROPOSAL: Add `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.json` and `plugins/vh-adlc/references/authority.md` to `covers` as review dependencies.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Upgrade, rollback and delivery, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised delivery plan names the Codex and Claude catalogs. `docs/get-started/installation.md:98-108` also tells Antigravity users to install the same package directly from `main`, outside either catalog. The new reference ships through that path too. Pinned `conventions/delivery.md:111-115` requires the affected artifact and its actual delivery paths to be identified and checked before merge.
+PROPOSAL: Name the direct package path and specify how the pre-merge check establishes that its installed copy contains the revised reference and version.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria / AC-02 and AC-03, Test Plan / AC-02 and AC-03
+EVIDENCE: At `54174540`, AC-02 was the authority grant and AC-03 was the manifest version. The revision assigns AC-02 to version and installation and AC-03 to live host behavior. The pinned convention says criterion IDs are never reused, and the stored R-1 records still use the earlier meanings.
+PROPOSAL: Retire the removed authority criterion's ID, retain AC-03 for version and delivery, and give the new host criterion and its proof row a fresh ID.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background and Owner summary, Sources
+EVIDENCE: The revised Background says the incident record reports an unchanged conversation ID and a changed local job ID. The linked comment records the stop and resume arguments and says the resumed session kept its context. It gives no post-resume IDs. The document also has no Sources section mapping its external references to the claims they support. [Incident record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278)
+PROPOSAL: Limit the incident claim to the commands and context retention the record describes, or cite the output that shows the two IDs. List the external sources and their supported claims in Sources.
