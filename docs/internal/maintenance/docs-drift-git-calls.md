@@ -9,8 +9,9 @@ names is left alone; see Remaining cost.
 
 Harm: one user-run `publish` on a two-document fixture repository starts 3,892 Git processes for 200 distinct commands.
 
-Preserved contract: every read is still made, at the same moments, and each refusal of the task base still happens. No result is kept between calls. No
-option, output, stored format, permission or trust boundary changes. The #157 decision stands, and the verified binary is still hashed before every use.
+Preserved contract: every call still reads live and no result is kept between calls. What the task base refuses is still refused. Refusal messages can differ, and a snapshot refuses an
+unreadable tree entry before missing or invalid settings, where the base read the settings first. No option, stored format, permission or trust boundary changes. The #157 decision stands, and the verified
+binary is still hashed before every use.
 
 Task base: `ba3e3c7089f6bc42438e880eae61ded08d10fab9`, merged with main at `e9522559`, which changes no docs-drift script or test.
 
@@ -22,8 +23,8 @@ Verification inputs: the docs-drift scripts and tests, Bun 1.4.5, and `.github/w
 Proposed change: ask Git several questions in one process.
 
 - `loadCommittedSettings()`: 5 Git processes become 2. One `ls-tree` names the three settings paths; one `cat-file --batch-command` shows that the ID is a commit and returns the blob.
-- A snapshot: 12 Git processes become 5. One `rev-parse` answers the root, shallow state, grafts path and exact commit. The settings come from the tree the snapshot already reads, which
-  now lists directories too, so a directory at a settings path is still seen. `rev-list`, `ls-tree`, `cat-file` and `log` are unchanged.
+- A snapshot: 12 Git processes become 5. One `rev-parse` answers the root, shallow state, grafts path and exact commit. The settings come from the tree the snapshot already reads, so
+  it reads them once instead of twice. That `ls-tree` now lists directories too (`-t`), so every row at a settings path counts. `rev-list`, the tree's `cat-file` and `log` are unchanged.
 - `captureRepositoryState()` and the protected Git paths ask related `rev-parse` questions in one process. A path that holds a newline falls back to one process per question.
 
 Required checks:
@@ -51,36 +52,42 @@ Counts are the same in every round and on both hosts. The times are local leads 
 | publish | 3,892 to 2,431 | 61.1, 61.0 to 45.2, 45.3 | 27.7, 20.7 to 18.8, 17.7 |
 | resume | 1,078 to 703 | 15.2, 15.2 to 11.1, 11.2 | 5.2, 4.9 to 4.2, 4.2 |
 
-### Remaining cost
+### Remaining cost, and an option considered
 
-`publish` still reads settings 233 times, as before, and each read hashes the verified binary in process and runs it. Timed alone (`hash.ts`), on this
-Mac a hash takes 2.6 ms and a run 3.0 ms. On fedora-43, whose CPU has no SHA extensions, they take 17.6 ms and 1.8 ms. So 233 hashes are about 0.6 s of the Mac's 45 s publish (1%) and about 4.1 s of
-fedora-43's 18 s (23%). Changing that check is a security decision and is not part of this task.
+`publish` still reads settings 233 times, as before, and each read hashes the verified binary in process and runs it. `hash.txt` holds the times of each alone: on the Mac a hash
+takes 2.6 ms and a run 3.0 ms; on fedora-43, whose CPU has no SHA extensions, a hash takes 17.5 to 19.4 ms and a run 1.8 to 2.1 ms. So 233 hashes are about 0.6 s of the Mac's 45 s publish (1%) and
+about 4.3 s of fedora-43's 18 s (about 23%). The fixture's `gh` is local, so a real publish's share is smaller.
+
+Considered: skip the hash while the binary's device, inode, size, mtime and ctime are unchanged since the last hash. Decided against by the workstream orchestrator on 2026-11-29, on this
+session's recommendation: the gain is seconds on a CPU without SHA extensions and almost nothing elsewhere, and it weakens a security check. Today's behaviour stays.
 
 ### Tests
 
-`git-process-count.test.ts` has 28 cases. Each refusal case reads successfully first, then changes the repository inside the same command and expects a refusal: missing and truncated objects, a
-removed settings tree, an earlier commit's object, shallow and grafted history, a `git log` that starts failing, IDs that name another object type, settings committed under another suffix, as a directory, a
-link, or twice, and a directory that is not the repository root. On the task base 26 of the 28 pass. The other two are the process counts, and a message of the missing-commit case, which the base refuses with another message.
+`git-process-count.test.ts` has 35 cases. Each refusal case reads successfully first, then changes the repository inside the same command and expects a refusal: missing and truncated objects, a
+removed settings tree, an earlier commit's object, shallow and grafted history, and a `git log` that starts failing. Others check IDs that name another object type, settings committed under another suffix, as a directory, a
+link, beside a directory, or twice, and a directory that is not the repository root. Checkouts and bare stores are both covered. On the task base 34 of the 35 pass; the other one is the process counts.
 
-`mutate.py` plants 20 defects in a scratch copy; `mutants.txt` shows that every one fails a test.
+`mutate.py` plants 23 defects in a scratch copy; `mutants.txt` shows that every one fails a test.
 
 ### Linux CI
 
-Run [46261130558](https://github.com/michielvha/vh-adlc/actions/runs/46261130558) at `c2f270f8`: every job passed, 4,578 pass, 0 fail, 22 skip. Main's run
-[46257614497](https://github.com/michielvha/vh-adlc/actions/runs/46257614497) at `e9522559`: 4,550 pass, 0 fail, 22 skip, and the 28 extra passes are the new cases. The boundary tests of
-[#238](https://github.com/michielvha/vh-adlc/issues/238) ran in both.
+Main's run [46257614497](https://github.com/michielvha/vh-adlc/actions/runs/46257614497) at `e9522559`: 4,550 pass, 0 fail, 22 skip. The two runs of this design before the gating pass, both with every job passing:
+[46261130558](https://github.com/michielvha/vh-adlc/actions/runs/46261130558) at `c2f270f8` and [46264055579](https://github.com/michielvha/vh-adlc/actions/runs/46264055579) at `53c8f57f`, each with
+4,578 pass, 0 fail, 22 skip. The 28 extra passes are the cases at the time. The boundary tests of [#238](https://github.com/michielvha/vh-adlc/issues/238) ran in all three.
 
-`ci-compare.py` sums the docs-drift files and divides by the ratio of the other test files over 2 s in the same two runs. Every docs-drift file can reach the changed readers, so the controls
-are other files. This head ran on a slow runner, so its totals are higher than main's and only the ratios compare:
+`ci-compare.py` sums the docs-drift files and divides by the ratio of the other test files over 2 s in the same two runs. Its inputs are the logs of the Linux `checker` job alone
+(`gh run view --job <id> --log`). Every docs-drift file can reach the changed readers, so the controls are other files.
 
 | Comparison | Controls | Docs-drift | Docs-drift against controls |
 | --- | ---: | ---: | ---: |
 | main `ba3e3c70` to `c2f270f8` | 1.243 | 1.120 | 0.900 |
 | main `e9522559` to `c2f270f8` | 1.439 | 1.323 | 0.920 |
+| main `ba3e3c70` to `53c8f57f` | 0.828 | 0.744 | 0.899 |
+| main `e9522559` to `53c8f57f` | 0.959 | 0.879 | 0.916 |
 | main `ba3e3c70` to main `e9522559`, no change | 0.862 | 0.846 | 0.981 |
 
-So CI shows about 8 to 10% for the docs-drift files, one run each, where two main runs differ by 2%. The local journeys gain more: 26% of the elapsed time of this publish on the Mac. I do not know why CI shows less.
+So CI shows about 8 to 10% for the docs-drift files, where two main runs differ by 2%. The local journeys gain more: 26% of the elapsed time of this publish on the Mac. I do not know why CI shows less. Single
+files vary: `closure-worker` was slower than the controls in the last comparison (1.16) and faster in the first two.
 
 An earlier design kept commit-determined content for the length of one command. Review R-1 showed that it hid refusals the task base makes, so it was removed. Its record and measurements are in the branch history at `aadbca9d`.
 
@@ -168,6 +175,57 @@ Dispositions: F-01 to F-06 are removed with the design, and the cases they descr
 check is unchanged from the task base. F-07 no longer applies. F-08: the final head's CI is recorded above and again before completion. F-09: `ci-compare.py` and its inputs are in the evidence
 directory, with Linux counts. F-10: the Definition quotes the grant.
 
+### R-2
+
+Target: `53c8f57fba1c7e331599fc4762981836b2babb4e`. Operator run authorised by the workstream orchestrator, as R-1. Not completed: after the reviewer reported that the 28 cases passed, OpenAI's filter stopped the turn with "This content was
+flagged for possible cybersecurity risk". It returned no records, so none are stored and this is not a review. The prompt was not reworded or retried. The orchestrator approved a host gating pass instead.
+
+### Gating pass 1
+
+Target: `53c8f57fba1c7e331599fc4762981836b2babb4e`. Registered `vh-adlc-reviewer` in a separate context, on a private clone.
+Model: `claude-opus-5-5`, self-reported.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Settings discovery in a snapshot (`settingsFromTree()`); record Definition, "Preserved contract" and "Proposed change"
+EVIDENCE: `plugins/vh-adlc/scripts/docs-drift/settings.ts:530-535` checks directories only against `SETTINGS_CONFLICTS`. For `SETTINGS_PATH` it counts only `blobs`, and a directory never enters `blobs` (`snapshot.ts:94-110`). The task base lists that path with a non-recursive `ls-tree` and requires exactly one row, so a file plus a directory of the same name refuses. Probe: in scratch copies I added one row to the test's "both readers refuse settings committed as %s" table, with entries `100644 blob <settings> docs-drift.yaml` and `040000 tree <empty tree> docs-drift.yaml`, expecting "committed settings file". Task base scripts: 1 pass, 0 fail, so both readers refuse. Target: 0 pass, 1 fail, at the `captureSnapshot` expectation (line 152 of the scratch file). `captureSnapshot` returned a complete snapshot, while `loadCommittedSettings` on the line before still refused. The same applies to `captureBareSnapshot`, which shares the code. The record says "each refusal of the task base still happens" and "a directory at a settings path is still seen"; both are false for this case. A tree like this needs a crafted commit, but the authorized outcome is not to weaken any check, and the two readers now disagree on the same commit. The committed test covers two files of one name and a directory alone, not this combination, and no planted defect covers it.
+PROPOSAL: Refuse in `settingsFromTree()` when a directory is also listed at `SETTINGS_PATH`, for example by passing every tree row rather than a deduplicated path set. Add the file plus empty directory case to the test table and a matching planted defect.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Tests; record Definition, "Required checks" and Evidence, "Tests"
+EVIDENCE: The exact-commit refusal for bare stores is now in `completeHistory(..., "bare")`, and `git-process-count.test.ts` never calls `captureBareSnapshot`. I planted `if (snapshot === "checkout" && resolved !== commit)` at `snapshot.ts:60` in a scratch copy, so a bare snapshot no longer checks that its ID names a commit. `git-process-count.test.ts` still passed all 28 cases. `snapshot.test.ts`, the only test that calls `captureBareSnapshot` directly, gave 30 pass and 2 fail, the same two failures as on the unmutated target and the task base on this Mac. The record requires a test for each live check, and production reads bare stores in `reviewed-publication.ts`, `closure-inputs.ts`, `publication-inputs.ts` and `assessment-report.ts`. I did not run the rest of the suite against this mutant. The session guard refused wider probe scripts, so I checked bare shallow and grafted history, newline paths in bare stores and linked worktrees, and altered objects by reading the code only; I found no other difference there.
+PROPOSAL: Add bare-store cases for an exact tree or tag ID, shallow history and grafted history. Add this mutant to `mutate.py`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Record, "Required checks" and Evidence, "Linux CI"
+EVIDENCE: The record requires the full CI run on the final head. The cited run 46261130558 is at `c2f270f8`. `gh run list -c 53c8f57fba1c7e331599fc4762981836b2babb4e` shows only run 46264055579, still `in_progress` at my last check. `git diff --stat c2f270f8 HEAD` touches only the record and files under `tests/vh-adlc/evidence/docs-drift-git-calls/`. The cited runs do match their claims: run 46261130558 has 4,578 pass, 0 fail and 22 skip, run 46257614497 at `e9522559` has 4,550 pass, 0 fail and 22 skip, and the five boundary tests of #238 passed in both. On the target I observed 28 pass in `git-process-count.test.ts`, 20 of 20 planted defects caught, and a passing typecheck. The task base scripts gave 26 pass and the 2 failures the record names.
+PROPOSAL: Keep the check pending until the final head's Linux and macOS jobs finish, then record that run with its pass, fail and skip counts and the five boundary tests.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Record Definition, "Preserved contract" and "Proposed change"
+EVIDENCE: "every read is still made, at the same moments" and "`rev-list`, `ls-tree`, `cat-file` and `log` are unchanged" do not match the diff. A snapshot no longer makes its separate settings lookups or its second read of the settings blob, and `ls-tree` gained `-t` (`snapshot.ts:87`), as the record's preceding sentence says. Some refusals also change form. An exact tag ID passed to `captureSnapshot` was `SetupRequired` with "invalid docs-drift settings field source_commit" and is now a plain `Error` with "exact commit required". An unreadable tree entry is now refused before a missing settings file. `run-cli.ts:323` reports `setup-required` or `incomplete` by error class, while the record says no output changes and names only the missing-commit message.
+PROPOSAL: Say that each call still reads live, that a snapshot reads the settings once instead of twice, and that some refusals change their message, class or order.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Evidence, "Linux CI" and "Remaining cost"
+EVIDENCE: The comparison table reproduces exactly (0.900, 0.920 and 0.981) only when each log holds the Linux `checker` job alone. `gh run view <id> --log`, which includes `checker-macos`, gives 0.956, 1.053 and 0.910 from the same script. Neither the record nor the `ci-compare.py` usage line says to exclude the macOS job. The `hash.ts` outputs are not retained. I reproduced the Mac values (2.6 ms and 3.0 ms), but the fedora-43 values (17.6 ms and 1.8 ms) and the statement about its CPU have no evidence file.
+PROPOSAL: State that the inputs are the Linux `checker` job logs, and store the `hash.ts` output for both hosts.
+```
+
+Dispositions: F-01 fixed; `settingsFromTree()` now counts every row at the settings path, with a case and a planted defect. F-02 fixed with bare-store cases and two defects. F-03 recorded above; the final
+head's run is recorded at completion. F-04: the exact-commit check throws the base's error class and message again, and the Definition states the remaining order difference. F-05 fixed.
+
 ## State
 
-review pending
+review pending: a second gating pass on the corrected code and Definition, and the final head's CI
