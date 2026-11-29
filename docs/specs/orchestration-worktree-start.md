@@ -38,10 +38,10 @@ never showed. This feature adds five rules to the orchestration reference:
 - The status pass reports a sub-session waiting on a permission prompt to the owner, who decides about any
   restart. The orchestrator never answers the prompt.
 
-The owner narrowed the feature after R-2, and again after R-6. The restart procedure, the check before a
+The owner narrowed the feature after R-2, and [again](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7264438425) after R-6. The restart procedure, the check before a
 session's first write, the close-out rule, session-ID matching and the live scenario are gone (D-01 to
-D-03, D-07 to D-10). Losing git-ignored files to Claude Code's worktree cleanup becomes an issue of its
-own.
+D-03, D-07 to D-10). Losing git-ignored files to Claude Code's worktree cleanup is now
+[#245](https://github.com/michielvha/vh-adlc/issues/245).
 
 There is no new permission, script, watcher or settings change. Both manifests move to the next minor
 above main's, 0.44.0 today. The planned proof is the rule-text test, the version and an install through the
@@ -156,7 +156,7 @@ None.
 - D-05: A trial install in Antigravity and VS Code Local. From: R-3 F-10, stated limit. Verdict: pending.
 - D-06: A required sentence hidden in an HTML comment. From: R-3 F-09, stated limit. Verdict: pending.
 - D-07: Confirming a session's worktree, branch and commit before its first write. From: owner cut on 2026-11-30. Verdict: pending.
-- D-08: A close-out rule for work kept in a finished session's worktree. From: owner cut on 2026-11-30. Verdict: pending.
+- D-08: A close-out rule for work kept in a finished session's worktree, tracked in https://github.com/michielvha/vh-adlc/issues/245. From: owner cut on 2026-11-30. Verdict: pending.
 - D-09: Matching sessions by a recorded host session ID. From: owner cut on 2026-11-30. Verdict: pending.
 - D-10: The live scenario for starting and reporting. From: owner cut on 2026-11-30. Verdict: pending.
 
@@ -170,6 +170,7 @@ None.
 | 2026-11-29 | R-4 | spec | `fdf34a64` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix, 0 nit |
 | 2026-11-29 | R-5 | spec | `878327c4` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 0 nit |
 | 2026-11-29 | R-6 | spec | `4aa6e3c6` | gpt-6.2-sol | procedural | 4 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
+| 2026-11-30 | R-7 | spec | `eb792a6f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 2 nit |
 
 ### R-1
 
@@ -659,9 +660,77 @@ WHERE: Goal, Context / Owner summary, Design / S-65 and S-68, Acceptance Criteri
 EVIDENCE: S-65 requires the pending request when the host shows it. The revised test only checks request text when the JSON listing exposes it. The documented JSON fields include the wait category, while agent view can expose the request itself. The proof can therefore pass with an owner report that omits a request the host shows. [Claude Code JSON listing](https://code.claude.com/docs/en/agent-view#list-sessions-as-json), [Claude Code agent view](https://code.claude.com/docs/en/agent-view#peek-and-reply)
 PROPOSAL: Exercise a prompt whose request text is visible through the host and require the same details in the owner report. Also exercise a known permission wait whose request text is unavailable.
 
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Introduction, Context / Owner summary and Background, Scope / S-15 and the launch-check limit, Design / S-60, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-6 says, “Not handled: checking a started session's commit, path or identity beyond S-15, because the owner dropped that rule.” S-15 still requires a new item to start from an up-to-date default branch (`plugins/vh-adlc/references/orchestrate.md:95`). The Claude Code command in S-60 can create a linked worktree from local `HEAD` or a stale cached ref, so the rule's fallback for an unavailable linked worktree does not apply. The existing provisioning field at line 226 also describes provisioning only for hosts without a worktree tool. [Claude Code base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Make both launch paths subject to S-15 before dispatch. Specify which authorized path to use when the host can create a worktree but cannot establish the required base.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / archiving exclusion, Context / Owner summary, Design / S-60 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-6 excludes archiving and defers “D-08: A close-out rule for work kept in a finished session's worktree. From: owner cut on 2026-11-30. Verdict: pending.” S-60 directs new work into Claude-managed background worktrees. Once a worker exits, the host can sweep its worktree even if the orchestrator leaves the session unarchived. The sweep ignores Git-ignored files, so it can delete the only copy of a local capture retained for another open item. The existing cleanup rule requires keeping what open work depends on (`plugins/vh-adlc/references/loop.md:227-230`). [Claude Code worktree retention](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees)
+PROPOSAL: Before enabling the host-managed launch path, settle how it will preserve irreplaceable files across worker exit. An authorized project-provisioned worktree outside the host sweep can keep the worktree-start rule without adding an archive procedure.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / reporting limits, Frontmatter goal, Context / Owner summary and Background, Design / S-65, S-68 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-6 defers “D-09: Matching sessions by a recorded host session ID. From: owner cut on 2026-11-30. Verdict: pending.” S-65 reports an unmatched state as unknown even when the host positively shows a permission wait. For example, two legacy jobs can share a checkout, and Claude Code may omit their names. The status pass can then report both ledger entries as unknown without telling the owner about the visible wait, leaving the original hidden-prompt problem in a group the upgrade explicitly covers. [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Report a visible permission wait that could belong to the workstream while marking its attribution as unknown. Use the existing ledger and ask the owner to identify the session when needed.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-60 and S-62, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-6 removes the direction for an uncertain start. If the host accepts a launch and the response is lost before the ledger is updated, a later pass can see an unassigned item and launch it again. An unused worktree name does not prevent that replay. The existing hold applies to a session already identified as pending or failed (`plugins/vh-adlc/references/orchestrate.md:76-82`). [Claude Code dispatch output](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell)
+PROPOSAL: Keep an unresolved launch under the existing admission hold. Check the host before trying the same work item again and ask the owner when the first attempt cannot be resolved.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Design / S-60, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-6 keeps `--remote-control` in the Claude Code example for a host-created worktree and drops the instruction for a claimed feature launched from its owning worktree. A developer can therefore see new items in Remote Control while claimed features and project-provisioned starts are absent. The issue describes Remote Control as part of starting sub-sessions, and the revised owner summary leaves this difference unexplained. [Issue 239](https://github.com/michielvha/vh-adlc/issues/239), [Claude Code Remote Control defaults](https://code.claude.com/docs/en/remote-control#enable-remote-control-for-all-sessions)
+PROPOSAL: State whether Remote Control applies to all Claude Code launch paths or only to the host-created path. Record the owner's choice if the narrowing did not settle it.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / S-60, S-61, S-63 and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: AC-01 now provides the only criterion for the reference rules. The checker lowercases the text at `tests/vh-adlc/check.test.ts:128-135,588-592`, and the added exact check covers only S-65. Running the existing normalizer on the proposed sentences gave equal strings after changing `--remote-control` to `--Remote-Control` in S-60 and `git worktree add` to `Git worktree add` in S-63. The planned proof can accept instructions with broken commands.
+PROPOSAL: Check the case-sensitive command and tool literals in their own required sentences. Add a case mutation outside S-65 to show that the checker catches it.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-62 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revised summary says, “Only a move to another worktree takes a fresh session.” The delivery section retains the stale-session replacement rules, and `plugins/vh-adlc/references/orchestrate.md:166-176` requires a new sub-session for a stale replacement even when a claimed feature continues in its existing worktree. S-62 limits the branch-change rule to a move of assigned work.
+PROPOSAL: Limit the summary's “only” to branch and worktree changes. Keep stale-session replacements under the existing upgrade rule.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, Scope / live-run limit, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-6 says the first orchestration on the release “shows” both starting a session and reporting a prompt. A first run can start a session without encountering any permission prompt, so it cannot establish both outcomes by itself.
+PROPOSAL: Say that the start can be observed on the first new launch and the report can be observed when a sub-session waits on a permission prompt.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter status description, Context / Owner summary, Scope / owner-directed limits, Sources
+EVIDENCE: The revision attributes the new cuts to the owner after R-6. Sources ends with the first narrowing and omits the second decision that records the five-rule scope and moves cleanup to its own issue. [Owner's second narrowing](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7264438425)
+PROPOSAL: Add the second narrowing to Sources and cite it from the owner summary.
+
 ## Sources
 
 - [#239](https://github.com/michielvha/vh-adlc/issues/239): the problem and the requested rules.
 - [Incident record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278): the observed `waitingFor` value and the restart.
 - [Owner's first answer](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262057216): option B for stuck sessions.
 - [Owner's narrowing](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262468666): the kept and dropped scope and the branch wording.
+- [Owner's second narrowing](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7264438425): the five rules and the separate cleanup issue.
+- [#245](https://github.com/michielvha/vh-adlc/issues/245): the cleanup concern.
+- [Claude Code worktrees](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees): the sweep ignores git-ignored files.
