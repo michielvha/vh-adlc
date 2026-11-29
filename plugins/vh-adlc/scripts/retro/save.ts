@@ -30,17 +30,7 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
   let result: SaveResult;
   try {
     const created = mkdirSync(folder, { recursive: true, mode: 0o700 });
-    // An existing report folder that others can read is refused, as history refuses it, rather than
-    // trusted with a new record (R-23 F-08).
-    if (created === undefined && (statSync(folder).mode & 0o077) !== 0) throw Error(`the report folder ${folder} can be read by others; run chmod 700 on it`);
-    // On macOS an existing folder's access-control entries are the owner's to keep or remove; save refuses
-    // the folder, as history does, rather than strip them (R-24 F-11).
-    if (created === undefined && process.platform === "darwin") {
-      // ls -ld describes a link itself, so the entries are read from the folder the link resolves to (R-25 F-02).
-      const listing = Bun.spawnSync(["/bin/ls", "-lde", realpathSync(folder)], { stdout: "pipe", stderr: "pipe" });
-      const problem = aclProblem(folder, { exitCode: listing.exitCode, stdout: listing.stdout.toString() });
-      if (problem) throw Error(problem);
-    }
+    if (created === undefined) checkFolder(folder);
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {
       for (let path = folder; path.length >= created.length; path = dirname(path)) {
@@ -92,6 +82,18 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
   return result;
 }
 
+// An existing report folder that others can read is refused, as history refuses it, rather than trusted
+// with a new record (R-23 F-08). On macOS its access-control entries are the owner's to keep or remove;
+// save refuses the folder, as history does, rather than strip them (R-24 F-11).
+export function checkFolder(folder: string): void {
+  if ((statSync(folder).mode & 0o077) !== 0) throw Error(`the report folder ${folder} can be read by others; run chmod 700 on it`);
+  if (process.platform !== "darwin") return;
+  // ls -ld describes a link itself, so the entries are read from the folder the link resolves to (R-25 F-02).
+  const listing = Bun.spawnSync(["/bin/ls", "-lde", realpathSync(folder)], { stdout: "pipe", stderr: "pipe" });
+  const problem = aclProblem(folder, { exitCode: listing.exitCode, stdout: listing.stdout.toString() });
+  if (problem) throw Error(problem);
+}
+
 // Make a linked name durable.
 export function syncFolder(folder: string): void {
   const handle = openSync(folder, "r");
@@ -108,7 +110,7 @@ export function aclProblem(folder: string, listing: { exitCode: number; stdout: 
 // A write can stop short, for example at a file-size limit, without an error; publishing that file would
 // save a truncated record that history then skips. Keep writing until every byte is down, and fail the
 // save when the system takes no more (R-19 F-01).
-function writeAll(handle: number, bytes: Buffer): void {
+export function writeAll(handle: number, bytes: Buffer): void {
   let done = 0;
   while (done < bytes.length) {
     const written = writeSync(handle, bytes, done, bytes.length - done);
