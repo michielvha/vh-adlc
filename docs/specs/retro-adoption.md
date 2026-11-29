@@ -474,7 +474,8 @@ version, and `adopt` refuses to write over its slot.
       Evidence: `bun test tests/vh-adlc/retro/history-reader.test.ts` failed at the code of 3de0c0c5: "Export named 'readReports' not found"; the expected bytes were printed by `history` at that commit.
 - [x] T3 `plugins/vh-adlc/scripts/retro/history.ts` - the loop moved into the exported reader; T2 passes and `history*.test.ts` pass unedited (AC-03)
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000`: 148 pass, 0 fail, the existing history tests unedited.
-- [ ] T4 `tests/vh-adlc/retro/usefulness.test.ts` - the AC-03 row's cases, its catalog case left to T11; fails because the command does not exist (AC-03)
+- [x] T4 `tests/vh-adlc/retro/usefulness.test.ts` - the AC-03 row's cases, its catalog case left to T11; fails because the command does not exist (AC-03)
+      Evidence: `bun test tests/vh-adlc/retro/usefulness.test.ts` failed before the command existed: "Cannot find module '../../../plugins/vh-adlc/scripts/retro/usefulness'".
 - [ ] T5 `plugins/vh-adlc/scripts/retro/adoption.ts`, `plugins/vh-adlc/scripts/retro/usefulness.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - event reading, the bounded result and the command; T4 passes (AC-03)
 - [ ] T6 `tests/vh-adlc/retro/adopt.test.ts` - the AC-01 and AC-02 rows' cases; fails because the command does not exist (AC-01, AC-02)
 - [ ] T7 `plugins/vh-adlc/scripts/retro/save.ts`, `plugins/vh-adlc/scripts/retro/adopt.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - the exported folder check and write loop, the plan and the write; T6 and `save*.test.ts` pass, the latter unedited (AC-01, AC-02)
