@@ -2,10 +2,12 @@
 
 ## Definition
 
-Outcome: cut the cost of the docs-drift tests under the
-[test strategy](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/test-strategy.md),
-as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvha/vh-adlc/issues/170),
-and report what stays over its budgets with the reason.
+Outcome: the owner's comment on [#170](https://github.com/michielvha/vh-adlc/issues/170#issuecomment-7245881535) records "start 170 phase 2", and in the
+orchestrator's words: cut the docs-drift suite's cost under the
+[test strategy](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/test-strategy.md)
+with one shared setup step, slimmer journey families and files under the 5-minute budget, measured on Linux CI, with changes
+in a PR the owner merges. This record delivers the shared setup (A), a cheaper fake (B) and a split file (E). It does not deliver
+slimmer journey families (D was tried and reverted, C was taken out) or files under the budget, and the owner's decision on both is open.
 
 Preserved contract: no plugin runtime code, public behaviour, workflow or CI command changes. Every
 behaviour a changed test guarded stays guarded. No test or variant is removed.
@@ -113,16 +115,16 @@ that use the fake:
 | main 46146714323 | - | 0.855 | 0.871 |
 | A 46191359524 | n/a | 0.841 | 0.856 |
 
-Run B, where the fake is the same, against H and K gives 0.98 and 1.00. So B takes about 10 to 18% off the files that use the fake, outside the 2%
-that the no-change comparisons show.
+Run B, where the fake is the same, against H and K gives 0.98 and 1.00. So B takes about 10 to 18% off the files that use the fake, outside the
+2.4% at most that the no-change comparisons show.
 
 ### E
 
 `closure-controller` (9 cases) is split into `closure-controller` (5) and `closure-controller-resume` (4), the same titles, checked against the task base.
 Both keep phase 1's shared fixture, so the split costs about one more build. In H they took 171 and 276 s, against 463 s for the undivided file in B, on a runner
-about 12% slower than H's. The split lowers the per-file number and saves no compute. The end of H's run has fewer idle workers. Counting a minute's busy
+about 14% slower than H's (B to H, the untouched files take 0.88 of the time). The split lowers the per-file number and saves no compute. The end of H's run has fewer idle workers. Counting a minute's busy
 workers as the test-seconds that fall in it (each test placed by its logged end and duration), the last three full minutes of H average 3.8, 3.0 and 1.5. The last four full minutes of main run
-46175772699 average 1.95, 1.0, 1.0 and 1.0. The order in which Bun hands out files was not established.
+46175772699 average 1.95, 1.0, 1.0 and 1.0. Minutes are counted from the start of the run's first test. The order in which Bun hands out files was not established.
 
 ### Budgets
 
@@ -134,8 +136,9 @@ claimed. In K, with the same test code as H, 35 tests and five files are over: `
 `closure-worker` reads 530 s in H and 348 s on main, with only the setup import changed. The owner may ask whether this PR made it slower. Run alone on fedora-43 at the task base
 and at `68b79b42`, alternating twice in clean clones, all four runs pass 27; the better of the two for each test totals 480 s at the base and 482 s at the head, the median per-test
 ratio is 1.00 and the range 0.75 to 1.17. The host had other sessions, at load 0.9 to 5.4, so single runs (483, 544, 601, 533 s) are noise. The import is a presence check when the binary is
-there. On CI, with no change to the code between H and K, it took 530 and 401 s, and main runs took 348 to 453 s. Its CI time rises with the tests running beside it:
-0.65 to 0.91 others on average in five runs before the split (303 to 452 s), 2.07 in the sixth (427 s), 2.97 in H (530 s) and 1.57 in K (401 s). That is an association over eight runs, not an experiment.
+there. On CI, with no change to the code between H and K, it took 530 and 401 s, and main runs took 348 to 453 s. Divided by each run's untouched-file control ratio against main 46175772699, as the gating reviewer calculated it (not recomputed here), its CI time is 348, 371, 345, 348 and 357 s for the five runs
+before the split that ran beside 0.65 to 0.91 other tests (A, B and three mains), 377 for K (1.57), 390 for 46218964625 (1.64), 408 for main 46171616989 (2.05) and
+473 for H (2.97). Without that adjustment the raw times of the five runs, 303 to 453 s, cover most of the others. That is an association over nine runs, not an experiment.
 
 [#230](https://github.com/michielvha/vh-adlc/issues/230) lists the 40 tests and the next step. A lead, not established: in one profile the plugin's own Git calls and the binary
 digest are most of the cost ([#226](https://github.com/michielvha/vh-adlc/issues/226)). That issue counts calls and gives one profile; the CI time they cause was not measured. This
@@ -406,7 +409,8 @@ the differential, the planted defect and the timing are kept. F-07 #230 has the 
 
 Target: `839fe9150e715d7191f4e624089decf83c22d883`.
 Reviewer: the registered vh-adlc reviewer (host route), dispatched by the owning session as an independent context at the orchestrator's direction, model reported as claude-opus-5-5. It is not a Codex review and not a
-self-review. Its first pass could not read CI or the issues, because a link in this record misspelled the repository owner; the link is fixed. It reported no defect in the code that
+self-review. Its first pass could not read CI or the issues: it queried a misspelled owner, taken from a bad link in this record (since fixed). In the second pass it corrected its own
+claim that every linked run returned 404: it had not queried them. It reported no defect in the code that
 ships, two blocking conditions (the owner's budget acceptance, and final-head CI not recorded) and three further findings (dispositions describing removed code, Bun versions, the unnamed file list).
 
 ```text
@@ -446,7 +450,54 @@ EVIDENCE: The B table covers "the other 17 files that use the fake", but the rec
 PROPOSAL: Keep the exact command, with the 17 names, next to the script.
 ```
 
-Dispositions: F-01 the merge request asks for the owner's acceptance. F-02 the final-head run is recorded above. F-03, F-04 and F-05 are fixed in this record.
+It then read CI and compared every number in this record with it: job results and pass counts, the counts over 30 s and over 300 s, the B ratios with the recorded command,
+the split times, the worker occupancy and the `closure-worker` figures all match, apart from the wording it then raised as F-06 to F-10. Its F-06 is the final-head CI; F-07 to F-10
+are fixed above.
+
+Second pass, on `5d605894`, records as returned:
+
+```text
+TARGET: 5d605894cf50ca545303d2a952a2f803fbfa2d03
+
+CORRECTION TO MY FIRST REPORT: F-02's 404 evidence was my error. I queried owner `michielvh`, taken from the issue 170 link, although `git remote -v` had printed `michielvha` in my own output. The record's run links already used `michielvha`, so my statement that every linked run returned 404 was false. I never queried those URLs. The repository is public, and I can read it with the same account.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/test-value-phase2.md:37` (required check), Final head section; PR #231 body
+EVIDENCE: The required check "CI passes on the final head" is unmet. Run 46218964625 on `839fe915` concluded `failure` because `remote-gui` failed. Its other check jobs passed, and the record describes this correctly. Run 46221152162 on the current HEAD `5d605894` was in progress when last read, with only `verify` complete. The failure is undiagnosed. Issue #188 records the same failure on PR #182, and this branch changes no remote-gui file. The testing convention still counts a failure as one. PR #231 says remote-gui "failed twice on earlier heads" and passed in run H, and omits the failure on 839fe915.
+PROPOSAL: Record the HEAD run when it completes. If `remote-gui` fails again, get the owner's explicit disposition. Update the PR body with the 839fe915 failure.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/test-value-phase2.md:5-8` (Outcome)
+EVIDENCE: The comment https://github.com/michielvha/vh-adlc/issues/170#issuecomment-7245881535 quotes the owner as "start 170 phase 2". It adds, as the orchestrator's record, "one shared setup step, slimmer journey families, files under the 5-minute budget", measured on Linux CI in a PR the owner merges. The quote is right, but the Outcome leaves out the slimmer journey families and the under-five-minutes target and puts "report what stays over its budgets with the reason" in their place, which that comment does not say. The PR says "The owner asked for files under it", which matches. Neither says the journey-slimming part was not delivered. The PR says only that step D saved nothing measurable and was reverted. The record links the issue rather than the comment.
+PROPOSAL: Quote the comment's scope, link the comment, and name both the missed file budget and the undelivered journey slimming in the acceptance request.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/test-value-phase2.md`, Budgets, the closure-worker paragraph ("Its CI time rises with the tests running beside it")
+EVIDENCE: The figures reproduce, but the raw numbers do not show the claim. The five runs with 0.65 to 0.91 other tests span 303 to 453 s. The runs with 1.57 (401 s), 1.64 (400 s, run 46218964625) and 2.05 (427 s) all lie inside that span, and only H (530 s) lies outside it. Dividing each time by that run's untouched-file control ratio against main 46175772699, with m2, m3 and m4 (46171616989, 46158869250, 46146714323) derived through H, gives about 348, 371, 345, 348 and 357 s for the five, 377 (K), 390 (46218964625), 408 (m2) and 473 (H). That does show the association. The record gives no such adjustment.
+PROPOSAL: Give the adjusted times, or drop the claim that the listed times rise with the tests beside them.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/internal/maintenance/test-value-phase2.md`, E (runner "about 12% slower", worker occupancy), B ("the 2%"), Budgets ("303 to 452 s", "2.07"); PR #231 body
+EVIDENCE: B to H control ratio is 0.880, so H is 12% faster and B's runner is about 14% slower than H's. A against main is 0.976, so that no-change comparison is 2.4% off. The slowest of the five is 452.9 s and the sixth run's average is 2.05 by my calculation. The occupancy figures match only when minutes are counted from the first test's start, which the record does not say. Anchored on the last test's end, H's last three minutes give 3.79, 2.49 and 1.23 and main's last four 1.49, 1.0, 1.0 and 1.0. No conclusion changes.
+PROPOSAL: Correct the numbers and state the anchor.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/test-value-phase2.md`, Gate (host route)
+EVIDENCE: The section says the first pass could not read CI "because a link in this record misspelled the repository owner". The record's run links were correct. The link misled me about the owner, and I then failed to use the owner that the remote showed. The stored F-02 text contains my false 404 statement.
+PROPOSAL: Keep the stored F-02 unedited as history and add a line beside it giving the correction above.
+```
+
+Dispositions of the first pass: F-01 the merge request asks for the owner's acceptance. F-02 the final-head run is recorded above. F-03, F-04 and F-05 are fixed in this record.
 
 ## State
 
