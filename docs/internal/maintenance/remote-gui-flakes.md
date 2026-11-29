@@ -21,6 +21,8 @@ Affected paths:
 - `plugins/remote-gui/internal/session/listener_test.go`
 - `plugins/remote-gui/internal/session/identity_test.go`
 - `tests/remote-gui/mobile.e2e.test.js`
+- `plugins/remote-gui/plugin.json`, `plugins/remote-gui/.claude-plugin/plugin.json` and
+  `tests/remote-gui/package.test.ts` (the version, 0.5.0 to 0.5.1, set by the workstream orchestrator)
 
 Verification inputs: those files, `plugins/remote-gui/go.mod`, `plugins/remote-gui/.golangci.yml`,
 `tests/remote-gui/bun.lock` and `.github/workflows/ci.yml`.
@@ -39,8 +41,8 @@ Required checks:
   `config verify` and `run`, and `go mod tidy -diff` in `plugins/remote-gui`.
 - `bun test tests/remote-gui`, and the remote-gui CI job on the pushed commit.
 
-Outside this task: the cookie test and its accepted spec (#163), the lost first-use character (#188),
-and #241.
+Outside this task: the cookie test and its accepted spec (#163), the lost first-use character (#243,
+the cause found for #188's U+0301 failure), #241 and #244.
 
 ## Evidence
 
@@ -76,7 +78,7 @@ does not match framebuffer" failure and the 30 second start timeout. None was re
 Other checks, on the branch at `25bf5536`: `go vet`, `go mod tidy -diff`, golangci-lint (0 issues),
 `bun test tests/remote-gui` (11 pass, 47 skipped, 0 fail) and `go test -race ./internal/session` passed.
 `go test -race ./internal/state` fails on this host in `TestSocketLeasePreservesAReplacedPath`, 11 of 20
-here and 15 of 20 on main's source. The full module test and the opt-in browser suites were not run.
+here and 15 of 20 on main's source (#244). The full module test and the opt-in browser suites were not run.
 
 ## Reviews
 
