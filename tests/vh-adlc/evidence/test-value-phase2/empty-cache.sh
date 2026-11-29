@@ -6,7 +6,9 @@ set -u
 repo=$1 work=$2
 rm -rf "$work"; mkdir -p "$work/bin"
 cd "$repo" || exit 1
-git rev-parse HEAD; git status --short | wc -l; cut -d' ' -f1 /proc/loadavg
+echo "commit $(git rev-parse HEAD)"
+changed=$(git status --short | wc -l); echo "changed files in the clone: $changed"
+[ "$changed" = 0 ] || { echo "refused: the results must belong to one commit"; exit 1; }
 url=$(awk '/"linux_amd64": \{/ {inside=1} inside && /"url":/ {gsub(/.*"url": "|",?$/, ""); print; exit}' plugins/vh-adlc/vh-adlc.lock.json)
 curl -fsSL -o "$work/asset" "$url" || exit 1
 cat > "$work/bin/curl" <<EOF
@@ -30,6 +32,11 @@ case_() { # label, expected rc, expected downloads, expected pass count or -, co
   [ "$rc" = "$want_rc" ] && [ "$downloads" = "$want_downloads" ] && { [ "$want_pass" = - ] || [ "${pass:-none}" = "$want_pass" ]; } ||
     miss "$label wanted rc=$want_rc downloads=$want_downloads pass=$want_pass"
 }
+# A load-only run executes no test body. Bun exits 1 for a name filter that matches nothing and for a file that
+# fails to load, so require its own no-match line, with the number of files, and no other error.
+loaded() { # output file, number of files
+  grep -aqE "matched 0 tests\. Searched $2 files?" "$1" && [ "$(grep -acE '^error:' "$1")" = 1 ]
+}
 d=tests/vh-adlc/docs-drift
 mapfile -t needing < <(grep -l '^import "../prepare-binary";' $d/*.test.ts)
 echo "files that import prepare-binary: ${#needing[@]}"
@@ -38,12 +45,13 @@ bad=0
 for f in "${needing[@]}"; do
   rm -rf "$work/cache"; : > "$work/calls"
   XDG_CACHE_HOME=$work/cache bun test "$f" -t no-such-test-name > "$work/out" 2>&1
-  [ "$(wc -l < "$work/calls")" = 1 ] && [ -n "$(find "$work/cache" -name vh-adlc -type f)" ] || { echo "not prepared: $f"; bad=$((bad + 1)); }
+  loaded "$work/out" 1 && [ "$(wc -l < "$work/calls")" = 1 ] && [ -n "$(find "$work/cache" -name vh-adlc -type f)" ] || { echo "not prepared: $f"; bad=$((bad + 1)); }
 done
 echo "each loaded alone, not prepared: $bad"
 [ "$bad" = 0 ] || miss "files not prepared"
 # Bun exits 1 when a name filter matches nothing, so a load-only run is expected to.
 case_ "all of them, six workers, loaded only" 1 1 - bun test "${needing[@]}" -t no-such-test-name --parallel=6
+loaded "$work/out" 83 || { miss "the parallel load-only run reported something else"; grep -aE "^error:|matched" "$work/out" | head -5; }
 case_ "run-approval alone" 0 1 2 bun test $d/run-approval.test.ts --timeout 60000
 case_ "run-directory alone" 0 1 25 bun test $d/run-directory.test.ts --timeout 60000
 case_ "settings alone" 0 1 39 bun test $d/settings.test.ts --timeout 60000

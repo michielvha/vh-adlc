@@ -9,18 +9,17 @@ import { originalClosureFixture, sharedOriginalClosureFixture } from "./original
 import { git } from "./repository-fixture";
 
 const roots: string[] = [];
-const sharedClosure = sharedOriginalClosureFixture(roots);
 let preserveFailedRoots = false;
 afterAll(() => {
   if (preserveFailedRoots) console.error("Preserved failed owned closure fixture roots", JSON.stringify(roots));
   else for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
-test.each(["local", "hosted"])("retained closure resumes an applied close after its local outcome write fails without repeating its explanation: %s", sharedClosure.test(async (entry: string) => {
+test.each(["local", "hosted"])("retained closure resumes an applied close after its local outcome write fails without repeating its explanation: %s", async entry => {
   try {
     const { spyOn } = await import("bun:test");
     const identities = Object.fromEntries(["hosted", "copilot", "claude", "interactive"].map(name => [name, { actor: "fixture-bot", actor_id: 20 }]));
-    const f = entry === "hosted" ? await originalClosureFixture(roots, { entry: "hosted", identities }) : await sharedClosure.get();
+    const f = entry === "hosted" ? await originalClosureFixture(roots, { entry: "hosted", identities }) : await sharedOriginalClosureFixture(roots);
     const before = captureRepositoryState(f.repo);
     if (entry === "hosted") {
       const state = JSON.parse(readFileSync(f.service.statePath, "utf8"));
@@ -59,13 +58,13 @@ test.each(["local", "hosted"])("retained closure resumes an applied close after 
     expect(git(f.origin, "rev-parse", receiptRef)).toBe(receiptObject);
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}), 600000);
+}, 600000);
 
-test("edited delivered explanations invalidate original closure recovery even after their text is restored", sharedClosure.test(async () => {
+test("edited delivered explanations invalidate original closure recovery even after their text is restored", async () => {
   try {
     const { spyOn } = await import("bun:test");
     const { writeFileSync } = await import("node:fs");
-    const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
+    const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/closure-controller") = await import(join(f.adopted.retained.directory, "scripts/docs-drift/closure-controller.ts"));
     const journal = await import(join(f.adopted.retained.directory, "scripts/docs-drift/journal.ts"));
     const append = journal.appendOutcome;
@@ -96,13 +95,13 @@ test("edited delivered explanations invalidate original closure recovery even af
     expect(git(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-lease")).toBe("refs/heads/docs-drift-lease");
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}), 600000);
+}, 600000);
 
 
-test("a mistaken closure resume selection leaves its pending journal unchanged and correct resume can finish", sharedClosure.test(async () => {
+test("a mistaken closure resume selection leaves its pending journal unchanged and correct resume can finish", async () => {
   try {
     const { spyOn } = await import("bun:test"), { canonicalDigest } = await import("../../../plugins/vh-adlc/scripts/docs-drift/protocol");
-    const f = await sharedClosure.get(), before = captureRepositoryState(f.repo);
+    const f = await sharedOriginalClosureFixture(roots), before = captureRepositoryState(f.repo);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/closure-controller") = await import(join(f.adopted.retained.directory, "scripts/docs-drift/closure-controller.ts"));
     const journal = await import(join(f.adopted.retained.directory, "scripts/docs-drift/journal.ts")), original = journal.appendOutcome;
     let interrupted = false;
@@ -124,4 +123,4 @@ test("a mistaken closure resume selection leaves its pending journal unchanged a
     expect(JSON.parse(readFileSync(f.service.statePath, "utf8")).comments["1"]).toHaveLength(1);
     expect(captureRepositoryState(f.repo)).toEqual(before);
   } catch (error) { preserveFailedRoots = true; throw error; }
-}), 600000);
+}, 600000);

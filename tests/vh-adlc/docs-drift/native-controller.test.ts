@@ -1,5 +1,5 @@
 import "../prepare-binary";
-import { afterAll, expect, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { originalPublicationFixture, installOwnedNativeService } from "./original-publication-fixture";
@@ -8,24 +8,13 @@ import { readJournal } from "../../../plugins/vh-adlc/scripts/docs-drift/journal
 import { readGit } from "../../../plugins/vh-adlc/scripts/docs-drift/git";
 import { collectNativeRetained } from "../../../plugins/vh-adlc/scripts/docs-drift/retained-controller";
 import { originalClosureFixture } from "./original-closure-fixture";
-import { sharedFixture } from "./shared-fixture";
 import { checkClosurePublication } from "../../../plugins/vh-adlc/scripts/docs-drift/closure-controller";
 
-const roots: string[] = [];
-let preserveRoots = false;
-afterAll(() => {
-  if (preserveRoots) console.error("Preserved failed native fixture roots", JSON.stringify(roots));
-  else for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
-const hostedIdentities = Object.fromEntries(["hosted", "copilot", "claude", "interactive"].map(entry => [entry, { actor: "fixture-bot", actor_id: 20 }]));
-type Publication = Awaited<ReturnType<typeof originalPublicationFixture>>;
-const used = (f: Publication) => [f.root, f.repo, f.origin, f.candidate, f.artifacts, f.retained.directory, f.options.cache_directory];
-const sharedPublication = sharedFixture(roots, owned => originalPublicationFixture(owned), used);
-const sharedHosted = sharedFixture(roots, owned => originalPublicationFixture(owned, { entry: "hosted", identities: hostedIdentities }), used);
-
-test("the retained native controller publishes one exact PR and settles its real owned Git lease", sharedPublication.test(async () => {
+test("the retained native controller publishes one exact PR and settles its real owned Git lease", async () => {
+  const roots: string[] = [];
   try {
-    const f = await sharedPublication.get(), service = installOwnedNativeService(f);
+    const f = await originalPublicationFixture(roots), service = installOwnedNativeService(f);
+    console.error("Owned native fixture roots", JSON.stringify(roots));
     const before = captureRepositoryState(f.repo), candidateBefore = captureRepositoryState(f.candidate);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const result = await f.invoke(run => controller.publishPublication(f.publication, run));
@@ -37,12 +26,15 @@ test("the retained native controller publishes one exact PR and settles its real
     expect(readGit(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-lease").toString()).toBe("");
     expect(readGit(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-receipts/native-operation").toString().trim()).toBe("refs/heads/docs-drift-receipts/native-operation");
     expect(captureRepositoryState(f.repo)).toEqual(before); expect(captureRepositoryState(f.candidate)).toEqual(candidateBefore);
-  } catch (error) { preserveRoots = true; throw error; }
-}), 365000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved failed native fixture roots", JSON.stringify(roots)); throw error; }
+}, 365000);
 
-test("the retained controller resumes a delivered PR after its journal outcome write fails", sharedPublication.test(async () => {
+test("the retained controller resumes a delivered PR after its journal outcome write fails", async () => {
+  const roots: string[] = [];
   try {
-    const f = await sharedPublication.get(), service = installOwnedNativeService(f);
+    const f = await originalPublicationFixture(roots), service = installOwnedNativeService(f);
+    console.error("Owned native recovery fixture roots", JSON.stringify(roots));
     const before = captureRepositoryState(f.repo), candidateBefore = captureRepositoryState(f.candidate);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const journal = await import(join(f.retained.directory, "scripts/docs-drift/journal.ts"));
@@ -67,12 +59,15 @@ test("the retained controller resumes a delivered PR after its journal outcome w
     expect([f.worker.path, f.reviewer.path].map(path => readFileSync(join(f.artifacts, path)))).toEqual(roleFiles);
     expect(readGit(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-lease").toString()).toBe("");
     expect(captureRepositoryState(f.repo)).toEqual(before); expect(captureRepositoryState(f.candidate)).toEqual(candidateBefore);
-  } catch (error) { preserveRoots = true; throw error; }
-}), 365000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved failed native recovery roots", JSON.stringify(roots)); throw error; }
+}, 365000);
 
 async function changedBindingCase(kind: string) {
+  const roots: string[] = [];
   try {
-    const f = await sharedPublication.get(), service = installOwnedNativeService(f);
+    const f = await originalPublicationFixture(roots), service = installOwnedNativeService(f);
+    console.error("Owned native invalidation fixture roots", JSON.stringify(roots));
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const journal = await import(join(f.retained.directory, "scripts/docs-drift/journal.ts"));
     const authorityPath = join(f.artifacts, f.authority.path), authority = readFileSync(authorityPath);
@@ -117,14 +112,17 @@ async function changedBindingCase(kind: string) {
     expect(writeCount()).toBe(writes);
     expect(JSON.parse(readFileSync(service.statePath, "utf8")).prs).toHaveLength(kind === "body" ? 1 : 0);
     expect(readGit(f.origin, "for-each-ref", "--format=%(refname)", "refs/heads/docs-drift-lease").toString().trim()).toBe("refs/heads/docs-drift-lease");
-  } catch (error) { preserveRoots = true; throw error; }
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved failed native invalidation roots", JSON.stringify(roots)); throw error; }
 }
 
-test.each(["authority", "body", "actor"])("the retained native controller invalidates changed binding %s", sharedPublication.test(changedBindingCase), 365000);
+test.each(["authority", "body", "actor"])("the retained native controller invalidates changed binding %s", changedBindingCase, 365000);
 
-test.each(["authority", "actor"])("resume permanently records a binding change first observed after interruption %s", sharedPublication.test(async (kind: string) => {
+test.each(["authority", "actor"])("resume permanently records a binding change first observed after interruption %s", async kind => {
+  const roots: string[] = [];
   try {
-    const f = await sharedPublication.get(), service = installOwnedNativeService(f);
+    const f = await originalPublicationFixture(roots), service = installOwnedNativeService(f);
+    console.error("Owned interrupted binding fixture roots", JSON.stringify(roots));
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const journal = await import(join(f.retained.directory, "scripts/docs-drift/journal.ts"));
     const original = journal.appendOutcome;
@@ -151,12 +149,15 @@ test.each(["authority", "actor"])("resume permanently records a binding change f
     const resumed = await f.invoke(run => controller.resumePublication(options, run));
     expect(resumed.state).toBe("pending"); expect(resumed.reason).toBe("reconciliation-only-no-replay");
     expect(JSON.parse(readFileSync(service.statePath, "utf8")).prs).toHaveLength(0);
-  } catch (error) { preserveRoots = true; throw error; }
-}), 365000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved interrupted binding roots", JSON.stringify(roots)); throw error; }
+}, 365000);
 
-test.each(["worker", "reviewer"] as const)("a role capture changing after candidate review permanently invalidates the effect gate %s", sharedPublication.test(async (selectedRole: "worker" | "reviewer") => {
+test.each(["worker", "reviewer"] as const)("a role capture changing after candidate review permanently invalidates the effect gate %s", async selectedRole => {
+  const roots: string[] = [];
   try {
-    const f = await sharedPublication.get(), service = installOwnedNativeService(f);
+    const f = await originalPublicationFixture(roots), service = installOwnedNativeService(f);
+    console.error("Owned original-role race roots", JSON.stringify(roots));
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const journal = await import(join(f.retained.directory, "scripts/docs-drift/journal.ts"));
     const reviews = await import(join(f.retained.directory, "scripts/docs-drift/candidate-review.ts"));
@@ -186,12 +187,14 @@ test.each(["worker", "reviewer"] as const)("a role capture changing after candid
     expect(resumed.state).toBe("pending"); expect(resumed.reason).toBe("reconciliation-only-no-replay");
     expect(resumed.journal.events.some((event: { kind: string }) => event.kind === "invalidation")).toBe(true);
     expect(JSON.parse(readFileSync(service.statePath, "utf8")).prs).toHaveLength(0);
-  } catch (error) { preserveRoots = true; throw error; }
-}), 365000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved original-role race roots", JSON.stringify(roots)); throw error; }
+}, 365000);
 
-test("native output capacity refusal precedes publication and original resume mutations", sharedPublication.test(async () => {
+test("native output capacity refusal precedes publication and original resume mutations", async () => {
+  const roots: string[] = [];
   try {
-    const f = await sharedPublication.get(), service = installOwnedNativeService(f);
+    const f = await originalPublicationFixture(roots), service = installOwnedNativeService(f);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const outputs: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/recovery-output") = await import(join(f.retained.directory, "scripts/docs-drift/recovery-output.ts"));
     const project = outputs.publicationEffectsOutput;
@@ -219,13 +222,16 @@ test("native output capacity refusal precedes publication and original resume mu
       assertNoWrites(); expect(readJournal(published.journal.directory, f.repo).digest).toBe(digest);
       expect(captureRepositoryState(f.repo)).toEqual(before); expect(captureRepositoryState(f.candidate)).toEqual(candidateBefore);
     } finally { refusal.mockRestore(); }
-  } catch (error) { preserveRoots = true; throw error; }
-}), 365000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved failed native capacity roots", JSON.stringify(roots)); throw error; }
+}, 365000);
 
 
-test("hosted publication retains native executor IDs for inspection and refuses a different resumed job", sharedHosted.test(async () => {
+test("hosted publication retains native executor IDs for inspection and refuses a different resumed job", async () => {
+  const roots: string[] = [];
   try {
-    const f = await sharedHosted.get(), service = installOwnedNativeService(f);
+    const identities = Object.fromEntries(["hosted", "copilot", "claude", "interactive"].map(entry => [entry, { actor: "fixture-bot", actor_id: 20 }]));
+    const f = await originalPublicationFixture(roots, { entry: "hosted", identities }), service = installOwnedNativeService(f);
     const controller: typeof import("../../../plugins/vh-adlc/scripts/docs-drift/publication-controller") = await import(join(f.retained.directory, "scripts/docs-drift/publication-controller.ts"));
     const missingExecutor = await controller.checkPublication(f.publication);
     expect(missingExecutor.complete).toBe(false);
@@ -265,8 +271,9 @@ test("hosted publication retains native executor IDs for inspection and refuses 
     expect(plan.hosted_executor).toEqual(publication.hosted_executor);
     expect(readFileSync(service.statePath)).toEqual(before); expect(readGit(f.origin, "for-each-ref")).toEqual(refs);
     expect(JSON.parse(before.toString()).prs).toHaveLength(1);
-  } catch (error) { preserveRoots = true; throw error; }
-}), 600000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved hosted native publication fixture roots", JSON.stringify(roots)); throw error; }
+}, 600000);
 
 
 test("hosted closure seals native executor identity before acquiring its lease", async () => {
@@ -304,9 +311,11 @@ test("hosted closure seals native executor identity before acquiring its lease",
   } catch (error) { console.error("Preserved hosted closure fixture roots", JSON.stringify(roots)); throw error; }
 }, 600000);
 
-test("a transient hosted review gap preserves pending recovery without permanent binding invalidation", sharedHosted.test(async () => {
+test("a transient hosted review gap preserves pending recovery without permanent binding invalidation", async () => {
+  const roots: string[] = [];
   try {
-    const f = await sharedHosted.get(), service = installOwnedNativeService(f);
+    const identities = Object.fromEntries(["hosted", "copilot", "claude", "interactive"].map(entry => [entry, { actor: "fixture-bot", actor_id: 20 }]));
+    const f = await originalPublicationFixture(roots, { entry: "hosted", identities }), service = installOwnedNativeService(f);
     const state = JSON.parse(readFileSync(service.statePath, "utf8"));
     const repository = { id: 10, full_name: "fixture/docs", default_branch: "main" };
     state.workflow_runs = [{ id: 501, run_attempt: 2, workflow_id: f.configured.reports.workflow_id,
@@ -335,5 +344,6 @@ test("a transient hosted review gap preserves pending recovery without permanent
     expect(pending.state).toBe("pending");
     expect(pending.journal.events.some((event: { kind: string }) => event.kind === "invalidation")).toBe(false);
     expect(JSON.parse(readFileSync(service.statePath, "utf8")).prs).toHaveLength(0);
-  } catch (error) { preserveRoots = true; throw error; }
-}), 600000);
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+  } catch (error) { console.error("Preserved transient hosted recovery fixture", JSON.stringify(roots)); throw error; }
+}, 600000);

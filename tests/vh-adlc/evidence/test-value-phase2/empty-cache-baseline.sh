@@ -23,4 +23,12 @@ one() {
 export -f one
 find tests/vh-adlc/docs-drift -name '*.test.ts' | sort | xargs -P 4 -I{} bash -c 'one {}'
 sort -k4 -o "$results" "$results"
+# Together with four workers, served the locked asset: nothing at the task base asks for it.
+url=$(awk '/"linux_amd64": \{/ {inside=1} inside && /"url":/ {gsub(/.*"url": "|",?$/, ""); print; exit}' plugins/vh-adlc/vh-adlc.lock.json)
+command curl -fsSL -o "$work/asset" "$url" || exit 1
+printf '#!/bin/sh\necho call >> "%s"\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\ncp "%s" "$out"\n' "$work/calls" "$work/asset" > "$work/bin/curl"
+: > "$work/calls"
+d=tests/vh-adlc/docs-drift
+PATH=$work/bin:$PATH XDG_CACHE_HOME=$work/cache-parallel bun test $d/run-approval.test.ts $d/run-directory.test.ts $d/settings.test.ts --parallel=4 --timeout 60000 > "$work/parallel.log" 2>&1
+echo "# three files, four workers: rc=$? downloads=$(wc -l < "$work/calls") $(grep -aE '^ *[0-9]+ (pass|fail)$' "$work/parallel.log" | tr -s ' \n' ' ')" >> "$results"
 echo "# files $(grep -c '^empty_rc' "$results"); need the binary $(grep -cE '^empty_rc=[1-9][0-9]* (named|other warm_rc=0)' "$results")" >> "$results"
