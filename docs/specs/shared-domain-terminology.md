@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after the first review. A second independent review is next."
+status_description: "Waiting for the owner to choose the scope after the second review."
 issue: null
 goal: "Feature specs use agreed project terms and link to the definitions that apply across features."
 covers:
@@ -94,6 +94,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `1a46139c6c157888555a64d4abdaf61455f1e131` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix, 1 nit |
+| 2026-11-29 | R-2 | spec | `e062f286f58c556dc8f96926c9ebb285f7e3bf56` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 
 ### R-1
 
@@ -159,6 +160,64 @@ SEVERITY: nit
 WHERE: Context / Background, Sources
 EVIDENCE: Background cites the pinned feature-document and delivery conventions. Sources lists only the domain-modeling skill, although the pinned conventions/feature-documents.md:77-78 requires Sources to list each external page and the claim it supports.
 PROPOSAL: Add the two pinned convention links to Sources with the rule each supports.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter / goal, Context / Owner summary, Scope, Design / Glossary, Design / Resolve terms with the owner, Acceptance Criteria / AC-02 and AC-03, Test Plan / AC-02 and AC-03
+EVIDENCE: The revision makes AC-02 require a working link from the feature spec. Design still lets a project with no canonical source keep a shared term in the feature glossary when the feature needs no shared reference. That compliant outcome has no canonical destination. AC-03 tests the fallback with feature-local terms only.
+PROPOSAL: Require a canonical link when a definition exists or the accepted feature will create one. Exercise a shared term in a project that uses the feature glossary fallback.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / goal, Context / Owner summary, Scope, Design / Resolve terms with the owner, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised Design requires adding a glossary path to `covers` when an edit is planned. It gives no corresponding instruction when a feature relies on an existing definition without editing it, and all three AC-02 fixtures write a definition. `internal/fresh/fresh.go:165-190` filters default-branch drift through `covers`, so a feature can retain a fresh spec review after its linked meaning changes.
+PROPOSAL: Cover the canonical source whenever the accepted feature depends on its meaning. Test reuse of an existing, uncontested definition and verify that changing it on the default branch makes the review stale.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / goal, Context / Owner summary, Design / Resolve terms with the owner, Acceptance Criteria / AC-02, Test Plan / AC-02, Sources
+EVIDENCE: The revision places the first-definition link in Sources and makes a working link part of AC-02. Sources is outside the normative baseline under the pinned `conventions/feature-documents.md:65-75`, and `internal/fresh/fresh.go:161-190` excludes the feature document itself from covered-path checks. A follow-up commit can break or remove the required link while the implementation review remains fresh.
+PROPOSAL: Record the exact link destination during drafting and require the completion proof to resolve the link in the committed spec. Specify when a later link-only edit requires that check again.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / goal, Context / Owner summary, Design / Resolve terms with the owner, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The previous AC-02 proof checked that the selected meaning reached affected fields and criteria. The revised row checks the planned definition and its destination, then verifies the canonical entry and link. Those checks can pass when a criterion or example still uses the rejected meaning.
+PROPOSAL: Check the affected scope, behavior, criteria and examples against the owner’s decision. Use a fixture where the rejected meaning would produce a different result.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Resolve terms with the owner, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised Design calls for checking for one agreeing definition before the edit and after integrating default-branch changes. A first addition starts with zero entries, and an agreed replacement can start with one entry that differs from the accepted wording. The revised proof can also pass when the ordinary freshness check flags a changed path before integration, even if nobody checks the merged glossary for duplicate definitions. Its retry starts after a successful run, so it never exercises a definition written before its link was recorded.
+PROPOSAL: Define the expected pre-edit state for an addition and a replacement, then check uniqueness in the integrated tree. Exercise a clean Git merge that creates conflicting entries and a retry that starts with the definition present and the link missing.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Scope, Design / Delivery, Acceptance Criteria / AC-04, Test Plan / AC-04, Sources
+EVIDENCE: The revised delivery plan names two marketplace catalogs. The same changed package is also installed through VS Code Local’s repository-source route at `docs/get-started/installation.md:27-35` and Antigravity’s direct GitHub package route at `docs/get-started/installation.md:98-108`. The pinned `conventions/delivery.md:111-115` requires proof through each affected publication path. AC-04’s two catalog checks leave those documented routes unexamined.
+PROPOSAL: Map each documented entry point to its publication source and check the exact candidate through each distinct route. Summarize the planned package checks and the guide’s publication path for the owner.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The new install row asks for catalog mirrors, the installed version and the loaded skill identity. It leaves open whether the profiles are fresh, whether the previous version remains installed during the native update, and whether the skill the new session loads matches the candidate bytes. The pinned `conventions/testing.md:67-69` requires a fresh environment. `docs/user-guides/managing-plugins.md:5-24` gives distinct marketplace refresh and plugin update commands.
+PROPOSAL: Use isolated profiles and run each client’s documented update from a verified previous installation in the same profile. Start a new session and compare the loaded skill with the exact candidate.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Glossary, Design / Resolve terms with the owner, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision extends Design to competing meanings that affect a feature, while Scope and AC-01 restrict that trigger to user-facing terms. A disagreement over an internal retry state can affect behavior and trigger the new Design step, even though it falls outside Scope and the criterion.
+PROPOSAL: Use the same user-facing trigger throughout the document. Keep internal terminology decisions under the existing spec procedure.
 
 ## Sources
 

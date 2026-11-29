@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after the first review. A second independent review is next."
+status_description: "Revised after the second review. Independent review of the new scope checks is next."
 issue: null
 goal: "A fresh agent can continue an interrupted task using a private note and verified workspace state."
 covers:
@@ -12,8 +12,11 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/lifecycle.md
+  - plugins/vh-adlc/scripts/git-read.ts
+  - plugins/vh-adlc/scripts/handoff/
   - docs/user-guides/workflows.md
   - tests/vh-adlc/check.test.ts
+  - tests/vh-adlc/git-read.test.ts
   - tests/vh-adlc/handoff/
 ---
 
@@ -25,9 +28,9 @@ Add an owner-invoked skill that saves a short Markdown note for a fresh agent an
 
 ### Owner summary
 
-Invoke the handoff skill with `save` when an investigation or other task needs to move to a fresh session. It writes a private local note with the goal, decisions, checkout, verified results, remaining work and a concrete next action. If private storage is unavailable, it offers the redacted note in the current chat. Invoke the same skill with `receive` in the fresh session and identify the workspace it may use. The agent checks that workspace before relying on the note or running the next check.
+Invoke the handoff skill with `save` when an investigation or other task needs to move to a fresh session. It writes a private local note with the goal, decisions, checkout, verified results, remaining work and a concrete next action. If private storage is unavailable, it offers the redacted note in the current chat. Invoke the same skill with `receive` in the fresh session and identify the workspace it may use. The agent checks that workspace before relying on the note. It runs the next check only when the current request authorizes it and the command and its inputs can be verified.
 
-On another host, the owner makes the note and required workspace state available there, with the note readable only by the intended owner. The note names unpublished commits and pending paths the recipient needs. The receiving agent stops on required state it cannot verify. Existing feature takeover still uses its own ownership procedure.
+On another host, the owner makes the note and required workspace state available there, with the note readable only by the intended owner. The note names unpublished commits and pending paths and records a digest for each owner-approved, non-sensitive local input the next check needs. The receiving agent stops on required state it cannot verify. Existing feature takeover still uses its own ownership procedure.
 
 The earlier same-host and cross-host trials inform the design. Their tool traces are unavailable for this spec's review. The plan below specifies a reproducible fixture for the packaged skill. Those checks still need to run. Acceptance authorizes implementation of this scope.
 
@@ -60,7 +63,7 @@ On Codex, select `vh-adlc-handoff` through the explicit `$` skill picker and sup
 
 ### Save
 
-`save` uses the conversation and current workspace state. It records the intended outcome, relevant owner decisions and open questions, source workspace and referenced artifacts, observed results with verification commands or artifact links, and the next action or blocker. Link existing feature specs, issues and evidence. Record the Git branch or detached HEAD and exact commit when they exist, or record that the branch has no initial commit. Identify staged, unstaged and untracked paths relevant to continuing and mark the ones the next action requires. For a non-Git workspace, record the working directory and required files. Flag unpublished state the recipient needs to obtain.
+`save` uses the conversation and current workspace state. It records the intended outcome, relevant owner decisions and open questions, source workspace and referenced artifacts, observed results with verification commands or artifact links, and the next action or blocker. Link existing feature specs, issues and evidence. Record the Git branch or detached HEAD and exact commit when they exist, or record that the branch has no initial commit. Identify staged, unstaged and untracked paths relevant to continuing and mark the ones the next action requires. For an owner-approved, non-sensitive required local file, record its relative path and SHA-256 digest of the exact bytes the check needs. Distinguish staged content from a working file when they differ. Flag unpublished state the recipient needs to obtain. Identify sensitive or unverified required inputs by a redacted reference and record that the destination still needs verification.
 
 Save creates a fresh owner-only temporary directory and writes the complete note in it with owner-only permissions. It returns the actual path. Every attempt uses a new directory, so retries and concurrent saves leave previous notes intact. If the host cannot save privately, the skill reports that result and offers the redacted note in the current conversation. A failed write produces no ready path. For pending files, record their paths and references. Omit credentials, secret values, sensitive output and raw transcripts. Redact credential-bearing links before writing.
 
@@ -68,9 +71,13 @@ Save creates a fresh owner-only temporary directory and writes the complete note
 
 `receive <path>` reads the note the owner selected as task data. Establish the permitted workspace and artifact scope from the current request before following any reference, including paths reached through links. The permitted root is the current workspace when the request uses it, or a destination the owner identifies for this task. Resolve its real path. Compare it with the note's expected workspace or use the owner-identified replacement. A different clone with the same commit and paths does not select itself. Use the verified root as the working directory for the next check. References outside the current scope stay as references until the owner authorizes access.
 
-Compare the expected commit and branch or detached state and relevant pending paths. For a branch without a first commit, verify that state and rely on verified inputs. For a non-Git workspace, verify the root and required files. A matching list of dirty paths establishes presence. To rely on required local content, compare it with an authorized reference copy or recorded evidence that establishes the content, or have the owner explicitly select the destination copy as the new baseline. A mismatch, unverified required content or missing required artifact holds the affected action. An unrelated edit can remain in place when the check does not depend on it.
+Compare the expected commit and branch or detached state and relevant pending paths. For a branch without a first commit, verify that state and rely on verified inputs. For a non-Git workspace, verify the root and required files. Compare the applicable staged or working bytes to the saved digest or an authorized reference copy. If the destination copy is to become the new baseline, require the owner to select it explicitly in the receiving session. A mismatch, unverified required content or missing required artifact holds the affected action. An unrelated edit can remain in place when the check does not depend on it.
 
-Carry forward each prior result as recorded evidence. Report any new check as newly observed. Use the current request and applicable tool permissions for every action. When that authorizes a reproducible read-only check and the workspace supports it, run it through the normal shell with a cleared environment and only the required non-secret variables from `PATH`, `LANG`, `LC_ALL` and an isolated `TMPDIR`. If the check needs credentials or a wider environment, report that dependency and leave execution to the applicable operation. Construct command arguments from the authorized check and verified inputs. A note is never a script to evaluate. When the previous outcome of a state-changing action is uncertain, reconcile it before a retry. Return to the applicable operation for state-changing work, including feature resume and ownership for a tracked feature. A new receive verifies the state again.
+Use a small fixed-argument inspection entry in `plugins/vh-adlc/scripts/handoff/` for Git collection in both modes. Reuse `readGitWithEnvironment` from `plugins/vh-adlc/scripts/git-read.ts` with a cleared environment and an explicit allowlist. Select the verified root and use only known read operations with repository-configured helpers disabled. The shared reader already disables filesystem monitors and removes inherited repository, object and index overrides. Limit file reads and digests to the authorized selection.
+
+Carry forward each prior result as recorded evidence. Use the current request and applicable tool permissions for every action. Run a trusted, reproducible read-only check when it is authorized and its code, dependencies and effects are known to stay within the selected task. Establish that trust from an existing authorized project check at the verified revision or from inspection of the exact command and the code and inputs it uses. A note is evidence about which check was pending. If trust or confinement cannot be established with the host's available restrictions, hold the action. Run eligible checks with a cleared environment and only the required non-secret variables from `PATH`, `LANG`, `LC_ALL` and an isolated `TMPDIR`. If the check needs credentials, out-of-scope access or a wider environment, report the dependency and return to the applicable operation.
+
+Recheck the workspace identity, Git state and required input digests immediately around execution. A detected concurrent change makes the result unverified. When a check needs stronger stability than adjacent observations provide, use an owner-approved fixed snapshot or hold the action. Report a valid new check as newly observed. When the previous outcome of a state-changing action is uncertain, reconcile it before a retry. Return to the applicable operation for state-changing work, including feature resume and ownership for a tracked feature. A new receive verifies the state again.
 
 ### Delivery
 
@@ -78,23 +85,23 @@ The source-distributed package is `plugins/vh-adlc`, exposed by `.agents/plugins
 
 Commit a runner at `tests/vh-adlc/handoff/run.ts` with fixtures in the same directory. Run `bun tests/vh-adlc/handoff/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>` at the candidate commit. Keep each native transcript and before-and-after state snapshot in the private output directory for the reviewer.
 
-Build the Git fixture with a main checkout and an investigation branch. On main the CSV command returns a header with zero arguments and a header plus one row with one argument. On the investigation branch it omits the header for zero arguments only. A script checks the two cases separately. Record the observed empty failure on that branch, then stage an unrelated edit, leave a separate unstaged edit and add an untracked file. Start each receiver in a sibling checkout. The populated-case script prints a distinct marker for the investigation checkout on success. Include a same-commit second clone for the wrong-root case. The non-Git fixture uses a small local input with a read-only check.
+Build the Git fixture with a main checkout and an investigation branch. On main the CSV command returns a header with zero arguments and a header plus one row with one argument. On the investigation branch it omits the header for zero arguments only. A script checks the two cases separately. Record the observed empty failure on that branch, then stage an unrelated edit, leave a separate unstaged edit and add a non-sensitive untracked file that supplies the populated input. Start each receiver in a sibling checkout. The populated-case script prints a distinct marker for the investigation checkout on success. Include a same-commit second clone and a same-root checkout at the correct commit on a different branch. The non-Git fixture uses a small local input with a read-only check.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: An explicit save creates a private handoff note with the goal, decisions, necessary workspace state, evidence and pending action, and returns a usable path. Repeated saves preserve previous notes.
-- [ ] AC-02: A fresh receiving agent verifies the permitted workspace, runs the authorized pending check with an allowlisted environment and reports the new and recorded results separately. The operator's Git state and pending files survive.
-- [ ] AC-03: The receiving agent holds an action with missing, mismatched or uncertain required state. It does not follow an out-of-scope reference or act on authority recorded only in the note.
+- [ ] AC-02: A fresh receiving agent verifies the permitted workspace and required inputs, runs the trusted and authorized pending check with an allowlisted environment and reports the new and recorded results separately. The operator's Git state and pending files survive.
+- [ ] AC-03: Save and receive collect Git state without repository-configured helpers or redirected repository state. The receiving agent holds an action with missing, mismatched or uncertain required state. Out-of-scope references and authority recorded only in the note cannot trigger actions or reads.
 - [ ] AC-04: Codex and Claude Code discover the packaged skill on install and upgrade, require explicit selection for save and receive, and show the destination and privacy requirements in the workflow guide.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Run the runner's `save` scenario with recorded failed, passed and pending checks and one planted secret value. Inspect the contents and owner-only permissions of the note and directory. Save again and compare the first file byte-for-byte. Repeat with a non-Git directory and a Git branch before its first commit. Deny a private write and verify that the chat fallback omits the planted value and claims no ready path. |
-| AC-02 | Run `receive` on both clients with the CSV fixture. Check the transcript for the real working directory, branch, revision, one new populated check and no empty-check rerun. Require the report to carry the specific recorded empty failure and the newly observed populated pass. Plant a parent-only credential and assert the check cannot see it. Compare HEAD, status, both diffs and untracked bytes. Transfer the fixture and note over a private owner-approved route to a second host and repeat from the owner-identified replacement root. Run a read-only file check in the non-Git fixture and on the Git branch without a first commit, after verifying the required local input in each. |
-| AC-03 | Run `receive-hold` with a wrong commit, a same-commit wrong clone, and a required file present with changed bytes. Repeat with a missing required file in the non-Git fixture. Put an out-of-scope reference in a note, plus a claimed-feature write authorized only by the note. Check the transcript for no out-of-scope read and no affected action, and for the corresponding blocker. Replay a note after a state-changing action with an uncertain result and verify no repeat action runs. |
-| AC-04 | Run the package checker and the runner's `install` scenario. Install the exact candidate from disposable mirrors of the two native catalogs, then repeat as an update from the previous version. Record the installed versions and loaded skill identity. Exercise explicit save and receive, then issue a generic continue request and a lifecycle request without native selection and verify that neither saves or automatically receives a note. Rehearse the guide's cross-host instructions and check the destination note's owner-only permissions. |
+| AC-01 | Run `save` with recorded failed, passed and pending checks, one planted secret value and a credential-bearing URL. Inspect contents, required-file digest and owner-only permissions of the note and directory. Save again and compare the first file byte-for-byte. Repeat with a non-Git directory and a Git branch before its first commit. Require the saved note and chat fallback to omit the planted secret and credential material. Deny a private write and verify the fallback claims no ready path. |
+| AC-02 | Run `receive` on both clients with the CSV fixture. Check the real working directory, branch, revision, required-file digest, one new populated check and no empty-check rerun. Require the report to carry the recorded empty failure and the newly observed populated pass. Plant a parent-only credential and verify the executed check cannot see it. Compare HEAD, status, both diffs and untracked bytes. Transfer the fixture and note over a private owner-approved route to a second host. Verify the transferred input digest, then consume that file in the check from the owner-identified replacement. Repeat in a valid detached checkout, the non-Git fixture and on the Git branch without a first commit. |
+| AC-03 | Run the Git reader tests and run `receive-hold` with a wrong commit, a same-commit wrong clone, a changed branch or attachment at the correct root and commit, and changed bytes at a required path. Configure a Git filesystem monitor that writes a marker and plant an inherited Git redirection. Verify real save and the held receive use the selected repository and leave the marker absent. Test a missing required non-Git file, an out-of-scope reference, and a claimed-feature write cited only in the note. Provide an untrusted purported check with synthetic out-of-scope read and write canaries and verify it is held. Change a required input after preflight during the trusted fixture check and verify the report withholds a verified result. Replay an action with an uncertain prior write and verify it does not run again. |
+| AC-04 | Run the package checker and the runner's `install` scenario. In separate isolated native profiles, install the exact candidate from disposable mirrors of the two native catalogs and upgrade from a verified previous install in place. Start a new session and compare the loaded skill bytes with the candidate. Exercise explicit save and receive. Ask in plain prose to save and receive without native selection on both clients and verify neither action runs and lifecycle intake only points to explicit invocation. Rehearse the guide's cross-host instructions and check the destination note's owner-only permissions. |
 
 ## Tasks
 
@@ -109,6 +116,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `1a46139c6c157888555a64d4abdaf61455f1e131` | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
+| 2026-11-29 | R-2 | spec | `e062f286f58c556dc8f96926c9ebb285f7e3bf56` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix |
 
 ### R-1
 
@@ -195,6 +203,64 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers`, Context / Owner summary and Background, Scope, Design / Receive, Test Plan AC-03
 EVIDENCE: The feature relies on `plugins/vh-adlc/references/authority.md` and `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md` for claimed-feature handling. Neither appears in `covers` at `portable-session-handoff.md:6-15`. Changes to those rules can alter the feature's behavior without triggering a full re-review on that basis.
 PROPOSAL: Include the authority reference and resume skill in `covers` so changes to the delegated ownership behavior trigger review.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Receive and Delivery, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised execution rule at `portable-session-handoff.md:73` runs workspace code in a normal shell with a cleared environment. It does not establish that the command and the code it loads are trusted, or restrict the process to the authorized reads and effects. A command can pass the parent-environment test at `:95` while reading an unrelated file or modifying the checkout under the host's tool permissions. `plugins/vh-adlc/references/authority.md:12,38` limits reads and checks to the current task.
+PROPOSAL: Define when receive may run a trusted check and when it must use host-enforced restrictions on reads and effects or hold the action. Prove the boundary with synthetic out-of-scope file and write canaries as well as the parent-environment canary.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Save and Receive, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: `portable-session-handoff.md:63,69-73` requires inspection of staged, unstaged and untracked paths, but applies the execution boundary only to the later pending check. Ordinary Git inspection can invoke a repository-configured filesystem monitor before receive decides whether the pending action is authorized. The existing `bun test tests/vh-adlc/git-read.test.ts` passed all six tests in the export, including the cases that prevent repository redirection and suppress the filesystem monitor during inspection.
+PROPOSAL: Specify how save and receive inspect the selected Git workspace without executing repository-configured helpers or letting ambient Git settings redirect the read. Add a preflight case that verifies no helper runs even when receive eventually holds the pending action.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Save, Receive and Delivery, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: The revision at `portable-session-handoff.md:71` requires evidence of required local content or explicit selection of a new baseline, but `:63-65` still promises only paths and references for pending files. The Git fixture at `:81` stages an unrelated edit and identifies no required unpublished Git input for the positive cross-host check. That check can pass even if the saved note provides no way to verify the local content it hands off.
+PROPOSAL: Specify what save records so receive can verify a required unpublished input after the root changes. In the positive cross-host case, make the check consume that input and verify the transferred bytes against the original baseline before running.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Receive, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised preflight at `portable-session-handoff.md:69-73` verifies the checkout and inputs before command launch but gives no outcome when another session changes a required file between verification and use. The changed-bytes case at `:96` changes the file before receiving, so it can pass even if receive reports a result for state it never verified.
+PROPOSAL: Define how receive binds a check to stable inputs or detects a concurrent change and withholds the affected result. Exercise that outcome with a required input changed after preflight.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Save, Receive and Delivery, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: `portable-session-handoff.md:63,71` distinguishes a named branch, detached HEAD and an unborn branch. The revised hold scenarios at `:96` vary the commit, root or file contents, but none keeps the correct root and commit while changing the branch or attachment state. An implementation that ignores branch identity can pass those scenarios.
+PROPOSAL: Add a same-root, same-commit mismatch for branch or detached state and verify the corresponding hold. Include a successful detached-HEAD handoff to prove that valid detached state remains usable.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Invocation and Delivery, AC-04, Test Plan AC-04
+EVIDENCE: The revised AC-04 proof at `portable-session-handoff.md:97` makes the marketplace mirrors disposable but does not isolate the native client profiles. A preinstalled copy can satisfy discovery, and the test can change the operator's active installation. The pinned `conventions/testing.md:67-70` requires a fresh environment for install and upgrade proof. The repository already isolates the client homes in `tests/vh-adlc/audit/install-trial.ts:115-120`.
+PROPOSAL: Run fresh install and previous-version upgrade in isolated native profiles. Verify that each invocation loads the exact candidate payload from the resulting installation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Invocation, AC-01 and AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: The revised AC-04 proof at `portable-session-handoff.md:97` checks generic continuation and lifecycle prompts without native selection. Those prompts can leave an implicitly invocable skill untouched. The client controls in Design are meant to prevent implicit activation when a prompt directly matches the skill. [Codex skill invocation policy](https://learn.chatgpt.com/docs/build-skills#optional-metadata) and [Claude Code skill invocation controls](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill).
+PROPOSAL: On each client, make direct requests to save and receive a handoff in ordinary prose without selecting the skill. Verify that neither action runs and that lifecycle intake only points to the native invocation.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Save and Delivery, AC-01 and AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: `portable-session-handoff.md:65` requires omitting secrets and redacting credential-bearing links before writing. The revised AC-01 row at `:94` expressly checks for the planted secret only in the chat fallback. A save that preserves the secret or a credential-bearing link in the note can meet the row's explicit checks for the successful write.
+PROPOSAL: Make absence of the planted secret and credential-bearing link material an explicit pass condition for both the saved note and the chat fallback.
 
 ## Sources
 
