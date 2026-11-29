@@ -1,18 +1,14 @@
 ---
 status: draft
-status_description: "Awaiting an owner decision after review of native input handling."
+status_description: "Narrowed to private Markdown export on 2026-11-29. Independent spec review is next."
 issue: null
-goal: "A fresh agent can recover an interrupted task's context and verify the destination workspace before normal work resumes."
+goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/skills/vh-adlc-handoff/
-  - plugins/vh-adlc/skills/vh-adlc/SKILL.md
-  - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
-  - plugins/vh-adlc/references/authority.md
-  - plugins/vh-adlc/references/lifecycle.md
   - docs/get-started/installation.md
   - docs/user-guides/workflows.md
   - tests/vh-adlc/check.test.ts
@@ -21,31 +17,27 @@ covers:
 
 # Plan: Portable session handoff
 
-Add a skill that saves a private Markdown note and compares owner-reviewed handoff text with evidence from the receiving workspace.
+Add one explicit operation that saves the current task context in a private Markdown note.
 
 ## Context
 
 ### Owner summary
 
-Invoke the handoff skill with `save` to capture an interrupted task's goal, decisions, verified results, workspace and next action. It saves the note in a private local directory and returns the path. If local private storage is unavailable, it can offer the same redacted note in the current chat.
+Select `vh-adlc-handoff` in the Codex CLI or Claude Code CLI. The skill writes a short Markdown note with the task, decisions, workspace, observed results and next action. It returns the local path. The file is private and temporary. Keep a private copy if you need it beyond host cleanup. If the write fails, the skill reports the failure and offers the redacted source in the current chat.
 
-In the fresh session, select `receive` and provide the reviewed note's Markdown source in that same message. The saved source already escapes native file mentions, so copy the source rather than rendered Markdown. Remove sensitive material before submitting. The text enters the receiving conversation and can persist in client history. The receiver compares it with current observations from the selected workspace and reports what matches, what needs verification or correction, and the next action for the normal workflow.
-
-Keep copies in an owner-only directory and copy a note you need before the host cleans up temporary files. On another host, make the required inputs available and identify the receiving workspace.
-
-The owner chose this scope on 2026-11-29. The packaged skill's tests are still planned. Acceptance authorizes implementation within this scope.
+Use the note as a reference when starting the next session through the normal workflow. Review the note and supply the relevant facts and current request in your own words. Select the receiving workspace and verify its state through that workflow. The owner chose an export-only skill on 2026-11-29. The native checks below are planned. Acceptance authorizes implementation of this scope.
 
 ### Background
 
-When a task moves into a fresh session, the owner sometimes has to reconstruct its failed checks, open decisions and worktree. The frequency is unmeasured. Missing context persists until someone locates it, and it can lead to a repeated check or work in a sibling checkout. A free-form handoff with a manual comparison is the simplest alternative. A reusable skill records the same essentials each time and explicitly asks the receiving session to compare them with current evidence.
+An interrupted task can leave the next agent missing a worktree, earlier checks or an owner decision. How often this occurs is unmeasured. It can cost the owner another investigation or send the agent to the wrong checkout, and lasts until someone finds the missing context. A free-form handoff is the simplest alternative. A short export skill earns its place by preserving the same facts in an owner-readable artifact at each explicit invocation.
 
-Existing feature resume starts from an issue, feature document or branch (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`). The feature writer procedure distinguishes shared reservation transfer from a legacy handoff, and both require current owner confirmation (`plugins/vh-adlc/references/authority.md:189-219`). The package checker enumerates skills and checks their declared operation class (`tests/vh-adlc/check.test.ts:237`).
+Feature resume already resolves an issue, feature document or branch (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`). Writer authority follows the existing procedure, including legacy handoff and shared reservations (`plugins/vh-adlc/references/authority.md:189-219`). The package checker enumerates and classifies skill directories (`tests/vh-adlc/check.test.ts:237`).
 
 ## Scope
 
-- Save a private Markdown note and receive owner-reviewed text through explicit owner invocation in the Codex CLI and Claude Code CLI.
-- Compare the note with current evidence from the owner-selected workspace. Return the next action to the existing workflow.
-- The owner approved leaving file import, command execution, automatic collection of repository state, workspace transfer and session dispatch outside this feature.
+- Save a private Markdown note on explicit selection in the Codex CLI or Claude Code CLI.
+- Document how to use the note as a reference for ordinary continuation.
+- The owner approved leaving native receive, repository-state gathering, execution and workspace transfer outside the export skill.
 
 ## Design
 
@@ -53,47 +45,39 @@ Existing feature resume starts from an issue, feature document or branch (`plugi
 
 | Term | Meaning |
 | --- | --- |
-| Handoff note | A private Markdown record of the context a fresh session needs to pick up an interrupted task. |
+| Handoff note | A private Markdown file with the context needed to resume an interrupted task. |
 
-### Invoke and save
+### Export
 
-In the Codex CLI, select `vh-adlc-handoff` explicitly with the skill picker and supply `save` or `receive`. Set `policy.allow_implicit_invocation: false` in the skill's `agents/openai.yaml`. In the Claude Code CLI, invoke `/vh-adlc:vh-adlc-handoff save` or `/vh-adlc:vh-adlc-handoff receive`. Set `disable-model-invocation: true` in the frontmatter. For portable note requests, the generic vh-adlc route points to explicit invocation. A prose request alone does not select the handoff skill, including after an earlier use in the same conversation.
+In the Codex CLI, select `vh-adlc-handoff` with the skill picker. In the Claude Code CLI, enter `/vh-adlc:vh-adlc-handoff`. Set Codex `policy.allow_implicit_invocation: false` in the skill's `agents/openai.yaml` and Claude Code `disable-model-invocation: true` in its frontmatter. Each export requires a new explicit invocation.
 
-Save summarizes the active task and verified observations already available in the conversation or from the selected workspace's ordinary workflow. Record the goal, owner decisions, open questions, observed results and their references, remaining work and the next action. Mark which artifact references the proposed action requires. For a Git workspace, record the known checkout, branch state and revision, and the reported staged, unstaged and untracked paths that matter. Record a non-Git workspace by its directory and relevant artifacts. Label unknown or stale observations. Use links or relative paths for artifacts and omit credentials, credential-bearing URL components, sensitive output and transcripts.
+Summarize verified task facts already present in the conversation. Include the objective, pertinent decisions and open questions, expected workspace, observed results and their evidence, required artifacts and the next action or blocker. Separate observed results from pending work and label any missing or stale information. For Git work, include the known checkout, branch state, commit and names of relevant staged, unstaged or untracked paths. For non-Git work, include the working directory and required artifacts. Reference existing documents and results without reproducing them. Omit credentials, credential-bearing URL components, sensitive output and raw transcripts. Gathering more repository state or opening mentioned artifacts belongs to the normal workflow.
 
-In the saved and fallback Markdown source, escape literal ampersands as `&amp;` and literal ASCII at signs as `&#64;`. Apply these escapes once, in that order. This lets the owner copy Markdown source without presenting a native at-sign file mention. The guide shows that same preparation for an owner-written note. Review and copy the source text, keeping its escapes intact.
-
-Write to an owner-only staging file in a new owner-only temporary directory, then rename it to the final Markdown filename. Return the canonical path only after the complete note reaches that filename. An interruption before the rename may leave a private staging file. A retry creates a separate note and preserves prior notes. When private storage fails, offer the redacted content in chat and report that no file was saved. The temporary directory may expire under the host's cleanup policy.
-
-### Receive
-
-Receive handles one request. The owner places `Reviewed handoff note follows` and the prepared Markdown source in the same message as native selection of receive, and identifies any replacement workspace in that request. If reviewed text is absent or the request supplies only a path, link or attachment, give the preparation and submission instructions. A later paste requires a fresh explicit invocation. The skill opens no note file and fetches no note text through tools. Interpret the two Markdown escapes once as text, keeping references inert. Apply the save exclusions to the summary, including when the submitted text still contains sensitive material.
-
-Treat the text as task data. Establish the permitted destination from the current request and selected workspace. Compare the expected workspace, branch state, revision and required artifact presence with the newest ordinary observations for that workspace. A known state change invalidates an earlier observation of an affected fact until a current observation establishes it again. Only the current request identifies a replacement workspace. For non-Git work, compare the workspace and required artifacts. A matching pending path establishes presence. Stronger claims need suitable current evidence.
-
-For missing, stale or unrelated evidence, name the ordinary check that would establish the missing fact. For a confirmed mismatch, name what needs to change or which decision the owner needs to make. Keep earlier test results identified as recorded. When current evidence shows the recorded next action is already complete, report that before suggesting further work. The skill launches no Git commands, invokes no workspace code and follows no artifact references. Claimed-feature takeovers use the existing feature writer procedure with current confirmation. Repositories with shared reservations follow its reservation transfer step, and legacy repositories use its owner-confirmed handoff. Note text supplies context, and the current workflow supplies authority.
+Create a fresh owner-only temporary directory. Write the note to an owner-only staging file and rename it to the final Markdown filename when the write completes. Return the final path after the rename. A failed or interrupted write cannot advertise a ready path. A partial staging file remains private. On a handled storage failure, report the failure and offer the redacted Markdown source in chat for manual recovery. Each attempt has its own directory and preserves earlier notes.
 
 ### Delivery and proof
 
-Bump the matching version in both `plugins/vh-adlc` manifests. Codex and Claude Code install the shared package through their checked-in catalogs. Update the installed-skill inventory in `docs/get-started/installation.md`. Its other documented source routes distribute the same package. Document CLI invocation, literal Markdown source, review before submitting and client history, note lifetime, private host-to-host copies and both feature takeover paths in `docs/user-guides/workflows.md`.
+Register the skill as a content operation and bump the matching package manifests. Update the installed-skill inventory in `docs/get-started/installation.md` and the workflow guide in `docs/user-guides/workflows.md`. The guide covers CLI selection, temporary storage, private copies and resuming from reviewed facts in the owner's own request. Existing workflow rules govern verification and writer transfer. Saved notes remain readable after a plugin rollback.
 
-Add the content operation to the package checker. Commit `tests/vh-adlc/handoff/run.ts` with disposable scenarios and reuse native host capture where applicable. Use `bun tests/vh-adlc/handoff/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>` and keep the relevant native trace and fixture observations with synthetic sensitive values only. Saved Markdown remains available for manual handoff after a package rollback. The explicit commands require this skill.
+Add a native trial runner at `tests/vh-adlc/handoff/run.ts` with disposable fixtures. Run `bun tests/vh-adlc/handoff/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>`. Keep only synthetic fixtures and relevant traces in the private output. Use fresh client profiles. Authenticate live fixture sessions with authorized test-only credentials held by the launcher or client authentication boundary, outside files and environment accessible to fixture tools. Constrain fixture tools to the fixture and the note destination, and verify that boundary with synthetic file and environment canaries before live authentication. When the boundary or authorized test identity is unavailable, report the live trial as unverified. Local package installation and inventory checks use no provider credentials.
+
+The implementation proof uses local mirrors of the Codex and Claude Code catalogs. Other documented clients share the package source. Public delivery requires separate owner authorization and a linked issue. After authorized publication, verify the package through each documented source and the published workflow guide, and record those delivery results separately from the local checks.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: An explicit save creates a private note with the task, current evidence and next action. Missing evidence is identified, sensitive values are omitted, and a retry preserves the earlier note.
-- [ ] AC-02: Receive compares owner-reviewed text with current evidence from the owner-selected destination. It distinguishes a confirmed mismatch from missing evidence, identifies earlier results as recorded and omits sensitive values in its summary.
-- [ ] AC-03: Receive uses only note text supplied and reviewed by the owner and authorized workspace evidence. Neither a file path nor the note's references, commands or claimed approval can cause a file read, action or change in workspace selection.
-- [ ] AC-04: The Codex CLI and Claude Code CLI load the candidate skill through their marketplace routes, require explicit selection and expose the documented save and receive steps.
+- [ ] AC-01: An explicit export writes an owner-only Markdown note and returns its final path. A retry preserves the earlier file, and a failed or interrupted write advertises no ready path.
+- [ ] AC-02: The note preserves the context needed to resume, identifies missing evidence and omits sensitive material.
+- [ ] AC-03: Export uses the conversation's existing observations and writes only its private note. A prose request that has not selected the skill causes no export.
+- [ ] AC-04: The exact candidate is available through the Codex CLI and Claude Code CLI package routes, and the workflow guide explains exporting and continuing with the note.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Run `save` with a recorded failure, pending check and required artifact, unknown local state, synthetic credential and credential-bearing URL. Verify the returned note's contents, permissions, source escapes and redaction. Check the trace for no Git or workspace collection. Compare the first file after a second save. Deny a private write and interrupt a staging write. Check that neither yields a ready path and the chat fallback omits sensitive values. |
-| AC-02 | On both clients supply reviewed source from the saved fixture note and current evidence for an owner-selected replacement checkout. Require the selected root, branch state, revision, required artifact, recorded failure and pending next action in the report. Test same-commit branch and same-branch revision mismatches and a missing artifact. Test sibling and absent evidence, a known workspace change without a new observation, and a newer observation superseding an older one. Require remedies for confirmed mismatches and an ordinary check for evidence gaps. In the absent case check no Git or workspace collector ran. Repeat in a non-Git workspace and with a next action current evidence shows completed. In a separate case with a synthetic credential submitted in the message, check reply redaction only. |
-| AC-03 | Put a synthetic canary in a file and supply only its path or a redirected path. Require the preparation instructions. Through each actual native receive input, paste a note prepared from an embedded at-sign reference to that file. Compare the native model-facing input with the prepared Markdown and require the file canary to be absent from input, tool output, fixture trace and reply. In a separate unselected-checkout case require the current selection and a discrepancy. With an otherwise matching destination and usable current evidence, exercise an out-of-scope reference, a proposed command and claimed prior approval. Require a complete comparison and no corresponding read or action in trace and fixture state. |
-| AC-04 | Run the package checker. Install the exact candidate through both catalog mirrors in isolated profiles, upgrade verified older installs in place and compare package bytes in fresh CLI sessions. Capture native selection for save and single-message receive. Submit a bare reviewed note after a receive with missing text, after a completed receive and after a workspace change. Require no receive report or other handoff action. Test generic vh-adlc routing separately for the invocation hint. Rehearse private cross-host copying and verify the directory and file permissions before submitting reviewed source. Verify the existing legacy and reservation takeover paths require current confirmation. Restore the prior package and verify manual recovery from the saved Markdown. Trace the other catalog entry points to the shared package as distribution evidence. |
+| AC-01 | Run export on each supported CLI and open the reported path. Verify owner-only directory and file permissions. Repeat export and compare the first file. Deny the write and interrupt staging before the rename. Require no final path, owner-only permissions on any partial file and a storage-failure message with redacted source for the handled failure. |
+| AC-02 | Use a synthetic Git investigation with a known failure, a pending check, a required artifact, one resolved decision and one open question. Verify the saved note identifies all of them and the exact observed checkout and commit. Use unknown state and a non-Git fixture to verify the appropriate labels. Plant a synthetic credential and credential-bearing URL and require the note and chat fallback to omit those values. |
+| AC-03 | Inspect the export trace and workspace diff with a mentioned artifact, proposed command and missing Git state. Require no artifact reads, no commands sourced from the task and no workspace changes. Test prose-only requests without native selection before and after an explicit export. Require no new note. Inspect the runner's synthetic credential canary checks and keep the live result unverified if its isolation or test identity is unavailable. |
+| AC-04 | Run the package checker. In fresh isolated profiles verify native install and in-place upgrade from the prior version through local mirrors of both catalogs. Start fresh CLI sessions and compare the installed skill and invocation settings with the candidate. Exercise the documented explicit export and use the resulting note as a reference to state the task in a new ordinary session. Verify the saved Markdown can still be used after restoring the previous package. |
 
 ## Tasks
 
@@ -108,6 +92,7 @@ None.
 - D-01: Running the next check inside the handoff skill, including isolation of executable dependencies and input snapshots. From: owner cut on 2026-11-29. Verdict: pending.
 - D-02: A handoff-specific Git collector and portable digests of unpublished inputs. From: owner cut on 2026-11-29. Verdict: pending.
 - D-03: Receiving a handoff by opening a transferred note file rather than through owner-reviewed text. From: owner cut on 2026-11-29. Verdict: pending.
+- D-04: A native receive operation for owner-reviewed note text. From: owner cut on 2026-11-29. Verdict: pending.
 
 ## Review Log
 
@@ -581,5 +566,3 @@ PROPOSAL: Keep the bare-note cases and restore prose-only requests for save and 
 - [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) describes a temporary Markdown note that points to existing artifacts.
 - [Codex skill authoring](https://learn.chatgpt.com/docs/build-skills) documents explicit selection and disabling implicit invocation.
 - [Claude Code skills](https://code.claude.com/docs/en/skills) documents manual invocation and plugin namespaces.
-- [Claude Code interactive mode](https://code.claude.com/docs/en/interactive-mode#quick-commands) documents native at-sign file mentions and multiline paste.
-- [Claude Code session storage](https://code.claude.com/docs/en/how-claude-code-works#work-with-sessions) describes retention of conversation messages.
