@@ -449,8 +449,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
     const output = outputs[index] ?? "", call = callOf.get(index);
     // One output for a call that ran several commands cannot show which of them printed it (R-21 F-13).
     if (call !== undefined && (byCall.get(call)?.length ?? 0) > 1) return;
-    // Every skill file the command names, so one read beside another is not missed (#220).
-    const named = [...new Set([...command.matchAll(new RegExp(SKILL_FILE.source, "g"))].map((match) => match[1]))];
+    // Every skill the command names or whose file it printed, so one read beside another, or by another
+    // path, is not missed; the whole file must have come back all the same (#220).
+    const named = [...new Set([...command.matchAll(new RegExp(SKILL_FILE.source, "g")), ...decoded(output).matchAll(/^\s*(?:\d+[\t→])?name: (vh-adlc(?:-[a-z-]+)?)$/gm)].map((match) => match[1]))];
     // The body came back, not just its name line: its frontmatter name and its title heading (R-22 F-16).
     const text = output.replaceAll("\\n", "\n");
     const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
