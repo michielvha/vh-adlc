@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Planned: the owner accepted the document at R-24 (3b76bc2c) on 2026-11-29; tasks are next, then the claim and implementation on feat/retro-adoption."
+status: in-progress
+status_description: "In progress on feat/retro-adoption, based on this claim with feat/session-retrospective merged in; accepted at R-24 (3b76bc2c)."
 issue: https://github.com/michielvha/vh-adlc/issues/220
+branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
   - plugins/vh-adlc/scripts/retro/
