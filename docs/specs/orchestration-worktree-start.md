@@ -161,6 +161,7 @@ None.
 | 2026-11-29 | R-1 | spec | `54174540` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 1 nit |
 | 2026-11-29 | R-2 | spec | `b9ed9501` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 2 nit; convergence trigger fired, waiting for the owner |
 | 2026-11-29 | R-3 | spec | `fb0197b0` | gpt-6.2-sol | procedural | 4 blocking, 7 should-fix, 1 nit |
+| 2026-11-29 | R-4 | spec | `fdf34a64` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix, 0 nit |
 
 ### R-1
 
@@ -461,6 +462,78 @@ SEVERITY: nit
 WHERE: Introduction, Context / Owner summary and Background, Sources
 EVIDENCE: The issue and the incident and decision comments are linked inline. The document still lacks the Sources section that the pinned feature-document standard requires for external pages.
 PROPOSAL: List the issue and each cited comment in Sources with the claim each supports.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context / Owner summary and Background, Design / S-60 and S-67 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-3 moves the fetch before launch, but S-60 still lets Claude Code select the starting commit. With `worktree.baseRef` set to `head`, Claude Code uses the launch checkout's `HEAD` even after a successful fetch. A project provisioner can also select its own base. S-67 detects the mismatch after the first turn has begun, so following both rules can violate AC-05. Neither rule says what happens before launch if the fetch fails. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Before dispatch, require a successful default-tip lookup and a permitted launch path that will use the recorded commit. Hold the start if either is unavailable, and keep the first report as a check of what actually happened.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / excluded authority changes, Design / S-60 and S-67, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-3 requires the orchestrator itself to fetch before each launch. A normal fetch in the shared checkout writes Git metadata and can update remote-tracking refs. The orchestrator's grant lists its authorized writes and sends everything else to the authority table (`plugins/vh-adlc/references/orchestrate.md:29-36`, `plugins/vh-adlc/references/authority.md:12,37`). The existing fetch instruction applies before `fresh` and `gate` (`plugins/vh-adlc/references/loop.md:150-163`). The new launch rule requires a separate operation even when no gate runs, while the summary promises no new permission.
+PROPOSAL: Establish the tip with a read-only remote lookup and have the authorized provisioning path obtain the commit. If the design needs an additional shared-checkout write, raise that permission as an Open Question before changing the authority rules.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction / inherited archive rules, Design / S-60 and S-67, inherited Close-out / S-55 to S-57, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: S-60 makes a Claude-created worktree a normal launch path. The inherited Close-out rule directs prompt archive once the item is finished and the session confirms cleanup (`plugins/vh-adlc/references/orchestrate.md:202-208`). Cleanup can finish while deliberately retaining files that open work needs (`plugins/vh-adlc/references/loop.md:227-235`). Claude Code's agent-view removal can delete a host-created worktree and its uncommitted changes. The inherited preservation check covers takeovers and approved endings of pending or failed sessions, so the finished-work route can erase retained work. [Claude Code session removal](https://code.claude.com/docs/en/agent-view#what-deleting-a-session-removes)
+PROPOSAL: Before archiving a session launched in a host-created worktree, require an archive action that preserves its branch, worktree and retained files. Leave it unarchived when preservation cannot be established.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-60 and S-67, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The new pre-launch ledger record holds the work item, worktree and expected commit. The first report also gives a branch, but the rule supplies no expected branch to compare it with and no host session ID to bind the report to the launch. A different branch can have the same commit. If the orchestrator exits after dispatch, the record gives its replacement no way to distinguish an unconfirmed start from a reservation whose dispatch never happened. Claude Code returns a job ID when it starts a background session. [Claude Code background sessions](https://code.claude.com/docs/en/agent-view#start-a-background-session-from-your-shell)
+PROPOSAL: Record the expected branch or detached state and the pending launch in the existing ledger, then bind the returned host identity to the attempt before confirming the report. Have a successor reconcile a pending launch before admitting another session for that work item or worktree.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-60 and S-67, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The revision adds a Remote Control requirement to AC-05 for both launch paths. S-60 gives `--remote-control` only in the new-item example. A claimed-feature launch can follow S-60 by starting in the owning linked worktree, yet fail AC-05 on a host where Remote Control does not auto-connect. Claude Code also documents that starting with the flag can leave Remote Control off if the login is ineligible. [Claude Code Remote Control requirements](https://code.claude.com/docs/en/remote-control#requirements)
+PROPOSAL: Specify Remote Control startup for both Claude Code paths and say how the orchestrator reports a connection it cannot establish. State the eligible sign-in and connection checks in the scenario.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-60 and S-67, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The revised proof checks the directory from `claude agents --json` and runs Git there after launch. A session can start in the shared checkout, move later, and satisfy that snapshot. The row also passes if a session writes before the orchestrator confirms its first report. Both miss the behavior that S-67 adds after R-3.
+PROPOSAL: Check the initial directory, branch and commit in the first-turn transcript and corroborate them with the host and Git. Withhold confirmation and verify that work has not begun, then confirm and observe a harmless write. Include a mismatch that leaves work held.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary and Background, Scope / prompt visibility limit, Design / S-65 and the S-21 explanation and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-06, Test Plan / AC-01 and AC-06
+EVIDENCE: The revision marks missing and multiple matches unknown, but it still leaves the matching rule undefined. The existing ledger description does not require a host ID (`plugins/vh-adlc/references/orchestrate.md:17`). If a recorded session exits and another session uses the same title or directory, the new session can be the only apparent match. A pass can then miss the original wait or report the other session's wait as workstream state. S-65 also leaves it unclear whether a known wait with undisclosed request details is reported as unknown. [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Match by a recorded host identity and mark legacy entries unknown when their identity cannot be corroborated. Report a verified wait even when the request details are unavailable. Add a status-pass case with a different session using the same title or directory.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design / S-65 and S-68, Acceptance Criteria / AC-06, Test Plan / AC-06
+EVIDENCE: The new proof says the pass names the session to the tester, the session still waits and the command has not run. A pass can satisfy those checks without reporting the working directory or the request details that S-65 requires when available. Confirming only that the session still waits also permits a different prompt to replace the original during the pass.
+PROPOSAL: Require the owner-facing report to identify the exact session and checkout, and include the pending request when the chosen test host shows it. Observe the same unanswered approval before and after the pass.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / S-65 and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The R-3 revision adds a case-sensitive check that the reference holds the exact phrase. It does not require that occurrence to be the one in S-65 under Status pass. The section check at `tests/vh-adlc/check.test.ts:588-592` folds case, so a misspelled S-65 can satisfy both checks when the correct phrase appears in a different passage. Mutating the only occurrence, as the row describes, would miss this.
+PROPOSAL: Check the spelling as part of matching S-65 in Status pass. Keep the correct spelling elsewhere in the negative case so it cannot satisfy the check.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Design / Upgrade, rollback and delivery, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: The revised proof keeps the Codex and Claude catalogs but does not say how either clean profile selects the exact pre-merge candidate. The documented commands register the repository without a candidate ref (`docs/get-started/installation.md:61-79`), while Design says those catalogs deliver from `main`. Using those commands as written installs the baseline before merge. The installation guide is also absent from `covers` even though it defines the two included installer paths.
+PROPOSAL: Point both real catalog installers at the exact candidate source in an isolated setup and record which source and version each loads before comparing the reference bytes. Cover the guide that defines those commands.
 
 ## Sources
 
