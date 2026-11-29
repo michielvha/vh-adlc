@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Authoring scope retained with native fixture tool and integration allowlists, pending independent spec review."
+status_description: "Review stopped at the convergence rule. Awaiting an owner decision on live fixture proof."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -117,6 +117,7 @@ None.
 | 2026-11-29 | R-6 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-7 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-8 | spec | `fd6855bf380231b7a365933046afd6862db03e68` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix |
+| 2026-11-29 | R-9 | spec | `9aba2fa366f51de3c9e73cbfc8745dc51739d3f5` | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix |
 
 ### R-1
 
@@ -581,6 +582,50 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Design / Delivery and proof
 EVIDENCE: The revised summary names standing authorization for the default-branch claim push without citing its source or scope. The implementation procedure requires that push before creating the feature branch, and generic lifecycle selection carries no publication grant of its own (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:82-99`, `plugins/vh-adlc/references/authority.md:12-15,44-47`). The export and dispatch do not establish that the standing instruction covers this claim.
 PROPOSAL: Cite the owner instruction that authorizes this repository's default-branch claim push. If that authorization cannot be established, state that the claim push needs separate approval.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Design / Check the term, Design / Delivery and proof, Test Plan / AC-02 through AC-04
+EVIDENCE: The revision confines the live client to the model relay and lists fixture reads, writes, commits and the owner question as its permitted helper operations. The installed skill requires pinned convention pages at startup and a fetch from `origin` before each gate or freshness check. The AC-02 supersession scenario requires a real gate. In a disposable Git fixture with an empty cache, the dispatched binary returned `unreachable` for `knowledge --offline --page conventions/feature-documents.md`. The spec names no staged convention cache or fixture origin, and the helper list omits the gate and lint checks that must precede the transition commit. See `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:54-58,237-242` and `plugins/vh-adlc/references/loop.md:150-168`.
+PROPOSAL: Stage the verified binary and pinned pages as read-only fixture inputs, and give the fixture a local Git origin. Specify the fixed operations that run the real fetch, gate and lint, and require AC-02 to record their results before the transition commit.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revision gives the relay a real provider credential and the client a synthetic gateway credential. It binds the scenario to a checked native session but leaves the relay's authorization of incoming requests undefined. A relay can accept the same credential from concurrent fixtures or a retry, check the declared tools and spend the authorized project's credits on a request outside the checked run. A Responses request can also refer to earlier provider state while declaring the same tools. A matching inventory proves neither the caller's authority nor ownership of that state. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+PROPOSAL: Bind relay access and any provider-side state references to a single checked run, and revoke access when that run ends. Exercise concurrent runs and a retry, and require the relay to refuse a request from the wrong run or one carrying an expired grant before it reaches the provider.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Sources / Codex App Server
+EVIDENCE: The revised Codex procedure inspects Responses tool declarations, but Design also requires refusal when an integration is unknown or pending. An MCP server can be starting without contributing any tools to the first request. App Server exposes startup status and thread-scoped MCP inventory separately. The revised injection check can pass on absence from the first tool list while that server is still starting. [Codex App Server](https://learn.chatgpt.com/docs/app-server)
+PROPOSAL: Require a same-thread integration status check before sending the Codex scenario. Add a pending-server case that withholds the scenario even when the initial tool declarations match the allowlist.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03
+EVIDENCE: The revision requires the relay to verify the upstream identity and refuse a mismatched credential. AC-03 checks only the missing-credential case. A relay that logs the configured project label and forwards any supplied valid key can pass the listed checks. A successful model request alone does not establish the approved project or workspace. [OpenAI API authentication](https://developers.openai.com/api/reference/overview), [Claude workspace scoping](https://platform.claude.com/docs/en/manage-claude/workspaces)
+PROPOSAL: Specify how the relay binds the credential it actually sends to an independently approved test identity. Add a mismatched-credential case that requires refusal without sending a model request.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revision makes the relay the client's sole network destination. The preflight checks file, environment and process access, and AC-03 checks tool declarations. Those checks can pass while the client or an allowed helper still has direct network access. The cited triage namespace command removes ordinary network access and does not demonstrate the new relay-only route. See `plugins/vh-adlc/scripts/triage/controller.ts:171-179`.
+PROPOSAL: Probe network access from the live isolation configuration using controlled listeners. Require reachability to the relay and refusal of a direct connection to a second destination from both the client and any helper that can use the network.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03
+EVIDENCE: The revised canary preflight runs before upstream calls are allowed. Its trace check can pass without exercising the code that attaches the provider credential or handles upstream errors. A relay that writes an authenticated request into the retained evidence on a timeout can therefore pass the canary check and still expose a live credential.
+PROPOSAL: Run a synthetic credential through the same forwarding and evidence paths against a controlled upstream, including an error or timeout. Check the retained traces and errors for the canary, and verify that only the intended upstream received it.
 
 ## Sources
 
