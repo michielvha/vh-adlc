@@ -498,6 +498,7 @@ None.
 | 2026-11-29 | R-18 | spec | `575b5662` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 2 nits; held for the fallback the owner was shown with their answer to R-17 |
 | 2026-11-29 | R-19 | spec | `42f60889` | gpt-6.2-sol | procedural | Review of the bounded report (option B): 8 blocking, 8 should-fix |
 | 2026-11-29 | R-20 | spec | `eb1305e8` | gpt-6.2-sol | procedural | Review of the confirmed flow (option B1): 6 blocking, 7 should-fix, 1 nit |
+| 2026-11-29 | R-21 | spec | `a00d0a04` | gpt-6.2-sol | procedural | 7 blocking, 7 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 
 ### R-1
 
@@ -1878,6 +1879,106 @@ SEVERITY: nit
 WHERE: Context, Owner summary, closing question. Design, Skill closing question. Acceptance Criteria and Test Plan, AC-08.
 EVIDENCE: The summary describes the question after the record is saved. The detailed skill also asks after `save` reports `unconfirmed`, once the owner has been told that the record is visible and its durability is uncertain. The criterion and its proof describe the `saved` case only.
 PROPOSAL: Mention the visible but unconfirmed record in the summary's description of when the closing question appears.
+
+### R-21
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder swap limit. Context, Owner summary, file permissions and repository effects. Design, Reading the folder, adopt, and Skill effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: Scope says “a report folder under directories another local user controls can be swapped between the folder check and the read or write.” The inherited resolver checks a resolved destination and returns the original pathname. The revised `confirm` binds the request to a path string, leaving subsequent reads, publication and sync able to reach a different directory, including a checkout the resolver is meant to protect. [Pinned folder resolver](https://github.com/michielvha/vh-adlc/blob/9b842700/plugins/vh-adlc/scripts/retro/folder.ts#L45-L67)
+PROPOSAL: Bind the new commands’ filesystem operations to the directory that passed validation, or refuse when that identity cannot be held. Exercise replacement after validation and verify that the replacement directory stays untouched.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Terminology, Plan. Scope, cut-result and confirmation limits. Design, adopt plan and write, and Skill recording and yes. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-06 and AC-08.
+EVIDENCE: The revision checks the echoed plan fields on the write, after the owner has been asked to approve them. If a plan arrives without a decision’s `source`, Design gives no rule for rejecting the incomplete plan before showing it, and AC-05 still requires showing that decision with its source. The recorded-run grader uses the plan as received, and the CLI mutation tests run after the approval point.
+PROPOSAL: Require a complete, validated plan before asking for approval and define the reply when validation fails. Make AC-05 conditional on a valid plan and exercise a damaged response before the question.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, confirmation and corrections. Scope, lost-reply limit. Design, adopt results and Skill yes. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The revised Design permits the skill to report an unknown outcome when a recovery plan is refused or missing. AC-05 instead requires the reply to name each event `adopt` reported `saved` and to report what a new plan shows for each missing result. A shortened reply can hide a saved event whose source then disappears, causing the recovery plan to refuse. A successful recovery can also show a decision made by a later writer. Neither case establishes the original write outcome. The new short-reply proof exercises only successful recovery with unchanged saved state.
+PROPOSAL: Distinguish received write results, state observed during recovery and unknown outcomes in the criteria. Exercise a missing result whose recovery cannot establish the original outcome.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, closing question and answers. Scope, failed-`usefulness` and cut-result limits. Design, Skill closing question and answer. Acceptance Criteria and Test Plan, AC-08.
+EVIDENCE: AC-08 promises a closing question whenever `save` returned `saved` and an eligible key exists. Design requires no question if `usefulness` fails, even when that key exists on disk. AC-08 also promises a plan after a named or numbered answer, while the revised Design requires the skill to show a refreshed list and plan nothing when the original result has left the conversation. The proof exercises a successful lookup and an immediate answer.
+PROPOSAL: Tie the question to a successful lookup with proposals available to the skill. Tie planning to an answer that can be resolved against the displayed list, and check that refreshing a lost list cannot carry an old number forward.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, confirmation. Design, adopt write rule 4 and Skill yes. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-06 and AC-08.
+EVIDENCE: The revision requires a new plan and question after a `changed` or `confirm` refusal. The same paragraph says a yes after results were told sends nothing, and AC-08 says a second yes writes nothing. When the skill reports `changed` and shows the required new plan, a yes to that plan is both a second yes and the approval Design requires. The proof’s second yes comes after a turn with no new plan.
+PROPOSAL: Make the replay rule apply only when there is no newly displayed plan awaiting approval. Check a yes to a replacement plan and a repeated yes after a completed write.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, stale and repeated requests. Design, adopt write rules and event publication. Acceptance Criteria and Test Plan, AC-01 and AC-02.
+EVIDENCE: The revision adds `unconfirmed` to the outcomes for two writers with the same current `after`. AC-02 still requires one writer to link an event and the other to report `conflict`. Both writers can have the current sequence and both return `changed` when the displayed source is gone and an older report still lists the key. A publication failure before either link can likewise leave both without a saved event or a conflict.
+PROPOSAL: Condition the contention guarantee on both requests passing the other checks and one event being linked. Keep prepublication failure and postpublication sync failure visible as distinct outcomes.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Event naming and sequence, Reading the folder, and adopt write rules. Acceptance Criteria and Test Plan, AC-01, AC-02 and AC-03.
+EVIDENCE: AC-02 promises that writes for different keys do not affect each other. The permitted key space is larger than the 64-bit key ID space. Two distinct keys with the same ID and no prior events both need the same `000001` filename. The exclusive link lets only one occupy it, so the filename rule and the independence criterion cannot both hold for all valid keys.
+PROPOSAL: Specify how colliding keys remain distinct, or qualify the independence criterion and define a refusal that preserves the existing event. Exercise the collision path with a controlled test.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, confirmation and report folder. Scope, lost-reply and repository-switch limit. Design, adopt folder validation and Skill yes and recovery. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-06 and AC-08.
+EVIDENCE: The revised write checks the approved `folder`. A recovery plan sends `folder: null` and resolves the current `--repo .`. If recovery runs in a different repository with the same key, its `current` and `after` can be reported as the outcome of the original write. The short-reply proof keeps all calls in one repository.
+PROPOSAL: Check the recovery plan’s folder against the approved folder before reporting stored state. Treat a mismatch as an unknown outcome and exercise the comparison with the same key in two repositories.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, adopt result size and cleanup warning, and Skill yes. Acceptance Criteria and Test Plan, AC-01 and AC-02.
+EVIDENCE: The revision caps write results at 8,000 bytes and requires a warning naming each temporary file that could not be removed. It leaves open whether the warning contains a basename or a full path. With twenty 120-character keys and a 507-byte folder path, a compact JSON example measured 5,060 bytes for the plan and 14,690 for the result when each warning contained the full temporary path. The proposed warning fixture does not fix the warning representation or account for folder length.
+PROPOSAL: Bound the warning representation, for example by returning the temporary basename in a fixed field. Prove the size bound with all twenty results carrying warnings and the longest supported fields.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Background, catalog paths and version. Scope, manifest version, generated catalogs and combined-head limit. Design, Delivery, compatibility and rollback. Test Plan, AC-03, AC-05 and AC-08.
+EVIDENCE: The new AC-03 check resolves each real catalog entry, looks for equal manifest versions and runs the CLI from the source directory. It can pass with two equally stale version values and without either client installing or loading the combined candidate. Design puts the final version on #101’s combined head and keeps adoption evidence at the earlier branch head. The pinned delivery convention requires a pre-merge check through the artifact’s real release path. [Pinned delivery convention](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/delivery.md#feature-delivery)
+PROPOSAL: Name a pre-merge check at the combined head that uses both checked-in catalogs to install the candidate and verifies the intended version, installed skill and commands.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background, fixed commands. Scope, retro skill command and stdin rules. Design, adopt input and Skill command handoffs. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The revised static checker covers inline code and fenced lines. An invocation in an indented Markdown code block can escape it. The recorded-run check rejects the checkout path in commands, while the newly echoed report folder is a different path. A run can pass that check while putting the report folder in the command outside the quoted stdin body.
+PROPOSAL: Cover executable examples in indented code blocks and check the recorded command against the allowed form. Verify that the report folder appears only in the structured stdin body.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, confirmation and follow-up, and Terminology, Retros since. Design, Event report anchor, adopt source and write rules, and usefulness recurrence. Acceptance Criteria and Test Plan, AC-01, AC-02 and AC-03.
+EVIDENCE: The revised summary says the write is refused when the details shown no longer hold in saved data. Rule 4 explicitly permits a newer report listing the same key. The plan shows the latest report listing the key at planning time, while the event names the latest valid report at writing time, which can be an empty record. That event report determines where recurrence counting starts.
+PROPOSAL: Explain that the displayed source must still be valid and list the key. State that follow-up starts from the latest valid report when the decision is recorded.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, write effects. Design, adopt retry and temporary-file cleanup, and Skill warning. Acceptance Criteria and Test Plan, AC-01, AC-02 and AC-06.
+EVIDENCE: Design places temporary-file removal after a successful link and sync attempt. When a competing link takes the slot, the retry can return `conflict` or `unchanged` with a temporary file already created and no successful link in that call. The AC-02 proof requires no temporary file in either case, while Design leaves cleanup and any warning on those exits undefined.
+PROPOSAL: Require cleanup on every exit after temporary-file creation. Define the warning when cleanup fails for a losing writer and exercise that outcome without changing the competing event.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, numbered answers. Design, usefulness proposal numbering and Skill recording, closing answers and Showing. Acceptance Criteria and Test Plan, AC-05 and AC-08.
+EVIDENCE: The revised Design gives numbers only to closing lists, and AC-05 now refers to Showing. The report proof asks the grader to find proposals “with the values printed” without excluding their `number` fields. A usefulness reply can use numbers and satisfy the written proof, leaving an owner who answers by number referring to a different list than the skill uses.
+PROPOSAL: Make the report grader require proposal names without numbers. Include a passing unnumbered report and a failing report that presents the proposals as numbered choices.
 
 ## Sources
 
