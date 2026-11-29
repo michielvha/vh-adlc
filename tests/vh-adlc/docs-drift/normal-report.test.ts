@@ -1,4 +1,5 @@
 /** Actual normal entry with owned native clients and services. No model/provider acceptance. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

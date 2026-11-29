@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { expect, spyOn, test } from "bun:test";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

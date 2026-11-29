@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import * as filesystem from "node:fs";

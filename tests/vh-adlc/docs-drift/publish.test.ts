@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { canonicalDigest } from "../../../plugins/vh-adlc/scripts/docs-drift/protocol";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import * as settingsModule from "../../../plugins/vh-adlc/scripts/docs-drift/settings";
