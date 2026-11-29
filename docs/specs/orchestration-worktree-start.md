@@ -171,6 +171,7 @@ None.
 | 2026-11-29 | R-2 | spec | `b9ed9501` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 2 nit; convergence trigger fired, waiting for the owner |
 | 2026-11-29 | R-3 | spec | `fb0197b0` | gpt-6.2-sol | procedural | 4 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-4 | spec | `fdf34a64` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix, 0 nit |
+| 2026-11-29 | R-5 | spec | `878327c4` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 0 nit |
 
 ### R-1
 
@@ -543,6 +544,64 @@ SEVERITY: should-fix
 WHERE: Frontmatter / covers, Context / Owner summary, Design / Upgrade, rollback and delivery, Acceptance Criteria / AC-04, Test Plan / AC-04
 EVIDENCE: The revised proof keeps the Codex and Claude catalogs but does not say how either clean profile selects the exact pre-merge candidate. The documented commands register the repository without a candidate ref (`docs/get-started/installation.md:61-79`), while Design says those catalogs deliver from `main`. Using those commands as written installs the baseline before merge. The installation guide is also absent from `covers` even though it defines the two included installer paths.
 PROPOSAL: Point both real catalog installers at the exact candidate source in an isolated setup and record which source and version each loads before comparing the reference bytes. Cover the guide that defines those commands.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Background, Design / S-60, S-67 and the paragraph after S-69, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-4 moves the freshness check after launch and explicitly allows the host or provisioner to choose the launch commit. It also retains S-15 verbatim, which requires a new work item to start from an up-to-date default branch (`plugins/vh-adlc/references/orchestrate.md:95`). Claude Code can launch from a cached default ref or the launch checkout's `HEAD`. Holding writes afterward cannot satisfy S-15's start condition, and the new mismatch proof requires a launch that S-15 forbids. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Make S-15 and the new rules agree on when freshness is required. If freshness is checked before the first write, revise S-15 and its inherited sentence check, then give the mismatch scenario a deliberately stale launch and require the orchestrator to report why it withheld confirmation.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Design / S-60 and S-69, Acceptance Criteria / AC-01, Test Plan / AC-01 and the Claude Code scenario
+EVIDENCE: S-69, added after R-4, leaves a finished session unarchived when archiving would remove retained work. Claude Code can independently sweep an exited background session's host-created worktree. The sweep disregards Git-ignored files, so an ignored local fixture or capture kept for another open item can be deleted even when the orchestrator follows S-69 and leaves the session unarchived. The existing cleanup procedure explicitly keeps resources that open work still needs (`plugins/vh-adlc/references/loop.md:227-235`). [Claude Code background worktree cleanup](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees)
+PROPOSAL: Specify how retained files are protected from both archive and host cleanup, using an authorized preservation path or a provisioned worktree outside the host sweep. Add a close-out proof with a retained ignored file.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-60, S-67 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-4 removes the pre-launch ledger entry and the instruction to avoid another launch after an uncertain start. S-60 now records the ID only after the host starts the session. If the host accepts the launch and the orchestrator loses the response or exits before updating the ledger, a successor can see an unassigned item and start it again. S-67 covers an unreadable first report, but a successor with no launch record has no session to ask for that report.
+PROPOSAL: Record the pending start in the existing ledger before calling the host. When the result is uncertain, reconcile that attempt before another admission and ask the owner if the original launch cannot be established.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-60 and S-67, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revised S-67 asks whether the reported checkout is linked and unused and whether its branch is the one the work belongs on. It does not require comparing the path with the assigned worktree in the intended repository or define the expected branch or detached state for a new item. A different clone's linked worktree can have the same branch name and commit. The live proof compares each transcript with the host and Git at the reported path, which would agree in that case.
+PROPOSAL: Check the report from the recorded session against the assigned repository, canonical worktree path and expected ref independently of the report. Exercise a wrong checkout or wrong branch at the correct commit as well as the stale-commit case.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-60, S-65 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-06, Test Plan / AC-01 and AC-06
+EVIDENCE: The revision after R-4 matches by a recorded host ID, but Claude Code exposes two identifiers. Launch prints the short job ID, while `claude agents --json` can carry both `id` and the full `sessionId`. The rule does not say which value the ledger stores or how a read verifies that it uses the same field. Comparing the printed ID with `sessionId` would report a live, waiting session as unknown. The current negative case passes with either choice. [Claude Code launch output](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell), [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Name the Claude Code identifier and its matching JSON field. In the live scenario, show the exact value captured during launch being used to find the waiting session.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-60, S-65 and Upgrade, rollback and delivery, Acceptance Criteria / AC-06, Test Plan / AC-06
+EVIDENCE: Upgrade says the check applies to every ledger entry regardless of when the session started. The revised S-65 makes a missing ID unknown, while S-60 records IDs only for new starts. The existing ledger definition does not require an ID (`plugins/vh-adlc/references/orchestrate.md:17`). An already-running, uniquely identifiable session stuck at a prompt can therefore stay unknown after the upgrade, even when the host exposes its wait.
+PROPOSAL: Describe how the first status pass after an upgrade reconciles legacy entries and leaves ambiguous ones unknown. State that behavior in the owner summary and include a pre-upgrade entry in the status-pass proof.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-60, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-4 requires Remote Control for both launch paths where available, but drops the live connection check from AC-05 and its proof. Both launches could satisfy the current proof with Remote Control off. The flag alone does not establish a connection, and the design gives no outcome when the host is eligible but the connection fails. [Claude Code Remote Control requirements and connection status](https://code.claude.com/docs/en/remote-control#requirements)
+PROPOSAL: Observe both sessions in Remote Control from an eligible Claude Code profile. Specify how the orchestrator reports a failed connection.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-65 and S-68, Acceptance Criteria / AC-01 and AC-06, Test Plan / AC-01 and AC-06
+EVIDENCE: The revised status-pass proof checks the session name, directory and unchanged prompt. It can still pass when the owner-facing report omits the pending request even though the host displays it, which S-65 requires.
+PROPOSAL: Use a visible request in the Claude Code scenario and require the owner-facing report to include it when exposed by the host. Also require a known wait to be reported when the request details are unavailable.
 
 ## Sources
 
