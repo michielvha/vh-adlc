@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for R-28 (save refuses an unlistable folder and reports an unconfirmed name, one entry per key, publishable run evidence, every session file scanned, no bearer pattern in prose); the owner made run-check precision beyond secret safety a limit, D-23. A review at this revision, then the owner's re-acceptance with #220, are next."
+status_description: "Draft: revised for R-28 (save refuses an unlistable folder and reports an unconfirmed name, one entry per key, publishable run evidence, every session file scanned, no bearer pattern in prose); run-check precision beyond secret safety is proposed as limit D-23, for the owner to confirm at re-acceptance. A review at this revision, then the owner's re-acceptance with #220, are next."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -128,8 +128,8 @@ recorded intake runs prove only that a request reaches retro, not those lines (D
 removed (D-17); the project-procedure fallback to `AGENTS.md` is not exercised by a recorded run (D-18);
 and a record's slug is plain words the model chooses, so a slug that happens to spell an opaque
 credential matching none of the secret patterns is not detected (D-19); and a refused or declined Codex
-save is specified but not exercised by a recorded run (D-20). On 2026-11-29 you made the precision of the
-recorded-run checks beyond secret safety a limit too (D-23): they can fail a correct run or pass a wrong
+save is specified but not exercised by a recorded run (D-20). The precision of the recorded-run checks
+beyond secret safety is a proposed limit too (D-23), which you are asked to confirm when you re-accept: they can fail a correct run or pass a wrong
 one, and they look for planted secrets and known shapes only.
 
 Spec reviews R-1 to R-26 have run; you accepted R-7, R-17 and R-26. R-8 changed AC-01's wording, so the document
