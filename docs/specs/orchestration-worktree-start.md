@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Narrowed on the owner's answer and revised after spec review R-4; waits for a new Codex spec review and the owner's acceptance."
+status_description: "Narrowed on the owner's answer and revised after spec review R-5; waits for a new Codex spec review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 goal: "Every orchestrated sub-session works in its own worktree from its first turn, and one waiting on a permission prompt is reported to the owner by the status pass."
 covers:
@@ -33,7 +33,8 @@ session's first, read-only report before the session writes. Sub-sessions never 
 `EnterWorktree` or `ExitWorktree`. Moving the assigned work to another worktree takes a fresh session and the usual handoff; a new branch in the same
 worktree does not. Auxiliary worktrees use `git worktree add` only where a rule already allows them.
 
-One close-out rule is new: a finished session whose archive would remove work it kept stays unarchived.
+One close-out rule is new: a finished session keeps nothing open work needs only in its worktree, and stays
+unarchived where archiving could still remove such work.
 The status pass reports every sub-session waiting on a permission prompt to the owner. The orchestrator
 does nothing else about it: a restart stays with the owner, case by case, as today.
 
@@ -95,23 +96,23 @@ Each is stated exactly in the reference, under the section its heading names. Al
 
 **The brief** (`## The brief`):
 
-- S-60: Start every sub-session in its own worktree from its first turn, with Remote Control on where the host offers it: a new work item through the host's worktree option with an unused name (on Claude Code, `claude --bg --worktree` with `--remote-control`) or the project's worktree provisioning, a claimed feature with its owning linked worktree as the working directory (on Claude Code, `claude --bg --remote-control` from there); pass the title and brief as literal arguments, record the host's session ID in the workstream ledger, and when none of these gives a linked worktree, ask the owner before starting.
-- S-67: A sub-session's first report is read-only and gives its worktree path, branch and commit, and it writes only after the orchestrator confirms that the worktree is linked and no other session's, that the branch is the one the work belongs on, and that the commit is the default branch's current tip on the remote, read without fetching, for a new work item, or the owning branch's tip for a claimed feature; when any of this does not match or cannot be read, the session keeps waiting and the orchestrator asks the owner.
+- S-60: Start every sub-session in its own worktree from its first turn, with Remote Control on where the host offers it: a new work item through the host's worktree option with an unused name (on Claude Code, `claude --bg --worktree` with `--remote-control`) or the project's worktree provisioning, a claimed feature with its owning linked worktree as the working directory (on Claude Code, `claude --bg --remote-control` from there); pass the title and brief as literal arguments, record the pending start in the workstream ledger before it and the host's session ID after it (on Claude Code, the `sessionId` that `claude agents --json` shows for the printed `id`), report a Remote Control connection that fails, and when the start is uncertain or none of these gives a linked worktree, ask the owner before another start.
+- S-67: A sub-session's first report is read-only and gives its worktree path, branch and commit, and it writes only after the orchestrator confirms that the worktree is a linked one of the work's repository and no other session's, that the branch is the one the work belongs on, and that the commit is the default branch's current tip on the remote, read without fetching, for a new work item, or the owning branch's tip for a claimed feature; when any of this does not match or cannot be read, the session keeps waiting and the orchestrator asks the owner.
 - S-61: A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
 - S-62: When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, and it writes only after the owner's handoff; a new branch in the same worktree needs no fresh session.
 - S-63: For auxiliary work an authority rule already lets a sub-session do in another worktree, it uses `git worktree add` and works there by absolute path; this rule grants no worktree creation and never moves the assigned work.
 
 **Status pass** (`## Status pass`):
 
-- S-65: Each status pass checks whether any sub-session in the workstream ledger waits on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`), matched by its recorded host session ID, and reports each one to the owner with its name and working directory, and the pending request where the host shows it; a sub-session with no recorded ID or no single match, or whose host cannot show this, is reported as unknown.
+- S-65: Each status pass checks whether any sub-session in the workstream ledger waits on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`), matched by its recorded host session ID, and reports each one to the owner with its name and working directory, and the pending request where the host shows it; an entry without a recorded ID that matches one listed session by working directory is reported as unconfirmed, and any other without a single match, or whose host cannot show this, as unknown.
 - S-68: A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 **Close-out** (`## Close-out`):
 
-- S-69: Where the host's archive action would remove a finished sub-session's worktree while it holds uncommitted changes, unpushed commits or files kept for open work, or the orchestrator cannot tell, leave the session unarchived and ask the owner.
+- S-69: Before a finished sub-session confirms its cleanup, it commits and pushes, or moves out of its worktree, whatever open work still needs, ignored files included; where the host's archive action would still remove such work, or the orchestrator cannot tell, leave the session unarchived and ask the owner.
 
-S-67 holds writes instead of guaranteeing the launch commit, because the host or the project's provisioning
-chooses the base. S-65 relies on S-21, so a failed read is unknown and is retried on the next pass. S-51 comes first: a
+S-15 still requires a new item to start at an up-to-date tip. The host or the project's provisioning chooses
+the base, so S-67 catches a start that missed it before anything is written. S-65 relies on S-21, so a failed read is unknown and is retried on the next pass. S-51 comes first: a
 stale orchestrator sends its handoff as S-32 says. IDs S-64 and S-66 stay unused.
 
 ### Test changes
@@ -144,7 +145,7 @@ AC-02 and AC-03 named other criteria in earlier drafts and stay unused.
 | --- | --- |
 | AC-01 | `tests/vh-adlc/check.test.ts`, the existing sentence check on the merged list. New cases: a copy without S-65 reports `["S-65"]`, and a copy whose S-65 spells the field `waitingfor`, with the correct spelling elsewhere in the reference, fails the exact check. |
 | AC-04 | `tests/vh-adlc/check.test.ts`, the manifest checks, plus a recorded comparison with `origin/main` fetched: both manifests have the base's major, its minor plus one, and patch 0; anything else fails. Then compare the candidate's version and `references/orchestrate.md` with an install through each catalog: `marketplace add <candidate checkout path>` and the install command of `docs/get-started/installation.md`, in an empty `CLAUDE_CONFIG_DIR` and an empty `CODEX_HOME`. Record the source and version each loads; any difference fails. |
-| AC-05, AC-06 | Written procedure with the candidate plugin in a disposable repository. An orchestrator session starts a new work item, with a brief that holds a backtick, and a claimed feature whose branch is ahead of the default tip. Read the first turn's directory, branch and commit from each transcript and compare them with `claude agents --json` and `git` there. It passes when each is in its own linked worktree, the brief arrived unchanged, and a write the brief asks for happens only after the confirmation, which is withheld first; a session whose reported commit is behind the remote tip stays waiting. Then one session asks for a harmless command that needs approval: the pass names it and its directory, the same prompt waits before and after, and the command has not run. A ledger entry whose ID is gone, with another session in the same directory, is reported as unknown. |
+| AC-05, AC-06 | Written procedure with the candidate plugin in a disposable repository. An orchestrator session starts a new work item, with a brief that holds a backtick, and a claimed feature whose branch is ahead of the default tip. Read the first turn's directory, branch and commit from each transcript and compare them with `claude agents --json` and `git` there. It passes when each is in its own linked worktree, the brief arrived unchanged, both show in Remote Control, and a write the brief asks for happens only after the confirmation, which is withheld first. A deliberately stale start, and a session on the wrong branch, each stay waiting with the reason reported. Then one session asks for a harmless command that needs approval: the pass finds it by the `sessionId` recorded at launch, names it, its directory and the request when the listing shows it, the same prompt waits before and after, and the command has not run. An entry without an ID is reported as unconfirmed, and an entry whose ID is gone, with another session in the same directory, as unknown. |
 
 ## Tasks
 
