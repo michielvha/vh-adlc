@@ -1,53 +1,38 @@
-// run in the clone root: time one fake gh call in several forms
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+// Time one fake `gh` call through the installed wrapper of two checkouts, alternating, checking each call's exit.
+// Usage: bun native-service-timing.ts <checkout before> <checkout after>
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const c = process.argv[2];
-const { installOwnedNativeService } = await import(join(c, "tests/vh-adlc/docs-drift/original-publication-fixture.ts"));
-const root = mkdtempSync(join(tmpdir(), "tvp2-stub-")), repo = join(root, "r");
-const g = (...a: string[]) => { const r = Bun.spawnSync(["git", ...a]); if (r.exitCode) throw Error(r.stderr.toString()); return r.stdout.toString().trim(); };
-g("init", "-q", "-b", "main", repo);
-g("-C", repo, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "x");
-const head = g("-C", repo, "rev-parse", "HEAD"), origin = join(root, "o.git");
-g("clone", "-q", "--bare", repo, origin);
-installOwnedNativeService({ root, origin, source: head, head } as any);
-const gh = join(root, "native-bin/gh"), empty = join(root, "e.js"); writeFileSync(empty, "");
-const sock = join(root, "s.sock"), server = Bun.serve({ unix: sock, fetch: () => new Response("x") });
-const shsh = join(root, "noop.sh"); writeFileSync(shsh, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+
+const checkouts = process.argv.slice(2);
+if (checkouts.length !== 2) throw Error("usage: native-service-timing.ts <checkout before> <checkout after>");
+const git = (...args: string[]) => {
+  const run = Bun.spawnSync(["git", ...args]);
+  if (run.exitCode) throw Error(run.stderr.toString());
+  return run.stdout.toString().trim();
+};
+const work = mkdtempSync(join(tmpdir(), "native-service-timing-")), repo = join(work, "repo"), origin = join(work, "origin.git");
+git("init", "-q", "-b", "main", repo);
+git("-C", repo, "-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "-q", "--allow-empty", "-m", "x");
+git("clone", "-q", "--bare", repo, origin);
+const head = git("-C", repo, "rev-parse", "HEAD");
+const services = await Promise.all(checkouts.map(async (checkout, index) => {
+  const { installOwnedNativeService } = await import(join(checkout, "tests/vh-adlc/docs-drift/original-publication-fixture.ts"));
+  const root = join(work, "service-" + index);
+  mkdirSync(root);
+  installOwnedNativeService({ root, origin, source: head, head });
+  return { checkout, commit: git("-C", checkout, "rev-parse", "HEAD"), gh: join(root, "native-bin/gh") };
+}));
+const argv = ["api", "--hostname", "github.com", "--method", "GET", "repos/fixture/docs"];
 const env = { ...process.env, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" };
-async function t(label: string, argv: string[], n = 100) {
-  const s = performance.now();
-  for (let i = 0; i < n; i++) await Bun.spawn(argv, { env, stdout: "pipe", stderr: "pipe" }).exited;
-  console.log(label, ((performance.now() - s) / n).toFixed(1), "ms/call");
+console.log("bun " + Bun.version + ", " + process.platform + ", load " + (await Bun.file("/proc/loadavg").exists() ? (await Bun.file("/proc/loadavg").text()).split(" ")[0] : "unknown"));
+for (let round = 1; round <= 3; round++) for (const { commit, gh } of services) {
+  const start = performance.now();
+  for (let call = 0; call < 100; call++) {
+    const child = Bun.spawn([gh, ...argv], { env, stdout: "pipe", stderr: "pipe" });
+    const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    if (code !== 0 || !out.startsWith("HTTP/2.0 200")) throw Error(commit + " exit " + code + " " + out.slice(0, 60));
+  }
+  console.log("round " + round + " " + commit.slice(0, 8) + ": " + ((performance.now() - start) / 100).toFixed(1) + " ms per call");
 }
-const api = ["api", "--hostname", "github.com", "--method", "GET", "repos/fixture/docs"];
-const svc = join(root, "native-service/gh");
-const { readFileSync } = await import("node:fs");
-const min = join(root, "min"); mkdirSync(min);
-const built = new (Bun as any).Transpiler({ loader: "js", target: "bun", minifyWhitespace: true }).transformSync(readFileSync(svc, "utf8"));
-writeFileSync(join(min, "gh"), built, { mode: 0o755 }); writeFileSync(join(min, "gh.js"), built);
-const src = readFileSync(svc, "utf8");
-const ws = src.replace("import { readFileSync, writeFileSync, appendFileSync }", "import { readFileSync, writeFileSync, appendFileSync, writeSync }").replaceAll("process.stdout.write(", "writeSync(1, ");
-mkdirSync(join(root, "ws")); writeFileSync(join(root, "ws/gh"), ws, { mode: 0o755 });
-const noexit = ws.replace("process.exit(status === 200 ? 0 : 1);", "process.exitCode = status === 200 ? 0 : 1;");
-mkdirSync(join(root, "nx")); writeFileSync(join(root, "nx/gh"), noexit, { mode: 0o755 });
-const noenv = ws.replace("{ ...process.env, GIT_CONFIG", "{ PATH: process.env.PATH, GIT_CONFIG");
-mkdirSync(join(root, "ne")); writeFileSync(join(root, "ne/gh"), noenv, { mode: 0o755 });
-const fsOnly = join(root, "fs.js"); writeFileSync(fsOnly, "import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'; readFileSync('/dev/null');");
-const spawnOnly = join(root, "sp.js"); writeFileSync(spawnOnly, "import { readFileSync } from 'node:fs'; Bun.spawnSync(['git','-C'," + JSON.stringify(origin) + ",'for-each-ref'],{stdout:'pipe',stderr:'pipe'});");
-for (let round = 0; round < 2; round++) {
-  await t("fake gh now", [gh, ...api]);
-  await t("service direct", [process.execPath, svc, ...api]);
-  await t("service writeSync", [process.execPath, join(root, "ws/gh"), ...api]);
-  await t("service writeSync, exitCode", [process.execPath, join(root, "nx/gh"), ...api]);
-  await t("service writeSync, small env", [process.execPath, join(root, "ne/gh"), ...api]);
-  await t("service minified", [process.execPath, join(min, "gh"), ...api]);
-  await t("bun fs import", [process.execPath, fsOnly]);
-  await t("bun fs + spawnSync git", [process.execPath, spawnOnly]);
-  await t("flock true", ["flock", "-x", join(root, "l"), "true"]);
-  await t("bun, empty program", [process.execPath, empty]);
-  await t("git for-each-ref", ["git", "-C", origin, "for-each-ref"]);
-  await t("sh no-op", [shsh]);
-  await t("curl unix socket", ["curl", "-s", "--unix-socket", sock, "http://x/"]);
-}
-server.stop(true);
+rmSync(work, { recursive: true, force: true });

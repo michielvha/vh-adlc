@@ -67,11 +67,13 @@ rm -rf "$work/cache"; : > "$work/calls"
 printf '#!/bin/sh\necho call >> "%s"\nexec sleep 60\n' "$work/calls" > "$work/bin/curl.slow"; chmod +x "$work/bin/curl.slow"
 cp "$work/bin/curl" "$work/bin/curl.real"; cp "$work/bin/curl.slow" "$work/bin/curl"
 XDG_CACHE_HOME=$work/cache setsid bun test $d/run-approval.test.ts > /dev/null 2>&1 & holder=$!
-until [ -s "$work/calls" ]; do sleep 0.2; done
+for _ in $(seq 150); do [ -s "$work/calls" ] && break; sleep 0.2; done
+[ -s "$work/calls" ] || { miss "the holder never reached the download"; kill -9 -- -$holder; exit 1; }
 cp "$work/bin/curl.real" "$work/bin/curl.next"; mv "$work/bin/curl.next" "$work/bin/curl"
 XDG_CACHE_HOME=$work/cache bun test $d/run-approval.test.ts $d/run-directory.test.ts $d/settings.test.ts $d/snapshot.test.ts --parallel=4 -t no-such-test-name > "$work/out" 2>&1 & waiting=$!
 sleep 2; if kill -0 $waiting; then echo "workers wait while the lock is held"; else miss "the waiting run finished while the lock was held"; fi
-kill -9 -- -$holder; wait $waiting
+kill -9 -- -$holder; wait $waiting; rc=$?
+[ $rc = 1 ] && loaded "$work/out" 4 || { miss "the waiting run reported something else"; grep -aE "^error:|matched" "$work/out" | head -5; }
 after=$(( $(wc -l < "$work/calls") - 1 )); prepared=$(find "$work/cache" -name vh-adlc -type f | wc -l)
 echo "holder killed: downloads by the waiting run=$after, prepared=$prepared"
 [ "$after" = 1 ] && [ "$prepared" = 1 ] || miss "holder killed wanted one download and one binary"
