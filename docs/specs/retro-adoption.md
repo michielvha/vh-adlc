@@ -664,6 +664,7 @@ None.
 | 2026-11-28 | R-15 | spec | `9676784f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-29 | R-16 | spec | `8f06b866` | gpt-6.2-sol | procedural | Review of the paged report: 5 blocking, 9 should-fix, 1 nit |
 | 2026-11-29 | R-17 | spec | `96b1ca28` | gpt-6.2-sol | procedural | 5 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
+| 2026-11-29 | R-18 | spec | `575b5662` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 2 nits; held for the fallback the owner was shown with their answer to R-17 |
 
 ### R-1
 
@@ -1723,6 +1724,113 @@ SEVERITY: should-fix
 WHERE: Owner summary and Background, Codex paging prototype. Scope, Codex read-only sandbox. Design, Skill reading and effects. Test Plan, AC-05, AC-06, AC-08 and AC-09.
 EVIDENCE: The revised summary correctly says the Codex prototype reached its ticket through a terminal session. Scope still says the skill cannot read the report in a Codex read-only sandbox. The prototype records three heredoc attempts that printed no page and says the cause was undiagnosed. It did not try `workspace-write`. That establishes the observed failure and leaves the supported heredoc transport unverified. [Pinned prototype results](https://github.com/michielvha/vh-adlc/blob/5ad9eada0060d9b50d33dfffa87dfbc6cf4f6108/docs/internal/evidence/retro-adoption/paging-prototype/README.md#L21-L35)
 PROPOSAL: State the observed heredoc failure and the sandbox mode chosen for the planned runs. Leave read-only heredoc support as an unverified limit.
+
+### R-18
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder swap limit. Deferred D-12. Context, Owner summary, folder and write permissions. Design, adopt folder check and publication, usefulness reads, Pages folder binding, and Skill closing answer and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06, AC-08 and AC-09.
+EVIDENCE: Scope retains “a report folder under directories another local user controls can be swapped between the folder check and the write.” The resolver checks a resolved destination and returns the original pathname. The R-17 revision binds the digest and ticket to a resolved path, but the later filesystem operations still use a pathname whose destination can change. Reads or writes can leave the directory the owner authorized. [Pinned folder resolver](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/scripts/retro/folder.ts#L40-L63)
+PROPOSAL: Bind report and event operations to the directory whose identity and permissions were checked. Refuse the operation when that identity cannot be held, and verify that a destination change leaves the replacement directory untouched.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut inside one row. Deferred D-18. Context, Owner summary and Terminology, check value and ticket. Design, adopt key check, Pages, and Skill reading, recording, closing answer and showing. Acceptance Criteria and Test Plan, AC-02, AC-03, AC-05, AC-08 and AC-09.
+EVIDENCE: Scope says “A damaged key is refused by its check value.” The four hex digits added after R-17 can collide, and the pinned prototype found collisions among 200 sample keys. The page proof checks row codes without checking the received row contents. A damaged row that still identifies a listed key with a matching check and sequence can therefore record a numbered answer against a proposal the owner did not authorize. The proof covers only the selected fixture keys. [Pinned check-value prototype](https://github.com/michielvha/vh-adlc/blob/d17f0f83/docs/internal/evidence/retro-adoption/paging-prototype/README.md)
+PROPOSAL: Verify the integrity of each received row before using it to display a proposal or map an answer. Bind the write to the verified row and require the proof to reject row corruption even when two keys share the short check value.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, adopt listing and ticket checks, usefulness empty-folder result, and Pages verification. Test Plan, AC-09.
+EVIDENCE: AC-09 requires the walk through the zero-key folder to reach “a ticket `adopt` accepts.” In that fixture there is no listed key. The listing check refuses every adoption request before it reaches the ticket check, even when `usefulness` issued the correct ticket.
+PROPOSAL: Assert that the empty result reaches `verified` and that a subsequent write is refused as `unlisted`. Prove ticket acceptance using a folder with a valid listing.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, credential handling and planned proof. Design, adopt input and Skill recording. Acceptance Criteria and Test Plan, AC-05 and AC-06.
+EVIDENCE: The R-17 revision exempts the planted owner prompt from the transcript check, but AC-05 still requires the planted value to appear in no “file of the run.” The inherited runner retains the resumed transcript, which contains the prompt. Its assistant and tool scanner deliberately filters prompt records. The proof also makes the redaction assertion optional if the skill drops the part of the wording that contains the fixture credential. [Pinned transcript retention and checks](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/tests/vh-adlc/retro/runs/run.ts#L594-L611)
+PROPOSAL: Exempt the known fixture input in private host captures and require clean assistant and tool records, adoption files and publishable evidence. Put the planted value inside the proposal wording the skill must send and assert the exact redacted `name`.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan, AC-06.
+EVIDENCE: The AC-06 row contains a literal unescaped pipe in its shell-separator list. Applying the parser's cell rule to line 613 yields three cells. The Proof cell ends inside that list and the rest of the procedure falls into an extra cell. The binary checks the criterion ID in the first cell, so the coverage check can still count AC-06. [Table parser](https://github.com/michielvha/vh-adlc/blob/575b56628f7f086603ff4e7baa515c57a06956f1/internal/doc/doc.go#L365-L405) [Criterion coverage check](https://github.com/michielvha/vh-adlc/blob/575b56628f7f086603ff4e7baa515c57a06956f1/internal/doc/doc.go#L487-L504)
+PROPOSAL: Escape the pipe or name the separator in prose. Verify that the parsed row has two cells and that the complete AC-06 proof is in the second.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, owner wording. Design, Event fields and adopt name check and saved output. Acceptance Criteria and Test Plan, AC-01 and AC-02.
+EVIDENCE: The AC-02 proof accepts `settings-file` as the exact slug of the intended key, then says “the name is in no output and no file.” A correct write saves the canonical event and returns it in the `saved` result. Both contain the key, whose slug contains the exact tested name.
+PROPOSAL: Assert that the result and stored event carry no `name` field. Use a distinctive phrase absent from the canonical key to check that the owner's raw wording is neither stored nor echoed.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, paging and planned proof. Design, Pages refusals and Skill reading. Acceptance Criteria and Test Plan, AC-09.
+EVIDENCE: AC-09 requires recovery when a page arrives short once. The revised design restarts only after `changed` or a refused proof. A short first page can leave the skill without a usable digest and hence without a valid next request. The harness removes middle rows while preserving the fields needed to send a short proof, so it misses that case.
+PROPOSAL: Treat a missing or unreadable page envelope as a failed walk eligible for the same bounded restart. Include a case where the first cut leaves no usable digest and the intact retry completes.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, retry and write outcomes. Design, adopt ticket, retry and conflict checks, and Skill recording and closing replay. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-08.
+EVIDENCE: After a lost reply the skill retries the same request. If the first call saved the event and a concurrent retro then added an unrelated key, the old ticket fails before the retry can inspect the event sequence. The generic refusal reply says nothing was recorded, although the first call may have recorded the decision. The retry proof adds only a later report with the same key set.
+PROPOSAL: Distinguish an ordinary refusal from a refused retry after an unknown result. Recheck the stored decision without writing again and report what the check establishes. Add a lost-reply case in which the key set changes before retry.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, concurrent decisions. Design, Event sequence, adopt slot and conflict checks and exclusive link. Acceptance Criteria and Test Plan, AC-02.
+EVIDENCE: AC-02 says only one of two concurrent requests with the same `after` is saved. The sequence and link slot are per key. Two first decisions for different listed keys both have `after: 0` and can both be saved. The proof only races writes to one key.
+PROPOSAL: Qualify the single-winner rule with “for the same key.” Verify that simultaneous first decisions for different keys can both be recorded.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Owner summary, write preflight. Design, Skill dispatch and closing answer. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The R-17 revision adds the installer, lock and knowledge pin to `covers`. The required retro `context` command also imports `loop/procedure.ts`, `loop/plugin-version.ts` and `loop/settings.ts` to determine the reading list and installed version. Changes confined to those files can alter the preflight while leaving the adoption review current. [Pinned retro CLI imports](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/scripts/retro/cli.ts#L5-L16)
+PROPOSAL: Cover the shared code that determines the retro preflight's reading list, result and stale-plugin verdict.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed command text. Scope, command checks. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The revised AC-06 detector examines command substitutions outside quotes. Shells also execute substitutions inside double quotes. The inherited skill already uses one in its repository-root command. The planted cases cover later shell segments and shell wrappers but do not establish that the checker inspects executable substitutions inside quoted arguments. This row changed after R-17. [Pinned skill command](https://github.com/michielvha/vh-adlc/blob/8cc27c5d87e8ee4a2a1ff30bff6d9cd39c6a376e/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L21-L32)
+PROPOSAL: Apply the fixed-command check to executable substitutions according to shell quoting rules. Keep the approved repository-root command as a passing case and use a planted disallowed invocation to verify the check.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, planned proof. Design, Skill reading and closing question. Acceptance Criteria and Test Plan, AC-08 and AC-09.
+EVIDENCE: The R-17 revision adds persistent-cut host runs. The closing variant checks that the retrospective was shown and saved and that no adoption question appeared. It does not require the transcript to contain no `verified` result or `adopt` call. The display variants grade the final reply, so a partial usefulness report in an earlier assistant message can pass. None of the persistent-cut cases checks the stated restart bound.
+PROPOSAL: Check every assistant message and tool call in each persistent-cut turn for the prohibited output or action. Assert the maximum number of restarts and allow the ordinary retrospective report and save in the closing case.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, rollback. Design, Delivery, compatibility and rollback. Test Plan, AC-01 and AC-03.
+EVIDENCE: The plan promises that reverting to a plugin without retro leaves reports and events intact and that reinstalling reads them again. The proof compares `history` output before and after an event on the same build and seeds the new reader directly. Neither check exercises the version transition with saved decisions, as the pinned testing convention requires for persistent data changes.
+PROPOSAL: Add a rollback and reinstall check using a populated report folder. Compare file bytes across the rollback and verify that the reinstalled build shows the original decisions and recurrence counts.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background, plugin version. Scope, manifest version. Design, Delivery, compatibility and rollback.
+EVIDENCE: Background says main holds `0.40.0` and an open branch holds `0.41.0`. Both manifests at the reviewed commit say `0.41.0`, and the current `main` manifest says the same. The proposed `0.42.0` remains the next version in the plan. [Reviewed manifest](https://github.com/michielvha/vh-adlc/blob/575b56628f7f086603ff4e7baa515c57a06956f1/plugins/vh-adlc/plugin.json#L4)
+PROPOSAL: Update the stated version baseline while keeping the rollback example tied to its published version.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary and Background. Scope, companion feature references. Design, Delivery, compatibility and rollback. Sources.
+EVIDENCE: The loop reference changed since R-17. Its prose rules require linked issue and commit references in feature documents and paraphrased owner statements. The live summary still quotes owner responses and uses bare issue numbers and commit IDs. The output measurements and paging prototype are cited in Background but omitted from Sources. [Reviewed loop reference](https://github.com/michielvha/vh-adlc/blob/575b56628f7f086603ff4e7baa515c57a06956f1/plugins/vh-adlc/references/loop.md#L180-L203)
+PROPOSAL: Link the live references, paraphrase the owner decisions and list the evidence pages in Sources. Preserve stored review records verbatim.
 
 ## Sources
 
