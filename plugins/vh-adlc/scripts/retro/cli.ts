@@ -34,6 +34,9 @@ function hostPluginStatus(repo: string): ReturnType<typeof pluginStatus> & { ins
   const real = (path: string) => { try { return realpathSync(path); } catch { return resolve(path); } };
   const plugin = real(resolve(import.meta.dir, "../.."));
   const unavailable = { ...rest, stale: false, installed_unavailable: "no install record names the plugin that is running; the stale check does not apply" };
+  // Claude's record speaks only for a plugin under its own config folder (R-29 F-10).
+  const root = real(config);
+  if (!plugin.startsWith(root + "/")) return unavailable;
   // Only the registration whose install path is this plugin speaks for it; another registration, or
   // another host's install, says nothing about it (R-20 F-10, R-22 F-14).
   let entries: { version?: unknown; installPath?: unknown }[] = [];

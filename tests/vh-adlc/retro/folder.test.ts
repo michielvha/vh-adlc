@@ -142,3 +142,12 @@ test("a report folder inside the checkout or its Git directory, directly or thro
     expect(JSON.parse(child.stdout.toString())).toMatchObject({ status: "error" });
   }
 });
+
+test("worktrees of a bare repository whose name ends in a space share one folder (R-29 F-15)", () => {
+  const root = scratch(), source = repository(join(root, "source"));
+  git(root, "clone", "-q", "--bare", source, join(root, "demo.git "));
+  git(join(root, "demo.git "), "worktree", "add", "-q", "-b", "one", join(root, "one"));
+  git(join(root, "demo.git "), "worktree", "add", "-q", "-b", "two", join(root, "two"));
+  const env = { ...baseEnv, XDG_STATE_HOME: join(root, "state") };
+  expect(folder(join(root, "one"), env)).toBe(folder(join(root, "two"), env));
+});

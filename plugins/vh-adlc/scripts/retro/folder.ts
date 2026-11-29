@@ -43,7 +43,7 @@ function within(path: string, root: string): boolean {
 // own name without `.git` (a bare clone, a submodule or a separate Git directory). A folder that would
 // land inside the checkout or its Git directory is refused, so reports never enter the repository.
 export function reportFolder(repo: string, env: Environment = process.env, platform: NodeJS.Platform = process.platform): string {
-  const common = readGit(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").toString().trim();
+  const common = readGit(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").toString().replace(/\n$/, "");
   if (!common) throw Error(`${repo} is not inside a Git repository`);
   // The name is only for reading, and the hash keeps folders distinct, so anything outside a safe set
   // becomes "-": a repository or submodule name nobody chose locally never reaches a shell command

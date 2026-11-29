@@ -193,3 +193,17 @@ test("the stale check takes the registration that applies to this repository, no
     { scope: "project", projectPath: repo, version: "0.42.0", installPath: join(cache, "0.42.0") },
   ])).toBe("0.42.0");
 });
+
+test("a plugin outside Claude's config folder is not judged by Claude's record, even with a sibling registration (R-29 F-10)", () => {
+  const root = mkdtempSync(join(tmpdir(), "vh-feature-retro-ctx-outside-"));
+  roots.push(root);
+  const repo = join(root, "repo"), config = join(root, "claude"), outside = join(root, "export", "vh-adlc");
+  cpSync(resolve(import.meta.dir, "../../../plugins/vh-adlc"), outside, { recursive: true });
+  expect(Bun.spawnSync(["chmod", "-R", "u+w", outside]).exitCode).toBe(0);
+  mkdirSync(join(config, "plugins"), { recursive: true });
+  writeFileSync(join(config, "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "vh-adlc@market": [{ scope: "user", version: "9.9.9", installPath: join(root, "export", "9.9.9") }] } }));
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  const child = Bun.spawnSync([process.execPath, join(outside, "scripts", "retro", "cli.ts"), "context", "--repo", "."], { cwd: repo, env: { ...env, CLAUDE_CONFIG_DIR: config }, stdout: "pipe", stderr: "pipe" });
+  expect((JSON.parse(child.stdout.toString()) as { plugin: { stale: boolean } }).plugin.stale).toBe(false);
+});

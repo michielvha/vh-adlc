@@ -184,7 +184,50 @@ test("a record whose folder sync fails is unconfirmed under its own name, with o
 test("a save syncs the folder after the record is linked (R-28 F-13)", () => {
   const dir = join(scratch.make("synced"), "reports");
   const seen: string[][] = [];
-  const result = saveRecord(dir, record(), new Date(), (folder) => { seen.push(readdirSync(folder).filter((name) => !name.startsWith("."))); });
+  const result = saveRecord(dir, record(), new Date(), (folder) => { if (folder === dir) seen.push(readdirSync(folder).filter((name) => !name.startsWith("."))); });
   expect(result.status).toBe("saved");
   expect(seen).toEqual([[(result as { name: string }).name]]);
+});
+
+test("a first save makes every folder it created durable, and a parent that cannot be synced leaves it unconfirmed (R-29 F-08)", () => {
+  const root = scratch.make("parents"), dir = join(root, "a", "b");
+  const synced: string[] = [];
+  expect(saveRecord(dir, record(), new Date(), (folder) => { synced.push(folder); }).status).toBe("saved");
+  expect([...synced].sort()).toEqual([root, join(root, "a"), dir].sort());
+  // A later save creates no folder, so only the report folder needs it.
+  synced.length = 0;
+  expect(saveRecord(dir, record(), new Date(), (folder) => { synced.push(folder); }).status).toBe("saved");
+  expect(synced).toEqual([dir]);
+  const other = join(root, "c", "d");
+  const result = saveRecord(other, record(), new Date(), (folder) => { if (folder === root) throw Error("parent sync failed"); });
+  expect(result.status).toBe("unconfirmed");
+  expect(readdirSync(other)).toHaveLength(1);
+});
+
+test("under a restrictive umask the folders are 0700, the record 0600, and history reads it back (R-29 F-07)", () => {
+  const root = scratch.make("tight-umask"), dir = join(root, "reports");
+  try {
+    const result = save(dir, record(), "0400");
+    expect(result.body.status).toBe("saved");
+    expect((statSync(dir).mode & 0o777).toString(8)).toBe("700");
+    expect((statSync(join(dir, String(result.body.name))).mode & 0o777).toString(8)).toBe("600");
+    expect(run(["history", "--dir", dir]).body.candidates).toHaveLength(1);
+  } finally {
+    if (existsSync(dir)) chmodSync(dir, 0o700);
+  }
+});
+
+test("a record with no candidates is saved and read back; a missing list is refused (R-29 F-14)", () => {
+  const dir = join(scratch.make("empty-record"), "reports");
+  const result = save(dir, record([]));
+  expect(result.body.status).toBe("saved");
+  const history = run(["history", "--dir", dir]).body;
+  expect(history).toMatchObject({ first_run: false, skipped: [], candidates: [] });
+});
+
+test("recurs takes 50 report names and refuses 51 (R-29 F-14)", () => {
+  const names = (count: number) => Array.from({ length: count }, (_, i) => `2026-11-01T10-00-00Z-${(0xa00000 + i).toString(16)}.json`);
+  const dir = join(scratch.make("recurs-limit"), "reports");
+  expect(save(dir, record([machine({ status: "recurring", recurs: names(50) })])).body.status).toBe("saved");
+  expect(save(dir, record([machine({ status: "recurring", recurs: names(51) })])).body.status).toBe("refused");
 });

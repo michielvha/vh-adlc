@@ -78,7 +78,8 @@ limit (R-21 F-15).
    is not empty, because Codex then loads it in place of `AGENTS.md`; `<CODEX_HOME>/memories/MEMORY.md` and
    `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
    To cite a line from one of them, search that file for words of the rule you cite and use only the
-   matching line, so no other line, and no credential the file may hold, enters the transcript. Cite it
+   matching line, so no other line enters the transcript. A credential on that same line would, so search
+   for words of the rule only, never for a credential. Cite it
    by that file's path and line, such as `~/.codex/AGENTS.md:4`, never as "the personal instructions".
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
    file the project procedure names and the other memory notes, for each candidate's subject. Give the

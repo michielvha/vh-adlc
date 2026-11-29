@@ -76,6 +76,9 @@ matching reports use different slugs, reuse the slug of the most recent one, by 
 with the name that sorts last winning a tie, and list all their names. Then set the
 status as the skill says.
 
+`save` reports `unconfirmed` when the record is visible but its name may not survive a crash. It is saved
+under that name: never save it again.
+
 ## Secret patterns
 
 Saved records hold no prose, so nothing is redacted. `save` refuses a record key that one of these

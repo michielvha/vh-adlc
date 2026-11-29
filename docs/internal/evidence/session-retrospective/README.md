@@ -2,7 +2,9 @@
 
 Each folder holds one run of `tests/vh-adlc/retro/runs/run.ts`: `result.json` with every check and the
 source commit, the saved record, the text shown to the owner, and the grader's output for graded runs.
-The transcripts stay with the run's output folder and are not committed. Rerun a case with
+The transcripts stay with the run's output folder and are not committed. Runs after `cc737f47` write the
+files that may be committed to the output folder's `publish` folder, whose `result.json` is the run's one
+verdict; everything else there is private. Rerun a case with
 `bun tests/vh-adlc/retro/runs/run.ts --host <claude|codex> --case <case> --out <empty folder>`, where
 the folder is outside the home directory.
 

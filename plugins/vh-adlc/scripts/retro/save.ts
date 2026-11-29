@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { chmodSync, closeSync, fchmodSync, fstatSync, fsyncSync, linkSync, mkdirSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { canonical, checkRecord, FORMAT, type MachineCandidate } from "./record";
 
@@ -43,12 +43,19 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
     }
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {
-      for (let path = folder; path.length >= created.length; path = dirname(path)) ownerOnly(path);
+      for (let path = folder; path.length >= created.length; path = dirname(path)) {
+        // The caller's umask can take bits away at creation; the owner's must all be there (R-29 F-07).
+        chmodSync(path, 0o700);
+        if ((statSync(path).mode & 0o777) !== 0o700) throw Error(`${path} could not be made owner-only`);
+        ownerOnly(path);
+      }
     }
-    if (created !== undefined) ownerOnly(folder);
     temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
     const handle = openSync(temporary, "wx", 0o600);
     try {
+      // Whatever the umask, the record is readable and writable by its owner and no one else (R-29 F-07).
+      fchmodSync(handle, 0o600);
+      if ((fstatSync(handle).mode & 0o777) !== 0o600) throw Error("the record could not be made owner-only");
       // Before any report text is written, the file too loses entries it inherited from the folder.
       ownerOnly(temporary);
       writeAll(handle, Buffer.from(text, "utf8"));
@@ -61,7 +68,11 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
     // crash, so it is reported unconfirmed under that name rather than unsaved: a retry would save a
     // duplicate (R-28 F-13).
     if (result.status === "saved") {
-      try { sync(folder); } catch (error) { result = { status: "unconfirmed", folder, name: result.name, record, reason: message(error) }; }
+      try {
+        sync(folder);
+        // Each folder this save created is an entry in its parent, so its parent is synced too (R-29 F-08).
+        if (created !== undefined) for (let path = folder; path.length >= created.length; path = dirname(path)) sync(dirname(path));
+      } catch (error) { result = { status: "unconfirmed", folder, name: result.name, record, reason: message(error) }; }
     }
   } catch (error) {
     result = { status: "unsaved", reason: message(error) };
