@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "revision": 1,
   "publishedAt": "2026-11-28T22:00:00.000Z",
+  "progress": "The audit trail is on hold while the chart startup probe and API error handling are checked in parallel.",
   "workstream": {
     "id": "stackweaver-rehearsal",
     "title": "Stackweaver",
@@ -14,6 +15,69 @@
       "title": "Keep API compatibility in scope",
       "detail": "Review retries and existing error responses before signing off on the audit trail.",
       "recordedAt": "2026-11-28T21:55:00.000Z"
+    },
+    {
+      "id": "audit-spec-review",
+      "kind": "decision",
+      "title": "Re-review the audit trail after both fixes land",
+      "detail": "Review the spec against one revision that includes both dependencies.",
+      "recordedAt": "2026-11-28T20:40:00.000Z"
+    },
+    {
+      "id": "chart-smoke-check",
+      "kind": "decision",
+      "title": "Exercise the startup probe on a slow node",
+      "detail": "Include a slow-start case in the chart check.",
+      "recordedAt": "2026-11-28T18:25:00.000Z"
+    },
+    {
+      "id": "separate-rollout",
+      "kind": "decision",
+      "title": "Keep the API rollout separate from the chart",
+      "detail": "Release the fixes independently so either can be rolled back on its own.",
+      "recordedAt": "2026-11-28T15:10:00.000Z"
+    },
+    {
+      "id": "audit-actions",
+      "kind": "decision",
+      "title": "Record failed operations in the audit trail",
+      "detail": "Operators need to see which attempted actions were rejected.",
+      "recordedAt": "2026-11-28T13:05:00.000Z"
+    },
+    {
+      "id": "audit-identity",
+      "kind": "decision",
+      "title": "Include the caller and request ID",
+      "detail": "Use the request ID to connect an audit event to its API log.",
+      "recordedAt": "2026-11-27T19:35:00.000Z"
+    },
+    {
+      "id": "retain-retry-budget",
+      "kind": "decision",
+      "title": "Keep the existing retry budget",
+      "detail": "Check that transient failures still use the same number of attempts.",
+      "recordedAt": "2026-11-27T16:20:00.000Z"
+    },
+    {
+      "id": "reuse-chart-defaults",
+      "kind": "decision",
+      "title": "Use the same probe defaults across environments",
+      "detail": "Verify the defaults in staging before changing deployment values.",
+      "recordedAt": "2026-11-27T10:15:00.000Z"
+    },
+    {
+      "id": "audit-export",
+      "kind": "decision",
+      "title": "Defer audit export",
+      "detail": "Ship searchable events first and revisit exports after operators try them.",
+      "recordedAt": "2026-11-26T16:50:00.000Z"
+    },
+    {
+      "id": "start-with-dependencies",
+      "kind": "decision",
+      "title": "Start with chart and API fixes",
+      "detail": "Track the two dependencies separately so each can move through review.",
+      "recordedAt": "2026-11-26T13:05:00.000Z"
     }
   ],
   "sessions": [

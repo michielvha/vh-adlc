@@ -14,7 +14,7 @@ test("clearing a dependency updates the same session and preserves the rest of t
   const published = publishLedger(before, clearProbe);
   const snapshot = readSnapshot(published.body);
 
-  expect(published.changed).toBe(3);
+  expect(published.changed).toBe(4);
   expect(snapshot.revision).toBe(2);
   expect(snapshot.sessions.map(({ id }) => id)).toEqual(["1127", "1120", "1171"]);
   expect(snapshot.sessions[0].state).toBe("blocked");
@@ -83,12 +83,33 @@ test("workstream outcomes survive session updates and appear in both views", () 
 });
 
 test("an explicit empty outcome feed differs from a legacy snapshot with no outcome feed", () => {
-  const { outcomes, ...legacy } = initial;
+  const { outcomes, progress, ...legacy } = initial;
   const before = initializeLedger(unmanaged, legacy);
   expect(readSnapshot(before).outcomes).toBeUndefined();
   const after = publishLedger(before, { ...clearProbe, sessions: [], outcomes: [] });
   expect(after.revision).toBe(2);
   expect(readSnapshot(after.body).outcomes).toEqual([]);
+});
+
+test("a queue summary follows the current snapshot and an omitted replacement cannot leave stale prose", () => {
+  const before = initializeLedger(unmanaged, { ...initial, progress: "Two fixes still block the audit trail." });
+  expect(readSnapshot(before).progress).toBe("Two fixes still block the audit trail.");
+  const summary = "The startup probe landed. The audit trail still waits for the API fixes.";
+  const update = { ...clearProbe, progress: summary };
+  const after = publishLedger(before, update);
+  expect(readSnapshot(after.body).progress).toBe(summary);
+  expect(after.body).toContain(summary);
+  expect(publishLedger(after.body, update).body).toBe(after.body);
+
+  const following = publishLedger(after.body, {
+    schemaVersion: 1,
+    workstreamId: clearProbe.workstreamId,
+    expectedRevision: 2,
+    publishedAt: clearProbe.publishedAt,
+    sessions: [{ ...clearProbe.sessions[0], activity: "The API fixes are now ready for review." }],
+  });
+  expect(readSnapshot(following.body).progress).toBeUndefined();
+  expect(following.body).not.toContain(summary);
 });
 
 test("invalid batches cannot publish a partial snapshot", () => {

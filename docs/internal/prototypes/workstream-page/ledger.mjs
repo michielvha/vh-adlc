@@ -145,7 +145,7 @@ function checkRevision(value) {
 }
 
 function validateSnapshot(input) {
-  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot", ["outcomes"]);
+  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot", ["outcomes", "progress"]);
   version(row);
   checkRevision(row.revision);
   const workstream = requireFields(row.workstream, ["id", "title", "description"], "Workstream");
@@ -161,6 +161,7 @@ function validateSnapshot(input) {
     },
     sessions: sessionList(row.sessions, publishedAt),
     ...(Object.hasOwn(row, "outcomes") ? { outcomes: outcomeList(row.outcomes, publishedAt) } : {}),
+    ...(Object.hasOwn(row, "progress") ? { progress: line(row.progress, "Queue summary") } : {}),
   };
 }
 
@@ -229,6 +230,7 @@ function renderSection(snapshot) {
     "",
     "Snapshot " + snapshot.revision + " · " + snapshot.publishedAt,
     "",
+    ...(snapshot.progress ? [markdownCell(snapshot.progress), ""] : []),
     ...renderOutcomes(snapshot.outcomes),
     "| Work | State | Waiting on | Next step | From you |",
     "| --- | --- | --- | --- | --- |",
@@ -252,7 +254,7 @@ export function publishLedger(body, input) {
   const section = managedSection(body);
   if (!section) throw new Error("The ledger has no workstream snapshot");
   const current = validateSnapshot(JSON.parse(section.json));
-  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update", ["outcomes"]);
+  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update", ["outcomes", "progress"]);
   version(batch);
   checkRevision(batch.expectedRevision);
   if (batch.workstreamId !== current.workstream.id) throw new Error("Update targets a different workstream");
@@ -264,7 +266,10 @@ export function publishLedger(body, input) {
   const outcomes = new Map(current.outcomes?.map((outcome) => [outcome.id, outcome]));
   const outcomeChanges = (hasOutcomes ? outcomeList(batch.outcomes, publishedAt) : [])
     .filter((outcome) => JSON.stringify(outcomes.get(outcome.id)) !== JSON.stringify(outcome));
-  const changed = changes.length + outcomeChanges.length;
+  const { progress: previousProgress, ...currentRecords } = current;
+  const progress = Object.hasOwn(batch, "progress") ? line(batch.progress, "Queue summary") : undefined;
+  const progressChanged = progress !== undefined && progress !== previousProgress;
+  const changed = changes.length + outcomeChanges.length + Number(progressChanged);
   const hasChanges = changed > 0 || (hasOutcomes && !current.outcomes);
 
   if (batch.expectedRevision > current.revision || (hasChanges && batch.expectedRevision !== current.revision)) {
@@ -290,8 +295,9 @@ export function publishLedger(body, input) {
   }
 
   const updated = validateSnapshot({
-    ...current, revision: current.revision + 1, publishedAt, sessions: [...sessions.values()],
+    ...currentRecords, revision: current.revision + 1, publishedAt, sessions: [...sessions.values()],
     ...(hasOutcomes || current.outcomes ? { outcomes: [...outcomes.values()] } : {}),
+    ...(progress ? { progress } : {}),
   });
   return {
     body: body.slice(0, section.start) + renderSection(updated) + body.slice(section.end),

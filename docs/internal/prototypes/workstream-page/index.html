@@ -132,10 +132,18 @@
       white-space: nowrap;
     }
 
-    .outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.35rem; }
-    .outcome-group { min-width: 0; padding: .95rem 1.1rem; }
-    .outcome-group + .outcome-group { border-left: 1px solid var(--line); }
-    .outcome-group h2 { margin-bottom: .65rem; }
+    .progress-summary { margin-top: 1.35rem; padding: .95rem 1.1rem; }
+    .progress-copy { margin-top: .35rem; color: var(--muted); overflow-wrap: anywhere; }
+    .progress-facts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .85rem 1.2rem;
+      margin-top: .85rem;
+      padding-top: .75rem;
+      border-top: 1px solid var(--line);
+    }
+    .progress-facts dt { color: var(--quiet); font-size: .8125rem; margin-bottom: .25rem; }
+    .progress-facts dd { font-size: .9375rem; overflow-wrap: anywhere; }
     .outcome-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
     .outcome-list li { overflow-wrap: anywhere; }
     .outcome-list strong { display: block; font-size: .9375rem; font-weight: 665; }
@@ -145,6 +153,11 @@
     .more-outcomes { margin-top: .45rem; }
     .more-outcomes > summary { width: fit-content; padding-block: .3rem; cursor: pointer; color: var(--accent); font-size: .875rem; }
     .more-outcomes > ul { margin-top: .4rem; }
+    .decisions .outcome-list { gap: 0; }
+    .decisions .outcome-list li, .decisions .outcome-empty { padding: .7rem 1.1rem; }
+    .decisions .outcome-list li + li, .decisions .more-outcomes { border-top: 1px solid var(--line); }
+    .decisions .outcome-list p { font-size: .875rem; }
+    .decisions .more-outcomes > summary { margin-inline: 1.1rem; }
     .snapshot-date { margin-top: .45rem; color: var(--quiet); font-size: .875rem; }
 
     .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 23rem); gap: 1.3rem; align-items: start; margin-top: 1.35rem; }
@@ -318,7 +331,7 @@
     @media (max-width: 58rem) {
       .shell { width: min(100% - 2.5rem, 81rem); }
       .board { grid-template-columns: minmax(0, 1fr); }
-      .side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .progress-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 39rem) {
       .shell { width: min(100% - 1.5rem, 81rem); }
@@ -327,10 +340,7 @@
       .brand-divider, .brand-section { display: none; }
       .hero { align-items: stretch; flex-direction: column; }
       .picker { width: 100%; }
-      .outcomes { grid-template-columns: minmax(0, 1fr); }
-      .outcome-group + .outcome-group { border-left: 0; border-top: 1px solid var(--line); }
       .more-outcomes > summary { min-height: 2.75rem; align-content: center; }
-      .side { grid-template-columns: minmax(0, 1fr); }
       .session summary { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
       .session summary .status { justify-self: start; }
       .fact { grid-template-columns: 1fr; gap: 0; }
@@ -423,16 +433,16 @@ SOFTWARE.
         </div>
       </div>
     </div>
-    <div class="panel outcomes">
-      <section class="outcome-group" aria-labelledby="built-title">
-        <h2 id="built-title">What’s been built</h2>
-        <div id="built-outcomes"></div>
-      </section>
-      <section class="outcome-group" aria-labelledby="decided-title">
-        <h2 id="decided-title">What’s been decided</h2>
-        <div id="decision-outcomes"></div>
-      </section>
-    </div>
+    <section class="panel progress-summary" aria-labelledby="progress-title">
+      <h2 id="progress-title">Queue summary</h2>
+      <p class="progress-copy" id="progress-copy"></p>
+      <dl class="progress-facts">
+        <div><dt>Latest delivery</dt><dd id="built-outcomes"></dd></div>
+        <div><dt>In progress</dt><dd id="progress-active"></dd></div>
+        <div><dt>Waiting on</dt><dd id="progress-blockers"></dd></div>
+        <div><dt>Next up</dt><dd id="progress-next"></dd></div>
+      </dl>
+    </section>
     <div class="board">
       <section class="panel" aria-labelledby="sessions-title">
         <div class="panel-title">
@@ -452,6 +462,10 @@ SOFTWARE.
           <div class="panel-title"><h2 id="needs-title">Needs you</h2><span id="decision-count" class="side-count"></span></div>
           <div id="asks"></div>
         </section>
+        <section class="panel decisions" aria-labelledby="decisions-title">
+          <div class="panel-title"><h2 id="decisions-title">Recent decisions</h2></div>
+          <div id="decision-outcomes"></div>
+        </section>
       </aside>
     </div>
     <p class="footnote" id="snapshot-note"></p>
@@ -462,6 +476,7 @@ SOFTWARE.
       stackweaver: {
         title: "Stackweaver",
         description: "Audit trail, API and release work",
+        progress: "The audit trail is waiting on two fixes. A separate job resource patch needs a scope decision.",
         note: "Example snapshot. Audit trail blockers and next step come from the supplied screenshot. Other rows and decisions are sample data.",
         focus: "1127",
         sessions: [
@@ -525,6 +540,7 @@ SOFTWARE.
       "vega-atlas": {
         title: "Vega / Atlas",
         description: "Environment overview and run history",
+        progress: "Vega’s environment overview and Atlas’s run history are both in progress. They now use the same status labels.",
         note: "Illustrative workstream. All sessions and decisions in this view are sample data.",
         focus: "V-01",
         sessions: [
@@ -612,6 +628,7 @@ SOFTWARE.
       workstreams.ledger = {
         title: snapshot.workstream.title,
         description: snapshot.workstream.description,
+        progress: snapshot.progress,
         note: "Local ledger rehearsal.",
         publishedAt: snapshot.publishedAt,
         publishedLabel: dateTime.format(new Date(snapshot.publishedAt)),
@@ -716,7 +733,7 @@ SOFTWARE.
       renderSessions();
     }
 
-    function renderOutcomes(outcomes, kind) {
+    function renderOutcomes(outcomes, kind, limit, historyLabel) {
       const entries = outcomes?.filter((outcome) => outcome.kind === kind);
       if (!entries?.length) {
         return '<p class="outcome-empty">' +
@@ -731,13 +748,29 @@ SOFTWARE.
             ${source ? `<a href="${text(source)}" aria-label="Source for ${text(title)}">Source</a>` : ""}
           </div>
         </li>`);
-      const latest = '<ul class="outcome-list">' + items.slice(0, 3).join("") + "</ul>";
-      if (items.length <= 3) return latest;
+      const latest = '<ul class="outcome-list">' + items.slice(0, limit).join("") + "</ul>";
+      if (items.length <= limit) return latest;
       return latest + `
         <details class="more-outcomes">
-          <summary>${kind === "built" ? "Earlier work" : "Earlier decisions"}</summary>
-          <ul class="outcome-list">${items.slice(3).join("")}</ul>
+          <summary>${historyLabel}</summary>
+          <ul class="outcome-list">${items.slice(limit).join("")}</ul>
         </details>`;
+    }
+
+    function renderProgress(stream) {
+      const active = stream.sessions.filter(({ state }) => state === "active");
+      const attention = stream.sessions.find(({ state }) => state === "attention");
+      const blocked = stream.sessions.find(({ state }) => state === "blocked");
+      const lead = attention ?? blocked ?? active[0];
+      document.getElementById("progress-copy").textContent =
+        stream.progress ?? lead?.activity ?? "No active work is reported in this snapshot.";
+      document.getElementById("built-outcomes").innerHTML = renderOutcomes(stream.outcomes, "built", 1, "Earlier deliveries");
+      document.getElementById("progress-active").textContent = active.length > 1
+        ? active[0].name + " and " + (active.length - 1) + " more"
+        : active[0]?.name ?? "No active sessions.";
+      document.getElementById("progress-blockers").textContent = blocked?.blockers.join(" · ") ??
+        (attention ? attention.owner : "No reported blockers.");
+      document.getElementById("progress-next").textContent = lead?.next ?? "No next step is recorded.";
     }
 
     function renderWorkstream() {
@@ -762,8 +795,8 @@ SOFTWARE.
       document.getElementById("overview").innerHTML = metrics.map(({ className, icon, label, count }) =>
         `<div class="metric ${className}" title="${label}"><dt class="visually-hidden">${label}</dt><dd><span class="metric-icon" aria-hidden="true">${icon}</span>${count}</dd></div>`
       ).join("");
-      document.getElementById("built-outcomes").innerHTML = renderOutcomes(stream.outcomes, "built");
-      document.getElementById("decision-outcomes").innerHTML = renderOutcomes(stream.outcomes, "decision");
+      renderProgress(stream);
+      document.getElementById("decision-outcomes").innerHTML = renderOutcomes(stream.outcomes, "decision", 10, "Earlier decisions");
       renderAsks(stream.ask, asksAvailable);
       setFilter("all");
     }
