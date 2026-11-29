@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for R-28 (save refuses an unlistable folder and reports an unconfirmed name, one entry per key, publishable run evidence, every session file scanned, no bearer pattern in prose); F-06 and F-08 wait for the owner's answer on run-check precision. A review at this revision, then the owner's re-acceptance with #220, are next."
+status_description: "Draft: revised for R-28 (save refuses an unlistable folder and reports an unconfirmed name, one entry per key, publishable run evidence, every session file scanned, no bearer pattern in prose); the owner made run-check precision beyond secret safety a limit, D-23. A review at this revision, then the owner's re-acceptance with #220, are next."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -128,7 +128,9 @@ recorded intake runs prove only that a request reaches retro, not those lines (D
 removed (D-17); the project-procedure fallback to `AGENTS.md` is not exercised by a recorded run (D-18);
 and a record's slug is plain words the model chooses, so a slug that happens to spell an opaque
 credential matching none of the secret patterns is not detected (D-19); and a refused or declined Codex
-save is specified but not exercised by a recorded run (D-20).
+save is specified but not exercised by a recorded run (D-20). On 2026-11-29 you made the precision of the
+recorded-run checks beyond secret safety a limit too (D-23): they can fail a correct run or pass a wrong
+one, and they look for planted secrets and known shapes only.
 
 Spec reviews R-1 to R-26 have run; you accepted R-7, R-17 and R-26. R-8 changed AC-01's wording, so the document
 is back in draft. R-10 on Codex fired the convergence trigger, so the orchestrator directed a gating
@@ -334,6 +336,15 @@ saved and returned by `history`; the skill is told never to copy a value into a 
 Not handled: the recorded runs give the save a writable report folder, so the outcome when Codex refuses
 or never runs `save`, the report already shown and the record reported unsaved, is specified but not
 exercised by a recorded run (R-24 F-14).
+
+Not handled: the precision of the recorded-run checks beyond secret safety. The checks are held to finding
+planted credentials and unsafe saves, and a gap there is a defect to fix; elsewhere they can fail a correct
+run or pass a wrong one. Known cases: the ambiguous-question check fails reads that intake allows, such as
+`git status --porcelain` and `cat AGENTS.md`, and may miss diagnosis through Claude's `Grep` and `Glob`
+(R-28 F-06); and with overlapping Codex commands, the report-before-save check takes the first save to
+complete, not the first to start, so it can pass a report that came later (R-28 F-08). Secret safety is
+not proven either: the checks find planted values and the listed patterns only, and no test covers the
+runner's own use of the session-file scan and the publish folder.
 
 Not handled: when `save` dies after linking the report and before printing its result, the
 conversation never receives the name, so a later run counts that report as history (R-9 F-08).
@@ -770,6 +781,7 @@ None.
 - D-20: A recorded run of a refused or declined Codex save. From: R-24 F-14, stated limit. Verdict: pending.
 - D-21: Measuring whether the retro's candidates prove useful in practice, and improving the retro from that measure ([#214](https://github.com/michielvha/vh-adlc/issues/214)). From: owner cut on 2026-11-28. Verdict: pending.
 - D-22: Adoption tracking: an adoption state per saved candidate, a fixed-text command to record it, and a read-only usefulness report, built as its own feature on this branch's record format and command set ([#220](https://github.com/michielvha/vh-adlc/issues/220)). From: owner cut on 2026-11-28. Verdict: pending.
+- D-23: Recorded-run checks precise beyond secret safety, including R-28 F-06 and the rest of R-28 F-08. From: R-28 F-06, stated limit. Verdict: pending.
 
 ## Review Log
 
