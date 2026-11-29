@@ -1,6 +1,6 @@
 ---
 status: planned
-status_description: "Owner saves the Markdown returned in chat. Owner accepted the spec. Task breakdown is next."
+status_description: "Owner saves the Markdown returned in chat. Owner accepted the spec. Implementation tasks are ready."
 issue: null
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
@@ -79,7 +79,11 @@ Use synthetic conversations for reply checks. In an ordinary authorized interact
 
 ## Tasks
 
-None yet.
+- [ ] T1 `tests/vh-adlc/handoff/reply.test.ts`, `tests/vh-adlc/handoff/fixtures/` - add the reply, missing-evidence, redaction, invocation and continuation fixtures. The operation contract check fails while the candidate skill is absent (AC-01, AC-05, AC-06)
+- [ ] T2 `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-handoff/agents/openai.yaml` - add the reply-only content operation and explicit invocation settings. The installed-instruction and fixture contract checks introduced in T1 pass (AC-01, AC-05, AC-06)
+- [ ] T3 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts` - check content operation registration and the updated installation and workflow inventories. The inventory checks fail against the prior package and guides (AC-04)
+- [ ] T4 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/get-started/installation.md`, `docs/user-guides/workflows.md` - bump both manifests and document native discovery, copying and continuation. The full package checker and the documented local mirror and Antigravity discovery checks pass (AC-04)
+- [ ] T5 `tests/vh-adlc/handoff/` - bind synthetic reply and continuation evidence to each CLI's active installed candidate. Check the actual redacted note, saved Markdown, fresh-session continuation, and positive and negative invocation turns. Verify the explicit note preserves an artifact reference while marking its unseen fact unknown. Record the native traces, or mark any unavailable authorized run unverified (AC-01, AC-04, AC-05, AC-06)
 
 ## Open Questions
 
