@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { runtimePolicyBinding } from "../../../plugins/vh-adlc/scripts/docs-drift/bootstrap";
 import { bindingFixture } from "./binding-fixture";
 import { afterAll, expect, spyOn, test } from "bun:test";

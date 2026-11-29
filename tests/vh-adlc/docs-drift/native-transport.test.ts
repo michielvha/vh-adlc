@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { nativeServiceProgram } from "./native-service-fixture";
 import { nativePushArguments } from "../../../plugins/vh-adlc/scripts/docs-drift/git-success";
 import { nativeMutationArguments } from "../../../plugins/vh-adlc/scripts/docs-drift/success";

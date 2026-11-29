@@ -1,4 +1,5 @@
 /** Real retained dispatch with a toy native client and fake read-only GitHub; no model/provider trial. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

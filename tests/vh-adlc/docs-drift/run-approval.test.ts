@@ -1,4 +1,5 @@
 /** Exact local approval retention only. These synthetic manifests grant no execution in this test. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

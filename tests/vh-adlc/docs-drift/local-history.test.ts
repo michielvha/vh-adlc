@@ -1,4 +1,5 @@
 /** Owned Git and observed-shaped invocation metadata fixtures, without model or hosted acceptance. */
+import "../prepare-binary";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { chmodSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
