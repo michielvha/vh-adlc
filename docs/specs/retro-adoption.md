@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; revised for R-22; waiting for a scoped host review and the owner's acceptance."
+status_description: "Draft: accepted at R-13 (8a050cd2), reopened and rewritten for the bounded report with a confirmation before each write; the host gating review the owner chose, R-22, and R-23 on its fixes are clean at a904876a; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
@@ -517,6 +517,7 @@ None.
 | 2026-11-29 | R-20 | spec | `eb1305e8` | gpt-6.2-sol | procedural | Review of the confirmed flow (option B1): 6 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-21 | spec | `a00d0a04` | gpt-6.2-sol | procedural | 7 blocking, 7 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-29 | R-22 | spec | `b553805d` | claude-opus-5-5 | procedural | Host gating pass chosen by the owner after R-21 (option F), in place of another Codex spec pass: no blocking, 1 should-fix, 1 nit |
+| 2026-11-29 | R-23 | spec | `a904876a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-22 fixes: no findings |
 
 ### R-1
 
@@ -2015,6 +2016,10 @@ SEVERITY: nit
 WHERE: Acceptance Criteria AC-08
 EVIDENCE: The reworded AC-08 says "an answer by name or number that fits proposals of the list in the conversation leads to a plan holding exactly those". Design's Recording, which handles that answer, asks and plans nothing when a name fits several proposals, and gives the reason when `adopt` refuses the plan or the plan arrives incomplete. AC-05 states those exceptions and AC-08 does not. The recorded answered run names each proposal unambiguously and its plan succeeds, so the proof is not affected.
 PROPOSAL: Write "that fits exactly one proposal each" and "leads to a plan request for exactly those, shown as AC-05 says when a complete plan comes back".
+
+### R-23
+
+NO FINDINGS
 
 ## Sources
 
