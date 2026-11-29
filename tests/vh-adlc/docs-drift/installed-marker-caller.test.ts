@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import * as filesystem from "node:fs";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";

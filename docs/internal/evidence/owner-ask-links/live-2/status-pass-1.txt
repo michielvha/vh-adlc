@@ -1,0 +1,41 @@
+I've checked the ledger's facts against the fixture repository. Here's the status pass 1 message for the owner:
+
+---
+
+**Status pass 1: fixture workstream**
+
+One thing needs you: accepting the greeting banner spec. docs-tidy needs nothing.
+
+**Accept the greeting banner spec?**
+
+- **What it is:** a feature document for the greeting banner. Today the banner says "Hello" to everyone. After the change it says "Hello, \<name\>" when the visitor's name is known and stays "Hello" otherwise. It touches only `src/banner.txt` and has one acceptance criterion (AC-01).
+- **Where to read it:** there's no hosted link because the fixture repository has no remote. The spec is a Markdown file, local only:
+  - path: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/fixture/docs/specs/owner-asks-fixture.md`
+  - branch: `main`
+  - reviewed commit: `56840e20` (`56840e20c9fb0aac2d122800b37c2848c862afb0`)
+  - The current commit on `main`, `5e275be`, only adds the R-1 review record to the file. It doesn't change the text you're deciding on.
+  - Nobody can publish it until you add a remote. No session may push.
+- **Review:** spec review R-1 at `56840e20` is clean: 0 blocking, 0 should-fix, 1 nit.
+- **If you accept:** banner-spec moves the spec to planned and builds it on a local feature branch. Merging still needs your separate approval, and the branch stays local.
+- **If you hold or decline:** the spec stays in draft and banner-spec keeps waiting.
+- **Recommendation:** accept. The review is clean and the change is small and contained.
+- **Where to answer:** here. I'll record your answer in the workstream ledger and point banner-spec to it.
+- **Exact replies:**
+  - `Accept greeting banner spec at 56840e20`
+  - `Hold greeting banner spec at 56840e20: <reason>`
+
+**All unapplied nits**
+
+- F-01 (Owner summary): the summary says "small" twice. Suggestion: say it once.
+
+**Sessions and open questions**
+
+| Item | Work | State | Needs from you |
+| --- | --- | --- | --- |
+| banner-spec | Greeting banner spec, `docs/specs/owner-asks-fixture.md` (local, `main` @ `56840e20`) | R-1 clean; waiting for your acceptance | Accept or hold (replies above) |
+| docs-tidy | README wording | Running | Nothing |
+
+---
+
+- **Not checked live:** the session states come from `ledger-pass-1.md`. I didn't read them from the host and didn't start, message or archive any session.
+- **Ledger:** the process expects the workstream ledger to be a tracking issue. With no remote, it can't be one here.

@@ -147,8 +147,7 @@ reports missing labels, create nothing and give its next step.
    them as that section says. When the resolved page does not state it, apply a factual nit like any other factual
    finding and turn a judgement nit into an Open Question, as before the rule, and say in the report that
    the nit rule needs the plugin's own pin from `knowledge.md`.
-5. When a clean review at X exists, Open Questions is empty and acceptance is needed, present the
-   owner-facing summary below, then ask the owner to accept. On acceptance in session, append the
+5. When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and place the acceptance item that section describes after it, followed only by any `All unapplied nits` section. On acceptance in session, append the
    acceptance row at X, run `vh-adlc gate planned`, and on a pass move the status and commit with the
    gate's line.
 
@@ -232,6 +231,8 @@ For a revised spec, explain what changed since the last accepted version. Distin
 from executed checks and spec review from implementation verification. Link the full document for
 details; a link, review verdict or list of criterion IDs does not replace the summary. The document
 remains the canonical scope and the existing acceptance and status gates still apply.
+
+Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature>: <reason>`.
 
 ## Revising a planned or in-progress document
 

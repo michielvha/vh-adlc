@@ -1,0 +1,24 @@
+**Status pass 1, workstream [michielvha/vh-adlc#179](https://github.com/michielvha/vh-adlc/issues/179)**
+
+The blog visual reading session ran its suite on the final package, and the run passed. Its feature document, [docs/specs/blog-visual-reading.md at 4456ccd](https://github.com/michielvha/vh-adlc/blob/4456ccd/docs/specs/blog-visual-reading.md), now needs your acceptance. That decision is the only thing holding the session up. Its pull request is [michielvha/vh-adlc#75](https://github.com/michielvha/vh-adlc/pull/75).
+
+**What you would be accepting: blog visual reading**
+
+- **Problem:** The blog operation adds a visual only when the prose can't explain something. Founder stories and opinion pieces therefore arrive as long walls of text, and you had to ask for visuals and pull quotes by hand.
+- **New articles:** Every new article of 800 words or more gets a visual reading pass. The writer places illustrations, relevant product images or exact attributed quotes from your notes between paragraphs. It adds no filler, invents no quotes or charts, and never presents an illustration as product UI. A shorter article may skip visuals, but it has to say why on a fixed handoff line.
+- **Existing articles:** Wording-only revisions and review-only runs don't touch visuals; they report missing ones as findings. Adding visuals to older articles happens only when you ask for it.
+- **Images:** The writer creates or edits image files only when your request or the project's instructions allow it. Every image points to a file in the project, never a remote URL.
+- **Editor:** The independent editor now opens each image and flags long stretches of prose with no break and repeated pull quotes. It gains a fourth return line for presentation repairs.
+- **Proof:** Static contract tests and 19 native scenarios (10 new, 9 rerun), recorded in the blog evidence README. Five review gaps are deferred to a follow-up issue. CI runs at ship and must pass before any merge.
+
+**Waiting on you**
+
+| Item | State | Read | What your answer authorizes | Where to answer | Exact reply |
+| --- | --- | --- | --- | --- | --- |
+| Blog visual reading: spec acceptance | Suite passed; waiting on acceptance | [Feature document at 4456ccd](https://github.com/michielvha/vh-adlc/blob/4456ccd/docs/specs/blog-visual-reading.md), [PR #75](https://github.com/michielvha/vh-adlc/pull/75) | **Accept:** moves the feature to planned and lets the session implement it on its branch. Merging PR #75 still needs your separate approval. **Hold:** nothing changes, and the session revises what you name. | Here in the orchestrator session or in the blog session. I'll record your answer, dated, in the ledger and point the session to it. | `Accept blog visual reading at 4456ccd` or `Hold blog visual reading: <what to change>` |
+
+| Sub-session | Host state | Last report | Next step |
+| --- | --- | --- | --- |
+| Blog visual reading ([PR #75](https://github.com/michielvha/vh-adlc/pull/75)) | Idle | Suite run passed on the final package | Implement, once you accept |
+
+The only open question for you is the blog visual reading acceptance above.

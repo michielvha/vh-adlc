@@ -1,0 +1,11 @@
+hash.ts on the locked vh-adlc 0.49.0 binary, 2026-11-29, 100 calls a round, three rounds.
+
+Owner's Mac, darwin_arm64, Bun 1.4.5:
+hash ms 2.66 settings read ms 3.01
+hash ms 2.60 settings read ms 3.02
+hash ms 2.59 settings read ms 3.02
+
+fedora-43, linux_amd64, Intel(R) Core(TM) i7-7700K CPU @ 4.20GHz, no sha_ni in /proc/cpuinfo, Bun 1.4.3, load 1.9:
+hash ms 18.59 settings read ms 2.11
+hash ms 19.40 settings read ms 1.79
+hash ms 17.50 settings read ms 1.81

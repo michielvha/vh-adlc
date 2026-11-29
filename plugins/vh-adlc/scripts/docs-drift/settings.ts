@@ -1,4 +1,4 @@
-import { readGit, verifiedHelperEnvironment } from "./git";
+import { readGit, readGitWithEnvironment, verifiedHelperEnvironment } from "./git";
 import { readYAML } from "../settings-file";
 import { protocolPath, sha256 } from "./protocol";
 import { PUBLISHER_ENTRIES, sameLogin, type PublisherEntry } from "./identity";
@@ -506,18 +506,40 @@ export function settingsProjections(settings: Settings): { ordinary: Record<stri
 }
 
 /** Read immutable Git blob bytes. Dirty checkout files and aliases cannot replace policy. */
-export function loadCommittedSettings(repo: string, sourceCommit: string): { settings: Settings; settings_sha256: string; source_commit: string } {
+export function loadCommittedSettings(repo: string, sourceCommit: string): CommittedSettings {
   if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(sourceCommit)) invalid("source_commit");
-  const resolved = readGit(repo, "rev-parse", "--verify", "--end-of-options", sourceCommit + "^{commit}").toString().trim();
+  const rows = readGit(repo, "ls-tree", "-z", sourceCommit, "--", ...SETTINGS_CONFLICTS, SETTINGS_PATH).toString("utf8").split("\0").slice(0, -1);
+  if (SETTINGS_CONFLICTS.some(path => rows.some(row => row.endsWith("\t" + path)))) invalid("settings suffix conflict");
+  const match = rows.length === 1 ? /^(100644|100755) blob ([a-f0-9]{40}(?:[a-f0-9]{24})?)\t(.*)$/u.exec(rows[0]) : null;
+  if (!match || match[3] !== SETTINGS_PATH) invalid("committed settings file");
+  // One process shows that the ID names a commit and returns the settings blob's bytes.
+  const output = readGitWithEnvironment(repo, ["cat-file", "--batch-command"], { PATH: process.env.PATH },
+    Buffer.from("info " + sourceCommit + "\ncontents " + match[2] + "\n"));
+  const commitEnd = output.indexOf(10), blobEnd = output.indexOf(10, commitEnd + 1);
+  if (/^([a-f0-9]+) commit [0-9]+$/u.exec(output.subarray(0, commitEnd).toString("ascii"))?.[1] !== sourceCommit) invalid("source_commit");
+  const blob = /^([a-f0-9]+) blob (0|[1-9][0-9]*)$/u.exec(output.subarray(commitEnd + 1, blobEnd).toString("ascii"));
+  const start = blobEnd + 1, end = start + Number(blob?.[2]);
+  if (blob?.[1] !== match[2] || output.length !== end + 1 || output[end] !== 10) invalid("committed settings file");
+  return parseCommittedSettings(output.subarray(start, end), sourceCommit);
+}
+
+export type CommittedSettings = { settings: Settings; settings_sha256: string; source_commit: string };
+const SETTINGS_PATH = ".vh-adlc/docs-drift.yaml", SETTINGS_CONFLICTS = [".vh-adlc/docs-drift.json", ".vh-adlc/docs-drift.yml"];
+
+/** Refuse an ID that Git resolves to another object, as a committed settings read does. */
+export function requireExactCommit(sourceCommit: string, resolved: string): void {
   if (resolved !== sourceCommit) invalid("source_commit");
-  const selected = ".vh-adlc/docs-drift.yaml";
-  for (const suffix of ["json", "yml"]) {
-    if (readGit(repo, "ls-tree", "-z", sourceCommit, "--", `.vh-adlc/docs-drift.${suffix}`).length !== 0) invalid("settings suffix conflict");
-  }
-  const entry = readGit(repo, "ls-tree", "-z", sourceCommit, "--", selected).toString("utf8");
-  const match = /^(100644|100755) blob ([a-f0-9]{40}(?:[a-f0-9]{24})?)\t\.vh-adlc\/docs-drift\.yaml\0$/u.exec(entry);
-  if (!match) invalid("committed settings file");
-  const bytes = readGit(repo, "cat-file", "blob", match[2]);
+}
+
+/** Read settings from a complete tree inventory of a verified commit. It lists every row's path, directories and duplicates included. */
+export function settingsFromTree(sourceCommit: string, paths: readonly string[], blobs: ReadonlyArray<{ path: string; mode: string; bytes: Buffer }>): CommittedSettings {
+  if (SETTINGS_CONFLICTS.some(path => paths.includes(path))) invalid("settings suffix conflict");
+  const selected = blobs.filter(blob => blob.path === SETTINGS_PATH);
+  if (selected.length !== 1 || paths.filter(path => path === SETTINGS_PATH).length !== 1 || !["100644", "100755"].includes(selected[0].mode)) invalid("committed settings file");
+  return parseCommittedSettings(selected[0].bytes, sourceCommit);
+}
+
+function parseCommittedSettings(bytes: Buffer, sourceCommit: string): CommittedSettings {
   const value = readYAML(bytes, reason => { throw new SetupRequired(reason); }, { offline: true, environment: verifiedHelperEnvironment() });
   return { settings: parseSettings(value), settings_sha256: sha256(bytes), source_commit: sourceCommit };
 }

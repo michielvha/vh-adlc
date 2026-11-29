@@ -1,4 +1,5 @@
 /** Synthetic exact native observations. No effect execution or owner permission is supplied. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";

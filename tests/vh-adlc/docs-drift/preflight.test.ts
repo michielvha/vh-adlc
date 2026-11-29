@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { selectProductionRuntime, withRuntimeValidation } from "../../../plugins/vh-adlc/scripts/docs-drift/bootstrap";

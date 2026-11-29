@@ -1,4 +1,5 @@
 /** Owned native-service integration with the ordinary Actions-token REST allowance. No live API or model operation. */
+import "../prepare-binary";
 import { expect, spyOn, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

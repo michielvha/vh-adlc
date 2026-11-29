@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { publisherActor } from "../../../plugins/vh-adlc/scripts/docs-drift/identity";
 import { afterAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";

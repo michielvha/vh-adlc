@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { appendInvalidation, appendRecoveryOnly, readJournal, writePlanObject } from "../../../plugins/vh-adlc/scripts/docs-drift/journal";
 import { retainAbsence, retainLookup } from "../../../plugins/vh-adlc/scripts/docs-drift/observations";
 import { executeAttempt, PublicationExecutionError } from "../../../plugins/vh-adlc/scripts/docs-drift/attempts";

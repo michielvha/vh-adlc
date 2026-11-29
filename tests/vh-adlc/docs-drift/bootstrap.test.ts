@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import * as filesystem from "node:fs";
 import { installedSettingsFixture } from "./settings-fixture";
 import { afterAll, expect, spyOn, test } from "bun:test";

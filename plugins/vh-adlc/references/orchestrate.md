@@ -157,6 +157,8 @@ Verify every fact and link before relaying it.
 
 Batch new or changed owner questions into one message. Summarize each in the orchestrator chat with the work name, decision and exact revision or action, options, recommendation, what the answer allows, and the reply to give. Link the evidence so the owner can verify it if needed.
 
+In the table that ends each status pass, give every open owner question as `references/loop.md` (Link the work you refer to) lays it out, and when nothing waits on the owner, say so in one line, so the owner never has to look back at an earlier message.
+
 Relay each interface contract from the producing session to every consumer when it changes, and record it in the workstream ledger.
 
 Each shared code area has one owning session at a time.
