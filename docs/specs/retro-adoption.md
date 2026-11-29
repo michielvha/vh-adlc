@@ -476,7 +476,8 @@ version, and `adopt` refuses to write over its slot.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000`: 148 pass, 0 fail, the existing history tests unedited.
 - [x] T4 `tests/vh-adlc/retro/usefulness.test.ts` - the AC-03 row's cases, its catalog case left to T11; fails because the command does not exist (AC-03)
       Evidence: `bun test tests/vh-adlc/retro/usefulness.test.ts` failed before the command existed: "Cannot find module '../../../plugins/vh-adlc/scripts/retro/usefulness'".
-- [ ] T5 `plugins/vh-adlc/scripts/retro/adoption.ts`, `plugins/vh-adlc/scripts/retro/usefulness.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - event reading, the bounded result and the command; T4 passes (AC-03)
+- [x] T5 `plugins/vh-adlc/scripts/retro/adoption.ts`, `plugins/vh-adlc/scripts/retro/usefulness.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - event reading, the bounded result and the command; T4 passes (AC-03)
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS: 161 pass, 0 fail; typecheck.sh exit 0; 19 single-line mutations of adoption.ts and usefulness.ts, the macOS access check among them, each failed usefulness.test.ts.
 - [ ] T6 `tests/vh-adlc/retro/adopt.test.ts` - the AC-01 and AC-02 rows' cases; fails because the command does not exist (AC-01, AC-02)
 - [ ] T7 `plugins/vh-adlc/scripts/retro/save.ts`, `plugins/vh-adlc/scripts/retro/adopt.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - the exported folder check and write loop, the plan and the write; T6 and `save*.test.ts` pass, the latter unedited (AC-01, AC-02)
 - [ ] T8 `tests/vh-adlc/retro/adopt-handoff.test.ts` - plans and writes through a real quoted heredoc, with hostile input and with report folders whose paths hold a quote, `$(...)`, a backtick and a newline; nothing runs, a correct write is saved and another folder's path is refused (AC-02, AC-06)
