@@ -82,8 +82,50 @@ here and 15 of 20 on main's source (#244). The full module test and the opt-in b
 
 ## Reviews
 
-None yet.
+### R-1
+
+Target: `0ae4c568fce845957911b2c98c122b0ff38ad5d2`. Operator run authorised by the workstream
+orchestrator: a fresh private clone on sw-dev, `codex exec -m gpt-6.2-sol -s workspace-write`, which left
+the clone clean at that commit.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/remote-gui-flakes.md:9` and `:65`, requested outcome and phone evidence
+EVIDENCE: Issue #188 records failures at the first-tap focus assertion, including run `46027026365`, and at the Firefox framebuffer assertion in run `46090756504`. The record leaves both causes undiagnosed. The focus change at `tests/remote-gui/mobile.e2e.test.js:221` adds diagnostics. The ordered POSTs address stale fixture reports, and the record supplies no link between those reports and either failure. [Focus report](https://github.com/michielvha/vh-adlc/issues/188#issuecomment-7223098393) · [Firefox report](https://github.com/michielvha/vh-adlc/issues/188#issuecomment-7231634397)
+PROPOSAL: Keep the task pending until the remaining in-scope failures are diagnosed and their bounded fixes verified, or obtain owner approval to narrow the outcome.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/remote-gui-flakes.md:38`, required checks
+EVIDENCE: On a scratch export of `0ae4c568fce845957911b2c98c122b0ff38ad5d2`, the build passed with VCS stamping disabled, as did vet, tidy, and both lint checks using a binary built from the cached v2.15.0 source. Bun reported 11 passes and 47 skips, including the phone test. The full uncached Go race run failed, with `TestPublicLifecycle` blocked by the sandbox's localhost socket restriction. The targeted listener test stopped at `setsockopt: operation not permitted` with both versions of `listener.go`. The daemon test stopped at fixture startup with both versions of `identity_test.go`. No remote-gui CI result for the exact commit was verified.
+PROPOSAL: Run the affected regressions on a host that supports their sockets and browsers. Capture the expected failures with the fixes removed, then record the required suite and remote-gui CI results for the exact candidate commit.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/remote-gui/internal/session/identity_test.go:263`, post-replacement probe
+EVIDENCE: The probe sends a bare `GET http://localhost/` over the Unix socket. The tailnet proxy rejects that request during origin validation even while the original daemon is healthy, because the request has neither trusted Serve ingress nor an authorized session. The test also follows redirects by default and accepts any terminal 410, while the guard's response at `plugins/remote-gui/internal/session/daemon.go:404` has the distinct body `session cleanup pending`.
+PROPOSAL: Show that the probe can reach the app through the authorized path before replacement and loses access afterward. Disable redirect following and assert the guard-specific denial when checking listener takeover.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/remote-gui-flakes.md:18`, affected paths
+EVIDENCE: Commit `0ae4c568` changes both plugin manifests to `0.5.1` and changes the packaging test to require it. The record attributes the version change to the workstream orchestrator, while the supplied owner authorization covers diagnosis and repair of the CI failures. The task-base diff also includes three spec changes inherited from `origin/main` through `39c37064`. Those spec changes disappear when comparing the target with the merge's second parent.
+PROPOSAL: Exclude the version bump from the repair target or obtain explicit owner authorization for it. Record the upstream merge separately so the task's authored changes are clear when reviewing the full task-base diff.
+```
+
+Disposition. F-03: the probe no longer follows redirects and requires the guard's own message; the missing
+authorized client is #241. F-04: main was merged into the branch at `39c37064`, so the task-base diff also
+shows main's spec commits; the authored changes are the listed paths. The version change and F-01 await the
+orchestrator. F-02: the reviewer's sandbox blocked sockets; the failing-first runs are in Evidence and ran
+outside it.
 
 ## State
 
-Review pending.
+Active: R-1 has open findings. A renewed review of the final commit is needed.

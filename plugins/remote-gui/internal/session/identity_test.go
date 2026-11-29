@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -260,7 +261,7 @@ func TestDaemonReplacementRevokesTheSession(t *testing.T) {
 	asked := time.Now()
 	bound, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	client := &http.Client{Transport: transport}
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for denied := false; !denied; {
 		request, e := http.NewRequestWithContext(bound, http.MethodGet, "http://localhost/", nil)
 		if e != nil {
@@ -269,6 +270,7 @@ func TestDaemonReplacementRevokesTheSession(t *testing.T) {
 		response, e := client.Do(request)
 		switch {
 		case e == nil:
+			body, _ := io.ReadAll(response.Body)
 			_ = response.Body.Close()
 			t.Logf("the proxy listener answered %d %v after the first request", response.StatusCode, time.Since(asked))
 			if response.StatusCode == http.StatusOK {
@@ -278,6 +280,9 @@ func TestDaemonReplacementRevokesTheSession(t *testing.T) {
 				t.Fatalf("the proxy listener answered %d instead of a denial", response.StatusCode)
 			}
 			denied = response.StatusCode == http.StatusGone
+			if denied && !strings.Contains(string(body), "session cleanup pending") {
+				t.Fatalf("the denial did not come from the guard: %q", body)
+			}
 		case errors.Is(e, syscall.ECONNRESET), errors.Is(e, io.EOF):
 			t.Logf("the closing supervisor dropped a request after %v: %v", time.Since(asked), e)
 		default:
