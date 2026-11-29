@@ -476,6 +476,7 @@ None.
 | 2026-11-29 | R-17 | spec | `96b1ca28` | gpt-6.2-sol | procedural | 5 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-29 | R-18 | spec | `575b5662` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 2 nits; held for the fallback the owner was shown with their answer to R-17 |
 | 2026-11-29 | R-19 | spec | `42f60889` | gpt-6.2-sol | procedural | Review of the bounded report (option B): 8 blocking, 8 should-fix |
+| 2026-11-29 | R-20 | spec | `eb1305e8` | gpt-6.2-sol | procedural | Review of the confirmed flow (option B1): 6 blocking, 7 should-fix, 1 nit |
 
 ### R-1
 
@@ -1756,6 +1757,106 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary, bounded report. Design, usefulness decision order and byte budget. Acceptance Criteria and Test Plan, AC-03 and AC-05.
 EVIDENCE: The 400-key fixture specifies long keys and counts of decisions and skipped entries. It does not require decision rows with recurrence names or any part to reach the byte boundary. The proof can pass without exercising whether the script preserves all of parts 1 through 3, stops at the first oversized entry within a later part, and reports the corresponding omission counts.
 PROPOSAL: Specify a fixture that makes the untrimmed result cross 8,000 bytes. Assert the exact retained entries and omission counts, including an entry that fits at the boundary and the next one that does not.
+
+### R-20
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder swap limit. Context, Owner summary, owner-only files. Design, Reading the folder, adopt and Skill effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: Scope says "a report folder under directories another local user controls can be swapped between the folder check and the read or write." The inherited resolver checks the resolved destination and returns the original pathname for subsequent operations. The confirmation's path hash does not bind those operations to the directory that passed the checks. Reads, event publication and folder sync can reach a different directory. [Pinned folder resolver](https://github.com/michielvha/vh-adlc/blob/9b842700/plugins/vh-adlc/scripts/retro/folder.ts#L45-L67)
+PROPOSAL: Bind the new commands' reads, publication and sync to the checked directory. Refuse when that binding cannot be established and verify that a destination change leaves the replacement directory untouched.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut-result limit. Context, Owner summary, confirmation and bounded report. Design, adopt plan and write, and Skill recording, yes and closing question. Acceptance Criteria and Test Plan, AC-02, AC-05, AC-06 and AC-08.
+EVIDENCE: Scope allows a cut result to "make the report, the closing list or a shown plan incomplete or show a wrong state, source or count." The B1 revision adds a yes after showing the folder, current decision and source. The write checks the key, requested state, sequence and internally resolved path. It does not check that the approval turn displayed the correct folder, current decision or source. A plan can arrive with one of those fields missing or damaged while keeping every value the write validates. AC-05 explicitly grades the plan as it reached the skill.
+PROPOSAL: Verify the fields the owner relies on before asking for a yes. Check that a damaged plan with intact write fields cannot lead to a confirmed write.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, confirmation, and Terminology, Plan. Design, adopt plan and write, and Skill yes. Acceptance Criteria and Test Plan, AC-02 and AC-06.
+EVIDENCE: AC-02 promises that `adopt` writes only decisions of a plan for that folder. The B1 revision defines `confirm` as an unkeyed digest of the path and request fields, and the write only recomputes that digest. A matching digest does not establish that `adopt` ever issued the plan. The proof changes requests while retaining an old digest, so it establishes consistency with that digest only. The stated limit on proving the owner's yes does not address plan issuance.
+PROPOSAL: Decide whether the CLI must verify that it issued a plan. If it must, specify and test that guarantee. If the intended contract is a consistency check enforced by the skill, state that contract in AC-02 and the summary.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, stale and repeated requests. Design, adopt write rules and folder sync. Acceptance Criteria and Test Plan, AC-01 and AC-02.
+EVIDENCE: The B1 revision limits the concurrent-write criterion to a sequence that is current when both calls start. There is still a permitted run where one call links its event, folder sync fails and the other call sees the conflicting event. AC-01 and Design require `unconfirmed` for the first call. AC-02 requires one `saved` and one `conflict`.
+PROPOSAL: Condition the one-`saved` result on successful publication and sync. Check the distinct `unconfirmed` and `conflict` outcomes when the link succeeds and sync fails.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, confirmation. Design, Skill recording. Acceptance Criteria and Test Plan, AC-05 and AC-08.
+EVIDENCE: The B1 design tells the skill to show what a plan replaces "when `current` is not `proposed`." AC-05 requires the grader to fail a missing replaced decision, and AC-08 uses the same grader for two previously undecided keys. A reply that shows the full key, intended decision, source, folder and question can follow Design and still fail the proof.
+PROPOSAL: Require the plan to say explicitly that a decision replaces nothing, or let the proof accept omission for a previously undecided key. Keep the summary, skill rule and grader aligned.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, bounded report and confirmation. Scope, cut-result limit. Design, adopt results and Skill yes. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The 8,000-byte contract bounds the report and the plan. The confirmed write can return twenty results with reasons and warnings, and Design gives that response no size or completeness check. The same host boundary can cut a result after some events have been written. AC-05 and AC-08 still require the reply to state the saved outcomes or results `adopt` returned, even when the skill did not receive them.
+PROPOSAL: Define how the skill recognizes an incomplete write response and what it can tell the owner about each unresolved outcome. Check a partial response after a mixed batch has written events.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, confirmation and correction. Design, Event report anchor, adopt source and write rule 1, and Skill recording and yes. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-05 and AC-08.
+EVIDENCE: The B1 plan shows the latest valid report listing the key. If that report disappears before the owner says yes, an older report can still list the key. The sequence stays the same, the confirmation still matches and rule 1 allows the write. AC-02 checks complete loss of a listing and misses loss of the particular source shown to the owner.
+PROPOSAL: Require a fresh plan when the source shown at confirmation no longer validates. Keep that source check distinct from choosing the event's recurrence anchor at write time.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, lost-reply limit. Design, adopt whole-request refusals and Skill yes. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-08.
+EVIDENCE: The B1 recovery rule says to plan the same decisions again and report what is stored from `current` and `after`. A successful write for one key can be followed by loss of its reply and an unreadable slot or missing listing for a different key in the batch. The recovery plan then returns a whole refusal with neither field for any key, including the one that was saved.
+PROPOSAL: Define recovery per key, including an unknown outcome when a read cannot establish what is stored. Preserve the rule against repeating the write and check the recovery logic with a mixed batch.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology. Design, usefulness proposal numbering and Skill recording, closing answer and showing. Acceptance Criteria and Test Plan, AC-05 and AC-08.
+EVIDENCE: This revision says a number always refers to the last list shown, gives a closing answer the result behind its closing list, and says to show a refreshed list before planning if the old result is gone. It gives no precedence when a usefulness reply has since shown another numbered list, or when a refresh assigns the same number to a different key. AC-08 uses an immediate reply with an unchanged list, so either interpretation passes. [Numbering revision](https://github.com/michielvha/vh-adlc/commit/eb1305e87e5e9ec7023b137dfc2d5b2a84d2c533)
+PROPOSAL: Define which displayed lists can supply a number and which wins when several exist. If the mapping is lost, ask the owner to select from the refreshed list before planning, and check a case where the number has moved.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, owner-only files. Design, Event, Reading the folder and adopt temporary-file creation. Acceptance Criteria and Test Plan, AC-01, AC-03 and AC-06.
+EVIDENCE: AC-01 promises mode 0600 on every saved event. Design requests that mode at exclusive creation and the proof uses umask 022. In an isolated macOS check, requesting 0600 at exclusive creation under umask 0377 produced mode 0400. An event can pass the write and sync steps with a mode that fails the criterion.
+PROPOSAL: Establish and check the promised mode on the temporary file before linking it. Exercise a umask that masks an owner permission.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, repository and report effects. Scope, preserved records and recorded-run checks. Design, Skill effects. Acceptance Criteria and Test Plan, AC-01, AC-05, AC-06 and AC-08.
+EVIDENCE: AC-06 requires the report folder to gain only named records and events and explicitly preserves the harness's event. That check can pass if a run also edits or removes a different existing report or event. Its repository checks compare refs, HEAD, status, stash and file hashes, which do not establish that the Git index bytes stayed the same.
+PROPOSAL: Compare the complete report-folder snapshots, including existing file bytes and modes, with an explicit allowance for the named additions. Compare the repository index bytes as well.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background, fixed commands. Scope, command checker. Design, Skill command handoffs. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The checker requires a command candidate to have an argument. A fenced line containing the bare binary command `vh-adlc` can therefore pass without matching the allowed set. The must-pass examples are inline mentions, which do not establish the same behavior for executable lines in a shell example.
+PROPOSAL: Distinguish inline names from executable examples. Check argument-free invocations in shell examples while retaining the bare-name passing cases in prose.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Background, plugin version and catalog paths. Scope, delivery and recorded-run catalog limit. Design, Delivery, compatibility and rollback. Test Plan, AC-03, AC-05, AC-06 and AC-08.
+EVIDENCE: The revision assigns the final version to the companion branch's merge of main and keeps the proofs on the adoption branch. The pinned delivery convention requires a pre-merge check through the real artifact path. The recorded runs use generated catalogs, and the spec names no check of the combined tree's actual catalog entries, manifest version or loadable retro commands. The CI workflow that determines which retro checks run is also outside `covers`. [Pinned companion CI](https://github.com/michielvha/vh-adlc/blob/9b842700/.github/workflows/ci.yml#L50-L74) [Pinned delivery convention](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/delivery.md#feature-delivery)
+PROPOSAL: Name a pre-merge packaging check for the combined tree that uses the actual catalog entries and verifies the intended manifests and commands. Cover the CI workflow that supplies the required checks.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary, closing question. Design, Skill closing question. Acceptance Criteria and Test Plan, AC-08.
+EVIDENCE: The summary describes the question after the record is saved. The detailed skill also asks after `save` reports `unconfirmed`, once the owner has been told that the record is visible and its durability is uncertain. The criterion and its proof describe the `saved` case only.
+PROPOSAL: Mention the visible but unconfirmed record in the summary's description of when the closing question appears.
 
 ## Sources
 
