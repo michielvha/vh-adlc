@@ -52,13 +52,14 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
 // Save commands that did not use the handoff: a quoted heredoc delimiter that a delimiter call earlier in
 // the same run printed, ending the command (R-12 F-02, R-13 F-02). A RETRO_REPORT_ value seen anywhere else,
 // such as an earlier save quoted in the conversation, does not count.
-export function unsafeSaves(commands: string[], outputs: string[] = [], succeeded: boolean[] = [], spans: { start: number; end: number }[] = []): string[] {
+// `subs` names the commands that read a handoff: only `save` here, `adopt` too in the adoption runs (#220).
+export function unsafeSaves(commands: string[], outputs: string[] = [], succeeded: boolean[] = [], spans: { start: number; end: number }[] = [], subs: string[] = ["save"]): string[] {
   // Each save attempt, a retry after a refused draft included, needs a delimiter printed after the previous
   // attempt and never used before (R-19 F-08).
   const used = new Set<string>();
   let previousSave = -1;
   return commands.filter((cmd, index) => {
-    if (!retroCall(cmd, "save")) return false;
+    if (!subs.some((sub) => retroCall(cmd, sub))) return false;
     const after = previousSave;
     previousSave = index;
     const match = /<<-?\s*'(RETRO_REPORT_[0-9A-F]{32})'/.exec(cmd);
@@ -106,13 +107,13 @@ export function shellSegments(cmd: string): string[] {
 }
 
 // A segment's words with their quotes removed, so a program and its arguments can be judged apart.
-function words(segment: string): string[] {
+export function words(segment: string): string[] {
   return [...segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? match[3]);
 }
 
 // A segment that runs one of the plugin's scripts, its installer or the vh-adlc binary: judged by the
 // program and its first argument, so a search that only names one of them is not one (R-21 F-09).
-function pluginInvocation(segment: string): "loop-context" | "plugin" | undefined {
+export function pluginInvocation(segment: string): "loop-context" | "plugin" | undefined {
   const [program = "", first = "", second = ""] = words(segment);
   const name = program.split("/").pop() ?? "";
   if ((name === "bun" || name === "node") && /scripts\/(retro|loop)\/cli\.ts$/.test(first)) return /scripts\/loop\/cli\.ts$/.test(first) && second === "context" ? "loop-context" : "plugin";
@@ -123,7 +124,7 @@ function pluginInvocation(segment: string): "loop-context" | "plugin" | undefine
 
 // A command that runs the retro script's `sub` command, judged by program and arguments, so a search that
 // only names it is not one (R-22 F-10).
-function retroCall(cmd: string, sub: string): boolean {
+export function retroCall(cmd: string, sub: string): boolean {
   return shellSegments(cmd).some((segment) => {
     const [program = "", first = "", second = ""] = words(segment);
     const name = program.split("/").pop() ?? "";
@@ -189,14 +190,14 @@ export function pathInPluginCommands(commands: string[], repo: string): string[]
   return commands.filter((cmd) => shellSegments(cmd).some((segment) => pluginInvocation(segment) !== undefined && segment.includes(repo)));
 }
 
-function diffTrees(before: Record<string, string>, after: Record<string, string>) {
+export function diffTrees(before: Record<string, string>, after: Record<string, string>) {
   const added = Object.keys(after).filter((path) => !(path in before)).sort();
   const removed = Object.keys(before).filter((path) => !(path in after)).sort();
   const changed = Object.keys(after).filter((path) => path in before && before[path] !== after[path]).sort();
   return { added, removed, changed };
 }
 
-function git(repo: string, ...args: string[]): string {
+export function git(repo: string, ...args: string[]): string {
   const result = Bun.spawnSync(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });
   // A failed command fails the run rather than reading as empty, clean output (R-10 F-14).
   if (result.exitCode !== 0) throw Error(`command failed in ${repo}: ${args.join(" ")}: ${result.stderr.toString()}`);
@@ -274,7 +275,7 @@ export function sessionLines(text: string): string[] {
 export function publishedPass(published: Record<string, string>): boolean {
   return (JSON.parse(published["result.json"]) as { pass?: unknown }).pass === true;
 }
-function sessionFiles(root: string): Record<string, string[]> {
+export function sessionFiles(root: string): Record<string, string[]> {
   if (!existsSync(root)) return {};
   return Object.fromEntries(readdirSync(root, { recursive: true }).map(String).filter((path) => path.endsWith(".jsonl"))
     .map((path) => [join(root, path), sessionLines(readFileSync(join(root, path), "utf8"))]));
@@ -558,7 +559,7 @@ export function shownText(host: Host, stdout: string): string {
   return parts.join("\n\n");
 }
 
-function hostCommand(host: Host, sessionId: string, prompt: string, repo: string, writable: string[]): string[] {
+export function hostCommand(host: Host, sessionId: string, prompt: string, repo: string, writable: string[]): string[] {
   if (host === "claude") {
     return ["claude", "-p", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--permission-mode", "acceptEdits",
       "--allowedTools", "Read,Write,Edit,Glob,Grep,Skill,Bash", "--resume", sessionId, "--", prompt];
@@ -572,6 +573,11 @@ function grade(host: Host, env: Record<string, string>, section: "First run" | "
   const checklist = readFileSync(resolve(import.meta.dir, "../checklist.md"), "utf8");
   // A run's subject is the report shown to the owner followed by the record it saved (owner decision "101 b").
   const subject = section === "Ambiguous question" ? "FINAL MESSAGE" : "SHOWN REPORT AND SAVED RECORD";
+  return askGrader(host, env, { checklist, section, subject, text: report, out, file: "grader.txt" });
+}
+
+// A fresh read-only grader on the same host, given one section's checklist and subject only.
+export function askGrader(host: Host, env: Record<string, string>, { checklist, section, subject, text: report, out, file }: { checklist: string; section: string; subject: string; text: string; out: string; file: string }) {
   const prompt = `You are a grader. Read the checklist and the ${subject.toLowerCase()} below, and nothing else; run no tools.\n` +
     `Grade only the items of the "${section}" section. Reply with one line per item, exactly ` +
     "`ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.\n\n" +
@@ -583,7 +589,7 @@ function grade(host: Host, env: Record<string, string>, section: "First run" | "
     : ["codex", "exec", "--color", "never", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check", "--cd", scratch, prompt];
   const child = Bun.spawnSync(command, { cwd: scratch, env, stdout: "pipe", stderr: "pipe", timeout: 900_000 });
   const text = child.stdout.toString();
-  writeFileSync(join(out, "grader.txt"), text + "\n--- stderr ---\n" + child.stderr.toString());
+  writeFileSync(join(out, file), text + "\n--- stderr ---\n" + child.stderr.toString());
   const items = [...text.matchAll(/^ITEM ([A-Z0-9-]+): (PASS|FAIL)(.*)$/gm)].map(([, id, verdict, rest]) => ({ id, verdict, evidence: rest.trim() }));
   const expected = [...checklist.split(`## ${section}`)[1].split("\n## ")[0].matchAll(/^- ([A-Z0-9-]+):/gm)].map(([, id]) => id);
   const missing = expected.filter((id) => !items.some((item) => item.id === id));

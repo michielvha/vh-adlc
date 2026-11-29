@@ -1,6 +1,6 @@
 // Shared fixtures for the adoption tests: report folders, records and adoption events (#220).
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { machine, record } from "./report";
 
@@ -20,7 +20,9 @@ export function canonicalEvent(event: Partial<Event> & { key: string }): string 
 
 export function writeEvent(dir: string, sequence: number, event: Partial<Event> & { key: string }, mode = 0o600): string {
   const name = eventName(event.key, sequence);
-  writeFileSync(join(dir, name), canonicalEvent(event), { mode });
+  writeFileSync(join(dir, name), canonicalEvent(event), { mode: 0o600 });
+  // Set again, because the umask takes bits away at creation.
+  chmodSync(join(dir, name), mode);
   return name;
 }
 
