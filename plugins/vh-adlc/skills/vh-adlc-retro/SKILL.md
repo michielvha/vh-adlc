@@ -237,7 +237,8 @@ When it fails, say so, and show, plan and ask nothing from it.
    Request it once more; if that is incomplete too, say that the plan arrived incomplete and nothing from it
    was recorded.
 4. From a complete plan show, per decision, the full key, the decision, the decision it replaces or
-   "replaces nothing" when `current` is `proposed`, and the source. Then show the folder, and say that it is
+   "replaces nothing" when `current` is `proposed`, and the source. Then show the folder. Write the source
+   names and the folder's path out as printed; a link is no substitute for either. Say that it is
    this repository's when the owner referred to a retro in another one. Ask yes or no once, for all of it,
    and end the turn.
 5. When a plan request is refused, returns an `error` or gets no reply, give the reason you have and say
@@ -287,7 +288,8 @@ non-interactive run ends at a question. Run `bun scripts/retro/cli.ts folder --r
 conversation holds from `save`, each only when it has exactly the shape step 3 of "Steps" gives. When
 `usefulness` fails, say so and ask nothing. With no entry in `proposals`, ask nothing.
 
-Otherwise list every entry of `proposals` in order, each by its number, with its slug in plain words, its
+Otherwise list every entry of `proposals` in order, each by its number, with its slug in plain words (the
+slug's own words, none changed or reordered), its
 category and home class, and its source. When `proposals_left_out` is not 0, say how many more there are and
 that they are only counted until newer ones are decided. You may mark an entry as looking applied, labelled
 as a suggestion. Name the folder and say that skipping is fine. Ask one question, written as a question:
