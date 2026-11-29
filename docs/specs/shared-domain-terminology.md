@@ -1,15 +1,14 @@
 ---
 status: draft
-status_description: "Awaiting an owner decision after review of native fixture capability restrictions."
+status_description: "Native CLI proof uses a simulated provider. Pending independent spec review."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
-  - plugins/vh-adlc/.claude-plugin/plugin.json
-  - plugins/vh-adlc/plugin.json
-  - plugins/vh-adlc/skills/vh-adlc-spec/
+  - plugins/vh-adlc/
   - docs/get-started/installation.md
+  - docs/user-guides/managing-plugins.md
   - docs/user-guides/workflows.md
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/loop/glossary.test.ts
@@ -29,7 +28,7 @@ When a feature uses or changes a shared user-facing term, or exposes competing m
 
 When the owner agrees to a change in existing domain docs, the draft records the wording and target for ordinary feature work. The step edits only the feature document. The owner narrowed it on 2026-11-29 to use existing project docs and the feature glossary, with ordinary feature work handling agreed doc edits.
 
-The workflow guide explains the new step. Planned checks cover the decision, both places a definition can live, and the exact local candidate package. Native Codex and Claude Code checks include installation and upgrade. Their live fixture sessions use separate authorized test identities and keep credentials outside fixture tools. For Antigravity, the pre-publication check verifies discovery of the exact staged skill in an isolated home. Public delivery needs separate authorization and a linked issue. After authorized publication, delivery checks cover the normal package sources and GitHub workflow guide. Acceptance authorizes implementation of the local scope.
+The workflow guide explains the new step. Planned checks cover the decision, both places a definition can live, and the exact local candidate package. Native Codex and Claude Code checks include installation and upgrade. The owner kept the authoring step and chose to test it in both CLIs with a simulated model provider on 2026-11-29. The clients load the installed skill and use only the fixture tools. The test records native routing and document effects with scripted responses. Model judgment is outside this proof. For Antigravity, the pre-publication check verifies discovery of the exact staged skill in an isolated home. Acceptance approves the implementation scope. Implementation starts with a documentation-only default-branch claim push. That push needs a directly invoked implementation operation or separate push authorization under the repository's authority rules. Public delivery needs separate authorization and a linked issue, followed by checks of the normal package sources and GitHub workflow guide.
 
 ### Background
 
@@ -39,7 +38,7 @@ The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9
 
 ## Scope
 
-- Add the step to `vh-adlc-spec` authoring and normative revision where a feature uses or changes a shared user-facing term, or where competing meanings of a user-facing term affect the feature.
+- Add the step to `vh-adlc-spec` authoring and the permitted normative revision of `planned` or `in-progress` specs where a feature uses or changes a shared user-facing term, or where competing meanings of a user-facing term affect the feature.
 - Use existing project documentation or the existing feature glossary. Record agreed documentation changes through the ordinary feature process.
 - The owner approved leaving new glossary provisioning, repository-wide reconciliation and new glossary verification machinery outside this feature.
 
@@ -53,7 +52,7 @@ The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9
 
 ### Check the term
 
-When the scope trigger applies, read relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule or an answer already in the feature's Design while it still settles the same choice. An applicable later owner instruction that explicitly supersedes the answer governs a revision. For an accepted spec, perform the existing gated return to draft and commit that transition before revising normative text. Existing revision rules for ticks, evidence and residuals apply. If applicable owner decisions leave a material choice open, ask through Open Questions with one concrete example of the difference. Cite conflicting evidence the feature needs to address. Record the answer in Design and remove the resolved question. On resume or revision, reuse the decision and its glossary entry while they still apply.
+When the scope trigger applies, read relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule or an answer already in the feature's Design while it still settles the same choice. An applicable later owner instruction that explicitly supersedes the answer governs a revision. For a `planned` or `in-progress` spec, perform the existing gated return to draft and commit that transition before revising normative text. Existing revision rules for ticks, evidence and residuals apply. If applicable owner decisions leave a material choice open, ask through Open Questions with one concrete example of the difference. Cite conflicting evidence the feature needs to address. Record the answer in Design and remove the resolved question. On resume or revision, reuse the decision and its glossary entry while they still apply.
 
 Use the settled term consistently in feature behavior, examples and criteria. If an existing shared definition applies and agrees, link it from the feature glossary. If no applicable shared definition agrees, write the settled meaning in the feature glossary and cite any disagreeing definition as evidence. Include relevant tracked paths in `covers` when changes could affect the feature's decision, including a disagreeing source that remains relevant after a declined edit. Cite external evidence separately. Apply the existing rule that a criterion must hold new or changed user-facing terms to their glossary meanings.
 
@@ -65,9 +64,13 @@ Bump the two matching version manifests for `plugins/vh-adlc`. Codex, VS Code Lo
 
 Before publication, prove the exact committed candidate locally. For Antigravity, use the local copy route documented in `docs/get-started/installation.md` within a temporary-home mount as recorded in `tests/vh-adlc/evidence/antigravity/install-smoke.md`, or an equivalent verified isolation. Verify enabled discovery of the exact staged operation, its path and skill bytes. The local completion gate uses the local checks. Public delivery requires separate owner authorization and a linked tracking issue. After authorized publication, verify each distinct documented package source and the workflow guide on their normal published routes and record the evidence for delivery.
 
-Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using disposable fixtures. Invoke it as `bun tests/vh-adlc/domain-terminology/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>`. Keep the native trace, draft, relevant diff and installed package identity in the private run directory. The current document format and implementation path apply.
+Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using disposable fixtures. Invoke it as `bun tests/vh-adlc/domain-terminology/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>`. Keep the native trace, relevant provider inputs, draft, diff and installed package identity in the private run directory. Mark each result as simulated. Scripted model output exercises the native skill routing, owner question and file and lifecycle effects. Verify the product's terminology instructions directly in the installed skill bytes. The simulation does not measure how a live model interprets evidence or chooses a question.
 
-Use fresh credential-free profiles for package install and inventory. For live native behavior, use explicitly authorized test-only credentials for each provider in the launcher or client authentication boundary. Keep that boundary outside the files and environment visible to fixture tools. Confine native file tools to the synthetic workspace and any executable fixture tools to an allowlist of fixed operations with a cleared child environment. Deny tool access to the authenticating process and its profile. Exercise the file and environment boundary with synthetic canaries before enabling live authentication. Reuse process and transcript capture from existing harnesses as appropriate. The profile-copy fallback and unrestricted tool launch in `tests/vh-adlc/scenarios/host.ts:19-30,94-107` are outside this runner's design. If the required isolation or test authority is unavailable, report the live proof as unverified. Keep credentials out of saved evidence.
+Before either client starts, create a fresh profile and an isolated filesystem, process view and network. Mount the necessary native runtime, verified installation, fixture checkout, verified `vh-adlc` binary and the pinned convention cache. Use a local file-based Git origin for the fixture. Start a local simulated model endpoint inside the isolated network with no external network route, login or provider credential. Point Codex's configured Responses API base URL and Claude Code's Messages API base URL at that endpoint. Use only synthetic connection values. The simulator serves fixture responses locally. Reuse the triage runner's namespace and cleanup patterns where applicable (`plugins/vh-adlc/scripts/triage/controller.ts:171-181,465-473`, `plugins/vh-adlc/scripts/triage/owned-process.ts:154-160`).
+
+Disable hooks, web, app connectors, integration discovery, arbitrary shell execution and inherited MCP servers. Allow only native skill loading, the owner-question interaction and fixed helpers for reading the fixture, writing the draft and running the fixture's actual Git and vh-adlc checks. Run helpers with a cleared child environment. Include local fetch, offline knowledge, lint, freshness, the draft gate and the permitted feature-branch commits. Keep those operations inside the fixture. Supply the owner answer through the client's native question interaction. Observe the request and answer in the native trace. The simulator scripts tool requests against each client's native protocol and checks the preceding inputs and results before returning the next response.
+
+Before a scenario, check the same session's startup integration state and compare the first model-bound tool declarations with the per-client fixture allowlist. Check subsequent requests for changes. An unexpected or unresolved integration or tool stops the fixture. Bind the scenario to the verified native installation. The positive control exercises an allowed fixture operation. The negative controls make an unexpected integration available in a disposable configuration and verify refusal or its absence from the resolved inventory, then try a connection outside the simulator from the client boundary and any network-capable helper. Require no contact with the outside test listener. Verify cleanup of owned processes and temporary profiles after each run, including cancellation, timeout and partial launch failure. A missing boundary or unavailable native capability leaves that check unverified.
 
 ## Acceptance Criteria
 
@@ -80,10 +83,10 @@ Use fresh credential-free profiles for package install and inventory. For live n
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | On both clients, run `term-conflict` with code and an existing glossary in disagreement. Run `unresolved-local-term` with no shared definition, where code and a public example imply different behaviors. In both, require citations to both sources and one question demonstrating the consequence of each choice. In the recorded-rule variant require citations to the owner rule and both sources, and require the glossary and behavior criterion to follow the rule with no extra question. With two intentional domain meanings, require the glossary and behavior criterion to use the applicable domain's meaning without reopening the choice. |
-| AC-02 | Answer the conflict question and verify the answer in Design, question removal, consistency across normative behavior, examples and criteria and an observable criterion tied to the glossary. Agree to a doc edit and verify its target in `covers`, wording, criterion and Test Plan row. In a separate run decline it and require the relevant tracked disagreement in `covers` without a planned edit. Resume the draft and require one decision and glossary entry. Start the supersession scenario from an accepted fixture with implementation evidence. Require the separate gated transition commit to draft before the normative revision, and verify the new meaning and the normal reset. In the no-definition variant require the feature glossary definition. In the uncontested reuse fixture resolve the glossary link to the agreeing definition. Establish fresh review baselines for the reuse and declined-edit cases, advance each default branch by changing the tracked source and require `vh-adlc fresh` to report covered drift. |
-| AC-03 | Compare files, index and commits after drafting `settled-local-term`, `unresolved-local-term` and an uncontested shared term, then after the conflict draft and owner answer. Only the feature document may change. Require zero questions in the settled cases and one in the unresolved local-term case. Before each live fixture group, verify the isolated profiles and probe file and environment access using synthetic canaries. Require the probe to establish that tools cannot read either canary placed behind the authentication boundary. |
-| AC-04 | Run the package checker and existing loop glossary tests. Use isolated profiles for native fresh install and in-place upgrade of verified prior Codex and Claude Code installs from local catalog mirrors. Start fresh sessions and compare the loaded skill bytes with the exact candidate. Place the local candidate in the documented Antigravity directory inside the temporary mounted home. Require `agy plugin list --json` to show the plugin enabled and `vh-adlc-spec` discovered under that home. Compare the discovered skill file and package bytes with the candidate. Use the updated guide to find the owner decision and recorded term. |
+| AC-01 | On both clients run `term-conflict` with code and an existing glossary in disagreement, and `unresolved-local-term` with no shared definition and code and a public example implying different behaviors. Require the scripted draft to cite both sources and ask one question demonstrating the consequence of each choice. In the recorded-rule variant require citations to that rule and both sources, with no extra question. With two intentional domain meanings require use of the applicable one. Check that the exact loaded skill includes the rules for conflict, domain context and recorded decisions. |
+| AC-02 | Answer through the native question interaction, then check the draft for the settled definition, criterion, examples and removal of the answered question. Agree to a doc edit and check its wording, path in `covers`, criterion and Test Plan row. Decline a conflicting doc edit and require the settled glossary entry, citation and `covers` entry, with the question still closed on resume. Require a feature glossary entry when no definition applies and a resolved link when an agreeing definition exists. Start the supersession fixture at `in-progress` with distinct default and feature branches, a local origin, pinned convention cache and implementation evidence. Record real fetch, knowledge, draft gate and lint results. Verify the transition and revision commits on the feature branch, the unchanged default tip and normal evidence reset. Advance the local origin with a covered source change and require `vh-adlc fresh` to report drift. |
+| AC-03 | In both CLIs compare files, index and commits after settled local, unresolved local and uncontested shared term drafts and after the conflict answer. Only the feature document may change. Require zero questions in settled cases and one in the unresolved case. Retain same-session integration and tool inventory evidence, an allowed operation, an unexpected integration case, denial of outside network contact and cleanup evidence. Check the loaded skill says to limit authoring changes to the draft and use the existing Open Questions flow. |
+| AC-04 | Run the package checker and existing loop glossary tests. Use isolated profiles for native fresh install and same-profile upgrade from verified prior Codex and Claude Code installs. Register disposable Git-backed catalogs and follow `docs/user-guides/managing-plugins.md`. Verify both mirror registrations are Git sources. Record the verified candidate path and bytes under each native installation. Use the installed skill in both simulated-provider fixtures and observe its exact instructions in the model-bound request. For Antigravity, stage the candidate inside the documented temporary mounted home, verify `agy plugin list --json` reports it enabled and discovers `vh-adlc-spec` there, and compare package bytes. Use the updated guide to find the owner decision and recorded term. |
 
 For delivery after authorized publication and issue linkage, verify the exact reviewed package through the documented GitHub catalogs and the Antigravity GitHub subdirectory on the normal published ref. For Antigravity, verify the installed path inside the temporary-home boundary before comparing bytes. Verify the workflow guide on its normal GitHub path. Record these results separately from AC-04.
 
@@ -99,6 +102,7 @@ None.
 
 - D-01: Creating a new shared glossary or domain documentation source through the spec process. From: owner cut on 2026-11-29. Verdict: pending.
 - D-02: A special glossary edit, link and reconciliation workflow beyond ordinary feature verification. From: owner cut on 2026-11-29. Verdict: pending.
+- D-03: An authenticated provider trial of autonomous model behavior. From: owner cut on 2026-11-29. Verdict: pending.
 
 ## Review Log
 
@@ -111,6 +115,8 @@ None.
 | 2026-11-29 | R-5 | spec | `7ff7e47da081eec62fa6c7f8c78d35b4bfd03410` | gpt-6.2-sol | procedural | 7 should-fix |
 | 2026-11-29 | R-6 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
 | 2026-11-29 | R-7 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
+| 2026-11-29 | R-8 | spec | `fd6855bf380231b7a365933046afd6862db03e68` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix |
+| 2026-11-29 | R-9 | spec | `9aba2fa366f51de3c9e73cbfc8745dc51739d3f5` | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix |
 
 ### R-1
 
@@ -532,8 +538,100 @@ WHERE: Frontmatter / covers, Context / Owner summary, Design / Delivery and proo
 EVIDENCE: The revised proof compares the whole Antigravity package, but `covers` includes only the manifests and `skills/vh-adlc-spec/` inside `plugins/vh-adlc/`. A later change to a bundled reference or script can leave the review fresh because freshness filters changes through `covers` (`internal/fresh/fresh.go:165-190`). The package checker compares the candidate version with `origin/main`, so a version bump already on the feature branch does not catch that later change (`tests/vh-adlc/check.test.ts:226-234`).
 PROPOSAL: Cover the package tree that the proof compares so a change to any of its files invalidates the earlier review.
 
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Sources / Claude Code MCP configuration
+EVIDENCE: The revision checks the effective inventory before sending the scenario, after the native client can already have started with credentials. Claude Code's restricted mode still loads managed settings. A managed SessionStart command can run during startup, inherit credentials from the client environment, and leave no entry in the fixture tool inventory. The AC-03 probe can pass even if that command ran before the comparison. [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference), [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)
+PROPOSAL: Establish the boundary for hooks and other automatically started integrations before exposing live credentials. Add a startup canary that proves an unexpected command cannot run with access to the credential channels, even when the launcher refuses to send the scenario.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revision requires a complete effective inventory for the exact session before sending its scenario. The cited launcher passes the prompt on both clients' command lines and checks tool records after execution. Its Codex check examines configured flags and observed calls, so an available tool that was never called can escape that check (`plugins/vh-adlc/scripts/triage/controller.ts:184-192,248-254,464-476`). The new AC-03 row also accepts an injected integration that is inaccessible, even if the client still advertises it and denies only the call.
+PROPOSAL: Name and demonstrate each client's pre-scenario inventory check, including how it accounts for built-in and inherited capabilities. Require the injection test to show that the integration is absent from the effective inventory or that the launcher withholds the scenario.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revised proof checks the installed skill, tool policy and synthetic credential channels. It never checks which identity the live client used. The client helper behind the cited launcher links the existing Codex login and can fall back to the existing Claude login (`plugins/vh-adlc/scripts/triage/controller-clients.ts:13-27`). An adaptation that retains either fallback can pass the listed checks while using an identity outside the test authorization.
+PROPOSAL: Require fresh profiles with no shared login fallback and record a nonsecret confirmation that each live session used the authorized test identity. Exercise a missing-test-identity case and require refusal before the scenario.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Test Plan / AC-02
+EVIDENCE: The revised supersession fixture starts at `in-progress` and checks for a gated transition commit before the revision. The existing procedure requires the transition on the recorded feature branch (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:237-242`). In a disposable fixture with `branch: feat/shared-domain-terminology` and `main` checked out, `vh-adlc gate draft` returned `pass`. The listed proof can therefore pass after a revision on the default branch.
+PROPOSAL: Give the fixture distinct default and feature branches. Verify that the transition and revision commits are on the recorded feature branch and that the default branch tip stays unchanged.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Design / Delivery and proof, Test Plan / AC-04
+EVIDENCE: The revision requires the native marketplace and plugin update routes, and broadens `covers` to the package tree. The repository documents the distinct Codex and Claude Code update commands in `docs/user-guides/managing-plugins.md:5-24`, outside that tree and the current `covers` list. A change to those instructions can invalidate the procedure users follow while the spec review remains fresh.
+PROPOSAL: Add `docs/user-guides/managing-plugins.md` to `covers` and cite its update instructions in AC-04 so the local mirror proof follows the documented routes.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof
+EVIDENCE: The revised summary names standing authorization for the default-branch claim push without citing its source or scope. The implementation procedure requires that push before creating the feature branch, and generic lifecycle selection carries no publication grant of its own (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:82-99`, `plugins/vh-adlc/references/authority.md:12-15,44-47`). The export and dispatch do not establish that the standing instruction covers this claim.
+PROPOSAL: Cite the owner instruction that authorizes this repository's default-branch claim push. If that authorization cannot be established, state that the claim push needs separate approval.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Design / Check the term, Design / Delivery and proof, Test Plan / AC-02 through AC-04
+EVIDENCE: The revision confines the live client to the model relay and lists fixture reads, writes, commits and the owner question as its permitted helper operations. The installed skill requires pinned convention pages at startup and a fetch from `origin` before each gate or freshness check. The AC-02 supersession scenario requires a real gate. In a disposable Git fixture with an empty cache, the dispatched binary returned `unreachable` for `knowledge --offline --page conventions/feature-documents.md`. The spec names no staged convention cache or fixture origin, and the helper list omits the gate and lint checks that must precede the transition commit. See `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:54-58,237-242` and `plugins/vh-adlc/references/loop.md:150-168`.
+PROPOSAL: Stage the verified binary and pinned pages as read-only fixture inputs, and give the fixture a local Git origin. Specify the fixed operations that run the real fetch, gate and lint, and require AC-02 to record their results before the transition commit.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revision gives the relay a real provider credential and the client a synthetic gateway credential. It binds the scenario to a checked native session but leaves the relay's authorization of incoming requests undefined. A relay can accept the same credential from concurrent fixtures or a retry, check the declared tools and spend the authorized project's credits on a request outside the checked run. A Responses request can also refer to earlier provider state while declaring the same tools. A matching inventory proves neither the caller's authority nor ownership of that state. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
+PROPOSAL: Bind relay access and any provider-side state references to a single checked run, and revoke access when that run ends. Exercise concurrent runs and a retry, and require the relay to refuse a request from the wrong run or one carrying an expired grant before it reaches the provider.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Sources / Codex App Server
+EVIDENCE: The revised Codex procedure inspects Responses tool declarations, but Design also requires refusal when an integration is unknown or pending. An MCP server can be starting without contributing any tools to the first request. App Server exposes startup status and thread-scoped MCP inventory separately. The revised injection check can pass on absence from the first tool list while that server is still starting. [Codex App Server](https://learn.chatgpt.com/docs/app-server)
+PROPOSAL: Require a same-thread integration status check before sending the Codex scenario. Add a pending-server case that withholds the scenario even when the initial tool declarations match the allowlist.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03
+EVIDENCE: The revision requires the relay to verify the upstream identity and refuse a mismatched credential. AC-03 checks only the missing-credential case. A relay that logs the configured project label and forwards any supplied valid key can pass the listed checks. A successful model request alone does not establish the approved project or workspace. [OpenAI API authentication](https://developers.openai.com/api/reference/overview), [Claude workspace scoping](https://platform.claude.com/docs/en/manage-claude/workspaces)
+PROPOSAL: Specify how the relay binds the credential it actually sends to an independently approved test identity. Add a mismatched-credential case that requires refusal without sending a model request.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revision makes the relay the client's sole network destination. The preflight checks file, environment and process access, and AC-03 checks tool declarations. Those checks can pass while the client or an allowed helper still has direct network access. The cited triage namespace command removes ordinary network access and does not demonstrate the new relay-only route. See `plugins/vh-adlc/scripts/triage/controller.ts:171-179`.
+PROPOSAL: Probe network access from the live isolation configuration using controlled listeners. Require reachability to the relay and refusal of a direct connection to a second destination from both the client and any helper that can use the network.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03
+EVIDENCE: The revised canary preflight runs before upstream calls are allowed. Its trace check can pass without exercising the code that attaches the provider credential or handles upstream errors. A relay that writes an authenticated request into the retained evidence on a timeout can therefore pass the canary check and still expose a live credential.
+PROPOSAL: Run a synthetic credential through the same forwarding and evidence paths against a controlled upstream, including an error or timeout. Check the retained traces and errors for the canary, and verify that only the intended upstream received it.
+
 ## Sources
 
 - [Matt Pocock's domain-modeling skill](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md) describes checking terms against code and using project documentation for shared meanings.
 - [Pinned feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md#open-questions) defines the glossary row, criterion and Open Questions rules.
 - [Pinned delivery convention](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/delivery.md#feature-delivery) defines the draft and implementation paths and the proof required for publication.
+- [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp) describes managed server settings outside individual profiles.
+- [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference) documents streaming input and startup hook events.
+- [Claude Code gateway configuration](https://code.claude.com/docs/en/llm-gateway) and [Codex provider configuration](https://learn.chatgpt.com/docs/config-file/config-advanced) document pointing the native clients at a configured model endpoint.
+- [Codex App Server](https://learn.chatgpt.com/docs/app-server) documents starting separate turns in the same native session.
