@@ -2,12 +2,16 @@
 issue: https://github.com/michielvha/vh-adlc/issues/188
 ---
 
-# Maintenance: find the causes of the remote-gui CI failures
+# Maintenance: repair three causes of remote-gui CI failures
 
 ## Definition
 
-Outcome: find the cause of each remote-gui CI failure recorded on #188 and #163 and repair the ones
-that are bounded maintenance.
+Outcome: repair the start failure on the X socket, the connection reset in
+`TestDaemonReplacementRevokesTheSession` and the unordered reports of the phone test. The workstream
+orchestrator narrowed its own brief to these on 2026-11-30. The owner had approved fixing the flaky
+remote-gui tests without asking for every cause in one PR. The focus failure before the first tap, the
+Firefox framebuffer failure and the 30 second start timeout are not diagnosed and stay on #188, which stays
+open.
 
 Preserved contract: a browser start reports ready only once its X server can be used. After a daemon
 replacement no request is granted access, and the guard denies it. The phone test still requires every
@@ -22,7 +26,10 @@ Affected paths:
 - `plugins/remote-gui/internal/session/identity_test.go`
 - `tests/remote-gui/mobile.e2e.test.js`
 - `plugins/remote-gui/plugin.json`, `plugins/remote-gui/.claude-plugin/plugin.json` and
-  `tests/remote-gui/package.test.ts` (the version, 0.5.0 to 0.5.1, set by the workstream orchestrator)
+  `tests/remote-gui/package.test.ts`: the version, 0.5.0 to 0.5.1. Directed by the workstream
+  orchestrator because product code changes; the owner approves it with the merge. The delivery
+  convention at the pin makes a `fix` a patch, and that is the size used. It names no rule for a plugin
+  manifest, and the CI `version` job versions the repository, not this manifest
 
 Verification inputs: those files, `plugins/remote-gui/go.mod`, `plugins/remote-gui/.golangci.yml`,
 `tests/remote-gui/bun.lock` and `.github/workflows/ci.yml`.
@@ -64,7 +71,8 @@ that answers 200 fails it at once. A guard that answers only 403 fails it at 15 
 
 Phone fixture. In a rig with Xvfb, x11vnc and Chrome, 14 unordered posts arrived late in 8 runs of 18
 trials. On 2 CPUs the phone test failed 4 of 40 before the change, 2 of them on the missing emoji, and
-4 of 60 after it, none on the value assertion. The focus change was then made and the test passed 3 of 3.
+4 of 60 after it, none on the value assertion. The focus diagnostic was added after that loop. With it the test
+passed 3 of 3, and with the click report suppressed it failed with the pointer frames and a screenshot.
 The remaining failures (2 "no focused address bar", 2 "corrected address did not load") are not
 diagnosed and are not among the CI failures read for #188.
 
@@ -75,10 +83,14 @@ the middle of the text, which ordering can't cause.
 Not diagnosed: "the remote page did not receive focus before the first tap", the Firefox "native browser
 does not match framebuffer" failure and the 30 second start timeout. None was reproduced.
 
-Other checks, on the branch at `25bf5536`: `go vet`, `go mod tidy -diff`, golangci-lint (0 issues),
-`bun test tests/remote-gui` (11 pass, 47 skipped, 0 fail) and `go test -race ./internal/session` passed.
+Other checks on sw-dev, outside any sandbox. At `25bf5536`: `go build ./cmd/remote-gui`, `go vet`,
+`go mod tidy -diff`, golangci-lint v2.15.0 `config verify` and `run` (0 issues) and
+`bun test tests/remote-gui` (11 pass, 47 skipped, 0 fail). At `cafc2daa`'s Go source: the daemon test passed
+20 of 20, a 410 with another body failed it, and `go test -race -count=1 ./...` passed except
+`internal/state`. CI run 46320107779 at `886dfe64`: the remote-gui job passed.
 `go test -race ./internal/state` fails on this host in `TestSocketLeasePreservesAReplacedPath`, 11 of 20
-here and 15 of 20 on main's source (#244). The full module test and the opt-in browser suites were not run.
+here and 15 of 20 on main's source (#244). The opt-in browser suites other than the phone test ran
+only in CI.
 
 ## Reviews
 
@@ -122,9 +134,9 @@ PROPOSAL: Exclude the version bump from the repair target or obtain explicit own
 
 Disposition. F-03: the probe no longer follows redirects and requires the guard's own message; the missing
 authorized client is #241. F-04: main was merged into the branch at `39c37064`, so the task-base diff also
-shows main's spec commits; the authored changes are the listed paths. The version change and F-01 await the
-orchestrator. F-02: the reviewer's sandbox blocked sockets; the failing-first runs are in Evidence and ran
-outside it.
+shows main's spec commits; the authored changes are the listed paths. The version is orchestrator-directed, as the Definition now says. F-01: the Definition is
+narrowed, as it says. F-02: the reviewer's sandbox blocked sockets; the failing-first runs are in Evidence
+and ran outside it, and the final commit's CI run supplies the suite.
 
 ## State
 
