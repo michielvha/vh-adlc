@@ -72,6 +72,17 @@ Repository settings are optional; see the [settings contract](../../plugins/vh-a
 
 For a walkthrough, see [your first feature](../get-started/first-feature.md).
 
+## Recreating a sub-session
+
+When asking the owner to recreate a pending or failed session, explain what changed since
+it stalled and what you’ll verify on the next attempt. If you can’t verify what changed,
+say what is still unknown.
+
+For example, if a session stayed pending without a worker, the request can link to its
+ledger entry, explain that archiving a finished session freed a slot, and give the exact
+reply that approves recreation. After recreation, check that the replacement gets a
+worker and reports its first step. Follow the [workstream admission rules](../../plugins/vh-adlc/references/orchestrate.md#admission).
+
 ## Persistent codebase audit
 
 Ask `Use vh-adlc-audit to reverify our persistent finding ledger; report only`, or use `status`,
