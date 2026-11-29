@@ -253,7 +253,7 @@ and stop when it fails or reports a stale plugin. Then run `delimiter`, and send
 `adopt` itself reports what changed since, decision by decision. A yes to a plan is approval for that write and nothing else. Any other message is not a yes: a changed answer gets
 a new plan, and a no or another subject records nothing. Never confirm a plan after another one was shown,
 or once its values left the conversation. When no plan shown since the last write awaits a yes, a yes sends
-nothing.
+nothing to `adopt`, not even a plan request, and starts no other work: say that no plan is waiting.
 
 Tell the owner each result:
 
@@ -263,6 +263,10 @@ Tell the owner each result:
 - `unsaved` or `refused`: not recorded, with the reason or code; for `conflict`, also the decision that came
   since, from `current`.
 - any `warning`, with the file `temporary` names.
+
+The message that reports the results holds nothing else the owner could answer, for the same reason as a
+plan's: no finding from the session, offer or question, unless the next paragraphs call for a new plan or a
+question.
 
 A write refused as a whole recorded nothing; give its reason. After `confirm` is refused, make a new plan for
 all of its decisions and ask again. After `changed`, do so for the decisions refused as `changed`. When the command did
