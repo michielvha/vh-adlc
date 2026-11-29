@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Cut to the owner's five rules, plus the ignored-files rule the owner kept after spec review R-7; waits for a new Codex spec review and the owner's acceptance."
+status_description: "Cut to the owner's five rules, plus the ignored-files rule the owner kept, and revised after spec review R-8; waits for a new Codex spec review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
 covers:
@@ -37,7 +37,8 @@ never showed. This feature adds six rules to the orchestration reference:
   replaced under the upgrade rules.
 - Auxiliary worktrees use `git worktree add`, only where a rule already allows them.
 - A sub-session copies git-ignored files open work still needs out of a host-created worktree, to a local
-  path, and never commits or pushes them for this.
+  path no cleanup removes, and never commits or pushes them for this. The owner's sentence named any local
+  path; the cleanup condition is new since then.
 - The status pass reports a sub-session waiting on a permission prompt to the owner, who decides about any
   restart. The orchestrator never answers the prompt.
 
@@ -49,11 +50,11 @@ scenario are gone (D-01 to D-03, D-07 to D-10). After R-7 the owner
 rest of that concern stays in [#245](https://github.com/michielvha/vh-adlc/issues/245).
 
 There is no new permission, script, watcher or settings change. Both manifests move to the next minor
-above main's, 0.44.0 today. The planned proof is the rule-text test, the version and an install through the
+above main's; main is at 0.43.0, so the candidate is 0.44.0. The planned proof is the rule-text test, the version and an install through the
 Codex and Claude catalogs; none has been run. Starting a session and reporting a prompt are not proven in a
 real run: the first launch on this release shows the start, and the first session that waits on a prompt
-shows the report. Acceptance authorises building this on its
-feature branch. Merging and releasing stay separate.
+shows the report. Acceptance authorises building this on its feature branch. Merging and releasing stay
+separate.
 
 ### Background
 
@@ -68,7 +69,8 @@ At `886a6915`:
   comes from (`plugins/vh-adlc/references/orchestrate.md:95-97`). Neither says the session starts in it.
 - The `Worktree provisioning` field covers only a host with no worktree tool
   (`plugins/vh-adlc/references/orchestrate.md:226`).
-- Claude Code's docs say its sweep of background-session worktrees doesn't count git-ignored files.
+- Claude Code's docs say its sweep of background-session worktrees doesn't count git-ignored files,
+  and `vh-adlc clean` removes aged entries in a project's temp root (`plugins/vh-adlc/references/clean.md:3-8`).
 - The status pass lists each sub-session's state, and the reference names no check for a permission
   prompt (`plugins/vh-adlc/references/orchestrate.md`, Status pass).
 - A session in a linked worktree gets `continue` from `isolation()`
@@ -94,7 +96,7 @@ R-6 F-08).
 Not handled: checking a started session's commit, path or identity beyond S-15, because the owner dropped
 that rule (R-6 F-01, R-6 F-05, R-6 F-06).
 Not handled: ignored files a session loses before it copies them, for example in a crash, and any check
-that it copied them; the rest of that concern is #245 (R-7 F-02).
+that it copied them or that its path survives; the rest of that concern is #245 (R-7 F-02).
 Not handled: a trial install in Antigravity or VS Code Local, because both load the same `plugins/vh-adlc`
 tree the catalogs deliver (R-3 F-10).
 Not handled: a required sentence hidden in an HTML comment, because the existing check has that gap for
@@ -108,15 +110,15 @@ Each is stated exactly in the reference, under the section its heading names. Al
 
 **The brief** (`## The brief`):
 
-- S-60: Start every sub-session in its own worktree: a new work item through the host's worktree option with an unused name (on Claude Code, `claude --bg --worktree` with `--remote-control`) or the project's worktree provisioning, whichever gives an up-to-date default-branch start, and a claimed feature with its owning linked worktree as the working directory (on Claude Code, with `--bg --remote-control` and without `--worktree`); pass the title and brief as literal arguments, ask the owner when no path gives that start, and hold an uncertain start as a pending session under Admission.
+- S-60: Start every sub-session in its own worktree, on Claude Code always with `--bg --remote-control`: a new work item through the host's worktree option with an unused name (on Claude Code, `--worktree <name>`) when that is known to start from an up-to-date default branch, otherwise in a linked worktree from the project's worktree provisioning that does, and a claimed feature in its owning linked worktree, both as the working directory without `--worktree`; pass the title and brief as literal arguments, record the pending start against the work item in the workstream ledger before it, hold an uncertain one as a pending session under Admission, and ask the owner when no path gives that start.
 - S-61: A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
 - S-62: When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, under the existing handoff rules; a new branch in the same worktree needs no fresh session.
 - S-63: For auxiliary work an authority rule already lets a sub-session do in another worktree, it uses `git worktree add` and works there by absolute path; this rule grants no worktree creation and never moves the assigned work.
-- S-70: A sub-session copies any git-ignored file that open work still needs to a local path outside a host-created worktree, and never commits or pushes it for this.
+- S-70: A sub-session copies any git-ignored file that open work still needs to a local path outside a host-created worktree that neither the host nor `vh-adlc clean` removes, asks the orchestrator to put the choice to the owner when it knows no such path, and never commits or pushes the file for this.
 
 **Status pass** (`## Status pass`):
 
-- S-65: Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its name and working directory, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
+- S-65: Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its working directory and its name where the host shows one, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
 - S-68: A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 The `Worktree provisioning` field line gains "or its tool cannot give an up-to-date default-branch start".
@@ -126,13 +128,14 @@ unused.
 ### Test changes
 
 `requiredSentences()` merges this document after the archive rules. The existing section, unique-ID and
-rewording checks then run on the merged list. Because those fold case, a new check asserts that each
-sentence of this document is in its section with its exact spelling.
+rewording checks then run on the merged list. Because the sentence matcher folds case, a new check asserts
+that each sentence of this document is in its section with its exact spelling. Another asserts that
+`## Project procedure section` defines `Worktree provisioning` exactly once, with the expanded wording.
 
 ### Upgrade, rollback and delivery
 
-S-60 to S-63 and S-70 apply to sub-sessions started after the release that carries them, and S-65 and S-68 to every
-sub-session in the ledger. Sessions the release makes stale follow the existing pause and replacement
+S-60 to S-63 and S-70 apply to sub-sessions started after the release that carries them, and S-65 and S-68
+to every sub-session in the ledger. Sessions the release makes stale follow the existing pause and replacement
 rules. Reverting the commit restores the old text in the next release. The artifact is the
 `plugins/vh-adlc` package, which the Codex catalog (`.agents/plugins/marketplace.json`), the Claude catalog
 (`.claude-plugin/marketplace.json`) and the direct installs in `docs/get-started/installation.md` deliver
@@ -149,7 +152,7 @@ AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay un
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/check.test.ts`, the existing sentence check on the merged list, the exact-spelling check, and an assertion on the field line. New cases: a copy without S-65 reports `["S-65"]`; a copy whose S-65 spells the field `waitingfor`, with the correct spelling elsewhere, fails the exact check; so do a copy with `--Remote-Control` in S-60 and one with `Git worktree add` in S-63; a copy with the old field line fails the assertion. |
+| AC-01 | `tests/vh-adlc/check.test.ts`, the existing sentence check on the merged list, the exact-spelling check, and an assertion on the field line. New cases: a copy without S-65 reports `["S-65"]`; a copy whose S-65 spells the field `waitingfor`, with the correct spelling elsewhere, fails the exact check; so do a copy with `--Remote-Control` in S-60 and one with `Git worktree add` in S-63; a copy with the old field line, and one with both lines, fail the field check, and the expanded line alone passes. |
 | AC-04 | `tests/vh-adlc/check.test.ts`, the manifest checks, plus a recorded comparison with `origin/main` fetched: both manifests have the base's major, its minor plus one, and patch 0; anything else fails. Then compare the candidate's version and `references/orchestrate.md` with an install through each catalog: `marketplace add <candidate checkout path>` and the install command of `docs/get-started/installation.md`, in an empty `CLAUDE_CONFIG_DIR` and an empty `CODEX_HOME`. Record the source and version each loads; any difference fails. |
 
 ## Tasks
@@ -185,6 +188,7 @@ None.
 | 2026-11-29 | R-5 | spec | `878327c4` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 0 nit |
 | 2026-11-29 | R-6 | spec | `4aa6e3c6` | gpt-6.2-sol | procedural | 4 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
 | 2026-11-30 | R-7 | spec | `eb792a6f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 2 nit |
+| 2026-11-30 | R-8 | spec | `275ce635` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix, 2 nit |
 
 ### R-1
 
@@ -738,6 +742,64 @@ SEVERITY: nit
 WHERE: Frontmatter status description, Context / Owner summary, Scope / owner-directed limits, Sources
 EVIDENCE: The revision attributes the new cuts to the owner after R-6. Sources ends with the first narrowing and omits the second decision that records the five-rule scope and moves cleanup to its own issue. [Owner's second narrowing](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7264438425)
 PROPOSAL: Add the second narrowing to Sources and cite it from the owner summary.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / ignored-files limit, Context / Owner summary and Background, Design / S-60, S-70 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-7 says, "Not handled: ignored files a session loses before it copies them, for example in a crash, and any check that it copied them; the rest of that concern is #245 (R-7 F-02)." S-70 permits copying an irreplaceable capture to the project's temp root. Claude Code can sweep the original after a normal exit, and `vh-adlc clean` can later remove the copy when it ages out (`plugins/vh-adlc/references/clean.md:3-8,57-67`). Both copies can be lost even when the session completes the copy and follows S-70. [Claude Code worktree cleanup](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees)
+PROPOSAL: Require an authorized private destination that survives both cleanup paths. If the project has no such destination for irreplaceable work, put the choice of a project-provisioned worktree or an approved destination to the owner before using the host-managed path.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary and Background, Scope / Worktree provisioning and launch-check limit, Design / S-60 and the Worktree provisioning field, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-7 makes the host and project paths subject to an up-to-date default-branch start. It leaves the orchestrator to infer how to establish that the host path qualifies. Claude Code's `fresh` mode can reuse a ref fetched up to 24 hours ago, use a cached ref after a failed fetch, or fall back to local `HEAD`. Choosing the host path because `fresh` is configured can therefore start a session from a stale ref despite inherited S-15 (`plugins/vh-adlc/references/orchestrate.md:95`). [Claude Code base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Say what establishes the host's starting ref before dispatch and use authorized project provisioning when it cannot be established. Keep the existing stop-and-ask path when neither option can provide the required start.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-60 and the Worktree provisioning field, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-7 promises Remote Control for every Claude Code start in the owner summary. S-60 gives `--remote-control` for host-created worktrees and claimed features, but leaves the launch from a project-provisioned worktree unspecified. A new work item on that fallback can start with Remote Control off when auto-connect is disabled. [Claude Code Remote Control defaults](https://code.claude.com/docs/en/remote-control#enable-remote-control-for-all-sessions)
+PROPOSAL: Put the Remote Control requirement on all Claude Code launch paths. Say that a project-provisioned linked worktree becomes the launch directory and needs no `--worktree` flag.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / S-60, S-62 and S-65 alongside inherited Admission, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-7 says to hold an uncertain start as pending. Inherited Admission applies that hold to a session recorded in the ledger (`plugins/vh-adlc/references/orchestrate.md:76-82`). If the host accepts the launch and the orchestrator exits before recording it, its replacement can find the work item unassigned and launch it again. An unused worktree name does not prevent a second launch of the same item. [Claude Code background dispatch](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell)
+PROPOSAL: Record the pending launch against the work item in the existing ledger before calling the host. Keep the item held under Admission while the outcome is unresolved, including after an orchestrator handoff.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary and Background, Scope / prompt visibility limit, Design / S-65 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-04, Test Plan / AC-01 and AC-04
+EVIDENCE: The revision after R-7 requires a report with the session's name and working directory, and marks the identity unknown when it matches no single ledger entry. Claude Code may omit `name` even when `cwd` identifies exactly one ledger entry and `waitingFor` identifies a permission prompt. S-65 gives no way to satisfy its name requirement in that case. [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Report the known permission wait and working directory even when the name is absent. Mark the name as unavailable and use the unknown identity marker when the ledger match is unresolved.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Scope / Worktree provisioning, Design / Worktree provisioning field and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-7 adds a field assertion and an old-line-only failure case. A presence check can pass when the expanded line and the old line both appear under Project procedure section. The reference then gives two definitions for the same field, including one that still restricts project provisioning to hosts without a worktree tool (`plugins/vh-adlc/references/orchestrate.md:217-226`).
+PROPOSAL: Require exactly one Worktree provisioning definition under Project procedure section and check its expanded wording. Use the revised line alone as the passing case and both definitions together as a failing case.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, Design / Upgrade, rollback and delivery, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: "Both manifests move to the next minor above main's, 0.44.0 today" can be read as saying main is already at `0.44.0`. Both manifests on `origin/main` at `0ac7bc099ef124ccbf581d60f1e5c19d280f9bf9` read `0.43.0`, so `0.44.0` was the candidate version when checked. [Default-branch commit checked](https://github.com/michielvha/vh-adlc/commit/0ac7bc099ef124ccbf581d60f1e5c19d280f9bf9)
+PROPOSAL: Label `0.44.0` as the candidate version and keep the fetched default branch as the source for the final bump.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Design / Test changes, Test Plan / AC-01
+EVIDENCE: The revision after R-7 says the section, unique-ID and rewording checks fold case. In `tests/vh-adlc/check.test.ts:128-135,553-557,588-592,628-642`, sentence matching folds case and duplicate detection compares the IDs directly.
+PROPOSAL: Attribute case folding to the sentence matcher.
 
 ## Sources
 
