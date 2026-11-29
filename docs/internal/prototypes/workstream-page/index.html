@@ -132,6 +132,21 @@
       white-space: nowrap;
     }
 
+    .outcomes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.35rem; }
+    .outcome-group { min-width: 0; padding: .95rem 1.1rem; }
+    .outcome-group + .outcome-group { border-left: 1px solid var(--line); }
+    .outcome-group h2 { margin-bottom: .65rem; }
+    .outcome-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+    .outcome-list li { overflow-wrap: anywhere; }
+    .outcome-list strong { display: block; font-size: .9375rem; font-weight: 665; }
+    .outcome-list p, .outcome-empty { color: var(--muted); font-size: .9375rem; }
+    .outcome-meta { display: flex; flex-wrap: wrap; gap: .2rem .6rem; color: var(--quiet); font-size: .8125rem; }
+    .outcome-meta a { color: var(--accent); }
+    .more-outcomes { margin-top: .45rem; }
+    .more-outcomes > summary { width: fit-content; padding-block: .3rem; cursor: pointer; color: var(--accent); font-size: .875rem; }
+    .more-outcomes > ul { margin-top: .4rem; }
+    .snapshot-date { margin-top: .45rem; color: var(--quiet); font-size: .875rem; }
+
     .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 23rem); gap: 1.3rem; align-items: start; margin-top: 1.35rem; }
     .side { display: grid; gap: 1.2rem; min-width: 0; }
     .panel { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
@@ -296,22 +311,6 @@
     .copy-note:empty { min-height: 0; margin: 0; }
     .empty { color: var(--muted); }
 
-    .decisions { margin: 0; list-style: none; padding: 0; }
-    .decisions li { position: relative; padding: .78rem 1.1rem .84rem 1.9rem; }
-    .decisions li + li { border-top: 1px solid var(--line); }
-    .decisions li::before {
-      content: "";
-      position: absolute;
-      left: 1.05rem;
-      top: 1.3rem;
-      width: .32rem;
-      height: .32rem;
-      border-radius: 50%;
-      background: var(--done);
-    }
-    .decision-time { color: var(--quiet); font-size: .8125rem; display: block; }
-    .decisions strong { font-size: .9375rem; color: var(--text); display: block; margin-block: .12rem; }
-    .decisions p { font-size: .875rem; color: var(--muted); }
     .footnote { margin-top: 1rem; color: var(--quiet); font-size: .875rem; }
     .skip { position: absolute; top: .5rem; left: 1rem; padding: .45rem .75rem; background: var(--raised); color: var(--text); transform: translateY(-180%); }
     .skip:focus { transform: none; }
@@ -328,6 +327,9 @@
       .brand-divider, .brand-section { display: none; }
       .hero { align-items: stretch; flex-direction: column; }
       .picker { width: 100%; }
+      .outcomes { grid-template-columns: minmax(0, 1fr); }
+      .outcome-group + .outcome-group { border-left: 0; border-top: 1px solid var(--line); }
+      .more-outcomes > summary { min-height: 2.75rem; align-content: center; }
       .side { grid-template-columns: minmax(0, 1fr); }
       .session summary { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
       .session summary .status { justify-self: start; }
@@ -409,6 +411,7 @@ SOFTWARE.
         <h1 id="workstream-title"></h1>
         <p class="subtitle" id="workstream-description"></p>
         <dl class="overview" id="overview" aria-label="Workstream summary"></dl>
+        <p class="snapshot-date" id="snapshot-date" hidden></p>
       </div>
       <div class="picker">
         <label for="workstream">Workstream</label>
@@ -419,6 +422,16 @@ SOFTWARE.
           </select>
         </div>
       </div>
+    </div>
+    <div class="panel outcomes">
+      <section class="outcome-group" aria-labelledby="built-title">
+        <h2 id="built-title">What’s been built</h2>
+        <div id="built-outcomes"></div>
+      </section>
+      <section class="outcome-group" aria-labelledby="decided-title">
+        <h2 id="decided-title">What’s been decided</h2>
+        <div id="decision-outcomes"></div>
+      </section>
     </div>
     <div class="board">
       <section class="panel" aria-labelledby="sessions-title">
@@ -438,11 +451,6 @@ SOFTWARE.
         <section class="panel needs" aria-labelledby="needs-title">
           <div class="panel-title"><h2 id="needs-title">Needs you</h2><span id="decision-count" class="side-count"></span></div>
           <div id="asks"></div>
-        </section>
-        <section class="panel" aria-labelledby="decisions-title">
-          <div class="panel-title"><h2 id="decisions-title">Recent decisions</h2></div>
-          <ul class="decisions" id="decisions"></ul>
-          <p class="empty" id="decision-history-unavailable" hidden>This snapshot carries session updates. Decision history is unavailable.</p>
         </section>
       </aside>
     </div>
@@ -508,9 +516,10 @@ SOFTWARE.
           allows: "This authorizes the smaller patch and another review.",
           reply: "1115 narrow"
         },
-        decisions: [
-          { time: "18 min before snapshot", title: "Keep API compatibility in scope", outcome: "Review checks retry behavior and existing error responses." },
-          { time: "1 h before snapshot", title: "Resume the local cluster checks", outcome: "The worker recorded a clean harness start." }
+        outcomes: [
+          { kind: "built", time: "45 min before snapshot", title: "Local cluster starts again", detail: "The repaired test harness is available for workers." },
+          { kind: "decision", time: "18 min before snapshot", title: "Keep API compatibility in scope", detail: "The audit trail review covers retries and existing error responses." },
+          { kind: "decision", time: "1 h before snapshot", title: "Resume local cluster checks", detail: "The worker verified that the harness starts cleanly." }
         ]
       },
       "vega-atlas": {
@@ -539,8 +548,9 @@ SOFTWARE.
           }
         ],
         ask: null,
-        decisions: [
-          { time: "30 min before snapshot", title: "Use one vocabulary across both views", outcome: "Vega and Atlas fixtures share status labels." }
+        outcomes: [
+          { kind: "built", time: "30 min before snapshot", title: "Shared status labels", detail: "The environment overview and run history use the same labels for common states." },
+          { kind: "decision", time: "30 min before snapshot", title: "Use one vocabulary across both views", detail: "Operators can read environment and run states the same way." }
         ]
       }
     };
@@ -602,7 +612,9 @@ SOFTWARE.
       workstreams.ledger = {
         title: snapshot.workstream.title,
         description: snapshot.workstream.description,
-        note: "Local ledger rehearsal. Snapshot prepared " + dateTime.format(new Date(snapshot.publishedAt)) + ".",
+        note: "Local ledger rehearsal.",
+        publishedAt: snapshot.publishedAt,
+        publishedLabel: dateTime.format(new Date(snapshot.publishedAt)),
         revision: snapshot.revision,
         focus: snapshot.sessions.find((session) => session.state === "blocked")?.id,
         sessions: snapshot.sessions.map((session) => {
@@ -614,8 +626,9 @@ SOFTWARE.
             checkedExact: checkedAt ? dateTime.format(checkedAt) : null,
           };
         }),
-        ask: null,
-        decisions: null,
+        outcomes: snapshot.outcomes?.map((outcome) => ({
+          ...outcome, time: dateTime.format(new Date(outcome.recordedAt)),
+        })),
       };
       picker.add(new Option("Ledger rehearsal", "ledger"));
       picker.value = "ledger";
@@ -654,7 +667,7 @@ SOFTWARE.
     function renderAsks(ask, decisionsAvailable) {
       if (!decisionsAvailable) {
         document.getElementById("decision-count").textContent = "";
-        asks.innerHTML = '<p class="empty">This snapshot carries session updates. Open decisions are unavailable.</p>';
+        asks.innerHTML = '<p class="empty">Open decisions are unavailable for this snapshot.</p>';
         return;
       }
       document.getElementById("decision-count").textContent = ask ? "1 open" : "0 open";
@@ -703,27 +716,55 @@ SOFTWARE.
       renderSessions();
     }
 
+    function renderOutcomes(outcomes, kind) {
+      const entries = outcomes?.filter((outcome) => outcome.kind === kind);
+      if (!entries?.length) {
+        return '<p class="outcome-empty">' +
+          (entries ? "None recorded." : "Unavailable for this snapshot.") + "</p>";
+      }
+      const items = entries.map(({ title, detail, source, time, recordedAt }) => `
+        <li>
+          <strong>${text(title)}</strong>
+          <p>${text(detail)}</p>
+          <div class="outcome-meta">
+            ${recordedAt ? `<time datetime="${text(recordedAt)}">${text(time)}</time>` : `<span>${text(time)}</span>`}
+            ${source ? `<a href="${text(source)}" aria-label="Source for ${text(title)}">Source</a>` : ""}
+          </div>
+        </li>`);
+      const latest = '<ul class="outcome-list">' + items.slice(0, 3).join("") + "</ul>";
+      if (items.length <= 3) return latest;
+      return latest + `
+        <details class="more-outcomes">
+          <summary>${kind === "built" ? "Earlier work" : "Earlier decisions"}</summary>
+          <ul class="outcome-list">${items.slice(3).join("")}</ul>
+        </details>`;
+    }
+
     function renderWorkstream() {
       const stream = workstreams[picker.value];
       document.getElementById("workstream-title").textContent = stream.title;
       document.getElementById("workstream-description").textContent = stream.description;
       document.getElementById("snapshot-note").textContent = stream.note;
       document.getElementById("preview-source").textContent = stream.revision
-        ? "Ledger rehearsal · revision " + stream.revision : "Local preview · sample data";
+        ? "Sample ledger · revision " + stream.revision : "Local preview · sample data";
+      const snapshotDate = document.getElementById("snapshot-date");
+      snapshotDate.hidden = !stream.publishedAt;
+      snapshotDate.innerHTML = stream.publishedAt
+        ? `Snapshot from <time datetime="${text(stream.publishedAt)}">${text(stream.publishedLabel)}</time>`
+        : "";
+      const asksAvailable = Object.hasOwn(stream, "ask");
       const metrics = [
         { className: "", icon: "▤", label: "Sessions", count: stream.sessions.length },
         { className: "active", icon: "◉", label: "In progress", count: stream.sessions.filter(({ state }) => state === "active").length },
         { className: "blocked", icon: "⊘", label: "Blocked", count: stream.sessions.filter(({ state }) => state === "blocked").length },
-        { className: "attention", icon: "◇", label: "Needs you", count: stream.decisions ? Number(Boolean(stream.ask)) : "?" }
+        { className: "attention", icon: "◇", label: "Needs you", count: asksAvailable ? Number(Boolean(stream.ask)) : "?" }
       ];
       document.getElementById("overview").innerHTML = metrics.map(({ className, icon, label, count }) =>
         `<div class="metric ${className}" title="${label}"><dt class="visually-hidden">${label}</dt><dd><span class="metric-icon" aria-hidden="true">${icon}</span>${count}</dd></div>`
       ).join("");
-      renderAsks(stream.ask, Boolean(stream.decisions));
-      document.getElementById("decision-history-unavailable").hidden = Boolean(stream.decisions);
-      document.getElementById("decisions").innerHTML = (stream.decisions ?? []).map((decision) =>
-        `<li><span class="decision-time">${text(decision.time)}</span><strong>${text(decision.title)}</strong><p>${text(decision.outcome)}</p></li>`
-      ).join("");
+      document.getElementById("built-outcomes").innerHTML = renderOutcomes(stream.outcomes, "built");
+      document.getElementById("decision-outcomes").innerHTML = renderOutcomes(stream.outcomes, "decision");
+      renderAsks(stream.ask, asksAvailable);
       setFilter("all");
     }
 

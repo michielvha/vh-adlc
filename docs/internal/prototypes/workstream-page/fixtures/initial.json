@@ -7,6 +7,15 @@
     "title": "Stackweaver",
     "description": "Audit trail and its dependencies"
   },
+  "outcomes": [
+    {
+      "id": "audit-trail-scope",
+      "kind": "decision",
+      "title": "Keep API compatibility in scope",
+      "detail": "Review retries and existing error responses before signing off on the audit trail.",
+      "recordedAt": "2026-11-28T21:55:00.000Z"
+    }
+  ],
   "sessions": [
     {
       "id": "1127",

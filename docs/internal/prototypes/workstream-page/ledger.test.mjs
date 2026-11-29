@@ -14,7 +14,7 @@ test("clearing a dependency updates the same session and preserves the rest of t
   const published = publishLedger(before, clearProbe);
   const snapshot = readSnapshot(published.body);
 
-  expect(published.changed).toBe(2);
+  expect(published.changed).toBe(3);
   expect(snapshot.revision).toBe(2);
   expect(snapshot.sessions.map(({ id }) => id)).toEqual(["1127", "1120", "1171"]);
   expect(snapshot.sessions[0].state).toBe("blocked");
@@ -43,6 +43,52 @@ test("a stale rollback fails even if it supplies a valid earlier session row", (
   expect(() => publishLedger(first.body, rollback)).toThrow("Snapshot revision changed");
   expect(() => publishLedger(first.body, { ...rollback, expectedRevision: 2 }))
     .toThrow("Session 1127 has an older observation");
+});
+
+test("workstream outcomes survive session updates and appear in both views", () => {
+  const before = initializeLedger(unmanaged, initial);
+  const decision = {
+    id: "retry-policy", kind: "decision", title: "Keep the current retry policy",
+    detail: "Existing clients need the same error responses.", recordedAt: clearProbe.publishedAt,
+  };
+  const built = {
+    id: "startup-probe", kind: "built", title: "Startup probe fixed",
+    detail: "Slow starts are covered.", recordedAt: clearProbe.publishedAt,
+    source: "https://github.com/example/repo/pull/1120",
+  };
+  const update = { ...clearProbe, outcomes: [built, decision] };
+  const second = publishLedger(before, update);
+  const third = publishLedger(second.body, {
+    schemaVersion: 1,
+    workstreamId: clearProbe.workstreamId,
+    publishedAt: clearProbe.publishedAt,
+    expectedRevision: 2,
+    sessions: [{ ...clearProbe.sessions[0], next: "Recheck the API fixes." }],
+  });
+  const snapshot = readSnapshot(third.body);
+
+  expect(snapshot.outcomes).toEqual(expect.arrayContaining([built, decision]));
+  expect(third.body).toContain("Startup probe fixed");
+  expect(third.body).toContain("[Source](<https://github.com/example/repo/pull/1120>)");
+  expect(third.body).toContain("Existing clients need the same error responses.");
+  expect(renderDashboard(template, third.body)).toContain(JSON.stringify(snapshot.outcomes));
+  expect(publishLedger(second.body, update)).toEqual({ body: second.body, revision: 2, changed: 0 });
+  expect(() => publishLedger(second.body, {
+    ...update, expectedRevision: 2,
+    outcomes: [{ ...decision, recordedAt: "2026-11-28T22:00:00.000Z" }],
+  })).toThrow("older record");
+  expect(() => publishLedger(before, {
+    ...update, outcomes: [{ ...built, source: "javascript:alert(1)" }],
+  })).toThrow("must be an HTTPS URL");
+});
+
+test("an explicit empty outcome feed differs from a legacy snapshot with no outcome feed", () => {
+  const { outcomes, ...legacy } = initial;
+  const before = initializeLedger(unmanaged, legacy);
+  expect(readSnapshot(before).outcomes).toBeUndefined();
+  const after = publishLedger(before, { ...clearProbe, sessions: [], outcomes: [] });
+  expect(after.revision).toBe(2);
+  expect(readSnapshot(after.body).outcomes).toEqual([]);
 });
 
 test("invalid batches cannot publish a partial snapshot", () => {

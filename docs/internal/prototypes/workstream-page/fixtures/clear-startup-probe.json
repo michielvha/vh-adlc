@@ -3,6 +3,15 @@
   "workstreamId": "stackweaver-rehearsal",
   "expectedRevision": 1,
   "publishedAt": "2026-11-28T22:05:00.000Z",
+  "outcomes": [
+    {
+      "id": "startup-probe",
+      "kind": "built",
+      "title": "Chart startup probe fix merged",
+      "detail": "The startup probe now allows slower starts. The audit trail still waits for the API error cases.",
+      "recordedAt": "2026-11-28T22:05:00.000Z"
+    }
+  ],
   "sessions": [
     {
       "id": "1127",

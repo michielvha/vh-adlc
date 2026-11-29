@@ -10,7 +10,7 @@ Open the [dashboard prototype](../prototypes/workstream-page/index.html) on the 
 
 The [local rehearsal](#local-rehearsal) runs the same dashboard against data prepared by the publisher.
 
-Open one page to see what the orchestrator is running, what is blocked, and what needs your answer. When you come back after a few hours away, you can also see what you decided and what happened next. The orchestrator supplies those summaries as it works.
+Open one page to see what the workstream has delivered, what you decided, what is moving and what is blocked. The overview puts delivered work and recorded decisions above the session list. The orchestrator supplies those summaries as it works.
 
 ## Why a page
 
@@ -20,9 +20,10 @@ The Mac ledger already has session state, blockers, next steps and owner decisio
 
 | Section | What it shows |
 | --- | --- |
+| **What’s been built** | Workstream outcomes in plain language. State what changed and what the user can now do. Include the date and a source when available. A session ending by itself does not establish a delivery. |
+| **What’s been decided** | Show the choice, when it was recorded, and why it matters or what follows. Show the three newest entries by default and keep earlier entries one click away. |
 | **Needs you** | One card per unresolved decision. State the question in plain language, why it matters now, what waits, the options and recommendation, and what each answer authorizes. Show the exact revision or action and the reply to give. Put decisions blocking active work first. |
 | **Sessions** | One row per session the orchestrator manages. Give each row a work name, current activity in one sentence, state, blocker, next step and last verified time. Group rows by what the owner needs to see: waiting for you, blocked elsewhere, active and finished. Show failed, unknown and stale states explicitly. Older finished or replaced sessions are still available in the finished group. |
-| **Recent decisions** | Show the decision made in chat, when it was made, the revision or action it applies to, and the next step or confirmed outcome. Keep the source available for verification. An answer whose delivery is unconfirmed stays visible with that state. |
 
 The workstream name and last successful refresh sit at the top. Evidence links are optional reads. The prototype offers **Copy reply** on a sample decision card. The first connected version can link to the owning orchestrator. The owner can get the context and intended reply from the page, then use the existing decision channel. A decision with a required channel names it on the card. The page keeps answers, permission changes, merges and other execution out of its own interface.
 
@@ -120,8 +121,8 @@ open "$workstream_rehearsal/before.html" "$workstream_rehearsal/after.html"
 bun test ledger.test.mjs
 ```
 
-Revision 1 shows two dependencies blocking the audit trail. Revision 2 marks the startup probe finished and leaves the audit trail blocked by the API error cases. Submitting the revision 2 batch again returns the same body, and a stale update that would restore the cleared blocker is rejected. Both ledger rehearsals show decisions as unavailable because this slice only publishes session records.
+Revision 1 shows two dependencies blocking the audit trail and records the example decision to keep API compatibility in scope. Revision 2 adds the shipped startup probe fix to the overview. It retains the decision and shows the API error cases as the remaining blocker. Submitting the revision 2 batch again returns the same body. A stale update that would restore the cleared blocker is rejected. These revisions use sample data. The ledger rehearsal publishes completed outcomes and recorded choices, and the open-decision inbox still uses examples.
 
 ## Pilot boundary
 
-The owner chose a Mac-local pilot. Open the static example or generate a page from a local ledger body. The next connected slice needs the GitHub adapter, the call from the orchestrator skill and the owner decision records. Both views use a layout that can serve Vega and Atlas through the same workstream, session and decision records.
+The owner chose a Mac-local pilot. Open the static example or generate a page from a local ledger body. The [connected GUI specification](../../specs/workstream-gui.md) covers the GitHub adapter, orchestrator publication and open owner decisions. The layout can serve Vega and Atlas through the same workstream records.

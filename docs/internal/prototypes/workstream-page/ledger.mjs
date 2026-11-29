@@ -106,6 +106,36 @@ function sessionList(value, publishedAt) {
   return sessions;
 }
 
+function outcomeList(value, publishedAt) {
+  if (!Array.isArray(value)) throw new Error("Outcomes must be a list");
+  const outcomes = value.map((input) => {
+    const outcome = requireFields(input, ["id", "kind", "title", "detail", "recordedAt"], "Outcome", ["source"]);
+    if (!["built", "decision"].includes(outcome.kind)) throw new Error("Unsupported outcome kind");
+    const recordedAt = instant(outcome.recordedAt, "Outcome date");
+    if (recordedAt > publishedAt) throw new Error("An outcome is newer than its publication");
+
+    const record = {
+      id: identifier(outcome.id, "Outcome ID"),
+      kind: outcome.kind,
+      title: line(outcome.title, "Outcome title"),
+      detail: line(outcome.detail, "Outcome detail"),
+      recordedAt,
+    };
+    if (Object.hasOwn(outcome, "source")) {
+      const source = URL.parse(line(outcome.source, "Outcome source"));
+      if (source?.protocol !== "https:" || source.username || source.password) {
+        throw new Error("Outcome source must be an HTTPS URL without credentials");
+      }
+      record.source = source.href;
+    }
+    return record;
+  });
+  if (new Set(outcomes.map(({ id }) => id)).size !== outcomes.length) {
+    throw new Error("Duplicate outcome ID");
+  }
+  return outcomes.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+}
+
 function version(input) {
   if (input.schemaVersion !== 1) throw new Error("Unsupported workstream schema version");
 }
@@ -115,7 +145,7 @@ function checkRevision(value) {
 }
 
 function validateSnapshot(input) {
-  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot");
+  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot", ["outcomes"]);
   version(row);
   checkRevision(row.revision);
   const workstream = requireFields(row.workstream, ["id", "title", "description"], "Workstream");
@@ -130,6 +160,7 @@ function validateSnapshot(input) {
       description: line(workstream.description, "Workstream description"),
     },
     sessions: sessionList(row.sessions, publishedAt),
+    ...(Object.hasOwn(row, "outcomes") ? { outcomes: outcomeList(row.outcomes, publishedAt) } : {}),
   };
 }
 
@@ -164,6 +195,23 @@ function blockerText(blocker) {
   return prefix + blocker.id + " " + blocker.label;
 }
 
+function renderOutcomes(outcomes) {
+  if (!outcomes) return [];
+  const sections = [["built", "What’s been built"], ["decision", "What’s been decided"]];
+  return [...sections.flatMap(([kind, label]) => {
+    const entries = outcomes.filter((outcome) => outcome.kind === kind);
+    return [
+      "### " + label,
+      "",
+      ...(entries.length ? entries.map((outcome) =>
+        "- **" + markdownCell(outcome.title) + "**. " + markdownCell(outcome.detail) +
+        (outcome.source ? " [Source](<" + outcome.source + ">)" : ""),
+      ) : ["None recorded."]),
+      "",
+    ];
+  }), "### Sessions", ""];
+}
+
 function renderSection(snapshot) {
   const rows = snapshot.sessions.map((session) =>
     "| " + [
@@ -181,6 +229,7 @@ function renderSection(snapshot) {
     "",
     "Snapshot " + snapshot.revision + " · " + snapshot.publishedAt,
     "",
+    ...renderOutcomes(snapshot.outcomes),
     "| Work | State | Waiting on | Next step | From you |",
     "| --- | --- | --- | --- | --- |",
     ...rows,
@@ -203,7 +252,7 @@ export function publishLedger(body, input) {
   const section = managedSection(body);
   if (!section) throw new Error("The ledger has no workstream snapshot");
   const current = validateSnapshot(JSON.parse(section.json));
-  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update");
+  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update", ["outcomes"]);
   version(batch);
   checkRevision(batch.expectedRevision);
   if (batch.workstreamId !== current.workstream.id) throw new Error("Update targets a different workstream");
@@ -211,11 +260,17 @@ export function publishLedger(body, input) {
   const sessions = new Map(current.sessions.map((session) => [session.id, session]));
   const changes = sessionList(batch.sessions, publishedAt)
     .filter((session) => JSON.stringify(sessions.get(session.id)) !== JSON.stringify(session));
+  const hasOutcomes = Object.hasOwn(batch, "outcomes");
+  const outcomes = new Map(current.outcomes?.map((outcome) => [outcome.id, outcome]));
+  const outcomeChanges = (hasOutcomes ? outcomeList(batch.outcomes, publishedAt) : [])
+    .filter((outcome) => JSON.stringify(outcomes.get(outcome.id)) !== JSON.stringify(outcome));
+  const changed = changes.length + outcomeChanges.length;
+  const hasChanges = changed > 0 || (hasOutcomes && !current.outcomes);
 
-  if (batch.expectedRevision > current.revision || (changes.length && batch.expectedRevision !== current.revision)) {
+  if (batch.expectedRevision > current.revision || (hasChanges && batch.expectedRevision !== current.revision)) {
     throw new Error("Snapshot revision changed. Read the ledger and prepare the update again.");
   }
-  if (!changes.length) return { body, revision: current.revision, changed: 0 };
+  if (!hasChanges) return { body, revision: current.revision, changed: 0 };
   if (publishedAt < current.publishedAt) throw new Error("The publication is older than the current snapshot");
 
   for (const session of changes) {
@@ -225,14 +280,23 @@ export function publishLedger(body, input) {
     }
     sessions.set(session.id, session);
   }
+  for (const outcome of outcomeChanges) {
+    const existing = outcomes.get(outcome.id);
+    if (existing && existing.kind !== outcome.kind) throw new Error("Outcome " + outcome.id + " changed kind");
+    if (existing && outcome.recordedAt < existing.recordedAt) {
+      throw new Error("Outcome " + outcome.id + " has an older record");
+    }
+    outcomes.set(outcome.id, outcome);
+  }
 
   const updated = validateSnapshot({
     ...current, revision: current.revision + 1, publishedAt, sessions: [...sessions.values()],
+    ...(hasOutcomes || current.outcomes ? { outcomes: [...outcomes.values()] } : {}),
   });
   return {
     body: body.slice(0, section.start) + renderSection(updated) + body.slice(section.end),
     revision: updated.revision,
-    changed: changes.length,
+    changed,
   };
 }
 
@@ -258,8 +322,8 @@ async function run([command, path, ...rest]) {
     case "publish": {
       const next = publishLedger(body, await Bun.stdin.json());
       process.stdout.write(next.body);
-      console.error(next.changed
-        ? "✓ Prepared revision " + next.revision + " (" + next.changed + " changed sessions)"
+      console.error(next.body !== body
+        ? "✓ Prepared revision " + next.revision + " (" + next.changed + " changed records)"
         : "∅ Unchanged at revision " + next.revision);
       break;
     }
