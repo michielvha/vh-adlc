@@ -341,6 +341,9 @@ export function publishLedger(body, input) {
     if (existing && outcome.recordedAt < existing.recordedAt) {
       throw new Error("Outcome " + outcome.id + " has an older record");
     }
+    if (outcome.kind === "decision" && typeof outcome.sessionId !== "string") {
+      throw new Error("Decision " + outcome.id + " needs an owning session");
+    }
     outcomes.set(outcome.id, outcome);
   }
 

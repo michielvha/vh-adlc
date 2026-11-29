@@ -150,7 +150,6 @@
     .decision-list .outcome-list li + li { border-top: 1px solid var(--line); padding-top: .5rem; }
     .decision-list .outcome-list p { font-size: .875rem; }
     .session-detail .decision-list { margin-top: .7rem; padding-top: .65rem; }
-    #shared-decisions .decision-list { padding: .85rem 1.1rem; }
     .snapshot-date { margin-top: .45rem; color: var(--quiet); font-size: .875rem; }
 
     .session-overview { margin-top: 1.35rem; }
@@ -528,7 +527,6 @@ SOFTWARE.
       </div>
       <ul class="sessions" id="sessions"></ul>
       <p class="empty" id="sessions-empty" hidden>No sessions match this filter.</p>
-      <div id="shared-decisions"></div>
     </section>
     <p class="footnote" id="snapshot-note"></p>
   </main>
@@ -631,7 +629,7 @@ SOFTWARE.
         asks: [],
         outcomes: [
           { kind: "built", time: "30 min before snapshot", title: "Shared status labels", detail: "The environment overview and run history use the same labels for common states." },
-          { kind: "decision", sessionId: null, time: "30 min before snapshot", title: "Use one vocabulary across both views", detail: "Operators can read environment and run states the same way." }
+          { kind: "decision", sessionId: "VA-01", time: "30 min before snapshot", title: "Use one vocabulary across both views", detail: "Operators can read environment and run states the same way." }
         ]
       }
     };
@@ -877,10 +875,6 @@ SOFTWARE.
         `<div class="metric ${className}"><dt><span class="metric-icon" aria-hidden="true">${icon(symbol, true)}</span>${label}</dt><dd>${count}</dd></div>`
       ).join("");
       renderProgress(stream);
-      const decisions = stream.outcomes?.filter(({ kind }) => kind === "decision") ?? [];
-      document.getElementById("shared-decisions").innerHTML =
-        renderDecisions("Workstream decisions", decisions.filter(({ sessionId }) => sessionId === null)) +
-        renderDecisions("Unlinked decisions", decisions.filter(({ sessionId }) => sessionId === undefined));
       setFilter("all");
     }
 

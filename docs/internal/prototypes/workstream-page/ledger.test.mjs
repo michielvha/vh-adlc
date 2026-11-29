@@ -48,7 +48,7 @@ test("a stale rollback fails even if it supplies a valid earlier session row", (
 test("workstream outcomes survive session updates and appear in both views", () => {
   const before = initializeLedger(unmanaged, initial);
   const decision = {
-    id: "retry-policy", kind: "decision", title: "Keep the current retry policy",
+    id: "retry-policy", kind: "decision", sessionId: "1171", title: "Keep the current retry policy",
     detail: "Existing clients need the same error responses.", recordedAt: clearProbe.publishedAt,
   };
   const built = {
@@ -91,7 +91,7 @@ test("an explicit empty outcome feed differs from a legacy snapshot with no outc
   expect(readSnapshot(after.body).outcomes).toEqual([]);
 });
 
-test("a decision links to its session or explicitly applies to the workstream", () => {
+test("decision history preserves older unlinked records and publication requires a session", () => {
   const [decision] = initial.outcomes;
   const sessionDecision = { ...decision, sessionId: "1127" };
   const sharedDecision = { ...decision, id: "shared-decision", title: "Use one review queue", sessionId: null };
@@ -101,6 +101,13 @@ test("a decision links to its session or explicitly applies to the workstream", 
   expect(ledger).toContain("Keep API compatibility in scope** (Complete the audit trail).");
   expect(ledger).toContain("Use one review queue** (Workstream).");
   expect(ledger).toContain("Keep API compatibility in scope** (Session unlinked).");
+  expect(readSnapshot(publishLedger(ledger, clearProbe).body).outcomes).toEqual(
+    expect.arrayContaining([sharedDecision, unlinked]),
+  );
+  expect(() => publishLedger(ledger, {
+    ...clearProbe,
+    outcomes: [{ ...sharedDecision, id: "new-shared-decision" }],
+  })).toThrow("needs an owning session");
 
   const update = { ...clearProbe, outcomes: [{ ...sessionDecision, sessionId: "missing" }] };
   expect(() => publishLedger(ledger, update)).toThrow("references an unknown session");

@@ -50,7 +50,7 @@
     {
       "id": "separate-rollout",
       "kind": "decision",
-      "sessionId": null,
+      "sessionId": "1127",
       "title": "Keep the API rollout separate from the chart",
       "detail": "Release the fixes independently so either can be rolled back on its own.",
       "recordedAt": "2026-11-28T15:10:00.000Z"
@@ -98,7 +98,7 @@
     {
       "id": "start-with-dependencies",
       "kind": "decision",
-      "sessionId": null,
+      "sessionId": "1127",
       "title": "Start with chart and API fixes",
       "detail": "Track the two dependencies separately so each can move through review.",
       "recordedAt": "2026-11-26T13:05:00.000Z"
