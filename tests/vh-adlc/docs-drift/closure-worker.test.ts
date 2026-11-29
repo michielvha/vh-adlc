@@ -25,8 +25,8 @@ afterAll(() => {
   if (failedProcess) console.error("Preserved failed closure CLI fixture roots", JSON.stringify(roots));
   else for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
-async function fixture(method: "merge" | "squash" | "rebase" = "merge", binary = false, nativeFault = "none") {
-  return closureRuntimeFixture(roots, method, nativeFault, binary ? original => {
+async function fixture(method: "merge" | "squash" | "rebase" = "merge", binary = false, nativeFault = "none", owned = roots) {
+  return closureRuntimeFixture(owned, method, nativeFault, binary ? original => {
     const bytes = Buffer.from([0, 255, 1]);
     git(original.repo, "switch", "-q", "docs-drift/one");
     writeFileSync(join(original.repo, "docs/asset.bin"), bytes);
@@ -51,7 +51,7 @@ async function collected(f: Awaited<ReturnType<typeof fixture>>) {
   const before = captureRepositoryState(f.repo);
   return { f, before, current: await collectClosureWorkerInputs(f.options) };
 }
-const sharedInputs = sharedFixture(roots, async () => collected(await fixture()), ({ f, current }) => [f.repo, f.artifacts, f.adopted.root,
+const sharedInputs = sharedFixture(roots, async owned => collected(await fixture("merge", false, "none", owned)), ({ f, current }) => [f.repo, f.artifacts, f.adopted.root,
   f.adopted.retained.directory, f.responses_file, f.calls, f.options.cache_directory, current.target!.store!.root]);
 
 test.each(["merge", "squash", "rebase"] as const)("original %s closure roles bind current semantics and exact effects without permission", async method => {

@@ -21,7 +21,8 @@ Bun 1.4.5 as CI uses it, and `.github/workflows/ci.yml`.
 
 Proposed change:
 
-- A. The docs-drift files that need the locked binary prepare it, at most one download per run, and every docs-drift file runs alone.
+- A. The docs-drift files that need the locked binary prepare it when they load, with one download per run when the
+  installation succeeds. So each such file loads alone with an empty cache.
 - B. The fake GitHub service replies without starting `process.stdout`.
 - C. Heavy fixtures are built once per file and restored for each test.
 - D. Journey families prove each behaviour once, at the lowest layer that can show it (reverted, see Evidence).

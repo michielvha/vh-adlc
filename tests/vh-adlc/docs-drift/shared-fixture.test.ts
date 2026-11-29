@@ -77,10 +77,10 @@ test("a failed test keeps its files and the next test gets a new fixture", async
   try {
     let passed = "", failed = "";
     await use(shared, f => { passed = f.root; });
-    expect(printed).not.toHaveBeenCalled(); expect(roots).toEqual([passed, passed + ".pristine"]);
+    expect(printed).not.toHaveBeenCalled(); expect(roots.sort()).toEqual([passed, passed + ".pristine"]);
     await expect(use(shared, f => { failed = f.root; writeFileSync(join(failed, "kept/file"), "failed"); throw Error("planted failure"); }))
       .rejects.toThrow("planted failure");
-    expect(failed).toBe(passed); expect(roots).toEqual([]);
+    expect(failed).toBe(passed); expect(roots).not.toContain(failed);
     expect(printed.mock.calls).toEqual([["Kept failed or unfinished shared fixture", JSON.stringify([failed])]]);
     await use(shared, f => { expect(f.root).not.toBe(failed); expect(readFileSync(join(f.root, "kept/file"), "utf8")).toBe("original"); });
     expect(readFileSync(join(failed, "kept/file"), "utf8")).toBe("failed"); expect(existsSync(failed + ".pristine")).toBe(false);
@@ -111,37 +111,69 @@ test("a body that outlives its test cannot reach the next test's fixture", async
   } finally { printed.mockRestore(); }
 });
 
-test("a real Bun timeout leaves the next test its own fixture and keeps the timed-out files", () => {
+/** Run a test file that uses the helper in its own Bun process, so its timeouts are real. */
+function nested(body: (directory: string) => string) {
   const directory = mkdtempSync(join(tmpdir(), "vh-shared-timeout-")); made.push(directory);
-  const helper = JSON.stringify(join(import.meta.dir, "shared-fixture.ts"));
   writeFileSync(join(directory, "timeout.test.ts"), `
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { sharedFixture } from ${helper};
+import { sharedFixture } from ${JSON.stringify(join(import.meta.dir, "shared-fixture.ts"))};
 const roots: string[] = [];
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
-const shared = sharedFixture(roots, async owned => {
-  const root = mkdtempSync(join(${JSON.stringify(directory)}, "fixture-")); owned.push(root);
-  writeFileSync(join(root, "file"), "original"); return { root };
-}, f => [f.root]);
-const resumed = Promise.withResolvers<void>();
-const written = Promise.withResolvers<void>();
+const make = (owned: string[], name: string) => {
+  const root = mkdtempSync(join(${JSON.stringify(directory)}, name + "-")); owned.push(root);
+  writeFileSync(join(root, "file"), name); return { root };
+};
+${body(directory)}`);
+  const run = Bun.spawnSync([process.execPath, "test", "./timeout.test.ts"], { cwd: directory, stdout: "pipe", stderr: "pipe", timeout: 30000,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, NO_COLOR: "1" } });
+  return { directory, output: run.stdout.toString() + run.stderr.toString() };
+}
+
+test("a real Bun timeout leaves the next test its own fixture and keeps the timed-out files", () => {
+  const { directory, output } = nested(() => `
+const shared = sharedFixture(roots, async owned => make(owned, "original"), f => [f.root]);
+const resumed = Promise.withResolvers<void>(), written = Promise.withResolvers<void>();
 test("times out", shared.test(async () => {
   const f = await shared.get(); await resumed.promise; writeFileSync(join(f.root, "file"), "late"); written.resolve();
 }), 50);
 test("runs next", shared.test(async () => {
   const f = await shared.get(); resumed.resolve(); await written.promise;
   console.log("NEXT " + readFileSync(join(f.root, "file"), "utf8"));
-  expect(readFileSync(join(f.root, "file"), "utf8")).toBe("original");
 }), 5000);
-test("times out last", shared.test(async () => { const f = await shared.get(); writeFileSync(join(f.root, "file"), "last"); await Bun.sleep(60000); }), 50);
-`);
-  const run = Bun.spawnSync([process.execPath, "test", "./timeout.test.ts"], { cwd: directory, stdout: "pipe", stderr: "pipe", timeout: 30000,
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, NO_COLOR: "1" } });
-  const output = run.stdout.toString() + run.stderr.toString();
+test("times out last", shared.test(async () => {
+  const f = await shared.get(); writeFileSync(join(f.root, "file"), "last"); console.log("LAST " + f.root); await Bun.sleep(60000);
+}), 50);`);
   expect(output).toContain("NEXT original");
   expect(output).toMatch(/\n 1 pass\n 2 fail\n/);
-  const kept = new Bun.Glob("fixture-*/file").scanSync(directory), contents = [...kept].map(file => readFileSync(join(directory, file), "utf8"));
-  expect(contents.sort()).toEqual(expect.arrayContaining(["last", "late"]));
+  const last = output.match(/^LAST (.*)$/m)![1];
+  expect(readFileSync(join(last, "file"), "utf8")).toBe("last");
+  // The last test's files are reported when the file ends, and its unused pristine copy is gone.
+  expect(output).toContain("Kept failed or unfinished shared fixture " + JSON.stringify([last]));
+  expect([...new Bun.Glob("*.pristine/file").scanSync(directory)]).toEqual([]);
+  const contents = [...new Bun.Glob("original-*/file").scanSync(directory)].map(file => readFileSync(join(directory, file), "utf8"));
+  expect(contents.sort()).toEqual(["last", "late"]);
+}, 40000);
+
+test("a build abandoned by a timeout never takes over another fixture's directories", () => {
+  const { output } = nested(() => `
+const release = Promise.withResolvers<void>(), built = Promise.withResolvers<void>();
+const slow = sharedFixture(roots, async owned => {
+  const f = make(owned, "slow"); await release.promise; built.resolve(); return f;
+}, f => [f.root]);
+const other = sharedFixture(roots, async owned => make(owned, "other"), f => [f.root]);
+test("times out while building", slow.test(async () => { await slow.get(); }), 50);
+let other_root = "";
+test("second fixture is built and used meanwhile", other.test(async () => { other_root = (await other.get()).root; }), 5000);
+test("the first fixture's next use leaves the second alone", slow.test(async () => {
+  release.resolve(); await built.promise; await Bun.sleep(20);
+  writeFileSync(join(other_root, "file"), "in use by the second fixture");
+  const f = await slow.get();
+  console.log("SLOW " + readFileSync(join(f.root, "file"), "utf8"));
+  console.log("OTHER " + readFileSync(join(other_root, "file"), "utf8"));
+}), 5000);`);
+  expect(output).toContain("SLOW slow");
+  expect(output).toContain("OTHER in use by the second fixture");
+  expect(output).toMatch(/\n 2 pass\n 1 fail\n/);
 }, 40000);

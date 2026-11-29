@@ -1,6 +1,7 @@
 /**
  * Import this first in a test file whose code reads settings through the offline reader, which needs the
- * locked vh-adlc binary in the user cache. A run downloads it at most once and the file also runs alone.
+ * locked vh-adlc binary in the user cache. Workers of a run that start without it wait for one installer, so a
+ * successful installation downloads it once. After a failed one the next worker tries again.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";

@@ -18,16 +18,22 @@ sleep 1; cp "$work/asset" "\$out"
 EOF
 chmod +x "$work/bin/curl"
 export PATH=$work/bin:$PATH
-case_() { # label, command...
-  local label=$1; shift
+failures=0
+miss() { echo "UNEXPECTED: $*"; failures=$((failures + 1)); }
+case_() { # label, expected rc, expected downloads, expected pass count or -, command...
+  local label=$1 want_rc=$2 want_downloads=$3 want_pass=$4; shift 4
   rm -rf "$work/cache"; : > "$work/calls"
   XDG_CACHE_HOME=$work/cache "$@" > "$work/out" 2>&1
-  local rc=$?
-  echo "$label: rc=$rc downloads=$(wc -l < "$work/calls") $(grep -aE '^ *[0-9]+ (pass|fail)$' "$work/out" | tr -s ' \n' ' ')"
+  local rc=$? downloads pass
+  downloads=$(wc -l < "$work/calls"); pass=$(grep -aoE '^ *[0-9]+ pass$' "$work/out" | grep -oE '[0-9]+')
+  echo "$label: rc=$rc downloads=$downloads pass=${pass:-none}"
+  [ "$rc" = "$want_rc" ] && [ "$downloads" = "$want_downloads" ] && { [ "$want_pass" = - ] || [ "${pass:-none}" = "$want_pass" ]; } ||
+    miss "$label wanted rc=$want_rc downloads=$want_downloads pass=$want_pass"
 }
 d=tests/vh-adlc/docs-drift
 mapfile -t needing < <(grep -l '^import "../prepare-binary";' $d/*.test.ts)
 echo "files that import prepare-binary: ${#needing[@]}"
+[ "${#needing[@]}" = 83 ] || miss "83 files"
 bad=0
 for f in "${needing[@]}"; do
   rm -rf "$work/cache"; : > "$work/calls"
@@ -35,13 +41,18 @@ for f in "${needing[@]}"; do
   [ "$(wc -l < "$work/calls")" = 1 ] && [ -n "$(find "$work/cache" -name vh-adlc -type f)" ] || { echo "not prepared: $f"; bad=$((bad + 1)); }
 done
 echo "each loaded alone, not prepared: $bad"
-case_ "all of them, six workers, loaded only" bun test "${needing[@]}" -t no-such-test-name --parallel=6
-for f in run-approval run-directory settings; do case_ "$f alone" bun test $d/$f.test.ts --timeout 60000; done
-case_ "three files, four workers" bun test $d/run-approval.test.ts $d/run-directory.test.ts $d/settings.test.ts --parallel=4 --timeout 60000
-case_ "paseo-hosts then settings, one serial run" bun test tests/paseo-hosts $d/settings.test.ts --timeout 600000
+[ "$bad" = 0 ] || miss "files not prepared"
+# Bun exits 1 when a name filter matches nothing, so a load-only run is expected to.
+case_ "all of them, six workers, loaded only" 1 1 - bun test "${needing[@]}" -t no-such-test-name --parallel=6
+case_ "run-approval alone" 0 1 2 bun test $d/run-approval.test.ts --timeout 60000
+case_ "run-directory alone" 0 1 25 bun test $d/run-directory.test.ts --timeout 60000
+case_ "settings alone" 0 1 39 bun test $d/settings.test.ts --timeout 60000
+case_ "three files, four workers" 0 1 66 bun test $d/run-approval.test.ts $d/run-directory.test.ts $d/settings.test.ts --parallel=4 --timeout 60000
+case_ "paseo-hosts then settings, one serial run" 0 1 40 bun test tests/paseo-hosts $d/settings.test.ts --timeout 600000
 touch "$work/refuse"
-case_ "protocol, downloads refused" bun test $d/protocol.test.ts --timeout 60000
-case_ "settings, downloads refused" bun test $d/settings.test.ts --timeout 60000
+case_ "protocol, downloads refused" 0 0 33 bun test $d/protocol.test.ts --timeout 60000
+# The installer tries the release URL, then the API.
+case_ "settings, downloads refused" 1 2 - bun test $d/settings.test.ts --timeout 60000
 rm "$work/refuse"
 # A holder killed while it holds the lock, with four workers waiting.
 rm -rf "$work/cache"; : > "$work/calls"
@@ -51,6 +62,10 @@ XDG_CACHE_HOME=$work/cache setsid bun test $d/run-approval.test.ts > /dev/null 2
 until [ -s "$work/calls" ]; do sleep 0.2; done
 cp "$work/bin/curl.real" "$work/bin/curl.next"; mv "$work/bin/curl.next" "$work/bin/curl"
 XDG_CACHE_HOME=$work/cache bun test $d/run-approval.test.ts $d/run-directory.test.ts $d/settings.test.ts $d/snapshot.test.ts --parallel=4 -t no-such-test-name > "$work/out" 2>&1 & waiting=$!
-sleep 2; kill -0 $waiting && echo "workers wait while the lock is held"
+sleep 2; if kill -0 $waiting; then echo "workers wait while the lock is held"; else miss "the waiting run finished while the lock was held"; fi
 kill -9 -- -$holder; wait $waiting
-echo "holder killed: downloads by the waiting run=$(( $(wc -l < "$work/calls") - 1 )), prepared=$(find "$work/cache" -name vh-adlc -type f | wc -l)"
+after=$(( $(wc -l < "$work/calls") - 1 )); prepared=$(find "$work/cache" -name vh-adlc -type f | wc -l)
+echo "holder killed: downloads by the waiting run=$after, prepared=$prepared"
+[ "$after" = 1 ] && [ "$prepared" = 1 ] || miss "holder killed wanted one download and one binary"
+echo "unexpected results: $failures"
+[ "$failures" = 0 ]

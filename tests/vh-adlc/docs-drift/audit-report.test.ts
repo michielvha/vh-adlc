@@ -252,8 +252,8 @@ test.each([
 
 
 /** The receipt, proposal assessment and worker capture; each test begins its own single-use report run. */
-async function assessedReceipt(options: { single: boolean; currentResult: boolean }) {
-  const f = await auditReceiptFixture(roots, options);
+async function assessedReceipt(options: { single: boolean; currentResult: boolean }, owned = roots) {
+  const f = await auditReceiptFixture(owned, options);
   const current = await collectWorkerInputs(f.options), inputs = await collectAuditProposalInputs(f.options);
   if (!current.complete || !current.worker_input_sha256 || !current.facts?.runtime || !current.source_verification?.evidence || !inputs.complete)
     throw Error("Complete original source and receipt fixture required");
@@ -273,7 +273,7 @@ async function assessedReceipt(options: { single: boolean; currentResult: boolea
       edits: structuredClone(f.selection.edits), publication: null, assessment, proposal_assessment: proposalAssessment }).toString()));
   return { f, worker };
 }
-const sharedReceipt = sharedFixture(roots, () => assessedReceipt({ single: true, currentResult: true }), ({ f }) => [f.root, f.repo, f.origin,
+const sharedReceipt = sharedFixture(roots, owned => assessedReceipt({ single: true, currentResult: true }, owned), ({ f }) => [f.root, f.repo, f.origin,
   f.candidate, f.artifacts, f.retained.directory, f.options.cache_directory, f.inventoryFile, f.receipt.responsesPath, f.receipt.faultsPath]);
 
 test.each(["matching", "mismatch", "legacy-overlap", "proposal-changed", "receipt-disappeared", "review-changed", "proof-changed"])("current checks carry only the exact eligible result and preserve conflicts for %s", sharedReceipt.test(async (fault: string) => {
