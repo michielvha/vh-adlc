@@ -472,7 +472,8 @@ version, and `adopt` refuses to write over its slot.
       Evidence: `git diff --stat origin/evidence/retro-adoption-output-limits HEAD -- docs/internal/evidence/retro-adoption` at 3de0c0c5 printed nothing, and 67d1b61b is an ancestor of HEAD.
 - [x] T2 `tests/vh-adlc/retro/history-reader.test.ts` - the reader returns the names it validated and none it skipped, and `history` prints the bytes recorded from the code before the move on the existing history fixtures; fails because the reader is not exported (AC-03)
       Evidence: `bun test tests/vh-adlc/retro/history-reader.test.ts` failed at the code of 3de0c0c5: "Export named 'readReports' not found"; the expected bytes were printed by `history` at that commit.
-- [ ] T3 `plugins/vh-adlc/scripts/retro/history.ts` - the loop moved into the exported reader; T2 passes and `history*.test.ts` pass unedited (AC-03)
+- [x] T3 `plugins/vh-adlc/scripts/retro/history.ts` - the loop moved into the exported reader; T2 passes and `history*.test.ts` pass unedited (AC-03)
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000`: 148 pass, 0 fail, the existing history tests unedited.
 - [ ] T4 `tests/vh-adlc/retro/usefulness.test.ts` - the AC-03 row's cases, its catalog case left to T11; fails because the command does not exist (AC-03)
 - [ ] T5 `plugins/vh-adlc/scripts/retro/adoption.ts`, `plugins/vh-adlc/scripts/retro/usefulness.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - event reading, the bounded result and the command; T4 passes (AC-03)
 - [ ] T6 `tests/vh-adlc/retro/adopt.test.ts` - the AC-01 and AC-02 rows' cases; fails because the command does not exist (AC-01, AC-02)
