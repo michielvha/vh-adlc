@@ -115,8 +115,8 @@ Independent reviews run through Antigravity's generic subagent fallback reading 
 
 ## What the plugin installs
 
-The package's twenty skills include the generic `vh-adlc` entry, eleven engineering
-operations, and six content operations. `vh-adlc-blog` drafts articles and promotion
+The package's twenty skills include the generic `vh-adlc` entry,
+eleven engineering operations and six content operations. `vh-adlc-blog` drafts articles and promotion
 copy, `vh-adlc-diagram` draws architecture diagrams, `vh-adlc-docs-impact` reviews
 docs affected by a change, `vh-adlc-docs-drift` audits a documentation corpus,
 `vh-adlc-docs-truth` reviews factual claims, and `vh-adlc-handoff` returns a
