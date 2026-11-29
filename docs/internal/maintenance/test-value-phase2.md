@@ -4,7 +4,7 @@
 
 Outcome: cut the cost of the docs-drift tests under the
 [test strategy](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/test-strategy.md),
-as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvh/vh-adlc/issues/170),
+as the owner asked with "start 170 phase 2" on [#170](https://github.com/michielvha/vh-adlc/issues/170),
 and report what stays over its budgets with the reason.
 
 Preserved contract: no plugin runtime code, public behaviour, workflow or CI command changes. Every
@@ -65,6 +65,8 @@ failure was diagnosed and no job was rerun.
 
 ### A
 
+The retained host outputs for A and B come from fedora-43 with Bun 1.4.3, not CI's 1.4.5.
+
 `empty-cache-baseline.sh` ran each of the 121 docs-drift test files alone at the task base, on fedora-43 (Linux, Bun 1.4.3), with an empty
 cache and downloads refused. Its output, from a clean clone of the task base, is `empty-cache-baseline.txt`: 38 files passed, 74 failed and named the
 binary, 8 failed and passed once it was present, and `evidence-input` failed with and without it. So 82 of 121 need it. The three files named
@@ -99,7 +101,8 @@ cuts long output short at exit on its own: comparing it with itself gives a trun
 truncation is allowed only for two endpoints and only when the new fake returned exactly what the state holds. An earlier version of the script allowed it for one endpoint and reported differences on Linux, which were this.
 
 `ci-compare.py` divides the changed files' ratio of total seconds by the ratio of total seconds of untouched docs-drift files over 5 s
-with the same test count, in the same two runs. `closure-controller` is left out because the split moved tests out of it. The script is `ci-compare.py`. For the other 17 files
+with the same test count, in the same two runs. `closure-controller` is left out because the split moved tests out of it. The table is
+`python3 ci-compare.py <before log> <after log> closure-api-budget,native-controller-concurrency,native-controller,native-issue,native-recovery-entry,native-refresh,native-retained-entry,native-retained-observations,native-service,native-transport,native-trial-policy,normal-preparation-failures,normal-preparation,normal-report,normal-resolution,flat-publication-history,ordinary-recovery`, where each log is the `checker` job's (`gh run view <run> --job <job> --log`). For the other 17 files
 that use the fake:
 
 | Compared with | A, where nothing changed for them | Final code H | Final code K |
@@ -149,7 +152,11 @@ within noise; it was reverted in `19f9e655`.
 
 ### Final head
 
-The final head's CI run is recorded below once it finishes.
+[46218964625](https://github.com/michielvha/vh-adlc/actions/runs/46218964625) ran on `839fe915`: `checker` (4,475 pass, 0 fail, 22 skip), `checker-macos`, `verify` and `paseo-hosts` passed. `remote-gui` failed
+"two inline taps edit a URL and a field through stock Chromium and noVNC" at `tests/remote-gui/mobile.e2e.test.js:553`: the typed combining accent U+0301 is missing
+(`[122, 233, 101, 128512]`), on Google Chrome 158.0.8127.36. That is the first failure recorded in [#188](https://github.com/michielvha/vh-adlc/issues/188), where it occurred on branches without this work. This branch changes
+nothing under `plugins`, `tests/remote-gui`, `tests/paseo-hosts` or `.github`. It was not diagnosed here and not rerun. The commits after `839fe915` change only this record.
+In that run 33 tests are over 30 s and five files over 300 s: `trial-publication` 417, `closure-worker` 400, `audit-report` 365, `native-controller` 348 and `publication-bindings` 304.
 
 ## Reviews
 
@@ -216,6 +223,7 @@ PROPOSAL: Make the differential check fail on unexpected differences and verify 
 Dispositions: F-01 to F-04 and F-07 are fixed in `aafb6e29` (retired fixtures and per-test copies; the preload removed and the setup imported by the 83 files
 that need it; a kernel lock; the evidence scripts fail on unexpected results). F-05 closes when the final head's run is recorded below. F-06 is fixed
 in this record: run IDs, the calculation, setup times where measured, and the Git attribution as a lead.
+Superseded: everything above about the shared-fixture helper (step C) was removed in `1f2931d9`, and the setup-time part of F-06 is the residual in #230.
 
 ### R-2
 
@@ -277,6 +285,7 @@ PROPOSAL: At file teardown, report the timed-out live root and remove its unused
 Dispositions: F-01, F-05 and F-07 are fixed in `1f2deffb`. F-03 is fixed by the enforcing script, its output and the task-base run kept as evidence. F-04 is fixed
 in the code comment, the Definition and this record. F-06 is fixed by the table in C, the printed fixture times and the setup figures. F-02 is the CI item: both
 checkers and every other job passed at `1f2deffb` (run G), and the final head's run is recorded below.
+Superseded: everything above about the shared-fixture helper (step C) was removed in `1f2931d9`, and the setup-time part of F-06 is the residual in #230.
 
 ### R-3
 
@@ -392,6 +401,52 @@ PROPOSAL: As planned in the record, append the completed exact-head results and 
 Dispositions: F-01 the owner's acceptance is asked in the merge request. F-02 the Definition now says what was run. F-03 the interrupted-holder case has a deadline and requires the waiting
 run's no-match line; rerun output kept. F-04 recorded as a residual in #230. F-05 corrected above, with the calculation. F-06 the scripts check every exit and compare real code; the outputs of
 the differential, the planted defect and the timing are kept. F-07 #230 has the full titles. F-08 the exact-head run is run K above.
+
+### Gate (host route)
+
+Target: `839fe9150e715d7191f4e624089decf83c22d883`.
+Reviewer: the registered vh-adlc reviewer (host route), dispatched by the owning session as an independent context at the orchestrator's direction, model reported as claude-opus-5-5. It is not a Codex review and not a
+self-review. Its first pass could not read CI or the issues, because a link in this record misspelled the repository owner; the link is fixed. It reported no defect in the code that
+ships, two blocking conditions (the owner's budget acceptance, and final-head CI not recorded) and three further findings (dispositions describing removed code, Bun versions, the unnamed file list).
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/test-value-phase2.md:126-139` (Budgets), `:398` (State)
+EVIDENCE: The record reports five files over the five-minute budget and 40 tests over 30 seconds in run H, and five files and 35 tests in run K. It says the budget is not met, and that the owner's acceptance is open. The test strategy at the pinned revision says a test or package over its budget fails the review. The dispatch says acceptance has not happened and must not be treated as given. The record makes no false claim here. The condition is unmet. I did not recheck the counts, because the CI logs were not reachable (F-02).
+PROPOSAL: Keep the task open until the owner explicitly accepts the overruns listed in #230 or the files meet the budget, then record the owner's words and link.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/test-value-phase2.md:37` (required check), `:150-152` (Final head), `:394` (R-4 F-08 disposition)
+EVIDENCE: The Definition requires CI to pass on the final head on Linux and macOS. The Final head section holds only a statement that the result will be recorded later. The R-4 F-08 disposition names run K, which belongs to `68b79b42`, four commits before this target. I could not read any CI result myself. The active `gh` account received HTTP 404 for `michielvh/vh-adlc`, for every run the record links, and for issues 170, 226, 230 and 235, and an unauthenticated request also returned 404. I did not switch accounts. No final-head CI result, CI timing or pass count in the record was observed in this review. One fact reduces the risk: outside the evidence directory, no file under `tests/vh-adlc` changed between `1f2931d9` (run H) and this target.
+PROPOSAL: Record the completed result of every job for the exact final head. Have a reviewer whose `gh` account can read the repository check the linked runs, issue #230 and the owner comment on #170, or supply the logs.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/test-value-phase2.md:217-218` (R-1 dispositions), `:277-279` (R-2 dispositions)
+EVIDENCE: Two dispositions no longer match the record. R-1 F-06 says it is fixed in this record by run IDs, the calculation and "setup times where measured". R-2 F-06 says it is fixed by "the table in C, the printed fixture times and the setup figures". The record has no step C table, no printed fixture times and no setup figures, and lines 141-142 say setup time is not reported. R-1 F-01, F-02 and the shared-fixture half of F-07, and R-2 F-01, F-05 and F-07, are likewise described as fixed by helper code that `1f2931d9` removed. A reader would take removed evidence as present. The R-3 dispositions state the removal correctly.
+PROPOSAL: Add one line to the R-1 and R-2 dispositions saying that the step C findings were superseded by the removal in `1f2931d9`, and that the setup-time part of each F-06 is now the residual in #230.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/internal/maintenance/test-value-phase2.md:18-19,68,74-75,92-98`; `tests/vh-adlc/evidence/test-value-phase2/empty-cache.txt`
+EVIDENCE: The verification inputs name Bun 1.4.5 as CI uses it. The baseline, the timing and the three differential outputs were taken with Bun 1.4.3, and `empty-cache.txt` records no Bun version. The testing convention asks for versions to be checked before local evidence counts as matching CI. My own run of the differential on Bun 1.4.5 (macOS) agrees with the retained result, so the fake's correctness is not in doubt. The empty-cache and per-call timing results were not rerun on 1.4.5.
+PROPOSAL: State that the retained host evidence for A and B was taken on 1.4.3 and not on CI's version, and print the Bun version in `empty-cache.sh`.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/internal/maintenance/test-value-phase2.md:101-113`
+EVIDENCE: The B table covers "the other 17 files that use the fake", but the record keeps neither their names nor the pattern argument passed to `ci-compare.py`, so the table cannot be reproduced from the retained files alone. By reading the imports and installer calls I counted 14 files that install the fake directly, plus `closure-api-budget`, `flat-publication-history` and `ordinary-recovery` through fixtures, which gives 17 with both closure-controller files excluded. The ratios themselves were not recomputed.
+PROPOSAL: Keep the exact command, with the 17 names, next to the script.
+```
+
+Dispositions: F-01 the merge request asks for the owner's acceptance. F-02 the final-head run is recorded above. F-03, F-04 and F-05 are fixed in this record.
 
 ## State
 
