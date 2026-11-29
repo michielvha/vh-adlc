@@ -2,48 +2,36 @@
 
 ## Definition
 
-Outcome: cut the plugin's repeated Git calls and binary digest work in docs-drift, so users and the test suite pay less, without
-weakening a check ([#226](https://github.com/michielvha/vh-adlc/issues/226)). The workstream orchestrator dispatched it after the owner's
-"start the follow ups immediately" and approved the plan below, including item 2, as bounded maintenance.
+Outcome: cut the plugin's repeated Git calls in docs-drift, so users and the test suite pay less, without weakening a check
+([#226](https://github.com/michielvha/vh-adlc/issues/226)). The workstream orchestrator dispatched it after the owner's "start the follow ups immediately". The
+dispatch grants bounded maintenance if the change qualifies, a push, and delivery through a PR ("Code goes through a PR, and the owner merges"). The digest work the issue also
+names is left alone; see Remaining cost.
 
-Harm: one user-run `publish` on a two-document fixture repository starts 3,892 Git processes for 200 distinct commands. The simplest
-alternative, asking several `rev-parse` questions in one process, removes few of them.
+Harm: one user-run `publish` on a two-document fixture repository starts 3,892 Git processes for 200 distinct commands.
 
-Preserved contract: each command still refuses when an object, the history or the repository it needs is missing or changed. No option, output,
-stored format, permission or trust boundary changes. The #157 decision stands: the caller's worktree scope is read once per command and
-standalone calls stay live. The verified binary is still hashed before every use.
+Preserved contract: every read is still made, at the same moments, and each refusal of the task base still happens. No result is kept between calls. No
+option, output, stored format, permission or trust boundary changes. The #157 decision stands, and the verified binary is still hashed before every use.
 
-Task base: `ba3e3c7089f6bc42438e880eae61ded08d10fab9`.
+Task base: `ba3e3c7089f6bc42438e880eae61ded08d10fab9`, merged with main at `e9522559`, which changes no docs-drift script or test.
 
-Affected paths: `plugins/vh-adlc/scripts/docs-drift/` (`immutable-reads.ts`, `settings.ts`, `snapshot.ts`, `runtime-validation.ts`,
-`publication-controller.ts`, `closure-controller.ts`), both plugin manifests (0.43.0),
-`tests/vh-adlc/docs-drift/immutable-reads.test.ts`, `tests/vh-adlc/evidence/docs-drift-git-calls/` and this record.
+Affected paths: `plugins/vh-adlc/scripts/docs-drift/settings.ts` and `snapshot.ts`, both plugin manifests (0.43.0),
+`tests/vh-adlc/docs-drift/git-process-count.test.ts`, `tests/vh-adlc/evidence/docs-drift-git-calls/` and this record.
 
 Verification inputs: the docs-drift scripts and tests, Bun 1.4.5, and `.github/workflows/ci.yml`.
 
-Proposed change:
+Proposed change: ask Git several questions in one process.
 
-1. Within one operation, reuse what a full commit ID determines: the committed settings value, the committed tree with its blobs, and the history
-   digest. The operation is the command (`withRuntimeValidation()`) or one call of a publication or closure controller, and it starts empty. Each
-   caller gets its own copy. Kept trees are bounded at 256 MiB in total; a tree beyond that is read each time.
-2. Ask the shallow state and the grafts path, the two history boundary paths, and the two protected Git paths in one `rev-parse` each.
-   A path that holds a newline falls back to one process per question.
-
-Never reused, so still read each time: the repository root, the shallow state and grafts, object presence (`rev-list --objects --missing=print`,
-and for settings outside a snapshot the commit and the settings blob through `cat-file --batch-check`), refs, HEAD, the index, the worktree, the caller
-state, the worktree list as #157 left it, and the binary's digest.
-
-Why reuse is safe: a commit ID names its tree, blobs and ancestry, so the same ID in a complete repository cannot have other content. A repeated
-read could only notice that an object went missing or that the history became shallow or grafted, and those checks stay. Someone who can rewrite object files
-on disk could make a later read differ from an earlier one, since Git does not rehash every object it reads. Before, such a rewrite could change what
-a later step used after an earlier step had checked it. Now every step of an operation uses the bytes the operation first read.
+- `loadCommittedSettings()`: 5 Git processes become 2. One `ls-tree` names the three settings paths; one `cat-file --batch-command` shows that the ID is a commit and returns the blob.
+- A snapshot: 12 Git processes become 5. One `rev-parse` answers the root, shallow state, grafts path and exact commit. The settings come from the tree the snapshot already reads, which
+  now lists directories too, so a directory at a settings path is still seen. `rev-list`, `ls-tree`, `cat-file` and `log` are unchanged.
+- `captureRepositoryState()` and the protected Git paths ask related `rev-parse` questions in one process. A path that holds a newline falls back to one process per question.
 
 Required checks:
 
-- Counts and elapsed time of the same user-run scan, prepare, verify, publish and resume, before and after.
-- Tests for each live check, each failing on its planted defect.
-- The docs-drift typecheck and the full CI run on the final head, on Linux and macOS.
-- CI timing of files this reaches, against untouched files in the same runs.
+- Counts and elapsed time of the same user-run scan, prepare, verify, publish and resume, before and after, on macOS and Linux.
+- Tests that each live check refuses after an earlier successful read in the same command, each failing on its planted defect, and passing on the task base.
+- The docs-drift typecheck and the full CI run on the final head, on Linux and macOS, with the boundary tests of #238 executed.
+- CI timing against untouched files in the same runs.
 
 ## Evidence
 
@@ -51,64 +39,134 @@ Scripts and outputs are in [`tests/vh-adlc/evidence/docs-drift-git-calls/`](../.
 
 ### User-run commands
 
-`trace.ts` counts what each `cli.ts` process starts itself while `normal-preparation.test.ts` "matching" drives the public commands against its fixture
-repository and fake `gh`. Two rounds each, alternating, on the owner's Mac (Bun 1.4.5, load 6 to 7.5): the task base, and this change at `e33cd468`. The
-counts are identical in both rounds. The times are local, so they are leads, and the trace adds its own cost. `counts.txt` holds all rows, including four short
-`publish` refusals.
+`trace.ts` counts what each `cli.ts` process starts itself while `normal-preparation.test.ts` "matching" drives the public commands against its small fixture
+repository and a fake `gh`. The task base and the plugin code of `c2f270f8` alternated for two rounds on the owner's Mac (Bun 1.4.5, load 2.5 to 3.5) and on fedora-43 (Linux, Bun 1.4.3, load 2 to 5).
+Counts are the same in every round and on both hosts. The times are local leads and include the trace's own cost; Linux varied between rounds. The outputs are `counts-mac.txt` and `counts-linux.txt`.
 
-| Command | Git calls | Settings reads | Seconds, round a | Seconds, round b |
-| --- | ---: | ---: | ---: | ---: |
-| scan | 127 to 88 | 5 to 1 | 2.6 to 2.1 | 2.8 to 2.1 |
-| prepare | 643 to 410 | 40 to 8 | 12.6 to 8.2 | 12.3 to 8.5 |
-| verify | 1,515 to 968 | 79 to 10 | 26.4 to 16.7 | 26.0 to 16.7 |
-| publish | 3,892 to 2,123 | 233 to 11 | 83.8 to 52.9 | 82.6 to 52.9 |
-| resume | 1,078 to 653 | 68 to 10 | 20.8 to 13.6 | 20.7 to 13.5 |
+| Command | Git calls | Mac seconds, a and b | Linux seconds, a and b |
+| --- | ---: | ---: | ---: |
+| scan | 127 to 85 | 2.2, 2.1 to 1.8, 1.7 | 1.2, 0.7 to 0.9, 0.6 |
+| prepare | 643 to 430 | 9.1, 9.1 to 6.8, 6.9 | 4.0, 3.2 to 2.9, 2.6 |
+| verify | 1,515 to 1,022 | 19.0, 18.8 to 13.5, 13.5 | 6.7, 5.6 to 4.9, 4.6 |
+| publish | 3,892 to 2,431 | 61.1, 61.0 to 45.2, 45.3 | 27.7, 20.7 to 18.8, 17.7 |
+| resume | 1,078 to 703 | 15.2, 15.2 to 11.1, 11.2 | 5.2, 4.9 to 4.2, 4.2 |
 
-Each settings read hashes the verified binary and runs it, so that work falls with the reads. `fileDigest()` is unchanged. The fixture is small and its
-`gh` is local, so a real repository's share differs.
+### Remaining cost
 
-What remains in `publish` is mostly live checks: the repository root, `rev-list --missing`, the shallow and graft state, the caller state, and the settings' object
-check. The caller state alone is 65 captures of at least ten Git calls each. Those notice changes, so this change leaves them.
+`publish` still reads settings 233 times, as before, and each read hashes the verified binary in process and runs it. Timed alone (`hash.ts`), on this
+Mac a hash takes 2.6 ms and a run 3.0 ms. On fedora-43, whose CPU has no SHA extensions, they take 17.6 ms and 1.8 ms. So 233 hashes are about 0.6 s of the Mac's 45 s publish (1%) and about 4.1 s of
+fedora-43's 18 s (23%). Changing that check is a security decision and is not part of this task.
 
 ### Tests
 
-`immutable-reads.test.ts` has 20 cases. `mutate.py` plants 25 defects in a scratch copy; `mutants.txt` shows 22 fail. Three survive because nothing a caller
-can see depends on them:
+`git-process-count.test.ts` has 28 cases. Each refusal case reads successfully first, then changes the repository inside the same command and expects a refusal: missing and truncated objects, a
+removed settings tree, an earlier commit's object, shallow and grafted history, a `git log` that starts failing, IDs that name another object type, settings committed under another suffix, as a directory, a
+link, or twice, and a directory that is not the repository root. On the task base 26 of the 28 pass. The other two are the process counts, and a message of the missing-commit case, which the base refuses with another message.
 
-- settings not cloned: `parseSettings()` already builds new values, so the clone is a second protection
-- key without the repository: the live checks refuse a repository that lacks the commit, and a commit has the same content in every repository that holds it
-- read sets share history: two read sets for one commit need different settings, and the settings file is always in the read set
-
-The object-removal, shallow, graft and settings-object cases change the repository inside one command, after its content was read, and expect a refusal. In the planted
-defect "skip completeHistory once a tree is kept", the reuse removes the checks and those cases fail.
-
-`snapshot.test.ts` fails the same two tests on this Mac with and without this change. All its tests pass on Linux CI.
+`mutate.py` plants 20 defects in a scratch copy; `mutants.txt` shows that every one fails a test.
 
 ### Linux CI
 
-Run [46256807311](https://github.com/michielvha/vh-adlc/actions/runs/46256807311) at `e33cd468`: every job passed, 4,490 pass, 0 fail, 27 skip, four workers.
-Run [46255408391](https://github.com/michielvha/vh-adlc/actions/runs/46255408391) is main at the task base: 4,475 pass, 0 fail, 22 skip.
+Run [46261130558](https://github.com/michielvha/vh-adlc/actions/runs/46261130558) at `c2f270f8`: every job passed, 4,578 pass, 0 fail, 22 skip. Main's run
+[46257614497](https://github.com/michielvha/vh-adlc/actions/runs/46257614497) at `e9522559`: 4,550 pass, 0 fail, 22 skip, and the 28 extra passes are the new cases. The boundary tests of
+[#238](https://github.com/michielvha/vh-adlc/issues/238) ran in both.
 
-`ci-compare.py` from `test-value-phase2` divides the changed files' ratio by that of 44 other docs-drift files over 5 s in the same two runs (one run each). Those
-files also use the cheaper `rev-parse` calls, so they understate the gain. The files that reach an operation took 2,006 s before and 1,494 s after, 0.745, against
-0.943 for the others: 0.79 of the time the runner speed alone explains. The largest files:
+`ci-compare.py` sums the docs-drift files and divides by the ratio of the other test files over 2 s in the same two runs. Every docs-drift file can reach the changed readers, so the controls
+are other files. This head ran on a slow runner, so its totals are higher than main's and only the ratios compare:
 
-| File | Seconds | Against the others |
-| --- | ---: | ---: |
-| `native-controller` | 350 to 269 | 0.82 |
-| `closure-controller-resume` | 253 to 180 | 0.76 |
-| `native-refresh` | 231 to 178 | 0.81 |
-| `normal-preparation` | 151 to 99 | 0.70 |
-| `closure-controller` | 139 to 93 | 0.71 |
-| `closure-api-budget` | 129 to 95 | 0.78 |
-| `native-recovery-entry` | 118 to 98 | 0.88 |
+| Comparison | Controls | Docs-drift | Docs-drift against controls |
+| --- | ---: | ---: | ---: |
+| main `ba3e3c70` to `c2f270f8` | 1.243 | 1.120 | 0.900 |
+| main `e9522559` to `c2f270f8` | 1.439 | 1.323 | 0.920 |
+| main `ba3e3c70` to main `e9522559`, no change | 0.862 | 0.846 | 0.981 |
 
-The individual files vary by run and were measured once, so the single ratios are weaker than the total. `closure-worker`, `audit-report` and `trial-publication` call the plugin's
-APIs directly, outside an operation, so they do not gain.
+So CI shows about 8 to 10% for the docs-drift files, one run each, where two main runs differ by 2%. The local journeys gain more: 26% of the elapsed time of this publish on the Mac. I do not know why CI shows less.
 
-The five extra skips are in `loop/owned-process.test.ts`: its probe decides at load whether the host allows process probing, and it answered no in this run and in none of the
-eleven other CI runs whose skips I compared (the log prints "this host forbids probing process groups" once here, and not in main's run). This change touches neither that test nor the code it probes, and I did not diagnose the cause.
-The final head's run must show those tests again.
+An earlier design kept commit-determined content for the length of one command. Review R-1 showed that it hid refusals the task base makes, so it was removed. Its record and measurements are in the branch history at `aadbca9d`.
+
+## Reviews
+
+### R-1
+
+Target: `aadbca9d8eb746222503f576cf0bb8501f5667a9`, the earlier design. Operator run authorised by the workstream orchestrator: a fresh private clone, `codex exec -m gpt-6.2-sol -s workspace-write`.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Snapshot reuse
+EVIDENCE: `plugins/vh-adlc/scripts/docs-drift/snapshot.ts:55` checks object presence, then line 101 returns the cached tree. In a scratch repository, truncating a document blob after the first capture left `rev-list --missing=print` at exit 0 with no missing objects reported. The task base refused the second capture with `Git collection failed`. The target returned the cached snapshot.
+PROPOSAL: Preserve the live check that reads blob contents and refuses unreadable objects. Add a regression case for a present but unreadable blob.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Committed settings reuse
+EVIDENCE: `plugins/vh-adlc/scripts/docs-drift/settings.ts:531` checks the commit and cached blob by ID. It skips the settings path lookup at lines 543–549. After warming `loadCommittedSettings()` inside an operation, I removed the `.vh-adlc` subtree object while leaving the commit and settings blob present. The task base refused with `Git collection failed`. The target returned settings.
+PROPOSAL: Keep the committed settings path, mode and suffix checks live before reusing a parsed value. Add a regression case that removes the subtree while leaving the blob present.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Verified binary checks
+EVIDENCE: `plugins/vh-adlc/scripts/docs-drift/settings.ts:523–526` returns cached settings without reaching `readYAML()` at line 551 or its binary verification. After warming settings and removing the locked binary from an isolated scratch cache, the task base refused with `binary unavailable`. The target accepted the warm read and refused again outside the operation.
+PROPOSAL: Preserve the base’s refusal when the verified reader becomes unavailable or fails integrity verification during an operation. Add a test that invalidates the scratch reader after the first settings read.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: History digest and freshness
+EVIDENCE: `plugins/vh-adlc/scripts/docs-drift/snapshot.ts:144–149` returns the cached digest before invoking `git log`. After a successful capture, setting repository-local `log.abbrevCommit` to an invalid value left `rev-list` working and made `git log` exit 128. The task base’s `checkFreshness()` returned `fresh: false` with `unavailable-history-or-comparison`. The target returned `fresh: true`.
+PROPOSAL: Keep the history read live where Git can refuse it independently of the completeness check. Add a regression test that exercises `checkFreshness()` after warming the digest.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Async operation lifetime
+EVIDENCE: `plugins/vh-adlc/scripts/docs-drift/immutable-reads.ts:16–23` reuses any inherited store. On Bun 1.4.5, awaited work shared the expected scope and the outer caller’s context cleared. A promise created inside the operation and released after it settled still saw the old cache. Starting another operation from that promise reused the same cache. The controller tests at `tests/vh-adlc/docs-drift/immutable-reads.test.ts:150–168` stop at the first read.
+PROPOSAL: Expire the cache when its owning operation settles, including for async descendants that outlive it. Test awaited work, overlapping operations and a callback released after settlement.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Maintenance record, mutation evidence
+EVIDENCE: `docs/internal/maintenance/docs-drift-git-calls.md:75–80` calls the surviving repository-key and history-key mutations unobservable. In scratch copies, removing the repository key made a second repository with the same commit and an unreadable blob pass after warming the first repository. Removing the history key made `checkFreshness()` with an older snapshot’s read set change the digest returned by a subsequent capture of the current commit. The unmutated target refused the second repository and returned the correct digest.
+PROPOSAL: Add both cases to the focused suite, verify each fails with its corresponding mutation, and correct the record’s explanation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Maintenance record, retained tree limit
+EVIDENCE: `docs/internal/maintenance/docs-drift-git-calls.md:28` says retained trees are bounded at 256 MiB in total. `plugins/vh-adlc/scripts/docs-drift/immutable-reads.ts:31–36` counts blob payload bytes. Entries, paths and buffers for empty blobs still take memory beyond that count.
+PROPOSAL: Describe 256 MiB as a blob payload limit, or also bound the number of retained entries if the intended limit covers the whole cache.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Maintenance record, required final-head verification
+EVIDENCE: `docs/internal/maintenance/docs-drift-git-calls.md:45,89–90,111` requires completed final-head CI and execution of the five skipped tests. Run `46256807311` passed on `e33cd468` with 4,490 passes and 27 skips, including five skips in `loop/owned-process.test.ts`. On exact-target run `46259155827`, `checker-macos` passed and the Linux `checker` was still in progress at the last check. The independent target typecheck passed, and the requested Bun command passed all 20 tests.
+PROPOSAL: Keep verification pending until the exact-target Linux checker finishes and its log shows that the five cases executed.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Maintenance record, performance evidence
+EVIDENCE: `docs/internal/maintenance/docs-drift-git-calls.md:92–104` omits the full file selector required by `ci-compare.py`. CI logs confirm the seven listed per-file times, but supplying those seven names gives 58 controls and 1,370 to 1,011 seconds, so the record lacks the input needed to reproduce its 44-control aggregate. The command counts in `counts.txt` are from macOS. Issue #226 asks for Linux command counts, and my independent traced replay stopped on both revisions when the sandbox denied `ps`.
+PROPOSAL: Record the exact comparison command and file set, and describe the ratio as a comparison with the selected files. Retain a Linux command trace or record an explicit waiver of that measurement.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Maintenance record, publication authority
+EVIDENCE: `docs/internal/maintenance/docs-drift-git-calls.md:5–7,113–115` cites the owner’s instruction to start the follow-ups and records `review pending`. `gh api repos/michielvha/vh-adlc/pulls/237` shows an open draft PR at the exact review target. The recorded instruction establishes authority to start the work. The separate grant for the push and draft PR remains unverified.
+PROPOSAL: Cite the separate publication grant if one exists and record its exact scope.
+```
+
+Dispositions: F-01 to F-06 are removed with the design, and the cases they describe are in `git-process-count.test.ts` (truncated blob, missing settings tree, failing history read). F-03: the binary
+check is unchanged from the task base. F-07 no longer applies. F-08: the final head's CI is recorded above and again before completion. F-09: `ci-compare.py` and its inputs are in the evidence
+directory, with Linux counts. F-10: the Definition quotes the grant.
 
 ## State
 
