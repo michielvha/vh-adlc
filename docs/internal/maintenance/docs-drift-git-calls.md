@@ -68,7 +68,7 @@ Each settings read hashes the verified binary and runs it, so that work falls wi
 `gh` is local, so a real repository's share differs.
 
 What remains in `publish` is mostly live checks: the repository root, `rev-list --missing`, the shallow and graft state, the caller state, and the settings' object
-check. The caller state alone is 65 captures of nine Git calls each. Those notice changes, so this change leaves them.
+check. The caller state alone is 65 captures of at least ten Git calls each. Those notice changes, so this change leaves them.
 
 ### Tests
 
@@ -82,7 +82,7 @@ can see depends on them:
 The object-removal, shallow, graft and settings-object cases change the repository inside one command, after its content was read, and expect a refusal. In the planted
 defect "skip completeHistory once a tree is kept", the reuse removes the checks and those cases fail.
 
-`snapshot.test.ts` fails two tests on macOS, with and without this change. Both are in the list of macOS-only failures.
+`snapshot.test.ts` fails the same two tests on this Mac with and without this change. All its tests pass on Linux CI.
 
 ### Linux CI
 
@@ -106,8 +106,8 @@ files also use the cheaper `rev-parse` calls, so they understate the gain. The f
 The individual files vary by run and were measured once, so the single ratios are weaker than the total. `closure-worker`, `audit-report` and `trial-publication` call the plugin's
 APIs directly, outside an operation, so they do not gain.
 
-The five extra skips are in `loop/owned-process.test.ts`: its probe decides at load whether the host allows process probing, and it answered no in this run only (the
-log prints "this host forbids probing process groups" once, and not in main's run). This change touches neither that test nor the code it probes, and I did not diagnose the cause.
+The five extra skips are in `loop/owned-process.test.ts`: its probe decides at load whether the host allows process probing, and it answered no in this run and in none of the
+eleven other CI runs whose skips I compared (the log prints "this host forbids probing process groups" once here, and not in main's run). This change touches neither that test nor the code it probes, and I did not diagnose the cause.
 The final head's run must show those tests again.
 
 ## State
