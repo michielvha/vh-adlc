@@ -14,6 +14,8 @@ run() { # label, expected exit, BIG, new fixture
   echo "$1: exit $rc, $(tail -1 "$work/out" | cut -c1-150)"
   [ "$rc" = "$2" ] || { echo "UNEXPECTED: wanted exit $2"; failures=1; }
 }
+# The old fake cuts long output short by itself, so old against old is a control.
+BIG=4000 bun "$here/native-service-differential.ts" "$old" "$old" > "$work/out" 2>&1; echo "old against old: exit $?, $(tail -1 "$work/out" | cut -c1-150)"
 run "blob of about 15 KB" 0 4000 "$new"
 run "blob of about 800 KB" 0 200000 "$new"
 sed 's/process.exit(status === 200 ? 0 : 1);/process.exit(0);/' "$new" > "$work/broken-service.ts"

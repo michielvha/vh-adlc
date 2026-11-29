@@ -40,14 +40,19 @@ for (const [label, state] of Object.entries(states)) for (const [name, list] of 
   const a = run(O, name, argv, state), b = run(N, name, argv, state); n++;
   codes[name + " " + a.code] = (codes[name + " " + a.code] ?? 0) + 1; biggest = Math.max(biggest, a.out.length);
   if (JSON.stringify(a) === JSON.stringify(b)) continue;
-  // The only allowed difference: the old fake cut its output short, and the new one returned the whole blob.
+  // The only allowed difference: the old fake cut its output short, and the new one returned exactly what the state holds.
   const body = b.out.slice(b.out.indexOf("\r\n\r\n") + 4);
-  const complete = argv.at(-1) === R + "/git/blobs/" + blob && (() => {
-    try { return Buffer.from(JSON.parse(body).content, "base64").equals(bigBytes); } catch { return false; }
+  const parsed = () => JSON.parse(Buffer.from(body, "latin1").toString("utf8"));
+  const complete = (() => {
+    try {
+      if (argv.at(-1) === R + "/git/blobs/" + blob) return Buffer.from(parsed().content, "base64").equals(bigBytes);
+      if (argv.at(-1) === R + "/issues?x") return JSON.stringify(parsed()) === JSON.stringify(state.issues);
+      return false;
+    } catch { return false; }
   })();
   if (complete && a.out.length < b.out.length && b.out.startsWith(a.out) && JSON.stringify({ ...a, out: "" }) === JSON.stringify({ ...b, out: "" })) truncated++;
   else { bad++; console.log("DIFF", label, name, argv.join(" ").slice(0, 120), a.code, b.code, a.out.length, b.out.length, a.err.slice(0, 80), b.err.slice(0, 80)); }
 }
-console.log(n, "comparisons,", bad, "unexpected differences,", truncated, "old truncations where the new fake returned the whole blob; largest stdout", biggest, JSON.stringify(codes));
+console.log(n, "comparisons,", bad, "unexpected differences,", truncated, "old truncations where the new fake returned exactly the state; largest stdout", biggest, JSON.stringify(codes));
 rmSync(root, { recursive: true, force: true });
 process.exit(bad ? 1 : 0);
