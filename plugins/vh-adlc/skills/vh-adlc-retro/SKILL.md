@@ -251,7 +251,8 @@ When it fails, say so, and show, plan and ask nothing from it.
 
 Send the write only when the owner's next message plainly accepts the plan just shown. Run `context` first,
 and stop when it fails or reports a stale plugin. Then run `delimiter` on its own as before, and in a later message send `adopt` the plan's
-`folder`, `decisions` and `confirm` exactly as printed. After a yes, do not plan again before that write:
+`folder`, `decisions` and `confirm` exactly as printed, each decision with all five of its fields, not only
+the two of the plan request. After a yes, do not plan again before that write:
 `adopt` itself reports what changed since, decision by decision. A yes to a plan is approval for that write and nothing else. Any other message is not a yes: a changed answer gets
 a new plan, and a no or another subject records nothing. Never confirm a plan after another one was shown,
 or once its values left the conversation. When no plan shown since the last write awaits a yes, a yes sends
