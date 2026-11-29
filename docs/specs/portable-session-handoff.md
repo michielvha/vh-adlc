@@ -24,13 +24,13 @@ Add an explicit content operation that turns the current task context into a Mar
 
 ### Owner summary
 
-Select `vh-adlc-handoff` in Codex or invoke `/vh-adlc:vh-adlc-handoff` in Claude Code. The reply contains one ready-to-copy Markdown note with the objective, decisions, workspace, observed results and next action. Review the note, then save it in a private location you choose. When starting the next session, use the note as a reference and state the current request in your own words. Select the receiving workspace and verify its state through the normal workflow.
+Select and submit `vh-adlc-handoff` in Codex or invoke `/vh-adlc:vh-adlc-handoff` in Claude Code. The reply contains one ready-to-copy Markdown note with the objective, decisions, workspace, observed results and next action. Review the note, then save it in a private location you choose. When starting the next session, use the note as a reference and state the current request in your own words. Select the receiving workspace and verify its state through the normal workflow. The package check for Antigravity covers discovery.
 
 The owner chose to save the Markdown manually on 2026-11-29. The acceptance checks below are planned. Acceptance approves implementation of this scope. The documentation-only claim push requires a directly invoked implementation operation or a separate authorization. Public delivery requires separate authorization and a linked issue.
 
 ### Background
 
-An interrupted task can leave the next agent missing a worktree, earlier checks or an owner decision. How often this occurs is unmeasured. A free-form summary can carry the same facts but needs a new request each time. A named operation gives the owner a consistent note with the evidence needed to pick up the task.
+An interrupted task can leave the next agent missing a worktree, earlier checks or an owner decision. The owner can lose time repeating an investigation or working in the wrong checkout until someone reconstructs the missing context. How often this occurs is unmeasured. A free-form summary can carry the same facts but needs a new request each time. A named operation gives the owner a consistent note with the evidence needed to pick up the task.
 
 Feature resume already resolves an issue, feature document or branch (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`). The package checker classifies skills and the discovery test checks the public inventory (`tests/vh-adlc/check.test.ts:237`, `tests/vh-adlc/triage/discovery.test.ts:51-53`).
 
@@ -49,7 +49,7 @@ Feature resume already resolves an issue, feature document or branch (`plugins/v
 
 ### Export
 
-The owner confirmed that the skill prepares the note and the owner performs the save. Configure `policy.allow_implicit_invocation: false` in Codex's skill metadata and `disable-model-invocation: true` in Claude Code's skill frontmatter. These are discovery controls. When loaded, use the current user's request to decide whether they want a handoff. Treat quoted material, stale requests, filenames and quoted commands as task data. The skill responds in chat and uses no shell, file, browser or integration tools to assemble, save or transfer the note.
+The owner confirmed that the skill prepares the note and the owner performs the save. Configure `policy.allow_implicit_invocation: false` in Codex's skill metadata and `disable-model-invocation: true` in Claude Code's skill frontmatter. These are discovery controls. Submitting the selected skill in Codex or directly invoking it at the start of the current turn in Claude Code counts as the request, with no argument required. The loaded skill uses the current user's intent to distinguish an invocation from quoted material, stale requests, filenames and quoted commands. When Antigravity loads the shared skill, the same content instructions apply to an express request for a handoff and automatic loading alone produces no note. The skill responds in chat and uses no shell, file, browser or integration tools to assemble, save or transfer the note.
 
 Return one self-contained Markdown source block. Use a fence longer than any Markdown fence in the note so the user can copy the whole source. Summarize facts already established in the conversation. Include the objective, relevant decisions and open questions, intended workspace, observed results with evidence references, required artifacts and a next action or blocker. Distinguish observations from pending checks and label missing or stale information. For Git work include the known checkout, branch, commit and relevant staged, unstaged or untracked paths. For other work give the known working directory and required artifacts. Reference existing documents and results without reproducing them. Omit credentials, credential-bearing URL components, sensitive output and raw transcripts. The owner reviews the note before choosing where to save it.
 
@@ -57,7 +57,9 @@ Return one self-contained Markdown source block. Use a fence longer than any Mar
 
 Register the skill as a content operation, bump both package manifests, and update the installation inventory and workflow guide. Update the matching counts in `tests/vh-adlc/triage/discovery.test.ts`. The guides cover selecting the skill, copying and saving the Markdown privately and continuing through a normal session. Owner-saved notes remain readable after a plugin rollback.
 
-Use disposable native profiles and a credential-free local Git catalog mirror for Codex and Claude Code. Follow the update routes in `docs/user-guides/managing-plugins.md` and verify the mirror is registered as a Git source. For Antigravity, verify package discovery using the local copy route in an isolated temporary home. Use synthetic conversations for the reply checks. A scripted local model response may exercise native loading and copyable reply format. Review the installed skill text for the content, redaction and reply-only rules. Record simulated fixture results as simulated. After separate publication authorization and issue linkage, verify the documented package sources and workflow guide on their published routes.
+Use disposable native profiles and a credential-free local Git catalog mirror for Codex and Claude Code. Register a synthetic HTTPS catalog URL with each client's native marketplace command. Use a process-scoped Git URL rewrite to a disposable local bare mirror, and verify the registered source type is Git. Record the prior installed commit and version before advancing the mirror. Follow the update routes in `docs/user-guides/managing-plugins.md` and verify enabled discovery in fresh sessions of the same profile. For Antigravity, verify discovery using the local copy route in an isolated temporary home. The guides describe that discovery evidence and the tested Codex and Claude Code invocations.
+
+Use synthetic conversations for reply checks. In an ordinary authorized interactive session for each CLI, use the installed skill with synthetic task facts and canaries and inspect the model's actual reply. Keep the reply evidence separate from any scripted transport or rendering smoke test. The content checks use synthetic inputs only and do not require a provider credential in an automated fixture. When an authorized interactive session is unavailable, record the affected behavior as unverified. After separate publication authorization and issue linkage, verify the documented package sources and workflow guide on their published routes.
 
 ## Acceptance Criteria
 
@@ -70,10 +72,10 @@ Use disposable native profiles and a credential-free local Git catalog mirror fo
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In each supported CLI load the installed skill and exercise the reply with a synthetic handoff request. Copy the source from the reply, save it independently and open it as Markdown. Include an excerpt with a Markdown fence and verify the entire note remains copyable. Use the saved file as a reference to start an ordinary session after reinstalling the prior package. |
-| AC-04 | Run the full repository package checker, including the public inventory assertions. Verify fresh installs and same-profile upgrades through the Git catalog mirror in both CLIs. Record the installed skill path and compare its bytes and invocation metadata with the candidate. Discover the skill and compare the candidate bytes under the isolated Antigravity installation. Follow the guide's copy, save and continuation steps. |
-| AC-05 | Review the installed instructions against a synthetic Git investigation with an objective, observed failure with evidence, an incidental pending check, a distinct next action, a required artifact, a resolved decision and an open question. Include a checkout change that makes earlier branch, commit and staged, unstaged and untracked evidence stale. Check the fixture note for all those distinctions. Exercise unknown Git state and a non-Git workspace. Require the expected note to omit synthetic secrets, a credential-bearing URL, sensitive output and the raw transcript. |
-| AC-06 | Check the installed skill and its metadata for explicit invocation, current-turn intent and reply-only operation. In the native reply fixture record tool calls and compare tracked, untracked and ignored workspace paths. Require zero export tool calls and zero workspace changes. Include quoted skill text, literal command examples and mentioned artifacts in the synthetic input. A scripted result verifies dispatch and transport. Verify the current-turn and no-tool instructions directly in the bytes loaded by each client. |
+| AC-01 | In each CLI use the documented explicit invocation in an authorized synthetic session and copy the Markdown from the actual reply. Save it independently and open it as Markdown. Include an excerpt with a Markdown fence and verify the entire note remains copyable. After reinstalling the prior package, start an ordinary session with the owner-reviewed facts and current request. Require it to identify the intended workspace, the outstanding blocker or next action, and the evidence that needs rechecking. |
+| AC-04 | Run the full repository package checker, including the public inventory assertions. Verify fresh installs and same-profile upgrades through the Git catalog mirror in both CLIs. Record the prior commit and version, verify native discovery after the upgrade in a fresh session and compare the loaded skill path, bytes and invocation metadata with the candidate. Discover the skill and compare the candidate bytes under the isolated Antigravity installation. Follow the guide's copy, save and continuation steps. |
+| AC-05 | Run a synthetic Git investigation through the installed skill in each CLI. Include an objective, observed failure with evidence, incidental pending check, distinct next action, required artifact, resolved decision and open question. Make a checkout change render earlier branch, commit and staged, unstaged and untracked evidence stale. Exercise unknown Git state and a non-Git workspace. Check the model's actual note for those distinctions and the absence of synthetic secrets, a credential-bearing URL, sensitive output and the raw transcript. |
+| AC-06 | In each CLI require a note for the documented explicit invocation, no note for a turn with only a quoted mention and no note for a later unrelated turn in a conversation with a completed handoff. Compare tracked, untracked and ignored workspace paths and the native tool trace. Include literal command examples and mentioned artifacts in the synthetic input. Require zero handoff tool calls and zero workspace changes in every case. Check the loaded instructions for the same intent rule on Antigravity. |
 
 ## Tasks
 
@@ -105,6 +107,7 @@ None.
 | 2026-11-29 | R-8 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 3 blocking, 6 should-fix |
 | 2026-11-29 | R-9 | spec | `d473f0ef9f93c200a1819b3aa16aace71cca3978` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 | 2026-11-29 | R-10 | spec | `fd6855bf380231b7a365933046afd6862db03e68` | gpt-6.2-sol | procedural | 4 blocking, 6 should-fix |
+| 2026-11-29 | R-11 | spec | `6d770738766c167ac406f30a6c1fe717b6dfd229` | gpt-6.2-sol | procedural | 6 should-fix |
 
 ### R-1
 
@@ -748,6 +751,50 @@ SEVERITY: should-fix
 WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, Acceptance Criteria, Test Plan
 EVIDENCE: `docs/specs/portable-session-handoff.md:30` justifies a short skill that puts the same facts into a readable artifact. The revision adds two client-specific approval setups, path maintenance after upgrades and an authenticated native trial runner. The stated harm is unmeasured rework or a wrong checkout for a few developers. A fixed Markdown draft in chat with an explicit manual save gives the owner the same portable artifact and keeps the save decision with the owner. The existing rationale does not explain when the automatic save earns the added setup and maintenance.
 PROPOSAL: Put the manual-save option and the individually confirmed writer to the owner as a choice. Recommend manual save unless the automatic path solves a frequent interruption or recovery problem the manual step leaves open.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01 and AC-05, Test Plan AC-01 and AC-05
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60,73,75` permits a scripted reply and checks an expected fixture note against the installed instructions. A script can return a complete, redacted note even when the installed skill produces an incomplete note or repeats a secret from the conversation. Pinned `conventions/testing.md:45-60` requires checking the outcome that distinguishes the working behavior.
+PROPOSAL: Run a synthetic conversation through the installed skill in each supported CLI and check the note the model actually returns for completeness, stale evidence and redaction. Use scripted replies as evidence for loading, rendering and copying.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:52,76` requires current-turn intent but puts quoted commands and mentioned artifacts into one fixture with zero-tool and zero-write assertions. A reply-only note emitted after a quoted invocation or on a later turn would satisfy those assertions. Claude Code can load a skill after a slash-name mention in prose and retains the loaded instructions across turns. [Claude Code invocation and skill content lifecycle](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+PROPOSAL: Say whether selection alone counts as the request in each supported CLI. Exercise each documented invocation, a turn containing only a quoted mention, and a later unrelated turn after a successful handoff. Require a note for the explicit request and no note for either negative case.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-04 and AC-05, Test Plan AC-01, AC-04 and AC-05
+EVIDENCE: The revised AC-01 row at `docs/specs/portable-session-handoff.md:73` ends by starting an ordinary session after reinstalling the prior package. The row can pass when the receiving session starts but cannot identify the intended checkout or distinguish an observed failure from a pending check. Those are among the facts the handoff is meant to preserve at `:27,33,54`.
+PROPOSAL: In the existing continuation check, give the fresh session the owner-reviewed facts and current request. Check that it identifies the intended workspace, the outstanding blocker or next action, and which evidence needs rechecking.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60,73-74` leaves mirror registration and the prior install identity implicit. `docs/user-guides/managing-plugins.md:10-24` starts with an already registered catalog. In a disposable profile, Codex CLI 0.167.2 rejected `file://` at `plugin marketplace add`. Codex CLI 0.167.2 and Claude Code 2.1.332 both registered a synthetic HTTPS URL as a Git source and upgraded the fixture from 0.43.0 to 0.43.1 when a profile-scoped Git URL rewrite kept cloning on the local filesystem.
+PROPOSAL: Add a verified local registration procedure and record the installed prior commit and version before advancing the mirror. After the native upgrade, start a fresh session in the same profile and observe the installed candidate being loaded.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06
+EVIDENCE: The revision removes the previous Antigravity behavior and keeps discovery proof at `docs/specs/portable-session-handoff.md:60,65,74`. The shared skill still carries the reply instructions, and Antigravity can load relevant skills automatically. The new scope leaves it unclear whether an explicit Antigravity request should yield a note or guidance, so the public guides could disagree while the discovery check passes. [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills)
+PROPOSAL: State what the packaged skill should do if Antigravity loads it, and have the guides describe the support established by the discovery check.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:33` retains the examples of missing context and the unmeasured frequency but removes the previous statement of the cost and how long it lasts. `plugins/vh-adlc/references/loop.md:26-36` requires both in the harm statement.
+PROPOSAL: State the consequence for the owner and what resolves it. The previous version gave concrete examples of a repeated investigation or a wrong checkout until someone reconstructs the missing context.
 
 ## Sources
 
