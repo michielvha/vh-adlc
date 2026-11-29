@@ -48,9 +48,25 @@ test("public guides agree on engineering and content operations, runtime needs a
   const guide = readFileSync(resolve(root, "docs/user-guides/workflows.md"), "utf8");
   const install = readFileSync(resolve(root, "docs/get-started/installation.md"), "utf8");
   const compatibility = readFileSync(resolve(root, "docs/reference/compatibility.md"), "utf8");
-  expect(guide).toContain("nineteen skills"); expect(guide).toContain("one coordination operation"); expect(guide).toMatch(/\| [^|]+ \| `vh-adlc-orchestrate` \|/); expect(guide).toContain("`vh-adlc-clean`");expect(guide).toContain("eleven engineering operations"); expect(guide).toContain("`vh-adlc-triage`"); expect(guide).toContain("`vh-adlc-blog`"); expect(guide).toContain("five content operations"); expect(guide).toMatch(/\| Architecture diagram \| `vh-adlc-diagram` \|/); expect(guide).toMatch(/exact.*batch/i);
+  expect(guide).toContain("twenty skills");
+  expect(guide).toContain("one coordination operation");
+  expect(guide).toMatch(/\| [^|]+ \| `vh-adlc-orchestrate` \|/);
+  expect(guide).toContain("`vh-adlc-clean`");
+  expect(guide).toContain("eleven engineering operations");
+  expect(guide).toContain("`vh-adlc-triage`");
+  expect(guide).toContain("`vh-adlc-blog`");
+  expect(guide).toContain("six content operations");
+  expect(guide).toMatch(/\| Architecture diagram \| `vh-adlc-diagram` \|/);
+  expect(guide).toMatch(/exact.*batch/i);
 
-  expect(install).toContain("nineteen skills"); expect(install).toContain("eleven engineering operations"); expect(install).toContain("one coordination operation"); expect(install).toContain("vh-adlc clean"); expect(install).toMatch(/(?:Bun[^\n]*triage|triage[^\n]*Bun)/i); expect(install).toContain("GitHub CLI");
+  expect(guide).toMatch(/\| Portable session handoff \| `vh-adlc-handoff` \|/);
+  expect(install).toContain("twenty skills");
+  expect(install).toContain("eleven engineering operations");
+  expect(install).toContain("one coordination operation");
+  expect(install).toContain("vh-adlc clean");
+  expect(install).toMatch(/(?:Bun[^\n]*triage|triage[^\n]*Bun)/i);
+  expect(install).toContain("GitHub CLI");
+  expect(install).toContain("`vh-adlc-handoff`");
   expect(compatibility).toContain("Shared triage"); expect(compatibility).toMatch(/[^\n]*vh-adlc-orchestrate[^\n]*unverified|[^\n]*unverified[^\n]*vh-adlc-orchestrate/i); expect(compatibility).toMatch(/triage[\s\S]*unverified/i);
   expect(readFileSync(resolve(root, "README.md"), "utf8")).toMatch(/triage/i);
 });
