@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Native CLI proof uses a simulated provider. Pending independent spec review."
+status_description: "Native CLI proof uses a simulated provider. Independent review found no blockers. Awaiting owner acceptance."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -120,6 +120,7 @@ None.
 | 2026-11-29 | R-10 | spec | `6d770738766c167ac406f30a6c1fe717b6dfd229` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix |
 | 2026-11-30 | R-11 | spec | `275d611b550010051d2cbbf3746acbddc8866a5b` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix |
 | 2026-11-30 | R-12 | spec | `0cb287499cf8151644f77d3f7145a9326aca021c` | gpt-6.2-sol | procedural | 4 should-fix |
+| 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | gpt-6.2-sol | procedural | 3 should-fix |
 
 ### R-1
 
@@ -775,6 +776,30 @@ SEVERITY: should-fix
 WHERE: Design / Delivery and proof, Test Plan / AC-03
 EVIDENCE: The revision requires refusal of later requests from a failed invocation. The negative cases inject the first violation but do not require a follow-up request after refusal. A simulator that rejects once and accepts the next request can pass when the native client exits after the first rejection.
 PROPOSAL: Send a follow-up request bound to the failed invocation and verify that it receives no scenario response and triggers no fixture operation.
+
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03
+EVIDENCE: The revision adds a follow-up request after an invocation fails. If that request repeats the original violation, a simulator that validates each request independently can reject both and pass the check without keeping the invocation closed.
+PROPOSAL: Send an otherwise valid follow-up for the same failed invocation. Verify that the simulator refuses it, returns no scenario response and triggers no fixture operation.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04
+EVIDENCE: The revised login-file check names installation, inventory and scenario launches. Design lists upgrade as a separate stage. An upgrade launcher can use a different mount or inherit a host variable while all three named stages pass their checks.
+PROPOSAL: Apply both canary checks to every distinct native upgrade launch boundary. Where upgrade shares the tested installation boundary, verify that it uses the same mounts and environment policy.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04
+EVIDENCE: Design allowlists the Git mirror rewrite for installation. The revised AC-04 relies on separate native marketplace refresh commands to reach the advanced mirror. In disposable profiles with only the file transport allowed, both clients registered the synthetic HTTPS catalog with the rewrite. Removing it made `codex plugin marketplace upgrade vhco-tools` and `claude plugin marketplace update vhco-tools` exit 1 with `transport 'https' not allowed`. Both clients upgraded with the rewrite in place.
+PROPOSAL: Explicitly allow the same process-scoped rewrite for the native marketplace refresh and any upgrade command that accesses the mirror. Require the native refresh and plugin update to succeed before checking the fresh session.
 
 
 ## Sources

@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Owner saves the Markdown returned in chat. Pending independent spec review."
+status_description: "Owner saves the Markdown returned in chat. Independent review found no blockers. Awaiting owner acceptance."
 issue: null
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
@@ -111,6 +111,7 @@ None.
 | 2026-11-29 | R-12 | spec | `275d611b550010051d2cbbf3746acbddc8866a5b` | gpt-6.2-sol | procedural | 6 should-fix, 1 nit |
 | 2026-11-29 | R-13 | spec | `6f916e59e2e07a4e3d9294ebdf39cdf4e6fc57ac` | gpt-6.2-sol | procedural | 1 blocking, 4 should-fix |
 | 2026-11-30 | R-14 | spec | `390f0912202411c5c6c7fc235b3e367e84a9e7d5` | gpt-6.2-sol | procedural | 1 blocking, 3 should-fix |
+| 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | gpt-6.2-sol | procedural | 3 should-fix |
 
 ### R-1
 
@@ -916,6 +917,30 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Design / Export, AC-05, Test Plan AC-05
 EVIDENCE: The revised owner summary at `docs/specs/portable-session-handoff.md:27` asks the owner to review observed results before saving. It omits the rule at `:54` and exercised at `:77` that the note carries safe references and leaves out credentials, sensitive output and raw transcripts. That affects what evidence the owner can expect to find in the saved note.
 PROPOSAL: State that the note summarizes results through safe references and omits sensitive material. Keep the review-before-save step.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revised AC-06 row at `docs/specs/portable-session-handoff.md:78` requires the instructions to be present on the Codex quoted-token turn. Codex records injected skill blocks in conversation history, so the check can pass on a block left over from the positive turn even if the quote never triggers a new injection. The revised design at `:62` also allows a Claude `Skill` tool result as evidence of instruction delivery, though the documented explicit invocation uses direct slash expansion and `:52` disables model invocation. [Codex injection history](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core/src/session/turn.rs#L433-L440) [Claude Code prompt expansion](https://code.claude.com/docs/en/hooks#userpromptexpansion) [Claude Code invocation settings](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+PROPOSAL: Run the Codex quoted-token case in a fresh session or identify a block newly added on that turn. For Claude Code, require direct slash expansion on the explicit turn and verify that the later quoted turn carries only the earlier expansion.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, AC-04, Test Plan AC-01, AC-04, AC-05 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:62` changes the recorded path from the loaded skill to the registered candidate and allows the routing trace to come from a separate simulated run. Claude Code can update a plugin on disk while an open session continues using its earlier copy until reload. The revised proof can therefore pair candidate versions and hashes with a reply from a stale skill. [Claude Code plugin updates](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated)
+PROPOSAL: Bind each actual reply to the skill source active in that session. For post-upgrade reply checks, start a fresh session in the verified profile and confirm its active source matches the candidate before invoking the skill.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-01, AC-05 and AC-06
+EVIDENCE: `docs/specs/portable-session-handoff.md:78` leaves the artifact mention unassigned to a fixture. The row can pass if the tester mentions the artifact on a negative turn where no note is produced. That leaves the rule at `:54` untested when the skill actually prepares a handoff.
+PROPOSAL: Put a plain-text artifact path in the conversation for an explicit handoff. Require the note to retain the reference and mark the relevant fact as unknown, with zero tool calls on that turn.
+
 
 ## Sources
 
