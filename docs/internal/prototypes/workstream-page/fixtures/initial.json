@@ -2,12 +2,26 @@
   "schemaVersion": 1,
   "revision": 1,
   "publishedAt": "2026-11-28T22:00:00.000Z",
-  "progress": "The audit trail is on hold while the chart startup probe and API error handling are checked in parallel.",
+  "progress": "The audit trail is on hold while the chart and API checks run. The job resource patch needs a scope decision.",
   "workstream": {
     "id": "stackweaver-rehearsal",
     "title": "Stackweaver",
     "description": "Audit trail and its dependencies"
   },
+  "asks": [
+    {
+      "id": "job-resource-scope",
+      "sessionId": "1115",
+      "title": "How much should the job resource fix cover?",
+      "reason": "The worker needs a scope decision before the next review.",
+      "target": "Job resource limits patch",
+      "channel": "Workstream chat",
+      "options": [
+        { "label": "Limits only (recommended)", "detail": "Keep the defaults and defer harness work.", "reply": "1115 narrow" },
+        { "label": "Include the harness", "detail": "Add harness coverage before the next review.", "reply": "1115 include-harness" }
+      ]
+    }
+  ],
   "outcomes": [
     {
       "id": "audit-trail-scope",
@@ -137,6 +151,19 @@
       "owner": "Nothing needed.",
       "host": "Mac",
       "harness": "Codex",
+      "checkedAt": "2026-11-28T22:00:00.000Z"
+    },
+    {
+      "id": "1115",
+      "name": "Set resource limits for job pods",
+      "state": "attention",
+      "reference": { "kind": "issue", "number": 1115, "state": "open" },
+      "activity": "Review paused until you choose the scope of the fix.",
+      "blockers": [],
+      "next": "Apply the chosen scope and run a focused review.",
+      "owner": "Choose the patch scope.",
+      "host": "fedora-43",
+      "harness": "Claude Code",
       "checkedAt": "2026-11-28T22:00:00.000Z"
     }
   ]

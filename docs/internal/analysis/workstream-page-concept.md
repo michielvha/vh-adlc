@@ -21,7 +21,7 @@ The Mac ledger already has session state, blockers, next steps and owner decisio
 | Section | What it shows |
 | --- | --- |
 | **Queue summary** | A brief account of where the workstream stands. Show the latest verified delivery, active work, the main blocker and the next step. Earlier deliveries are expandable. |
-| **Needs you** | One card per unresolved decision. State the question in plain language, why it matters now, what waits, the options and recommendation, and what each answer authorizes. Show the exact revision or action and the reply to give. Put decisions blocking active work first. |
+| **Needs you** | A queue count and a session filter. Find the question inside the session row with its context, exact target, options, reply channel and copyable replies. Sessions with pending questions appear first. |
 | **Recorded decisions** | Each session with decisions shows a count and its latest choice. Expand the row to see the rationale, date and available sources. Choices that apply across the workstream appear at the end of the session overview. |
 | **Sessions** | One row per session the orchestrator manages. Give each row a work name, current activity in one sentence, state, blocker, next step and last verified time. Group rows by what the owner needs to see: waiting for you, blocked elsewhere, active and finished. Show failed, unknown and stale states explicitly. Older finished or replaced sessions are still available in the finished group. |
 
@@ -70,6 +70,7 @@ Start with a small workstream command in the existing plugin toolchain. A propos
 | **Queue summary** | Optional short account of progress tied to the publication. The viewer falls back to current session records when the publication lacks a summary. |
 | **Session** | Stable session ID, work item, host and harness, observed state, one-sentence activity, blocker references, next step, owner action and last verified time. A GitHub reference carries its own kind, number and state when available. A replacement gets its own ID and links to the predecessor. |
 | **Outcome** | Stable ID, kind, title, what changed or why the choice matters, date and optional source. Decisions carry the owning session ID or explicitly apply to the whole workstream. Older records without a session link remain readable. Session updates retain existing outcomes. |
+| **Pending question** | Stable ID, owning session ID, title, reason, target, reply channel and the options with their effects and exact replies. An explicit empty list means the snapshot has no pending questions. |
 | **Decision** | Stable ask ID and numbered revision, affected work, question, options and what each allows, exact target or action, reply channel, and evidence. Track whether it is open, answered, superseded or withdrawn. Keep delivery confirmation separate from the answer. |
 
 Validate field sizes, known states, references and allowed transitions before writing. Bind updates to the configured ledger and the records' expected revisions. Identical retries are no-ops. Reject an older update that would undo a newer state. Serialize writes from the active orchestrator, re-read before applying the edit and read back after an uncertain response. Return a short receipt stating what changed or why the update was refused. A conflict stays visible until the orchestrator reconciles it. GitHub's issue update replaces the body and has no documented conditional write for this endpoint. An external edit can still race the publisher, so the pilot relies on the existing one-writer rule. [GitHub issue update API](https://docs.github.com/en/rest/issues/issues#update-an-issue), [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate)
@@ -123,7 +124,7 @@ open "$workstream_rehearsal/before.html" "$workstream_rehearsal/after.html"
 bun test ledger.test.mjs
 ```
 
-Revision 1 summarizes two dependencies blocking the audit trail and shows ten example decisions across the sessions and workstream. Revision 2 reports the shipped startup probe fix, the API review in progress and what happens after it lands. The recorded decisions stay with their work, including the finished startup probe session. Submitting the revision 2 batch again returns the same body. A stale update that would restore the cleared blocker is rejected. These revisions use sample data. The ledger rehearsal publishes completed outcomes and recorded choices, and the open-decision inbox still uses examples.
+Revision 1 summarizes two dependencies blocking the audit trail, ten example decisions and one pending question on the resource limits session. Revision 2 reports the shipped startup probe fix, the API review and the outstanding scope question. Recorded decisions and pending questions stay with their work. Submitting the revision 2 batch again returns the same body. A stale update that would restore the cleared blocker is rejected. These revisions use sample data.
 
 ## Pilot boundary
 

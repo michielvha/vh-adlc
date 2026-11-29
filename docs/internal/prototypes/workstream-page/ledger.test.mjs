@@ -16,7 +16,7 @@ test("clearing a dependency updates the same session and preserves the rest of t
 
   expect(published.changed).toBe(4);
   expect(snapshot.revision).toBe(2);
-  expect(snapshot.sessions.map(({ id }) => id)).toEqual(["1127", "1120", "1171"]);
+  expect(snapshot.sessions.map(({ id }) => id)).toEqual(["1127", "1120", "1171", "1115"]);
   expect(snapshot.sessions[0].state).toBe("blocked");
   expect(snapshot.sessions[0].reference.state).toBe("open");
   expect(snapshot.sessions[0].blockers).toEqual([{ id: "1171", label: "API error cases" }]);
@@ -83,7 +83,7 @@ test("workstream outcomes survive session updates and appear in both views", () 
 });
 
 test("an explicit empty outcome feed differs from a legacy snapshot with no outcome feed", () => {
-  const { outcomes, progress, ...legacy } = initial;
+  const { outcomes, progress, asks, ...legacy } = initial;
   const before = initializeLedger(unmanaged, legacy);
   expect(readSnapshot(before).outcomes).toBeUndefined();
   const after = publishLedger(before, { ...clearProbe, sessions: [], outcomes: [] });
@@ -108,6 +108,26 @@ test("a decision links to its session or explicitly applies to the workstream", 
     ...clearProbe,
     outcomes: [{ ...clearProbe.outcomes[0], sessionId: "1127" }],
   })).toThrow("Only decisions can link to a session");
+});
+
+test("pending questions keep their session and a revision can clear them explicitly", () => {
+  const ask = {
+    id: "review-scope", sessionId: "1127", title: "Which review should run?",
+    reason: "The session needs a scope before starting the review.",
+    target: "Audit trail review", channel: "Workstream thread",
+    options: [{ label: "Focused review", detail: "Review the error handling.", reply: "1127 focused" }],
+  };
+  const withAsk = initializeLedger(unmanaged, { ...initial, asks: [ask] });
+  expect(readSnapshot(withAsk).asks).toEqual([ask]);
+  const second = publishLedger(withAsk, clearProbe);
+  expect(readSnapshot(second.body).asks).toEqual([ask]);
+  const clear = { ...clearProbe, expectedRevision: 2, sessions: [], asks: [] };
+  const third = publishLedger(second.body, clear);
+  expect(readSnapshot(third.body).asks).toEqual([]);
+  expect(publishLedger(third.body, clear).body).toBe(third.body);
+  expect(() => publishLedger(third.body, { ...clear, asks: [ask] })).toThrow("Snapshot revision changed");
+  expect(() => publishLedger(second.body, { ...clear, asks: [{ ...ask, sessionId: "missing" }] }))
+    .toThrow("references an unknown session");
 });
 
 test("a queue summary follows the current snapshot and an omitted replacement cannot leave stale prose", () => {
@@ -154,7 +174,7 @@ test("unmanaged and damaged ledgers fail closed", () => {
 
 test("GitHub references stay optional and a state must match its item type", () => {
   const { reference, ...oldSession } = initial.sessions[0];
-  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [oldSession], outcomes: [] });
+  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [oldSession], outcomes: [], asks: [] });
   expect(readSnapshot(ledger).sessions[0]).toEqual(oldSession);
   const invalidIssue = { ...oldSession, reference: { ...reference, state: "merged" } };
   expect(() => initializeLedger(unmanaged, { ...initial, sessions: [invalidIssue], outcomes: [] }))
@@ -164,7 +184,7 @@ test("GitHub references stay optional and a state must match its item type", () 
 test("the dashboard receives the exact validated snapshot and text stays inert", () => {
   const title = "Audit | cleanup <!-- note --> </script><script>changed</script>";
   const session = { ...initial.sessions[0], name: title };
-  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [session], outcomes: [initial.outcomes[0]] });
+  const ledger = initializeLedger(unmanaged, { ...initial, sessions: [session], outcomes: [initial.outcomes[0]], asks: [] });
   const rendered = renderDashboard(template, ledger);
   const data = rendered.match(/<script type="application\/json" id="ledger-snapshot">(.*)<\/script>/)?.[1];
 

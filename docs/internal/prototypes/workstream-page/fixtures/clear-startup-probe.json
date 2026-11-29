@@ -3,7 +3,7 @@
   "workstreamId": "stackweaver-rehearsal",
   "expectedRevision": 1,
   "publishedAt": "2026-11-28T22:05:00.000Z",
-  "progress": "The chart fix has landed. API error handling is the only remaining dependency for the audit trail.",
+  "progress": "The chart fix has landed. API error handling still blocks the audit trail, and the job resource patch needs a scope decision.",
   "outcomes": [
     {
       "id": "startup-probe",

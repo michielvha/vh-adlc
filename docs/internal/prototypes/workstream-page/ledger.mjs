@@ -144,25 +144,55 @@ function version(input) {
   if (input.schemaVersion !== 1) throw new Error("Unsupported workstream schema version");
 }
 
+function askList(value) {
+  if (!Array.isArray(value)) throw new Error("Pending questions must be a list");
+  const asks = value.map((input) => {
+    const ask = requireFields(input, ["id", "sessionId", "title", "reason", "target", "channel", "options"], "Pending question");
+    if (!Array.isArray(ask.options) || !ask.options.length) throw new Error("A pending question needs reply options");
+    const options = ask.options.map((input) => {
+      const option = requireFields(input, ["label", "detail", "reply"], "Reply option");
+      return {
+        label: line(option.label, "Option label"),
+        detail: line(option.detail, "Option effect"),
+        reply: line(option.reply, "Exact reply"),
+      };
+    });
+    if (new Set(options.map(({ reply }) => reply)).size !== options.length) throw new Error("Duplicate exact reply");
+    return {
+      id: identifier(ask.id, "Pending question ID"),
+      sessionId: identifier(ask.sessionId, "Pending question session ID"),
+      title: line(ask.title, "Pending question title"),
+      reason: line(ask.reason, "Pending question reason"),
+      target: line(ask.target, "Decision target"),
+      channel: line(ask.channel, "Reply channel"),
+      options,
+    };
+  });
+  if (new Set(asks.map(({ id }) => id)).size !== asks.length) throw new Error("Duplicate pending question ID");
+  return asks;
+}
+
 function checkRevision(value) {
   if (!Number.isSafeInteger(value) || value < 1) throw new Error("Invalid snapshot revision");
 }
 
 function validateSnapshot(input) {
-  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot", ["outcomes", "progress"]);
+  const row = requireFields(input, ["schemaVersion", "revision", "publishedAt", "workstream", "sessions"], "Snapshot", ["outcomes", "progress", "asks"]);
   version(row);
   checkRevision(row.revision);
   const workstream = requireFields(row.workstream, ["id", "title", "description"], "Workstream");
   const publishedAt = instant(row.publishedAt, "Publication");
   const sessions = sessionList(row.sessions, publishedAt);
   const outcomes = Object.hasOwn(row, "outcomes") ? outcomeList(row.outcomes, publishedAt) : undefined;
-  if (outcomes) {
-    const sessionIds = new Set(sessions.map(({ id }) => id));
-    for (const { id, sessionId } of outcomes) {
-      if (typeof sessionId === "string" && !sessionIds.has(sessionId)) {
-        throw new Error("Decision " + id + " references an unknown session");
-      }
+  const asks = Object.hasOwn(row, "asks") ? askList(row.asks) : undefined;
+  const sessionIds = new Set(sessions.map(({ id }) => id));
+  for (const { id, sessionId } of outcomes ?? []) {
+    if (typeof sessionId === "string" && !sessionIds.has(sessionId)) {
+      throw new Error("Decision " + id + " references an unknown session");
     }
+  }
+  for (const { id, sessionId } of asks ?? []) {
+    if (!sessionIds.has(sessionId)) throw new Error("Pending question " + id + " references an unknown session");
   }
   return {
     schemaVersion: row.schemaVersion,
@@ -175,6 +205,7 @@ function validateSnapshot(input) {
     },
     sessions,
     ...(outcomes ? { outcomes } : {}),
+    ...(asks ? { asks } : {}),
     ...(Object.hasOwn(row, "progress") ? { progress: line(row.progress, "Queue summary") } : {}),
   };
 }
@@ -271,7 +302,7 @@ export function publishLedger(body, input) {
   const section = managedSection(body);
   if (!section) throw new Error("The ledger has no workstream snapshot");
   const current = validateSnapshot(JSON.parse(section.json));
-  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update", ["outcomes", "progress"]);
+  const batch = requireFields(input, ["schemaVersion", "workstreamId", "expectedRevision", "publishedAt", "sessions"], "Update", ["outcomes", "progress", "asks"]);
   version(batch);
   checkRevision(batch.expectedRevision);
   if (batch.workstreamId !== current.workstream.id) throw new Error("Update targets a different workstream");
@@ -286,7 +317,9 @@ export function publishLedger(body, input) {
   const { progress: previousProgress, ...currentRecords } = current;
   const progress = Object.hasOwn(batch, "progress") ? line(batch.progress, "Queue summary") : undefined;
   const progressChanged = progress !== undefined && progress !== previousProgress;
-  const changed = changes.length + outcomeChanges.length + Number(progressChanged);
+  const asks = Object.hasOwn(batch, "asks") ? askList(batch.asks) : current.asks;
+  const asksChanged = JSON.stringify(asks) !== JSON.stringify(current.asks);
+  const changed = changes.length + outcomeChanges.length + Number(progressChanged) + Number(asksChanged);
   const hasChanges = changed > 0 || (hasOutcomes && !current.outcomes);
 
   if (batch.expectedRevision > current.revision || (hasChanges && batch.expectedRevision !== current.revision)) {
@@ -314,6 +347,7 @@ export function publishLedger(body, input) {
   const updated = validateSnapshot({
     ...currentRecords, revision: current.revision + 1, publishedAt, sessions: [...sessions.values()],
     ...(hasOutcomes || current.outcomes ? { outcomes: [...outcomes.values()] } : {}),
+    ...(asks ? { asks } : {}),
     ...(progress ? { progress } : {}),
   });
   return {

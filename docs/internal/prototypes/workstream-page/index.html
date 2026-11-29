@@ -115,22 +115,13 @@
       color: var(--muted);
       font-size: .875rem;
     }
-    .metric dd { display: flex; align-items: center; gap: .32rem; font-variant-numeric: tabular-nums; }
-    .metric + .metric { border-left: 1px solid var(--line); padding-left: .82rem; }
-    .metric-icon { display: inline-grid; place-items: center; width: 1rem; font-size: 1rem; line-height: 1; }
+    .metric, .metric dt { display: flex; align-items: center; gap: .35rem; }
+    .metric dd { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 650; }
+    .metric-icon { display: grid; place-items: center; }
+    .metric-icon .inline-icon.outline { width: 1.1rem; height: 1.1rem; stroke-width: 1.8; }
     .metric.active .metric-icon { color: var(--active); }
     .metric.blocked .metric-icon { color: var(--blocked); }
     .metric.attention .metric-icon { color: var(--attention); }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
 
     .progress-summary { margin-top: 1.35rem; padding: .95rem 1.1rem; }
     .progress-copy { margin-top: .35rem; color: var(--muted); overflow-wrap: anywhere; }
@@ -162,8 +153,7 @@
     #shared-decisions .decision-list { padding: .85rem 1.1rem; }
     .snapshot-date { margin-top: .45rem; color: var(--quiet); font-size: .875rem; }
 
-    .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 23rem); gap: 1.3rem; align-items: start; margin-top: 1.35rem; }
-    .side { display: grid; gap: 1.2rem; min-width: 0; }
+    .session-overview { margin-top: 1.35rem; }
     .panel { min-width: 0; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
     .panel-title {
       min-height: 3.65rem;
@@ -311,18 +301,30 @@
     }
     .last-check:hover::after, .last-check:focus::after { visibility: visible; }
 
-    .needs { border-top: 2px solid #c89956; }
-    .side-count { color: var(--attention); font-size: .875rem; font-weight: 670; }
-    .ask, .empty { padding: 1rem 1.1rem; }
-    .ask h3 { margin-top: .36rem; }
-    .ask p { margin-top: .45rem; color: var(--muted); font-size: .9375rem; }
-    .ask p strong { color: var(--text); font-weight: 665; }
+    .empty { padding: 1rem 1.1rem; }
+    .session-ask-preview { color: var(--attention); }
+    .asks { margin-bottom: .75rem; border-left: 2px solid #c89956; padding: .65rem .8rem; background: #171f32; }
+    .asks > h3 { margin-bottom: .35rem; color: var(--attention); font-size: .875rem; }
+    .ask { padding-block: .35rem; overflow-wrap: anywhere; }
+    .ask + .ask { margin-top: .65rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+    .ask h4 { margin: 0; font-size: .975rem; }
+    .ask p { margin-top: .28rem; color: var(--muted); font-size: .875rem; }
+    .ask-options {
+      list-style: none;
+      padding: 0;
+      margin: .65rem 0 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+      gap: .65rem;
+    }
+    .ask-options li { min-width: 0; padding: .55rem .65rem; border: 1px solid var(--line); border-radius: .35rem; }
+    .ask-options strong { font-size: .875rem; }
     .reply {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: .6rem;
-      margin-top: .95rem;
+      margin-top: .45rem;
       padding: .42rem .48rem .42rem .7rem;
       background: #101a2d;
       border: 1px solid var(--line);
@@ -341,7 +343,6 @@
 
     @media (max-width: 58rem) {
       .shell { width: min(100% - 2.5rem, 81rem); }
-      .board { grid-template-columns: minmax(0, 1fr); }
       .progress-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 39rem) {
@@ -386,7 +387,67 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
   -->
+  <!-- Lucide queue icons: https://github.com/lucide-icons/lucide/tree/44bfe3f3ba0ec3667e1d282aa639e9f1c9bfb975/icons
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The MIT License (MIT) applies to the circle-minus icon derived from Feather.
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  -->
   <svg class="icon-library" aria-hidden="true" width="0" height="0">
+    <symbol id="icon-list-todo" viewBox="0 0 24 24">
+      <path d="M13 5h8" />
+      <path d="M13 12h8" />
+      <path d="M13 19h8" />
+      <path d="m3 17 2 2 4-4" />
+      <rect x="3" y="4" width="6" height="6" rx="1" />
+    </symbol>
+    <symbol id="icon-circle-play" viewBox="0 0 24 24">
+      <path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" />
+      <circle cx="12" cy="12" r="10" />
+    </symbol>
+    <symbol id="icon-circle-minus" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M8 12h8" />
+    </symbol>
+    <symbol id="icon-message-circle-question-mark" viewBox="0 0 24 24">
+      <path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" />
+      <path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5" />
+      <path d="M12 17h.01" />
+    </symbol>
     <symbol id="icon-claude" viewBox="0 0 24 24">
       <path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/>
     </symbol>
@@ -454,28 +515,21 @@ SOFTWARE.
         <div><dt>Next up</dt><dd id="progress-next"></dd></div>
       </dl>
     </section>
-    <div class="board">
-      <section class="panel" aria-labelledby="sessions-title">
-        <div class="panel-title">
-          <h2 id="sessions-title">Sessions</h2>
-          <div class="filters" role="group" aria-label="Filter sessions">
-            <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="filter" data-filter="active" aria-pressed="false">In progress</button>
-            <button type="button" class="filter" data-filter="blocked" aria-pressed="false">Blocked</button>
-            <button type="button" class="filter" data-filter="done" aria-pressed="false">Finished</button>
-          </div>
+    <section class="panel session-overview" aria-labelledby="sessions-title">
+      <div class="panel-title">
+        <h2 id="sessions-title">Sessions</h2>
+        <div class="filters" role="group" aria-label="Filter sessions">
+          <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter" data-filter="active" aria-pressed="false">In progress</button>
+          <button type="button" class="filter" data-filter="blocked" aria-pressed="false">Blocked</button>
+          <button type="button" class="filter" data-filter="attention" aria-pressed="false">Needs you</button>
+          <button type="button" class="filter" data-filter="done" aria-pressed="false">Finished</button>
         </div>
-        <ul class="sessions" id="sessions"></ul>
-        <p class="empty" id="sessions-empty" hidden>No sessions match this filter.</p>
-        <div id="shared-decisions"></div>
-      </section>
-      <aside class="side" aria-label="Owner decisions">
-        <section class="panel needs" aria-labelledby="needs-title">
-          <div class="panel-title"><h2 id="needs-title">Needs you</h2><span id="decision-count" class="side-count"></span></div>
-          <div id="asks"></div>
-        </section>
-      </aside>
-    </div>
+      </div>
+      <ul class="sessions" id="sessions"></ul>
+      <p class="empty" id="sessions-empty" hidden>No sessions match this filter.</p>
+      <div id="shared-decisions"></div>
+    </section>
     <p class="footnote" id="snapshot-note"></p>
   </main>
   <script type="application/json" id="ledger-snapshot">null</script>
@@ -486,7 +540,7 @@ SOFTWARE.
         description: "Audit trail, API and release work",
         progress: "The audit trail is waiting on two fixes. A separate job resource patch needs a scope decision.",
         note: "Example snapshot. Audit trail blockers and next step come from the supplied screenshot. Other rows and decisions are sample data.",
-        focus: "1127",
+        focus: "1115",
         sessions: [
           {
             id: "1127", name: "Complete the audit trail", state: "blocked",
@@ -531,14 +585,17 @@ SOFTWARE.
             owner: "Nothing needed.", host: "fedora-43", harness: "Claude Code", checked: "45 min before snapshot"
           }
         ],
-        ask: {
-          issue: "1115",
+        asks: [{
+          sessionId: "1115",
           title: "How much should the job resource fix cover?",
           reason: "The worker needs a scope decision before the next review.",
-          recommendation: "Keep the resource defaults and defer the extra test harness work.",
-          allows: "This authorizes the smaller patch and another review.",
-          reply: "1115 narrow"
-        },
+          target: "Job resource limits patch",
+          channel: "Workstream chat",
+          options: [
+            { label: "Limits only (recommended)", detail: "Keep the defaults and defer harness work.", reply: "1115 narrow" },
+            { label: "Include the harness", detail: "Add harness coverage before the next review.", reply: "1115 include-harness" }
+          ]
+        }],
         outcomes: [
           { kind: "built", time: "45 min before snapshot", title: "Local cluster starts again", detail: "The repaired test harness is available for workers." },
           { kind: "decision", sessionId: "1127", time: "18 min before snapshot", title: "Keep API compatibility in scope", detail: "The audit trail review covers retries and existing error responses." },
@@ -571,7 +628,7 @@ SOFTWARE.
             owner: "Nothing needed.", host: "Mac", harness: "Codex", checked: "30 min before snapshot"
           }
         ],
-        ask: null,
+        asks: [],
         outcomes: [
           { kind: "built", time: "30 min before snapshot", title: "Shared status labels", detail: "The environment overview and run history use the same labels for common states." },
           { kind: "decision", sessionId: null, time: "30 min before snapshot", title: "Use one vocabulary across both views", detail: "Operators can read environment and run states the same way." }
@@ -625,7 +682,6 @@ SOFTWARE.
     const picker = document.getElementById("workstream");
     const filters = Array.from(document.querySelectorAll("[data-filter]"));
     const sessionsList = document.getElementById("sessions");
-    const asks = document.getElementById("asks");
     let currentFilter = "all";
 
     const snapshot = JSON.parse(document.getElementById("ledger-snapshot").textContent);
@@ -641,7 +697,8 @@ SOFTWARE.
         publishedAt: snapshot.publishedAt,
         publishedLabel: dateTime.format(new Date(snapshot.publishedAt)),
         revision: snapshot.revision,
-        focus: snapshot.sessions.find((session) => session.state === "blocked")?.id,
+        focus: snapshot.asks?.[0]?.sessionId ?? snapshot.sessions.find((session) => session.state === "blocked")?.id,
+        asks: snapshot.asks,
         sessions: snapshot.sessions.map((session) => {
           const checkedAt = session.checkedAt ? new Date(session.checkedAt) : null;
           return {
@@ -661,13 +718,18 @@ SOFTWARE.
 
     function renderSessions() {
       const stream = workstreams[picker.value];
-      const visible = stream.sessions.filter((session) => currentFilter === "all" || session.state === currentFilter);
+      const asks = stream.asks ?? [];
+      const pending = new Set(asks.map(({ sessionId }) => sessionId));
+      const visible = stream.sessions.filter(({ id, state }) =>
+        currentFilter === "all" || state === currentFilter || (currentFilter === "attention" && pending.has(id)),
+      ).sort((a, b) => Number(pending.has(b.id)) - Number(pending.has(a.id)));
       const decisions = stream.outcomes?.filter(({ kind }) => kind === "decision") ?? [];
       document.getElementById("sessions-empty").hidden = visible.length > 0;
       sessionsList.innerHTML = visible.map((session) => {
         const blockers = session.blockers.map((blocker) => "<span>" + text(blocker) + "</span>").join("");
         const open = session.id === stream.focus || (visible.length === 1 && currentFilter !== "all");
         const linked = decisions.filter(({ sessionId }) => sessionId === session.id);
+        const sessionAsks = asks.filter(({ sessionId }) => sessionId === session.id);
         const count = linked.length === 1 ? "1 decision" : linked.length + " decisions";
         return `
           <li>
@@ -676,13 +738,15 @@ SOFTWARE.
                 <span>
                   <span class="session-name">${renderReference(session)}<strong>${text(session.name)}</strong></span>
                   <span class="session-activity">${text(session.activity)}</span>
+                  ${sessionAsks.length ? `<span class="session-decision-preview session-ask-preview">${text(sessionAsks[0].title)}</span>` : ""}
                   ${linked.length ? `<span class="session-decision-preview"><strong>${count}</strong> · ${text(linked[0].title)}</span>` : ""}
                 </span>
                 <span class="status ${session.state}">${stateLabels[session.state]}</span>
               </summary>
               <div class="session-detail">
+                ${renderAsks(sessionAsks)}
                 <dl class="facts">
-                  <div class="fact"><dt>Waiting on</dt><dd>${blockers || (session.state === "unknown" ? "Unknown" : "Nothing")}</dd></div>
+                  <div class="fact"><dt>Waiting on</dt><dd>${blockers || (sessionAsks.length ? "Your reply" : session.state === "unknown" ? "Unknown" : "Nothing")}</dd></div>
                   <div class="fact"><dt>Next step</dt><dd>${text(session.next)}</dd></div>
                   <div class="fact"><dt>From you</dt><dd>${text(session.owner)}</dd></div>
                 </dl>
@@ -694,50 +758,47 @@ SOFTWARE.
       }).join("");
     }
 
-    function renderAsks(ask, decisionsAvailable) {
-      if (!decisionsAvailable) {
-        document.getElementById("decision-count").textContent = "";
-        asks.innerHTML = '<p class="empty">Open decisions are unavailable for this snapshot.</p>';
-        return;
-      }
-      document.getElementById("decision-count").textContent = ask ? "1 open" : "0 open";
-      if (!ask) {
-        asks.innerHTML = '<p class="empty">No decisions waiting for you.</p>';
-        return;
-      }
-
-      asks.innerHTML = `
+    function renderAsks(asks) {
+      if (!asks.length) return "";
+      const cards = asks.map((ask) => `
         <article class="ask">
-          <span class="issue">${text(idLabel(ask.issue))}</span>
-          <h3>${text(ask.title)}</h3>
+          <h4>${text(ask.title)}</h4>
           <p>${text(ask.reason)}</p>
-          <p><strong>Recommendation</strong> ${text(ask.recommendation)}</p>
-          <p>${text(ask.allows)}</p>
-          <div class="reply">
-            <code id="reply">${text(ask.reply)}</code>
-            <button type="button" class="copy" id="copy-reply">Copy reply</button>
-          </div>
-          <div class="copy-note" id="copy-note" role="status"></div>
-        </article>`;
+          <p>Applies to ${text(ask.target)}. Reply in ${text(ask.channel)}.</p>
+          <ul class="ask-options">${ask.options.map((option) => `
+            <li>
+              <strong>${text(option.label)}</strong>
+              <p>${text(option.detail)}</p>
+              <div class="reply">
+                <code>${text(option.reply)}</code>
+                <button type="button" class="copy" aria-label="Copy reply for ${text(option.label)}">Copy reply</button>
+              </div>
+              <div class="copy-note" role="status"></div>
+            </li>`).join("")}</ul>
+        </article>`);
+      return `<section class="asks"><h3>Needs you</h3>${cards.join("")}</section>`;
+    }
 
-      document.getElementById("copy-reply").addEventListener("click", async () => {
-        const note = document.getElementById("copy-note");
-        try {
-          await navigator.clipboard.writeText(ask.reply);
-          note.textContent = "Copied for the orchestrator chat.";
-        } catch {
-          const selection = window.getSelection();
-          if (!selection) {
-            note.textContent = "Select and copy the reply above.";
-            return;
-          }
-          const range = document.createRange();
-          range.selectNodeContents(document.getElementById("reply"));
-          selection.removeAllRanges();
-          selection.addRange(range);
-          note.textContent = "Reply selected. Press Command-C to copy.";
+    async function copyReply(event) {
+      const button = event.target.closest("button.copy");
+      if (!button) return;
+      const code = button.closest(".reply").querySelector("code");
+      const note = button.closest("li").querySelector(".copy-note");
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        note.textContent = "Reply copied.";
+      } catch {
+        const selection = window.getSelection();
+        if (!selection) {
+          note.textContent = "Select and copy the reply above.";
+          return;
         }
-      });
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        note.textContent = "Reply selected. Press Command-C to copy.";
+      }
     }
 
     function setFilter(value) {
@@ -806,26 +867,25 @@ SOFTWARE.
       snapshotDate.innerHTML = stream.publishedAt
         ? `Snapshot from <time datetime="${text(stream.publishedAt)}">${text(stream.publishedLabel)}</time>`
         : "";
-      const asksAvailable = Object.hasOwn(stream, "ask");
       const metrics = [
-        { className: "", icon: "▤", label: "Sessions", count: stream.sessions.length },
-        { className: "active", icon: "◉", label: "In progress", count: stream.sessions.filter(({ state }) => state === "active").length },
-        { className: "blocked", icon: "⊘", label: "Blocked", count: stream.sessions.filter(({ state }) => state === "blocked").length },
-        { className: "attention", icon: "◇", label: "Needs you", count: asksAvailable ? Number(Boolean(stream.ask)) : "?" }
+        { className: "", symbol: "list-todo", label: "Sessions", count: stream.sessions.length },
+        { className: "active", symbol: "circle-play", label: "In progress", count: stream.sessions.filter(({ state }) => state === "active").length },
+        { className: "blocked", symbol: "circle-minus", label: "Blocked", count: stream.sessions.filter(({ state }) => state === "blocked").length },
+        { className: "attention", symbol: "message-circle-question-mark", label: "Needs you", count: stream.asks ? new Set(stream.asks.map(({ sessionId }) => sessionId)).size : "?" }
       ];
-      document.getElementById("overview").innerHTML = metrics.map(({ className, icon, label, count }) =>
-        `<div class="metric ${className}" title="${label}"><dt class="visually-hidden">${label}</dt><dd><span class="metric-icon" aria-hidden="true">${icon}</span>${count}</dd></div>`
+      document.getElementById("overview").innerHTML = metrics.map(({ className, symbol, label, count }) =>
+        `<div class="metric ${className}"><dt><span class="metric-icon" aria-hidden="true">${icon(symbol, true)}</span>${label}</dt><dd>${count}</dd></div>`
       ).join("");
       renderProgress(stream);
       const decisions = stream.outcomes?.filter(({ kind }) => kind === "decision") ?? [];
       document.getElementById("shared-decisions").innerHTML =
         renderDecisions("Workstream decisions", decisions.filter(({ sessionId }) => sessionId === null)) +
         renderDecisions("Unlinked decisions", decisions.filter(({ sessionId }) => sessionId === undefined));
-      renderAsks(stream.ask, asksAvailable);
       setFilter("all");
     }
 
     picker.addEventListener("change", renderWorkstream);
+    sessionsList.addEventListener("click", copyReply);
     for (const button of filters) button.addEventListener("click", () => setFilter(button.dataset.filter));
     renderWorkstream();
   </script>
