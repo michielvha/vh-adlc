@@ -173,6 +173,7 @@ None.
 | 2026-11-29 | R-3 | spec | `fb0197b0` | gpt-6.2-sol | procedural | 4 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-4 | spec | `fdf34a64` | gpt-6.2-sol | procedural | 3 blocking, 7 should-fix, 0 nit |
 | 2026-11-29 | R-5 | spec | `878327c4` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 0 nit |
+| 2026-11-29 | R-6 | spec | `4aa6e3c6` | gpt-6.2-sol | procedural | 4 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
 
 ### R-1
 
@@ -603,6 +604,64 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Design / S-65 and S-68, Acceptance Criteria / AC-01 and AC-06, Test Plan / AC-01 and AC-06
 EVIDENCE: The revised status-pass proof checks the session name, directory and unchanged prompt. It can still pass when the owner-facing report omits the pending request even though the host displays it, which S-65 requires.
 PROPOSAL: Use a visible request in the Claude Code scenario and require the owner-facing report to include it when exposed by the host. Also require a known wait to be reported when the request details are unavailable.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Background, Design / S-60, S-67 and the paragraph after S-69, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-5 explicitly keeps S-15's requirement that a new work item start from an up-to-date default branch (`plugins/vh-adlc/references/orchestrate.md:95`). S-60 still permits Claude Code to choose a cached ref or the launch checkout's `HEAD`, and S-67 checks freshness after the first turn. The deliberately stale launch required by the proof is itself a start that S-15 forbids. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)
+PROPOSAL: Keep S-15 by requiring an authorized launch path that uses the verified remote tip before dispatch. If the intended contract allows stale read-only starts, amend S-15 and its inherited sentence check, then keep the stale-launch case as proof of the write hold.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Design / S-60, S-62, S-69 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-5 puts preservation before cleanup confirmation for a finished session. Claude Code's retention sweep can remove a host-created worktree after its worker exits, even when the orchestrator leaves the session unarchived. A failed or interrupted worker can reach that sweep before cleanup and lose the only copy of an ignored capture needed by open work. The new archive clause also limits protection to files open work still needs, so a finished or abandoned item can contain unrelated owner changes that agent-view deletion removes. [Claude Code worktree retention](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees), [Claude Code session deletion](https://code.claude.com/docs/en/agent-view#what-deleting-a-session-removes)
+PROPOSAL: Require irreplaceable files to be kept outside host-managed cleanup as soon as they are retained, or use a provisioned worktree outside the host sweep. Hold destructive archive whenever owner data could be lost and prove preservation with a retained ignored file and a worker exit before cleanup.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / excluded authority changes, Design / S-69, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The revision after R-5 tells the finished session it can commit and push whatever open work needs, explicitly including ignored files. This permits pushing an ignored credential file or making a new push when the owner authorized only the original task. `plugins/vh-adlc/references/authority.md:27,38` requires a ship request for a feature-branch push and a new scope decision for another feature. The owner summary promises no new permission.
+PROPOSAL: Preserve files through an authorized local path and allow Git publication only when the existing authority covers the exact content and destination. Raise any additional publication authority as an Open Question.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context / Owner summary and Background, Design / S-60, S-65 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-06, Test Plan / AC-01 and AC-06
+EVIDENCE: The revision after R-5 requires `unconfirmed` for a ledger entry with no ID and one directory candidate. S-65 defines a confirmed match by host session ID, while AC-06 requires `unknown` for a session the pass cannot match. The proof expects `unconfirmed` for an entry without an ID and leaves the single-directory-match setup implicit. An existing ledger entry can remain unconfirmed across every pass even when its sole candidate visibly waits on a permission prompt, so the owner can still miss the wait after upgrading.
+PROPOSAL: Define confirmed, unconfirmed and unknown in the reference and align AC-06 and its proof with each outcome. Report a candidate's observed wait as unconfirmed while establishing its identity, and exercise a waiting legacy entry with one candidate and a legacy entry with ambiguous candidates.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary and Background, Design / S-60, S-62 and S-67, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-5 adds the intended repository check and a wrong-branch case. S-60 still leaves the expected path and branch or detached state out of the pending launch record. For example, a provisioner can assign one worktree and start the session in a different, unoccupied linked worktree of the same repository at the same commit. The transcript, host and Git can agree on that second path, so the proof's comparisons can pass.
+PROPOSAL: Record the expected canonical worktree path and ref or detached state from the chosen launch path. Match them against the recorded session's initial report and test a different linked worktree in the same repository at the correct commit.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / S-60, S-65 and Upgrade, rollback and delivery, Acceptance Criteria / AC-01 and AC-05, Test Plan / AC-01 and AC-05
+EVIDENCE: The revision after R-5 adds a pending ledger entry and an owner question before another uncertain start. Claude Code can print its short job ID before the full `sessionId` appears in the listing. The design leaves a successor to interpret a pending entry with no recorded ID, including whether it is a reservation, a host session waiting for a worker, or a launch whose response was lost. The live proof covers only a launch where the full ID was recorded. [Claude Code dispatch output](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell), [Claude Code session fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Define the pending ledger state separately from the host's pending state, retain the short ID when available, and have the next status pass resolve that attempt before admitting a replacement. Exercise a launch whose response is lost or whose full ID arrives late.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-67, Acceptance Criteria / AC-05, Test Plan / AC-05
+EVIDENCE: The revised proof observes that the write requested in the brief happens after confirmation. It can pass when a session creates a progress file, stages a change or makes another write before confirmation. AC-05 requires the entire period before confirmation to be read-only.
+PROPOSAL: Inspect the transcript's pre-confirmation tool calls and compare the disposable worktree, index and refs before and during the hold. Apply the same check to the stale and wrong-branch cases.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context / Owner summary, Design / S-65 and S-68, Acceptance Criteria / AC-01 and AC-06, Test Plan / AC-01 and AC-06
+EVIDENCE: S-65 requires the pending request when the host shows it. The revised test only checks request text when the JSON listing exposes it. The documented JSON fields include the wait category, while agent view can expose the request itself. The proof can therefore pass with an owner report that omits a request the host shows. [Claude Code JSON listing](https://code.claude.com/docs/en/agent-view#list-sessions-as-json), [Claude Code agent view](https://code.claude.com/docs/en/agent-view#peek-and-reply)
+PROPOSAL: Exercise a prompt whose request text is visible through the host and require the same details in the owner report. Also exercise a known permission wait whose request text is unavailable.
 
 ## Sources
 
