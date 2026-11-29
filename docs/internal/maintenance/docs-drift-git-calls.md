@@ -17,7 +17,7 @@ Task base: `ba3e3c7089f6bc42438e880eae61ded08d10fab9`.
 
 Affected paths: `plugins/vh-adlc/scripts/docs-drift/` (`immutable-reads.ts`, `settings.ts`, `snapshot.ts`, `runtime-validation.ts`,
 `publication-controller.ts`, `closure-controller.ts`), both plugin manifests (0.43.0),
-`tests/vh-adlc/docs-drift/immutable-reads.test.ts` and this record.
+`tests/vh-adlc/docs-drift/immutable-reads.test.ts`, `tests/vh-adlc/evidence/docs-drift-git-calls/` and this record.
 
 Verification inputs: the docs-drift scripts and tests, Bun 1.4.5, and `.github/workflows/ci.yml`.
 
@@ -47,8 +47,69 @@ Required checks:
 
 ## Evidence
 
-To be recorded.
+Scripts and outputs are in [`tests/vh-adlc/evidence/docs-drift-git-calls/`](../../../tests/vh-adlc/evidence/docs-drift-git-calls/).
+
+### User-run commands
+
+`trace.ts` counts what each `cli.ts` process starts itself while `normal-preparation.test.ts` "matching" drives the public commands against its fixture
+repository and fake `gh`. Two rounds each, alternating, on the owner's Mac (Bun 1.4.5, load 6 to 7.5): the task base, and this change at `e33cd468`. The
+counts are identical in both rounds. The times are local, so they are leads, and the trace adds its own cost. `counts.txt` holds all rows, including four short
+`publish` refusals.
+
+| Command | Git calls | Settings reads | Seconds, round a | Seconds, round b |
+| --- | ---: | ---: | ---: | ---: |
+| scan | 127 to 88 | 5 to 1 | 2.6 to 2.1 | 2.8 to 2.1 |
+| prepare | 643 to 410 | 40 to 8 | 12.6 to 8.2 | 12.3 to 8.5 |
+| verify | 1,515 to 968 | 79 to 10 | 26.4 to 16.7 | 26.0 to 16.7 |
+| publish | 3,892 to 2,123 | 233 to 11 | 83.8 to 52.9 | 82.6 to 52.9 |
+| resume | 1,078 to 653 | 68 to 10 | 20.8 to 13.6 | 20.7 to 13.5 |
+
+Each settings read hashes the verified binary and runs it, so that work falls with the reads. `fileDigest()` is unchanged. The fixture is small and its
+`gh` is local, so a real repository's share differs.
+
+What remains in `publish` is mostly live checks: the repository root, `rev-list --missing`, the shallow and graft state, the caller state, and the settings' object
+check. The caller state alone is 65 captures of nine Git calls each. Those notice changes, so this change leaves them.
+
+### Tests
+
+`immutable-reads.test.ts` has 20 cases. `mutate.py` plants 25 defects in a scratch copy; `mutants.txt` shows 22 fail. Three survive because nothing a caller
+can see depends on them:
+
+- settings not cloned: `parseSettings()` already builds new values, so the clone is a second protection
+- key without the repository: the live checks refuse a repository that lacks the commit, and a commit has the same content in every repository that holds it
+- read sets share history: two read sets for one commit need different settings, and the settings file is always in the read set
+
+The object-removal, shallow, graft and settings-object cases change the repository inside one command, after its content was read, and expect a refusal. In the planted
+defect "skip completeHistory once a tree is kept", the reuse removes the checks and those cases fail.
+
+`snapshot.test.ts` fails two tests on macOS, with and without this change. Both are in the list of macOS-only failures.
+
+### Linux CI
+
+Run [46256807311](https://github.com/michielvha/vh-adlc/actions/runs/46256807311) at `e33cd468`: every job passed, 4,490 pass, 0 fail, 27 skip, four workers.
+Run [46255408391](https://github.com/michielvha/vh-adlc/actions/runs/46255408391) is main at the task base: 4,475 pass, 0 fail, 22 skip.
+
+`ci-compare.py` from `test-value-phase2` divides the changed files' ratio by that of 44 other docs-drift files over 5 s in the same two runs (one run each). Those
+files also use the cheaper `rev-parse` calls, so they understate the gain. The files that reach an operation took 2,006 s before and 1,494 s after, 0.745, against
+0.943 for the others: 0.79 of the time the runner speed alone explains. The largest files:
+
+| File | Seconds | Against the others |
+| --- | ---: | ---: |
+| `native-controller` | 350 to 269 | 0.82 |
+| `closure-controller-resume` | 253 to 180 | 0.76 |
+| `native-refresh` | 231 to 178 | 0.81 |
+| `normal-preparation` | 151 to 99 | 0.70 |
+| `closure-controller` | 139 to 93 | 0.71 |
+| `closure-api-budget` | 129 to 95 | 0.78 |
+| `native-recovery-entry` | 118 to 98 | 0.88 |
+
+The individual files vary by run and were measured once, so the single ratios are weaker than the total. `closure-worker`, `audit-report` and `trial-publication` call the plugin's
+APIs directly, outside an operation, so they do not gain.
+
+The five extra skips are in `loop/owned-process.test.ts`: its probe decides at load whether the host allows process probing, and it answered no in this run only (the
+log prints "this host forbids probing process groups" once, and not in main's run). This change touches neither that test nor the code it probes, and I did not diagnose the cause.
+The final head's run must show those tests again.
 
 ## State
 
-active
+review pending
