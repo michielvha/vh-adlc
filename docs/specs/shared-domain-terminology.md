@@ -24,13 +24,15 @@ Give `vh-adlc-spec` one conditional step to check shared terminology against pro
 
 ### Owner summary
 
-When a feature uses or changes a shared user-facing term, or exposes competing meanings of a user-facing term that affect the feature, `vh-adlc-spec` checks relevant code and existing project docs. It follows recorded owner decisions. It asks the owner one concrete question when a meaningful choice remains. The feature uses the settled meaning and links to its existing definition when available. Projects without a shared definition use the feature glossary.
+When a feature uses or changes a shared user-facing term, or exposes competing meanings of a user-facing term that affect the feature, `vh-adlc-spec` checks relevant code and existing project docs. It follows recorded owner decisions. It asks the owner one concrete question when a meaningful choice remains. The feature uses the settled meaning and links to an existing definition that agrees with it. If the existing definition needs to change or there is no shared definition, the draft records the settled meaning in its own glossary.
 
-When the owner agrees to a change in existing domain docs, the draft can record the wording and target for ordinary feature work. This feature adds one authoring step. The owner narrowed it on 2026-11-29. The test plan covers the existing-definition and feature-glossary paths, the owner decision and the packaged skill. These checks are planned. Acceptance authorizes implementation of this scope.
+When the owner agrees to a change in existing domain docs, the draft records the wording and target for ordinary feature work. The step edits only the feature document. The owner narrowed it on 2026-11-29 to use existing project docs and the feature glossary, with ordinary feature work handling agreed doc edits.
+
+The workflow guide explains the new step. Planned checks cover the decision, both places a definition can live, and the shared package through its publication routes. Native Codex and Claude Code checks include installation and upgrade. Acceptance authorizes implementation of this scope.
 
 ### Background
 
-A spec may say an account is closed without settling whether sign-in is disabled or its data is deleted. Another feature can repeat the ambiguity or implement the wrong behavior. How often that happens is unmeasured. A feature-local glossary remains the simplest way to explain one feature. A short shared-term check helps the next author find the existing definition and identify any disagreement that still needs the owner.
+A spec may say an account is closed without settling whether sign-in is disabled or its data is deleted. The ambiguity persists until someone settles it. How often that happens is unmeasured. A feature-local glossary is the simplest way to explain one feature. The next author still has to establish whether that definition applies to their feature. A short shared-term check helps them find the existing definition and identify any disagreement that still needs the owner.
 
 The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/feature-documents.md#open-questions) requires glossary rows and a criterion for new or changed user-facing terms. The existing spec skill routes plausible decisions through Open Questions (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84`). The loop's own terminology has an established reference checked by `tests/vh-adlc/loop/glossary.test.ts:1`.
 
@@ -50,9 +52,9 @@ The [feature-document standard](https://github.com/vhco-pro/docs/blob/1fbe501bb9
 
 ### Check the term
 
-When the scope trigger applies, read the relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule that settles the meaning and cite conflicting evidence the feature needs to address. If the existing rules leave a material choice, ask through Open Questions and give one concrete example of the difference.
+When the scope trigger applies, read the relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name legitimately has different meanings. Follow a recorded owner rule that settles the meaning and cite conflicting evidence the feature needs to address. If the existing rules leave a material choice, ask through Open Questions and give one concrete example where the alternatives lead to different behavior or meaning. Record the answer in Design and remove the resolved question.
 
-Use the settled term consistently in the feature behavior, examples and criteria. Link its existing definition from the feature glossary when there is one. Use the feature glossary itself when no shared definition exists. Include a definition's source in `covers` when the feature depends on its meaning, and apply the existing criterion rule for new or changed user-facing terms.
+Use the settled term consistently in the feature behavior, examples and criteria. If an existing shared definition applies and agrees, link it from the feature glossary. Include its source in `covers` when the feature depends on its meaning. If no applicable shared definition agrees, write the settled meaning in the feature glossary and identify any disagreeing existing definition as a target for the agreed docs update. Apply the existing criterion rule for new or changed user-facing terms.
 
 An agreed change to existing project documentation is ordinary feature work. Record its target and wording in the draft and scope its verification under the normal feature procedure. The spec authoring step writes the feature document. Any agreed glossary edit lands with the authorized feature implementation.
 
@@ -65,7 +67,7 @@ Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using 
 ## Acceptance Criteria
 
 - [ ] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
-- [ ] AC-02: The feature uses the settled meaning consistently and links to an existing shared definition. When the feature depends on that definition, its source appears in `covers`. The feature glossary supplies the definition when a shared one is absent. Agreed changes to existing docs are recorded for ordinary feature work.
+- [ ] AC-02: The feature uses the settled meaning consistently. If an applicable existing definition agrees, the draft links it and covers its source when relied upon. Otherwise the feature glossary records the settled meaning. The draft identifies any agreed change to existing docs and plans its ordinary feature verification.
 - [ ] AC-03: The terminology step only changes the feature draft and adds no extra questions for feature-local terms or terms the evidence settles.
 - [ ] AC-04: The updated spec skill is present in the exact candidate through the existing package routes, and the workflow guide explains where the terminology decision and result go.
 
@@ -73,10 +75,10 @@ Commit a native proof runner at `tests/vh-adlc/domain-terminology/run.ts` using 
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | On both clients, run the `term-conflict` fixture where code and existing documentation disagree and the choices produce different behavior. Verify the evidence and owner question. Repeat with an explicit owner rule that resolves the conflict and verify the draft cites the rule and raises no new question. |
-| AC-02 | Answer the fixture question. Compare affected wording, examples and criteria with the selected meaning. Verify the shared definition link, source in `covers` and the draft's target and wording for the agreed edit. Repeat with a shared term and no existing definition and check that the meaning lives in the feature glossary. Change a covered definition on the fixture's default branch and verify that the existing freshness check detects it. |
-| AC-03 | Run `local-term` and an uncontested shared-term case. Compare the tree before and after each drafting run, including the glossary in the shared-term case. Confirm the draft is the only changed file and no unnecessary question was added. |
-| AC-04 | Run the package checker and existing loop glossary tests. Check the exact candidate bytes from each catalog and the documented direct source route. Use isolated profiles for native install and in-place upgrade of verified prior Codex and Claude Code installs. Start fresh sessions, verify the loaded package and use the updated guide to locate the owner decision and recorded term. |
+| AC-01 | On both clients, run `term-conflict` with code and existing docs in disagreement, then with no shared definition. Verify the draft and native trace contain one question whose example demonstrates the concrete consequence of each choice. With a recorded owner rule, require its citation and no new question. With two intentional domain meanings, require the applicable domain and no reopened choice. |
+| AC-02 | Answer the conflict question with a meaning that differs from the current documentation. Verify the answer in Design, removal of its Open Question, agreement across wording, examples and criteria, and the glossary's settled meaning. Check the draft labels the conflicting entry as the edit target and includes its path, agreed wording, criterion and Test Plan row. With no existing shared definition, verify the feature glossary supplies it. With an uncontested definition reused as-is, verify the link and `covers`. Record a fresh review baseline in that fixture, then change the definition on the default branch and require `vh-adlc fresh` to report covered drift for that path. |
+| AC-03 | Compare files, index and commits after drafting each local-term and uncontested shared-term fixture, after the conflict draft, and after its owner answer. Only the feature document may change during this authoring step. Require no extra question for local terms or settled meanings. |
+| AC-04 | Run the package checker and existing loop glossary tests. Verify the exact candidate bytes through both catalog sources. For the documented direct source route, use the Antigravity CLI's GitHub subdirectory installation against the authorized published candidate ref in an isolated test profile and compare its staged skill bytes with the candidate. Use isolated profiles for native fresh install and in-place upgrade of verified prior Codex and Claude Code installs. Start fresh sessions and compare the loaded skill with the exact candidate. Use the updated guide to locate the owner decision and recorded term. |
 
 ## Tasks
 
@@ -97,6 +99,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `1a46139c6c157888555a64d4abdaf61455f1e131` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-2 | spec | `e062f286f58c556dc8f96926c9ebb285f7e3bf56` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
+| 2026-11-29 | R-3 | spec | `3d38902dd0f166a8df89b3095a769445fc255ccb` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix |
 
 ### R-1
 
@@ -220,6 +223,78 @@ SEVERITY: should-fix
 WHERE: Introduction, Context / Owner summary, Scope, Design / Glossary, Design / Resolve terms with the owner, Acceptance Criteria / AC-01, Test Plan / AC-01
 EVIDENCE: The revision extends Design to competing meanings that affect a feature, while Scope and AC-01 restrict that trigger to user-facing terms. A disagreement over an internal retry state can affect behavior and trigger the new Design step, even though it falls outside Scope and the criterion.
 PROPOSAL: Use the same user-facing trigger throughout the document. Keep internal terminology decisions under the existing spec procedure.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The revised AC-02 still says the feature “links to an existing shared definition.” It then requires a feature glossary definition when a shared one is absent. In the no-definition fixture, the author can follow Design and pass the fallback check, but there is no destination for the link required by the criterion.
+PROPOSAL: Make the link and its associated coverage requirement conditional on an applicable shared definition existing. Keep the feature glossary as the required destination for the settled meaning in the fallback case.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / goal, Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02
+EVIDENCE: The revised Design asks the draft to link the existing definition and leaves an agreed edit for implementation. If the owner chooses the meaning that differs from the existing definition, the AC-02 check for a working link and planned edit can pass while the glossary presents the rejected meaning as its source.
+PROPOSAL: In that case, record the settled meaning and its owner decision in the draft, and identify the existing definition as the source that needs updating. Check that distinction in the conflict fixture before acceptance.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Glossary and Check the term, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03
+EVIDENCE: The revision removed the fixture for an ambiguous term without an existing definition and the fixture for two domains that intentionally use the same term differently. The remaining no-definition case checks only the glossary fallback. All rows can pass if the skill skips a material ambiguity when a term has no shared entry, or treats two valid domain definitions as a conflict.
+PROPOSAL: Exercise a material ambiguity without a shared definition and an intentional difference between domains. Check that the first produces a concrete owner question and the second uses the applicable domain without reopening a settled decision.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02
+EVIDENCE: The revised AC-01 row asks the reviewer to verify the evidence and owner question, but gives no pass condition for the behavioral example. AC-02 checks the resulting wording after the answer without checking that the resolved question was removed. A generic question can pass the first row, and a stale open question can pass the second even though the pinned `conventions/feature-documents.md:179-180` requires its removal.
+PROPOSAL: Inspect the draft and trace for one question that demonstrates how the choices differ. After the answer, verify that the decision is recorded in Design and the answered question is removed.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02 and AC-03, Test Plan / AC-02 and AC-03
+EVIDENCE: The revised plan checks `covers` in the agreed-edit fixture. The uncontested fixture checks writes and questions only, so a skill that covers definitions only when it plans to edit them can pass. In a disposable Git fixture, `vh-adlc fresh` returned a stale spec review with `no-review` before any review existed. With a committed review baseline, it returned `covered-drift` for the glossary after the default-branch ref advanced.
+PROPOSAL: Verify the link and `covers` entry when the draft reuses an uncontested definition without proposing an edit. Establish a fresh spec review in that fixture, then advance the default branch and require `covered-drift` for the definition's path.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02 and AC-03, Test Plan / AC-01 through AC-03
+EVIDENCE: The revision removed the check that applies the draft-only write boundary to the conflict scenarios. AC-03 now checks local and uncontested terms, while AC-02 inspects the agreed target and wording without comparing changes after the owner answers. A skill that edits the shared glossary immediately after the answer can pass every row.
+PROPOSAL: Check the fixture's files, index and commits after the conflict draft and again after the owner answer. Require all changes from the terminology step to be confined to the feature document.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: Design requires the draft to plan verification of an agreed documentation edit through the ordinary feature procedure. The revised AC-02 row checks the target and wording but can pass when the draft has no criterion or Test Plan check for the agreed documentation outcome.
+PROPOSAL: In the agreed-edit fixture, inspect the ordinary acceptance criterion and its Test Plan row for the proposed documentation outcome. Use the existing feature procedure for that check.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / covers, Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04, Sources
+EVIDENCE: The revision names the Antigravity source, but the runner accepts only Codex and Claude Code. AC-04 allows a byte comparison against the source tree without proving that Antigravity stages those bytes through the GitHub subdirectory install documented at `docs/get-started/installation.md:98-108`. The native upgrade check also leaves “verify the loaded package” open to checking its version alone. A stale loaded `SKILL.md` could pass after a manifest update.
+PROPOSAL: Name the procedure that retrieves the candidate through the documented direct source route and verifies the staged skill. For each native install and upgrade, compare the skill loaded by the fresh session with the exact candidate file.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-03 and AC-04, Test Plan / AC-03 and AC-04
+EVIDENCE: The revised owner summary says the scope was narrowed but leaves the actual cut to Scope. It also omits the draft-only write limit, the workflow guide change and the planned native installation and upgrade checks. Those details affect what the owner understands acceptance to authorize.
+PROPOSAL: State the scope cut and the draft-only write limit in the summary. Name the workflow guide change and the planned package-route, installation and upgrade checks.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background
+EVIDENCE: The revised harm statement gives an example and says frequency is unmeasured, but removes the explanation of how long the conflict persists. It calls a feature-local glossary the simplest option for one feature without explaining what the next author still has to resolve when that is the only record.
+PROPOSAL: State that the ambiguity persists until someone settles it, and explain why an author working on a second feature cannot rely on the first feature's local definition alone.
 
 ## Sources
 
