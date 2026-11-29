@@ -265,10 +265,16 @@ not run, say that nothing was recorded.
 
 When the reply to a write is lost or is an `error`, or is not a whole refusal and has no result for a
 decision you sent, do not repeat the write. For each decision without a result, on its own, request a plan
-once, and use it only to say which decision is stored now, from `current` and `after`, and that it may be a
-later one than the write's. Never say that the write saved it. When that plan is refused, is an `error` or
-incomplete, does not arrive or names another folder than the write's, say that the outcome is unknown and
-why. Ask no yes or no from such a plan. Ask the owner what to do, and do nothing more.
+once. The message then says, for each of them:
+
+- that its result did not arrive, with its full key;
+- which decision is stored now, from `current` and `after`, and, in so many words, that it may be a later
+  one than the write's. Never say that the write saved it, or that the lookup verified it;
+- instead, when that plan is refused, is an `error` or incomplete, does not arrive or names another folder
+  than the write's, that the outcome is unknown, and why.
+
+End that message by asking the owner what to do about them. Ask no yes or no from such a plan, and do
+nothing more.
 
 On Codex CLI under the default `workspace-write` sandbox, `adopt` needs the owner's approval or the report
 root among `sandbox_workspace_write.writable_roots`, as `save` does.
@@ -284,8 +290,8 @@ conversation holds from `save`, each only when it has exactly the shape step 3 o
 Otherwise list every entry of `proposals` in order, each by its number, with its slug in plain words, its
 category and home class, and its source. When `proposals_left_out` is not 0, say how many more there are and
 that they are only counted until newer ones are decided. You may mark an entry as looking applied, labelled
-as a suggestion. Name the folder, ask once which were applied, declined or not acted on, say that skipping
-is fine, and end the turn.
+as a suggestion. Name the folder and say that skipping is fine. Ask one question, written as a question:
+which of these were applied, declined or not acted on? Then end the turn.
 
 Handle the owner's answer as "Recording" says, but from the result the list came from, with its numbers and
 without running `usefulness` again. The same holds for a later message in this conversation that names a
@@ -297,11 +303,18 @@ record nothing.
 
 ### Showing
 
-Show, from the `usefulness` result: the totals; the counts; `proposals` by name and never numbered;
-`unreadable`, each with "latest entry unreadable" and its last readable decision or that there is none;
-`decisions`, each with its state, "latest entry unreadable" where marked and, for an applied one, the retros
-since, as "no retro since you recorded it" for 0, and any recurrence with the reports named; `skipped`; and
-what each part left out.
+Show the whole `usefulness` result, with every value as printed and every report and event name in full:
+
+- the totals, all eight: keys, proposed, applied, declined, latest entry unreadable, valid reports, skipped
+  reports and skipped events;
+- the counts per category and home class;
+- `proposals`, by name and never numbered;
+- `unreadable`, each with "latest entry unreadable" and its last readable decision, or that there is none;
+- `decisions`, each with its state, "latest entry unreadable" where marked and, for each applied one, its own
+  number of retros since, as "no retro since you recorded it" for 0, and its recurrences with the reports
+  named;
+- every name in `skipped`;
+- for each part, how many entries it left out, or that none were.
 
 ## Report
 

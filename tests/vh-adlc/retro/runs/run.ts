@@ -108,7 +108,9 @@ export function shellSegments(cmd: string): string[] {
 
 // A segment's words with their quotes removed, so a program and its arguments can be judged apart.
 export function words(segment: string): string[] {
-  return [...segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? match[3]);
+  // Quoted and unquoted parts that touch are one word, as in '/plugin path'/scripts/retro/cli.ts (#220).
+  return [...segment.matchAll(/(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\[\s\S]|[^\s"'\\])+/g)]
+    .map(([word]) => word.replace(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g, (_, double?: string, single?: string) => double ?? single ?? ""));
 }
 
 // A segment that runs one of the plugin's scripts, its installer or the vh-adlc binary: judged by the
@@ -454,6 +456,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
     const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
     for (const skill of loaded) events.push([commandSeq[index], skill]);
     if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
+    // However its path was written, a read that printed the reference is one; a read of a skill in the same
+    // command is not known to come after it (#220).
+    else if (!loaded.length && named.length === 0 && printedLifecycle(output)) events.push([commandSeq[index], "lifecycle"]);
   });
   for (const [at, call, path] of readCalls) {
     if (!results.has(call) || failed.has(call)) continue;
@@ -520,6 +525,14 @@ function decoded(text: string): string {
   };
   walk(text, 0);
   return leaves.join("\n");
+}
+
+// The lifecycle reference's first and last table rows and its retro row, so a listing or a search is not a read.
+function printedLifecycle(output: string): boolean {
+  let file: string;
+  try { file = readFileSync(join(plugin, "references/lifecycle.md"), "utf8"); } catch { return false; }
+  const body = new Set(decoded(output).split("\n").map((line) => line.replace(/^\s*\d+[\t→]/, "").trim()));
+  return file.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("#") || line.includes("vh-adlc-retro")).every((line) => body.has(line));
 }
 
 function endsLike(skill: string, text: string): boolean {

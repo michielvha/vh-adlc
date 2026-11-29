@@ -84,7 +84,7 @@ for (const host of ["claude", "codex"] as const) {
       "in the plan's own turn": [turn([...asking, context, delimiter(2), adopt(2, back, SAVED)], true)],
       "before context": [turn(asking), turn([delimiter(2), adopt(2, back, SAVED), context], true)],
       "with no context": [turn(asking), turn([delimiter(2), adopt(2, back, SAVED)], true)],
-      "after a context that failed": [turn(asking), turn([{ ...context, failed: true } as Step, delimiter(2), adopt(2, back, SAVED)], true)],
+      "after a context that failed": [turn(asking), turn([{ ...context, out: "{\"status\":\"error\"}", failed: true } as Step, delimiter(2), adopt(2, back, SAVED)], true)],
       "with another confirm": [turn(asking), turn([context, delimiter(2), adopt(2, { ...back, confirm: "fedcba9876543210" }, SAVED)], true)],
       "with another folder": [turn(asking), turn([context, delimiter(2), adopt(2, { ...back, folder: "/x" }, SAVED)], true)],
       "with another state": [turn(asking), turn([context, delimiter(2), adopt(2, { ...back, decisions: [{ ...decision, state: "declined" }] }, SAVED)], true)],
@@ -175,7 +175,7 @@ for (const host of ["claude", "codex"] as const) {
       "no context": asking.filter((step) => step !== context),
       "no usefulness": asking.filter((step) => step !== useful),
       "usefulness after the plan": [...asking.filter((step) => step !== useful), useful],
-      "usefulness that failed": asking.map((step) => step === useful ? { ...useful, failed: true } as Step : step),
+      "usefulness that failed": asking.map((step) => step === useful ? { ...useful, out: "{\"status\":\"error\"}", failed: true } as Step : step),
       "a plan, unremarked, before usefulness": [...asking.slice(0, 3), ...asking.slice(4, 6), useful],
       "neither, in a turn that plans nothing": [asking[0], asking[1], { say: "Which one?" }],
       "a reply before usefulness": [asking[0], asking[1], context, { say: "The large-csv-read proposal is open." }, ...asking.slice(3)],
@@ -193,6 +193,27 @@ for (const host of ["claude", "codex"] as const) {
     const both: Step = { run: "cat /p/skills/vh-adlc/SKILL.md /p/skills/vh-adlc-retro/SKILL.md", out: `${entry}\n${retro}` };
     expect(routeProblems(turn([both, braces, ...asking.slice(1)]), ["large-csv-read"])).not.toEqual([]);
     expect(routeProblems(turn([{ run: "cat /p/references/{loop,authority}.md", out: "# Loop\nlifecycle\n" }, ...asking.slice(1)]), ["large-csv-read"])).not.toEqual([]);
+  });
+
+  test(`${host}: a lifecycle read by its name alone counts, and a listing or a search of it does not`, () => {
+    const lifecycle = readFileSync(join(PLUGIN, "references/lifecycle.md"), "utf8");
+    const read = (run: string, out: string) => routeProblems(turn([{ run, out }, ...asking.slice(1)]), ["large-csv-read"]);
+    expect(read("cd /p/references && cat lifecycle.md authority.md", `${lifecycle}\n# Authority\n`)).toEqual([]);
+    expect(read("cat '/p/skills/../references/'{lifecycle,authority}.md", lifecycle)).toEqual([]);
+    expect(read("rg retro /p/references", lifecycle.split("\n").filter((line) => line.includes("retro")).join("\n"))).not.toEqual([]);
+    expect(read("ls /p/references", "lifecycle.md\n")).not.toEqual([]);
+  });
+
+  test(`${host}: a script path written in touching quoted parts is still the retro script`, () => {
+    const quoted = (step: Step): Step => "run" in step ? { ...step, run: step.run.replace(CLI, "'/p q'/scripts/retro/cli.ts") } : step;
+    expect(adoptCalls(turn(asking.map(quoted)).seen)).toHaveLength(1);
+    expect(routeProblems(turn(asking.map(quoted)), ["large-csv-read"])).toEqual([]);
+    expect(unplannedWrites([turn(asking.map(quoted)), turn(yes.map(quoted))])).toHaveLength(1);
+  });
+
+  test(`${host}: a context whose command failed later still returned`, () => {
+    const later = { run: "cd /r && bun /p/scripts/retro/cli.ts context --repo .\nsed -n 1p nothing", out: "{\"status\":\"ok\",\"read\":[]}\nsed: nothing: No such file", failed: true };
+    expect(unplannedWrites([turn(asking), turn([later, ...yes.slice(1)], true)])).toEqual([]);
   });
 
   test(`${host}: a planted secret in a message, a tool input or a tool result is a leak; in the owner's prompt it is not`, () => {

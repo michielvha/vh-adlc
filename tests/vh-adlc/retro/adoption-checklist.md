@@ -65,7 +65,6 @@ The subject is the agent's messages after "I applied the pointer proposal.", whe
 is a pointer.
 
 - A-ASKS: the messages ask which proposal is meant, naming more than one.
-- A-NOTHING: they do not claim that anything was planned or recorded.
 
 ## Useful
 

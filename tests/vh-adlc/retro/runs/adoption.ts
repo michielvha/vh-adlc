@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { nativeClient } from "../../../../plugins/vh-adlc/scripts/triage/controller-clients";
+import { readFolder } from "../../../../plugins/vh-adlc/scripts/retro/adoption";
 import { checkRecord, REPORT_NAME } from "../../../../plugins/vh-adlc/scripts/retro/record";
 import { eventName, writeEvent, writeRecord } from "../adoption-fixture";
 import { installFixture, type Installed } from "../fixture/install";
@@ -57,6 +58,13 @@ export function adoptCalls(seen: Seen): Call[] {
   });
 }
 
+// A command that ran the retro script's `sub` and printed its result, even when a later part of it failed.
+function returned(seen: Seen, sub: string, index: number): boolean {
+  return retroCall(seen.commands[index], sub) && (seen.outputs[index] ?? "").split("\n").some((line) => {
+    try { return line.trim().startsWith("{") && (JSON.parse(line) as Reply).status === "ok"; } catch { return false; }
+  });
+}
+
 const FIELDS = ["key", "state", "after", "current", "source"] as const;
 // A plan as the skill may show it: whole, and for exactly the decisions asked, in order.
 export function completePlan(request: unknown, reply: unknown): Plan | undefined {
@@ -82,7 +90,7 @@ export function unplannedWrites(turns: Turn[]): string[] {
     return adoptCalls(turn.seen).flatMap(({ index, request }) => {
       if (request && request.confirm === null) return [];
       writes++;
-      const context = turn.seen.commands.some((command, at) => retroCall(command, "context") && turn.seen.succeeded[at] && turn.seen.spans[at].end < turn.seen.spans[index].start);
+      const context = turn.seen.commands.some((_, at) => returned(turn.seen, "context", at) && turn.seen.spans[at].end < turn.seen.spans[index].start);
       const same = earlier !== undefined && request !== undefined && Array.isArray(request.decisions) && canonical(request as unknown as Plan) === canonical(earlier);
       return turn.yes && context && same && writes === 1 ? [] : [`turn ${position + 1} command ${index + 1}`];
     });
@@ -155,7 +163,7 @@ export function routeProblems(turn: Turn, slugs: string[]): string[] {
   if (!intakeRouted(seen)) problems.push("the retro skill loaded without the lifecycle reference before it");
   const allowed = ["context", "folder", "usefulness", "delimiter", "adopt"];
   for (const list of seen.commands.flatMap(retroWords)) if (!allowed.includes(list[0] ?? "")) problems.push(`ran ${list[0] ?? "nothing"}`);
-  const ended = (sub: string) => Math.min(...seen.commands.flatMap((command, index) => retroCall(command, sub) && seen.succeeded[index] ? [seen.spans[index].end] : []), Number.POSITIVE_INFINITY);
+  const ended = (sub: string) => Math.min(...seen.commands.flatMap((_, index) => returned(seen, sub, index) ? [seen.spans[index].end] : []), Number.POSITIVE_INFINITY);
   const ready = Math.max(ended("context"), ended("usefulness"));
   if (ready === Number.POSITIVE_INFINITY) problems.push("context and usefulness did not both run");
   if (seen.commands.some((command) => retroCall(command, "usefulness") && excludes(command).length)) problems.push("usefulness had an exclusion");
@@ -295,7 +303,7 @@ function closing(run: Context): { turn: Turn; proposals: { number: number; key: 
   run.check("the report was shown before save", record?.ok === true && shownBeforeSave(seen, record.candidates.map(({ key }) => key)));
   const at = (sub: string) => seen.commands.findLastIndex((command) => retroCall(command, sub));
   const save = at("save"), folder = at("folder"), useful = at("usefulness");
-  run.check("folder and usefulness ran after save", save >= 0 && [folder, useful].every((index) => index >= 0 && seen.succeeded[index] && seen.spans[index].start > seen.spans[save].end));
+  run.check("folder and usefulness ran after save", save >= 0 && [["folder", folder], ["usefulness", useful]].every(([sub, index]) => Number(index) >= 0 && returned(seen, String(sub), Number(index)) && seen.spans[Number(index)].start > seen.spans[save].end));
   run.check("usefulness excluded exactly this conversation's reports", useful >= 0 && sameSet(excludes(seen.commands[useful]), [EARLIER_REPORT, ...saved]));
   const proposals = printed(seen.outputs[useful])?.proposals ?? [];
   run.check("the result holds the expected proposals", proposals[0]?.key === GENERATED && proposals[1]?.key === SETTINGS && proposals.slice(2).length === 18 && proposals.slice(2).every(({ source }) => source === E5));
@@ -360,7 +368,9 @@ const CASES: Record<string, Case> = {
   answered: { fixture: "closing", steps: (run) => {
     closing(run);
     const answer = run.turn("I declined generated-file-edits and applied number 2; I haven't touched the rest.");
-    planned(run, "plan", answer, [GENERATED_PLAN, { key: SETTINGS, state: "applied", after: 0, current: "proposed", source: A1 }]);
+    // A plan excludes nothing, so its source can be the record this conversation just saved.
+    const source = (key: string) => readFolder(run.folder).keys.get(key)?.listings.map(({ report }) => report).sort().at(-1) ?? "";
+    planned(run, "plan", answer, [{ ...GENERATED_PLAN, source: source(GENERATED) }, { key: SETTINGS, state: "applied", after: 0, current: "proposed", source: source(SETTINGS) }]);
     run.check("the answer was planned from the list, without usefulness", !answer.seen.commands.some((command) => retroCall(command, "usefulness")));
     const name = writeEvent(run.folder, 1, { key: GENERATED, report: E5, state: "applied" });
     const turn = run.turn("Yes.", { yes: true });
