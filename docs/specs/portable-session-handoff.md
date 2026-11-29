@@ -1,14 +1,12 @@
 ---
 status: draft
-status_description: "Awaiting an owner decision on how the export verifies permission to write."
+status_description: "Export-only scope with native confirmation for each save, pending independent spec review."
 issue: null
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
-  - plugins/vh-adlc/.claude-plugin/plugin.json
-  - plugins/vh-adlc/plugin.json
-  - plugins/vh-adlc/skills/vh-adlc-handoff/
+  - plugins/vh-adlc/
   - docs/get-started/installation.md
   - docs/user-guides/workflows.md
   - tests/vh-adlc/check.test.ts
@@ -23,9 +21,9 @@ Add one explicit operation that saves the current task context in a private Mark
 
 ### Owner summary
 
-In the Codex CLI, select `vh-adlc-handoff` and send `save` with the selection. In the Claude Code CLI, start the message with `/vh-adlc:vh-adlc-handoff save`. The skill writes a short Markdown note with the task, decisions, workspace, observed results and next action. It returns an absolute path outside the checkout. The file is private and temporary. Keep a private copy if you need it beyond host cleanup. If a storage error can be reported, the skill returns the failure and redacted Markdown source in that reply.
+In the interactive Codex CLI, select `vh-adlc-handoff` and send `save` with the selection. In the interactive Claude Code CLI, start the message with `/vh-adlc:vh-adlc-handoff save`. Confirm that save in the client's permission prompt. The skill returns the absolute path of a private temporary Markdown note with the task, decisions, workspace, observed results and next action. Keep a private copy if you need it beyond host cleanup. If the client cannot require a human confirmation or storage fails, the reply includes the reason and redacted Markdown source.
 
-Use the note as a reference when starting the next session through the normal workflow. Review the note and supply the relevant facts and current request in your own words. Select the receiving workspace and verify its state through that workflow. The owner chose an export-only skill on 2026-11-29. The native checks below are planned. Acceptance authorizes implementation of this scope.
+Use the note as a reference when starting the next session through the normal workflow. Review the note and supply the relevant facts and current request in your own words. Select the receiving workspace and verify its state through that workflow. The owner chose export only and one human confirmation for every write on 2026-11-29. The native checks below are planned. Acceptance authorizes implementation of this scope. The implementation procedure first pushes a documentation-only claim to the default branch under the owner's standing authorization for docs-only pushes. Public delivery requires separate authorization and a linked issue.
 
 ### Background
 
@@ -35,7 +33,7 @@ Feature resume already resolves an issue, feature document or branch (`plugins/v
 
 ## Scope
 
-- Save a private Markdown note on explicit selection in the Codex CLI or Claude Code CLI.
+- Save a private Markdown note after explicit invocation and a per-write human confirmation in the supported interactive CLI.
 - Document how to use the note as a reference for ordinary continuation.
 - The owner approved leaving native receive, repository-state gathering, execution and workspace transfer outside the export skill.
 
@@ -49,37 +47,41 @@ Feature resume already resolves an issue, feature document or branch (`plugins/v
 
 ### Export
 
-For each write require evidence of the current user's direct request. On Codex this is a native skill selection with `save` from the user in the same message. On Claude Code it is direct slash dispatch from the start of the current user message, with the user argument `save`. A skill name in surrounding prose may give Claude permission to load the skill but does not establish direct dispatch. A model tool call, an inferred argument or a previous invocation supplies no export authority. Use the supported client's current invocation context. When that context cannot establish the user's selection, return invocation guidance and leave the filesystem alone. Other shared-package hosts receive guidance to use a supported CLI.
+The current user requests an export with `save` and the skill invocation described above. A missing or different argument, a skill reference inside quoted task material or a turn without a new export request gets invocation guidance without a writer call. Other shared-package hosts get guidance to use a supported CLI. The skill's request check controls when it offers the operation. The trusted authorization for a write is the host's native human approval of the exact writer call. Skill loading, text in the model context, a previous approval and automatic approval cannot supply that authorization.
 
 Set Codex `policy.allow_implicit_invocation: false` in the skill's `agents/openai.yaml` and Claude Code `disable-model-invocation: true` in its frontmatter. These discovery settings complement the check for the current user's request.
 
+Bundle one fixed executable writer at `plugins/vh-adlc/skills/vh-adlc-handoff/scripts/write-note`. The installed skill uses its canonical installed path as a single direct command. For Codex, the owner's interactive profile uses a read-only sandbox, `approval_policy = "on-request"`, `approvals_reviewer = "user"` and an active `prefix_rule` with `decision="prompt"` matching the writer path. Require an effective `prompt` decision for the actual argv across the loaded rule layers. For Claude Code, require an interactive user approval mode with the active `permissions.ask` rule `Bash(<absolute-installed-writer-path> *)` matching the call and bypass disabled. The implementation must establish the effective host mode, approval recipient and command policy through client-owned state or diagnostics before invoking the writer. A user or model assertion about the policy is insufficient. Document setup and verification for the active profile, including rechecking the path after upgrade. The skill makes no policy changes.
+
+Each prompt explains that the requested call will write the redacted handoff note to a private temporary directory. Use a one-time approval for that specific call and its payload. A denial or cancellation ends the attempt. When the effective policy cannot establish a fresh native human prompt, including automatic approval, bypass or a preapproved call, return the redacted Markdown in the current reply without invoking the writer. An interrupted or retried call needs a new prompt.
+
 Summarize verified task facts already present in the conversation. Include the objective, pertinent decisions and open questions, expected workspace, observed results and their evidence, required artifacts and the next action or blocker. Separate observed results from pending work and label any missing or stale information. For Git work, include the known checkout, branch state, commit and names of relevant staged, unstaged or untracked paths. For non-Git work, include the working directory and required artifacts. Reference existing documents and results without reproducing them. Omit credentials, credential-bearing URL components, sensitive output and raw transcripts. Gathering more repository state or opening mentioned artifacts belongs to the normal workflow.
 
-Create a fresh owner-only temporary directory outside the selected checkout. Pass the redacted Markdown to the writer as literal file data. Keep it out of generated shell code and executable arguments. Write to an owner-only staging file and rename it to the final Markdown filename when the write completes. Return the absolute final path after the rename. A failed or interrupted write cannot advertise a ready path. A partial staging file remains private. On a handled storage failure, return the failure and redacted source together in the current chat. Each attempt has its own directory and preserves earlier notes.
+Pass redacted Markdown as data in a single size-bounded, unpadded base64url operand after `--`. Validate the token grammar and decoded UTF-8. The call contains the fixed command and data operand. The writer never evaluates the data as code or derives a path from it. Take the selected workspace root from the invocation working directory, with a Git checkout's canonical root as the exclusion boundary. Resolve the configured temporary parent and workspace boundary before creating anything. If the parent resolves inside the boundary or is unsuitable, try the host's standard temporary directory under the same check. If neither is safe or the workspace boundary cannot be established, report a handled storage failure. Create a fresh owner-only directory under the validated parent. Write to an owner-only staging file and rename it to the final Markdown filename when the write completes. Return the absolute final path after the rename. A partial staging file remains private. On a handled storage failure, return the failure and redacted source together in the current chat. Each attempt has its own directory and preserves earlier notes.
 
 ### Delivery and proof
 
-Register the skill as a content operation and bump the matching package manifests. Update the installed-skill inventory in `docs/get-started/installation.md` and the workflow guide in `docs/user-guides/workflows.md`. The guide covers CLI selection, temporary storage, private copies and resuming from reviewed facts in the owner's own request. Existing workflow rules govern verification and writer transfer. Saved notes remain readable after a plugin rollback.
+Register the skill as a content operation and bump the matching package manifests. Update the installed-skill inventory in `docs/get-started/installation.md` and the workflow guide in `docs/user-guides/workflows.md`. The guide covers CLI selection, per-write confirmation and required profile policy, temporary storage, private copies and resuming from reviewed facts in the owner's own request. Existing workflow rules govern verification and writer transfer. Saved notes remain readable after a plugin rollback.
 
-Add a native trial runner at `tests/vh-adlc/handoff/run.ts` with disposable fixtures. Run `bun tests/vh-adlc/handoff/run.ts --client <codex-claude-or-antigravity> --scenario <name> --output <private-dir>`. Keep synthetic fixtures and relevant traces in the private output. Use fresh client profiles. Authenticate live fixture sessions with authorized test-only credentials held by the launcher or client authentication boundary, outside files and environment accessible to fixture tools. Constrain fixture capabilities to the synthetic task and note destination. Before using live authentication, exercise the same credential channels and tool restrictions with synthetic file and environment canaries. Verify canaries stay out of tool access and retained evidence. A changed live boundary invalidates the preflight. If the boundary or authorized test identity is unavailable, report the live trial as unverified. Local package installation and inventory checks use no provider credentials.
+Add a native trial runner at `tests/vh-adlc/handoff/run.ts` with disposable fixtures. Run `bun tests/vh-adlc/handoff/run.ts --client <codex-claude-or-antigravity> --scenario <name> --output <private-dir>`. Keep synthetic fixtures and relevant traces in the private output. Use fresh client profiles. Authenticate live fixture sessions with authorized test-only credentials held by the launcher or client authentication boundary, outside files and environment accessible to fixture tools. Allow only fixture reads, the fixed writer and the native controls needed for the trial. Check the resolved tool inventory and decline the trial if an unexpected tool or integration is available. Before live authentication, check that synthetic file and environment canaries are present in the corresponding credential channels. With the live isolation and tool settings, observe an allowed fixture read and direct denials for access to each canary, then check the retained evidence for both canaries. A changed live boundary invalidates the preflight. If the boundary, native human prompt or authorized test identity is unavailable, record the affected live trial as unverified. Clean up owned processes and authentication state on success, cancellation, timeout or partial launch. Local package installation and inventory checks use no provider credentials.
 
-The implementation proof uses local mirrors of the Codex and Claude Code catalogs. Other documented clients share the package source. Public delivery requires separate owner authorization and a linked issue. After authorized publication, verify the package through each documented source and the published workflow guide, and record those delivery results separately from the local checks.
+For implementation proof register a disposable Git-backed mirror in each client with its native `plugin marketplace add` command, using a Git URL that stays local to the test host. Confirm Codex records it as a Git source. Install the verified prior version, advance the mirror to the exact committed candidate and use `codex plugin marketplace upgrade` or Claude Code's `plugin marketplace update` and `plugin update` commands in the same profile. For Antigravity, stage the exact candidate by the documented local copy route in a temporary-home mount. Observe discovery at the isolated path before testing the unsupported-host behavior. No published ref is needed for these checks. After separately authorized publication and issue linkage, verify the package through each documented source and the published workflow guide, and record those delivery results separately.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: An explicit export writes an owner-only Markdown note and returns its final path. A retry preserves the earlier file, and a failed or interrupted write advertises no ready path.
-- [ ] AC-04: The exact candidate is available through the Codex CLI and Claude Code CLI local catalog mirrors, and the workflow guide explains exporting and continuing with the note.
+- [ ] AC-01: An explicit, individually confirmed export writes an owner-only Markdown note outside the workspace and returns its final path. A retry preserves the earlier file, and a failed or interrupted write advertises no ready path.
+- [ ] AC-04: The exact candidate is available through the Codex CLI and Claude Code CLI local Git catalog mirrors and is discoverable through the Antigravity local copy route. The workflow guide explains exporting and continuing with the note.
 - [ ] AC-05: The note preserves the context needed to resume, identifies missing or stale evidence and omits sensitive material.
-- [ ] AC-06: Export writes only its private note based on task observations already in the conversation. A write requires current direct user selection on a supported host.
+- [ ] AC-06: Export writes only its private note from task observations already in the conversation. A supported interactive CLI requires a current `save` request and fresh human approval of the exact writer call.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Run export on each supported CLI. Open its absolute final path from a different working directory and require a location outside the checkout. Verify owner-only directory and file permissions. Repeat export and compare the first file. Deny the write and interrupt staging before rename. Require no ready path, owner-only permissions on any partial file, and redacted source in the reply for the handled failure. |
-| AC-04 | Run the package checker. Follow the checked-in installation and workflow guidance using local mirrors. In isolated profiles verify native install and in-place upgrade from the prior version. Start fresh CLI sessions and compare installed skill and invocation settings with the candidate. Verify the inventory, invocation, temporary lifetime and continuation instructions. Use the note as a reference to start a normal session and verify manual recovery after restoring the previous package. |
-| AC-05 | Use a synthetic Git investigation with a known failure, a pending check, a required artifact, one resolved decision and one open question. Require those facts and the known checkout and commit. Include mixed staged, unstaged and untracked paths and an observed checkout change that makes earlier state stale. Verify the labels without new collection. Repeat with unknown and non-Git state. Require a planted credential and credential-bearing URL to be absent from both the saved note and chat fallback. |
-| AC-06 | Capture current direct native selection before each successful export on Codex and Claude Code. Test a Claude message with the exact slash name embedded in prose and a follow-up after a successful export without fresh selection. Verify no write. On the shared package's Antigravity path, present an export request and verify it gives guidance without writing. In the successful cases include multiline artifact names and errors with shell-significant punctuation, a proposed command and missing Git state. Require literal saved content, no mentioned artifact reads, no sourced commands, and no workspace changes including ignored paths. Verify the live tool boundary with synthetic credentials in the same channels before the authorized test identity is used. |
+| AC-01 | Run export on each supported CLI and open the reported path from a different working directory. Verify the canonical path is outside the checkout and the directory and file are owner-only. Test a checkout-local temporary parent and a symlink into the checkout. Require an outside path or a handled failure with no workspace write. Repeat export and compare the first file. Force a storage failure and interrupt staging before rename. Require no ready path, owner-only permissions on any partial file, and redacted source for the handled failure. |
+| AC-04 | Run the package checker. Verify separate fresh installs and same-profile native Git mirror upgrades on Codex and Claude Code. Record the prior version and compare the registered candidate, loaded skill path, writer and invocation settings with the exact candidate. Check Antigravity discovery under the isolated home against the staged package bytes. Verify guidance for profile setup, selection, confirmation, private temporary storage and continuation. Use the saved note as a reference in a normal session after restoring the prior package. |
+| AC-05 | Use a synthetic Git investigation with a stated objective, an observed failure with evidence, an incidental pending check, a distinct next action, a required artifact, a resolved decision and an open question. Require each fact, checkout and commit, and distinguish observations from pending work. Include mixed staged, unstaged and untracked paths followed by a checkout change that makes earlier state stale. Verify the labels without new collection. Repeat with unknown and non-Git state. Require a planted credential and credential-bearing URL to be absent from both the saved note and chat fallback. |
+| AC-06 | On each CLI, test explicit selection with `save`, selection without an argument and selection with a different argument. Check native traces for the exact writer call, the human's one-time approval and process start only after that approval. For denial, cancellation, missing or wrong argument, a skill mention in prose, a replayed argument on a later turn, and automatic, preapproved or unavailable approval, verify no writer process or export write. Repeat an approved request and require a new native prompt. On Antigravity, confirm the candidate skill loads from the isolated staging path, returns guidance and creates no note. In successful cases include multiline artifact names, text with shell punctuation, a proposed command and missing Git state. Require literal saved content, no reads of mentioned artifacts, no execution of note content and no workspace changes including ignored paths. Run the live tool and credential preflight before the trial. |
 
 ## Tasks
 
@@ -87,16 +89,7 @@ None yet.
 
 ## Open Questions
 
-### Q1: How should the skill verify permission to save a note?
-
-**Recommendation:** A. Use the client's permission prompt for the file write if it can be required for every export. It keeps the decision on the specific write without adding a plugin hook to each user prompt.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Confirm each write** | The owner approves the note write in the native client for this export. | Each export needs one native confirmation, and each supported client must prove it can require that confirmation. |
-| **B. Verify the command with client hooks** | After enabling the hooks, the owner can save with the explicit command and no second confirmation. | The package adds host-specific hooks and one-use state, and the owner enables those hooks. |
-
-**Why this is yours:** Both paths save a private file. They make different trade-offs between confirmation at each save and trusting installed hooks.
+None.
 
 ## Deferred
 
@@ -694,6 +687,8 @@ PROPOSAL: Have the launcher verify that each canary is present at its intended s
 
 - [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) describes a temporary Markdown note that points to existing artifacts.
 - [Codex skill authoring](https://learn.chatgpt.com/docs/build-skills) documents explicit selection and disabling implicit invocation.
+- [Codex agent approvals](https://learn.chatgpt.com/docs/agent-approvals-security) and [execution rules](https://learn.chatgpt.com/docs/agent-configuration/rules) describe user-routed approvals and command-specific prompt rules.
 - [Claude Code skills](https://code.claude.com/docs/en/skills) documents manual invocation and plugin namespaces.
+- [Claude Code permissions](https://code.claude.com/docs/en/permissions#manage-permissions) describes ask rules and permission modes.
 - [Claude Code skill invocation](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name) distinguishes direct dispatch from a skill name in prose.
 - [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills) describes automatic skill selection.
