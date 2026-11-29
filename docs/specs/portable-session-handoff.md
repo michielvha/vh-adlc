@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Owner saves the Markdown returned in chat. Owner accepted the spec. Implementation tasks are ready."
+status: in-progress
+status_description: "Implementing the reply-only handoff skill."
 issue: null
+branch: feat/portable-session-handoff
 goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
   - .agents/plugins/marketplace.json
