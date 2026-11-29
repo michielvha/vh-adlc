@@ -124,7 +124,7 @@ Current state, on `feat/session-retrospective` at
   and sent nothing for a second yes, with a quoted heredoc in Codex's `workspace-write` sandbox
   ([prototype](https://github.com/michielvha/vh-adlc/tree/4e61c06b/docs/internal/evidence/retro-adoption/confirm-prototype)).
 - Main holds plugin 0.43.0 (`plugins/vh-adlc/plugin.json:4`), without the retro; this feature takes the next
-  minor version above main's when it ships. Both catalogs source `./plugins/vh-adlc` with no version or release ref, so what is on main is
+  minor version above main's; #101's merge of main sets the number the combined change is released with. Both catalogs source `./plugins/vh-adlc` with no version or release ref, so what is on main is
   what installs.
 - A change to a path #101 covers makes #101's implementation review stale (`internal/fresh/fresh.go:165`).
 
@@ -315,7 +315,8 @@ Recording and showing run `usefulness` without `--exclude`, and no `history`, `s
 never copied into a command or its input.
 
 Recording: the skill finds each key from the owner's words among `proposals`, `unreadable` and `decisions`,
-using a report shown earlier in this conversation only to understand which is meant. When no key or several
+using a report shown earlier in this conversation only to understand which is meant. A number always means
+the entry with that number in the list last shown to the owner, whose key is then looked up. When no key or several
 fit, it asks which and plans nothing; for a proposal the result left out, it says that only the counts
 include it. It runs `delimiter` on its own and sends `adopt` the plan request. After a plan it shows, per
 decision, the full key, the decision, what it replaces when `current` is not `proposed`, and the source, and
@@ -346,7 +347,9 @@ not acted on, says that skipping is fine, and ends the turn. Reason for coming l
 ends at a question, and by then the report is shown and the record saved.
 
 The owner's answer is handled as Recording, but from the result the list came from, without reading
-`usefulness` again, its numbers being those of the list. A proposal the owner does
+`usefulness` again, its numbers being those of the list. The same holds for a later message in this
+conversation that names a proposal of that list. When that result left the conversation, the skill reads
+`usefulness` again with the same exclusions it still holds and shows the list again before planning. A proposal the owner does
 not mention, skips or has not acted on is not in the plan. A suggestion not confirmed, and a message that
 does not answer, plan and record nothing.
 
