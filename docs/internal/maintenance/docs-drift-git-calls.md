@@ -226,6 +226,28 @@ PROPOSAL: State that the inputs are the Linux `checker` job logs, and store the 
 Dispositions: F-01 fixed; `settingsFromTree()` now counts every row at the settings path, with a case and a planted defect. F-02 fixed with bare-store cases and two defects. F-03 recorded above; the final
 head's run is recorded at completion. F-04: the exact-commit check throws the base's error class and message again, and the Definition states the remaining order difference. F-05 fixed.
 
+### Gating pass 2
+
+Target: `29bcf71e3ab7495d7adc6158498168b3d989ae66`. Registered `vh-adlc-reviewer` in a separate context, on a private clone.
+Model: `claude-opus-5-5`, self-reported.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: PR 237 description, "Tests" and "Linux CI"
+EVIDENCE: `gh pr view 237` at review time says "`git-process-count.test.ts` has 28 cases", "26 of the 28 pass on main as it was; the other two are the process counts and one message", and "20 planted defects all fail a test". At the target the file has 35 cases. With the task base scripts the only failure in that file is the process count case, so 34 of 35 pass. `mutate.py` plants 23 defects; my run in a scratch copy caught all 23, and its output is identical to the committed `mutants.txt`. The description also cites only CI run 46261130558 and omits run 46264055579, and it says "Codex reviews are in the maintenance record" although one Codex review completed, the second stopped without records and a host gating pass followed. The maintenance record states all of this correctly. The committed files are not affected.
+PROPOSAL: Update the PR description to the record's current counts, CI runs and review history before the owner merges.
+```
+
+Disposition: the PR description is updated. The finding is closed and touches no committed file.
+
+### CI of the reviewed head
+
+Run [46265877745](https://github.com/michielvha/vh-adlc/actions/runs/46265877745) at `29bcf71e3ab7495d7adc6158498168b3d989ae66`: every job passed on Linux and macOS, 4,585 pass, 0 fail, 22 skip. The five boundary tests of #238 ran. Later
+commits change only this record's bookkeeping.
+
 ## State
 
-review pending: a second gating pass on the corrected code and Definition, and the final head's CI
+locally complete: the required checks were observed at `29bcf71e` and the current review has no open finding. Publication is the owner's merge of PR #237.
