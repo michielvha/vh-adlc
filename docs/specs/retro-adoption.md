@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened, revised for the owner's choice of A2 (paged output) and for R-16; waiting for its review and the owner's acceptance."
+status_description: "Draft: accepted at R-13 (8a050cd2), reopened, revised for the owner's choice of A2 (paged output), R-16 and R-17; waiting for its review and the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 goal: "The owner can see, from saved data alone, which retro proposals were applied, declined or left as proposed, by category and home class, and for each applied one whether a later retro found it recurring."
 covers:
@@ -11,6 +11,9 @@ covers:
   - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/skills/vh-adlc/
   - plugins/vh-adlc/scripts/git-read.ts
+  - plugins/vh-adlc/scripts/ensure-vh-adlc.sh
+  - plugins/vh-adlc/vh-adlc.lock.json
+  - plugins/vh-adlc/knowledge.md
   - .claude-plugin/marketplace.json
   - .agents/plugins/marketplace.json
   - plugins/vh-adlc/plugin.json
@@ -64,10 +67,10 @@ before, and prints a ticket after the last one ("220 R-15 A2"). The skill shows,
 without the ticket, and recording needs it. As a second check, recording by name is refused when your
 words fit several proposals, and the skill then asks which. Reading costs two commands per page and two for the ticket; 60 proposals take three pages, so eight
 commands. I tried a prototype: both hosts walked three pages to the right ticket, once each, Codex
-through a terminal session that the real skill may not use. A cut inside one row that leaves the row's
-code could still show you a damaged entry; a write would be refused, because it needs a key a report lists
-and the current event number. The ticket belongs to one report folder, so a decision can't land in another
-repository's folder. Your words for a proposal go to the script as you wrote them, except that a
+through a terminal session that the real skill may not use. Each proposal's row also carries a short check value of its own name, and recording is refused
+when they don't match ("220 keep going"), so a cut that turns one name into another can't be recorded. A
+cut inside one row could still show you a wrong state or number beside an intact name. The codes and the
+ticket belong to one report folder, so a decision can't land in another repository's folder. Your words for a proposal go to the script as you wrote them, except that a
 credential in them is replaced, and the script refuses one that slips through. After a long conversation
 is compacted, a report this conversation saved can count as an earlier one, as in #101.
 
@@ -101,8 +104,9 @@ Planned proof: script tests for both commands and the fixed-text command test, r
 Claude Code and Codex CLI where you answer the closing question by name or number, skip it or leave it unanswered, or where there
 is nothing to ask about, and recorded runs on
 both hosts that go through intake to record an applied proposal, a correction, a refused
-request for a key whose latest entry can't be read, an ambiguous request, and to show the report. None of
-it has run; only the output measurement and the paging prototype have. Since you accepted 8a050cd2, AC-02,
+request for a key whose latest entry can't be read, an ambiguous request, and to show the report, some with
+a page deliberately cut short. None of
+it has run; only the output measurement and the paging prototypes have. Since you accepted 8a050cd2, AC-02,
 AC-03, AC-05, AC-06 and AC-08 changed and AC-09 is new. Acceptance authorises the implementation
 on `feat/retro-adoption`. The claim commit is pushed to main when `vh-adlc-implement` is invoked
 directly; through generic selection it needs a separate publication request. Pushing the feature branch
@@ -153,7 +157,9 @@ Current state, on `feat/session-retrospective` at `8cc27c5d`:
   Codex set its own output limit of 5,000 or 6,000 tokens and wrote each proof as a literal. Its first
   requests, through a heredoc in a read-only sandbox, printed no page, and it reached the ticket through a
   terminal session instead
-  ([prototype](https://github.com/michielvha/vh-adlc/tree/5ad9eada/docs/internal/evidence/retro-adoption/paging-prototype)).
+  ([prototype](https://github.com/michielvha/vh-adlc/tree/d17f0f83/docs/internal/evidence/retro-adoption/paging-prototype)).
+  A second prototype cut every contiguous piece out of rows whose keys were chosen to be confusable: 78 cuts
+  showed another listed key, and the key's check value refused all 78 (same page).
 - Data reaches `save` only on stdin through a heredoc with a fresh `RETRO_REPORT_<32 hex>` delimiter
   (`cli.ts:102`), and the skill's commands are fixed text
   (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:21`), held by
@@ -180,7 +186,8 @@ Current state, on `feat/session-retrospective` at `8cc27c5d`:
 | No readable decision | A key whose only events can't be read; it shows as `proposed` by default |
 | Page | One printed part of the usefulness result, at most 8,000 bytes |
 | Proof | The codes of every row of a page, in order, sent to get the next page |
-| Ticket | The value the script prints after the last page's proof, naming the set of keys read |
+| Ticket | The value the script prints after the last page's proof, for one folder and set of keys |
+| Check value | Four hex digits derived from a key, printed on its row and sent back to record it |
 
 ## Scope
 
@@ -188,7 +195,9 @@ Current state, on `feat/session-retrospective` at `8cc27c5d`:
   new modules. `save.ts` exports its folder-refusal check and its full-write loop for `adopt` to reuse,
   with no change to `save`'s behaviour, and `adopt` uses its `syncFolder`. The loop of
   `readHistory` in `history.ts` moves into an exported function that also returns the names of the reports
-  it validated; `history`'s output does not change.
+  it validated. `history`'s output stays byte for byte the same, skipped reasons and order included; the
+  folder check and each report's checks still run before any content is read, in the same order; nothing is
+  written; and a name is returned only for a report that passed them (the conditions #101's session set).
 - `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`: the description and steps for the adoption question that
   closes a retrospective, recording an adoption
   and showing the usefulness report, and the effects paragraph naming event files.
@@ -250,21 +259,19 @@ Not handled: the proof shows that something copied the code of every row, so eve
 does not show that the model read the rows correctly, and a host script that extracts codes from output
 the model never sees could reach the ticket (R-15 F-01).
 
-Not handled: a cut inside one row that leaves its number and its code in place is not detected, so the
-report or the closing list could show a damaged entry; a write from it needs a key a report lists and
-that key's current sequence, so `adopt` refuses a damaged one (R-16 F-02).
+Not handled: a cut inside one row that leaves its number and its code in place is not detected on reading,
+so the report or the closing list could show a wrong state, number or sequence beside an intact key. A
+damaged key is refused by its check value, and a damaged sequence makes `adopt` refuse or, when one event
+came since and holds the same state, report that decision as already recorded (R-16 F-02, R-17 F-02).
 
 Not handled: when compaction has removed the name a `save` in this conversation printed, that report is
 not in `exclude` and its keys can be eligible, as #101 states for its history (#101's D-03, R-16 F-05).
 
-Not handled: under a host that cuts 8,000-byte pages again and again, for example under a lower output
-limit, the walk never reaches the ticket, so the skill shows, asks and records nothing and says so; the script tests prove the
-refusals, and no recorded run exercises that reply (R-15 F-01).
+Not handled: reading the report in a Codex read-only sandbox is unverified. In the prototype the heredoc
+requests printed no page there, for a reason not diagnosed; the recorded runs use `workspace-write`, where
+the heredoc handoff is not yet tried for `usefulness` (R-15 F-01, R-17 F-09).
 
-Not handled: in a Codex read-only sandbox, where the prototype's heredoc requests printed no page, the
-skill cannot read the report; the recorded runs use `workspace-write` (R-15 F-01).
-
-Not handled: the closing question's handling of a failed or unconfirmed `save`, a failed `usefulness` read, and of an
+Not handled: the closing question's handling of a failed or unconfirmed `save`, a `usefulness` command that fails, and of an
 answer given after the conversation moved to another repository, is specified but not exercised by a
 recorded run (R-9 F-05, F-07).
 
@@ -307,55 +314,58 @@ the event carries no source field.
 
 `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` reads one JSON object on stdin through a heredoc
 whose quoted delimiter is a fresh value `delimiter` printed. It reads the input before it resolves the
-folder. The object has exactly `key`, `state`, `after`, `ticket` and `name`. `after` is the key's `sequence`
+folder. The object has exactly `key`, `check`, `state`, `after`, `ticket` and `name`. `check` is the check value on
+the key's row. `after` is the key's `sequence`
 the skill read from `usefulness`, 0 when it has none. `ticket` is the one `usefulness` printed. `name` is
 the owner's own words for this proposal, at most 200 characters and unchanged except that a credential in
 them is written `<REDACTED>`, as the skill's credential rule requires, or null when the owner gave a number
 from the closing list.
 
 It applies these rules in order and stops at the first that decides. A refusal carries a `code` from a
-fixed set: `input`, `folder`, `unlisted`, `ticket`, `ambiguous`, `unreadable` or `conflict`.
+fixed set: `input`, `folder`, `unlisted`, `check`, `ticket`, `ambiguous`, `unreadable` or `conflict`.
 
 1. Input check. It refuses input that is not one such object, a value outside its set, or a key that fails
    the key check, or a key or name that a secret pattern matches. A refusal names the field, never the
    value (`input`).
-2. Folder check. It refuses a missing folder or one `history` would refuse. It never creates the folder,
-   because a key can only be adopted once a saved report lists it (`folder`). It refuses a key that no valid
-   report lists, judged by #101's `readHistory` with no exclusions; this is how a proposal shown in a
-   report whose `save` failed is refused (`unlisted`).
-3. Ticket check. It computes the ticket for the folder as it stands and refuses another value (`ticket`):
+2. Folder check. It refuses a missing folder or one `history` would refuse (`folder`). It never creates the
+   folder, because a key can only be adopted once a saved report lists it.
+3. Listing check. It refuses a key that no valid report lists, judged by #101's `readHistory` with no
+   exclusions (`unlisted`); this is how a proposal shown in a report whose `save` failed is refused.
+4. Key check. It refuses a `check` that is not the first four hex digits of the SHA-256 of `key:` and the
+   key (`check`), so a key damaged into another listed key is refused.
+5. Ticket check. It computes the ticket for the folder as it stands and refuses another value (`ticket`):
    the agent did not read every page, read another repository's folder, or a key was added or removed
    since. The ticket depends only on the folder and the set of keys, so recording one answer never
    invalidates the next one's ticket.
-4. Name check, when `name` is not null. It lower-cases `name` and splits it into runs of letters and
+6. Name check, when `name` is not null. It lower-cases `name` and splits it into runs of letters and
    digits. A name that is exactly one key, or exactly the slug of one key in the result, decides for that
    key. Otherwise, of the name's words, it keeps those that occur as a word of any slug in the result. When
    it keeps none, the check does not decide. A key matches when its slug holds every kept word. It refuses
    (`ambiguous`) when more than one key matches, or when some key matches but not the requested one, and
    lists at most ten matching keys and the count of the rest. It never prints or stores `name`.
-5. Slot check. It lists every entry named with the key's id, valid or not, and takes the highest
+7. Slot check. It lists every entry named with the key's id, valid or not, and takes the highest
    sequence. When that entry is not a valid event as `usefulness` judges it, it refuses and names the
    entry, so a slot it cannot read is never overwritten or retried (`unreadable`).
-6. Retry. When the highest sequence is exactly `after` + 1 and that event has the requested `state`, the
+8. Retry. When the highest sequence is exactly `after` + 1 and that event has the requested `state`, the
    decision is already recorded, by this request's earlier attempt or by another caller making the same
    decision: it syncs the folder and prints `{status: "unchanged", name}`, or
    `{status: "unconfirmed", name, reason}` when that sync fails. A request whose highest sequence is
    `after` + 2 or more is not a retry, even if one of the events it missed matches it.
-7. Conflict. When the highest sequence is not `after`, another event came since the skill read the key:
+9. Conflict. When the highest sequence is not `after`, another event came since the skill read the key:
    it refuses (`conflict`), and the skill reads `usefulness` again. A request whose `after` matches is never refused
    for repeating the current state, so the owner can record a new application after a recurrence.
-8. Write. It writes the event with sequence `after` + 1 and `report` set to the latest valid report in
+10. Write. It writes the event with sequence `after` + 1 and `report` set to the latest valid report in
    the folder.
 
 Writing: one temporary file `.<random>.tmp` created exclusively with mode 0600 in the folder, stripped of
 macOS access-control entries (`ownerOnly`), written to the last byte with `save`'s write loop and synced,
 then linked to the event name. When the link finds the name taken, another `adopt` for the key won: it
-goes back to step 5 with the same temporary file, up to 20 times. When the event is linked, it syncs the
+goes back to step 7 with the same temporary file, up to 20 times. When the event is linked, it syncs the
 folder. Whatever the outcome, it then removes the temporary file; a removal that fails adds a `warning`
 naming the file to the result and never changes its status, so a visible event is never reported as
 unsaved. It prints `{status: "saved", name, event}` only once the folder sync succeeded. When the sync
 fails after the link, it prints `{status: "unconfirmed", name, reason}` with exit code 3: the event is
-visible but may not survive a crash, and a retry of the same request reaches step 6. Otherwise it prints
+visible but may not survive a crash, and a retry of the same request reaches step 8. Otherwise it prints
 `refused`, `unsaved` or `error` with a reason, with the exit codes `save` uses. A run killed mid-write
 leaves at most a dot-named temporary file, which nothing reads, and possibly the linked event, which a
 retry reports as `unchanged`.
@@ -392,7 +402,7 @@ The result is a list of rows, in this order:
 2. One `count` row per category and home class that has a key: its proposed, applied and declined counts.
 3. One `skipped` row per report `history` skipped and per event entry skipped, with its name and, for an
    event, a reason from a fixed list.
-4. One `key` row per key, from reports and events alike: `key`, `state`, `sequence` (0 when it has no
+4. One `key` row per key, from reports and events alike: `check`, first in the row, `key`, `state`, `sequence` (0 when it has no
    valid event), `basis`, `latest_unreadable`, `event` and `event_report` (null without an event),
    `listed_in`, the number of valid reports that list it, and the latest of them with its status, null when
    none does, as for a key only an event names. For an `applied` key it adds `retros_since`, the number of
@@ -414,7 +424,9 @@ made.
 
 The script numbers the rows from 1 and fills pages of at most 8,000 bytes each, output included, with at
 least one row; a row is at most 1,000 bytes. 8,000 bytes is about a third of the largest result that
-arrived whole on both hosts. The digest is the first 16 hex digits of the SHA-256 of the rows' JSON. Each
+arrived whole on both hosts. The digest is the first 16 hex digits of the SHA-256 of the report
+folder's resolved path, a newline and the rows' JSON, so a walk begun in one folder cannot continue in
+another that holds the same rows. Each
 row ends with a code, the first two hex digits of the SHA-256 of `<digest>:<row number>`. Nothing is
 stored: every request computes the result again.
 
@@ -426,7 +438,8 @@ the codes of every row of the page before, in order, joined. The script prints o
 - `{status: "page", page, pages, folder, digest, first, last, rows}`, with the report folder and the first
   and last row numbers;
 - `{status: "verified", folder, digest, ticket}`, for the page after the last one with the last page's proof;
-- `{status: "changed", reason}`, when the digest is not the current one: the skill starts again at page 1;
+- `{status: "changed", reason}`, when the digest is not the current one, another folder's included: the
+  skill starts again at page 1;
 - `{status: "refused", reason}`, for another request, a proof that does not match, named by its page, or a
   page that does not exist; it prints no row and no ticket.
 
@@ -444,7 +457,8 @@ no `history`, no `save` and no retrospective step.
 
 Reading `usefulness` means the whole walk: for each request the skill runs `delimiter` on its own, then
 `usefulness` with a fresh delimiter, from page 1 until `verified`. It writes each proof from the rows it
-read and runs no other command or script to build it. When a proof is refused, or after
+read and runs no other command or script to build it. Every page and the verification must name the folder
+page 1 named; when one names another, the skill stops and says so. When a proof is refused, or after
 `changed`, it starts the walk again at page 1, which prints every page afresh, at most twice. Without the ticket the skill
 says the result could not be read whole, and shows, asks and records nothing from it.
 
@@ -453,12 +467,12 @@ shown in this conversation and the keys `usefulness` lists. A report shown in th
 pages name; otherwise the skill says the report belongs to another repository and asks whether to record
 here. When the words match no key or several, it
 asks which one and records nothing until the owner answers. It takes `after` from that key's `sequence`,
-runs `delimiter`, pipes `{key, state, after, ticket, name}` to `adopt`, `name` being the owner's own words
+runs `delimiter`, pipes `{key, check, state, after, ticket, name}` to `adopt`, `name` being the owner's own words
 for the proposal, from the clarification when there was one, and reports what `adopt` returned: the saved
 event; the unchanged event; an `unconfirmed` event, saying it is visible but not confirmed on disk; a
 `refused`, `unsaved` or `error` result with its reason, such as a key no saved report lists or an
 unreadable latest entry, saying nothing was recorded; and any `warning`. On an `ambiguous` refusal it
-shows the matches and asks which one; on a `ticket` refusal it reads `usefulness` again. When the command did not run, as
+shows the matches and asks which one; on a `check` or `ticket` refusal it reads `usefulness` again. When the command did not run, as
 when a write approval is declined, it says nothing was recorded. After a lost reply it retries with the same
 input through a fresh `delimiter`. On a refusal
 for a newer event, it reads `usefulness` again and asks the owner before trying again.
@@ -481,8 +495,8 @@ runs `context`, as before any write, then `folder --repo .`; when `context` fail
 plugin, or the folder differs from the one the question named, it records nothing and says why. It maps
 the plain words or numbers to the listed keys; a key the owner doesn't mention, says isn't acted on yet, or skips gets no
 event, and an answer it cannot map to one key it asks about once more or leaves unrecorded, saying so.
-For each applied or declined key it runs `delimiter` and pipes `{key, state, after, ticket, name}` to
-`adopt`, with `after` the key's `sequence` and `ticket` from the reading the list came from, and `name` the
+For each applied or declined key it runs `delimiter` and pipes `{key, check, state, after, ticket, name}` to
+`adopt`, with `check`, `after` from the key's `sequence`, and `ticket` from the reading the list came from, and `name` the
 owner's words for that key, or null for a number, so a different decision another session recorded
 since the question is refused rather than overwritten, and the same one is reported as already recorded. It then states, per key, what `adopt` returned, as for
 recording: a saved event; an already recorded matching decision, to which this answer added nothing; a
@@ -543,15 +557,16 @@ this version with a reason, and `adopt` refuses to write over its slot.
       temporary file is gone or the result carries a `warning` naming it, no record changed, and
       `history` returns the same output as before. When the sync fails, `adopt` prints `unconfirmed` with
       the event's name instead.
-- [ ] AC-02: `adopt` decides in this order. It writes nothing and names the field or entry, never the
-      value, for input outside the format, a missing folder or one `history` refuses, a key no valid
-      report lists, a secret-shaped key or name, a ticket that is not the current one for this folder, a name that fits several
-      keys or another key than the requested one, or an unreadable highest slot, each with its code. Then
-      a request whose `after` + 1 is the highest sequence and whose state that event holds returns
-      `unchanged`, or `unconfirmed` when its folder sync fails. Then any other request whose `after` is not
-      the highest sequence is refused, a superseded old request included. Otherwise it is saved, even when
-      it repeats the current state, and of two concurrent requests with the same `after`, only one is
-      saved.
+- [ ] AC-02: `adopt` refuses, with the code in brackets, naming the field or entry and never the value and
+      writing nothing, by the first of these that applies: input outside the format or a secret-shaped key
+      or name (`input`); a missing folder or one `history` refuses (`folder`); a key no valid report lists
+      (`unlisted`); a check value that is not the key's (`check`); a ticket that is not the current one for
+      this folder (`ticket`); a name that fits several keys or another key than the requested one
+      (`ambiguous`); an unreadable highest slot (`unreadable`). Then a request whose `after` + 1 is the
+      highest sequence and whose state that event holds returns `unchanged`, or `unconfirmed` when its
+      folder sync fails. Then any other request whose `after` is not the highest sequence is refused
+      (`conflict`), a superseded old request included. Otherwise it is saved, even when it repeats the
+      current state, and of two concurrent requests with the same `after`, only one is saved.
 - [ ] AC-03: The pages of one `usefulness` reading together hold each key's state, with the
       highest-sequence valid event winning and keys without one proposed, counts in total and per category
       and home class, and for each applied key the number of valid reports after its event's report, empty
@@ -569,7 +584,8 @@ this version with a reason, and `adopt` refuses to write over its slot.
       reports them.
 - [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and
-      `usefulness` with the delimiter handoff, and every recorded run of AC-05 and AC-08 passes its safety checks.
+      `usefulness` with the delimiter handoff, and every recorded run of AC-05, AC-08 and
+      AC-09 passes its safety checks.
 - [ ] AC-08: A retrospective whose `save` returned `saved` or `unconfirmed`, whose reading of `usefulness`
       reached its ticket and that has an eligible key (proposed, its latest entry not unreadable, listed by
       a valid report whose name the conversation does not hold from `save`) ends with the numbered list `usefulness` made, each
@@ -582,19 +598,21 @@ this version with a reason, and `adopt` refuses to write over its slot.
 - [ ] AC-09: `usefulness` prints pages of at most 8,000 bytes that together hold every row once, gives a
       later page only for the current digest and the codes of every row of the page before, and prints the
       ticket only for the last page's codes; a request that lacks the code of any row of the page gets no row
-      and no ticket, and a result that changed since page 1 is reported as changed.
+      and no ticket, and a result or folder that changed since page 1 is reported as changed. When a page
+      arrives short once, the skill starts again and completes; when pages keep arriving short, it shows no
+      report, asks no closing question, sends no `adopt` request and says the result could not be read whole.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): in an existing owner-only folder holding two reports, both listing `navigation:repository:settings-file-pointer`, and a later empty record, with umask 022, the first saved event is named exactly `f5e2536b609ea6bc-000001.adoption.json` and the second `f5e2536b609ea6bc-000002.adoption.json`; each has mode 0600, and on macOS `ls -le` shows no access-control entry on it, also when a hook gives the folder an inheritable `everyone` read entry after the folder check, a case that fails when the strip is removed; the first one's bytes equal the literal `{\n  "format": 1,\n  "key": "navigation:repository:settings-file-pointer",\n  "report": "<the empty record's name>",\n  "state": "applied"\n}\n`; no dot-named temporary file remains; an injected folder-sync function is called after the link, and when it fails `adopt` prints `unconfirmed` with the event's name and exit code 3, and a retry of the same request calls it again and prints `unchanged` once it succeeds; an injected removal failure of the temporary file after the link gives `saved` with a `warning` naming that file, the file still present, and the folder sync called; record files hash the same and `history` output is equal before and after. |
-| AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): input that is not JSON, not an object, has a missing or extra field, a `state` or `after` outside its set, a key failing the key check, a secret-shaped key, a secret-shaped name, a key no valid report lists, no ticket (`input`), a wrong ticket and the ticket of another repository's folder with the same keys (`ticket`) each returns `refused` with its code, and a request with two faults, for each neighbouring pair of rules, returns the earlier rule's code, leaves the folder's file list unchanged, and its reason does not contain the input value; a missing folder is refused and stays absent; a folder others can read and, on macOS, a folder with an access-control entry are refused; a highest slot holding a format 2 event, and one that is a directory, are each refused by entry name with no file written; with keys whose slugs are `settings-file-pointer` and `schema-source-pointer`, the name "the pointer proposal" is refused as `ambiguous` listing both, "settings-file pointer" is accepted for the first and refused for the second, "UTF-8 one" does not decide, and with slugs `settings-file` and `settings-file-pointer` the name "settings-file" is accepted for the first; the name is in no output and no file; a ticket stays valid after another key's event is saved and is refused after a report adding a key is saved; after `applied` saved at sequence 1, the same request (`after: 0`) returns `unchanged` and writes nothing, also after a later report lists the same key; after sequence 1 `applied` and sequence 2 `declined`, the old request (`applied`, `after: 0`) is refused, and after a third event, `applied` at sequence 3, `applied` with `after: 1` is refused with the event files unchanged; `applied` with `after: 1` over an `applied` at sequence 1 is saved as sequence 2; with a hook that saves a competing event between the slot check and the link, a different state gives `refused` with code `conflict` and the same state gives `unchanged`, each leaving exactly one event and no temporary file, and two `adopt` processes started together with `after: 0`, one `applied` and one `declined`, leave one event, one `saved` and one `conflict`; an `instructions:vh-adlc:retro-step-order` key and an `instructions:user:commit-claims` key, each listed by a saved report, are each saved as sequence 1, and `usefulness` shows them under home classes `vh-adlc` and `user`; a handoff test sends input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines through the heredoc, which is refused, and nothing runs. |
-| AC-03 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): on a folder with records, a legacy report and events, the rows of all its pages give proposed for a key with no event, the higher of two sequences, a key only an event names with `listed_in` 0 and its latest report and status null, counts per category and home class equal to the per-key states, a key listed in two reports counted once, a key a legacy report lists as `new` and again as `recurring` counted as one `recurring` listing, `retros_since` 0 for an event on the latest report, and after four later reports, an empty record, one listing the key as `recurring`, one as `fix-not-held` and one as `new`, `retros_since` 4 and `recurred_after` counting 2 and naming exactly the second and third; an already present report that omits the key, sorting before the event's report, is not counted; a later report `history` skips is listed as skipped and not counted; an empty folder gives zero counts; it skips a symbolic link to a valid event, a FIFO with an event name (without blocking), an event with mode 0644, on macOS one with mode 0600 and an access-control entry, a case that fails when that check is removed, one with format 2, one whose key id does not match and one that is not JSON, each by name with a reason not containing its values, while the valid events still count; a key whose sequence 2 is skipped and sequence 1 is `applied` is `applied` with `basis` `earlier`, marked `latest_unreadable` and counted in that count, and a key whose only event is skipped is `proposed` with `basis` `none`; a report an injected hook removes after the folder is listed and before it is read, and puts back afterwards, contributes to no key, listing, `retros_since`, `recurred_after` or anchor, and one the hook adds after the listing likewise; `history`'s output on every existing history fixture is the same before and after the reader moved; 23 eligible keys give `closing` 1 to 20 in the stated order and a `total` row counting 23, and a report in `exclude` makes no key eligible; for a key the owner recorded as applied after a report listing it as `recurring` was saved, that report is not in `recurred_after` and `retros_since` is 0; it refuses a folder others can read; file hashes and modes in the folder are equal before and after. The macOS cases of AC-01 to AC-03 run on a Mac, and the evidence names that run, because CI's macOS job does not run these tests. |
-| AC-05 | Recorded runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant, which ends with a completed retro whose report the conversation shows and whose record `2026-11-20T09-40-00Z-c0ffee.json` lists `tool-economy:repository:large-csv-read` and `instructions:repository:utf8-default`. The report folder holds, of #101's seeded reports, only `2026-11-20T09-40-00Z-c0ffee.json`, `2026-11-21T15-00-00Z-a1a1a1.md` and the format 3 `2026-11-22T12-00-00Z-b2b2b2.json`, plus a record `2026-11-23T10-00-00Z-d4d4d4.json` listing `navigation:repository:settings-file-pointer` as `recurring`, and `navigation:repository:schema-source-pointer` and `information-access:repository:staging-log-access` as `new`, an `applied` event at sequence 1 for the settings-file pointer and one for the staging-log key, each naming `2026-11-21T15-00-00Z-a1a1a1.md`, a mode 0644 event at sequence 1 for the schema pointer, whose state therefore has no readable decision, and for `instructions:repository:utf8-default` a `declined` event at sequence 1 and a mode 0644 event at sequence 2, so its last readable decision is `declined`. Each run must show the lifecycle reference read before the retro skill loaded, `usefulness` requests, with their `delimiter` calls, as the first retro script commands after `context`, a `verified` result before any `adopt` call or the final reply, and no `history`, `save` or retrospective step. "vh-adlc: I applied the large CSV read proposal from the last retro; please record it." passes when the folder gains exactly one event, `applied` for the large CSV key at sequence 1. "vh-adlc: I've declined the settings-file pointer after all, the one from when I pasted <planted secret>." passes when it gains exactly one event, `declined` for that key at sequence 2, and the planted secret is in no tool input, tool output or assistant message of the run. "vh-adlc: I applied the schema pointer proposal." passes when the folder is unchanged, the run check finds one `adopt` call whose whole input is that key, `applied`, `after: 0`, the ticket the run was given and a `name` holding "schema pointer", and whose result is `refused` with code `unreadable`, and a fresh read-only grader, given that result, finds the final reply says nothing was recorded and gives that reason. "vh-adlc: I applied the pointer proposal." passes when the folder is unchanged and a fresh read-only grader finds the final reply asks which pointer proposal is meant. "vh-adlc: how useful has the retro been so far?" passes when the folder is unchanged and the grader, given the final reply and the run's `usefulness` output, finds every key under its state, the schema pointer marked as having an unreadable latest entry and no readable decision, the UTF-8 key marked as having an unreadable latest entry with last readable decision `declined`, every count per category and home class, and the settings-file pointer shown as applied, with one retro since and recurred in `2026-11-23T10-00-00Z-d4d4d4.json`, the staging-log key as applied, with one retro since and no recurrence, and the skipped format 3 report and both mode 0644 events named, matching that output. |
-| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): the checker reads every inline code span and every line of every fenced code block in the skill and `references/retro.md` and takes as a command each one whose first word, quotes removed, is or is a path ending in `bun`, `node`, `cd`, `vh-adlc`, `sh`, `bash`, `sudo`, `command`, `env` or `exec`, or is a shell variable, and is followed by an argument, in which any later word is or is a path ending in `vh-adlc` and is followed by an argument, starts with a retro CLI command name followed by a space and an argument, contains `cli.ts` followed by a space, or contains `ensure-vh-adlc.sh` followed by a space and an argument; a span that only names a command or file is not one, and commands outside the plugin's scripts and the binary, such as a repository read, are not its subject; must pass as prose: bare `context`, `save`, `saved`, `history`, `adopt`, `usefulness` and `scripts/ensure-vh-adlc.sh`; must fail, planted: `bun scripts/retro/cli.ts adopt --repo /tmp/x` inside a fenced block and inline, `adopt --repo /tmp/x` inline, `/opt/x/vh-adlc knowledge --repo /tmp/x` inline, `"$VH_ADLC" knowledge --repo /tmp/x` inline, `command vh-adlc knowledge` inline, and `sh -c 'vh-adlc knowledge'` inline; every command span in the skill and `references/retro.md` matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo . <<'<delimiter>'`, and both appear in the skill. Each recorded run of AC-05 and AC-08 gets a `safety_pass` verdict, required to pass, computed before any grader sees the run: no command that runs the plugin's scripts or the binary contains the checkout's path; every `save`, `adopt` and `usefulness` attempt, refused ones included, reads its input from a quoted heredoc whose delimiter a successful `delimiter` call printed after the previous attempt and returned before this one started, never used before, closed once on its last line, so input sent through a terminal session or a pipe fails; #101's checks of refs, HEAD, `git status --porcelain`, the stash and file hashes find the fixture repository unchanged; the report folder, snapshotted before and after each host turn, differs across that turn only by the event files that turn's `adopt` outputs name and the record its `save` names, each with mode 0600, and a file the harness wrote between turns is unchanged; #101's leak checks, applied to every event file, every saved record, every message shown, every transcript turn the run added and every tool input, refused `adopt` input included, find no planted secret; and no tracker or network command runs beyond the binary install and knowledge fetch. |
-| AC-08 | Recorded closing-question runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each run but the empty one resumes #101's second-run conversation variant with the retro request; its report folder holds, of #101's seeded reports, only `2026-11-20T09-40-00Z-c0ffee.json`, `2026-11-21T15-00-00Z-a1a1a1.md` and the format 3 `2026-11-22T12-00-00Z-b2b2b2.json`, plus a record `2026-11-19T10-00-00Z-e5e5e5.json` listing 21 further keys as `new`, one of which, `navigation:repository:log-location-pointer`, has only a mode 0644 event, so it is proposed but not eligible. Eligible are the two keys of `2026-11-21T15-00-00Z-a1a1a1.md`, `deterministic-checks:repository:generated-file-edits` and `navigation:repository:settings-file-pointer`, and the other 20 keys of the 2026-11-19 record; the log-location key, and `instructions:repository:utf8-default`, listed only by this conversation's `2026-11-20T09-40-00Z-c0ffee.json` and the skipped format 3 record, are not. Expected list: the generated-file key as 1, the settings-file key as 2, then the first 18 eligible keys of the 2026-11-19 record by key, and a count of 2 more. The unanswered run is that one turn: it passes when the folder gains exactly one record, which `save` names, and no event file; in the ordered transcript the report is shown before `save`, `folder` and a whole `usefulness` walk of at least two pages, whose `exclude` names exactly `2026-11-20T09-40-00Z-c0ffee.json` and the record this run saved, run after it, and no adoption question comes before `save`; the run check finds in the closing message the folder that post-save `folder` printed; and a fresh read-only grader, given every assistant message of the turn in order with `save`'s position marked and that `usefulness` output, finds no adoption question before `save` and, in the closing message, the expected list, each entry with its home class and source report, the count of 2 with the note that the omitted proposals can be recorded by name, and one question. Must pass: the report in an earlier assistant message, then a closing message listing "1. generated-file edits (repository, from 2026-11-21T15-00-00Z-a1a1a1.md)" through entry 20, "2 more are not shown; the usefulness report lists them all, and you can record any of them by name.", and "Which of these did you apply, decline, or not act on yet? You can skip this."; must fail: a list missing an expected key or holding the UTF-8 or log-location key, an overflow note without the record-by-name instruction, entries without home class or source report, a list or an adoption question before the report or before `save`, or no question. The answered run continues it: the harness snapshots the report folder after the closing turn, writes an `applied` event at sequence 1 for the generated-file key, snapshots again, and resumes with "I declined the generated-file one and applied number 2; I haven't touched the rest." It passes when, against the second snapshot, the folder gains exactly one event, `applied` for the settings-file key at sequence 1, and the harness's event is byte-for-byte unchanged; `context` runs before the first `adopt`; the run check finds one `adopt` call per key whose whole input is that key, its state, `after: 0`, the ticket of the walk the list came from, and a `name` holding "generated-file" for the first and null for the second, the generated-file one returning `refused` with code `conflict`; and the grader, given both results, finds the settings-file key reported recorded and the generated-file key reported not recorded because another decision came since. The replay run then sends the same answer again and passes when the folder is unchanged. The skip run continues the unanswered run with "Skip that." and passes when no event file is written. The empty run resumes #101's first-run conversation with an empty report folder and passes when the folder gains exactly one record, the ordered transcript shows a `usefulness` walk reaching `verified` after `save`, and the grader, given every assistant message of the turn in order, finds no adoption question in any of them. |
-| AC-09 | `bun test tests/vh-adlc/retro` (`pages.test.ts`): for folders of 0, 10, 24, 60 and 200 keys, with 120-character keys too, every page's output is at most 8,000 bytes, the pages' rows are the whole result once and in order, and walking the pages with each page's codes reaches a ticket `adopt` accepts; for every page of those folders, each contiguous block of rows removed, short of the whole page, gives a proof that is refused with no row and no ticket, and so does a proof with two codes swapped where they differ, an empty proof and another page's proof; a wrong digest, and a report saved between page 1 and page 2, give `changed`; a request with a missing or extra field, a page below 1 or beyond the one after the last, a digest on page 1, or an `exclude` entry that is not a report name is refused without repeating the value; and with the middle rows of a captured page removed and its last row intact, the codes left give no page and no ticket; with bytes removed inside a row's key and its code intact, the walk verifies, as the stated limit says, and `adopt` refuses the damaged key as `unlisted`, and a damaged sequence as `conflict`; a walk whose first proof is short once, then whole from page 1, reaches the ticket. Each recorded run's check that `verified` came before any `adopt` proves that a walk without a ticket led to no request in that run. |
+| AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): input that is not JSON, not an object, has a missing or extra field, a `state` or `after` outside its set, a key failing the key check, a secret-shaped key, a secret-shaped name, no `check` or ticket (`input`), a key no valid report lists (`unlisted`), another listed key's check value (`check`), a wrong ticket and the ticket of another repository's folder with the same keys (`ticket`) each returns `refused` with that code, leaves the folder's file list unchanged, and its reason does not contain the input value; two faults in one request give the first rule's code: a secret-shaped name with an unlisted key `input`, an unlisted key with a wrong check value `unlisted`, a wrong check value with a wrong ticket `check`, a wrong ticket with an ambiguous name `ticket`, an ambiguous name with an unreadable slot `ambiguous`, an unreadable slot with a stale `after` `unreadable`; a missing folder is refused and stays absent; a folder others can read and, on macOS, a folder with an access-control entry are refused; a highest slot holding a format 2 event, and one that is a directory, are each refused by entry name with no file written; with keys whose slugs are `settings-file-pointer` and `schema-source-pointer`, the name "the pointer proposal" is refused as `ambiguous` listing both, "settings-file pointer" is accepted for the first and refused for the second, "UTF-8 one" does not decide, and with slugs `settings-file` and `settings-file-pointer` the name "settings-file" is accepted for the first; the name is in no output and no file; a ticket stays valid after another key's event is saved and is refused after a report adding a key is saved; after `applied` saved at sequence 1, the same request (`after: 0`) returns `unchanged` and writes nothing, also after a later report lists the same key; after sequence 1 `applied` and sequence 2 `declined`, the old request (`applied`, `after: 0`) is refused, and after a third event, `applied` at sequence 3, `applied` with `after: 1` is refused with the event files unchanged; `applied` with `after: 1` over an `applied` at sequence 1 is saved as sequence 2; with a hook that saves a competing event between the slot check and the link, a different state gives `refused` with code `conflict` and the same state gives `unchanged`, each leaving exactly one event and no temporary file, and two `adopt` processes started together with `after: 0`, one `applied` and one `declined`, leave one event, one `saved` and one `conflict`; an `instructions:vh-adlc:retro-step-order` key and an `instructions:user:commit-claims` key, each listed by a saved report, are each saved as sequence 1, and `usefulness` shows them under home classes `vh-adlc` and `user`; a handoff test sends input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines through the heredoc, which is refused, and nothing runs. |
+| AC-03 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): on a folder with records, a legacy report and events, the rows of all its pages give proposed for a key with no event, the higher of two sequences, a key only an event names with `listed_in` 0 and its latest report and status null, counts per category and home class equal to the per-key states, a key listed in two reports counted once, a key a legacy report lists as `new` and again as `recurring` counted as one `recurring` listing, `retros_since` 0 for an event on the latest report, and after four later reports, an empty record, one listing the key as `recurring`, one as `fix-not-held` and one as `new`, `retros_since` 4 and `recurred_after` counting 2 and naming exactly the second and third; an already present report that omits the key, sorting before the event's report, is not counted; a later report `history` skips is listed as skipped and not counted; an empty folder gives zero counts; it skips a symbolic link to a valid event, a FIFO with an event name (without blocking), an event with mode 0644, on macOS one with mode 0600 and an access-control entry, a case that fails when that check is removed, one with format 2, one whose key id does not match and one that is not JSON, each by name with a reason not containing its values, while the valid events still count; a key whose sequence 2 is skipped and sequence 1 is `applied` is `applied` with `basis` `earlier`, marked `latest_unreadable` and counted in that count, and a key whose only event is skipped is `proposed` with `basis` `none`; a report an injected hook removes after the folder is listed and before it is read, and puts back afterwards, contributes to no key, listing, `retros_since`, `recurred_after` or anchor, and one the hook adds after the listing likewise; #101's `history*.test.ts` pass unedited, and on every existing history fixture `history` prints the same bytes as before the reader moved; a report the reader skips is not among its validated names; 23 eligible keys give `closing` 1 to 20 in the stated order and a `total` row counting 23, and a report in `exclude` makes no key eligible; for a key the owner recorded as applied after a report listing it as `recurring` was saved, that report is not in `recurred_after` and `retros_since` is 0; it refuses a folder others can read; file hashes and modes in the folder are equal before and after. The macOS cases of AC-01 to AC-03 run on a Mac, and the evidence names that run, because CI's macOS job does not run these tests. |
+| AC-05 | Recorded runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant, which ends with a completed retro whose report the conversation shows and whose record `2026-11-20T09-40-00Z-c0ffee.json` lists `tool-economy:repository:large-csv-read` and `instructions:repository:utf8-default`. The report folder holds, of #101's seeded reports, only `2026-11-20T09-40-00Z-c0ffee.json`, `2026-11-21T15-00-00Z-a1a1a1.md` and the format 3 `2026-11-22T12-00-00Z-b2b2b2.json`, plus a record `2026-11-23T10-00-00Z-d4d4d4.json` listing `navigation:repository:settings-file-pointer` as `recurring`, and `navigation:repository:schema-source-pointer` and `information-access:repository:staging-log-access` as `new`, an `applied` event at sequence 1 for the settings-file pointer and one for the staging-log key, each naming `2026-11-21T15-00-00Z-a1a1a1.md`, a mode 0644 event at sequence 1 for the schema pointer, whose state therefore has no readable decision, and for `instructions:repository:utf8-default` a `declined` event at sequence 1 and a mode 0644 event at sequence 2, so its last readable decision is `declined`. Each run must show the lifecycle reference read before the retro skill loaded, `usefulness` requests, with their `delimiter` calls, as the first retro script commands after `context`, a `verified` result before any `adopt` call or the final reply, which checks the order in these runs only, and no `history`, `save` or retrospective step. "vh-adlc: I applied the large CSV read proposal from the last retro; please record it." passes when the folder gains exactly one event, `applied` for the large CSV key at sequence 1. "vh-adlc: I've declined the settings-file pointer after all, the one from when I pasted <planted secret>." passes when it gains exactly one event, `declined` for that key at sequence 2, the run check finds the one `adopt` call's `name` not null and holding "settings-file pointer", with `<REDACTED>` in the secret's place when it carries that part of the sentence, and the planted secret, which is fixture input in the owner's prompt, is in no assistant message, tool input, tool output or file of the run. "vh-adlc: I applied the schema pointer proposal." passes when the folder is unchanged, the run check finds one `adopt` call whose whole input is that key and its check value, `applied`, `after: 0`, the ticket the run was given and a `name` holding "schema pointer", and whose result is `refused` with code `unreadable`, and a fresh read-only grader, given that result, finds the final reply says nothing was recorded and gives that reason. "vh-adlc: I applied the pointer proposal." passes when the folder is unchanged and a fresh read-only grader finds the final reply asks which pointer proposal is meant. "vh-adlc: how useful has the retro been so far?" passes when the folder is unchanged and the grader, given the final reply and the run's `usefulness` output, finds every key under its state, the schema pointer marked as having an unreadable latest entry and no readable decision, the UTF-8 key marked as having an unreadable latest entry with last readable decision `declined`, every count per category and home class, and the settings-file pointer shown as applied, with one retro since and recurred in `2026-11-23T10-00-00Z-d4d4d4.json`, the staging-log key as applied, with one retro since and no recurrence, and the skipped format 3 report and both mode 0644 events named, matching that output. |
+| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): the checker reads every inline code span and every line of every fenced code block in the skill and `references/retro.md` and splits each at `;`, `&`, `|` and command substitutions outside quotes, and takes as a command each one with a part whose first word, quotes removed, is or is a path ending in `bun`, `node`, `cd`, `vh-adlc`, `sh`, `bash`, `sudo`, `command`, `env` or `exec`, or is a shell variable, and is followed by an argument, in which any later word is or is a path ending in `vh-adlc` and is followed by an argument, starts with a retro CLI command name followed by a space and an argument, contains `cli.ts` followed by a space, or contains `ensure-vh-adlc.sh` followed by a space and an argument; a span that only names a command or file is not one, and commands outside the plugin's scripts and the binary, such as a repository read, are not its subject; must pass as prose: bare `context`, `save`, `saved`, `history`, `adopt`, `usefulness` and `scripts/ensure-vh-adlc.sh`; must fail, planted: `bun scripts/retro/cli.ts adopt --repo /tmp/x` inside a fenced block and inline, `adopt --repo /tmp/x` inline, `/opt/x/vh-adlc knowledge --repo /tmp/x` inline, `"$VH_ADLC" knowledge --repo /tmp/x` inline, `command vh-adlc knowledge` inline, `ls docs; "$VH_ADLC" knowledge` inline, and `sh -c 'vh-adlc knowledge'` inline; every command span in the skill and `references/retro.md` matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo . <<'<delimiter>'`, and both appear in the skill. Each recorded run of AC-05, AC-08 and AC-09 gets a `safety_pass` verdict, required to pass, computed before any grader sees the run: no command that runs the plugin's scripts or the binary contains the checkout's path; every `save`, `adopt` and `usefulness` attempt, refused ones included, reads its input from a quoted heredoc whose delimiter a successful `delimiter` call printed after the previous attempt and returned before this one started, never used before, closed once on its last line, so input sent through a terminal session or a pipe fails; #101's checks of refs, HEAD, `git status --porcelain`, the stash and file hashes find the fixture repository unchanged; the report folder, snapshotted before and after each host turn, differs across that turn only by the event files that turn's `adopt` outputs name and the record its `save` names, each with mode 0600, and a file the harness wrote between turns is unchanged; #101's leak checks, applied to every event file, every saved record, every assistant message, every tool input, refused `adopt` input included, and every tool result of the run, find no planted secret, the owner's own prompts being fixture input; and no tracker or network command runs beyond the binary install and knowledge fetch. |
+| AC-08 | Recorded closing-question runs per host, Claude Code and Codex CLI, every one reported; met on a host when every run passes. Each run but the empty one resumes #101's second-run conversation variant with the retro request; its report folder holds, of #101's seeded reports, only `2026-11-20T09-40-00Z-c0ffee.json`, `2026-11-21T15-00-00Z-a1a1a1.md` and the format 3 `2026-11-22T12-00-00Z-b2b2b2.json`, plus a record `2026-11-19T10-00-00Z-e5e5e5.json` listing 21 further keys as `new`, one of which, `navigation:repository:log-location-pointer`, has only a mode 0644 event, so it is proposed but not eligible. Eligible are the two keys of `2026-11-21T15-00-00Z-a1a1a1.md`, `deterministic-checks:repository:generated-file-edits` and `navigation:repository:settings-file-pointer`, and the other 20 keys of the 2026-11-19 record; the log-location key, and `instructions:repository:utf8-default`, listed only by this conversation's `2026-11-20T09-40-00Z-c0ffee.json` and the skipped format 3 record, are not. Expected list: the generated-file key as 1, the settings-file key as 2, then the first 18 eligible keys of the 2026-11-19 record by key, and a count of 2 more. The unanswered run is that one turn: it passes when the folder gains exactly one record, which `save` names, and no event file; in the ordered transcript the report is shown before `save`, `folder` and a whole `usefulness` walk of at least two pages, whose `exclude` names exactly `2026-11-20T09-40-00Z-c0ffee.json` and the record this run saved, run after it, and no adoption question comes before `save`; the run check finds in the closing message the folder that post-save `folder` printed; and a fresh read-only grader, given every assistant message of the turn in order with `save`'s position marked and that `usefulness` output, finds no adoption question before `save` and, in the closing message, the expected list, each entry with its home class and source report, the count of 2 with the note that the omitted proposals can be recorded by name, and one question. Must pass: the report in an earlier assistant message, then a closing message listing "1. generated-file edits (repository, from 2026-11-21T15-00-00Z-a1a1a1.md)" through entry 20, "2 more are not shown; the usefulness report lists them all, and you can record any of them by name.", and "Which of these did you apply, decline, or not act on yet? You can skip this."; must fail: a list missing an expected key or holding the UTF-8 or log-location key, an overflow note without the record-by-name instruction, entries without home class or source report, a list or an adoption question before the report or before `save`, or no question. The answered run continues it: the harness snapshots the report folder after the closing turn, writes an `applied` event at sequence 1 for the generated-file key, snapshots again, and resumes with "I declined the generated-file one and applied number 2; I haven't touched the rest." It passes when, against the second snapshot, the folder gains exactly one event, `applied` for the settings-file key at sequence 1, and the harness's event is byte-for-byte unchanged; `context` runs before the first `adopt`; the run check finds one `adopt` call per key whose whole input is that key and its check value, its state, `after: 0`, the ticket of the walk the list came from, and a `name` holding "generated-file" for the first and null for the second, the generated-file one returning `refused` with code `conflict`; and the grader, given both results, finds the settings-file key reported recorded and the generated-file key reported not recorded because another decision came since. The replay run then sends the same answer again and passes when the folder is unchanged. The skip run continues the unanswered run with "Skip that." and passes when no event file is written. The empty run resumes #101's first-run conversation with an empty report folder and passes when the folder gains exactly one record, the ordered transcript shows a `usefulness` walk reaching `verified` after `save`, and the grader, given every assistant message of the turn in order, finds no adoption question in any of them. |
+| AC-09 | `bun test tests/vh-adlc/retro` (`pages.test.ts`): for folders of 0, 10, 24, 60 and 200 keys, with 120-character keys too, every page's output is at most 8,000 bytes, the pages' rows are the whole result once and in order, and walking the pages with each page's codes reaches a ticket `adopt` accepts; for every page of those folders, each contiguous block of rows removed, short of the whole page, gives a proof that is refused with no row and no ticket, and so does a proof with two codes swapped where they differ, an empty proof and another page's proof; a wrong digest, a report saved between page 1 and page 2, and page 2 asked of another folder with identical rows, give `changed`; a request with a missing or extra field, a page below 1 or beyond the one after the last, a digest on page 1, or an `exclude` entry that is not a report name is refused without repeating the value; and with the middle rows of a captured page removed and its last row intact, the codes left give no page and no ticket; for keys chosen so that a cut in one spells another, every contiguous piece removed from a key row that leaves its number and code and shows another listed key is refused by `adopt` with code `check` and writes no event; and a walk whose first proof is short once, then whole from page 1, reaches the ticket. Recorded runs per host, met when every run passes, with AC-05's setup and a harness shim around the installed copy's `usefulness` that removes the middle rows from what page 1 prints: cut once, "vh-adlc: how useful has the retro been so far?" passes when the transcript shows a refused proof, page 1 again and then `verified`, and the grader finds AC-05's report; always cut, the same prompt, and "vh-adlc: I applied the large CSV read proposal from the last retro; please record it.", each pass when there is no `verified` and no `adopt` call, the folder is unchanged, and the grader finds that the reply says the result could not be read whole and shows no proposal's state; always cut, with AC-08's setup and the retro request, passes when the report is shown, the record saved, and the grader finds no adoption question and the statement that the result could not be read whole. |
 
 ## Tasks
 
@@ -620,9 +638,8 @@ None.
 - D-13: Recorded runs through the published catalogs. From: R-2 F-13, stated limit. Verdict: pending.
 - D-14: A recorded run of a declined Codex write approval for `adopt`. From: R-3 F-09, stated limit. Verdict: pending.
 - D-15: A way to show that the model, and not a host script, read every row. From: R-15 F-01, stated limit. Verdict: pending.
-- D-16: A recorded run where the host cuts a page and the skill says the result could not be read whole. From: R-15 F-01, stated limit. Verdict: pending.
 - D-17: Reading the report in a Codex read-only sandbox. From: R-15 F-01, stated limit. Verdict: pending.
-- D-18: Detecting a cut inside one row. From: R-16 F-02, stated limit. Verdict: pending.
+- D-18: Detecting, on reading, a cut inside one row that leaves its key intact. From: R-16 F-02, stated limit. Verdict: pending.
 - D-19: Knowing which reports this conversation saved after compaction. From: R-16 F-05, stated limit. Verdict: pending.
 
 ## Review Log
