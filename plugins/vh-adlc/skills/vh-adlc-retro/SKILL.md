@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-retro
-description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. Also use it when the owner says a retro proposal was applied or declined, or asks how useful the retro has been. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
+description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. Also use it when the owner says a retro proposal was applied or declined, or asks how useful the retro has been. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant. Generic vh-adlc requests, such as "vh-adlc: I applied the second proposal", use lifecycle intake: load the vh-adlc skill first, not this one.
 ---
 
 # vh-adlc-retro
