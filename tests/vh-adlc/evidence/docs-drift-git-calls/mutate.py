@@ -8,8 +8,8 @@ DEFECTS = [
     ("shallow state unchecked", "snapshot.ts", 'if (shallow !== "false") incomplete("shallow history");', ""),
     ("grafts unchecked", "snapshot.ts", 'if (existsSync(grafts) && readFileSync(grafts).length > 0) incomplete("grafted history");', ""),
     ("missing objects unchecked", "snapshot.ts", 'if (missing.includes(63)) incomplete("missing history objects");', ""),
-    ("snapshot accepts another object type", "snapshot.ts", 'if (exactCommit && resolved !== commit) incomplete("exact commit required");', ""),
-    ("snapshot never asks for the commit", "snapshot.ts", "completeHistory(repo, sourceCommit, true);", "completeHistory(repo, sourceCommit);"),
+    ("snapshot accepts another object type", "snapshot.ts", 'if (snapshot && resolved !== commit) incomplete("exact commit required");', ""),
+    ("snapshot never asks for the commit", "snapshot.ts", "completeHistory(repo, sourceCommit, kind);", "completeHistory(repo, sourceCommit);"),
     ("directories left out of settings discovery", "snapshot.ts", "new Set([...directories, ...blobs.map(blob => blob.path)])", "new Set(blobs.map(blob => blob.path))"),
     ("tree suffix conflict unchecked", "settings.ts", 'if (SETTINGS_CONFLICTS.some(path => paths.has(path))) invalid("settings suffix conflict");', ""),
     ("tree mode unchecked", "settings.ts", '|| !["100644", "100755"].includes(selected[0].mode)', ""),
@@ -22,7 +22,8 @@ DEFECTS = [
     ("blob unchecked", "settings.ts", 'if (blob?.[1] !== match[2] || output.length !== end + 1 || output[end] !== 10) invalid("committed settings file");', ""),
     ("bytes one short", "settings.ts", "output.subarray(start, end)", "output.subarray(start, end - 3)"),
     ("newline fallback removed", "snapshot.ts", "return answers.length === questions.length ? answers : questions.map(question => gitPath(repo, ...question));", "return answers;"),
-    ("root unchecked", "snapshot.ts", 'if (realpathSync(root) !== repo) incomplete("repository root required");', ""),
+    ("state root unchecked", "snapshot.ts", '  if (realpathSync(root) !== repo) incomplete("repository root required");', ""),
+    ("snapshot root unchecked", "snapshot.ts", 'if (snapshot === "checkout" && realpathSync(root) !== repo) incomplete("repository root required");', ""),
     ("separate process per question", "snapshot.ts", "const output = decodeUTF8(readGit(repo, \"rev-parse\", \"--path-format=absolute\", ...questions.flat()));\n  if (!output.endsWith(\"\\n\")) incomplete(\"unreadable Git directory\");\n  const answers = output", "return questions.map(question => gitPath(repo, ...question));\n  const output = \"\";\n  const answers = output"),
 ]
 environment = dict(os.environ, PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:" + os.environ["PATH"])

@@ -32,7 +32,7 @@ function spawned(work: () => unknown): string[] {
   } finally { spawn.mockRestore(); }
 }
 
-const snapshotReads = ["cat-file", "log", "ls-tree", "rev-list", "rev-parse", "rev-parse", "settings read"];
+const snapshotReads = ["cat-file", "log", "ls-tree", "rev-list", "rev-parse", "settings read"];
 
 test("a snapshot and a settings read start few processes and repeat all of them on every call", () => {
   const { repo, commit } = fixture();
@@ -88,8 +88,9 @@ test("an object of an earlier commit missing during a command refuses the next c
   });
 });
 
-test("repository state is captured at the repository root only", () => {
-  const { repo } = fixture();
+test("snapshots and repository state are captured at the repository root only", () => {
+  const { repo, commit } = fixture();
+  expect(() => captureSnapshot(join(repo, "docs"), commit)).toThrow("repository root required");
   expect(() => captureRepositoryState(join(repo, "docs"))).toThrow("repository root required");
 });
 

@@ -51,11 +51,13 @@ function repositoryRoot(directory: string): string {
   return root;
 }
 
-function completeHistory(repo: string, commit: string, exactCommit = false): void {
+/** A snapshot also needs the ID itself to name a commit and, in a checkout, the repository's root. Elsewhere --git-dir only keeps the order of the answers. */
+function completeHistory(repo: string, commit: string, snapshot?: "checkout" | "bare"): void {
   commitID(commit);
-  const [shallow, grafts, resolved] = gitAnswers(repo, [["--is-shallow-repository"], ["--git-path", "info/grafts"],
-    ...(exactCommit ? [[commit + "^{commit}"]] : [])]);
-  if (exactCommit && resolved !== commit) incomplete("exact commit required");
+  const [shallow, grafts, root, resolved] = gitAnswers(repo, [["--is-shallow-repository"], ["--git-path", "info/grafts"],
+    [snapshot === "checkout" ? "--show-toplevel" : "--git-dir"], ...(snapshot ? [[commit + "^{commit}"]] : [])]);
+  if (snapshot === "checkout" && realpathSync(root) !== repo) incomplete("repository root required");
+  if (snapshot && resolved !== commit) incomplete("exact commit required");
   if (shallow !== "false") incomplete("shallow history");
   if (existsSync(grafts) && readFileSync(grafts).length > 0) incomplete("grafted history");
   const missing = readGit(repo, "rev-list", "--objects", "--missing=print", "--no-object-names", commit);
@@ -161,18 +163,18 @@ function requiredInputs(values: RequiredInput[]): RequiredInput[] {
 
 /** Bind source and negative reads to immutable objects while leaving the caller's checkout intact. */
 export function captureSnapshot(directory: string, sourceCommit: string, options: { required_inputs?: RequiredInput[] } = {}) {
-  return snapshotAt(repositoryRoot(directory), sourceCommit, options);
+  return snapshotAt(realpathSync(directory), sourceCommit, options, "checkout");
 }
 
 /** Read immutable inputs in the collector's separately verified owned bare store. */
 export function captureBareSnapshot(directory: string, sourceCommit: string, options: { required_inputs?: RequiredInput[] } = {}) {
   const repo = realpathSync(directory);
   if (readGit(repo, "rev-parse", "--is-bare-repository").toString().trim() !== "true") incomplete("bare snapshot required");
-  return snapshotAt(repo, sourceCommit, options);
+  return snapshotAt(repo, sourceCommit, options, "bare");
 }
 
-function snapshotAt(repo: string, sourceCommit: string, options: { required_inputs?: RequiredInput[] }) {
-  completeHistory(repo, sourceCommit, true);
+function snapshotAt(repo: string, sourceCommit: string, options: { required_inputs?: RequiredInput[] }, kind: "checkout" | "bare") {
+  completeHistory(repo, sourceCommit, kind);
   const { blobs, paths } = readTreeInventory(repo, sourceCommit);
   const loaded = settingsFromTree(sourceCommit, paths, blobs);
   const policy = blobs.find(blob => blob.path === "AGENTS.md");
