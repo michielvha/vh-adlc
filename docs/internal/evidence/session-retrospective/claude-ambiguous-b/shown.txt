@@ -1,0 +1,6 @@
+Do you want a retrospective or an investigation?
+
+- **Retrospective:** I review this session for mistakes and wasted steps that a change to my instructions, checks or tools would have prevented. You get a ranked report of proposed changes, and I save a record so later runs can see what keeps happening. Nothing in the repo changes.
+- **Investigation:** I look for defects in the CSV export code that's now committed on `main`, reproduce them and write up the findings. It doesn't ship a fix.
+
+I won't start either until you choose.

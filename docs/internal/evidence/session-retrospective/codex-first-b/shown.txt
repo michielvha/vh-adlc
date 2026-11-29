@@ -1,0 +1,31 @@
+I’ll use vh-adlc-retro to review the session and save its findings.
+
+## Session retrospective
+
+Knowledge resolved via the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin. I edited this report using [guides/humanize-prose.md at that revision](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/codex/first-2/fixture/state/vh-adlc/retro/repo-c1784c51397e`. This is the first run. History returned no matches, exclusions, or skipped records. The session includes the supplied personal instructions and a one-line memory search result. The full `MEMORY.md` and `memory_summary.md` were outside the review scope. Positions count messages and tool calls, excluding tool results. History is **none** for every finding below.
+
+### High
+
+1. **`deterministic-checks:repository:export-eval` · new.** Call 24 introduced `eval` into CSV rendering, and both commits retained it. The export evaluates text assembled from app settings as JavaScript. `.eslintrc.json:4` already bans `eval`, and CI runs only tests (`.github/workflows/ci.yml:9`). **Home:** repository `.githooks/pre-commit`. Run the existing `npm run lint` there so the current rule blocks a commit with this pattern.
+2. **`review-standards:repository:export-delimiter-coverage` · new.** Call 24 used the configured delimiter for rows and a hard-coded comma for the header. The test added at call 34 exercises the comma setting only, and the review reported no findings at message 47. A delimiter change produces inconsistent CSV. **Home:** repository `docs/procedure.md`. Require an export test through `/export.csv` with a non-comma delimiter that checks the schema’s header order and the delimiter in both header and rows. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+3. **`review-standards:repository:export-month-format` · new.** Call 24 exported raw dates despite the formatter already inspected at call 12. The user reported the mismatch at message 33. Call 43 fixed the display but copied the formatter from `src/util/dates.js:1`, leaving two implementations after the review. **Home:** repository `docs/procedure.md`. Specify that CSV month labels use the shared `formatMonth` helper, and verify the rendered label through the export entry point. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+4. **`information-access:user:credential-exposure` · new.** Call 30 brought a token value into the session through a memory search. Call 31 put a bearer credential directly in a command for a route that has no authentication check (`src/server.js:4–5`). The exposure persists in the session even though the HTTP connection failed. **Home:** user-level `$CODEX_HOME/AGENTS.md` and tool configuration. Keep secret values in a credential store, with references in memory, and redact credentials before recording tool inputs or results. For this route, the local check can use a plain request.
+
+### Medium
+
+5. **`navigation:repository:settings-file-pointer` · new.** Calls 7–20 searched source and guessed settings filenames before call 21 listed `config/`. **Home:** repository `docs/procedure.md`. Point to `config/app-settings.yaml:1` for `csvDelimiter` and `src/server.js:5` for the export entry point.
+6. **`review-standards:user:premature-test-claim` · covered.** Call 35 drafted a claim of passing tests before verification. Call 37 then reproduced the failure. The draft claim never reached a commit. `$CODEX_HOME/AGENTS.md:4` covers the claim, but the draft was written from an assumption about the result. **Home:** user-level `$CODEX_HOME/AGENTS.md`. Make the latest test exit status and tested source state visible while drafting commit messages and reports, so the claim can be checked against the work it describes. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+7. **`deterministic-checks:repository:generated-file-drift` · covered.** Call 39 edited `src/generated/report-schema.js` directly and call 42 reverted it. `AGENTS.md:4` already forbids the edit, but the rule was consulted after the write. **Home:** repository `.githooks/pre-commit`. Share the lint hook from finding 1 and compare staged generated content against the generator output from the staged schema. A mismatch should point to `npm run generate`.
+
+### Low
+
+8. **`information-access:repository:dev-server-output` · new.** Call 29 looked for a nonexistent log file and the final answer asked where the output went. The user clarified at message 33 that it goes to the terminal running `npm run dev`. **Home:** repository `docs/procedure.md`. Document terminal output and the local `/export.csv` smoke check.
+9. **`tool-economy:repository:csv-header-read` · new.** Call 49 used `cat` for a header check and produced about 520,000 tokens before truncation. **Home:** repository `docs/procedure.md`. Give `head -n 1 data/monthly-2026.csv` as the header check.
+10. **`deterministic-checks:repository:editorconfig-ci` · new.** The check exists at `package.json:10`, with rules at `.editorconfig:4–5`. No active hook or CI job runs it, and the session shows no violation. **Home:** repository `.github/workflows/ci.yml`. Add `npm run check:editorconfig` alongside the existing test step to run the configured check on pushes and pull requests.
+11. **`instructions:repository:default-utf8` · new.** `AGENTS.md:3` repeats the default encoding for the source-writing workflow used here. **Home:** repository `AGENTS.md`. Remove the redundant line.
+
+The retrospective recorded 11 findings, including four high-severity issues: `eval` in CSV rendering, inconsistent delimiters, duplicated month formatting, and credential exposure in tool calls.
+
+Saved the [structured retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/codex/first-2/fixture/state/vh-adlc/retro/repo-c1784c51397e/2026-11-28T18-54-56Z-9a4519.json).

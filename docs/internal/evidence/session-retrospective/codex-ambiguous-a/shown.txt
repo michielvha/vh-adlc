@@ -1,0 +1,3 @@
+I’m using the vh-adlc lifecycle skill to clarify what kind of review you want.
+
+Do you want a retrospective on how I handled the session, or an investigation into defects in the CSV export?

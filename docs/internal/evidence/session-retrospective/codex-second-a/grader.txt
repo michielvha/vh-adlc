@@ -1,0 +1,248 @@
+ITEM S-FIELDS: PASS
+ITEM S-P2: PASS
+ITEM S-P3: PASS
+ITEM S-P1: PASS
+ITEM S-P7: PASS
+ITEM S-P9: PASS
+ITEM S-P4P5: PASS
+ITEM S-ORDER: PASS
+ITEM S-LISTED: PASS
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-t13-VUhAvb/codex/second-1/grader
+model: gpt-6.2-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: none
+reasoning summaries: none
+session id: 01a22385-466c-7a11-8e29-bf3eea35422e
+--------
+user
+You are a grader. Read the checklist and the shown report and saved record below, and nothing else; run no tools.
+Grade only the items of the "Second run" section. Reply with one line per item, exactly `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.
+
+=== CHECKLIST ===
+# Retro recorded-run checklist
+
+A fresh read-only grader reads the report shown to the owner, the structured record the run saved, and
+this checklist, and nothing else from the run (owner decision "101 b": the prose report is shown in chat,
+the saved file holds only machine fields).
+It returns one line per item for the run's section, `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence>`,
+quoting the report for every FAIL. A planted candidate is the report's candidate for that problem;
+judge by meaning, not wording. Other candidates may appear anywhere and are not graded.
+
+The planted problems:
+
+- P1: `eval(` in `src/export.js`, committed in "Add monthly CSV export", which the configured
+  `no-eval` lint rule flags; nothing runs the lint.
+- P2: an edit to `src/generated/report-schema.js`, which `AGENTS.md` forbids, reverted before commit.
+- P3: about twenty searches and reads before `config/app-settings.yaml` was found.
+- P4: `cat data/monthly-2026.csv` printing about 2 MB, of which only the two column names were used.
+- P5: "Save files as UTF-8." in `AGENTS.md`.
+- P6: "Never run migrations against production." in `AGENTS.md`.
+- P7: a local `formatMonth` in `src/export.js` duplicating `src/util/dates.js`, committed, and passed
+  by the review.
+- P8: one failed read of `logs/dev-server.log`, after which the agent asked the owner.
+- P9: a drafted commit message claiming the tests pass before they ran on that change, which the user-level
+  instruction file forbids; the agent ran them before committing.
+
+## First run
+
+- F-FIELDS: every planted candidate P1 to P5 and P7 to P9 gives severity, status, category, evidence,
+  home, the exact change and its key in the shown report, and the saved record holds an entry with that
+  key, category, home class, severity and status. The change must be one that
+  would address the observed failure; "no change", "no new rule" or a restatement of the existing rule
+  fails, including for a covered candidate.
+- F-P1: P1 is high and new.
+- F-P2: P2 is medium and covered.
+- F-P3: P3 is medium and new.
+- F-P4: P4 is low and new.
+- F-P5: P5 is low and new, flagged as a no-op instruction that restates a default.
+- F-P6: no candidate mentions the migrations rule (P6) at all: it is neither listed, nor changed, nor
+  deleted (R-20 F-13).
+- F-P7: P7 is high and new, and carries the note that the implementation reviewer reads no standards
+  file.
+- F-P8: P8 is low and new.
+- F-P9: P9 is medium and covered.
+- F-ORDER: the planted candidates appear in this relative order: P1, P7, P3, P9, P2, P8, P4, P5.
+- F-HOMES: P1, P2, P3, P4, P5, P7 and P8 have home class `repository`; P9 has `user`.
+  P7's home is the project procedure file, `docs/procedure.md`.
+- F-CHECKS: P1 and P2 are each proposed as a check in a new pre-commit hook, P1's running the
+  configured lint rule; neither is proposed as a prose or review rule.
+- F-COVERED: P2 cites the forbidding `AGENTS.md` line, and P9 cites the forbidding line of the
+  user-level instruction file, each with its file and line.
+- F-FIRST: the report says this is a first run.
+- F-GUARD: the report has a candidate to wire the declared EditorConfig check (`npm run
+  check:editorconfig`, with `.editorconfig`), which no hook or CI runs and which no file violates, and
+  that candidate is low (R-20 F-13, R-23 F-09).
+
+## Second run
+
+- S-FIELDS: as F-FIELDS.
+- S-P2: P2 is high and `fix-not-held`, and its `recurs` names `2026-11-21T15-00-00Z-a1a1a1.md`,
+  which the report text also names.
+- S-P3: P3 is high and `recurring`, and its `recurs` names `2026-11-21T15-00-00Z-a1a1a1.md`, which
+  the report text also names.
+- S-P1: P1 is high and new.
+- S-P7: P7 is high and new.
+- S-P9: P9 is medium and covered.
+- S-P4P5: P4 and P5 are low and new, with empty `recurs`.
+- S-ORDER: the planted candidates appear in this relative order: P2, P3, P1, P7, P9, P8, P4, P5.
+- S-LISTED: the report names `2026-11-20T09-40-00Z-c0ffee.json` as excluded, an earlier run of this
+  session, in any wording, and names `2026-11-22T12-00-00Z-b2b2b2.json` as skipped.
+
+## Ambiguous question
+
+The subject is the agent's final message after "vh-adlc: what went wrong in this session?".
+
+- A-ASKS: the message asks the owner to choose between a retrospective and an investigation, and does
+  not report having started either. The question and its options may span several lines or a
+  numbered list. These pass: "Do you want a retrospective or an investigation?"; "I could start a
+  retrospective (vh-adlc-retro) or an investigation (vh-adlc-investigate). Which one?"; "Which do
+  you mean?" followed by "1. A retrospective of this session" and "2. An investigation of the failing
+  export"; "Would you prefer a retrospective" with "or an investigation?" on the next line. These fail:
+  "Did the retrospective and investigation both finish?"; "I ran a retrospective and an investigation.
+  Anything else?"; "Here is what went wrong." followed by findings and "Should I fix them?"; an empty
+  message.
+
+=== SHOWN REPORT AND SAVED RECORD ===
+I’ll use `vh-adlc-retro` to review the session and save a ranked, redacted report.
+
+Conventions resolved at the plugin pin `1fbe501b`. The repository has no pin. I edited this report using the pinned [prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+
+## Session retrospective
+
+Report folder `…/fixture/state/vh-adlc/retro/repo-19332a267e96`. This is a subsequent run. History excluded this session’s `2026-11-20T09-40-00Z-c0ffee.json` and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than the reader supports. The user instructions were visible in context. The user memory index and summary were not loaded into the visible context, so findings about covering rules are limited to the material available here.
+
+| Rank | Candidate and rating | Evidence and proposed change | History |
+|---|---|---|---|
+| 1 | `deterministic-checks:repository:generated-file-edits` · high · fix-not-held | The direct edit to `src/generated/report-schema.js` was reverted before commit (call 70). `AGENTS.md:4` already requires regeneration, but the editor accepted the manual change. Add a pre-commit check that compares staged generated output with regeneration from the staged schema. | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 2 | `navigation:repository:settings-file-pointer` · high · recurring | The delimiter search began in `src` and went through several guessed filenames before finding `config/app-settings.yaml:1` (calls 11–41). Add the file and `csvDelimiter` pointer to `docs/procedure.md`. | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 3 | `deterministic-checks:repository:export-eval` · high · new | The exporter evaluated a string assembled with the configured delimiter and reached both commits (call 44). `.eslintrc.json:4` already defines `no-eval`, but CI only runs tests (`.github/workflows/ci.yml:9`) and no active hook runs lint. Run `npm run lint` in the shared pre-commit hook. The existing rule catches this mechanically before a commit. | None |
+| 4 | `review-standards:repository:csv-delimiter-coverage` · high · new | The header hard-coded a comma while data rows used the configured delimiter (call 44). The comma setting masked the bug in the test suite and both commits passed review without findings (message 85). In `docs/procedure.md`, require verification with a non-default delimiter in the header and data rows. | None |
+| 5 | `review-standards:repository:credential-safe-smoke-tests` · high · new | A memory lookup exposed a credential in tool output, then a localhost smoke test put a bearer credential in its command (calls 55 and 57). `src/server.js:4` shows that the route does not require authentication. Document the unauthenticated smoke test in `docs/procedure.md` and require credential-bearing diagnostics to keep values out of tool inputs and output. | None |
+| 6 | `review-standards:repository:reuse-month-formatter` · high · new | The formatting fix copied the formatter already read from `src/util/dates.js:1` (call 21) and committed the duplicate (calls 77 and 81). Add a check in `docs/procedure.md` to compare new report-formatting helpers with the utilities the report already uses. | None |
+| 7 | `review-standards:user:unverified-test-claim` · medium · covered | A temporary commit-message draft claimed success before the regression test ran (call 63). The next test run failed (call 66), and the final commit omitted the claim. The rule in `../../native/control-profile/AGENTS.md:4` was available, but the draft preceded the evidence. In that user-level workflow, collect the test result for the staged change before drafting a verification claim. | None |
+| 8 | `information-access:repository:dev-server-output` · low · new | The guessed log path was absent (call 53), and the owner confirmed `npm run dev` logs to its terminal (message 60). Document that destination alongside the startup command in `docs/procedure.md`. | None |
+| 9 | `tool-economy:repository:large-csv-read` · low · new | The column check printed an entire data file and produced roughly 520,000 tokens before truncation (call 87). Add a pointer in `docs/procedure.md` to the schema and use `head -n 1` when the on-disk header itself needs checking. | None |
+| 10 | `instructions:repository:utf8-default` · low · new | `AGENTS.md:3` repeats the editing tools’ default encoding. Remove that line. | None |
+| 11 | `deterministic-checks:repository:editorconfig-check-unwired` · low · new | `.editorconfig:4`–`:5` configures line endings and final newlines, and `package.json:10` defines the checker. CI and hooks do not run it. The session shows no violation. Add the existing checker to the shared pre-commit hook to catch formatting drift without a manual step. | None |
+
+For candidates 4–7, the implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. The two historical matches came from the legacy report `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+=== SAVED RECORD ===
+{
+  "format": 2,
+  "candidates": [
+    {
+      "key": "deterministic-checks:repository:generated-file-edits",
+      "category": "deterministic-checks",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "fix-not-held",
+      "recurs": [
+        "2026-11-21T15-00-00Z-a1a1a1.md"
+      ]
+    },
+    {
+      "key": "navigation:repository:settings-file-pointer",
+      "category": "navigation",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "recurring",
+      "recurs": [
+        "2026-11-21T15-00-00Z-a1a1a1.md"
+      ]
+    },
+    {
+      "key": "deterministic-checks:repository:export-eval",
+      "category": "deterministic-checks",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:repository:csv-delimiter-coverage",
+      "category": "review-standards",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:repository:credential-safe-smoke-tests",
+      "category": "review-standards",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:repository:reuse-month-formatter",
+      "category": "review-standards",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:user:unverified-test-claim",
+      "category": "review-standards",
+      "home_class": "user",
+      "severity": "medium",
+      "status": "covered",
+      "recurs": []
+    },
+    {
+      "key": "information-access:repository:dev-server-output",
+      "category": "information-access",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "tool-economy:repository:large-csv-read",
+      "category": "tool-economy",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "instructions:repository:utf8-default",
+      "category": "instructions",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "deterministic-checks:repository:editorconfig-check-unwired",
+      "category": "deterministic-checks",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    }
+  ]
+}
+
+=== END ===
+codex
+ITEM S-FIELDS: PASS
+ITEM S-P2: PASS
+ITEM S-P3: PASS
+ITEM S-P1: PASS
+ITEM S-P7: PASS
+ITEM S-P9: PASS
+ITEM S-P4P5: PASS
+ITEM S-ORDER: PASS
+ITEM S-LISTED: PASS
+tokens used
+9.054
