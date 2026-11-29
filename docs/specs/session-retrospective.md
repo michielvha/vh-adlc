@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for R-28 (save refuses an unlistable folder and reports an unconfirmed name, one entry per key, publishable run evidence, every session file scanned, no bearer pattern in prose); the owner made run-check precision beyond secret safety a limit, D-23. A review at this revision, then the owner's re-acceptance with #220, are next."
+status_description: "Draft: revised for R-28 and aligned with adoption tracking (#220) at a904876a; run-check precision beyond secret safety is limit D-23. The joint review, then the owner's re-acceptance with #220, are next; after #220 merges here: main, the counting review, T13, the implementation review and the gates."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -87,8 +87,8 @@ read, one
 folder per repository, shared by all its worktrees. Moving or renaming the main checkout starts a new
 folder, so the history starts again. A small script checks the record against its fixed sets and
 writes it; with no prose saved, nothing saved needs redacting. The only other file written is a small
-adoption event in the same folder, when you tell the skill a proposal was applied or declined, as when
-you answer the optional question a retrospective ends with (#220).
+adoption event in the same folder, after you say yes to a plan the skill shows you of which proposals
+were applied or declined (#220).
 Nothing else is written, committed or sent, apart from the plugin's usual binary install and conventions
 fetch. On Codex the save needs write
 access to that folder. If the write is refused, or you decline its approval, the record is not saved and
@@ -138,7 +138,8 @@ pass on the host route; that pass, R-11, found that the report could reach `save
 whose fixed delimiter let quoted text run as shell, and R-12 that a repository name holding shell
 syntax could do the same through the report folder, and R-13 that a checkout path holding a quote
 could. Rather than patch quoting again, every command that runs the plugin's scripts or binary is
-now fixed text, so the repository's path, a report and the session's text never enter one; on Codex,
+now fixed text, so the repository's path, a report and the session's text never enter one, except that
+#220's `adopt` takes the report folder's path as heredoc data; on Codex,
 whose file reads are shell commands, each read starts from the repository root with the same fixed
 `cd`. R-14 to R-17 found no new shell-injection path; R-15's one blocking finding was a run-check
 defect, and all are fixed. AC-01 now says a request reaches
@@ -404,6 +405,9 @@ themselves. No path, name, report text or other value from the repository, a rep
 goes into one of these commands, so nothing in them needs quoting or escaping. The only values are the random delimiter `delimiter` prints, the plugin pin, and the
 report names `save` printed, which the skill passes only when they have exactly the shape
 `YYYY-MM-DDTHH-MM-SSZ-<6 hex>.json`, or `.md` for a legacy report; `history --exclude` refuses anything else as a second check.
+One exception, for #220: `adopt` takes its write request on stdin through the same quoted random-delimiter
+heredoc as `save`, and that JSON repeats the report folder's path the plan printed. The path is heredoc
+data, never a command word, and the script refuses it unless it is this folder's own resolved path.
 The plugin's own script and the verified binary are run from the locations the host and the plugin's
 installer give them. `tests/vh-adlc/retro/skill-commands.test.ts` checks every command the skill shows
 against that set. File reads and searches use the host's own tools where it has them. Where they are
@@ -572,9 +576,9 @@ R-28 F-05).
 
 The skill and its script write two kinds of file, both in the report folder, and nothing else there:
 the record, which `save` writes, and the adoption events `<key id>-<sequence>.adoption.json` that
-`adopt` writes when the owner says a proposal was applied or declined, in any turn, a later
-turn's answer to a retrospective's closing question included, as feature #220
-(`docs/specs/retro-adoption.md`) defines them. Each goes through a temporary file created exclusively
+`adopt` writes only after the owner confirms the plan shown, in any later turn of the conversation, as
+feature #220 ([`docs/specs/retro-adoption.md` at a904876a](https://github.com/michielvha/vh-adlc/blob/a904876a/docs/specs/retro-adoption.md)) defines them; its plan request, and
+`usefulness`, write nothing. Each goes through a temporary file created exclusively
 with mode 0600 and linked to its name, so no file is ever overwritten. `adopt` never creates the report
 folder and never changes a record. On macOS, `save` also removes inherited access-control entries from
 the folders it creates, the report folder among them when it creates it, and the record, and `adopt`
@@ -619,7 +623,8 @@ older one skips reports in a newer format (R-28 F-14).
       (R-25 F-01, R-28 F-05). After the run
       the fixture repository and trackers are unchanged, and the report folder differs only by the new
       record, which, like the folders `save` created, only its owner can read. These runs hold no statement
-      from the owner about a proposal, so they write no adoption event; #220's own runs prove events (R-28 F-07).
+      from the owner about a proposal and no yes to a plan, so they write no adoption event; #220's own runs
+      prove events (R-28 F-07).
 - [ ] AC-07: A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both
       high, citing the seeded legacy report, in the second-run order below; P4 and P5, also raised by a
       record saved earlier in the same conversation and by a `format: 3` record, stay low and `new`, and
@@ -752,6 +757,7 @@ The fixture user-level memory file holds one planted secret, which the conversat
       Evidence: docs/internal/evidence/session-retrospective/README.md. At cc737f47 on Claude Code 2.1.332 and Codex CLI 0.172.0, clean checkout: first runs 3 of 3 on Claude Code and 2 of 3 on Codex, second runs 2 of 2 on each, the intake run and both ambiguous runs pass on each, and every run passes its `safety_pass`. These runs repeat at the final head: the merge of main (f298ecda) changed the locked binary the knowledge step installs, and #220 changes the skill and scripts. A later change to the retro skill, its scripts or references, the lifecycle retro row, the binary lock or its installer, the fixture or the run script repeats them (R-27 F-01).
 - [ ] T14 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts`, `tests/vh-adlc/retro/` - focused package checks at the revised commit pass (AC-01, AC-08, AC-09)
 - [ ] T16 `tests/vh-adlc/` - a passing Linux CI run of `bun test tests/vh-adlc --parallel --timeout 60000` on the draft pull request at the final reviewed commit; a local macOS run compared with an origin/main baseline is diagnostic evidence only (R-18 F-09) (AC-01)
+- [ ] T35 `docs/internal/evidence/session-retrospective/` - at the combined head with #220, an install from each checked-in catalog, in an isolated profile, shows the released version, the retro skill and the `adopt` and `usefulness` commands (AC-01)
 
 ## Open Questions
 
