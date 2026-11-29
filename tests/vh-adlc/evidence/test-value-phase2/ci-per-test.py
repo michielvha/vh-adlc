@@ -1,6 +1,6 @@
 """pertest.py file-stem before-log,before-log.. after-log,after-log.. : per test, min-max of seconds normalised to the untouched-file speed of its run"""
 import re,sys,collections,statistics
-EXCL={'closure-controller','closure-controller-resume','closure-worker','native-controller','trial-publication','audit-report'}
+EXCL={'shared-fixture','closure-controller','closure-controller-resume','closure-worker','native-controller','trial-publication','audit-report'}
 def load(p):
     t=collections.defaultdict(list); cur=None
     for l in open(p+'.log',errors='replace'):
