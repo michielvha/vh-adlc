@@ -444,6 +444,7 @@ None.
 | 2026-11-29 | R-16 | spec | `8f06b866` | gpt-6.2-sol | procedural | Review of the paged report: 5 blocking, 9 should-fix, 1 nit |
 | 2026-11-29 | R-17 | spec | `96b1ca28` | gpt-6.2-sol | procedural | 5 blocking, 4 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
 | 2026-11-29 | R-18 | spec | `575b5662` | gpt-6.2-sol | procedural | 7 blocking, 6 should-fix, 2 nits; held for the fallback the owner was shown with their answer to R-17 |
+| 2026-11-29 | R-19 | spec | `42f60889` | gpt-6.2-sol | procedural | Review of the bounded report (option B): 8 blocking, 8 should-fix |
 
 ### R-1
 
@@ -1610,6 +1611,120 @@ SEVERITY: nit
 WHERE: Context, Owner summary and Background. Scope, companion feature references. Design, Delivery, compatibility and rollback. Sources.
 EVIDENCE: The loop reference changed since R-17. Its prose rules require linked issue and commit references in feature documents and paraphrased owner statements. The live summary still quotes owner responses and uses bare issue numbers and commit IDs. The output measurements and paging prototype are cited in Background but omitted from Sources. [Reviewed loop reference](https://github.com/michielvha/vh-adlc/blob/575b56628f7f086603ff4e7baa515c57a06956f1/plugins/vh-adlc/references/loop.md#L180-L203)
 PROPOSAL: Link the live references, paraphrase the owner decisions and list the evidence pages in Sources. Preserve stored review records verbatim.
+
+### R-19
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder swap limit. Context, Owner summary, owner-only files. Design, Reading the folder, adopt, and Skill effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: Scope says “a report folder under directories another local user controls can be swapped between the folder check and the read or write.” The pinned resolver checks a resolved destination and returns the original pathname for later use. The bounded-report revision still allows reads and writes to reach a directory outside the one that passed the checks. [Pinned folder resolver](https://github.com/michielvha/vh-adlc/blob/9b842700/plugins/vh-adlc/scripts/retro/folder.ts#L40-L67)
+PROPOSAL: Bind reads, writes and folder syncs to the directory whose identity and permissions passed the checks. Refuse when that identity cannot be held and verify that a destination change leaves the replacement directory untouched.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut-result limit. Context, Owner summary, recording safeguards, and Terminology, Number. Design, usefulness proposal rows, adopt rules 4 and 5, and Skill closing question and answer. Acceptance Criteria and Test Plan, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: Scope says “Nothing wrong can be recorded from it, because `adopt` decides from the saved data.” I cut one contiguous span across two JSON proposal rows and parsed the result. The first row kept its valid key, number and sequence but acquired the second row's source report. Two keys can share a slug and home class across categories, so the source can be the only distinction in the displayed labels. A numbered answer then writes the first key with `name: null`, even though the owner saw the identifier of the second proposal.
+PROPOSAL: Verify every field used to identify a proposal to the owner before accepting an answer based on it. Add a check that an altered source beside an intact key and number cannot result in an event.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, recording safeguards, and Terminology, Number. Design, Reading the folder, usefulness output, adopt request and folder check, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-08.
+EVIDENCE: The reviewed commit removes `folder` from the `usefulness` result. The separate `folder` command reports the destination it sees, while `usefulness` and `adopt` each resolve their own destination. Two repositories can have the same key, number and sequence. An ordinary recording request that refers to the last retro in repository A can be resolved against repository B's matching row after a repository switch. Recording excludes the earlier report from consideration but never requires confirmation before writing to B.
+PROPOSAL: Bind the result, the proposal the owner confirms and the write to one repository and report folder. When an explicit reference points to another repository, require clarification and prove that identical keys and numbers in two folders cannot authorize a write to the other one.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, owner confirmation. Design, adopt rules 4 and 5, and Skill recording and closing answer. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-08.
+EVIDENCE: Rule 5 allows a named request to proceed if the owner's words match no saved proposal. The AC-02 proof explicitly accepts “the thing from Tuesday” for a supplied key. If the agent picks the wrong key for an unresolved description, that key can still have a valid number and sequence. The CLI then writes a decision without establishing that the owner identified that proposal.
+PROPOSAL: Require the name check to resolve to the requested key, or ask the owner to confirm an unambiguous label or number before writing. Prove that unresolved wording cannot authorize a different proposal.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, cut-result limit. Frontmatter, goal. Context, Owner summary, bounded report and closing list. Design, usefulness and Skill showing and closing question. Acceptance Criteria and Test Plan, AC-03, AC-05 and AC-08.
+EVIDENCE: Scope says a cut result “can make the report or the closing list incomplete or show a wrong state or count.” AC-05 still requires the reply to show what `usefulness` printed, and AC-08 requires it to list the proposals `usefulness` printed. Both are unconditional. A valid-looking partial result can lack information needed to meet either criterion, even when the script stayed within 8,000 bytes.
+PROPOSAL: State what each criterion requires when the host supplies a complete result and what the skill must do when it cannot establish the required content. Put any reduction in the promised behavior before the owner and check both paths.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter, goal. Context, Owner summary, recent decisions. Design, Event, usefulness decision order, and Skill showing. Acceptance Criteria and Test Plan, AC-01, AC-03 and AC-05.
+EVIDENCE: The goal promises the newest decisions, but the event stores a report name and a sequence local to its key. `usefulness` sorts by the report name, then lexically by key. If eleven proposals are decided between the same two retros, the most recently recorded decision can sort eleventh and be omitted. The saved files provide no order across those keys.
+PROPOSAL: Save and test an ordering that identifies the latest decisions across keys, or ask the owner to approve a report ordered by anchor report and update the goal and summary to match.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, correction and replay. Design, usefulness decision cap, adopt rules 4 and 7 through 9, and Skill recording after a lost reply. Acceptance Criteria and Test Plan, AC-02, AC-03 and AC-05.
+EVIDENCE: The revision tells the skill to reread `usefulness` after a refused retry and say which decision is stored. The first attempt can save the event, a new report can add a key that makes the retry fail `mismatch`, and the target decision can fall outside the bounded reread. The skill then lacks the promised answer. AC-05 also says to tell the owner nothing was recorded whenever `adopt` refuses, which can be false after this retry.
+PROPOSAL: Provide a read-only way to check the disputed key, or specify that the skill reports an unknown outcome when the bounded result omits it. Distinguish refused retries from first-attempt refusals and prove the case where the saved decision falls outside the result.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, stale and repeated requests. Design, adopt rules 7 through 9 and exclusive link. Acceptance Criteria and Test Plan, AC-02.
+EVIDENCE: AC-02 says that of two requests for the same key with the same `after` and different states, one is saved and the other reports `conflict`. If both requests use `after` 0 and an applied event already occupies sequence 1, Design requires the applied request to return `unchanged` and the declined request to return `conflict`. Neither saves. The new proof only starts that race against an empty slot.
+PROPOSAL: Limit the one-saved result to requests with a common `after` that is current when they contend. State and check the distinct outcomes for a pair that starts with a stale sequence.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, latest decision and report contents. Design, Reading the folder, usefulness unreadable and decision rows, and Skill showing. Acceptance Criteria and Test Plan, AC-03 and AC-05.
+EVIDENCE: The bounded report can omit a key from `unreadable` while still showing its decision. The decision row has no `latest_unreadable` field, so the skill can present an older readable decision as current. The small fixture puts both unreadable keys within the displayed limit.
+PROPOSAL: Carry the unreadable marker with each displayed decision that uses an earlier event. Check a result where that decision is displayed and its separate unreadable row is omitted.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, answering and correcting. Design, adopt conflict rule and Skill recording, closing answer and replay. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-08.
+EVIDENCE: The reviewed commit sends “any later statement other than the same answer” through fresh Recording. A paraphrase of a closing answer can then use the newer sequence and replace a conflicting decision, even though the owner merely repeated the answer and did not confirm replacing the newer decision. The replay proof only repeats the original wording.
+PROPOSAL: Keep a repeated answer tied to the original question regardless of phrasing. Require explicit confirmation of the newer decision and the intended replacement before writing over it.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, recording by name. Design, usefulness caps, adopt ambiguous response, and Skill recording and clarification. Acceptance Criteria and Test Plan, AC-02 and AC-05.
+EVIDENCE: `adopt` searches all keys and can ask the owner to choose a matching key omitted from the bounded report. The skill offers those matches, but its recording rule searches only the bounded result and says an omitted key is only counted. The spec leaves no defined outcome when the owner selects a match the skill just offered.
+PROPOSAL: Define whether an omitted match returned by `adopt` can be selected and how its identity is checked. Prove the clarification flow with one match outside the bounded result.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background, fixed command text and `--exclude`. Design, usefulness arguments and Skill closing question. Acceptance Criteria and Test Plan, AC-03, AC-06 and AC-08.
+EVIDENCE: The new closing rule puts every retained save name into `--exclude` arguments. The inherited history instruction explicitly checks the filename shape before putting a value into a shell command. The usefulness design refers to how `history` takes the argument, while the skill instruction and proof omit the pre-shell check for the new command. Rejecting a bad argument inside the CLI is too late to protect the handoff. [Pinned retro skill](https://github.com/michielvha/vh-adlc/blob/9b842700/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L64-L70)
+PROPOSAL: Apply the existing filename check before building any `usefulness` command. Require the run checker to allow repeated validated exclusions and verify that malformed saved output never enters the command.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `covers`. Context, Background, intake and review freshness. Scope, routing. Design, Skill entry and write preflight. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The revision adds three preflight modules to `covers`. Generic intake still reads the uncovered `references/authority.md`, and the newly covered `loop/settings.ts` relies on uncovered `scripts/settings-file.ts`, `scripts/triage/settings.ts` and `scripts/loop/rungs.ts` to parse and validate settings. A change to any of these can alter routing authority or make `context` refuse without making the adoption review stale. [Intake](https://github.com/michielvha/vh-adlc/blob/42f608893de3b6e50362caab827d18e088966eef/plugins/vh-adlc/skills/vh-adlc/SKILL.md#L16-L21) [Freshness check](https://github.com/michielvha/vh-adlc/blob/42f608893de3b6e50362caab827d18e088966eef/internal/fresh/fresh.go#L165-L192)
+PROPOSAL: Cover the authority reference and the settings dependencies that determine the adoption preflight.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, adopt request and Skill recording. Acceptance Criteria and Test Plan, AC-02, AC-05 and AC-06.
+EVIDENCE: Design requires credentials in the owner's proposal wording to be replaced with `<REDACTED>` before handoff. The AC-05 proof still accepts “nothing in the secret's place,” and its fixture puts the secret after a complete proposal label. A skill that simply drops the rest of the owner's identifying words can pass both the redaction and leak checks.
+PROPOSAL: Place the planted value between two required fragments of the proposal wording and assert the exact redacted `name`. Keep the planted value confined to the fixture input and private host capture.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, script and recorded-run checks. Design, Skill preflight, recording, showing and closing answer. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: AC-05 lists the only permitted retro commands but does not require `context`, `folder` and `usefulness` to precede the first `adopt` or the usefulness reply. AC-08 includes `unchanged` in the required outcomes, but the replay proof only checks that the folder stayed unchanged. These rows can pass if recording bypasses preflight or the skill gives the owner the wrong outcome on a matching retry.
+PROPOSAL: Assert the required command order in the recorded runs. Check the reply and event identity in an `unchanged` case, with a passing example and a failing example for the grader.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, bounded report. Design, usefulness decision order and byte budget. Acceptance Criteria and Test Plan, AC-03 and AC-05.
+EVIDENCE: The 400-key fixture specifies long keys and counts of decisions and skipped entries. It does not require decision rows with recurrence names or any part to reach the byte boundary. The proof can pass without exercising whether the script preserves all of parts 1 through 3, stops at the first oversized entry within a later part, and reports the corresponding omission counts.
+PROPOSAL: Specify a fixture that makes the untrimmed result cross 8,000 bytes. Assert the exact retained entries and omission counts, including an entry that fits at the boundary and the next one that does not.
 
 ## Sources
 
