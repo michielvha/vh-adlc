@@ -54,7 +54,7 @@ flowchart TD
 
 ### What the skill tells the orchestrator
 
-Call the publisher when a session starts, is replaced or closes, when its activity or blockers materially change, and when an owner decision opens, changes target, gets an answer, is delivered or is withdrawn. Batch related changes into one call during the existing status pass. A timestamp-only observation can advance freshness without sending a chat notice. A worker report stays in the worker's normal channel. The orchestrator writes the short account of what changed and verifies facts the existing procedure requires it to check. [Orchestration procedure](../../../plugins/vh-adlc/references/orchestrate.md)
+Call the publisher when a session starts, is replaced or closes, when its activity or blockers materially change, when a delivery is verified, and when an owner decision opens, changes target, gets an answer, is delivered or is withdrawn. Batch related changes into one call during the existing status pass. A timestamp-only observation can advance freshness without sending a chat notice. A worker report stays in the worker's normal channel. The orchestrator writes the short account of what changed and verifies facts the existing procedure requires it to check. [Orchestration procedure](../../../plugins/vh-adlc/references/orchestrate.md)
 
 For the audit trail example, the orchestrator publishes one session update for the same session ID: **blocked**, waiting for the startup probe and API error-case fixes, merge and re-review once both land, no owner action. When the first dependency clears, it updates that row and removes the cleared blocker. The page keeps showing the second blocker without any new chat recap.
 
@@ -68,6 +68,7 @@ Start with a small workstream command in the existing plugin toolchain. A propos
 | --- | --- |
 | **Workstream** | Ledger identity, schema version, snapshot revision and publish time. The ledger is configured outside the payload. |
 | **Session** | Stable session ID, work item, host and harness, observed state, one-sentence activity, blocker references, next step, owner action and last verified time. A GitHub reference carries its own kind, number and state when available. A replacement gets its own ID and links to the predecessor. |
+| **Outcome** | Stable ID, kind, title, what changed or why the choice matters, date and optional source. Session updates retain existing outcomes. |
 | **Decision** | Stable ask ID and numbered revision, affected work, question, options and what each allows, exact target or action, reply channel, and evidence. Track whether it is open, answered, superseded or withdrawn. Keep delivery confirmation separate from the answer. |
 
 Validate field sizes, known states, references and allowed transitions before writing. Bind updates to the configured ledger and the records' expected revisions. Identical retries are no-ops. Reject an older update that would undo a newer state. Serialize writes from the active orchestrator, re-read before applying the edit and read back after an uncertain response. Return a short receipt stating what changed or why the update was refused. A conflict stays visible until the orchestrator reconciles it. GitHub's issue update replaces the body and has no documented conditional write for this endpoint. An external edit can still race the publisher, so the pilot relies on the existing one-writer rule. [GitHub issue update API](https://docs.github.com/en/rest/issues/issues#update-an-issue), [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate)
@@ -106,7 +107,7 @@ The Stackweaver view distills the audit trail session from the supplied screensh
 
 ## Local rehearsal
 
-The [publisher prototype](../prototypes/workstream-page/ledger.mjs) uses a Markdown file in place of a GitHub issue. It validates a batch of complete session records on stdin, replaces those records in the marked section and writes the resulting body to stdout. `read` prints the machine snapshot. `view` puts that snapshot into the dashboard. The same update supplies the Markdown rows and the browser data.
+The [publisher prototype](../prototypes/workstream-page/ledger.mjs) uses a Markdown file in place of a GitHub issue. It validates a batch of session and outcome records on stdin, updates those records in the marked section and writes the resulting body to stdout. `read` prints the machine snapshot. `view` puts that snapshot into the dashboard. The same update supplies the Markdown overview and browser data.
 
 Run this from the repository root with Bun. Write each revision to a new file so the shell preserves the input.
 
