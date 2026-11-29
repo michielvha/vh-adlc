@@ -1,6 +1,6 @@
 ---
 status: planned
-status_description: "Native CLI proof uses a simulated provider. Owner accepted the spec. Task breakdown is next."
+status_description: "Native CLI proof uses a simulated provider. Owner accepted the spec. Implementation tasks are ready."
 issue: null
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -92,7 +92,11 @@ For delivery after authorized publication and issue linkage, verify the exact re
 
 ## Tasks
 
-None yet.
+- [ ] T1 `tests/vh-adlc/domain-terminology/runner.test.ts`, `tests/vh-adlc/domain-terminology/fixtures/` - add scenario assertions for conflict, reuse, edits, decision supersession, draft-only changes, isolated native launch and package identity. The focused suite fails while the runner and terminology instructions are absent (AC-01, AC-02, AC-03, AC-04)
+- [ ] T2 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/` - add the disposable native launch boundary and simulated Responses and Messages endpoints. Prove same-session allowlists, no external network access or host canaries, cleanup and refusal of an otherwise valid follow-up after a violation (AC-03, AC-04)
+- [ ] T3 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/fixtures/` - script native questions and answers and run the real offline Git and vh-adlc fixture operations. The simulated protocol checks pass for draft changes, transition order, rejected gates and covered drift. The installed-instruction checks still fail without the authoring step (AC-01, AC-02, AC-03)
+- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - add the terminology authoring and revision instructions. The focused fixture suite passes and each mutation removing a required instruction fails its corresponding check (AC-01, AC-02, AC-03)
+- [ ] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/user-guides/workflows.md` - bump the package and document the terminology step. The package checker and loop glossary tests pass. Verify both native install and upgrade routes in disposable profiles with the mirror rewrite active, compare the loaded candidate in the simulated requests and confirm exact Antigravity discovery (AC-04)
 
 ## Open Questions
 
