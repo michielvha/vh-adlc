@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft: revised for R-29; R-30, the host pass over those fixes, found six nits. Aligned with adoption tracking (#220) at 3b76bc2c. The owner's re-acceptance with #220 is next; after #220 merges here: main, the counting review, T13, the implementation review and the gates."
+status_description: "Draft: the owner accepted R-30 at 28d38c1e on 2026-11-29. Adoption tracking (#220) merges here next; then main, the drift review, the planned gate, the final recorded runs (T13), the catalog installs (T35), the implementation review and CI at the combined head."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -134,11 +134,11 @@ credential matching none of the secret patterns is not detected (D-19); and a re
 save is specified but not exercised by a recorded run (D-20). On 2026-11-29 you made the precision of the
 recorded-run checks beyond secret safety a limit too (D-23), answering yes to a list that named it: they
 can fail a correct run or pass a wrong one, and they look for planted secrets and known shapes only. No test
-covers the runner's own scan, publish folder and verdict; the verdict part was added after your yes. Not yet
-accepted: a record lists each key once, so `save` refuses a repeated key and `history` skips a record with
+covers the runner's own scan, publish folder and verdict; the verdict part was added after your yes. You
+accepted at R-30, that part included: a record lists each key once, so `save` refuses a repeated key and `history` skips a record with
 one; and two runs can give different problems the same key, and adoption then counts them as one (D-24).
 
-Spec reviews R-1 to R-30 have run; you accepted R-7, R-17 and R-26. R-8 changed AC-01's wording, so the document
+Spec reviews R-1 to R-30 have run; you accepted R-7, R-17, R-26 and R-30. R-8 changed AC-01's wording, so the document
 is back in draft. R-10 on Codex fired the convergence trigger, so the orchestrator directed a gating
 pass on the host route; that pass, R-11, found that the report could reach `save` through a heredoc
 whose fixed delimiter let quoted text run as shell, and R-12 that a repository name holding shell
@@ -186,7 +186,8 @@ authority reference to the files this document covers. R-28 and R-29, with adopt
 then found defects in saving, in the stale check and in the run checks' secret safety, which are fixed;
 R-29's blocking findings only repeat limits you accepted, and R-30, a host pass over the fixes, found six
 nits. These changes, with #220's change to the
-effects rule and its exception to the rule that no path enters a plugin command, need your re-acceptance. Shipping needs your request.
+effects rule and its exception to the rule that no path enters a plugin command, you accepted at R-30 on
+2026-11-29, keeping the history limit (D-06) for v1 with paging left to #236. Shipping needs your request.
 
 ### Background
 
@@ -845,6 +846,7 @@ None.
 | 2026-11-28 | R-28 | spec | `fe6ede62fb23e2d4391c752d3790f0de8f5d43a2` | gpt-6.2-sol | procedural | Joint review on the Codex command route of the R-27 revision and the #220 effects change: seven blocking (F-01 and F-03 re-raise accepted limits D-05 and D-09, F-02 re-raises D-07 and adds an ACL check that fails open; four others) and seven should-fix |
 | 2026-11-29 | R-29 | spec | `6156afb9fc1a6e01f643d7ce9c2e44e6655b2fee` | gpt-6.2-sol | procedural | Joint review on the Codex command route, aligned with #220 at a904876a: three blocking, all re-raising accepted limits D-05, D-07 and D-09; twelve should-fix and one nit |
 | 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | claude-opus-5-5 | procedural | Host-route pass over the R-29 fixes, directed by the workstream orchestrator: six nits, nothing blocking |
+| 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | n/a | n/a | accepted by owner |
 
 ### R-1
 
