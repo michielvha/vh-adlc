@@ -467,7 +467,21 @@ version, and `adopt` refuses to write over its slot.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `docs/internal/evidence/retro-adoption/` - the output measurements and prototypes merged from `evidence/retro-adoption-output-limits`; the files equal that branch's (AC-02, AC-03, AC-05)
+- [ ] T2 `tests/vh-adlc/retro/history-reader.test.ts` - the reader returns the names it validated and none it skipped, and `history` prints the bytes recorded from the code before the move on the existing history fixtures; fails because the reader is not exported (AC-03)
+- [ ] T3 `plugins/vh-adlc/scripts/retro/history.ts` - the loop moved into the exported reader; T2 passes and `history*.test.ts` pass unedited (AC-03)
+- [ ] T4 `tests/vh-adlc/retro/usefulness.test.ts` - the AC-03 row's cases, its catalog case left to T11; fails because the command does not exist (AC-03)
+- [ ] T5 `plugins/vh-adlc/scripts/retro/adoption.ts`, `plugins/vh-adlc/scripts/retro/usefulness.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - event reading, the bounded result and the command; T4 passes (AC-03)
+- [ ] T6 `tests/vh-adlc/retro/adopt.test.ts` - the AC-01 and AC-02 rows' cases; fails because the command does not exist (AC-01, AC-02)
+- [ ] T7 `plugins/vh-adlc/scripts/retro/save.ts`, `plugins/vh-adlc/scripts/retro/adopt.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - the exported folder check and write loop, the plan and the write; T6 and `save*.test.ts` pass, the latter unedited (AC-01, AC-02)
+- [ ] T8 `tests/vh-adlc/retro/adopt-handoff.test.ts` - plans and writes through a real quoted heredoc, with hostile input and with report folders whose paths hold a quote, `$(...)`, a backtick and a newline; nothing runs, a correct write is saved and another folder's path is refused (AC-02, AC-06)
+- [ ] T9 `tests/vh-adlc/retro/skill-commands.test.ts` - the AC-06 row's checker, its must-pass and must-fail cases, and the folder path refused outside a heredoc body; fails because the skill shows neither command (AC-06)
+- [ ] T10 `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `plugins/vh-adlc/references/retro.md`, `plugins/vh-adlc/references/lifecycle.md` - the skill, reference and routing text of Design; T9 and the package checks pass (AC-05, AC-06, AC-08)
+- [ ] T11 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/reference/`, `docs/user-guides/workflows.md`, `tests/vh-adlc/retro/usefulness.test.ts` - the next minor version and the documentation entries, and the AC-03 catalog case; the package checks pass (AC-03)
+- [ ] T12 `tests/vh-adlc/retro/adoption-checks.test.ts` - the recorded-run checks for plans, yes turns, folder differences, exclusions, secrets and the harness shims, each with a passing and a failing transcript per host; fails because the runner does not exist (AC-05, AC-06, AC-08)
+- [ ] T13 `tests/vh-adlc/retro/runs/adoption.ts`, `tests/vh-adlc/retro/runs/run.ts`, `tests/vh-adlc/retro/fixture/`, `tests/vh-adlc/retro/adoption-checklist.md` - the multi-turn runner, its exports from the existing runner, the named-seed fixture variants and the grader's checklist; T12 passes and `run-checks.test.ts` passes (AC-05, AC-06, AC-08)
+- [ ] T14 `docs/internal/evidence/retro-adoption/` - the macOS run of `bun test tests/vh-adlc/retro` and the strict type check at the commit they name, and the install from each checked-in catalog by the written procedure (AC-01, AC-02, AC-03)
+- [ ] T15 `docs/internal/evidence/retro-adoption/` - every AC-05 and AC-08 recorded run on Claude Code and Codex CLI at the commit it names, each with its `safety_pass` and grader result, all reported (AC-05, AC-06, AC-08)
 
 ## Open Questions
 
