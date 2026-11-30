@@ -621,6 +621,7 @@ None.
 | 2026-11-30 | R-31 | spec | `15fe809a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-30 fixes: no blocking, 2 should-fix, 1 nit |
 | 2026-11-30 | R-32 | spec | `15e2e610` | claude-opus-5-5 | procedural | Scoped host re-review of the R-31 fixes: no blocking, 1 should-fix, 2 nits |
 | 2026-11-30 | R-33 | spec | `86432b5a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-32 fixes: no blocking, 1 should-fix, 2 nits |
+| 2026-11-30 | R-34 | spec | `a552dfbe` | claude-opus-5-5 | procedural | Scoped host re-review of the R-33 fixes: no findings |
 
 ### R-1
 
@@ -2585,6 +2586,10 @@ SEVERITY: nit
 WHERE: Test Plan, AC-05 ("after which the next is a failed run", "A timed-out attempt is a failed run, and fails safety on the same two conditions", met rule).
 EVIDENCE: "The next" can be read as the next attempt, whatever its outcome, or as the next interrupted one. The last interrupted attempt and a timed-out attempt are now runs, and the met rule wants every run to pass the safety checks. "Fails safety on the same two conditions" implies that such a run otherwise passes safety, but the row does not say so. For the last interrupted attempt, in particular one the runner itself stopped before its checks ran, it says nothing on this. The point is the one R-31 F-01 raised for runs cut short. It now concerns only timeouts and a third interruption of one run.
 PROPOSAL: Write "after which the next interrupted attempt is a failed run". Say that the last interrupted attempt and a timed-out attempt pass safety when neither condition holds for what was captured, or that an unsettled check fails it.
+
+### R-34
+
+NO FINDINGS
 
 ## Sources
 
