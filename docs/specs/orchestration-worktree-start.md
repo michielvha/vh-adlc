@@ -191,6 +191,7 @@ None.
 | 2026-11-30 | R-8 | spec | `275ce635` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix, 2 nit |
 | 2026-11-30 | R-9 | spec | `0e174295` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
 | 2026-11-30 | R-10 | spec | `cec64a25` | gpt-6.2-sol | procedural | 1 blocking, 0 should-fix, 1 nit |
+| 2026-11-30 | R-11 | spec | `cec64a25` | claude-opus-5-5 | procedural | host gate the owner allowed on #239 when Codex blocks only on #245; 0 blocking, 2 should-fix, 0 nit |
 
 ### R-1
 
@@ -869,6 +870,22 @@ SEVERITY: nit
 WHERE: Design / Test changes, Test Plan / AC-01
 EVIDENCE: The revision after R-9 retains three must-fail examples in the AC-01 row and gives no explicit must-pass example for the case-sensitive matcher. The pinned feature-document convention requires both in a row that judges free text with a pattern.
 PROPOSAL: Name the unmodified reference with all six sentences in their assigned sections as the must-pass example, and give the expected result for both checks.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Required sentences (S-61 and S-63)
+EVIDENCE: S-61 and S-63 bind the sub-session ("A sub-session never uses `EnterWorktree` or `ExitWorktree`", "it uses `git worktree add`"), but they are added only to `plugins/vh-adlc/references/orchestrate.md`, and Scope leaves skills, `loop.md` and `authority.md` unchanged. Only `vh-adlc-orchestrate` tells its session to follow that page (`plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, Start step 3). A sub-session runs its own operation, and `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:59` still tells it to enter a worktree with the host's tool when it gets `enter-host-worktree`. S-16 lists what the brief names and these two rules are not in that list, so no sentence has the orchestrator pass them on. The section name "The brief" suggests it, and inherited S-17 and S-48 have the same form, but an orchestrator that fills in exactly S-16 leaves the sub-session unaware of the ban that answers the recorded incident. This wording was already there before the last revision. It is in the section the diff changes.
+PROPOSAL: Have S-61 or a short clause beside it say that the brief tells the sub-session these rules, for example "The brief tells the sub-session that it never uses `EnterWorktree` or `ExitWorktree`". No new machinery is needed.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Required sentences (S-60 and S-61), Design / the paragraph after S-68
+EVIDENCE: The last revision replaced S-60's "a claimed feature in its owning linked worktree" and "ask the owner when no path gives that start" with "Start every sub-session in its own worktree", and says S-15 and S-43 "still say which worktree that is". S-15 sends a claimed feature to its owning worktree (`plugins/vh-adlc/references/orchestrate.md:95`). For a feature claimed under the default `implement_worktree: shared`, that can be the primary checkout. S-60 and S-15 then disagree, and S-61's statement that a session started in its worktree "is already isolated" is false there. S-61's stop covers only an operation that answers `enter-host-worktree`, and `isolation()` returns `continue` for `shared` (`plugins/vh-adlc/scripts/loop/claim.ts:75`). Claude Code's docs say a background session in the shared checkout cannot use its edit tools until it moves into a worktree, which is the call S-61 forbids (https://code.claude.com/docs/en/agent-view#how-file-edits-are-isolated). The harm is limited to a stuck or improvised session, since new work items already start in fresh worktrees. The stated limit on the launch command, its arguments and the launch record does not name this case.
+PROPOSAL: Widen S-61's last clause so the sub-session also stops and reports when the host itself requires `EnterWorktree` before it can edit. Alternatively, state the primary-checkout claim as a Scope limit, leaving it to S-04's rule to ask the owner.
 
 ## Sources
 
