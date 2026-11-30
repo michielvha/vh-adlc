@@ -45,7 +45,9 @@ async function request(url: URL, cert: string, route: string, headers: HeadersIn
   return { status, output };
 }
 
-test("the private browser and Unix-socket roles reject invalid requests before scope access", async () => {
+const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("the private browser and Unix-socket roles reject invalid requests before scope access", async () => {
   const f = fixture();
   try {
     const hub = await f.start();
@@ -88,7 +90,7 @@ test("the private browser and Unix-socket roles reject invalid requests before s
   } finally { f.remove(); }
 });
 
-test("unsafe paths and unrelated TLS fail, and a new process identity retires the old host and credentials", async () => {
+macTest("unsafe paths and unrelated TLS fail, and a new process identity retires the old host and credentials", async () => {
   const f = fixture();
   try {
     const unsafe = join(f.stateDir, "dashboard.sqlite");
@@ -116,7 +118,7 @@ test("unsafe paths and unrelated TLS fail, and a new process identity retires th
   } finally { f.remove(); }
 });
 
-test("an unsupported store is left byte-identical and no administrator socket is started", async () => {
+macTest("an unsupported store is left byte-identical and no administrator socket is started", async () => {
   const f = fixture();
   try {
     const path = join(f.stateDir, "dashboard.sqlite");

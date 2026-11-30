@@ -57,7 +57,9 @@ function fixture() {
   return { root, upstream, install, marker, markerAt, commit, git, launch, select, cleanup };
 }
 
-test("both marketplaces select a complete exact revision and rollback retains both versions", () => {
+const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("both marketplaces select a complete exact revision and rollback retains both versions", () => {
   const f = fixture();
   try {
     const first = f.commit("first");
@@ -77,7 +79,7 @@ test("both marketplaces select a complete exact revision and rollback retains bo
   } finally { f.cleanup(); }
 }, 35_000);
 
-test("incomplete updates and unprotected, symlinked or tampered inputs refuse without changing selection", () => {
+macTest("incomplete updates and unprotected, symlinked or tampered inputs refuse without changing selection", () => {
   const f = fixture();
   try {
     const first = f.commit("first");

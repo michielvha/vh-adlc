@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
-import { browserProfile, makeFixture, owner, publish, scope } from "./private-hub.mjs";
+import { browserProfile, makeFixture, owner, publish, scope, wrongCertificates } from "./private-hub.mjs";
 
 export async function hubBrowserJourney({ chromium, firefox }, captures) {
   await mkdir(captures, { recursive: true });
@@ -65,7 +65,12 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const snapshot = (label) => page.screenshot({ path: join(captures, `${engine}-${label}.png`), fullPage: true });
       const status = (state) => page.locator("#read-status").getByText(state, { exact: true });
       const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.route("**" + scope + "/view", (route) => route.fulfill({ status: 503 }));
       await page.goto(hub.url.href);
+      await status("Unavailable").waitFor();
+      await snapshot("unavailable");
+      await page.unroute("**" + scope + "/view");
+      await refresh();
       await status("Empty").waitFor();
       await snapshot("empty");
       const call = owner(hub);
@@ -139,9 +144,20 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.deepEqual(errors, []);
       assert.deepEqual(outgoing, []);
 
+      const retired = hub.url;
+      const tlsReplacements = await wrongCertificates(fixture, retired);
+      hub.close();
+      for (const tls of [undefined, ...tlsReplacements]) {
+        let requests = 0;
+        const replacement = Bun.serve({ hostname: "127.0.0.1", port: Number(retired.port), ...(tls ? { tls } : {}),
+          fetch: () => { requests += 1; return Response.json({ accepted: true }); } });
+        try {
+          await assert.rejects(page.goto(retired.href, { timeout: 4_000 }), /ERR_|SSL|SEC_ERROR|PR_END_OF_FILE/i);
+          assert.equal(requests, 0);
+        } finally { await replacement.stop(true); }
+      }
       await context.close();
       context = undefined;
-      hub.close();
       hub = await fixture.start();
       context = await attach();
       const restarted = await context.newPage();

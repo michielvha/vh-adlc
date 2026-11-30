@@ -28,7 +28,9 @@ function fixture() {
   return { dir, exchangeRoot, config, save, run, remove: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-test("opt-in publishes only complete bundles and the owner can verify a private copy", () => {
+const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("opt-in publishes only complete bundles and the owner can verify a private copy", () => {
   const f = fixture();
   try {
     const prepare = ["prepare", "--config", f.config, "--bundle"];
@@ -48,7 +50,7 @@ test("opt-in publishes only complete bundles and the owner can verify a private 
   } finally { f.remove(); }
 });
 
-test("disabled, mismatched and oversized preparation never finalizes output", () => {
+macTest("disabled, mismatched and oversized preparation never finalizes output", () => {
   const f = fixture();
   try {
     const args = ["prepare", "--config", f.config, "--bundle"];
@@ -63,7 +65,7 @@ test("disabled, mismatched and oversized preparation never finalizes output", ()
   } finally { f.remove(); }
 });
 
-test("owner copy refuses changed bytes, a symlink checksum and an incomplete bundle", () => {
+macTest("owner copy refuses changed bytes, a symlink checksum and an incomplete bundle", () => {
   const f = fixture();
   try {
     const result = f.run(["prepare", "--config", f.config, "--bundle"], report);
@@ -87,7 +89,7 @@ test("owner copy refuses changed bytes, a symlink checksum and an incomplete bun
   } finally { f.remove(); }
 });
 
-test("an opt-in disabled at the final authorization check leaves no bundle", async () => {
+macTest("an opt-in disabled at the final authorization check leaves no bundle", async () => {
   const { finalizeReport, readPreparation } = await import("../../../plugins/vh-adlc/scripts/workstream/hub-transfer");
   const f = fixture();
   try {

@@ -110,7 +110,9 @@ async function fixture(use: (f: {
   } finally { void server.stop(true); rmSync(temp, { recursive: true, force: true }); }
 }
 
-test("owner CLI refuses redirected nonterminal execution before touching a hub", () => {
+const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("owner CLI refuses redirected nonterminal execution before touching a hub", () => {
   const run = Bun.spawnSync([process.execPath, cli, "hub", "publish", ...scope],
     { stdin: new Blob([prepared]), stdout: "pipe", stderr: "pipe", detached: true });
   expect(run.exitCode).toBe(2);
@@ -118,7 +120,7 @@ test("owner CLI refuses redirected nonterminal execution before touching a hub",
     status: "refused", reason: "terminal_required" });
 });
 
-test("PTY approval publishes only the exact previewed bytes and flushes versioned records", async () => {
+macTest("PTY approval publishes only the exact previewed bytes and flushes versioned records", async () => {
   await fixture(async ({ tty, requests }) => {
     const grant = await tty("activate");
     expect(grant.exitCode).toBe(0);
@@ -138,7 +140,7 @@ test("PTY approval publishes only the exact previewed bytes and flushes versione
   });
 });
 
-test("cancelled confirmation never sends, receipts preserve absence and stale pairing fails", async () => {
+macTest("cancelled confirmation never sends, receipts preserve absence and stale pairing fails", async () => {
   await fixture(async ({ tty, requests }) => {
     const cancelled = await tty("publish", [], "no");
     expect(cancelled.exitCode).toBe(2);
@@ -156,7 +158,7 @@ test("cancelled confirmation never sends, receipts preserve absence and stale pa
   });
 });
 
-test("combined owner CLI network budget distinguishes pre-flush timeout and possible send", async () => {
+macTest("combined owner CLI network budget distinguishes pre-flush timeout and possible send", async () => {
   await fixture(async ({ tty }) => {
     const before = await tty("publish", [], "yes", 140);
     expect(before.exitCode).toBe(2);

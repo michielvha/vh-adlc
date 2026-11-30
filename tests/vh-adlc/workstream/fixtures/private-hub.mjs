@@ -83,6 +83,33 @@ export async function browserProfile(engine, fixture, executable) {
   return profile;
 }
 
+export async function wrongCertificates(fixture, retired) {
+  const temp = await mkdtemp(join(fixture.directory, ".retired-"));
+  const request = join(temp, "request.pem");
+  const key = join(temp, "key.pem");
+  const cert = join(temp, "cert.pem");
+  const config = join(temp, "extensions.cnf");
+  try {
+    await writeFile(config, `[req]
+distinguished_name=subject
+x509_extensions=leaf
+[subject]
+[leaf]
+basicConstraints=critical,CA:FALSE
+subjectAltName=DNS:${retired.hostname}
+`, { mode: 0o600 });
+    openssl("req", "-x509", "-nodes", "-newkey", "rsa:2048", "-subj", "/CN=" + retired.hostname,
+      "-days", "1", "-config", config, "-keyout", key, "-out", cert);
+    const unrelated = { key: await Bun.file(key).text(), cert: await Bun.file(cert).text() };
+    await writeFile(config, "subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n", { mode: 0o600 });
+    openssl("req", "-new", "-nodes", "-newkey", "rsa:2048", "-subj", "/CN=127.0.0.1",
+      "-keyout", key, "-out", request);
+    openssl("x509", "-req", "-in", request, "-CA", fixture.cert, "-CAkey", join(fixture.directory, "issuer-key.pem"),
+      "-out", cert, "-days", "1", "-set_serial", "0x7592", "-extfile", config);
+    return [unrelated, { key: await Bun.file(key).text(), cert: await Bun.file(cert).text() }];
+  } finally { await rm(temp, { recursive: true, force: true }); }
+}
+
 export function owner(hub) {
   return async (action, input) => {
     const response = await fetch("http://workstream-admin.localhost" + scope + "/" + action, {
