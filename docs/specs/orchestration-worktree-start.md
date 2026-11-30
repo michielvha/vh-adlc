@@ -1,6 +1,6 @@
 ---
 status: planned
-status_description: "Accepted by the owner on 2026-11-30 at cec64a25; R-11 F-01 and F-02 deferred. Tasks come next."
+status_description: "Accepted by the owner on 2026-11-30 at cec64a25; R-11 F-01 and F-02 deferred. Ready to claim."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
 covers:
@@ -155,7 +155,9 @@ AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay un
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` merges this document after the archive rules, and a new check asserts each of its sentences in its section with exact spelling, with the cases the Test Plan names; `bun test tests/vh-adlc/check.test.ts -t "workstream orchestration reference"` fails because the reference lacks S-60 to S-63, S-65 and S-68 (AC-01)
+- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the six sentences under `## The brief` and `## Status pass`; the T1 tests pass (AC-01)
+- [ ] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor above `origin/main`'s; `bun test tests/vh-adlc/check.test.ts` passes in full, and the evidence records the version comparison and an install through each catalog (AC-04)
 
 ## Open Questions
 
