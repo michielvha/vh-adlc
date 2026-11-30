@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Cut to the owner's five rules after spec review R-9; waits for a new Codex spec review and the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-11-30 at cec64a25; R-11 F-01 and F-02 deferred. Tasks come next."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
 covers:
@@ -176,6 +176,8 @@ None.
 - D-11: Ignored files lost before a session copies them, and a check that it copied them, tracked in https://github.com/michielvha/vh-adlc/issues/245. From: R-7 F-02, stated limit. Verdict: pending.
 - D-12: The ignored-files sentence for a sub-session, tracked in https://github.com/michielvha/vh-adlc/issues/245. From: owner cut on 2026-11-30. Verdict: pending.
 - D-13: The launch command, its arguments, the launch record and the `Worktree provisioning` field change. From: owner cut on 2026-11-30. Verdict: pending.
+- D-14: A sentence saying the brief passes the sub-session rules on. From: R-11 F-01, deferred at acceptance. Verdict: pending.
+- D-15: A claimed feature in the primary checkout, where the host may require the call S-61 forbids. From: R-11 F-02, deferred at acceptance. Verdict: pending.
 
 ## Review Log
 
@@ -192,6 +194,7 @@ None.
 | 2026-11-30 | R-9 | spec | `0e174295` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
 | 2026-11-30 | R-10 | spec | `cec64a25` | gpt-6.2-sol | procedural | 1 blocking, 0 should-fix, 1 nit |
 | 2026-11-30 | R-11 | spec | `cec64a25` | claude-opus-5-5 | procedural | host gate the owner allowed on #239 when Codex blocks only on #245; 0 blocking, 2 should-fix, 0 nit |
+| 2026-11-30 | R-11 | spec | `cec64a25` | n/a | n/a | accepted by owner |
 
 ### R-1
 
