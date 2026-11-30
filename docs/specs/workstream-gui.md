@@ -502,6 +502,7 @@ None.
 | 2026-11-30 | R-18 | spec | `d19ec56604b76e47a79662fb12d7223c41403c3b` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 1 nit |
 | 2026-11-30 | R-19 | spec | `dbf9a906bbe9e633e50404ac663af85d02eab7bd` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix, 2 nit |
 | 2026-11-30 | R-20 | spec | `8a256bad8414298ff621784bd57530c38f105d7b` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
+| 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix, 1 nit |
 
 ### R-1
 
@@ -2418,6 +2419,64 @@ SEVERITY: nit
 WHERE: Test Plan AC-01, AC-02 and AC-03
 EVIDENCE: The revised rows at `docs/specs/workstream-gui.md:430-432` still repeat checks for known-empty and unknown history, event ID reuse across grants, exact replay after a newer publication, same-revision recovery and changed pairing retry fields. Several of the later instructions already state stronger outcomes for the same behavior. The pinned `conventions/test-strategy.md:29-43` calls for one proof per behavior at the lowest layer that can establish it.
 PROPOSAL: Keep the strongest assertion for each repeated check. Keep browser checks that independently establish visible state or navigation.
+
+### R-21
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing), AC-02, Test Plan AC-02
+EVIDENCE: `docs/specs/workstream-gui.md:308-320` requires the hub to reject future observations against actual UTC at issuance and commit. The revised proof at line 443 puts UTC behind effective time but leaves the observation's position relative to effective time unspecified. An observation ahead of both clocks would let an effective-clock-only check pass. The proof can also pass if the CLI refuses before the commit request reaches the hub.
+PROPOSAL: Call both authenticated hub endpoints directly with an otherwise eligible observation later than actual UTC and at or before effective time. Obtain the commit attempt before the clock correction, then require an observation-field refusal and unchanged report and receipts.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02 and AC-05, Test Plan AC-02, AC-05 and the documentation plan
+EVIDENCE: `docs/specs/workstream-gui.md:193-198` requires the exchange permissions to let the harness create bundles and the owner read them. The new procedure at lines 213-216 requires the owner to remove bundles from that exchange. The stated access requirements can be met by an ACL that leaves the owner unable to remove them. Lines 218-225 constrain how the owner opens a bundle for copying, but the cleanup procedure does not say how to handle a bundle that changed after that copy.
+PROPOSAL: Define the designated owner's effective cleanup permissions and how cleanup verifies the selected bundle under the exchange root. Rehearse cleanup as that UID and require a changed selection or active staging directory to be left alone.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and the documentation plan
+EVIDENCE: `docs/specs/workstream-gui.md:208-216` gives each successful quiet pass a unique completed bundle. The revised cleanup covers a selected bundle after commit and abandoned staging. It leaves out completed bundles the owner never selects or can no longer publish. Routine passes run before admissions and after sub-session reports, so these bundles can accumulate during ordinary use. `plugins/vh-adlc/references/orchestrate.md:108-121`
+PROPOSAL: Document how the owner discards a completed bundle they no longer need, including one they never published. Rehearse that case alongside consumed and abandoned bundle cleanup.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing, Dashboard and native links), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: `docs/specs/workstream-gui.md:248-256` requires explicit bounds, normalization and a `historyRange` field refusal for invalid bounds. The revised AC-01 proof checks distinct UTC bounds and refusal of a reversed pair, but does not require offset-bearing input, a malformed timestamp, a source with only one bound, or the named field on refusal. A UTC-only parser can pass the specified checks while rejecting valid offset-bearing input. [RFC 3339, section 5.6](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6)
+PROPOSAL: Use distinct declared bounds with nonzero offsets and assert their exact UTC instants in the prepared report and rendered view, including after rebuild. Assert omission for a source with only one bound and a `historyRange` refusal for malformed or reversed bounds.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-05, AC-06 and AC-08
+EVIDENCE: `docs/specs/workstream-gui.md:105-112` now requires the receiving hub to reject unsupported `schemaVersion` before mutable state access and the CLI to preserve `unsupported_api`. The revised AC-05 proof at line 446 checks the direct API refusal and absence of state changes. A handler can still read mutable state first and pass. AC-02's generic API mismatch can pass at CLI discovery even if the CLI loses the reason when the receiving hub refuses the mutation.
+PROPOSAL: Observe that neither invalid-version request reaches mutable state access. Separately let CLI discovery succeed and make the receiving hub return `unsupported_api`, then assert the CLI's exact refusal record and exit for that stage.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The revised AC-06 proof at `docs/specs/workstream-gui.md:447` checks that a later retired-grant request produces neither receipt nor navigation. A publication that changes the report before refusing can pass that check. The revised AC-08 proof at line 448 drops the explicit no-redirect assertion and observes browser navigation alone. That can pass if the browser fails to follow a redirect the hub should have refused. The design requires the hub to reject both operations at lines 281-290 and 418-424.
+PROPOSAL: After withdrawal, independently assert rejection of the old-grant publication and redirect, including unchanged report and receipts and a response without a redirect destination. Check the original route at the hub both before and after new-grant activation on restart, alongside the browser checks.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Browser and owner API, Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: `docs/specs/workstream-gui.md:184-205` limits preparation to the approved scope and display source. The revised finalization rule checks that the opt-in still names the same values. It does not say to compare those values with the staged report before making it available for transfer. A well-formed report carrying a different source can pass the stated finalization checks, then fail only at owner publication under lines 232-240. The new AC-02 case changes the opt-in and does not exercise a mismatched report under a stable opt-in.
+PROPOSAL: Require the staged report's scope and source to match the verified opt-in before finalization. Keep the opt-in unchanged in a negative fixture and verify that a well-formed report carrying different values leaves no completed bundle.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan AC-01, AC-02, AC-03 and AC-08
+EVIDENCE: `docs/specs/workstream-gui.md:442-444` repeats checks for coverage states, metadata timeout, post-flush indeterminacy, cross-grant event IDs, committed replay, same-revision recovery and pairing retry fields. Line 448 activates the new grant for the added restart check, then asks to activate again before publishing without giving the second activation a separate purpose. The pinned `conventions/test-strategy.md:29-43` calls for one proof per behavior at the lowest layer that establishes it.
+PROPOSAL: Keep the strongest assertion for each repeated check and retain browser checks that establish a distinct visible result. Publish under the grant already activated in the restart fixture.
 
 ## Sources
 
