@@ -65,9 +65,13 @@ Use synthetic conversations for reply checks. In an ordinary authorized interact
 ## Acceptance Criteria
 
 - [ ] AC-01: An explicit handoff request yields one complete Markdown note in the reply. The owner can copy, save and open it as ordinary Markdown.
+      Evidence: R-17 returned not verified. The authenticated native trial is pending.
 - [ ] AC-04: Codex and Claude Code load the exact candidate from their native installs. Antigravity discovers the exact local package. The public guides describe the operation and continuation.
+      Evidence: R-17 returned not verified. The authenticated native trial is pending.
 - [ ] AC-05: The note preserves the context needed to resume, identifies missing or stale evidence and omits sensitive material.
+      Evidence: R-17 returned not verified. The authenticated native trial is pending.
 - [ ] AC-06: The installed skill directs the client to use only facts already in the conversation and keep export in the reply.
+      Evidence: R-17 returned not verified. The authenticated native trial is pending.
 
 ## Test Plan
 
@@ -124,6 +128,7 @@ None.
 | 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | gpt-6.2-sol | procedural | 3 should-fix |
 | 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-16 | spec | `e7aa39d6666516c35eadcb117be5d203f0c8d29a` | gpt-6.2-sol | procedural | 8 should-fix |
+| 2026-12-01 | R-17 | implementation | `c13eeede7a705c61c5655fd65caa5a74c5874d2a` | gpt-6.2-sol | procedural | 4 not verified |
 
 ### R-1
 
@@ -1012,6 +1017,44 @@ WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, A
 EVIDENCE: The updated inventory at `docs/get-started/installation.md:118-135` lists `vh-adlc-handoff` and then says the first operation uses the installer to fetch the binary and may request access to the pinned documentation cache. Handoff can be the first operation. Its installed instructions explicitly forbid tools at `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md:9-15`, consistent with the spec's reply-only design.
 PROPOSAL: Limit the installation guide's first-use bootstrap description to operations that use the binary and pinned conventions. Make the tool-free handoff path clear to someone choosing it immediately after plugin installation.
 
+### R-17
+
+CRITERION: AC-01 An explicit handoff request yields one complete Markdown note in the reply. The owner can copy, save and open it as ordinary Markdown.
+VERDICT: not verified
+EVIDENCE: At the target, a synthetic note preserved the nested `git status --short` block and the following prose when saved and reopened. Both native profiles reinstalled the prior package. The isolated profiles had no authenticated model sessions, so I did not observe a live handoff reply or fresh-session continuation after rollback.
+
+CRITERION: AC-04 Codex and Claude Code load the exact candidate from their native installs. Antigravity discovers the exact local package. The public guides describe the operation and continuation.
+VERDICT: not verified
+EVIDENCE: At the target, Codex 0.167.2 and Claude Code 2.1.332 installed matching 0.44.1 package bytes and sent the exact skill instructions to a local test endpoint after fresh installs and same-profile upgrades. Antigravity 1.5.20 listed the handoff skill from a byte-matched local copy. I inspected the installation and continuation guides. The focused run passed 94 tests. I stopped the full package run after it reported 13 failures and reproduced the first 10 on the pre-feature baseline. Live guide continuation remains unverified.
+
+CRITERION: AC-05 The note preserves the context needed to resume, identifies missing or stale evidence and omits sensitive material.
+VERDICT: not verified
+EVIDENCE: At the target, the saved-note verifier rejected a missing required phrase and a case-variant sensitive phrase. It accepted synthetic notes that reversed an observed result, invented an unseen artifact fact, treated stale Git information as current and paraphrased sensitive material. The prescribed live reply checks were unavailable in the isolated profiles.
+
+CRITERION: AC-06 The installed skill directs the client to use only facts already in the conversation and keep export in the reply.
+VERDICT: not verified
+EVIDENCE: At the target, the exact installed instructions reached the local test endpoint for the documented invocations in both CLIs and were absent from fresh description-only turns. The Codex quoted-token turn loaded the instructions as expected. The Antigravity copy held the same instructions. The endpoint returned fixed replies, so the required live reply behavior, zero tool calls and workspace preservation remain unverified.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-05 and AC-06, Tasks T5, `tests/vh-adlc/handoff/verify-note.ts:19-27`, `tests/vh-adlc/handoff/fixtures/replies.ts:17-43`
+EVIDENCE: `verifyNote` accepted a synthetic reply that changed the failed smoke check to a pass, invented an import count, treated stale Git information as current and paraphrased the sensitive fragment. It also accepted invented Git state in both the unknown-Git and known non-Git fixtures.
+PROPOSAL: Keep the literal canary checks and compare captured replies with the fixture facts for accuracy, uncertainty and disclosure. Add examples that exercise reversed results, invented state and paraphrased sensitive content.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Export, Test Plan AC-01, `tests/vh-adlc/handoff/verify-note.ts:5-16`
+EVIDENCE: `extractMarkdown` rejected an unlabelled four-backtick fence that rendered as one copyable code block with the full nested command and following prose. It also accepted a four-space-indented closing marker that the Markdown renderer retained inside the copied content.
+PROPOSAL: Accept valid unlabelled fences and check closing markers using Markdown indentation rules. Exercise both cases with the nested command and following prose.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan AC-06, `tests/vh-adlc/handoff/reply.test.ts:7-18`
+EVIDENCE: The quoted-token assertions inspect the fixture strings. In the native request captures, a later unrelated Codex turn and a later quoted Claude Code turn both retained the earlier instruction block in conversation history. A search across the entire request can mistake that retained block for a new invocation.
+PROPOSAL: Check each turn for newly added skill instructions or a new slash expansion. Use a fresh Codex session for the quoted-token fixture and inspect the corresponding live replies for whether a note was produced.
 
 ## Sources
 
