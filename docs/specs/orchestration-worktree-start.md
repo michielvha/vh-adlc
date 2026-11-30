@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built on feat/orchestration-worktree-start; waits for the Codex implementation review and Linux CI."
+status: complete
+status_description: "Built on feat/orchestration-worktree-start; Codex implementation review R-12 met both criteria at c449bcb0. Linux CI on the PR is still due."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 branch: feat/orchestration-worktree-start
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
