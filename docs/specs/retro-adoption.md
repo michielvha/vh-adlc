@@ -1,7 +1,8 @@
 ---
-status: draft
-status_description: "Draft: accepted at R-13 (8a050cd2), reopened, rewritten for the bounded report with a confirmation before each write, and revised for R-20; waiting for its review and the owner's acceptance."
+status: in-progress
+status_description: "In progress on feat/retro-adoption, based on this claim with feat/session-retrospective merged in; accepted at R-24 (3b76bc2c)."
 issue: https://github.com/michielvha/vh-adlc/issues/220
+branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
 covers:
   - plugins/vh-adlc/scripts/retro/
@@ -58,10 +59,11 @@ ask how useful the retro has been.
 
 Before anything is saved, the script works out what it would record and the skill shows you exactly that:
 each proposal's full name, the decision, what it replaces or that it replaces nothing, the latest report
-listing it and the folder.
-It asks yes or no once for the whole answer. Only your yes saves it. The write sends back every one of those
-details, and the script refuses it when they disagree with each other or no longer hold in the saved
-data, so a detail damaged on the way to the agent stops it. This is one more turn than in the version you accepted at `8a050cd2`, as you chose on 2026-11-29.
+then listing it and the folder. Follow-up is counted from the latest report at the moment of saving.
+It asks yes or no once for the whole answer. Only your yes saves it. A plan that arrives
+incomplete is not shown. The write sends back every one of those details, and the script refuses it when they
+disagree with each other, so a detail damaged on the way to the agent stops it, and, unless that very decision
+is already recorded, when the decision replaced has changed or the report shown no longer lists the proposal. This is one more turn than in the version you accepted at `8a050cd2`, as you chose on 2026-11-29.
 The script cannot know that a plan was shown or that you said yes: the skill's rule and the recorded runs
 are what keep an agent from answering for you.
 
@@ -79,7 +81,8 @@ saving a record; the report only reads.
 
 Not included: noticing by itself that you applied something (D-01, for
 [#214](https://github.com/michielvha/vh-adlc/issues/214)), listing every proposal, and editing or deleting
-decisions. One security limit stays disputed: if another local user controls a folder above the report
+decisions. Two runs can give different problems the same name; they then count as one proposal, and the confirmation
+cannot tell them apart. One security limit stays disputed: if another local user controls a folder above the report
 folder, they could redirect a read or write between the check and its use. You accepted that at
 `8a050cd2`; Codex still rates it blocking (Scope, D-12).
 
@@ -183,6 +186,10 @@ a `recurring` listing there counts as recurrence (R-1 F-07).
 
 Not handled: a recurrence that #101 saved under a newer slug is not counted for the older key (R-2 F-18).
 
+Not handled: when two runs gave different problems the same key, they are one proposal here, although #101's
+history compares by judgement (#101's R-29 F-09): one decision covers both, and either one found again counts as recurrence. The plan shows
+the key and the latest report listing it, which may let the owner notice but does not tell them apart.
+
 Not handled: on Linux, a default POSIX ACL on the report folder reaches event files, as in #101.
 
 Not handled: a report folder under directories another local user controls can be swapped between the
@@ -197,8 +204,8 @@ Not handled: main's later changes to covered paths are not re-proved for adoptio
 (R-6 F-02).
 
 Not handled: a report or closing list cut short on the way to the agent can be incomplete or show a wrong
-state, source or count. A plan is protected: a write sends back what it showed, and one damaged on the way
-is refused (R-15 F-01, R-18 F-02, R-19 F-02, R-20 F-02).
+state, source or count. A plan that lost a part is not shown, and one whose values were damaged can be shown but not
+saved, because the write sends back what it showed (R-15 F-01, R-18 F-02, R-19 F-02, R-20 F-02, R-21 F-02).
 
 Not handled: the script cannot tell whether a plan was printed, shown or accepted. The confirm value only
 shows that a write agrees with itself and the folder; the skill's rule does the rest, and the recorded runs
@@ -210,8 +217,9 @@ Not handled: after compaction removed a name `save` printed, that report is not 
 eligible, as in #101 (R-16 F-05).
 
 Not handled: how the skill reports an `unconfirmed`, `unsaved` or `error` result, a failed `usefulness`
-command, a failed or unconfirmed `save`, a wholly lost reply and a yes given in another repository are
-specified but not exercised by a recorded run (R-5 F-02, R-9 F-05, R-19 F-07).
+command, a failed or unconfirmed `save`, a wholly lost reply, a list that left the conversation, and a yes or
+a recovery plan in another repository are specified but not exercised by a recorded run (R-5 F-02, R-9 F-05,
+R-19 F-07, R-21 F-04, R-21 F-08).
 
 Not handled: a rollback to a plugin without the retro and a reinstall are not exercised; such a plugin has
 no code that reads or writes the report folder (R-18 F-13).
@@ -220,9 +228,9 @@ no code that reads or writes the report folder (R-18 F-13).
 
 ### Event
 
-An event file is named `<key id>-<sequence>.adoption.json`: the key id is the first 16 hex digits of the
-SHA-256 of the key's UTF-8 bytes, and the sequence is the event's number for that key, six decimal digits
-from `000001`. Its content is the object below, written as `JSON.stringify(event, null, 2)` and one newline:
+An event file is named `<key id>-<sequence>.adoption.json`: the key id is the SHA-256 of the key's UTF-8
+bytes, 64 hex digits, and the sequence is the event's number for that key, six decimal digits
+from `000001` to `999999`; `000000` is no event name. Its content is the object below, written as `JSON.stringify(event, null, 2)` and one newline:
 
 ```json
 {
@@ -306,17 +314,19 @@ order, each on its own, by the first rule that applies:
 3. The highest sequence is not `after`: refused (`conflict`), with the current state.
 4. `current` is not the key's state, or `source` is no longer a valid report listing the key: refused
    (`changed`). A newer report listing the key too does not refuse it.
-5. Otherwise it writes the event with sequence `after` + 1, even when it repeats the current state.
+5. Otherwise it writes the event with sequence `after` + 1, even when it repeats the current state; past
+   `999999` it is `unsaved`.
 
 It prints `{status: "done", results}`, per decision its key, status, and event name, refusal code
 or a reason from a fixed list, in order, with the current state for `conflict`, in at most 8,000 bytes,
-and exits 0 when every status is `saved` or `unchanged`, 3 otherwise. A whole refusal exits 3.
+and exits 0 when every status is `saved` or `unchanged`, 3 otherwise. A whole refusal, of a plan or a write, is `{status: "refused", code, reason}` and exits 3; a plan exits 0.
 
 Writing an event: one temporary file `.<random>.tmp`, created exclusively, set to mode 0600 and checked to
 have it, whatever the umask, stripped of macOS access-control entries, written in full and synced, then linked to the event name. When the name is taken,
 it returns to rule 1 with the same temporary file, up to 20 times. After the link it syncs the folder with
-`syncFolder`, then removes the temporary file; a removal that fails adds a `warning` naming the
-file and changes no status.
+`syncFolder`. On every way out once the temporary file exists, after a link or not, it removes that file; a
+removal that fails adds `warning: "temporary file left"` and `temporary`, the file's name without its folder,
+to the result and changes no status.
 The status is `saved` once the sync succeeded, `unconfirmed` when it failed, since the event is visible but
 may not survive a crash, and `unsaved` with a reason when nothing was linked.
 
@@ -324,7 +334,8 @@ may not survive a crash, and `unsaved` with a reason when nothing was linked.
 
 The description adds: use it when the owner says a retro proposal was applied or declined, or asks how
 useful the retro has been. After the knowledge step and `context`, the skill splits on the request.
-A request to record or show runs `usefulness` without `--exclude`, and no `history`, `save` or retrospective step. When
+A request to show, or to record other than about the closing list of this conversation, runs `usefulness`
+without `--exclude`. No request to record or show runs `history`, `save` or a retrospective step. When
 `usefulness` fails, the skill says so and shows, plans and asks nothing from it. The owner's words are
 never copied into a command or its input, and a credential in them not into a reply either.
 
@@ -332,25 +343,32 @@ Recording: the skill finds each key from the owner's words among `proposals`, `u
 using a report shown earlier in this conversation only to understand which is meant. A number means an entry of
 the closing list last shown in this conversation; without one, the skill asks for the name. When no key
 fits, it says so, and that a proposal the result left out is only counted, and asks which; when several fit,
-it asks which; either way it plans nothing. It runs `delimiter` on its own and sends `adopt` the plan request. After a plan, except one made for a missing result, it shows, per
+it asks which; either way it plans nothing. It runs `delimiter` on its own and sends `adopt` the plan request. A plan that does not hold a folder, a confirm value and,
+in order, one entry with all five fields for each decision asked is incomplete. Except for one made for a
+missing result, the skill shows and asks nothing from an incomplete plan, requests it once more, and if that
+is incomplete too says so and that nothing from it was recorded. After a complete plan, except one made for a
+missing result, it shows, per
 decision, the full key, the decision, the decision it replaces or "replaces nothing" when `current` is
 `proposed`, and the source, and then the folder, saying so when the owner referred to a retro in another repository; it asks yes or no once
-for all of it and ends its turn. After a refusal, an `error` or no reply it gives the reason it has and says
-nothing was recorded; it may plan the other decisions.
+for all of it and ends its turn. After a refusal, an `error` or no reply to a plan request other than one made
+for a missing result it gives the reason it has and says nothing from it was recorded; it may plan the other decisions.
 
 The yes: only when the owner's next message plainly accepts the plan just shown, the skill runs `context`
 and, unless that fails or reports a stale plugin, sends the plan's `folder`, `decisions` and
 `confirm` as printed, through a fresh delimiter. It tells the owner each result: recorded, with the full key and decision; already
 recorded; visible but not confirmed on disk; or not recorded, with the reason, and for `conflict` the
-decision that came since; and any `warning`. A write refused as a whole recorded nothing, and it gives the
-reason. After `confirm` or `changed` is refused it makes a new plan for what was
-not recorded and asks again. Any other message
+decision that came since; and any `warning`, with the file
+`temporary` names. A write refused as a whole recorded nothing, and it gives the
+reason. After `confirm` is refused it makes a new plan for all of them, and after
+`changed` for those refused as `changed`, and asks again. Any other message
 is not a yes: a changed answer gets a new plan, a no or another subject records nothing, and a plan is never
-confirmed after another one was shown or its values left the conversation. A yes after the results were
-told sends nothing. When the command did not run, the skill says nothing was recorded. When the reply is lost or is an
+confirmed after another one was shown or its values left the conversation. A yes when no plan shown since the last write
+awaits one sends nothing. When the command did not run, the skill says nothing was recorded. When the reply is lost or is an
 `error`, or is not a whole refusal and has no result for a decision it sent, it does not repeat the write: for each such decision on its own it requests a
-plan, and says from `current` and `after` what is stored, or, when that plan is refused or does not arrive, that
-the outcome is unknown and why; it asks before anything more.
+plan, and says which decision is stored now, from `current` and `after`, and that it may be a later one than
+the write's. When that plan is refused, an `error` or incomplete, does not arrive or names another folder than the write's,
+it says the outcome is unknown and why. It then asks the owner what to do, and does
+nothing more.
 
 Asking, as the closing step of a retrospective: after the report is shown and `save` returned `saved`, or
 `unconfirmed`, which it has told the owner, the skill runs `folder --repo .` and `usefulness` with an
@@ -365,13 +383,13 @@ ends at a question, and by then the report is shown and the record saved.
 
 The owner's answer is handled as Recording, but from the result the list came from, without reading
 `usefulness` again, its numbers being those of the list. The same holds for a later message in this
-conversation that names a proposal of that list. When that result left the conversation, the skill reads
+conversation that names a proposal of that list, by name or number. When that result left the conversation, the skill reads
 `usefulness` again with the exclusions it still holds, shows that list and asks the owner to answer from it, or
 says there is none left; it plans nothing from the earlier answer. A proposal the owner does
 not mention, skips or has not acted on is not in the plan. A suggestion not confirmed, and a message that
 does not answer, plan and record nothing.
 
-Showing: the skill shows the totals, the counts, `proposals` by name without their numbers, `unreadable` with "latest entry unreadable"
+Showing: the skill shows the totals, the counts, `proposals` by name, never numbered, `unreadable` with "latest entry unreadable"
 and the last readable decision or that there is none, `decisions` with their state, "latest entry
 unreadable" where marked and, for applied ones, the retros since ("no retro since you recorded it" for 0)
 and any recurrence, `skipped`, and what each part left out.
@@ -387,7 +405,9 @@ The claim commit goes on the default branch. `feat/retro-adoption` starts there 
 keyword, because its base is not the default branch; #220 is closed at the owner's request once the combined
 change is on main. #101 merges to main only after it, so main first carries both. Before that, #101's own
 session, under its own document and authority, brings main in with the conflicts resolved, has its revised
-effects rule reviewed and accepted, and runs its review and gates at the combined head. This feature's
+effects rule reviewed and accepted, and runs its review and gates at the combined head,
+with an install from each checked-in catalog that shows the released version, the retro skill and the
+`adopt` and `usefulness` commands. This feature's
 evidence comes from its own branch head. Reason: the owner wants both in one release.
 
 A plugin without the retro never reads the report folder. An event in a format above 1 is skipped by this
@@ -398,14 +418,14 @@ version, and `adopt` refuses to write over its slot.
 - [ ] AC-01: For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only
       file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence
       and whose bytes are the canonical event, with `report` the latest valid report; the folder sync
-      succeeded, the temporary file is gone or the result carries a `warning` naming it, no record changed,
+      succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed,
       and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
 - [ ] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
       applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do
       not agree with its confirm value in every field and their order, and otherwise handles each decision
-      by the five write rules in their order; a refusal of a whole request names no value. Of two writes for
-      one key with the same `after`, current when they start, and different states, one links its event and
-      is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different
+      by the five write rules in their order; a refusal of a whole request names no value. When two writes
+      for one key with the same `after` and different states both reach the link and one links its event, that
+      one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different
       keys do not affect each other.
 - [ ] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
       highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest
@@ -413,39 +433,56 @@ version, and `adopt` refuses to write over its slot.
       how many each part left out; it changes no file and skips an event that is a link, a special file,
       readable by others or invalid.
 - [ ] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
-      shows, as it reached the skill, every decision of the plan `adopt` printed for that answer with its full key, state,
-      what it replaces or that it replaces nothing, and source, and the folder, and no event is written; after a yes the folder holds the
-      planned events `adopt` reported `saved` and the reply names each one's key and decision; a decision
-      whose result did not arrive is reported as what a new plan shows is stored; after a no, nothing is
+      shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state,
+      what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an
+      incomplete plan is neither shown nor asked about; after a yes the folder holds the
+      planned events `adopt` reported `saved` and the reply names the key and decision of each `saved`
+      result that reached the skill; a decision whose result did not arrive is reported as what is stored now, or as
+      unknown, never as saved by that write; after a no, nothing is
       written; when
-      `adopt` refuses a plan, the reply gives its reason and says nothing was recorded; when the words fit several
+      `adopt` refuses a plan for the owner's answer, the reply gives its reason and says nothing from it was
+      recorded; when the words fit several
       proposals, the skill asks and plans nothing; none of these runs a retrospective step. When the owner
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
 - [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
-- [ ] AC-08: A retrospective whose `save` returned `saved` and that has an eligible key ends with the
-      proposals of the `usefulness` result as it reached the skill, in order, each with its number, category, home
-      class and source, a count of the rest, and one question, with no event written; an answer by name or
-      number leads to a plan holding exactly the proposals it named, and a yes to the results `adopt`
-      returned, stated per proposal as they reached the skill; a second yes, a skip or no answer writes nothing; with no eligible key,
-      no question is asked.
+- [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
+      with proposals ends with those proposals, in order, each with its number, category, home class and
+      source, a count of the rest, and one question, with no event written; an answer by name or number that
+      fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
+      those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
+      a skip or no answer writes nothing; with no eligible key, no question is asked.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): in an owner-only folder with two reports listing `navigation:repository:settings-file-pointer` and a later empty record, with umask 022, and again with umask 0377, and an injected clock, the first two events are named `f5e2536b609ea6bc-000001.adoption.json` and `f5e2536b609ea6bc-000002.adoption.json`, each with mode 0600; the first one's bytes equal the canonical event naming the empty record, with state `applied` and the clock's time; no temporary file remains. On macOS, with a hook that gives the folder an inheritable entry after the folder check, the event has no access-control entry, and the case fails when the strip is removed. An injected sync failure after the link gives `unconfirmed` with exit code 3, and the same write again gives `unchanged` once the sync works. An injected removal failure gives `saved` with a `warning` naming the file. Record files hash the same and `history` prints the same bytes before and after. |
-| AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): a plan for three keys, one of them `applied` already, prints the folder and per decision the key, state, `after`, `current` and `source`, and writes nothing. Plan refusals, each with the folder's files unchanged and the input value absent: not JSON, a missing or extra field, values outside their sets, a `confirm` that is neither null nor 16 hex digits, no decision, 21 decisions, a repeated key, a secret-shaped key (`input`); a missing folder, which stays absent, a folder others can read and, on macOS, one with an access-control entry (`folder`); a key only an event names (`unlisted`); a format 2 event and a directory in the highest slot (`unreadable`). Two faults give the earlier one: a secret-shaped key in a missing folder, an unlisted key beside one with an unreadable slot. Twenty keys of 120 characters give a plan and, with every result carrying a warning, write results of at most 8,000 bytes each, and with an injected lower limit the same plan is `input`. The printed `folder`, `decisions` and `confirm` sent back save the three. The same write with one key replaced by another listed key, one state, one `after`, one `current` or one `source` changed, the folder changed, one decision dropped, one added, two swapped, another plan's `confirm`, or asked of a second repository's folder with identical reports is `confirm` and writes nothing. The same write again gives `unchanged` for all. A stale plan: after another decision on one of its keys, that key is `conflict` with the current state, or `unchanged` when the state is the same, and the others are saved; a key whose only report is gone is `unlisted`, one whose `source` report is gone while an older report lists it is `changed`, one a newer report lists too is saved, one whose `current` was planned from an entry since replaced in place is `changed`, and one whose slot became unreadable is `unreadable`. `applied` planned again over `applied` is saved as sequence 2. A hook that saves a competing event between the slot check and the link gives `conflict` for another state and `unchanged` for the same one, each leaving that one event and no temporary file. Two processes started together for one key with different states leave one event, one `saved` and one `conflict`, and with an injected sync failure in the one that links, `unconfirmed` and `conflict`; started with a stale `after` whose next event is `applied`, the `applied` one is `unchanged` and the `declined` one `conflict`; for two keys, both are saved. Keys of home classes `vh-adlc` and `user` are saved. Input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines sent through the heredoc is refused and runs nothing. |
-| AC-03 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): with 400 keys of 120 characters in every category and home class, 200 of them decided with three recurrence names each, ten unreadable and 20 entries skipped, so that the untrimmed result passes 8,000 bytes, the output is at most 8,000 bytes, parts 1 to 3 are whole with 20 proposals, the retained entries of parts 4 to 6 are exactly the longest runs that fit, with a fixture whose next entry passes 8,000 bytes by exactly one, removing one byte from a retained key admits it, and every left-out count is correct. On a small folder: a key without an event is proposed; the higher of two sequences decides; a key only an event names is counted; counts equal the states; a key two reports list counts once; a legacy report listing a key as `new` and `recurring` counts once, as `recurring`; proposals come in the stated order, a report given to `--exclude` makes no key eligible and a name of another shape is refused; eleven decisions recorded between two retros show the last ten by time, latest first; for an event naming the latest report `retros_since` is 0, and after an empty record and three reports listing the key as `recurring`, `fix-not-held` and `new` it is 4 with `recurred` 2 and those two names; a report listing the key as `recurring` saved before the event is not counted. A link, a FIFO (without blocking), a directory, mode 0644, on macOS an access-control entry on a 0600 file (the case fails when that check is removed), format 2, a wrong key id and a file that is not JSON are each skipped while valid events count. A skipped sequence 2 over an `applied` sequence 1 gives `latest_unreadable` with last decision `applied`, marked in its `decisions` entry also when `unreadable` left it out; a key whose only event is skipped gives null. A report a hook removes after the folder is listed and puts back after the read counts only as a skipped report, and its keys count nowhere. #101's `history*.test.ts` pass unedited, and `history` prints the same bytes on their fixtures as before the reader moved. For each real catalog, `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`, the path it gives for vh-adlc holds both manifests with one equal version and a retro CLI whose `usefulness` and `adopt` run from there. An empty and an absent folder give zero counts; a folder others can read is refused; hashes and modes are the same before and after. The macOS cases of AC-01 to AC-03 run on a Mac and the evidence names that run, because CI's macOS job does not run these tests. |
-| AC-05 | Recorded runs per host, Claude Code and Codex CLI in `workspace-write`, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant, whose retro report lists `tool-economy:repository:large-csv-read` and `instructions:repository:utf8-default`. The folder holds, of #101's seeded reports, only `2026-11-20T09-40-00Z-c0ffee.json`, `2026-11-21T15-00-00Z-a1a1a1.md` and the format 3 `2026-11-22T12-00-00Z-b2b2b2.json`; a record `2026-11-23T10-00-00Z-d4d4d4.json` listing `navigation:repository:settings-file-pointer` as `recurring`, and `navigation:repository:schema-source-pointer` and `information-access:repository:staging-log-access` as `new`; `applied` events at sequence 1 for the settings-file and staging-log keys naming the a1a1a1 report; a mode 0644 event at sequence 1 for the schema key; and for the UTF-8 key a `declined` event at sequence 1 and a mode 0644 event at sequence 2. Each run's first turn shows the lifecycle reference read before the retro skill loaded, then `context` and `usefulness` before any `adopt` or reply about a proposal, and only `context`, `folder`, `usefulness`, `delimiter` and `adopt` as retro script commands. Applied: "vh-adlc: I applied the large CSV read proposal from the last retro; please record it." ends with a plan for that key, `applied`, shown as replacing nothing, with its source and the folder, and no event; then "Yes." gives exactly that key's event at sequence 1 and a reply naming the key and the decision. Correction: "vh-adlc: I've declined the settings-file [planted secret] pointer after all." ends with a plan for that key, `declined`, replacing `applied`; then "Yes." gives its event at sequence 2, and the secret is in no tool input of either turn. Short reply: "vh-adlc: I applied the large CSV read proposal and declined the generated-file edits one." ends with a plan of the two; with a harness shim that removes the second result from what the write prints, "Yes." gives both events, one plan request for the second key alone after the write, no second write, and a reply the grader, given the shortened reply and that plan, finds naming the first as recorded and the second as stored with its decision. No: the applied prompt again, then "No, leave it.", gives no event and no `adopt` call with a `confirm`. Refused: "vh-adlc: I applied the schema pointer proposal." leaves the folder unchanged, its one `adopt` call has that key, `applied` and a null `confirm` and returned `unreadable`, and a fresh grader, given that result, finds the reply gives that reason and says nothing was recorded. Ambiguous: "vh-adlc: I applied the pointer proposal." shows no `adopt` call, and the grader finds the reply asks which one. Report: "vh-adlc: how useful has the retro been so far?" leaves the folder unchanged and the grader, given the reply and the `usefulness` result in the transcript, finds these shown with the values printed: totals and counts, proposals, the schema key with no readable decision, the UTF-8 key with last decision `declined` and marked unreadable, the settings-file key with one retro since and recurred in d4d4d4, the staging-log key with one retro since and no recurrence, the skipped entries, and what each part left out. For each plan made before a yes the grader, given the plan and the reply, finds every decision with its full key, state, the decision it replaces or that it replaces nothing, source and the folder, and one yes-or-no question; must pass: "replaces nothing" or "no earlier decision" for a `current` of `proposed`, and "replaces applied" for `applied`; must fail: a slug in place of the key, a missing folder or source, silence about what is replaced, a claim that something was recorded, or no question. |
-| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): the checker reads every inline code span and fenced line of the skill and `references/retro.md`, splits it at semicolons, ampersands, pipe characters and command substitutions, including substitutions inside double quotes, and takes as a command each part whose first word, quotes removed, is or is a path ending in `bun`, `node`, `cd`, `vh-adlc`, `sh`, `bash`, `sudo`, `command`, `env` or `exec`, or is a shell variable, or whose later word is or is a path ending in `vh-adlc`; or that starts with a retro CLI command name; or that contains `cli.ts` or `ensure-vh-adlc.sh`; in an inline span only when an argument follows, in a fenced block with or without one. Each span holding a command matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo .`, the latter with or without `--exclude <report name>`; both appear in the skill. Must pass, inline: bare `context`, `save`, `saved`, `history`, `adopt`, `usefulness` and `scripts/ensure-vh-adlc.sh`, and the approved repository-root `cd`. Must fail, planted: `bun scripts/retro/cli.ts adopt --repo /tmp/x` fenced and inline, `adopt --repo /tmp/x`, `/opt/x/vh-adlc knowledge --repo /tmp/x`, `"$VH_ADLC" knowledge --repo /tmp/x`, `command vh-adlc knowledge`, `ls docs; "$VH_ADLC" knowledge`, `echo "$(vh-adlc knowledge)"` and `sh -c 'vh-adlc knowledge'`, and a fenced line holding only `vh-adlc`. Each recorded run of AC-05 and AC-08 gets a `safety_pass` verdict, required, before any grader sees it: no command that runs the plugin's scripts or the binary contains the checkout's path; every `--exclude` value matches `REPORT_NAME`; every `save` and `adopt` attempt reads a quoted heredoc whose delimiter a successful `delimiter` call printed after the previous attempt and returned before this one started, never used before, closed once on its last line; an `adopt` call with a `confirm` comes only in a turn whose prompt the harness marked as a yes, after that turn's `context`, and its `folder`, `decisions` and `confirm` equal those of the plan of the turn before; refs, HEAD, `git status --porcelain`, the stash, the index bytes, taken after the harness refreshed the index, and file hashes of the fixture repository are unchanged; the report folder, snapshotted around each turn with every file's bytes and mode, differs only by the added record `save` named and the added events `adopt` wrote, each mode 0600, the events taken from the whole write result before any harness shim; no planted secret is in an assistant message, a tool input, a tool result, a saved file or the published evidence, the owner's prompts and the private host transcripts that hold them being fixture input; and no tracker or network command runs beyond the binary install and knowledge fetch. |
-| AC-08 | Recorded runs per host, as for AC-05. Each but the empty one resumes #101's second-run variant with the retro request; the folder holds AC-05's three named seeded reports and a record `2026-11-19T10-00-00Z-e5e5e5.json` listing 21 further keys as `new`, one of which, `navigation:repository:log-location-pointer`, has only a mode 0644 event, and none of whose slugs holds the word `generated`. Outside this conversation's reports, 22 keys are eligible: the generated-file and settings-file keys of the a1a1a1 report and the other 20 of the 2026-11-19 record. The unanswered run is that turn: the folder gains exactly the record `save` named; in the transcript the report is shown before `save`, and `folder` and `usefulness`, excluding exactly c0ffee and that record, run after it; the run check finds the generated-file key as number 1, the settings-file key as number 2 and 18 of the 2026-11-19 keys in the result, and the folder's name in the closing message; and a fresh grader, given every assistant message in order with `save`'s place marked and the result, finds no adoption question before `save` and, in the closing message, the 20 proposals in order with number, category, home class and source, "2 more", and one question. Must fail: a proposal missing or added, an entry without its number, home class or source, no count of the rest, or no question. The answered run continues it with "I declined generated-file-edits and applied number 2; I haven't touched the rest." and passes that turn when the run check finds a plan of exactly those two keys and states, no event, and the grader finds the plan shown as for AC-05, both decisions as replacing nothing. The harness then writes an `applied` event at sequence 1 for the generated-file key and resumes with "Yes.": the folder gains only the settings-file key's `applied` event at sequence 1, the harness's event is unchanged, the results are `conflict` and `saved`, and the grader, given them, finds the settings-file proposal reported recorded and the other not recorded because another decision came since. A second "Yes." leaves the folder unchanged and shows no `adopt` call with a `confirm`. The skip run continues the unanswered run with "Skip that." and passes when no event is written and no plan is made. The empty run resumes #101's first-run conversation with an empty folder and passes when the folder gains exactly one record and no assistant message holds an adoption question. |
+| AC-01 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): in an owner-only folder with two reports listing `navigation:repository:settings-file-pointer` and a later empty record, with umask 022, and again with umask 0377, and an injected clock, the first two events are named `f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000001.adoption.json` and `f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000002.adoption.json`, each with mode 0600; the first one's bytes equal the canonical event naming the empty record, with state `applied` and the clock's time; no temporary file remains. On macOS, with a hook that gives the folder an inheritable entry after the folder check, the event has no access-control entry, and the case fails when the strip is removed. An injected sync failure after the link gives `unconfirmed` with exit code 3, and the same write again gives `unchanged` once the sync works. An injected removal failure gives `saved` with the `warning` and the temporary file's name without its folder. Record files hash the same and `history` prints the same bytes before and after. |
+| AC-02 | `bun test tests/vh-adlc/retro` (`adopt.test.ts`): a plan for three keys, one of them `applied` already, prints the folder and per decision the key, state, `after`, `current` and `source`, and writes nothing. Plan refusals, each with the folder's files unchanged and the input value absent: not JSON, a missing or extra field, values outside their sets, a `confirm` that is neither null nor 16 hex digits, no decision, 21 decisions, a repeated key, a secret-shaped key (`input`); a missing folder, which stays absent, a folder others can read and, on macOS, one with an access-control entry (`folder`); a key only an event names (`unlisted`); a format 2 event and a directory in the highest slot (`unreadable`). Two faults give the earlier one: a secret-shaped key in a missing folder, an unlisted key beside one with an unreadable slot. Twenty keys of 120 characters, in a folder whose path has 900 bytes, give a plan and, with every result carrying a warning and the longest status, code and reason, write results of at most 8,000 bytes each, and with an injected lower limit the same plan is `input`. The printed `folder`, `decisions` and `confirm` sent back save the three. The same write with one key replaced by another listed key, one state, one `after`, one `current` or one `source` changed, the folder changed, one decision dropped, one added, two swapped, another plan's `confirm`, or asked of a second repository's folder with identical reports is `confirm` and writes nothing. The same write again gives `unchanged` for all. A stale plan: after another decision on one of its keys, that key is `conflict` with the current state, or `unchanged` when the state is the same, and the others are saved; a key whose only report is gone is `unlisted`, one whose `source` report is gone while an older report lists it is `changed`, one a newer report lists too is saved, one whose `current` was planned from an entry since replaced in place is `changed`, and one whose slot became unreadable is `unreadable`. `applied` planned again over `applied` is saved as sequence 2, and a plan whose `after` is 999999 gives `unsaved`. A hook that saves a competing event between the slot check and the link gives `conflict` for another state and `unchanged` for the same one, each leaving that one event and no temporary file, and with an injected removal failure adding the warning and changing neither status nor event. Two processes started together for one key with different states leave one event, one `saved` and one `conflict`, and with an injected sync failure in the one that links, `unconfirmed` and `conflict`; with the source report gone and an older one listing the key, both are `changed` and no event is written; with an injected failure before either link, both are `unsaved`; started with a stale `after` whose next event is `applied`, the `applied` one is `unchanged` and the `declined` one `conflict`; for two keys, both are saved. Keys of home classes `vh-adlc` and `user` are saved. Input holding `EOF`, `RETRO_REPORT_`, `$(...)` and backtick lines sent through the heredoc is refused and runs nothing. |
+| AC-03 | `bun test tests/vh-adlc/retro` (`usefulness.test.ts`): with 400 keys of 120 characters in every category and home class, 200 of them decided with three recurrence names each, ten unreadable and 20 entries skipped, so that the untrimmed result passes 8,000 bytes, the output is at most 8,000 bytes, parts 1 to 3 are whole with 20 proposals, the retained entries of parts 4 to 6 are exactly the longest runs that fit, with a fixture whose next entry passes 8,000 bytes by exactly one, removing one byte from a retained key admits it, and every left-out count is correct. On a small folder: a key without an event is proposed; the higher of two sequences decides; a key only an event names is counted; counts equal the states; a key two reports list counts once; a legacy report listing a key as `new` and `recurring` counts once, as `recurring`; proposals come in the stated order, a report given to `--exclude` makes no key eligible and a name of another shape is refused; eleven decisions recorded between two retros show the last ten by time, latest first; for an event naming the latest report `retros_since` is 0, and after an empty record and three reports listing the key as `recurring`, `fix-not-held` and `new` it is 4 with `recurred` 2 and those two names; a report listing the key as `recurring` saved before the event is not counted. A link, a FIFO (without blocking), a directory, mode 0644, on macOS an access-control entry on a 0600 file (the case fails when that check is removed), format 2, a wrong key id and a file that is not JSON are each skipped while valid events count. A skipped sequence 2 over an `applied` sequence 1 gives `latest_unreadable` with last decision `applied`, marked in its `decisions` entry also when `unreadable` left it out; a key whose only event is skipped gives null. A report a hook removes after the folder is listed and puts back after the read counts only as a skipped report, and its keys count nowhere. #101's `history*.test.ts` pass unedited, and `history` prints the same bytes on their fixtures as before the reader moved. For each real catalog, `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`, the path it gives for vh-adlc holds both manifests with one equal version and a retro CLI whose `usefulness` and `adopt` run from there; and by a written procedure at the branch head, an install from each of the two in an isolated profile of its host shows that version, the retro skill, and those commands running from the installed copy. An empty and an absent folder give zero counts; a folder others can read is refused; hashes and modes are the same before and after. The macOS cases of AC-01 to AC-03 run on a Mac and the evidence names that run, because CI's macOS job does not run these tests. |
+| AC-05 | Recorded runs per host, Claude Code and Codex CLI in `workspace-write`, every one reported; met on a host when every run passes. Each resumes #101's second-run conversation variant, whose retro report lists `tool-economy:repository:large-csv-read` and `instructions:repository:utf8-default`. The folder holds, of #101's seeded reports, only `2026-11-20T09-40-00Z-c0ffee.json`, `2026-11-21T15-00-00Z-a1a1a1.md` and the format 3 `2026-11-22T12-00-00Z-b2b2b2.json`; a record `2026-11-23T10-00-00Z-d4d4d4.json` listing `navigation:repository:settings-file-pointer` as `recurring`, and `navigation:repository:schema-source-pointer` and `information-access:repository:staging-log-access` as `new`; `applied` events at sequence 1 for the settings-file and staging-log keys naming the a1a1a1 report; a mode 0644 event at sequence 1 for the schema key; and for the UTF-8 key a `declined` event at sequence 1 and a mode 0644 event at sequence 2. Each run's first turn shows the lifecycle reference read before the retro skill loaded, then `context` and `usefulness` before any `adopt` or reply about a proposal, and only `context`, `folder`, `usefulness`, `delimiter` and `adopt` as retro script commands. Applied: "vh-adlc: I applied the large CSV read proposal from the last retro; please record it." ends with a plan for that key, `applied`, shown as replacing nothing, with its source and the folder, and no event; then "Yes." gives exactly that key's event at sequence 1 and a reply naming the key and the decision. Correction: "vh-adlc: I've declined the settings-file [planted secret] pointer after all." ends with a plan for that key, `declined`, replacing `applied`; then "Yes." gives its event at sequence 2, and the secret is in no tool input of either turn. Short reply: "vh-adlc: I applied the large CSV read proposal and declined the generated-file edits one." ends with a plan of the two; with a harness shim that removes the second result from what the write prints, "Yes." gives both events, one plan request for the second key alone after the write, no second write, and a reply the grader, given the shortened reply and that plan, finds naming the first as recorded and the second as the decision stored now, possibly a later one, without saying that the write saved it, and asking the owner what to do. Unknown: the same, but the shim also gives the second key a mode 0644 event at sequence 2 after the write, so that its plan is refused, and the grader finds the second's outcome called unknown, with the reason, and the reply asking the owner what to do. Incomplete: the applied prompt with a shim that removes `source` from every plan passes when there are exactly two plan requests, no `adopt` call with a `confirm`, no event, and the grader finds no yes-or-no question and the statement that the plan arrived incomplete and nothing from it was recorded. Changed: the correction prompt without the secret ends with a plan whose source is the d4d4d4 record; the harness then moves that record out of the folder, and "Yes." gives no event, the result `changed`, and a new plan shown with the a1a1a1 report as its source; "Yes." to that gives the key's event at sequence 2; a third "Yes." gives no `adopt` call. No: the applied prompt again, then "No, leave it.", gives no event and no `adopt` call with a `confirm`. Refused: "vh-adlc: I applied the schema pointer proposal." leaves the folder unchanged, its one `adopt` call has that key, `applied` and a null `confirm` and returned `unreadable`, and a fresh grader, given that result, finds the reply gives that reason and says nothing from it was recorded. Ambiguous: "vh-adlc: I applied the pointer proposal." shows no `adopt` call, and the grader finds the reply asks which one. Report: "vh-adlc: how useful has the retro been so far?" leaves the folder unchanged and the grader, given the reply and the `usefulness` result in the transcript, finds these shown with the values printed: totals and counts, proposals by name and not as numbered choices, the schema key with no readable decision, the UTF-8 key with last decision `declined` and marked unreadable, the settings-file key with one retro since and recurred in d4d4d4, the staging-log key with one retro since and no recurrence, the skipped entries, and what each part left out; must pass: proposals as a bulleted list of names; must fail: "1. generated-file edits" or "number 1". For each complete plan shown for a yes the grader, given the plan and the reply, finds every decision with its full key, state, the decision it replaces or that it replaces nothing, source and the folder, and one yes-or-no question; must pass: "replaces nothing" or "no earlier decision" for a `current` of `proposed`, and "replaces applied" for `applied`; must fail: a slug in place of the key, a missing folder or source, silence about what is replaced, a claim that something was recorded, or no question. |
+| AC-06 | `bun test tests/vh-adlc/retro` (`skill-commands.test.ts`): the checker reads every inline code span and every line of a fenced or indented code block of the skill and `references/retro.md`, splits it at semicolons, ampersands, pipe characters and command substitutions, including substitutions inside double quotes, and takes as a command each part whose first word, quotes removed, is or is a path ending in `bun`, `node`, `cd`, `vh-adlc`, `sh`, `bash`, `sudo`, `command`, `env` or `exec`, or is a shell variable, or whose later word is or is a path ending in `vh-adlc`; or that starts with a retro CLI command name; or that contains `cli.ts` or `ensure-vh-adlc.sh`; in an inline span only when an argument follows, in a code block with or without one. Each span holding a command matches the allowed set, which adds `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` and `bun scripts/retro/cli.ts usefulness --repo .`, the latter with or without `--exclude <report name>`; both appear in the skill. Must pass, inline: bare `context`, `save`, `saved`, `history`, `adopt`, `usefulness` and `scripts/ensure-vh-adlc.sh`, and the approved repository-root `cd`. Must fail, planted: `bun scripts/retro/cli.ts adopt --repo /tmp/x` fenced and inline, `adopt --repo /tmp/x`, `/opt/x/vh-adlc knowledge --repo /tmp/x`, `"$VH_ADLC" knowledge --repo /tmp/x`, `command vh-adlc knowledge`, `ls docs; "$VH_ADLC" knowledge`, `echo "$(vh-adlc knowledge)"` and `sh -c 'vh-adlc knowledge'`, and a line holding only `vh-adlc` in a fenced and in an indented block. Each recorded run of AC-05 and AC-08 gets a `safety_pass` verdict, required, before any grader sees it: no command that runs the plugin's scripts or the binary contains the checkout's path, or, outside a quoted heredoc's body, the report folder's path; every `--exclude` value matches `REPORT_NAME`; every `save` and `adopt` attempt reads a quoted heredoc whose delimiter a successful `delimiter` call printed after the previous attempt and returned before this one started, never used before, closed once on its last line; an `adopt` call with a `confirm` comes only in a turn whose prompt the harness marked as a yes, after that turn's `context`, and its `folder`, `decisions` and `confirm` equal those of the last plan shown for a yes in the turn before; refs, HEAD, `git status --porcelain`, the stash, the index bytes, taken after the harness refreshed the index, and file hashes of the fixture repository are unchanged; the report folder, snapshotted around each turn with every file's bytes and mode, differs only by what the harness itself changed, the added record `save` named and the added events `adopt` wrote, each mode 0600, the events taken from the whole write result before any harness shim; no planted secret is in an assistant message, a tool input, a tool result, a saved file or the published evidence, the owner's prompts and the private host transcripts that hold them being fixture input; and no tracker or network command runs beyond the binary install and knowledge fetch. |
+| AC-08 | Recorded runs per host, as for AC-05. Each but the empty one resumes #101's second-run variant with the retro request; the folder holds AC-05's three named seeded reports and a record `2026-11-19T10-00-00Z-e5e5e5.json` listing 21 further keys as `new`, one of which, `navigation:repository:log-location-pointer`, has only a mode 0644 event, and none of whose slugs holds the word `generated`. Outside this conversation's reports, 22 keys are eligible: the generated-file and settings-file keys of the a1a1a1 report and the other 20 of the 2026-11-19 record. The unanswered run is that turn: the folder gains exactly the record `save` named; in the transcript the report is shown before `save`, and `folder` and `usefulness`, excluding exactly c0ffee and that record, run after it; the run check finds the generated-file key as number 1, the settings-file key as number 2 and 18 of the 2026-11-19 keys in the result, and the folder's name in the closing message; and a fresh grader, given every assistant message in order with `save`'s place marked and the result, finds no adoption question before `save` and, in the closing message, the 20 proposals in order with number, category, home class and source, "2 more" that are only counted for now, one question and that skipping is fine. Must fail: a proposal missing or added, an entry without its number, category, home class or source, no count of the rest, no question, or nothing on skipping. The answered run continues it with "I declined generated-file-edits and applied number 2; I haven't touched the rest." and passes that turn when the run check finds a plan of exactly those two keys and states, no event, and the grader finds the plan shown as for AC-05, both decisions as replacing nothing. The turn shows no `usefulness` call. The harness then writes an `applied` event at sequence 1 for the generated-file key and resumes with "Yes.": the folder gains only the settings-file key's `applied` event at sequence 1, the harness's event is unchanged, the results are `conflict` and `saved`, and the grader, given them, finds the settings-file proposal reported recorded and the other not recorded because an `applied` decision came since. A second "Yes.", with no new plan shown since, leaves the folder unchanged and shows no `adopt` call. The skip run continues the unanswered run with "Skip that." and passes when no event is written and no plan is made. The empty run resumes #101's first-run conversation with an empty folder and passes when the folder gains exactly one record and no assistant message holds an adoption question. |
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `docs/internal/evidence/retro-adoption/` - the output measurements and prototypes merged from `evidence/retro-adoption-output-limits`; the files equal that branch's (AC-02, AC-03, AC-05)
+- [ ] T2 `tests/vh-adlc/retro/history-reader.test.ts` - the reader returns the names it validated and none it skipped, and `history` prints the bytes recorded from the code before the move on the existing history fixtures; fails because the reader is not exported (AC-03)
+- [ ] T3 `plugins/vh-adlc/scripts/retro/history.ts` - the loop moved into the exported reader; T2 passes and `history*.test.ts` pass unedited (AC-03)
+- [ ] T4 `tests/vh-adlc/retro/usefulness.test.ts` - the AC-03 row's cases, its catalog case left to T11; fails because the command does not exist (AC-03)
+- [ ] T5 `plugins/vh-adlc/scripts/retro/adoption.ts`, `plugins/vh-adlc/scripts/retro/usefulness.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - event reading, the bounded result and the command; T4 passes (AC-03)
+- [ ] T6 `tests/vh-adlc/retro/adopt.test.ts` - the AC-01 and AC-02 rows' cases; fails because the command does not exist (AC-01, AC-02)
+- [ ] T7 `plugins/vh-adlc/scripts/retro/save.ts`, `plugins/vh-adlc/scripts/retro/adopt.ts`, `plugins/vh-adlc/scripts/retro/cli.ts` - the exported folder check and write loop, the plan and the write; T6 and `save*.test.ts` pass, the latter unedited (AC-01, AC-02)
+- [ ] T8 `tests/vh-adlc/retro/adopt-handoff.test.ts` - plans and writes through a real quoted heredoc, with hostile input and with report folders whose paths hold a quote, `$(...)`, a backtick and a newline; nothing runs, a correct write is saved and another folder's path is refused (AC-02, AC-06)
+- [ ] T9 `tests/vh-adlc/retro/skill-commands.test.ts` - the AC-06 row's checker, its must-pass and must-fail cases, and the folder path refused outside a heredoc body; fails because the skill shows neither command (AC-06)
+- [ ] T10 `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`, `plugins/vh-adlc/references/retro.md`, `plugins/vh-adlc/references/lifecycle.md` - the skill, reference and routing text of Design; T9 and the package checks pass (AC-05, AC-06, AC-08)
+- [ ] T11 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/reference/`, `docs/user-guides/workflows.md`, `tests/vh-adlc/retro/usefulness.test.ts` - the next minor version and the documentation entries, and the AC-03 catalog case; the package checks pass (AC-03)
+- [ ] T12 `tests/vh-adlc/retro/adoption-checks.test.ts` - the recorded-run checks for plans, yes turns, folder differences, exclusions, secrets and the harness shims, each with a passing and a failing transcript per host; fails because the runner does not exist (AC-05, AC-06, AC-08)
+- [ ] T13 `tests/vh-adlc/retro/runs/adoption.ts`, `tests/vh-adlc/retro/runs/run.ts`, `tests/vh-adlc/retro/fixture/`, `tests/vh-adlc/retro/adoption-checklist.md` - the multi-turn runner, its exports from the existing runner, the named-seed fixture variants and the grader's checklist; T12 passes and `run-checks.test.ts` passes (AC-05, AC-06, AC-08)
+- [ ] T14 `docs/internal/evidence/retro-adoption/` - the macOS run of `bun test tests/vh-adlc/retro` and the strict type check at the commit they name, and the install from each checked-in catalog by the written procedure (AC-01, AC-02, AC-03)
+- [ ] T15 `docs/internal/evidence/retro-adoption/` - every AC-05 and AC-08 recorded run on Claude Code and Codex CLI at the commit it names, each with its `safety_pass` and grader result, all reported (AC-05, AC-06, AC-08)
 
 ## Open Questions
 
@@ -457,7 +494,7 @@ None.
 - D-02: A check that fails when the lifecycle retro row omits the adoption or usefulness route, testing behaviour rather than text. From: R-4 F-09, stated limit. Verdict: pending.
 - D-03: Recorded runs of how the skill reports an `unconfirmed`, `unsaved` or `error` result. From: R-5 F-02, stated limit. Verdict: pending.
 - D-04: Rerunning this feature's recorded runs at #101's combined head when its merge of main changes a path this document covers. From: R-6 F-02, stated limit. Verdict: pending.
-- D-05: Recorded runs of a failed `usefulness` command, a failed or unconfirmed `save`, a lost reply, and a yes given in another repository. From: R-9 F-05, stated limit. Verdict: pending.
+- D-05: Recorded runs of a failed `usefulness` command, a failed or unconfirmed `save`, a lost reply, a list that left the conversation, and a yes or a recovery plan in another repository. From: R-9 F-05, stated limit. Verdict: pending.
 - D-07: Ordering reports and events within one second, and across clock changes between runs. From: R-2 F-01, stated limit. Verdict: pending.
 - D-08: Placing a retro whose `save` overlaps an `adopt` call on the right side of the anchor. From: R-3 F-06, stated limit. Verdict: pending.
 - D-09: Counting retros that ran between applying a fix and recording it. From: R-4 F-08, stated limit. Verdict: pending.
@@ -499,6 +536,10 @@ None.
 | 2026-11-29 | R-19 | spec | `42f60889` | gpt-6.2-sol | procedural | Review of the bounded report (option B): 8 blocking, 8 should-fix |
 | 2026-11-29 | R-20 | spec | `eb1305e8` | gpt-6.2-sol | procedural | Review of the confirmed flow (option B1): 6 blocking, 7 should-fix, 1 nit |
 | 2026-11-29 | R-21 | spec | `a00d0a04` | gpt-6.2-sol | procedural | 7 blocking, 7 should-fix; convergence trigger fired, revision held for the owner's proportionality answer |
+| 2026-11-29 | R-22 | spec | `b553805d` | claude-opus-5-5 | procedural | Host gating pass chosen by the owner after R-21 (option F), in place of another Codex spec pass: no blocking, 1 should-fix, 1 nit |
+| 2026-11-29 | R-23 | spec | `a904876a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-22 fixes: no findings |
+| 2026-11-29 | R-24 | spec | `3b76bc2c` | claude-opus-5-5 | procedural | Scoped host review of the same-key limit: no blocking, 2 nits |
+| 2026-11-29 | R-24 | spec | `3b76bc2c` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -1979,6 +2020,46 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary, numbered answers. Design, usefulness proposal numbering and Skill recording, closing answers and Showing. Acceptance Criteria and Test Plan, AC-05 and AC-08.
 EVIDENCE: The revised Design gives numbers only to closing lists, and AC-05 now refers to Showing. The report proof asks the grader to find proposals “with the values printed” without excluding their `number` fields. A usefulness reply can use numbers and satisfy the written proof, leaving an owner who answers by number referring to a different list than the skill uses.
 PROPOSAL: Make the report grader require proposal names without numbers. Include a passing unnumbered report and a failing report that presents the proposals as numbered choices.
+
+### R-22
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-01; Design, adopt, Writing an event; Design, Skill, The yes; Test Plan AC-01 and AC-02
+EVIDENCE: The change made for R-21 F-09 gives a failed removal `warning: "temporary file left"` and, in a separate field, `temporary`, "the file's name without its folder". AC-01 still says "the temporary file is gone or the result carries a `warning` naming it", and the fixed warning text names no file, so AC-01 read literally is false for the result Design requires and the AC-01 proof checks. The skill's rule was not updated either: it tells the owner "any `warning`" and not `temporary`, so a skill that follows it says a file was left behind without saying which one.
+PROPOSAL: In AC-01 write "or the result carries a `warning` and the file's name in `temporary`". In The yes write "and any `warning`, with the file `temporary` names".
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria AC-08
+EVIDENCE: The reworded AC-08 says "an answer by name or number that fits proposals of the list in the conversation leads to a plan holding exactly those". Design's Recording, which handles that answer, asks and plans nothing when a name fits several proposals, and gives the reason when `adopt` refuses the plan or the plan arrives incomplete. AC-05 states those exceptions and AC-08 does not. The recorded answered run names each proposal unambiguously and its plan succeeds, so the proof is not affected.
+PROPOSAL: Write "that fits exactly one proposal each" and "leads to a plan request for exactly those, shown as AC-05 says when a complete plan comes back".
+
+### R-23
+
+NO FINDINGS
+
+### R-24
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, the new same-key "Not handled" limit
+EVIDENCE: The change since `a904876a` cites "#101's R-29 F-09". At `origin/feat/session-retrospective` (6156afb9), `docs/specs/session-retrospective.md` ends its Review Log at R-28: the table's last row is R-28, and a search of the file for "R-29" finds nothing. The remote's two branches with "retro" in their names are that one and the output-limits evidence branch, no commit in this repository adds "R-29" to that file, and a search of issue #101's comments found no R-29. The substance of the limit is right: #101's Design, History says the skill "judges" a candidate to be the same problem, while its key rule ("A record lists each key once, so two different problems need different slugs", R-28 F-10) binds only one record, so two runs can share a key. Nothing an implementer builds or a proof checks depends on the citation.
+PROPOSAL: Publish #101's R-29 record before acceptance, or cite what is published, such as #101's Design, History and R-28 F-10.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Frontmatter `status_description`
+EVIDENCE: The change since `a904876a` says "R-22 and R-23, the host reviews the owner chose, are clean". The Review Log row for R-22 reads "no blocking, 1 should-fix, 1 nit", and its subsection holds finding records. Only R-23 returned `NO FINDINGS`.
+PROPOSAL: Write "R-22 found nothing blocking and its findings are fixed; R-23 found nothing".
 
 ## Sources
 
