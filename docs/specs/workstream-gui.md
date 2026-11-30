@@ -258,6 +258,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `f43bbfd53cfb14c622d11268358d24e4675dbfe0` | gpt-6.2-sol | procedural | 5 blocking, 11 should-fix, 1 nit |
+| 2026-11-30 | R-2 | spec | `e5864edfc245bdb2cb9a1d2667bfd724eab245e4` | gpt-6.2-sol | procedural | 7 blocking, 13 should-fix, 1 nit |
 
 ### R-1
 
@@ -379,6 +380,155 @@ SEVERITY: nit
 WHERE: Frontmatter status description, Context (Owner summary), Design (hosted extension), Sources
 EVIDENCE: The status description attributes the local password and future workspace access choices to the owner without a decision reference. The WorkOS membership page is cited inline at `docs/specs/workstream-gui.md:64` and has no Sources entry.
 PROPOSAL: Link the recorded owner choices and add the WorkOS membership reference to Sources with the claim it supports.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Owner summary, Scope, Design (Identity, enrollment and the dashboard, Reply delivery and recovery), AC-03 and AC-07, Test Plan AC-03 and AC-07
+EVIDENCE: The confirmation at lines 179-182 submits a question revision, option ID and request ID, then the hub resolves the current route. Lines 149-160 version routes and questions separately. The dispatch grant checks a route generation later, without requiring it to be the one the owner saw. If an enrollment changes the native binding behind a logical session while a confirmation is open, the new route can pass the grant's checks. The test covers a late receipt after retargeting, which happens after this decision point.
+PROPOSAL: Bind confirmation to the exact option, text and enrolled route generation shown to the owner, and carry that binding through dispatch. Change the native binding while a confirmation is open and verify that confirming it creates no reservation or native send.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (The hub and its publishers, Identity, enrollment and the dashboard, Existing ledgers and rollout), AC-05, AC-06 and AC-08, Test Plan AC-05, AC-06 and AC-08
+EVIDENCE: Scope promises per-workstream access. Design prescribes a workspace membership check and limits the orchestrator's publish scope, while leaving the browser password's workstream binding and enforcement on enrollment, import and reply operations undefined. A workspace-wide browser lookup could expose a second workstream or let the viewer act in it and still pass the two-workspace negative cases. The current reader already checks both IDs before retrieving a snapshot at `plugins/vh-adlc/scripts/workstream/reader.ts:48-54,187-200`.
+PROPOSAL: Define the owner, workstream, role and resource checks for every read and mutation, including retained state, enrollment and import. Prove same-workspace denial with two workstreams as well as cross-workspace denial, and show that connector registration cannot confer owner approval to use a route.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (The hub and its publishers, Reply delivery and recovery), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08
+EVIDENCE: The new grant flow at lines 186-194 calls the grant single-use and requires a stored intent before invoking the harness. It leaves the point of consumption and the recovery rule for a lost grant response or a restarted connector unspecified. Two workers sharing one connector identity can receive or recover the same attempt, and a recovering worker cannot tell from the hub's grant alone whether the native call already ran. The test loses a response after a possible send and leaves the earlier claim and consumption boundaries untested.
+PROPOSAL: Define who durably consumes a grant and which interrupted states can resume without risking a second native invocation. Rehearse concurrent claims, a lost grant response, and connector crashes on both sides of the native call, with at most one invocation for the confirmed attempt.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design (The hub and its publishers, Identity, enrollment and the dashboard, Reply delivery and recovery, Existing ledgers and rollout), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The replacement of the GitHub ledger with SQLite introduces backup restore at lines 205-212. The stated recovery reconciles later sends in the harness. A restore can also rewind credential revocation, writer ownership and route generations, and discard private decisions and receipts that exist only in the hub. The harness cannot reconstruct those records. AC-08 can pass by restoring a backup that already contains the uncertain reservation, without testing anything created or revoked after the backup.
+PROPOSAL: Define what survives restore and keep the restored hub closed to writes and dispatch until authority and post-backup state are recovered. Rehearse restoring a backup that predates a revocation, a writer handoff, a private decision and an uncertain send.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (Orchestrator integration, Reply delivery and recovery, Existing ledgers and rollout), AC-02, AC-03, AC-04 and AC-08, Test Plan AC-02, AC-03, AC-04 and AC-08
+EVIDENCE: The revised import describes history and a read-only fallback. At this commit the existing GitHub reader can also send, and its reservations live outside the ledger, keyed by source, chat URL and ask ID. Importing the issue cannot see those reservations or stop an already-running reader. Republishing a question while a legacy send is uncertain can expose a second send for the same decision. `plugins/vh-adlc/scripts/workstream/cli.ts:45-65`, `plugins/vh-adlc/scripts/workstream/replies.ts:61-85`.
+PROPOSAL: Define the cutover that stops or fences the old sender and writer before the hub becomes authoritative. Carry forward unresolved legacy attempts or hold their questions from sending until reconciled, and prove the transition with an already-running reader and a pending legacy reservation.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter covers, Owner summary, Scope, Design (Orchestrator integration, Existing ledgers and rollout), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The move to the private hub changes where answers are recorded. `plugins/vh-adlc/references/orchestrate.md:152-154` requires a dated comment on an existing work-item issue and a pointer to it for the worker. Design proposes a private hub record and leaves the worker's receipt path undefined. `plugins/vh-adlc/references/authority.md:37` still lists the established write grant, and `tests/vh-adlc/check.test.ts:633-635` enforces the existing procedure's required sentences. Following the old rule can publish an answer the revised design keeps private. Replacing only the named procedure text breaks the existing contract check.
+PROPOSAL: Specify the answer record and worker notification for each mode, including what may reach GitHub. Include the affected authority and contract checks in `covers`, and prove an API-mode answer on a work item with a public issue.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Owner summary, Scope, Design (Identity, enrollment and the dashboard, Existing ledgers and rollout), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: AC-01 promises that **Needs you** finds all current questions. Design describes only sessions with an unanswered question and a question record with a destination. The current reader supports first-class workstream questions that have no uniquely matched session. Its fixture asserts `sessionId: null`, and the dashboard renders those questions separately. A current workstream decision can therefore disappear from the inbox during the revised transition to enrolled destinations while the one-session proof passes. `tests/vh-adlc/workstream/markdown-ledger.test.ts:27-37`, `plugins/vh-adlc/scripts/workstream/dashboard.ts:271-284`.
+PROPOSAL: Show current workstream questions whose destinations are unknown or unenrolled, with direct send unavailable until the route is verified. Exercise those questions alongside a session-bound question and a historical imported question.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (Identity, enrollment and the dashboard), AC-03, AC-04, AC-06 and AC-07, Test Plan AC-03, AC-04, AC-06 and AC-07
+EVIDENCE: The new link-only enrollment accepts a provider-issued link, and Design requires validation of schemes and provider routes. A well-formed URL can point to a different chat at the same provider. At this commit `claudeChatLink` checks origin and path shape, and the reader accepts the resulting URL with the supplied label. A correct link fixture and a malformed URL fixture both pass without checking a disagreement between a valid link and the enrolled identity. `plugins/vh-adlc/scripts/workstream/replies.ts:15-29`, `plugins/vh-adlc/scripts/workstream/reader.ts:73-76`.
+PROPOSAL: Define what verifies a session or message link against its enrolled native identity, and how the UI handles a link that cannot be verified. Include a valid provider URL for a different session in the proof.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The hub and its publishers, Orchestrator integration), AC-02, Test Plan AC-02
+EVIDENCE: The revised design persists coordination before granting a resource turn or starting a batch, and a handoff fences later hub writes. If the old writer commits a turn and stops before messaging the worker, the replacement sees the reservation without knowing whether the effect happened. If both act, the existing one-job-per-resource rule can fail. The proof races hub writes and starts an empty replacement, without interrupting a committed coordination action before or after the host call. `plugins/vh-adlc/references/orchestrate.md:86,101-104`.
+PROPOSAL: Define who can advance writer ownership and how the incoming writer reconciles in-flight turns and starts before acting. Interrupt a turn or batch on both sides of its host effect and verify that handoff leads to one start and one resource grant.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Owner summary, Scope, Design (The hub and its publishers, Identity, enrollment and the dashboard, Reply delivery and recovery), AC-01, AC-02, AC-03 and AC-07, Test Plan AC-01, AC-02, AC-03 and AC-07
+EVIDENCE: The revision adds polling and a device heartbeat after R-1 F-08. A healthy hub and connector can still serve an unanswered question indefinitely after the orchestrator stops verifying state. Lines 112-118 distinguish the clocks but only disable sends on a failed dashboard read. Connector capabilities also come from heartbeats, with no rule for a delayed heartbeat that reports an older capability. The test cuts hub access and disconnects a connector, leaving both successful-read cases open.
+PROPOSAL: Define how publisher freshness and current route capability affect confirmation and dispatch. Test a stopped publisher with the hub and connector still reachable, and a delayed heartbeat after the route loses send capability.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (Identity, enrollment and the dashboard), Implementation Phases, AC-03 and AC-07, Test Plan AC-03 and AC-07, Open Questions
+EVIDENCE: Phase one enrolls a local Claude Code session and calls for a genuine Claude send rehearsal. The current adapter invokes `claude --cloud`, whose documented follow-up contract is for cloud sessions. AC-03 uses an unspecified disposable harness and AC-07 sends to Codex. Both checks can pass with the owner's local Claude route still link-only. `plugins/vh-adlc/scripts/workstream/replies.ts:32-53`. [Claude cloud follow-ups](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli) and [Claude Remote Control](https://code.claude.com/docs/en/remote-control).
+PROPOSAL: Ask the owner whether the first local rollout can use a link-only Claude session or requires verified direct sending to that session type. Name the route that must pass the rehearsal and the behavior if the provider cannot support it.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (Identity, enrollment and the dashboard, Existing ledgers and rollout), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revised import previews history and imports under a source ID and revision. It leaves open whether the actual import must match the approved preview when the issue changes between those steps. It also defines imported questions as historical but gives no equivalent provenance rule for delivery history. The existing Markdown reader turns report text matching a merge and PR number into a `built` outcome without a forge read. A twice-imported static fixture can pass while a changed source or an unverified delivery enters the live overview. `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:130-149`.
+PROPOSAL: Bind the import to the reviewed source revision and keep imported reports distinguishable from verified outcomes. Change the source after preview, replay the approved import, and verify that an unverified imported report cannot become the latest verified delivery.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (Identity, enrollment and the dashboard, Reply delivery and recovery), AC-01 to AC-05 and AC-08, Test Plan AC-01 to AC-05 and AC-08
+EVIDENCE: The plan still permits manual browser checks after R-1 F-12. The pinned `conventions/frontend-testing.md:10-13,81-109,164-186` requires automated Playwright journeys against the real application path and inspected captures of changed layouts and important states. The exported `tests/vh-adlc/workstream/browser-smoke.mjs:39-51,73-105` starts the old disk-ledger reader directly and exercises copy, filtering and refresh. It does not establish the proposed hub confirmation journey or its rendered recovery states.
+PROPOSAL: Name the automated browser journey through the installed hub and its persistence path. Require inspected desktop and phone captures of populated, confirmation and recovery states, with the affected keyboard, focus and responsive checks.
+
+FINDING: F-14
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Scope, Test Plan AC-01, AC-03, AC-04 and AC-05, Implementation Phases, Open Questions
+EVIDENCE: Scope defers CI/CD changes and Open Questions says `None.` The pinned `conventions/frontend-testing.md:26-38` requires a documented aggregate verification path and CI execution of applicable browser checks. `AGENTS.md:26-34` lists the existing package checker. `.github/workflows/ci.yml:70-110` runs that checker and lists specific macOS paths. The standalone workstream browser script requires an external Playwright path and capture directory, and neither job invokes it. `plugins/vh-adlc/scripts/workstream/README.md:98-120`.
+PROPOSAL: Raise an Open Question for the owner about how to document and run the browser proof in the existing checker or in a separate CI command. Record the chosen instruction and workflow changes in scope and `covers`.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Owner summary, Scope, Design (The hub and its publishers, Orchestrator integration, Existing ledgers and rollout), Test Plan AC-02, AC-04 and AC-08, Implementation Phases
+EVIDENCE: AC-02 starts with a clean installed candidate, but the document leaves its artifact and build and publish path unnamed after R-1 F-14. The checkout README invokes `bun plugins/vh-adlc/scripts/workstream/cli.ts`; both marketplace catalogs package `plugins/vh-adlc`. The proof can still begin with a source checkout labelled an installed candidate and miss a missing hub asset or adapter in the delivered plugin. `conventions/delivery.md:111-117`, `plugins/vh-adlc/scripts/workstream/README.md:1-7`, `.claude-plugin/marketplace.json:17-20`, `.agents/plugins/marketplace.json:17-22`.
+PROPOSAL: Name the affected marketplace payload and its build and publication path, plus any separately delivered adapter. Build the actual candidate and run the dashboard, connector and normal status pass from a fresh installation without checkout assets.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The hub and its publishers, Identity, enrollment and the dashboard, Reply delivery and recovery, Existing ledgers and rollout), AC-01, AC-02, AC-03, AC-05 and AC-08, Test Plan AC-01, AC-02, AC-03, AC-05 and AC-08
+EVIDENCE: Several rows can pass without observing their full criteria. AC-01 locates the active item and blocker but leaves queue progress, the latest verified delivery and next step unchecked. AC-02 cuts the orchestrator's access without specifying a failed browser read and a stale-state assertion. AC-03 exercises refusal and timeout without requiring the corresponding UI states or distinguishing queueing from delivery. AC-05 calls for a restart without an old-password denial assertion. AC-08 stops at an inert import and leaves the verified republication path unchecked.
+PROPOSAL: Add explicit observable pass conditions for those outcomes to the corresponding rows. In the reply flow, observe a queue-only acknowledgment and then verified delivery as separate states.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (The hub and its publishers, Orchestrator integration, Identity, enrollment and the dashboard, Reply delivery and recovery, Existing ledgers and rollout), AC-02, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-05, AC-06 and AC-08
+EVIDENCE: The new API lists state reads, publication, presence and reply endpoints, while enrollment approval, revocation, handoff and import have no named API entry point. The pinned `conventions/http-api.md:16-41` requires configurable operations through the API, consistent 409 and 422 responses that name the affected field, and a single UTC response timestamp format. Design's blanket same-origin rule also leaves it unclear how the installed CLI and connectors authenticate requests without browser origin headers.
+PROPOSAL: Name the API operations that own these administrative effects and define the browser and machine request rules separately. Specify the failed-write and timestamp contracts and exercise them through the installed clients.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter status description, Owner summary, Scope, Design (The hub and its publishers), AC-05 to AC-07, Test Plan AC-05 to AC-07, Implementation Phases
+EVIDENCE: The new remote phase says only that a trusted HTTPS endpoint is limited to the owner's private network. The pinned `knowledge/hosting-and-domains.md:13-17,41-49` names Tailscale restricted to intended clients as the owner's default for private services. The trial verifies a successful connection and leaves refusal from an unintended network client untested. The local design also says the Basic challenge gives the owner the password, while the current launcher delivers it separately through a local interactive terminal. `plugins/vh-adlc/scripts/workstream/cli.ts:36,59-67`.
+PROPOSAL: Specify the intended private ingress restriction, HTTPS termination and how the owner receives the current password without logging it. Exercise the actual phase-two endpoint from an intended client and verify refusal from outside that access boundary.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (Identity, enrollment and the dashboard, Reply delivery and recovery), AC-01, AC-03, AC-07 and AC-08, Test Plan AC-01, AC-03, AC-07 and AC-08
+EVIDENCE: The revised design drops the previous term table and introduces user-facing distinctions such as queued, delivered, rejected, **Delivery uncertain**, offline and stale. The pinned `conventions/feature-documents.md` requires glossary rows for new or changed user-facing terms and a criterion holding the product to them. The current criteria name some states without tying them to a common definition. [Previous reviewed spec](https://github.com/michielvha/vh-adlc/blob/f43bbfd53cfb14c622d11268358d24e4675dbfe0/docs/specs/workstream-gui.md#design).
+PROPOSAL: Add a short glossary for the changed user-facing terms and tie the existing criteria and proofs to it. Distinguish route availability, workstream freshness and the evidence behind a reply status.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter status description, Owner summary, Background, Design (The hub and its publishers, Existing ledgers and rollout), Sources
+EVIDENCE: The revised summary describes the two-device rehearsal but leaves out the current-run sign-in, the separate publisher and connector credentials, and the delivery pause after restore. It also calls the prototype links verified. The cited code checks the supplied URL shape and matches labels, while the repository test exercises synthetic links. Those sources establish the prototype behavior and leave the claimed live verification and recorded private-hub decision unsubstantiated. `plugins/vh-adlc/scripts/workstream/replies.ts:15-29`, `tests/vh-adlc/workstream/replies.test.ts:20-44`.
+PROPOSAL: Add the access and recovery defaults to the owner summary. Link the recorded owner decision and live observation if available, and describe the prototype proof at the level the evidence establishes.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: nit
+WHERE: Background, Sources
+EVIDENCE: Background cites the Mac ledger for the Cookie wait incident, but Sources omits that issue and retains three WorkOS references from the hosted design removed in this revision. The active design has no WorkOS claim for those pages to support. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179).
+PROPOSAL: Add the Mac ledger with the claim it supports and remove unused references from the active Sources list.
 
 ## Sources
 
