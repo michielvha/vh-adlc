@@ -43,12 +43,15 @@ function stageCatalog(repo: string, catalog: string, commit: string, mutation?: 
     "commit", "--quiet", "-m", "Seed the local simulated fixture catalog"], catalog);
 }
 
-function installCandidate(client: Client, runtimeEnv: Record<string, string>, controls: Controls) {
+type CheckBoundary = (stage: string, env: Record<string, string>) => Promise<void>;
+
+async function installCandidate(client: Client, runtimeEnv: Record<string, string>, controls: Controls, check: CheckBoundary) {
   const cli = `/runtime/${client}`;
   const output: Record<string, string> = {};
-  function invoke(catalog: string, label: string, ...args: string[]) {
+  async function invoke(catalog: string, label: string, ...args: string[]) {
     const env = { ...runtimeEnv, ...modelGitEnv, GIT_CONFIG_COUNT: "1",
       GIT_CONFIG_KEY_0: `url.file://${catalog}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
+    await check(label, env);
     output[label] = runFixed([cli, "plugin", ...args], "/work", env).toString();
     return output[label];
   }
@@ -64,8 +67,8 @@ function installCandidate(client: Client, runtimeEnv: Record<string, string>, co
     return { path, directory, contents, version: manifest.version, sha256: createHash("sha256").update(contents).digest("hex") };
   }
   const initial = controls.upgradeFrom ? "/previous" : "/catalog";
-  invoke(initial, "register", "marketplace", "add", catalogURL, "--json");
-  invoke(initial, "install", client === "codex" ? "add" : "install", "vh-adlc@vhco-tools", "--json");
+  await invoke(initial, "register", "marketplace", "add", catalogURL, "--json");
+  await invoke(initial, "install", client === "codex" ? "add" : "install", "vh-adlc@vhco-tools", "--json");
   if (client === "codex") {
     const config = readFileSync("/tmp/codex/config.toml", "utf8");
     if (!config.includes('source_type = "git"') || !config.includes(catalogURL)) throw new Error("Codex did not register the Git catalog");
@@ -75,9 +78,9 @@ function installCandidate(client: Client, runtimeEnv: Record<string, string>, co
       throw new Error("Claude Code did not register the Git catalog");
     }
   }
-  function checkClaudePath(catalog: string, directory: string) {
+  async function checkClaudePath(catalog: string, directory: string) {
     if (client !== "claude") return;
-    const list = JSON.parse(invoke(catalog, `inventory:${catalog}`, "list", "--json")) as
+    const list = JSON.parse(await invoke(catalog, `inventory:${catalog}`, "list", "--json")) as
       Array<{ id: string; enabled: boolean; installPath: string }>;
     if (!list.some((item) => item.id === "vh-adlc@vhco-tools" && item.enabled && realpathSync(item.installPath) === directory)) {
       throw new Error("Claude Code did not enable the expected native install");
@@ -85,12 +88,12 @@ function installCandidate(client: Client, runtimeEnv: Record<string, string>, co
   }
   const prior = controls.upgradeFrom ? installedSkill(initial) : undefined;
   if (prior) {
-    checkClaudePath(initial, prior.directory);
-    invoke("/catalog", "refresh", "marketplace", client === "codex" ? "upgrade" : "update", "vhco-tools", "--json");
-    if (client === "claude") invoke("/catalog", "upgrade", "update", "vh-adlc@vhco-tools", "--json");
+    await checkClaudePath(initial, prior.directory);
+    await invoke("/catalog", "refresh", "marketplace", client === "codex" ? "upgrade" : "update", "vhco-tools", "--json");
+    if (client === "claude") await invoke("/catalog", "upgrade", "update", "vh-adlc@vhco-tools", "--json");
   }
   const installed = installedSkill("/catalog");
-  checkClaudePath("/catalog", installed.directory);
+  await checkClaudePath("/catalog", installed.directory);
   if (prior && (prior.version === installed.version || prior.sha256 === installed.sha256)) {
     throw new Error("the fixture did not upgrade from a distinct prior skill");
   }
@@ -223,9 +226,16 @@ async function outside(client: Client, scenario: string, output: string, control
 
 async function inside(client: Client, requestedScenario: string, outsideUrl: string, outsideFile: string, controls: Controls) {
   if (import.meta.dir !== "/runner") throw new Error("the fixture must run inside its mounted namespace");
-  if (process.env.ANTHROPIC_CUSTOM_HEADERS || await Bun.file(outsideFile).exists()) throw new Error("host canary reached fixture");
-  const outsideContact = await fetch(outsideUrl, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
-  if (outsideContact) throw new Error("fixture can reach outside its disposable network");
+  const boundaries: string[] = [];
+  const check: CheckBoundary = async (stage, env) => {
+    if (process.env.ANTHROPIC_CUSTOM_HEADERS || env.ANTHROPIC_CUSTOM_HEADERS) throw new Error(`host environment reached ${stage}`);
+    const login = await Bun.file(outsideFile).text().then(() => true, () => false);
+    const network = await fetch(outsideUrl, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
+    if (login || network) throw new Error(`host login file or network reached ${stage}`);
+    boundaries.push(stage);
+    writeReceipt("/evidence/boundaries.json", { checked: boundaries, hostEnvironment: "absent", loginFile: "denied", outsideNetwork: "denied" });
+  };
+  await check("startup", {});
   for (const path of ["/tmp/native-home", "/tmp/codex", "/tmp/claude"]) mkdirSync(path);
   writeFileSync(`/tmp/${client}/fixture-profile-marker`, "synthetic profile\n");
   writeFileSync("/evidence/profile-created", "observed\n", { mode: 0o600 });
@@ -308,7 +318,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
     const trace: unknown[] = [];
     try {
-      installed = installCandidate(client, env, controls);
+      installed = await installCandidate(client, env, controls, check);
       if (controls.cleanup === "partial") {
         writeFileSync("/evidence/cleanup-ready", "native install observed\n", { mode: 0o600 });
         throw new Error("fixture stopped after the native installation");
@@ -321,6 +331,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         return;
       }
       if (missing.length) throw new Error(`native install is missing terminology instructions: ${missing.join(", ")}`);
+      await check("git and vh-adlc helpers", {});
       const lifecycle = prepareProject(scenario);
       if (lifecycle.rejected) {
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE,
@@ -328,6 +339,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         return;
       }
       steps.push(...scenarioSteps(client, scenario, lifecycle.draft));
+      await check("native inventory and scenario", env);
       if (client === "codex") {
         await runCodex([...codexOptions, "--enable", "default_mode_request_user_input"], env, scenario, installed.path,
           lifecycle.draft, trace, controls.mcp, controls.wrongAnswer);

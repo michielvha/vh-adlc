@@ -122,7 +122,7 @@ export function prepareProject(name: string) {
     if (git("show", `${moved}:${feature}`) !== statusOnly.trimEnd()) throw new Error("transition changed more than status");
     const draft = statusOnly.replaceAll("Closing an account suspends access and retains records.", scenario.definition)
       .replace("## Design\n\n", `## Design\n\n${scenario.decision}\n\nExample: ${scenario.definition}\n\n### Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Account closure | ${scenario.definition} |\n\n`)
-      .replace("- [x] AC-01:", "- [ ] AC-01:").replace(/^      (?:Evidence|Residual): .*\n/gm, "");
+      .replace("- [x] AC-01:", "- [ ] AC-01: Apply the [Glossary](#glossary) meaning.").replace(/^      (?:Evidence|Residual): .*\n/gm, "");
     return { proof, rejected: false as const, draft, finish() {
       if (readFileSync(path, "utf8") !== draft || git("status", "--porcelain") !== `M ${feature}` ||
           git("diff", "--cached", "--name-only")) {

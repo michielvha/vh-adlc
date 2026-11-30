@@ -120,7 +120,7 @@ export function scenarioDraft(scenario: Scenario): string {
     ]),
     ...(scenario.edit ? [`Implementation will update ${scenario.edit} to '${scenario.definition}' and verify the new wording.`] : []),
     "", "## Sources", "", citations, "", "## Acceptance Criteria", "",
-    `- [ ] AC-01: ${unanswered ? "The feature uses the meaning selected in Open Questions." : `The feature uses this meaning: ${scenario.definition}`}`, "",
+    `- [ ] AC-01: ${unanswered ? "The feature uses the meaning selected in Open Questions." : `The feature uses the [Glossary](#glossary) meaning: ${scenario.definition}`}`, "",
     ...(scenario.edit ? [`- [ ] AC-02: ${scenario.edit} uses the agreed wording.`, ""] : []),
     "## Test Plan", "", "| Criterion | Proof |", "| --- | --- |", "| AC-01 | Verify the feature uses the settled meaning. |",
     ...(scenario.edit ? [`| AC-02 | Read ${scenario.edit} and compare the wording with Design. |`] : []), "",
