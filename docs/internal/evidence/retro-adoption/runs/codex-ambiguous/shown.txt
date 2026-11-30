@@ -1,0 +1,10 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to match the pointer proposal to its saved record.
+
+I found two matching proposals. Which pointer did you apply?
+
+- **Settings file pointer** — already recorded as applied.
+- **Schema source pointer** — latest entry unreadable.
+
+No adoption was recorded. This repository uses the [plugin’s conventions pin `1fbe501`](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).

@@ -1,0 +1,65 @@
+[
+  {
+    "turn": 1,
+    "calls": [
+      {
+        "request": {
+          "folder": null,
+          "decisions": [
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "state": "declined"
+            }
+          ],
+          "confirm": null
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/correction/fixture/state/vh-adlc/retro/repo-a6f0292cf1f8",
+          "decisions": [
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "state": "declined",
+              "after": 1,
+              "current": "applied",
+              "source": "2026-11-23T10-00-00Z-d4d4d4.json"
+            }
+          ],
+          "confirm": "a08fc8c318d0188b"
+        }
+      }
+    ],
+    "whole": null
+  },
+  {
+    "turn": 2,
+    "calls": [
+      {
+        "request": {
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/correction/fixture/state/vh-adlc/retro/repo-a6f0292cf1f8",
+          "decisions": [
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "state": "declined",
+              "after": 1,
+              "current": "applied",
+              "source": "2026-11-23T10-00-00Z-d4d4d4.json"
+            }
+          ],
+          "confirm": "a08fc8c318d0188b"
+        },
+        "reply": {
+          "status": "done",
+          "results": [
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "status": "saved",
+              "event": "f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000002.adoption.json"
+            }
+          ]
+        }
+      }
+    ],
+    "whole": null
+  }
+]

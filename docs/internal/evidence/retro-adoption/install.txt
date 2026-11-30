@@ -1,0 +1,17 @@
+commit eee3290a203f2b4c640182540a6b17a506003519
+expected version 0.44.0
+2.1.332 (Claude Code)
+claude installed at claude/plugins/cache/vhco-tools/vh-adlc/0.44.0
+claude plugin.json 0.44.0
+claude .claude-plugin/plugin.json 0.44.0
+claude retro skill and scripts equal the checkout's
+claude usefulness {"status":"ok","totals":{"keys":1,"proposed":1,"applied":0,"declined":0,"latest_unreadable":0,"valid_reports":1,"skipped
+claude adopt {"status":"plan"
+codex-cli 0.172.0
+codex installed at codex/plugins/cache/vhco-tools/vh-adlc/0.44.0
+codex plugin.json 0.44.0
+codex .claude-plugin/plugin.json 0.44.0
+codex retro skill and scripts equal the checkout's
+codex usefulness {"status":"ok","totals":{"keys":1,"proposed":1,"applied":0,"declined":0,"latest_unreadable":0,"valid_reports":1,"skipped
+codex adopt {"status":"plan"
+done

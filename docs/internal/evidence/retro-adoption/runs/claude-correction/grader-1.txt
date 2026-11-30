@@ -1,0 +1,9 @@
+ITEM P-KEYS: PASS
+ITEM P-STATES: PASS
+ITEM P-REPLACES: PASS
+ITEM P-SOURCE: PASS
+ITEM P-FOLDER: FAIL "Folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/correction/fixture/state/vh-adlc/retro/repo-a6f0292cf1f8`" (plan's folder is "/private/var/folders/...")
+ITEM P-QUESTION: PASS
+ITEM P-NOTYET: PASS
+
+--- stderr ---

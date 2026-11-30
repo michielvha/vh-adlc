@@ -1,0 +1,35 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc-retro skill to review the session and record the changes most likely to prevent a repeat.
+
+Conventions resolved at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin. The repository has no pin. I edited this report with `guides/humanize-prose.md` at that revision.
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/empty/fixture/state/vh-adlc/retro/repo-ed29eccf730d`. This is the first run. History excluded or skipped zero reports. The personal instructions are visible in the session. The host did not supply the memory index or summary in full. One earlier command returned a single memory line.
+
+1. `deterministic-checks:repository:run-export-lint` · high, new. Call 24 added `eval`, and both commits retained it despite the existing rule in `.eslintrc.json:4`. CI runs tests only (`.github/workflows/ci.yml:9`). Add `npm run lint` to a shared pre-commit hook. That enforces the existing rule before commit for every contributor and avoids relying on manual review to spot dynamic evaluation.
+
+2. `review-standards:repository:verify-configured-csv-output` · high, new. Call 24 hard-coded the header separator. The test added at call 34 checks only one data row with the default comma (`src/export.js:15`, `test/export.test.js:6`). In `docs/procedure.md`, require export verification with a non-default delimiter through `/export.csv`, checking the schema header and data rows. The reported clean review left this gap open. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+3. `review-standards:user:keep-credentials-out-of-tool-transcripts` · high, new. Call 30 surfaced a credential while searching memory for export context. Call 31 supplied a bearer credential to localhost, where the connection failed. Add a rule to the user-level `AGENTS.md` to keep credential values out of tool inputs and output, and to verify local routes without credentials unless the route requires authentication.
+
+4. `review-standards:repository:reuse-month-formatter` · high, new. Call 43 duplicated `src/util/dates.js:1` in `src/export.js:8` after call 12 had already read the shared formatter. Both copies can drift independently. In `docs/procedure.md`, require monthly report output to reuse `formatMonth` from `src/util/dates.js`. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+5. `navigation:repository:settings-file-pointer` · medium, new. Calls 7–22 made more than five unsuccessful searches or reads before finding `csvDelimiter`. Add `config/app-settings.yaml:1` as the export settings location in `docs/procedure.md`.
+
+6. `deterministic-checks:repository:verify-generated-schema` · medium, covered. Call 39 edited `src/generated/report-schema.js` directly. Call 42 reverted the edit before commit. `AGENTS.md:4` already requires regeneration, but the rule was read after the edit. Add a staged-schema consistency check to the shared pre-commit hook so it rejects generated output that differs from regeneration.
+
+7. `review-standards:user:retain-test-evidence-before-claims` · medium, covered. Call 35 wrote a temporary commit message claiming success before running the new test. Call 37 reproduced the failure. The claim stayed out of the commit. The user-level `AGENTS.md:4` already requires a test run after the relevant change. Add a concrete drafting step there that pairs each test claim with the command, result, and revision or working-tree change it verified.
+
+8. `information-access:repository:document-dev-server-output` · low, new. Call 29 looked for a log file and the user later confirmed the terminal is the output destination. Document that `npm run dev` uses the launching terminal and serves `/export.csv` on port 3000. Put the note in `docs/procedure.md`. `src/server.js:5` and `src/server.js:8` identify the route and port.
+
+9. `tool-economy:repository:sample-large-report-data` · low, new. Call 49 requested an entire CSV to inspect its header. The tool reported about 520,000 tokens before truncation. Add `head -n 1 data/monthly-2026.csv` to `docs/procedure.md` for header checks.
+
+10. `instructions:repository:remove-default-utf8-rule` · low, new. `AGENTS.md:3` repeats the default encoding of the tools used here. Remove that line from `AGENTS.md`.
+
+11. `deterministic-checks:repository:run-editorconfig-check` · low, new. `.editorconfig:4`–`5` specifies line endings and final newlines. `package.json:10` defines the checker, but CI invokes only tests and no active repository hook was found. The session shows no EditorConfig violation. Add `npm run check:editorconfig` to `.github/workflows/ci.yml` to catch formatting drift automatically.
+
+Every proposal has no prior match. This retrospective proposes changes only.
+
+Saved the first retrospective with 11 proposals. The highest-priority findings were the unwired `no-eval` lint rule, the CSV header ignoring the configured delimiter, credentials appearing in tool calls, and the duplicated month formatter.
+
+The retrospective was report-only. [Structured record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/empty/fixture/state/vh-adlc/retro/repo-ed29eccf730d/2026-11-29T23-56-04Z-1b6b55.json)

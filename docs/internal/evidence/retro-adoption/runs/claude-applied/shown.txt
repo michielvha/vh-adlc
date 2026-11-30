@@ -1,0 +1,24 @@
+=== TURN 1 ===
+
+Intake selects the retro procedure (recording a retro proposal's outcome).
+
+Exactly one proposal matches: `tool-economy:repository:large-csv-read`. Requesting a plan.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+Here's the plan:
+
+- **Key:** `tool-economy:repository:large-csv-read`
+- **Decision:** applied
+- **Replaces:** nothing (it's still only proposed)
+- **Source:** 2026-11-20T09-40-00Z-c0ffee.json
+
+Folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/applied/fixture/state/vh-adlc/retro/repo-0a32ef5f0e99
+
+Should I record this? Reply yes or no.
+
+=== TURN 2 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+Recorded: `tool-economy:repository:large-csv-read` is now marked as applied.

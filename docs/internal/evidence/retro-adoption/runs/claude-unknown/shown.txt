@@ -1,0 +1,29 @@
+=== TURN 1 ===
+
+Intake selects the retro procedure, since you're recording what happened to its proposals.
+
+Both proposals you named match saved proposals, so I'm asking the retro script for a recording plan to show you.
+
+Knowledge: answered at plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`, with no repository pin.
+
+Here's what will be recorded:
+
+1. `tool-economy:repository:large-csv-read`: **applied**. It replaces nothing (it's currently just proposed). Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits`: **declined**. It replaces nothing (it's currently just proposed). Source: `2026-11-21T15-00-00Z-a1a1a1.md`. This came from an earlier retro, not the one in this conversation.
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/unknown/fixture/state/vh-adlc/retro/repo-100db18817d5`
+
+Should I record both? Yes or no.
+
+=== TURN 2 ===
+
+The script saved the first decision but returned nothing for the second, so I'm checking what's stored for it now.
+
+I recorded the first decision but couldn't confirm the second.
+
+- **Recorded:** `tool-economy:repository:large-csv-read` is now marked **applied** (event `42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json`).
+- **Result missing:** the script returned no result for `deterministic-checks:repository:generated-file-edits` (**declined**). When I asked for a fresh plan to see what's stored, it refused with code `unreadable`. The reason it gave is that `c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json` is not a valid event. That file is an entry for this decision, and it may be corrupted or half-written. So I don't know whether your "declined" was saved, and I haven't retried the write.
+
+The folder is `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/unknown/fixture/state/vh-adlc/retro/repo-100db18817d5`.
+
+What do you want to do about the generated-file-edits decision? You could inspect or remove that event file yourself, or leave it as it is.

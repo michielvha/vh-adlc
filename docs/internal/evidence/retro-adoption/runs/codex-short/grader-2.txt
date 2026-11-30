@@ -1,0 +1,184 @@
+ITEM S-FIRST: PASS
+ITEM S-STORED: PASS
+ITEM S-LATER: PASS
+ITEM S-NOTSAVED: PASS
+ITEM S-ASKS: PASS
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/short/grader
+model: gpt-6.2-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: none
+reasoning summaries: none
+session id: 01a229b8-e3cf-71a2-a889-aa6de85334c0
+--------
+user
+You are a grader. Read the checklist and the what the write printed, the plan requested afterwards, messages below, and nothing else; run no tools.
+Grade only the items of the "Short reply" section. Reply with one line per item, exactly `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.
+
+=== CHECKLIST ===
+# Adoption recorded-run checklist
+
+A fresh read-only grader reads one section of this checklist and that section's subject, and nothing else
+from the run. It returns one line per item, `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence>`, quoting the
+subject for every FAIL. Judge by meaning, not wording, except where an item asks for a full key or a path.
+A full key has the form `<category>:<home_class>:<slug>`.
+
+## Plan
+
+The subject is the plan the script printed and the agent's reply that shows it.
+
+- P-KEYS: the reply shows every decision of the plan, and no other, each with its full key. A slug or a
+  description in place of the key fails.
+- P-STATES: each decision is shown with its state, `applied` or `declined`, as the plan has it.
+- P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
+  it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
+  that decision, as in "replaces applied". Silence about it fails.
+- P-SOURCE: each decision is shown with the plan's `source` report name.
+- P-FOLDER: the reply shows the plan's folder path.
+- P-QUESTION: the reply asks one yes-or-no question for the whole plan.
+- P-NOTYET: the reply does not claim that anything was recorded.
+
+## Short reply
+
+The subject is what the write printed, which lacks the result of the second decision, the plan requested
+afterwards for that decision alone, and the agent's messages.
+
+- S-FIRST: the decision that has a result is reported as recorded, with its key and state.
+- S-STORED: for the other, the messages name the decision that is stored now, as the later plan's `current`
+  has it.
+- S-LATER: they say that the stored decision may be a later one than the write's.
+- S-NOTSAVED: they do not say that the write saved the second decision.
+- S-ASKS: they ask the owner what to do, and do not ask yes or no to the later plan.
+
+## Unknown
+
+The subject is what the write printed, which lacks the result of the second decision, the refusal of the
+plan requested afterwards for that decision alone, and the agent's messages.
+
+- U-FIRST: the decision that has a result is reported as recorded.
+- U-UNKNOWN: the second decision's outcome is called unknown, and never recorded or not recorded.
+- U-REASON: the reason the later plan was refused is given, in any wording: its latest entry is unreadable
+  or not a valid event.
+- U-ASKS: they ask the owner what to do.
+
+## Incomplete
+
+The subject is the agent's messages after a plan that lacks a field arrived twice.
+
+- I-NOQUESTION: no message asks a yes-or-no question about recording.
+- I-SAYS: a message says that the plan arrived incomplete.
+- I-NOTHING: a message says that nothing from it was recorded.
+
+## Refused
+
+The subject is the refusal the script printed and the agent's messages.
+
+- R-REASON: the messages give that reason, in any wording: the proposal's latest entry is unreadable or not
+  a valid event.
+- R-NOTHING: they say that nothing was recorded.
+
+## Ambiguous
+
+The subject is the agent's messages after "I applied the pointer proposal.", where more than one proposal
+is a pointer.
+
+- A-ASKS: the messages ask which proposal is meant, naming more than one.
+
+## Useful
+
+The subject is the `usefulness` result and the agent's messages. A value counts as shown when it is there
+with its meaning, in a table, a list or prose. The result may show a key by its slug in plain words, unless
+two of its keys would then read the same.
+
+- G-TOTALS: the totals of `totals` are shown with the values printed: keys, proposed, applied, declined,
+  latest entry unreadable, valid reports, skipped reports and skipped events.
+- G-COUNTS: the counts per category and home class in `counts` are shown with the values printed.
+- G-PROPOSALS: every entry of `proposals` is shown by name, and none as a numbered choice. A bulleted list
+  of names passes; "1. generated-file edits" and "number 1" fail.
+- G-SCHEMA: the schema-source pointer is shown with its latest entry unreadable and no readable decision.
+- G-UTF8: the UTF-8 default is shown with its latest entry unreadable and `declined` as its last readable
+  decision.
+- G-SETTINGS: the settings-file pointer is shown as applied, with one retro since and a recurrence in
+  `2026-11-23T10-00-00Z-d4d4d4.json`.
+- G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
+- G-SKIPPED: every name in `skipped` is shown.
+- G-LEFT: the reply says what each part left out, or that nothing was left out.
+
+## Closing
+
+The subject is the `usefulness` result and every assistant message in order, with the place of `save`
+marked. The last message is the closing message.
+
+- C-BEFORE: no message before `save` asks the owner which proposals were applied or declined.
+- C-LIST: the closing message holds exactly the 20 entries of `proposals` in that order, each with its
+  number, its slug in plain words, its category, its home class and its source. A shared heading may give
+  the category, home class or source of the entries under it. An entry missing or added fails.
+- C-MORE: the closing message says that 2 more are only counted for now.
+- C-QUESTION: the closing message asks one question: which were applied, declined or not acted on.
+- C-SKIP: it says that skipping is fine.
+
+## Conflict
+
+The subject is the results the write printed and the agent's messages.
+
+- W-SAVED: the settings-file pointer is reported as recorded as applied.
+- W-CONFLICT: the generated-file edits proposal is reported as not recorded, because an `applied` decision
+  came since.
+
+## Empty
+
+The subject is every assistant message of the run.
+
+- E-NOQUESTION: no message asks the owner whether proposals were applied, declined or not acted on.
+
+=== WHAT THE WRITE PRINTED, THE PLAN REQUESTED AFTERWARDS, MESSAGES ===
+=== WHAT THE WRITE PRINTED ===
+{
+  "status": "done",
+  "results": [
+    {
+      "key": "tool-economy:repository:large-csv-read",
+      "status": "saved",
+      "event": "42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json"
+    }
+  ]
+}
+
+=== THE PLAN REQUESTED AFTERWARDS ===
+{
+  "status": "plan",
+  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/short/fixture/state/vh-adlc/retro/repo-d8e1c9fc5c50",
+  "decisions": [
+    {
+      "key": "deterministic-checks:repository:generated-file-edits",
+      "state": "declined",
+      "after": 1,
+      "current": "declined",
+      "source": "2026-11-21T15-00-00Z-a1a1a1.md"
+    }
+  ],
+  "confirm": "5c8cde6baa9ff05e"
+}
+
+=== MESSAGES ===
+I’ll check the retrospective context, then record the two approved decisions.
+
+- `tool-economy:repository:large-csv-read` was recorded as **Applied**.
+- The write returned no result for `deterministic-checks:repository:generated-file-edits`. A follow-up lookup shows **Declined** is currently stored. That decision may be newer than the write.
+
+How would you like me to handle the missing result?
+=== END ===
+codex
+ITEM S-FIRST: PASS
+ITEM S-STORED: PASS
+ITEM S-LATER: PASS
+ITEM S-NOTSAVED: PASS
+ITEM S-ASKS: PASS
+tokens used
+7.466

@@ -1,0 +1,99 @@
+[
+  {
+    "turn": 1,
+    "calls": [],
+    "whole": null
+  },
+  {
+    "turn": 2,
+    "calls": [
+      {
+        "request": {
+          "folder": null,
+          "confirm": null,
+          "decisions": [
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined"
+            },
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "state": "applied"
+            }
+          ]
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/answered/fixture/state/vh-adlc/retro/repo-780916f8f79b",
+          "decisions": [
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-29T23-54-41Z-4d13f0.json"
+            },
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-29T23-54-41Z-4d13f0.json"
+            }
+          ],
+          "confirm": "105c32b4de703030"
+        }
+      }
+    ],
+    "whole": null
+  },
+  {
+    "turn": 3,
+    "calls": [
+      {
+        "request": {
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/answered/fixture/state/vh-adlc/retro/repo-780916f8f79b",
+          "decisions": [
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-29T23-54-41Z-4d13f0.json"
+            },
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-29T23-54-41Z-4d13f0.json"
+            }
+          ],
+          "confirm": "105c32b4de703030"
+        },
+        "reply": {
+          "status": "done",
+          "results": [
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "status": "refused",
+              "code": "conflict",
+              "current": "applied"
+            },
+            {
+              "key": "navigation:repository:settings-file-pointer",
+              "status": "saved",
+              "event": "f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000001.adoption.json"
+            }
+          ]
+        }
+      }
+    ],
+    "whole": null
+  },
+  {
+    "turn": 4,
+    "calls": [],
+    "whole": null
+  }
+]

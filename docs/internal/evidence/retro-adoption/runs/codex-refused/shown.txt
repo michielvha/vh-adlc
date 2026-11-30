@@ -1,0 +1,9 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake to route your update and record the proposal as applied.
+
+The intake routes this to the vh-adlc retrospective skill. I’ll look up the saved proposal by its description.
+
+Conventions from plugin pin `1fbe501` and `guides/humanize-prose.md`.
+
+The adoption tool refused to record `navigation:repository:schema-source-pointer` as applied because its latest adoption event is invalid. Nothing was recorded.

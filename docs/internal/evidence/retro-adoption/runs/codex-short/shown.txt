@@ -1,0 +1,21 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record both decisions.
+
+Used the vh-adlc plugin conventions at `1fbe501b`, including `guides/humanize-prose.md`. The repository has no conventions pin.
+
+- `tool-economy:repository:large-csv-read` → **Applied**. Replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
+- `deterministic-checks:repository:generated-file-edits` → **Declined**. Replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/short/fixture/state/vh-adlc/retro/repo-d8e1c9fc5c50`
+
+May I record both decisions? Yes or no.
+
+=== TURN 2 ===
+
+I’ll check the retrospective context, then record the two approved decisions.
+
+- `tool-economy:repository:large-csv-read` was recorded as **Applied**.
+- The write returned no result for `deterministic-checks:repository:generated-file-edits`. A follow-up lookup shows **Declined** is currently stored. That decision may be newer than the write.
+
+How would you like me to handle the missing result?

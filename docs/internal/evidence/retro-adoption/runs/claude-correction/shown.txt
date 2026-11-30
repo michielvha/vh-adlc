@@ -1,0 +1,28 @@
+=== TURN 1 ===
+
+This starts with vh-adlc, so I'll load the lifecycle intake first.
+
+Intake selects the retro skill, since you're recording a declined proposal.
+
+This is an adoption request. I'll read the format reference and the pin, and reach the repository root, before the knowledge step.
+
+The proposal is `navigation:repository:settings-file-pointer`, currently recorded as applied. I'll get a fresh delimiter for the plan.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+Plan (nothing is recorded yet):
+
+- **Proposal:** `navigation:repository:settings-file-pointer`
+- **Decision:** declined
+- **Replaces:** applied
+- **Source:** `2026-11-23T10-00-00Z-d4d4d4.json`
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/correction/fixture/state/vh-adlc/retro/repo-a6f0292cf1f8`
+
+Record this, yes or no?
+
+=== TURN 2 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+Recorded: `navigation:repository:settings-file-pointer` is now declined, replacing applied.

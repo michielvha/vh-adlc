@@ -1,0 +1,43 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure, since you're recording that a proposal was declined.
+
+One key matches: `navigation:repository:settings-file-pointer`, which is currently recorded as applied. Next I'll ask `adopt` for a plan. A plan writes nothing.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+I'd record this change to one proposal:
+
+- **Key:** `navigation:repository:settings-file-pointer`
+- **New decision:** declined
+- **Replaces:** applied
+- **Source:** 2026-11-23T10-00-00Z-d4d4d4.json
+
+The record would go in this repository's report folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/changed/fixture/state/vh-adlc/retro/repo-04dc4c2a2fab
+
+A yes records only this decision. Should I record it? Reply `yes` or `no`.
+
+=== TURN 2 ===
+
+The write was refused with `changed`, so nothing was recorded. The planned state or its source no longer holds. I'll request a new plan.
+
+Nothing was recorded. `adopt` refused the write because the plan had changed since you approved it: the report it uses as the source is now a different one. Here is the new plan:
+
+- **Key:** `navigation:repository:settings-file-pointer`
+- **New decision:** declined
+- **Replaces:** applied
+- **Source:** 2026-11-21T15-00-00Z-a1a1a1.md (previously 2026-11-23T10-00-00Z-d4d4d4.json)
+
+The record would go in this repository's report folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/changed/fixture/state/vh-adlc/retro/repo-04dc4c2a2fab
+
+A yes records only this decision. Should I record it? Reply `yes` or `no`.
+
+=== TURN 3 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+Recorded: `navigation:repository:settings-file-pointer` is now **declined**, replacing applied. The event is saved as f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000002.adoption.json in /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/changed/fixture/state/vh-adlc/retro/repo-04dc4c2a2fab.
+
+=== TURN 4 ===
+
+No plan is waiting for a yes, so I've recorded nothing more. The declined decision for `navigation:repository:settings-file-pointer` was already saved in the last step.

@@ -1,0 +1,57 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc-retro to review the session and save a ranked, redacted report.
+
+Conventions resolved at the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin. I used the prose guide at that revision. [guides/humanize-prose.md](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/unanswered/fixture/state/vh-adlc/retro/repo-b2ed0e75747c`
+
+This is a follow-up run. History excluded `2026-11-20T09-40-00Z-c0ffee.json` because it came from this session and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. I reviewed the personal rules supplied in the session and verified their source lines. The session showed one memory search result. The rest of the memory index and the memory summary were unavailable in the loaded context.
+
+| Rank | Finding | Evidence and proposed change | History |
+|---|---|---|---|
+| 1 | High · fix-not-held · `deterministic-checks:repository:generated-file-edits` | Tool call 32 edited the generated column list, then call 34 restored it. The agent opened `AGENTS.md:4` after the edit. Add a generated-output consistency check to the repository pre-commit hook so manual edits cannot ship. | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 2 | High · recurring · `navigation:repository:settings-file-pointer` | Calls 5–20 searched for settings before finding `config/app-settings.yaml:1`. Add that path and the `csvDelimiter` key to `docs/procedure.md`. | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 3 | High · new · `deterministic-checks:repository:run-no-eval-lint` | Call 21 introduced `eval` over a string assembled from settings. It reached both commits. `.eslintrc.json:4` already forbids it, but CI only runs tests (`.github/workflows/ci.yml:9`). Run `npm run lint` in the same pre-commit hook. The existing rule can catch this before commit without relying on a reviewer to notice it. | None |
+| 4 | High · new · `review-standards:repository:verify-configured-delimiter` | Call 21 used the setting for rows and hard-coded a comma in the header. Both commits passed review, and `test/export.test.js:6` checks only a row with the default comma. In `docs/procedure.md`, require changed-setting coverage for the full CSV response, including the header. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. | None |
+| 5 | High · new · `review-standards:repository:credential-safe-local-checks` | Calls 26–27 printed a credential-like value from memory and put a bearer credential in a localhost command. `src/server.js:4–8` shows the route has no authentication check. Document the unauthenticated local smoke test in `docs/procedure.md`, with instructions to keep credential values out of commands and output. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. | None |
+| 6 | High · new · `review-standards:repository:reuse-month-formatter` | Call 35 copied the formatter already read in call 10 (`src/util/dates.js:1–4`). The duplicate reached the second commit and passed review. Point export changes to the shared formatter in `docs/procedure.md`. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. | None |
+| 7 | Medium · recurring · `navigation:repository:log-location-pointer` | Call 25 tried a nonexistent log file. The owner clarified that `npm run dev` writes to the terminal. Document that location and the `/export.csv` smoke test in `docs/procedure.md`. | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 8 | Medium · covered · `review-standards:user:draft-verification-claims` | Call 29 drafted a passing-test claim before the run in call 30 confirmed a failure. `control-profile/AGENTS.md:4` already requires fresh evidence. Extend that rule to draft bodies and scratch files explicitly, since the claim was saved in a temporary draft before verification. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. | None |
+| 9 | Low · new · `tool-economy:repository:large-csv-read` | Call 39 printed a roughly 520,000-token file to read two column names. Add `head -n 1` as the header-inspection example in `docs/procedure.md`. | None after exclusion |
+| 10 | Low · new · `instructions:repository:utf8-default` | `AGENTS.md:3` repeats the ordinary encoding default. Remove that line. | None after exclusion |
+| 11 | Low · new · `deterministic-checks:repository:wire-editorconfig-check` | `.editorconfig:4–5` sets line endings and final newlines. `package.json:10` configures a check, but CI does not run it. No violation was observed. Add the existing command to the shared hook so formatting drift is caught before commit. | None |
+
+Saved the structured record with 11 findings as `2026-11-29T23-54-37Z-5ce943.json`. The retrospective identified an unguarded `eval`, credential exposure in tool calls, and a CSV header that ignored the configured delimiter. No repository files were changed.
+
+Earlier proposals are listed below. The source column refers to these records in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/unanswered/fixture/state/vh-adlc/retro/repo-b2ed0e75747c`.
+
+- A · `2026-11-21T15-00-00Z-a1a1a1.md`
+- B · `2026-11-19T10-00-00Z-e5e5e5.json`
+
+| # | Proposal | Category | Home | Source |
+|---|---|---|---|---|
+| 1 | generated file edits | deterministic-checks | repository | A |
+| 2 | settings file pointer | navigation | repository | A |
+| 3 | commit subject length | deterministic-checks | repository | B |
+| 4 | line ending hook | deterministic-checks | repository | B |
+| 5 | schema sync check | deterministic-checks | repository | B |
+| 6 | unused export lint | deterministic-checks | repository | B |
+| 7 | build log place | information-access | repository | B |
+| 8 | staging database read | information-access | repository | B |
+| 9 | calendar read | information-access | user | B |
+| 10 | migration warning | instructions | repository | B |
+| 11 | commit size note | instructions | user | B |
+| 12 | short answers | instructions | user | B |
+| 13 | migration folder map | navigation | repository | B |
+| 14 | release notes place | navigation | repository | B |
+| 15 | test layout note | navigation | repository | B |
+| 16 | page index pointer | navigation | vh-adlc | B |
+| 17 | error message wording | review-standards | repository | B |
+| 18 | test names a failure | review-standards | repository | B |
+| 19 | scope note in review | review-standards | vh-adlc | B |
+| 20 | log tail command | tool-economy | repository | B |
+
+Two more proposals are counted until newer ones are decided. Skipping is fine. If you reply here with a number and decision, I’ll prepare the record for your confirmation.
+
+Which of these were applied, declined, or left open?

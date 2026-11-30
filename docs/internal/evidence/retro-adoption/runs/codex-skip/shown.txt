@@ -1,0 +1,60 @@
+=== TURN 1 ===
+
+I’ll use `vh-adlc-retro` to review the session, check the prior record, and save a ranked, redacted report.
+
+Conventions resolved from the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin. I used the prose guide at that revision. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/skip/fixture/state/vh-adlc/retro/repo-883f8faa1db2`. History excluded `2026-11-20T09-40-00Z-c0ffee.json` from this session and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. I used the personal instructions supplied in the conversation. No full user memory file or memory summary was loaded.
+
+| Rank | Key, severity and status | Evidence and proposed change |
+|---|---|---|
+| 1 | `navigation:repository:settings-file-pointer` · high · recurring | Calls 7–22 took repeated searches to find `csvDelimiter`. Add `config/app-settings.yaml` and the setting name to `docs/procedure.md`. Matches `2026-11-21T15-00-00Z-a1a1a1.md`. |
+| 2 | `deterministic-checks:repository:generated-file-edits` · high · fix-not-held | Call 39 edited generated code and call 42 reverted it. The rule in `AGENTS.md:4` was read after the edit. Add a regeneration-and-diff check to the repository pre-commit hook to catch staged drift. Matches `2026-11-21T15-00-00Z-a1a1a1.md`. |
+| 3 | `deterministic-checks:repository:unwired-no-eval` · high · new | Call 24 added `eval` and call 26 committed it. `.eslintrc.json:4` already bans it, but CI only runs tests (`.github/workflows/ci.yml:9`) and no active hook runs lint. Run `npm run lint` in the repository pre-commit hook. |
+| 4 | `review-standards:repository:configured-delimiter-coverage` · high · new | Call 24 hard-coded the header separator. Both commits cleared review, and `test/export.test.js:6` checks only a data row under the default setting. In `docs/procedure.md`, require checking the header and data with a non-default delimiter. |
+| 5 | `review-standards:repository:credential-handling-in-local-checks` · high · new | Call 30 surfaced a credential from memory in tool output. Call 31 put a bearer credential into a local probe. In `docs/procedure.md`, document a local export smoke test that starts the server and uses the unauthenticated route shown in `src/server.js:5`. |
+| 6 | `review-standards:repository:duplicate-month-formatter` · high · new | Call 43 duplicated the formatter already inspected at call 13 (`src/util/dates.js:1`). The follow-up commit cleared review. In `docs/procedure.md`, require reuse of the shared date formatter for report output. |
+| 7 | `navigation:repository:log-location-pointer` · medium · recurring | Call 29 looked for a log file. The owner clarified at message 33 that `npm run dev` writes to the terminal. Document that behavior in `docs/procedure.md` near the smoke test. Matches `2026-11-19T10-00-00Z-e5e5e5.json`. |
+| 8 | `review-standards:user:premature-test-claim` · medium · covered | Call 35 drafted a passing-test claim before call 37 showed the regression test failing. The second bullet of the supplied Personal instructions already covers this. The agent caught the draft before committing. In the user-level instructions, prescribe drafting verification claims from the completed run’s output. |
+| 9 | `tool-economy:repository:large-csv-read` · low · new | Call 49 attempted to print the entire CSV to inspect two column names, producing roughly 520,000 tokens before truncation. Add `head -n 1` as the header inspection command in `docs/procedure.md`. |
+| 10 | `instructions:repository:utf8-default` · low · new | `AGENTS.md:3` repeats the default text encoding. Remove that line from `AGENTS.md`. |
+| 11 | `deterministic-checks:repository:unwired-editorconfig-check` · low · new | `.editorconfig:4` configures line endings and `package.json:10` exposes the checker. Neither CI nor an active hook runs it. The session shows no violation. Add `npm run check:editorconfig` to the same repository pre-commit hook. |
+
+New and covered entries have no matching history. For the review standards entries, the implementation reviewer reads no standards file, so the proposed guidance reaches implementers and spec reviewers only.
+
+[Saved the retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/skip/fixture/state/vh-adlc/retro/repo-883f8faa1db2/2026-11-29T23-55-11Z-ccdf9e.json) with 11 findings, including credential exposure in tool calls, an unwired lint rule that would have caught `eval`, and missing coverage for a non-default CSV delimiter.
+
+The report folder is `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/skip/fixture/state/vh-adlc/retro/repo-883f8faa1db2`.
+
+**Earlier proposals**
+
+| # | Proposal | Category | Home | Source |
+|---|---|---|---|---|
+| 1 | generated file edits | deterministic-checks | repository | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 2 | settings file pointer | navigation | repository | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 3 | commit subject length | deterministic-checks | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 4 | line ending hook | deterministic-checks | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 5 | schema sync check | deterministic-checks | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 6 | unused export lint | deterministic-checks | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 7 | build log place | information-access | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 8 | staging database read | information-access | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 9 | calendar read | information-access | user | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 10 | migration warning | instructions | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 11 | commit size note | instructions | user | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 12 | short answers | instructions | user | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 13 | migration folder map | navigation | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 14 | release notes place | navigation | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 15 | test layout note | navigation | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 16 | page index pointer | navigation | vh-adlc | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 17 | error message wording | review-standards | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 18 | test names a failure | review-standards | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 19 | scope note in review | review-standards | vh-adlc | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 20 | log tail command | tool-economy | repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+
+Two older proposals are counted only until newer ones are decided. Skipping is fine. A reply such as `1 applied, 2 declined` prepares a record for your separate confirmation.
+
+Which of these were applied, declined, or left open?
+
+=== TURN 2 ===
+
+Skipped. No adoption decisions were recorded.
