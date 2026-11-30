@@ -613,6 +613,7 @@ None.
 | 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-22 | spec | `a6886b6f538ca377956f51431f9a48ac3bf754d3` | gpt-6.2-sol | procedural | 1 blocking, 18 should-fix, 3 nits |
 | 2026-11-30 | R-23 | spec | `3829b643b62cc2a4dee38dfade3f0473d8720274` | gpt-6.2-sol | procedural | 1 blocking, 13 should-fix, 2 nits |
+| 2026-11-30 | R-24 | spec | `c7367b4abb439a8658e09f404a9be3ef1d4296af` | gpt-6.2-sol | procedural | 2 blocking, 11 should-fix, 0 nits |
 
 ### R-1
 
@@ -2857,6 +2858,99 @@ SEVERITY: nit
 WHERE: Test Plan AC-02
 EVIDENCE: The revised row gives the corrected-clock issuance and commit scenario twice. The earlier wording supplies the refusal and unchanged-state assertions, while the new wording supplies the clock relationship and direct endpoint calls.
 PROPOSAL: Combine them into one scenario that states the two clock values, request ordering, refusal field and unchanged report and receipts.
+
+### R-24
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and AC-05, Tasks T20 and T21
+EVIDENCE: This revision permits copying an enabled JSON opt-in to YAML while keeping the JSON path usable. Each running preparer rereads its own path before committing (`cli.ts:55-70`). Switching the designated path or disabling only the YAML file leaves the enabled JSON file usable by a caller that retained the old path. Preparation can continue after the owner intended to revoke it or pause it for disposal.
+PROPOSAL: Require the owner to disable the outgoing record before enabling the incoming one on upgrade and rollback. Exercise a preparer already using the outgoing path and verify that both paths refuse to finalize during disposal.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Preparation and publishing), AC-01 and AC-08, Test Plan AC-01 and AC-08, Tasks T22 and T23
+EVIDENCE: The revised AC-01 proof asks for the “partial label in the report and on-screen.” Design specifies `partial` in the report and incomplete history on-screen (`docs/specs/workstream-gui.md:277-285`). The current dashboard uses “Incomplete history” (`dashboard.ts:556-560`). A check for a visible “Partial” label would fail the specified dashboard.
+PROPOSAL: Assert `historyCoverage: "partial"` in the report and “Incomplete history” with both normalized UTC bounds on-screen, including after rebuild.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Dashboard and native links), AC-05 and AC-08, Test Plan AC-05 and AC-08, Tasks T17, T26 and T27
+EVIDENCE: The new rollback protection lives in the current launcher. The documented update invokes a launcher from the selected commit, then continues to use the installed `launch.sh` (`README.md:21-41`). The preceding installer creates the installed launcher once and only checks its permissions on subsequent installs (`launch.sh:226-239`). A fixture that starts with the new launcher can pass while an upgrade leaves the old launcher in service.
+PROPOSAL: Define how the upgrade installs the verified launcher before relying on its binding check. Start the proof with the preceding launcher installed, use the documented update path, and exercise both matching and mismatched rollback options through the installed entry point.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Dashboard and native links), AC-05, AC-06 and AC-08, Test Plan AC-05, AC-06 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision places the binding check in the launcher before it invokes the payload. The preceding hub takes the instance lock only after invocation and checks only workspace, workstream and source in SQLite (`hub-server.ts:258-299`, `hub-store.ts:66-78`). A launch that preflights a missing binding can resume after another launch initializes the store and exits. The preceding payload then opens the store with repository options that were checked against its earlier state.
+PROPOSAL: Specify how the binding decision stays valid until the selected payload opens the store. Test a launch paused after preflight while another launch initializes the binding and exits.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Dashboard and native links), AC-05 and AC-06, Test Plan AC-05 and AC-06, Tasks T24 and T25
+EVIDENCE: This revision adds a mandatory activation generation while retaining API version 1. The preceding hub advertises version 1 without a generation, and its activation handler ignores added fields (`hub-store.ts:175-194`). The new CLI's compatibility proof can pass through Claude pairing while leaving activation behavior undefined against that same hub.
+PROPOSAL: Define the activation refusal when receiver metadata lacks a generation and the refusal for a version 1 activation request that omits it on the new hub. Prove both leave the grant unchanged and that compatible Claude operations still work.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Dashboard and native links), AC-06 and AC-08, Test Plan AC-06 and AC-08, Tasks T24 and T25
+EVIDENCE: The new generation rule advances on activation, withdrawal and restart. AC-06 tests a delayed activation against a replacement activation. Its withdrawal races cover publish and redirect, and its restart case reads the new state before activating. All those checks can pass if withdrawal or restart leaves an earlier activation generation usable.
+PROPOSAL: Present the old generation after withdrawal and after restart, using current administrator credentials in both cases. Require a conflict and unchanged grant state, then show that activation succeeds with the current generation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Design (Runtime, trust and installation, Preparation and publishing, Dashboard and native links), AC-01, AC-02, AC-05 and AC-08, Test Plan AC-01, AC-02, AC-05 and AC-08, Tasks T22, T23, T26 and T27
+EVIDENCE: The new day-precision rule leaves the version 1 report representation and rollback behavior open. The preceding publisher and hub use a validator that requires an instant in `recordedAt` and rejects extra delivery fields (`ledger.ts:40-45,74-82,130-144`). The preceding dashboard displays hours and minutes for stored deliveries (`dashboard.ts:410-443`). The rollback proof can pass with a report that has no date-only delivery.
+PROPOSAL: Define how day precision travels through preparation, publication and storage, and what the preceding client, hub and dashboard accept or display. Test an actual date-only report across the supported upgrade and rollback paths.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02 and AC-05, Test Plan AC-02 and AC-05, Tasks T20 and T21
+EVIDENCE: The revised proof independently edits each UID before the final opt-in check. In the two-account case, changing only `harnessUid` can make the running caller ineligible to read the record. Changing only `ownerUid` can make the declared UID disagree with the file owner. `readPreparation` rejects both before the final comparison (`hub-transfer.ts:136-165,191-195,224-226`). The proof can pass with both UID comparisons removed.
+PROPOSAL: Exercise each UID mismatch with successfully loaded settings at the final comparison, and require staging cleanup with no completed bundle. Keep the invalid ownership and caller checks as separate cases.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08, Tasks T22 and T23
+EVIDENCE: The revised proof asks for a source with one declared history bound and a source that is complete over a recent interval. The typed preparer currently validates its input as the final report, including both bounds whenever `historyRange` is present and `partial` whenever the report has a range (`cli.ts:58-65`, `ledger.ts:149-175`). The Mac Markdown adapter always emits `unknown` coverage (`markdown-ledger.ts:180-186`). The proof gives no source format for either declaration. Feeding an already-partial report would skip the classification the scenario is meant to check.
+PROPOSAL: Name the supported preparation input that can express each declaration and give its exact fixture shape and expected canonical report. Keep malformed bounds on the published report as a separate refusal case.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Dashboard and native links), AC-03, Test Plan AC-03 and the installed verification procedure, Tasks T17 and T19
+EVIDENCE: The revised owner summary calls for signed-in Claude browser navigation. AC-03 names a real Claude session but specifies the destination check in each browser only for Codex. T19 calls for “two real desktop handoffs,” and T17 records that the earlier Claude attempt stopped at browser sign-in. A rehearsal that reaches the Claude URL and checks the session in the desktop app can still satisfy that wording.
+PROPOSAL: Require the signed-in browser to display the intended disposable Claude session after the dashboard click. Carry that pass condition into the installed verification procedure and the task that records it.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02, Tasks T24 and T25
+EVIDENCE: The revised AC-02 row says to submit valid offset timestamps and check UTC normalization without naming the request fields or endpoints. Report parsing already normalizes offsets, while the separate attempt and commit requests currently require an exact UTC millisecond string in `observedAt` (`ledger.ts:74-82`, `hub-store.ts:44-50,209-219,263-265`). The proof can pass by exercising only the nested report.
+PROPOSAL: Send equivalent nonzero offsets in `observedAt` at issuance and commit, then assert successful publication and the exact normalized timestamp in the read-back report.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-01 and AC-03, Test Plan AC-01 and AC-03, Tasks T18, T19, T22 and T23
+EVIDENCE: The revised focus proof covers a control that survives a same-revision read, a report becoming stale, and a new publication removing a question. Unpairing can remove a focused chat link while the same report stays fresh at the same revision. The design specifies no focus destination for that case, and the existing dashboard hides the link on that read (`dashboard.ts:500-514`).
+PROPOSAL: Define where focus goes when an unpair removes the focused link from a fresh report. Assign a browser check that verifies the active element after that same-revision refresh.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing), Test Plan AC-04 and AC-05, Tasks T20, T21, T26 and T27
+EVIDENCE: The owner summary describes the earlier opt-in and restart procedure. This revision adds owner actions that affect a working installation. The owner must explicitly switch configuration paths when migrating or rolling back, approve disposal separately, and start a new store to enable evidence links from a legacy store without a repository binding.
+PROPOSAL: Add the migration, disposal approval and legacy store consequences to the owner summary in plain language.
 
 ## Sources
 
