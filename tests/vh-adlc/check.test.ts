@@ -796,3 +796,15 @@ describe("coordination operations", () => {
     expect(read(join(PKG, "references", "lifecycle.md"))).toContain("skills/vh-adlc-orchestrate/SKILL.md");
   });
 });
+
+test("dashboard preparation is opt-in and follows the ordinary status pass", () => {
+  const procedure = read(ORCHESTRATE);
+  const preparation = procedure.slice(procedure.indexOf("### Dashboard report preparation"));
+  expect(procedure.indexOf("### Dashboard report preparation")).toBeGreaterThan(procedure.indexOf("## Status pass"));
+  expect(preparation).toContain("after the usual status procedure and freshness check");
+  expect(preparation).toContain("dated owner-answer");
+  expect(preparation).toContain("missing or disabled");
+  expect(preparation).toContain("hub prepare");
+  expect(preparation).toContain("quiet");
+  expect(read(join(PKG, "references", "authority.md"))).toContain("named exchange root");
+});
