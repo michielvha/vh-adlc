@@ -46,10 +46,11 @@ covers the Mac milestone and its verification.
 
 ### Background
 
-The Cookie wait question in the Mac pilot gave four choices and exact reply text for Narrow.
-The owner needed to find the native chat to choose a different answer. Active Claude Code
-sessions also run on other devices. We have this example and no measured frequency across
-workstreams. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+The Cookie wait decision in the Mac pilot left the next revision waiting on an
+owner choice. The ledger gave four choices and exact reply text for Narrow. To choose
+another option, the owner needed to locate the native chat and record the answer there.
+The owner reports other active Claude Code sessions on other devices. We have this one
+example and no measured frequency across workstreams. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
 
 The simplest alternative is to keep the GitHub issue with verified chat links. The
 [prototype CLI](../../plugins/vh-adlc/scripts/workstream/README.md#open-a-chat-or-send-a-reply)
@@ -72,7 +73,7 @@ Later increments require their own reviewed scope and proof before implementatio
 ## Scope
 
 - Serve one owner and one workstream on Mac loopback over trusted HTTPS. Provide an inbox for current questions, history and owner-confirmed native Claude links.
-- Extend the orchestration instructions with optional credential-free report preparation. The owner runs the trusted publisher. Only it can put the prepared report in the hub.
+- Extend the orchestration instructions with optional credential-free report preparation. The owner can publish with administrator authority under the active grant. The shipped CLI requires preview and confirmation.
 - Keep the hub and publisher independent of forge and harness credentials. Ordinary coordination, owner answer recording, the Markdown ledger and its existing reader continue independently.
 - Not handled: remote ingress, automatic publication, remote enrollment, direct chat sends, moving the durable ledger, or importing private history. They are later increments.
 - Verify locally. CI/CD changes are deferred by the owner.
@@ -88,8 +89,13 @@ in front of the same API if it needs tool discovery.
 
 The [Claude marketplace](../../.claude-plugin/marketplace.json) and
 [Codex marketplace](../../.agents/plugins/marketplace.json) package `plugins/vh-adlc`.
-Ship the hub, trusted launcher and dashboard assets in that payload. Resolve them from an
-owner-controlled installed directory. Protect the actual executed payload, its loaded
+Ship the hub, trusted launcher and dashboard assets in that payload. The owner selects
+an exact trusted upstream marketplace revision for installation or update. Resolve and
+copy that revision through an owner-controlled source and verify the selected revision
+and local payload before launch. Repository configuration and the untrusted account
+cannot change the source or install directory. Use local marketplace sources only as
+explicitly approved disposable test fixtures, outside production trust state. Resolve
+production code from an owner-controlled installed directory. Protect the actual executed payload, its loaded
 modules, the selected runtime, the local configuration and their ancestor directories
 from replacement or modification by the untrusted account. Launch an absolute installed
 runtime and script from a trusted directory, with an explicit trusted Bun config,
@@ -144,20 +150,26 @@ only in their protected storage and trusted process.
 The owner chooses the workspace, workstream, human-readable source label and optional
 canonical repository link at startup. Bind them to the store. A source change needs a
 new store. The owner activates a local publishing grant through the admin CLI. Show
-the exact binding and freshness interval before confirmation. The grant applies only
-to the local store and confers no GitHub, harness or checkout authority. The hub's
+the exact binding and a finite expiry interval before confirmation. Default to two hours. The grant applies only to the local store and confers no GitHub, harness or
+checkout authority. An authenticated administrator can publish to its active grant.
+The installed CLI enforces operator preview and confirmation before its request.
+The API validates authorization and data. It does not attest that a client displayed
+a prompt. The hub's
 single database is the authority for activation and withdrawal. After restart or
 withdrawal, old reports stay visible as stale and their native links cannot open.
 
 ### Preparation and publishing
 
 The owner can opt the orchestrator into preparation using a read-only record that
-contains the enabled setting and chosen workstream only, with no private hub
-configuration. Make it readable to the harness UID and writable only to the owner.
+contains the enabled flag, workspace and workstream IDs and approved display source
+label. It has no hub location or credentials. Make it readable to the harness UID and writable only to the owner.
 For opted-in routine status or an explicit dashboard request, the orchestrator runs
 `hub prepare` after its usual status procedure and freshness check. It passes
-the observed workstream facts as data. The command validates and emits a versioned
-report. When disabled, the orchestrator skips the command and a direct call reports
+the observed workstream facts as data. The command validates and emits a versioned report. The owner copies the report
+payload from `hub prepare` stdout into a private input file under the owner account
+and redirects that file to `hub publish` stdin. Only the data crosses accounts. A
+prepared result does not authorize publication. When disabled, orchestration skips
+the command and a direct call reports
 `skipped`. Ordinary status and dated-answer recording do not depend on preparation.
 The existing orchestrator stop rule still applies if its plugin is stale.
 [Orchestrator status pass](../../plugins/vh-adlc/references/orchestrate.md#status-pass)
@@ -178,32 +190,50 @@ A report uses the existing TypeScript snapshot model in
 point. Its versioned schema includes the workspace, workstream, source label,
 observation time, work-item and session state, blockers and next
 step, current questions, earlier decisions and delivered outcomes the orchestrator
-recorded. Label its facts as from the orchestrator's report. Show a delivered outcome
-only when the report records a completed delivery, its date and its evidence reference.
+recorded. Label its facts as from the orchestrator's report. The preparation schema uses separate `deliveries` and `decisions` arrays. A
+delivery has a unique ID, title, recorded delivery time and evidence reference.
+Decisions have their own ID, date and recorded source when available. Create a
+delivery only from a completed delivery recorded in status facts. Unchecked claims
+can appear as labelled status context.
 Schedule choices, unchecked claims and mere completion of a session cannot become
 deliveries. Order delivered outcomes by their recorded delivery time. No automatic
-follow-up read of source URLs occurs. Display retained decision history and label
-unavailable history as incomplete. A replacement store starts empty and can be
+follow-up read of source URLs occurs. Display only history in the newly approved report. A report that omits an older
+entry does not preserve it through an implicit merge. Label unavailable history as
+incomplete. A replacement store starts empty and can be
 rebuilt from a newly prepared report. It cannot recover absent source history.
 
 Each report gives a unique ID to every question and session in its view and every
-choice within a question. Identical source text cannot collapse distinct decisions.
+choice within a question. Identical source text cannot collapse distinct decisions. Display IDs are always
+local to a report. A structured producer may add an explicit durable decision ID
+and durable assigned native-session ID from authenticated host identity. These are
+separate from display IDs. A text hash, issue number, session name or work-item
+name cannot fill either field. The Mac Markdown adapter supplies neither. A
+missing, ambiguous or changed source identity clears continuity. A replacement
+session must have a different verified native identity. The owner reviews both
+recorded identities before permitting link carry-forward.
 A question records the action, target and revision when present, effects and
 authorization for each choice, optional exact reply text, the answer channel and
 recommendation if recorded. Display “Not recorded” for a missing target or channel.
 Keep a question readable when its session is unknown. The owner can locate the
 original decision in native chat when the channel is absent.
 
-In one SQLite transaction check scope, active grant, store, event ID and expected
-revision, then replace the view, advance revision and write the receipt. An exact
-retry under the current grant returns the original receipt unchanged. An ID with a
-changed body or stale grant, store or revision returns 409 and the responsible field.
+In one SQLite transaction check scope, active grant and store, then check the
+event ID and body digest. An exact committed retry returns its original receipt
+before checking a stale base revision. A different body using the same event ID
+returns 409 on event ID. For a new event require the current base revision, then
+replace the view, advance revision and write the receipt in that transaction.
+A stale grant, store or revision returns 409 and the responsible field.
+Reject a new report observed earlier than the newest report under the same grant,
+even with a newly read base revision. To recover after a clock correction, the
+owner can start a new grant, which leaves all prior links stale.
 A well-formed invalid report returns 422 and the field. Malformed JSON returns 400.
 Use UTC RFC 3339 millisecond timestamps in responses. Reject future observation
-times. Set a monotonic expiry deadline from the remaining permitted age at publication,
-bounded by the grant's interval and by the time the hub checks before the owner confirms.
-A shorter wall-clock deadline or observed expiry can only shorten eligibility. Once a
-report is stale it cannot become fresh again. On restart a different grant makes the
+times. Before confirmation calculate the remaining age from the observation time and the
+grant's finite interval. Capture a monotonic deadline at that check. Time spent
+at the prompt consumes the same deadline. Refuse a report that expires before
+commit. Also enforce the wall-clock observation deadline so moving the clock
+forward can shorten eligibility. A clock move backward cannot extend the monotonic
+deadline. Once a report expires it cannot become eligible again. On restart a different grant makes the
 old report stale regardless of the clock. Limit combined hub waits for one publish
 command to five seconds, excluding terminal input and confirmation.
 
@@ -214,7 +244,7 @@ Use plain stderr for diagnostics and the controlling terminal for prompts.
 | Command | Records and outcomes |
 | --- | --- |
 | prepare | `prepared` with `report` containing the typed local snapshot, or `skipped` with a reason, exits 0. `refused` with a reason exits 2. |
-| publish | A refusal before submission emits only `refused` with a reason and exits 2. Otherwise emit and flush `attempt` with the nonsecret string `storeId` and `eventId` before submission. Then emit `committed` with both IDs, integer revision and timestamp, exit 0. A known refusal includes its reason and exits 2. An uncertain result includes both IDs and exits 3. |
+| publish | A refusal before submission emits only `refused` with a reason and exits 2. Otherwise emit and flush `attempt` with the nonsecret string `storeId` and `eventId` before submission. Then emit `committed` with both IDs, integer revision and timestamp, exit 0. A `refused` result includes both IDs and its reason and exits 2. An `unconfirmed` result includes both IDs and exits 3. |
 | receipt | With current admin authorization and both IDs, return `committed` with the original revision and timestamp, exit 0. `not_found` with both IDs exits 4 and means absent at lookup time. A pending attempt could still commit. `refused` with a reason exits 2. |
 
 Use stable reason codes for disabled preparation, bad credentials, scope mismatch,
@@ -226,7 +256,11 @@ or submit a newly reviewed report. The command never silently replays on restart
 ### Dashboard and native links
 
 Refresh on opening and tab return and at most every 15 seconds while visible.
-Ignore superseded results, including errors. Show the observation time separately
+Disable active links until the open or resumed tab receives a valid current view.
+Ignore superseded results, including errors. A failed refresh retains the last
+report and disables links. A successful read of that same revision can restore
+links if its grant and age remain valid. Expiry or a retired grant is permanent
+for that report. Show the observation time separately
 from the last successful read. Render all report-controlled fields as inert text.
 Only validated HTTPS GitHub links in the configured repository and authorized
 same-origin native link routes are active. A rendered link causes no request
@@ -252,12 +286,14 @@ escapes. Show the canonical destination and fixed prompt separately.
 [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control)
 
 Persist a pairing with its own immutable ID. Bind it to the store, grant and
-decision. Allow it to follow a stable, unambiguous ID across consecutive views
-only if target and revision, action, assignment, answer channel, every option
+decision. Allow it to follow a stable, unambiguous decision and verified native-session
+identity across consecutive views only if both identities, target and revision,
+action, assignment, answer channel, every option
 including its label and reply text, and recommendation stay identical. Otherwise
 require fresh confirmation. Per-view IDs cannot carry a pairing forward. A replaced
-pairing uses a new ID. Owner mutations compare the pairing version and current
-publication inside the same transaction used for grant changes. An exact retry
+pairing uses a new ID. Owner mutations first check current authority, store and grant inside the same
+transaction used for grant changes. They resolve a committed exact request ID
+before comparing a new mutation's pairing version and publication. An exact retry
 returns its original receipt and cannot restore a disabled link. A stale mutation
 or reused request ID with changed body returns 409 with its field.
 
@@ -266,7 +302,9 @@ pairing IDs. Serialize the final redirect check with publication, grant withdraw
 and pairing changes. Only an unexpired open question with the exact current pairing
 can redirect. Choose the response inside that ordering. A response authorized
 before withdrawal can still be in transit. On a mismatch show the refresh
-instruction. Send no referrer to Claude. If Claude is unavailable, the owner can
+instruction. Send `Cache-Control: no-store` on all native link responses, including
+redirects, and send no referrer to Claude. The dashboard never prefetches native
+link routes. If Claude is unavailable, the owner can
 use the recorded answer channel or find the original question in native chat.
 
 ## Acceptance Criteria
@@ -283,16 +321,20 @@ use the recorded answer channel or find the original question in native chat.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Launch the installed candidate and seed current work, the named blocker and next step, one delivered PR, a later scheduling decision, a history gap and assigned, unassigned, attention-only and historical questions. Verify the latest delivery and exact **Needs you** membership. Inspect populated, stale, empty and unavailable captures at Chromium desktop and Firefox phone widths. Verify reading order, reachable controls, keyboard focus, no clipping and manual 200 percent browser zoom with measured viewport. |
-| AC-02 | Exercise routine status and the explicit prepare request with opt-in, then run the installed owner publisher and observe the open page update. With redirected streams parse versioned records and verify exit codes and receipt IDs. Prove only the exact confirmed bytes publish. Reject bad scope, unsupported schema, duplicate IDs, timestamps in the future, oversized input and stale revisions without changing the report. Race two writes and interrupt between view update and receipt insert. Distinguish loss before and after commit using a separate receipt lookup. Delay metadata and then stall the write to verify the combined budget. Exercise late refreshes, expiry, a backward clock step after expiry and recovery. |
-| AC-03 | Use one real disposable Claude Remote Control session to rehearse owner-confirmed navigation. Use revision-specific and informal questions, missing channel and recommendation, optional exact replies, duplicate texts, terminal controls and forged publisher URLs. Check the original-question guidance when Claude is unavailable. Re-publish a stable unchanged decision and observe its confirmed link, then change only target revision, choice label or recommendation in separate cases. Pair a per-view question, then verify the next publication clears it. Change one redirect selector at a time with a working positive control. Disable and replace a pairing at one revision and verify old links, stale mutations and changed request-ID reuses fail. |
-| AC-04 | Monitor the installed fixture's browser, hub, preparation and publisher for network calls. Assert zero model calls, harness sends and forge writes from these paths, including hostile text and unsupported actions. Observe no forge request from report links during rendering or refreshing. Run ordinary status and dated-answer recording on a disposable ledger with preparation enabled and disabled. Require no prepare invocation when disabled and verify an independent owner publication can still succeed. Re-run the previous documented ledger publish command without changing its output or exit behavior. |
-| AC-05 | Use Chromium and Firefox with certificate validation enabled. Compare genuine hub hostnames across same-port starts, then reuse the retired port with plaintext, unrelated TLS and trusted TLS for the IP but wrong DNS identity. Require zero HTTP requests reaching the replacements. Test independent Host, Origin and cross-site checks, embedding refusal, rotation and no plaintext fallback. Verify PTY prompts, no echo and refusal without a controlling terminal. Check fixture secrets' allowed channels. Under a separate non-admin UID test live and stopped-state file, key, socket, executable payload, runtime and configuration protections, unsafe ancestry, symlinks and ACLs. |
+| AC-01 | Launch the installed candidate and seed current work, the named blocker and next step, one delivered PR, a later scheduling decision, a history gap and assigned, unassigned, attention-only and historical questions. Verify the latest delivery and exact **Needs you** membership. Inspect populated, stale, empty and unavailable captures at Chromium desktop and Firefox phone widths. Verify reading order, reachable controls, keyboard focus, no clipping and manual 200 percent browser zoom with measured viewport. Use preparation input with two recorded deliveries in reverse date order, an unchecked claim, a completed session and a scheduling decision. Assert the ordered delivery list and each permitted evidence link. Omit an older record from the next report and verify it is absent. |
+| AC-02 | Exercise routine status and the explicit prepare request with opt-in, then run the installed owner publisher and observe the open page update. With redirected streams parse versioned records and verify exit codes and receipt IDs. Prove only the exact confirmed bytes publish. Reject bad scope, unsupported schema, duplicate IDs, timestamps in the future, oversized input and stale revisions without changing the report. Race two writes and interrupt between view update and receipt insert. Distinguish loss before and after commit using a separate receipt lookup. Delay metadata and then stall the write to verify the combined budget. Exercise late refreshes, same-revision recovery from a transient failure, and browser and redirect refusal after expiry. Simulate a backward clock step during the confirmation prompt and after expiry without changing the report's deadline. Rehearse owner-mediated transfer of both prepared results across the two UIDs. Call the disabled prepare command directly and inspect skipped. Assert exact record sequences and exits for refusal before submit, conflict after submit, unconfirmed, authorized absent receipt and wrong store. Replay a committed event after a newer publication. Submit two prepared reports in reverse observation order using the latest revision each time. |
+| AC-03 | Use one real disposable Claude Remote Control session to rehearse owner-confirmed navigation. Use revision-specific and informal questions, missing channel and recommendation, optional exact replies, duplicate texts, terminal controls and forged publisher URLs. Check the original-question guidance when Claude is unavailable. Use the real Mac Markdown format to verify generated IDs never carry a pairing. Re-publish a stable decision with unchanged explicit decision and native-session IDs, then change only target revision, choice label, recommendation or native-session ID in separate cases. Repeat with a missing intervening decision. Pair a per-view question, then verify the next publication clears it. Change one redirect selector at a time with a working positive control. Disable and replace a pairing at one revision and verify old links, stale mutations and changed request-ID reuses fail. With a real browser, verify no prefetch to the native route and check its no-store response. Open a working link, disable or replace its pairing, then follow that same link and observe zero further provider navigation. Compare exact mutation retry receipts after disable. |
+| AC-04 | Monitor the installed fixture's browser, hub, preparation and publisher for network calls. Assert zero model calls, harness sends and forge writes from these paths, including hostile text and unsupported actions. Observe no forge request from report links during rendering or refreshing. Run ordinary status and dated-answer recording on a disposable ledger with preparation enabled and disabled. Require no prepare invocation when disabled and verify an independent owner publication can still succeed. Re-run the previous documented ledger publish command without changing its output or exit behavior. Return to the previous reader without writing the hub store or ledger. |
+| AC-05 | Use Chromium and Firefox with certificate validation enabled. Compare genuine hub hostnames across two naturally assigned ports. Separately keep the original URL and reuse that retired port with plaintext, unrelated TLS and trusted TLS for the IP but wrong DNS identity. Require zero HTTP requests reaching the replacements. Test independent Host, Origin and cross-site checks, embedding refusal, rotation and no plaintext fallback. Verify PTY prompts, no echo and refusal without a controlling terminal. Check fixture secrets' allowed channels. Under a separate non-admin UID test live and stopped-state file, key, socket, executable payload, runtime and configuration protections, unsafe ancestry, symlinks and ACLs. From the separate UID attempt to substitute the source of the installed marketplace payload during an update. Verify owner-controlled revision and path selection and compare executable files before and after the denied attempt. |
 | AC-06 | Use colliding labels in distinct workspace and workstream fixtures. Try wrong roles on view, publish, receipts and pairings. Require pre-access refusal for incorrect identity and scope even with valid credentials. Pause publish and redirect before final authorization, withdraw the grant, resume and require no commit or redirect. A competing hub fails before touching the live store or socket. |
 | AC-08 | Restart on the same store and verify stale retained history, no old link and the original receipt via the new administrator credential. Activate, prepare and publish again, then pair explicitly. Rebuild in a new store after checking that preparation alone leaves it empty. Recover the dated delivery and decision included in the replacement report, label a history gap and reject a delayed old-store write. Verify the existing reader still works against the unchanged mixed-format ledger. |
 
 The [workstream README](../../plugins/vh-adlc/scripts/workstream/README.md) will document
-bootstrap, seed, run, an aggregate local verification command and cleanup. Verify the
+bootstrap, seed, run and cleanup. The local aggregate command
+`bun tests/vh-adlc/workstream/verify.ts` runs the fixture, language checks, production
+bundle and automated Playwright journeys for populated view, authentication and
+native navigation, stale recovery and restart. Keep real Claude navigation and
+manual zoom as separate recorded checks. Verify the
 candidate installed from a local fixture of both marketplace sources without source
 checkout imports. Use protected test paths, disposable PTYs and browser-trusted test
 certificates with normal TLS validation. Keep one interactive preview open at a time.
