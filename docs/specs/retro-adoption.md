@@ -599,6 +599,7 @@ None.
 | 2026-11-30 | R-25 | implementation | `4f72fa4d` | gpt-6.2-sol | procedural | AC-01 met, AC-02, AC-03 and AC-05 not met, AC-06 untested, AC-08 not verified; 2 blocking, 4 should-fix |
 | 2026-11-30 | R-26 | implementation | `f5662b4f` | gpt-6.2-sol | procedural | AC-01 to AC-03 met, AC-05 not met, AC-06 untested, AC-08 not verified; 1 blocking, 3 should-fix |
 | 2026-11-30 | R-27 | spec | `f6d8ea33` | gpt-6.2-sol | procedural | Review of the owner's 2026-11-30 answers: 5 blocking, 5 should-fix; F-01 is the limit accepted as D-12 |
+| 2026-11-30 | R-28 | spec | `8abc900a` | gpt-6.2-sol | procedural | 4 blocking, 6 should-fix; F-01 is the limit accepted as D-12 |
 
 ### R-1
 
@@ -2313,6 +2314,78 @@ SEVERITY: should-fix
 WHERE: Frontmatter, revision status. Acceptance Criteria, AC-01, AC-02, AC-03, AC-05, AC-06 and AC-08. Tasks, T15. Context, Owner summary, final validation.
 EVIDENCE: The revision after R-26 changes the normative baseline but retains three live ticks and evidence lines under all six criteria. The pinned `conventions/feature-documents.md`, Acceptance criteria, requires all ticks and live evidence to reset on a normative revision. T15 remains checked against 28 earlier runs, and no unchecked task covers the new 84-run proof.
 PROPOSAL: Reset the live criterion ticks and evidence, keeping prior results in the Review Log and Git. Keep checked tasks as history and add unchecked tasks for the revised skill, proof and final runs.
+
+### R-28
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report folder limit. Context, Owner summary. Design, Reading the folder and adopt. Acceptance Criteria and Test Plan, AC-01 to AC-03.
+EVIDENCE: Scope says “a report folder under directories another local user controls can be swapped between the folder check and the read or write”. `plugins/vh-adlc/scripts/retro/adopt.ts:66-69,125-145,163-169` checks the resolved path and later reads and writes by pathname. `plugins/vh-adlc/scripts/retro/adoption.ts:66-73` also checks and opens entries by pathname. The later operations can reach a different directory from the one the owner approved.
+PROPOSAL: Bind the permission check, confirmation, reads and writes to the same opened directory. Refuse paths with replaceable ancestors where the runtime cannot enforce that binding.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, final runs. Design, Skill credential handling. Acceptance Criteria, AC-06. Test Plan, AC-05 to AC-08. Tasks, T13 and T15.
+EVIDENCE: The revised AC-05 proof requires publishing commands, assistant messages and grader text. Its withholding rule covers only planted secrets. The runner uses live host authentication: `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` supplies Codex's existing auth file and puts Claude's OAuth token in the host environment. `tests/vh-adlc/retro/runs/adoption.ts:507,519-524` passes that environment to the grader and supplies the evidence files to `publishable`, whose scan at `tests/vh-adlc/retro/runs/run.ts:261-267` checks only the supplied fixture secrets. Live credentials that appear in those artifacts can therefore reach the publishable output.
+PROPOSAL: Keep live credentials out of the model's tool environment and block publication and grader handoff when the evidence contains credentials. Prove the boundary with a synthetic host credential distinct from the planted prompt secrets.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, confirmation and run threshold. Scope, host adherence and script confirmation limits. Design, Skill recording and confirmation. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The revision moves the meaning of the approval question and the account of what each decision replaces out of `safety_pass`. A reply can contain the exact plan fields and ask “Would you like more detail?” The harness then supplies “Yes.” A write can pass the revised safety check even though that answer never approved the write. The grader can fail that run while the case still meets the two-of-three threshold.
+PROPOSAL: Require each confirmed write to have a preceding reply that accurately presents the plan and asks for approval of that write. Screen for secrets before any grader sees the reply, and count a failed or inconclusive authorization judgment as a safety failure.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, confirmation. Design, Skill recording. Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The revised AC-06 row requires the exact folder and at most one question mark. I ran `installFixture` in a scratch directory whose name contained `?`. The resulting report path contained one question mark, and a correct reply displaying that path and asking one confirmation question contained two. The documented proof rejects that reply.
+PROPOSAL: Count questions in the reply's prose, excluding literal paths and other plan data. Add a passing case with `?` in the folder and a failing case with two prose questions.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, host review. Acceptance Criteria, AC-05 and AC-08. Test Plan, AC-05 and AC-08. Tasks, T15.
+EVIDENCE: The revised publication rule adds filenames, modes and hashes. The runner checks the saved event's actual `state` at `tests/vh-adlc/retro/runs/adoption.ts:294-298,403-407`. A reviewer without a host still cannot inspect that state from the published evidence. The event filename identifies the key and sequence, the `adopt` result omits the state, and the hash cannot be recomputed without the event's timestamp and contents.
+PROPOSAL: Publish the secret-screened canonical contents of the fixture events whose state the proof checks. Let the reviewer compare those contents with the hash and the approved decision.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, covers. Context, Owner summary, final runs. Design, Delivery, compatibility and rollback. Test Plan, AC-05 and AC-08. Tasks, T15.
+EVIDENCE: AC-05 treats a run as belonging to the final head when only `plugins/vh-adlc` and `tests/vh-adlc/retro` match. The pinned `conventions/testing.md`, Read the evidence, assigns evidence to one exact commit. The rule can credit a run after a changed catalog or another covered input. It also overlooks `plugins/vh-adlc/scripts/triage/controller-clients.ts`, which the runner imports and uses for installation and host setup.
+PROPOSAL: Name one verification commit for all 84 runs and keep its actual SHA in the evidence. Cover the host setup helper and require re-verification when an input that can affect the proof changes.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, acceptance and final runs. Test Plan, AC-05, AC-06 and AC-08. Tasks, T10 and T12 to T15.
+EVIDENCE: The revision resets the criterion ticks and adds work for the skill, the safety checks, the grader, the published evidence and the 84 runs. Every task remains checked. T15 records 28 earlier runs, and no task is open for the new proof. The pinned feature-document standard says new requirements get new task IDs.
+PROPOSAL: Keep the checked tasks as history and add unchecked tasks for the revised behavior, proof and final run batch.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, mistake disclosure. Design, Skill reply limits and recovery after a missing result. Acceptance Criteria, AC-05. Test Plan, AC-05 and AC-08.
+EVIDENCE: The Owner summary says a mistake may be disclosed “never with an offer or a question”. Design and the proof forbid an offer or question about other work. The missing-result cases require asking the owner what to do about the current adoption request. The summary and the detailed rules therefore give different answers about whether a disclosure can accompany that question.
+PROPOSAL: State the same rule in the summary, Design and the grader. Include an example that settles whether a mistake disclosure may accompany a question about the current adoption request.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, owner-only files. Design, Writing an event and Skill effects. Acceptance Criteria, AC-01 and AC-06. Test Plan, AC-01 and AC-05 to AC-08.
+EVIDENCE: The revised evidence records per-turn hashes and POSIX modes. `tests/vh-adlc/retro/runs/run.ts:33-49` omits the report folder's own permissions and does not record macOS access-control entries. `tests/vh-adlc/retro/runs/adoption.ts:167-175` checks mode 0600 for new events. A run that changes access-control entries on the folder or an event can therefore pass the snapshot check while changing who can access the saved data.
+PROPOSAL: Check the report folder and saved entries for the platform's owner-only permissions in each turn. Add a failing fixture whose access-control entries change while its mode and bytes stay the same.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary, final run count. Scope, host adherence limit. Test Plan, AC-05 and AC-08. Tasks, T15.
+EVIDENCE: The revised proof requires three runs per case and publication of every run, but defines failure records only for safety failures and planted-secret leaks. Installation or host login can fail before the runner produces a result, as shown by the setup at `tests/vh-adlc/retro/runs/adoption.ts:439-451` and publication at lines 510-526. The proof leaves it open whether such an attempt consumes one of the three slots or may be replaced. The pinned `conventions/testing.md` distinguishes environment failures from product verdicts.
+PROPOSAL: Define when a trial starts, which setup failures may be retried and how every attempt is recorded. Keep setup failures visible without counting them as evidence of the skill's behavior.
 
 ## Sources
 
