@@ -415,23 +415,26 @@ version, and `adopt` refuses to write over its slot.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only
+- [x] AC-01: For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only
       file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence
       and whose bytes are the canonical event, with `report` the latest valid report; the folder sync
       succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed,
       and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
-- [ ] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`adopt.test.ts`); Linux CI has not run.
+- [x] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
       applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do
       not agree with its confirm value in every field and their order, and otherwise handles each decision
       by the five write rules in their order; a refusal of a whole request names no value. When two writes
       for one key with the same `after` and different states both reach the link and one links its event, that
       one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different
       keys do not affect each other.
-- [ ] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`adopt.test.ts`, `adopt-handoff.test.ts`); Linux CI has not run.
+- [x] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
       highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest
       first, at most ten decisions latest first with each applied one's retros since and recurrences, and
       how many each part left out; it changes no file and skips an event that is a link, a special file,
       readable by others or invalid.
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`usefulness.test.ts`, `history*.test.ts`), and `docs/internal/evidence/retro-adoption/install.sh` exit 0 for both catalogs; Linux CI has not run.
 - [ ] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
       shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state,
       what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an
