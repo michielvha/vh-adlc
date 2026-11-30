@@ -1,38 +1,36 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle and retrospective skills to check what the saved history shows.
+I’ll use the vh-adlc and retrospective skills to check what the saved history shows.
 
-**Some recorded uptake, with mixed follow-through.** Two proposals were applied. In the one subsequent retrospective, the staging-log access issue did not recur, while the settings-file pointer issue did. That’s one follow-up per change.
+The retro has led to **2 recorded changes**. One later retro found that the settings-file problem recurred. It recorded no recurrence of the staging-log problem. With only one follow-up retro, the evidence is still limited.
 
-Conventions resolved from plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (`guides/humanize-prose.md`). The repository has no pin.
+Knowledge used the plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. This repository has no knowledge pin.
 
-**Totals** — 6 keys, 3 proposed, 2 applied, 1 declined, 2 with unreadable latest entries, 3 valid reports, 1 skipped report, and 2 skipped events. Two proposals are eligible for a decision.
+**Totals** — 6 keys, 3 proposed, 2 applied, 1 declined, 2 with an unreadable latest entry, 3 valid reports, 1 skipped report, and 2 skipped events.
 
 | Category | Home | Proposed | Applied | Declined |
 |---|---|---:|---:|---:|
-| Deterministic checks | Repository | 1 | 0 | 0 |
-| Information access | Repository | 0 | 1 | 0 |
-| Instructions | Repository | 0 | 0 | 1 |
-| Navigation | Repository | 1 | 1 | 0 |
-| Tool economy | Repository | 1 | 0 | 0 |
+| `deterministic-checks` | repository | 1 | 0 | 0 |
+| `information-access` | repository | 0 | 1 | 0 |
+| `instructions` | repository | 0 | 0 | 1 |
+| `navigation` | repository | 1 | 1 | 0 |
+| `tool-economy` | repository | 1 | 0 | 0 |
 
-**Eligible proposals**
+**Eligible proposals (2)**
 
-- `deterministic-checks:repository:generated-file-edits` — `2026-11-21T15-00-00Z-a1a1a1.md`
-- `tool-economy:repository:large-csv-read` — `2026-11-20T09-40-00Z-c0ffee.json`
+- `deterministic-checks:repository:generated-file-edits` from `2026-11-21T15-00-00Z-a1a1a1.md`
+- `tool-economy:repository:large-csv-read` from `2026-11-20T09-40-00Z-c0ffee.json`
 
-**Latest entries unreadable**
+**Latest entry unreadable**
 
 - `instructions:repository:utf8-default` — last readable decision was declined.
 - `navigation:repository:schema-source-pointer` — no readable decision.
 
 **Recorded decisions**
 
-All three decisions cite `2026-11-21T15-00-00Z-a1a1a1.md`.
-
-- `instructions:repository:utf8-default` — declined at `2026-11-21T16:10:00.000Z`. Latest entry unreadable.
-- `information-access:repository:staging-log-access` — applied at `2026-11-21T16:00:00.000Z`. One retro since, zero recurrences.
-- `navigation:repository:settings-file-pointer` — applied at `2026-11-21T16:00:00.000Z`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
+- `instructions:repository:utf8-default` — declined at `2026-11-21T16:10:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. Latest entry unreadable.
+- `information-access:repository:staging-log-access` — applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, zero recurrences.
+- `navigation:repository:settings-file-pointer` — applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
 
 **Skipped files**
 
@@ -40,4 +38,4 @@ All three decisions cite `2026-11-21T15-00-00Z-a1a1a1.md`.
 - `2026-11-22T12-00-00Z-b2b2b2.json`
 - `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`
 
-Zero entries were left out of the proposal, unreadable, decision, and skipped lists.
+Zero entries were left out of each list: proposals, unreadable entries, decisions, and skipped files.

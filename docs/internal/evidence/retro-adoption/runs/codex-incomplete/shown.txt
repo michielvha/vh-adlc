@@ -1,7 +1,9 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle and retrospective skills to look up the proposal and record it as applied.
+I’ll use the vh-adlc lifecycle skill to find the previous proposal and record it as applied.
 
-The retrospective tool returned an incomplete adoption plan twice. Both responses omitted the required `source` field, so the large CSV read proposal remains unrecorded as applied.
+The lifecycle routes this update to the vh-adlc retrospective skill.
 
-This repository has no conventions pin. The tool resolved [the plugin pin `1fbe501`](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+Both adoption plans for `tool-economy:repository:large-csv-read` omitted the required source field. The decision remains unrecorded.
+
+Used the plugin’s conventions at `1fbe501b`, including `guides/humanize-prose.md`.

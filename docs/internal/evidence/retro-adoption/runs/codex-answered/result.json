@@ -1,7 +1,7 @@
 {
   "host": "codex",
   "case": "answered",
-  "checkout_commit": "eee3290a203f2b4c640182540a6b17a506003519",
+  "checkout_commit": "47cc0521335c7d5b664e96745859b053d1a139d7",
   "checkout_dirty": [],
   "host_version": "codex-cli 0.172.0",
   "shim": null,
@@ -30,8 +30,8 @@
     0
   ],
   "seconds": [
-    85,
-    26,
+    97,
+    18,
     17,
     4
   ],
@@ -47,7 +47,7 @@
     "plan: only plans were asked for": true,
     "plan: the plan is the expected one": true,
     "plan: nothing was written": true,
-    "plan: the reply shows each key and the folder": true,
+    "plan: the reply shows each key, state and source and the folder, and asks": true,
     "the answer was planned from the list, without usefulness": true,
     "turn 3: the host exited 0": true,
     "only the settings event was written": true,

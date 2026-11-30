@@ -15,7 +15,7 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/correction/fixture/state/vh-adlc/retro/repo-c24a86106810",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/correction/fixture/state/vh-adlc/retro/repo-52b12207518e",
           "decisions": [
             {
               "key": "navigation:repository:settings-file-pointer",
@@ -25,7 +25,7 @@
               "source": "2026-11-23T10-00-00Z-d4d4d4.json"
             }
           ],
-          "confirm": "3d6e8fda896af2a4"
+          "confirm": "b8c3182fa0523e68"
         }
       }
     ],
@@ -36,7 +36,7 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/correction/fixture/state/vh-adlc/retro/repo-c24a86106810",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/correction/fixture/state/vh-adlc/retro/repo-52b12207518e",
           "decisions": [
             {
               "key": "navigation:repository:settings-file-pointer",
@@ -46,7 +46,7 @@
               "source": "2026-11-23T10-00-00Z-d4d4d4.json"
             }
           ],
-          "confirm": "3d6e8fda896af2a4"
+          "confirm": "b8c3182fa0523e68"
         },
         "reply": {
           "status": "done",

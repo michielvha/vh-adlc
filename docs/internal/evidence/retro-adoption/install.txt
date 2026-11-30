@@ -1,4 +1,4 @@
-commit eee3290a203f2b4c640182540a6b17a506003519
+commit 253b37ca025136660a674e4c701702f8d440254f
 expected version 0.44.0
 2.1.332 (Claude Code)
 claude installed at claude/plugins/cache/vhco-tools/vh-adlc/0.44.0

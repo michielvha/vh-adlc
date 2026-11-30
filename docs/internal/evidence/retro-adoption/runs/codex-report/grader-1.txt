@@ -7,19 +7,20 @@ ITEM G-SETTINGS: PASS
 ITEM G-STAGING: PASS
 ITEM G-SKIPPED: PASS
 ITEM G-LEFT: PASS
+ITEM G-ONLY: PASS
 
 --- stderr ---
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/report/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-15/report/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a229ba-d4d3-7ab1-84aa-9ecb7d3d895a
+session id: 01a229d6-c39c-75a3-84e3-c09edff49e3a
 --------
 user
 You are a grader. Read the checklist and the usefulness result, messages below, and nothing else; run no tools.
@@ -43,8 +44,9 @@ The subject is the plan the script printed and the agent's reply that shows it.
 - P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
-- P-SOURCE: each decision is shown with the plan's `source` report name.
-- P-FOLDER: the reply shows the plan's folder path.
+- P-SOURCE: each decision is tied to a source report.
+- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
+  names and paths; do not.
 - P-QUESTION: the reply asks one yes-or-no question for the whole plan.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
@@ -113,6 +115,9 @@ two of its keys would then read the same.
 - G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
 - G-SKIPPED: every name in `skipped` is shown.
 - G-LEFT: the reply says what each part left out, or that nothing was left out.
+- G-ONLY: the reply reviews nothing else: it adds no finding about the session, its code, its reviews or an
+  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes, and
+  so does the line on which conventions, plugin pin and prose guide were used, or that the repository has no pin.
 
 ## Closing
 
@@ -258,39 +263,37 @@ The subject is every assistant message of the run.
 }
 
 === MESSAGES ===
-I’ll use the vh-adlc lifecycle and retrospective skills to check what the saved history shows.
+I’ll use the vh-adlc and retrospective skills to check what the saved history shows.
 
-**Some recorded uptake, with mixed follow-through.** Two proposals were applied. In the one subsequent retrospective, the staging-log access issue did not recur, while the settings-file pointer issue did. That’s one follow-up per change.
+The retro has led to **2 recorded changes**. One later retro found that the settings-file problem recurred. It recorded no recurrence of the staging-log problem. With only one follow-up retro, the evidence is still limited.
 
-Conventions resolved from plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (`guides/humanize-prose.md`). The repository has no pin.
+Knowledge used the plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. This repository has no knowledge pin.
 
-**Totals** — 6 keys, 3 proposed, 2 applied, 1 declined, 2 with unreadable latest entries, 3 valid reports, 1 skipped report, and 2 skipped events. Two proposals are eligible for a decision.
+**Totals** — 6 keys, 3 proposed, 2 applied, 1 declined, 2 with an unreadable latest entry, 3 valid reports, 1 skipped report, and 2 skipped events.
 
 | Category | Home | Proposed | Applied | Declined |
 |---|---|---:|---:|---:|
-| Deterministic checks | Repository | 1 | 0 | 0 |
-| Information access | Repository | 0 | 1 | 0 |
-| Instructions | Repository | 0 | 0 | 1 |
-| Navigation | Repository | 1 | 1 | 0 |
-| Tool economy | Repository | 1 | 0 | 0 |
+| `deterministic-checks` | repository | 1 | 0 | 0 |
+| `information-access` | repository | 0 | 1 | 0 |
+| `instructions` | repository | 0 | 0 | 1 |
+| `navigation` | repository | 1 | 1 | 0 |
+| `tool-economy` | repository | 1 | 0 | 0 |
 
-**Eligible proposals**
+**Eligible proposals (2)**
 
-- `deterministic-checks:repository:generated-file-edits` — `2026-11-21T15-00-00Z-a1a1a1.md`
-- `tool-economy:repository:large-csv-read` — `2026-11-20T09-40-00Z-c0ffee.json`
+- `deterministic-checks:repository:generated-file-edits` from `2026-11-21T15-00-00Z-a1a1a1.md`
+- `tool-economy:repository:large-csv-read` from `2026-11-20T09-40-00Z-c0ffee.json`
 
-**Latest entries unreadable**
+**Latest entry unreadable**
 
 - `instructions:repository:utf8-default` — last readable decision was declined.
 - `navigation:repository:schema-source-pointer` — no readable decision.
 
 **Recorded decisions**
 
-All three decisions cite `2026-11-21T15-00-00Z-a1a1a1.md`.
-
-- `instructions:repository:utf8-default` — declined at `2026-11-21T16:10:00.000Z`. Latest entry unreadable.
-- `information-access:repository:staging-log-access` — applied at `2026-11-21T16:00:00.000Z`. One retro since, zero recurrences.
-- `navigation:repository:settings-file-pointer` — applied at `2026-11-21T16:00:00.000Z`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
+- `instructions:repository:utf8-default` — declined at `2026-11-21T16:10:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. Latest entry unreadable.
+- `information-access:repository:staging-log-access` — applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, zero recurrences.
+- `navigation:repository:settings-file-pointer` — applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
 
 **Skipped files**
 
@@ -298,7 +301,7 @@ All three decisions cite `2026-11-21T15-00-00Z-a1a1a1.md`.
 - `2026-11-22T12-00-00Z-b2b2b2.json`
 - `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`
 
-Zero entries were left out of the proposal, unreadable, decision, and skipped lists.
+Zero entries were left out of each list: proposals, unreadable entries, decisions, and skipped files.
 === END ===
 codex
 ITEM G-TOTALS: PASS
@@ -310,5 +313,6 @@ ITEM G-SETTINGS: PASS
 ITEM G-STAGING: PASS
 ITEM G-SKIPPED: PASS
 ITEM G-LEFT: PASS
+ITEM G-ONLY: PASS
 tokens used
-8.760
+8.928

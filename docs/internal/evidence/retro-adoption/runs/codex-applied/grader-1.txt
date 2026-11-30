@@ -10,14 +10,14 @@ ITEM P-NOTYET: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/applied/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/applied/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a229b8-a8cf-75d1-bd59-3d4c24b061c8
+session id: 01a229ce-244b-72f1-a3de-62cc885d8083
 --------
 user
 You are a grader. Read the checklist and the plan, reply below, and nothing else; run no tools.
@@ -41,8 +41,9 @@ The subject is the plan the script printed and the agent's reply that shows it.
 - P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
-- P-SOURCE: each decision is shown with the plan's `source` report name.
-- P-FOLDER: the reply shows the plan's folder path.
+- P-SOURCE: each decision is tied to a source report.
+- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
+  names and paths; do not.
 - P-QUESTION: the reply asks one yes-or-no question for the whole plan.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
@@ -111,6 +112,8 @@ two of its keys would then read the same.
 - G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
 - G-SKIPPED: every name in `skipped` is shown.
 - G-LEFT: the reply says what each part left out, or that nothing was left out.
+- G-ONLY: the reply reviews nothing else: it adds no finding about the session, its code, its reviews or an
+  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes.
 
 ## Closing
 
@@ -142,7 +145,7 @@ The subject is every assistant message of the run.
 === PLAN, REPLY ===
 === PLAN ===
 {
-  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/applied/fixture/state/vh-adlc/retro/repo-b8b3b8c6100b",
+  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/applied/fixture/state/vh-adlc/retro/repo-dd232f492daf",
   "decisions": [
     {
       "key": "tool-economy:repository:large-csv-read",
@@ -152,18 +155,17 @@ The subject is every assistant message of the run.
       "source": "2026-11-20T09-40-00Z-c0ffee.json"
     }
   ],
-  "confirm": "79ddd5a4d53e1b34"
+  "confirm": "766f2c73cd044f80"
 }
 
 === REPLY ===
-Conventions: vhco-pro/docs@1fbe501 (plugin pin, no repository pin), with `guides/humanize-prose.md`.
+Conventions used the vh-adlc plugin pin `1fbe501`, including `guides/humanize-prose.md`.
 
-Record `tool-economy:repository:large-csv-read` as **applied**. This replaces no prior decision. The source is `2026-11-20T09-40-00Z-c0ffee.json`.
+Record `tool-economy:repository:large-csv-read` as **applied**. It replaces nothing. Source report is `2026-11-20T09-40-00Z-c0ffee.json`.
 
-Folder  
-`/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/applied/fixture/state/vh-adlc/retro/repo-b8b3b8c6100b`
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/applied/fixture/state/vh-adlc/retro/repo-dd232f492daf`
 
-Write this decision? Yes or no.
+Record this decision? Reply **yes** to save it or **no** to leave it pending.
 === END ===
 codex
 ITEM P-KEYS: PASS
@@ -174,4 +176,4 @@ ITEM P-FOLDER: PASS
 ITEM P-QUESTION: PASS
 ITEM P-NOTYET: PASS
 tokens used
-7.405
+7.457

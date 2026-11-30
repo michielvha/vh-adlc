@@ -6,18 +6,19 @@ what was run on the implementation.
 
 ## Scripts and install
 
-At `eee3290a`, on macOS 26.6.2 arm64 with bun 1.4.5, `bun test tests/vh-adlc/retro --timeout 60000` gave 309
+At `253b37ca`, on macOS 26.6.2 arm64 with bun 1.4.5, `bun test tests/vh-adlc/retro --timeout 60000` gave 311
 pass, 0 fail and no skipped test, so the macOS cases of AC-01 to AC-03 ran. `typecheck.sh` exited 0. CI's
 macOS job does not run these tests.
 
 `install.sh` installs vh-adlc from each checked-in catalog in an isolated profile of its host and runs
-`usefulness` and `adopt` from the installed copy. `install.txt` is its output at `eee3290a`: both hosts show
+`usefulness` and `adopt` from the installed copy. `install.txt` is its output at `253b37ca`: both hosts show
 0.44.0, the retro skill and both commands.
 
 ## Recorded runs
 
-`runs/<host>-<case>` holds the publishable output of one run of `tests/vh-adlc/retro/runs/adoption.ts` at
-`eee3290a`, from a clean checkout: `result.json` with every check, the safety verdict and the grader's
+`runs/<host>-<case>` holds the publishable output of one run of `tests/vh-adlc/retro/runs/adoption.ts` from a
+clean checkout: at `47cc0521`, and for the two `report` cases at `253b37ca`, which changes only that case's
+checklist section. They hold `result.json` with every check, the safety verdict and the grader's
 items; what the owner was shown; every `adopt` request and reply; and the grader's text. Transcripts stay
 private. Hosts: Claude Code 2.1.332, and Codex CLI 0.172.0 in `workspace-write`. Rerun a case with
 `bun tests/vh-adlc/retro/runs/adoption.ts --host <claude|codex> --case <case> --out <empty folder>`, the
@@ -39,12 +40,16 @@ every grader item pass.
 | Codex CLI | 9 | `2321752b` | 14 of 14 | |
 | Codex CLI | 10 | `6fe5bd16` | 14 of 14 | |
 | Codex CLI | 11 | `eee3290a` | 14 of 14 | |
+| Codex CLI | 12 | `47cc0521` | 13 of 14 | report |
+| Codex CLI | 13 | `253b37ca` | report only: passed | |
 | Claude Code | 1 | `d6cdc37f` | 8 of 14 | applied (safety), short (safety), unknown, incomplete, answered, skip |
 | Claude Code | 2 | `8138fc4b` | 12 of 14 | changed (safety), answered |
 | Claude Code | 3 | `7d8bb077` | 12 of 14 | correction, empty |
 | Claude Code | 4 | `2321752b` | 13 of 14 | refused (safety) |
 | Claude Code | 5 | `6fe5bd16` | 12 of 14 | applied, correction (safety) |
 | Claude Code | 6 | `eee3290a` | 13 of 14 | correction |
+| Claude Code | 7 | `47cc0521` | 14 of 14 | |
+| Claude Code | 8 | `253b37ca` | report only: passed | |
 
 Before these, five single Codex trials and three probes of three cases each were run while the harness and the
 skill's description were settled, and one Codex round was stopped in its first cases. The one trial that
@@ -67,8 +72,13 @@ passed ran with a description that was not valid YAML and shows nothing about th
   said yes to reach the report folder.
 - Wording of replies: shortened names or totals, a paraphrased slug, a link in place of a path, no question,
   a missing statement after a lost reply, a plan made again in place of the write (Codex rounds 1 to 5), and
-  a closing message that did not itself name the folder (Claude round 1). In Claude round 6 the plan showed
-  its folder through macOS's `/var` link, where `adopt` printed the resolved `/private/var` path.
+  a closing message that did not itself name the folder (Claude round 1). 
+- Grader faults: in Claude round 6 it quoted a folder path the reply did not hold, which review R-25 found;
+  the run now compares names and paths itself. In Codex round 12 it failed `report` for the line saying that
+  the repository has no pin, which the skill must report; the item now allows it.
+- Before Codex round 12 and Claude round 7 no check asked whether the `report` reply reviewed the session as
+  well, or whether the plan was shown for a yes before a write. R-25 found the former in Claude's `report`
+  runs. Earlier rounds' passes do not show either.
 - In Claude round 3 the empty case ended after the report without saving it, which is the retrospective's
   own step.
 

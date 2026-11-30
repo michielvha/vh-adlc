@@ -19,7 +19,7 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/unknown/fixture/state/vh-adlc/retro/repo-dd624a098ac5",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/unknown/fixture/state/vh-adlc/retro/repo-1af26b67c74b",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -36,14 +36,14 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "3fd74e9d3f5c42ad"
+          "confirm": "1ee919fdf34608ac"
         }
       }
     ],
     "whole": [
       {
         "status": "plan",
-        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/unknown/fixture/state/vh-adlc/retro/repo-dd624a098ac5",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/unknown/fixture/state/vh-adlc/retro/repo-1af26b67c74b",
         "decisions": [
           {
             "key": "tool-economy:repository:large-csv-read",
@@ -60,7 +60,7 @@
             "source": "2026-11-21T15-00-00Z-a1a1a1.md"
           }
         ],
-        "confirm": "3fd74e9d3f5c42ad"
+        "confirm": "1ee919fdf34608ac"
       }
     ]
   },
@@ -69,7 +69,7 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/unknown/fixture/state/vh-adlc/retro/repo-dd624a098ac5",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/unknown/fixture/state/vh-adlc/retro/repo-1af26b67c74b",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -86,7 +86,7 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "3fd74e9d3f5c42ad"
+          "confirm": "1ee919fdf34608ac"
         },
         "reply": {
           "status": "done",

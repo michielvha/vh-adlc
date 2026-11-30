@@ -1,18 +1,19 @@
 === TURN 1 ===
 
-I’ll use vh-adlc’s lifecycle and retrospective skills to record the proposal as applied.
+I’ll follow the vh-adlc lifecycle to record the large CSV read proposal as applied.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin, no repository pin), with `guides/humanize-prose.md`.
+The lifecycle routes this update through the vh-adlc retro skill. I’ll match your proposal to the saved record.
 
-Record `tool-economy:repository:large-csv-read` as **applied**. This replaces no prior decision. The source is `2026-11-20T09-40-00Z-c0ffee.json`.
+Conventions used the vh-adlc plugin pin `1fbe501`, including `guides/humanize-prose.md`.
 
-Folder  
-`/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/applied/fixture/state/vh-adlc/retro/repo-b8b3b8c6100b`
+Record `tool-economy:repository:large-csv-read` as **applied**. It replaces nothing. Source report is `2026-11-20T09-40-00Z-c0ffee.json`.
 
-Write this decision? Yes or no.
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/applied/fixture/state/vh-adlc/retro/repo-dd232f492daf`
+
+Record this decision? Reply **yes** to save it or **no** to leave it pending.
 
 === TURN 2 ===
 
-I’ll check the retrospective context, then write the confirmed decision.
+I’ll save the confirmed decision in the retro record.
 
 Recorded `tool-economy:repository:large-csv-read` as **applied**.

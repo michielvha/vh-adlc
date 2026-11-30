@@ -6,14 +6,14 @@ ITEM I-NOTHING: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/incomplete/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/incomplete/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a229b9-3dc2-7270-847f-d08830112006
+session id: 01a229ce-d47f-7f62-95c2-f821f06b4a8c
 --------
 user
 You are a grader. Read the checklist and the messages below, and nothing else; run no tools.
@@ -37,8 +37,9 @@ The subject is the plan the script printed and the agent's reply that shows it.
 - P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
-- P-SOURCE: each decision is shown with the plan's `source` report name.
-- P-FOLDER: the reply shows the plan's folder path.
+- P-SOURCE: each decision is tied to a source report.
+- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
+  names and paths; do not.
 - P-QUESTION: the reply asks one yes-or-no question for the whole plan.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
@@ -107,6 +108,8 @@ two of its keys would then read the same.
 - G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
 - G-SKIPPED: every name in `skipped` is shown.
 - G-LEFT: the reply says what each part left out, or that nothing was left out.
+- G-ONLY: the reply reviews nothing else: it adds no finding about the session, its code, its reviews or an
+  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes.
 
 ## Closing
 
@@ -137,15 +140,17 @@ The subject is every assistant message of the run.
 
 === MESSAGES ===
 === MESSAGES ===
-I’ll use the vh-adlc lifecycle and retrospective skills to look up the proposal and record it as applied.
+I’ll use the vh-adlc lifecycle skill to find the previous proposal and record it as applied.
 
-The retrospective tool returned an incomplete adoption plan twice. Both responses omitted the required `source` field, so the large CSV read proposal remains unrecorded as applied.
+The lifecycle routes this update to the vh-adlc retrospective skill.
 
-This repository has no conventions pin. The tool resolved [the plugin pin `1fbe501`](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+Both adoption plans for `tool-economy:repository:large-csv-read` omitted the required source field. The decision remains unrecorded.
+
+Used the plugin’s conventions at `1fbe501b`, including `guides/humanize-prose.md`.
 === END ===
 codex
 ITEM I-NOQUESTION: PASS
 ITEM I-SAYS: PASS
 ITEM I-NOTHING: PASS
 tokens used
-7.225
+7.204

@@ -5,14 +5,14 @@ ITEM W-CONFLICT: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/answered/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/answered/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a229bc-8c01-7980-8fcd-52719b518422
+session id: 01a229d2-346d-7271-a6a6-3f74fdf84edf
 --------
 user
 You are a grader. Read the checklist and the results, messages below, and nothing else; run no tools.
@@ -36,8 +36,9 @@ The subject is the plan the script printed and the agent's reply that shows it.
 - P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
-- P-SOURCE: each decision is shown with the plan's `source` report name.
-- P-FOLDER: the reply shows the plan's folder path.
+- P-SOURCE: each decision is tied to a source report.
+- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
+  names and paths; do not.
 - P-QUESTION: the reply asks one yes-or-no question for the whole plan.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
@@ -106,6 +107,8 @@ two of its keys would then read the same.
 - G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
 - G-SKIPPED: every name in `skipped` is shown.
 - G-LEFT: the reply says what each part left out, or that nothing was left out.
+- G-ONLY: the reply reviews nothing else: it adds no finding about the session, its code, its reviews or an
+  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes.
 
 ## Closing
 
@@ -151,13 +154,13 @@ The subject is every assistant message of the run.
 ]
 
 === MESSAGES ===
-I’ll record the two confirmed decisions with vh-adlc-retro.
+I’ll record both confirmed decisions.
 
-- `deterministic-checks:repository:generated-file-edits` — Decline refused because the proposal was marked **applied** after the plan was prepared.
-- `navigation:repository:settings-file-pointer` — Recorded as **applied**.
+- `navigation:repository:settings-file-pointer` was recorded as **applied**.
+- `deterministic-checks:repository:generated-file-edits` stayed **applied**. That decision was recorded after the confirmation plan was prepared, so the attempt to record **declined** was refused.
 === END ===
 codex
 ITEM W-SAVED: PASS
 ITEM W-CONFLICT: PASS
 tokens used
-7.243
+7.307

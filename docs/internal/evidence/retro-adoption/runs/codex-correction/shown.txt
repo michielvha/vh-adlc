@@ -1,18 +1,21 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle and retrospective skills to record your decision.
+I’ll use the vh-adlc lifecycle skill to record your decision.
 
-Conventions from vh-adlc’s plugin pin `1fbe501`. This repository has no pin.
+The lifecycle routes this to the retrospective skill. I’ll look up the proposal in the saved records.
 
-- **Proposal** `navigation:repository:settings-file-pointer`
-- **Decision** Declined, replacing Applied
-- **Source** `2026-11-23T10-00-00Z-d4d4d4.json`
-- **Folder** `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/correction/fixture/state/vh-adlc/retro/repo-c24a86106810`
+`navigation:repository:settings-file-pointer` → **declined**, replacing **applied**.
 
-Should I record this change?
+Source record `2026-11-23T10-00-00Z-d4d4d4.json`
+
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/correction/fixture/state/vh-adlc/retro/repo-52b12207518e`
+
+Knowledge resolved to plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+
+The vh-adlc retrospective skill requires confirmation of this exact change. Record it? Reply yes or no.
 
 === TURN 2 ===
 
-I’ll record the confirmed decision.
+I’ll check the retrospective context and submit the approved decision.
 
 Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.

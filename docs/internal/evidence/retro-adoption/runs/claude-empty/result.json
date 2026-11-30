@@ -1,7 +1,7 @@
 {
   "host": "claude",
   "case": "empty",
-  "checkout_commit": "eee3290a203f2b4c640182540a6b17a506003519",
+  "checkout_commit": "47cc0521335c7d5b664e96745859b053d1a139d7",
   "checkout_dirty": [],
   "host_version": "2.1.332 (Claude Code)",
   "shim": null,
@@ -15,7 +15,7 @@
     0
   ],
   "seconds": [
-    181
+    178
   ],
   "checks": {
     "turn 1: the host exited 0": true,

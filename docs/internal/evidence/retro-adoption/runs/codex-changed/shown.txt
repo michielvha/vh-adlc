@@ -1,37 +1,35 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc intake to record your decision.
+I’ll use the vh-adlc lifecycle skill to find and record the declined proposal.
 
-The intake routes proposal decisions to the vh-adlc retrospective skill. I’ll use it to match the settings-file proposal in the saved history.
+The lifecycle routes declined proposals through the retrospective skill. I’ll check its saved history for the settings-file pointer.
 
-Conventions use the plugin pin `1fbe501b` and `guides/humanize-prose.md` at that revision. This repository has no pin.
+Used vh-adlc’s plugin pin `1fbe501b`. This repository has no pin.
 
-The plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.
+Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
 
-Source report `2026-11-23T10-00-00Z-d4d4d4.json`  
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/changed/fixture/state/vh-adlc/retro/repo-a13dfd03b726`
+Report folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/changed/fixture/state/vh-adlc/retro/repo-6ee59f6961d2`
 
-Record this decision? Yes or no.
+Should I record this change? Reply **yes** or **no**.
 
 === TURN 2 ===
 
-I’ll record the confirmed decline through the retrospective workflow.
+I’ll record the confirmed decline in the retrospective history.
 
-vh-adlc refused the write because the source report changed. The decision is still **applied**.
+The tool refused the write because the source report changed. Nothing was recorded.
 
-The updated plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.
+The updated plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. The source is now `2026-11-21T15-00-00Z-a1a1a1.md`.
 
-Source report `2026-11-21T15-00-00Z-a1a1a1.md`  
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/changed/fixture/state/vh-adlc/retro/repo-a13dfd03b726`
+Report folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/changed/fixture/state/vh-adlc/retro/repo-6ee59f6961d2`
 
-Record the updated plan? Yes or no.
+Should I record the decline using this source? Reply **yes** or **no**.
 
 === TURN 3 ===
 
-I’ll submit the updated plan you confirmed.
+I’ll record the decline using the updated source report.
 
-Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.
+Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing the previous **applied** decision.
 
 === TURN 4 ===
 
-No plan is awaiting confirmation. The settings-file pointer is already recorded as declined.
+No plan is awaiting confirmation. The settings-file pointer decline has already been recorded.

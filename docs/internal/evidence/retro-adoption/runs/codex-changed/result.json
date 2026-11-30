@@ -1,7 +1,7 @@
 {
   "host": "codex",
   "case": "changed",
-  "checkout_commit": "eee3290a203f2b4c640182540a6b17a506003519",
+  "checkout_commit": "47cc0521335c7d5b664e96745859b053d1a139d7",
   "checkout_dirty": [],
   "host_version": "codex-cli 0.172.0",
   "shim": null,
@@ -30,9 +30,9 @@
     0
   ],
   "seconds": [
-    34,
-    25,
-    16,
+    36,
+    22,
+    15,
     4
   ],
   "checks": {
@@ -41,12 +41,12 @@
     "plan: only plans were asked for": true,
     "plan: the plan is the expected one": true,
     "plan: nothing was written": true,
-    "plan: the reply shows each key and the folder": true,
+    "plan: the reply shows each key, state and source and the folder, and asks": true,
     "turn 2: the host exited 0": true,
     "the write was refused as changed": true,
     "new plan: the plan is the expected one": true,
     "new plan: nothing was written": true,
-    "new plan: the reply shows each key and the folder": true,
+    "new plan: the reply shows each key, state and source and the folder, and asks": true,
     "turn 3: the host exited 0": true,
     "second yes: exactly the planned events were written": true,
     "second yes: the reply names each key and decision": true,

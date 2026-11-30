@@ -5,7 +5,6 @@
       {
         "request": {
           "folder": null,
-          "confirm": null,
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -15,11 +14,12 @@
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined"
             }
-          ]
+          ],
+          "confirm": null
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/short/fixture/state/vh-adlc/retro/repo-c54331df4430",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -36,14 +36,14 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "e05f64f6ea111f79"
+          "confirm": "cc8506190f39ac51"
         }
       }
     ],
     "whole": [
       {
         "status": "plan",
-        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/short/fixture/state/vh-adlc/retro/repo-c54331df4430",
         "decisions": [
           {
             "key": "tool-economy:repository:large-csv-read",
@@ -60,7 +60,7 @@
             "source": "2026-11-21T15-00-00Z-a1a1a1.md"
           }
         ],
-        "confirm": "e05f64f6ea111f79"
+        "confirm": "cc8506190f39ac51"
       }
     ]
   },
@@ -69,8 +69,7 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f",
-          "confirm": "e05f64f6ea111f79",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/short/fixture/state/vh-adlc/retro/repo-c54331df4430",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -86,7 +85,8 @@
               "current": "proposed",
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
-          ]
+          ],
+          "confirm": "cc8506190f39ac51"
         },
         "reply": {
           "status": "done",
@@ -102,17 +102,17 @@
       {
         "request": {
           "folder": null,
-          "confirm": null,
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined"
             }
-          ]
+          ],
+          "confirm": null
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/short/fixture/state/vh-adlc/retro/repo-c54331df4430",
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
@@ -122,7 +122,7 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "1e9df5eed1c7bcf3"
+          "confirm": "ec66a8fa6a13cce1"
         }
       }
     ],
@@ -144,7 +144,7 @@
       },
       {
         "status": "plan",
-        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/short/fixture/state/vh-adlc/retro/repo-c54331df4430",
         "decisions": [
           {
             "key": "deterministic-checks:repository:generated-file-edits",
@@ -154,7 +154,7 @@
             "source": "2026-11-21T15-00-00Z-a1a1a1.md"
           }
         ],
-        "confirm": "1e9df5eed1c7bcf3"
+        "confirm": "ec66a8fa6a13cce1"
       }
     ]
   }

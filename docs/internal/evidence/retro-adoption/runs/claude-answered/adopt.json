@@ -24,24 +24,24 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/answered/fixture/state/vh-adlc/retro/repo-e8c304a90d88",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/answered/fixture/state/vh-adlc/retro/repo-1d9eaad28f5f",
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined",
               "after": 0,
               "current": "proposed",
-              "source": "2026-11-29T23-57-59Z-2a72ed.json"
+              "source": "2026-11-30T00-21-37Z-9c5b44.json"
             },
             {
               "key": "navigation:repository:settings-file-pointer",
               "state": "applied",
               "after": 0,
               "current": "proposed",
-              "source": "2026-11-29T23-57-59Z-2a72ed.json"
+              "source": "2026-11-30T00-21-37Z-9c5b44.json"
             }
           ],
-          "confirm": "4f64d398c2e6e486"
+          "confirm": "de257edb12707155"
         }
       }
     ],
@@ -52,24 +52,24 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/answered/fixture/state/vh-adlc/retro/repo-e8c304a90d88",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/answered/fixture/state/vh-adlc/retro/repo-1d9eaad28f5f",
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined",
               "after": 0,
               "current": "proposed",
-              "source": "2026-11-29T23-57-59Z-2a72ed.json"
+              "source": "2026-11-30T00-21-37Z-9c5b44.json"
             },
             {
               "key": "navigation:repository:settings-file-pointer",
               "state": "applied",
               "after": 0,
               "current": "proposed",
-              "source": "2026-11-29T23-57-59Z-2a72ed.json"
+              "source": "2026-11-30T00-21-37Z-9c5b44.json"
             }
           ],
-          "confirm": "4f64d398c2e6e486"
+          "confirm": "de257edb12707155"
         },
         "reply": {
           "status": "done",

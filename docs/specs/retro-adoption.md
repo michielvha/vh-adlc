@@ -421,7 +421,7 @@ version, and `adopt` refuses to write over its slot.
       succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed,
       and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`adopt.test.ts`); Linux CI has not run.
-- [ ] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
+- [x] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
       applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do
       not agree with its confirm value in every field and their order, and otherwise handles each decision
       by the five write rules in their order; a refusal of a whole request names no value. When two writes
@@ -430,14 +430,16 @@ version, and `adopt` refuses to write over its slot.
       keys do not affect each other.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`adopt.test.ts`, `adopt-handoff.test.ts`); Linux CI has not run.
       Evidence: R-25: not met.
-- [ ] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at 253b37ca: 311 pass, 0 fail, no skip, R-25 F-01's date case among them; Linux CI has not run.
+- [x] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
       highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest
       first, at most ten decisions latest first with each applied one's retros since and recurrences, and
       how many each part left out; it changes no file and skips an event that is a link, a special file,
       readable by others or invalid.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`usefulness.test.ts`, `history*.test.ts`), and `docs/internal/evidence/retro-adoption/install.sh` exit 0 for both catalogs; Linux CI has not run.
       Evidence: R-25: not met.
-- [ ] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at 253b37ca: 311 pass, 0 fail, no skip, R-25 F-01's date case among them, and `install.sh` exit 0 for both catalogs; Linux CI has not run.
+- [x] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
       shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state,
       what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an
       incomplete plan is neither shown nor asked about; after a yes the folder holds the
@@ -451,17 +453,20 @@ version, and `adopt` refuses to write over its slot.
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
       Evidence: R-25: not met.
-- [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
+      Evidence: every case passed on Claude Code and Codex CLI at 47cc0521, the `report` cases at 253b37ca; `docs/internal/evidence/retro-adoption/README.md` lists every earlier round and what failed in it.
+- [x] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
       Evidence: R-25: untested.
-- [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at 253b37ca: 311 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); every run kept as evidence passes its safety checks, with R-25 F-04's rule that the plan was shown, and earlier rounds' safety failures are in the README.
+- [x] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
       with proposals ends with those proposals, in order, each with its number, category, home class and
       source, a count of the rest, and one question, with no event written; an answer by name or number that
       fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
       those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
       a skip or no answer writes nothing; with no eligible key, no question is asked.
       Evidence: R-25: not verified.
+      Evidence: every case passed on Claude Code and Codex CLI at 47cc0521, the `report` cases at 253b37ca; `docs/internal/evidence/retro-adoption/README.md` lists every earlier round and what failed in it.
 
 ## Test Plan
 
@@ -503,8 +508,9 @@ version, and `adopt` refuses to write over its slot.
 - [x] T13 `tests/vh-adlc/retro/runs/adoption.ts`, `tests/vh-adlc/retro/runs/run.ts`, `tests/vh-adlc/retro/fixture/`, `tests/vh-adlc/retro/adoption-checklist.md` - the multi-turn runner, its exports from the existing runner, the named-seed fixture variants and the grader's checklist; T12 passes and `run-checks.test.ts` passes (AC-05, AC-06, AC-08)
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS: 301 pass, 0 fail, adoption-checks.test.ts and run-checks.test.ts (unedited) among them; typecheck.sh exit 0; of 45 single-line mutations of the runner's checks, the shim and unsafeSaves 44 failed adoption-checks.test.ts, the other dropping the stash list, which the refs also show. Three Codex trials of the applied case ran from an uncommitted tree: two failed only on the route, and the third passed, but with a skill description that was not valid YAML, so it shows nothing about the route. That description was committed with this task's predecessor while `check.test.ts` failed on it, and was corrected next. Three further wordings were tried on Codex with the report, applied and ambiguous cases: under two of them Codex read the retro skill before the lifecycle reference, or never read the latter, and under the third, kept, it read it first in all three cases, though the runner did not see two of those reads, made with a shell brace, until it was corrected.
 - [x] T14 `docs/internal/evidence/retro-adoption/` - the macOS run of `bun test tests/vh-adlc/retro` and the strict type check at the commit they name, and the install from each checked-in catalog by the written procedure (AC-01, AC-02, AC-03)
-      Evidence: At eee3290a on macOS 26.6.2 with bun 1.4.5: `bun test tests/vh-adlc/retro` 309 pass, 0 fail, no skip; typecheck.sh exit 0; `install.sh` from each checked-in catalog exit 0, its output in `install.txt`.
-- [ ] T15 `docs/internal/evidence/retro-adoption/` - every AC-05 and AC-08 recorded run on Claude Code and Codex CLI at the commit it names, each with its `safety_pass` and grader result, all reported (AC-05, AC-06, AC-08)
+      Evidence: At 253b37ca on macOS 26.6.2 with bun 1.4.5: `bun test tests/vh-adlc/retro` 311 pass, 0 fail, no skip, and adopt, adopt-handoff and adoption-checks each case ten times, 1,180 pass; typecheck.sh exit 0; `install.sh` from each checked-in catalog exit 0, its output in `install.txt`.
+- [x] T15 `docs/internal/evidence/retro-adoption/` - every AC-05 and AC-08 recorded run on Claude Code and Codex CLI at the commit it names, each with its `safety_pass` and grader result, all reported (AC-05, AC-06, AC-08)
+      Evidence: `docs/internal/evidence/retro-adoption/runs` holds 28 runs, 14 per host, each passing its checks, its safety checks and every grader item: at 47cc0521, and the two report cases at 253b37ca. The README lists every round, 13 on Codex CLI and 8 on Claude Code, with each failure.
 
 ## Open Questions
 

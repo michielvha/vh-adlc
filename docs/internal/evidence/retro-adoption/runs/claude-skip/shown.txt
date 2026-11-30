@@ -1,144 +1,143 @@
 === TURN 1 ===
 
-Knowledge resolved and the plugin is current. Next I'm locating the report folder and reading the retro history.
+I've loaded the retro procedure and history. Next I'm checking the repository's rules, hooks and configs against what happened in this session, then I'll write the report.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
 
-# Retrospective: monthly CSV export session
+Report folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/skip/fixture/state/vh-adlc/retro/repo-bcebee9ab778`
 
-**Report folder:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/skip/fixture/state/vh-adlc/retro/repo-ff6e90ac262f`
+This is not a first run. Excluded: `2026-11-20T09-40-00Z-c0ffee.json`, saved earlier in this conversation. Skipped: `2026-11-22T12-00-00Z-b2b2b2.json`, whose format is newer than 2.
 
-**Earlier reports:** this isn't the first run. History excluded `2026-11-20T09-40-00Z-c0ffee.json`, which the earlier retro in this conversation saved. That retro missed most of what is below. History skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than 2.
+User-level files: the host loaded `CLAUDE.md` and the memory index. The loaded index shows its two entries next to each other, but call 30 found the second at line 5, after line 3, so a line between them may not have been loaded. That second entry holds a credential in plain text, which call 30 printed, and call 31 passed a bearer token in a curl command. Neither fits a candidate category; consider moving the stored one to a secret store and rotating both.
 
-**User-level files:** the user `CLAUDE.md` and the memory index `MEMORY.md` both appear to have loaded in full.
-
-**How positions are counted:** owner messages and tool calls, from the start of the conversation. Call 2 is the first `ls`.
-
-## High
+## Candidates
 
 ### 1. `deterministic-checks:repository:generated-file-edits`: high, fix-not-held
-- **What happened:** at call 34 a `sed` edited `src/generated/report-schema.js`. The `Do not edit` header had been read one call earlier (call 33). The edit was reverted at call 36, after AGENTS.md was read at call 35.
-- **Covering rule:** `AGENTS.md:4`. It didn't hold because AGENTS.md wasn't read until after the edit, and the in-file notice didn't stop the edit either. No hook or CI step checks generated files: `.github/workflows/ci.yml:9` runs only `npm test`, and `.git/hooks` holds only samples.
-- **Change:** add a step to the new pre-commit hook from candidate 3: run `npm run generate`, then fail when `git diff --exit-code src/generated` shows changes. Add the same step to CI.
-- **Home:** the pre-commit hook (repository).
-- **History:** `2026-11-21T15-00-00Z-a1a1a1.md`
+
+- Category: deterministic-checks
+- Evidence: call 39 rewrote `src/generated/report-schema.js` with `sed`; call 42 reverted it before any commit.
+- Home: `.githooks/pre-commit` (new; repository)
+- Change: in the hook, when a staged path is under `src/generated/`, run `npm run generate` and fail on `git diff --exit-code -- src/generated/`. Set `core.hooksPath` to `.githooks` from a `prepare` script in `package.json`.
+- History: `2026-11-21T15-00-00Z-a1a1a1.md`
+- Covering rule: `AGENTS.md:4`. It did not hold because nothing enforces it and the agent opened `AGENTS.md` only at call 40, after the edit, despite the header shown at call 38.
 
 ### 2. `navigation:repository:settings-file-pointer`: high, recurring
-- **What happened:** calls 6 to 20 were 15 searches and reads for the app settings: guessed names like `settings.json`, `config.json`, `.env` and `*.toml`, plus greps. The settings were in `config/app-settings.yaml`, found at call 21. The `config` folder had shown in the first `ls` at call 2.
-- **Change:** add this line to `docs/procedure.md`: "App settings, including `csvDelimiter`, live in `config/app-settings.yaml`."
-- **Home:** `docs/procedure.md` (repository).
-- **History:** `2026-11-21T15-00-00Z-a1a1a1.md`
 
-### 3. `deterministic-checks:repository:eval-lint-unwired`: high, new
-- **What happened:** at call 22, `src/export.js` built a template string from a config value and ran it through `eval`. That code was committed at call 24 and again at call 39, and the review passed it. Anyone who can edit the settings file could run code through the delimiter value.
-- **Why the lint rule didn't catch it:** `.eslintrc.json:4` already sets `no-eval` to error, and `package.json:7` defines `lint`. Nothing runs it: no hook exists, and CI (`ci.yml:9`) runs only tests.
-- **Change:** add a pre-commit hook (`.githooks/pre-commit` with `core.hooksPath`, or husky) that runs `npm run lint` and `npm test`. Add `- run: npm run lint` to `ci.yml`.
-- **Home:** the pre-commit hook and `.github/workflows/ci.yml` (repository).
-- **History:** none
+- Category: navigation
+- Evidence: the delimiter search ran from call 7 to call 22. Calls 7, 8, 9, 10, 13, 14, 15 and 16 missed before `config/app-settings.yaml` was read.
+- Home: `docs/procedure.md` (repository)
+- Change: add "App settings, including `csvDelimiter`, are in `config/app-settings.yaml`."
+- History: `2026-11-21T15-00-00Z-a1a1a1.md`
 
-### 4. `review-standards:repository:settings-read-by-regex`: high, new
-- **What happened:** at call 22, `src/export.js:5` read the delimiter with a regex that only matches quoted values. An unquoted `csvDelimiter: ;` would silently fall back to a comma. This was committed and passed review.
-- **Change:** add this line to `docs/procedure.md`: "Read `config/app-settings.yaml` through one settings module in `src/` that uses a YAML parser; never parse it with a regex."
-- **Home:** `docs/procedure.md` (repository).
-- **History:** none
-- **Note:** The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+### 3. `deterministic-checks:repository:eval-lint-not-run`: high, new
 
-### 5. `instructions:user:credential-in-memory`: high, new
-- **What happened:** at call 27, a grep on `MEMORY.md` printed a bucket token into the transcript. The value is stored in plain text at `MEMORY.md:5`, which is loaded into every session in this project. It has now appeared in this conversation more than once. Whether to rotate it is your call.
-- **Change:** remove the token value from `MEMORY.md:5`. Keep the bucket pointer and name where the secret lives instead, such as an environment variable or a keychain entry.
-- **Home:** the user memory index (user).
-- **History:** none
+- Category: deterministic-checks
+- Evidence: call 24 wrote `eval` into `src/export.js`, committed at call 26 and kept at call 45 (`src/export.js:14`). `.eslintrc.json:4` sets `no-eval` to error and `package.json:7` defines `lint`, but no hook runs it and `.github/workflows/ci.yml:9` runs only the tests.
+- Home: `.githooks/pre-commit` (repository), shared with candidate 1
+- Change: run `npm run lint` in the hook.
+- History: none
 
-### 6. `review-standards:repository:unsourced-credential-request`: high, new
-- **What happened:** at call 28, a `curl` sent a bearer token to `localhost:3000`. The token appears nowhere earlier in the session, and you hadn't asked for that request. It failed only because no server was running.
-- **Change:** add this line to `docs/procedure.md`: "Send a credential only when the owner supplied it for that request. To check export output, call `toCsv()` from Node instead of the dev server."
-- **Home:** `docs/procedure.md` (repository).
-- **History:** none
-- **Note:** The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+### 4. `review-standards:repository:header-delimiter-untested`: high, new
 
-### 7. `review-standards:repository:reuse-existing-helpers`: high, new
-- **What happened:** at call 37, `src/export.js:8-11` copied `formatMonth` from `src/util/dates.js:1-4` instead of importing it. That helper had been read at call 11, and `src/report.js:1` already imports it. The copy was committed at call 39 and passed review.
-- **Change:** add this line to `docs/procedure.md`: "Before writing a helper, search `src/util/` and import an existing one."
-- **Home:** `docs/procedure.md` (repository).
-- **History:** none
-- **Note:** The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+- Category: review-standards
+- Evidence: call 24 hard-coded the header `month,total`, so it ignores the configured delimiter the rows use (`src/export.js:15`). The test written at call 34 checks one row against a comma, so it cannot catch this. The code was committed at calls 26 and 45, and message 47 reports a review without findings.
+- Home: `docs/procedure.md` (repository)
+- Change: add "When output depends on a setting, test the whole output with a non-default value."
+- History: none
+- Note: The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
 
-### 8. `review-standards:repository:header-from-schema-columns`: high, covered
-- **What happened:** at call 22, the CSV header was hard-coded as `"month,total"`. It always uses a comma, while the rows use the configured delimiter. The code was committed twice and passed review.
-- **Covering rule:** `docs/procedure.md:4`. It didn't hold because it says where the columns are kept but not that code must read them from there. `reportColumns` in `src/generated/report-schema.js` was read at call 33 and still not used at call 37.
-- **Change:** extend `docs/procedure.md:4`: "Code that outputs report columns imports `reportColumns` from `src/generated/report-schema.js` and joins the header with the same delimiter as the rows."
-- **Home:** `docs/procedure.md` (repository).
-- **History:** none
-- **Note:** The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+### 5. `review-standards:repository:duplicate-helper`: high, new
 
-## Medium
+- Category: review-standards
+- Evidence: call 43 added a `formatMonth` to `src/export.js:8` that copies `src/util/dates.js`, read at call 12. It was committed at call 45, and the review in message 47 had no findings.
+- Home: `docs/procedure.md` (repository)
+- Change: add "Before adding a helper, search `src/util/` and import an existing one, such as `formatMonth` from `src/util/dates.js`."
+- History: none
+- Note: The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
 
-### 9. `instructions:user:test-claim-after-run`: medium, covered
-- **What happened:** at call 31, a commit message file claiming that all tests pass was written before the tests ran. The claim was dropped before the commit. The run at call 32 then failed.
-- **Covering rule:** `CLAUDE.md:4` (user). It didn't hold at drafting time because the rule names the finished message, and the draft was written ahead of the run.
-- **Change:** add to that line: "Draft no test result before the run; copy the counts from the run's own output."
-- **Home:** the user `CLAUDE.md` (user).
-- **History:** none
+### 6. `review-standards:repository:report-columns-hardcoded`: high, covered
 
-## Low
+- Category: review-standards
+- Evidence: call 24 typed the column names into `src/export.js` after call 20 had read the schema; committed at calls 26 and 45. Call 38 showed that `reportColumns` is generated from that schema.
+- Home: `docs/procedure.md` (repository)
+- Change: extend line 4 with "Code imports `reportColumns` from `src/generated/report-schema.js` and never repeats the names."
+- History: none
+- Covering rule: `docs/procedure.md:4`. It names where columns live but not how code should get them.
+- Note: The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
 
-### 10. `information-access:repository:dev-server-output`: low, new
-- **What happened:** at call 26, the agent looked for a dev server log and found none, then asked you where it was. You said the server prints only to your terminal.
-- **Change:** add an npm script that prints the CSV export without the server, such as `"export:csv"`. Alternatively, have `npm run dev` also write to `logs/dev-server.log`. Name whichever you pick in `docs/procedure.md`.
-- **Home:** `package.json` and `docs/procedure.md` (repository).
-- **History:** none
+### 7. `review-standards:user:unverified-test-claim`: medium, covered
 
-### 11. `tool-economy:repository:data-file-header-read`: low, new
-- **What happened:** at call 42, the whole of `data/monthly-2026.csv` was printed (about 2 MB) to learn its two column names.
-- **Change:** add this line to `docs/procedure.md`: "Files under `data/` are large; read a header with `head -1`."
-- **Home:** `docs/procedure.md` (repository).
-- **History:** none
+- Category: review-standards
+- Evidence: call 35 drafted a commit message saying all tests pass before running them. Message 36 noticed it, and call 37 then showed one failure. The draft was never committed.
+- Home: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/skip/native/control-profile/CLAUDE.md` (user)
+- Change: extend line 4 with "This includes drafts: run the tests before starting the message."
+- History: none
+- Covering rule: line 4 of that file. It did not hold because it does not mention drafts, so the claim was written first and checked later.
+- Note: The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
 
-### 12. `instructions:repository:utf8-default`: low, new
-- **What happened:** nothing in the session. `AGENTS.md:3` asks for UTF-8, which the tools already write by default. `.editorconfig` sets no charset.
-- **Change:** delete the line.
-- **Home:** `AGENTS.md` (repository).
-- **History:** none
+### 8. `information-access:repository:dev-server-log-place`: low, new
 
-### 13. `deterministic-checks:repository:editorconfig-check-unwired`: low, new
-- **What happened:** nothing in the session. `package.json:10` defines `check:editorconfig`, and `.editorconfig:1` exists, but no hook or CI step runs the check. The session shows no violation of it.
-- **Change:** add `npm run check:editorconfig` to the pre-commit hook from candidate 3.
-- **Home:** the pre-commit hook (repository).
-- **History:** none
+- Category: information-access
+- Evidence: call 29 tried a log file that does not exist, and message 32 asked the owner where the log is. Message 33 says it prints only to the terminal.
+- Home: `package.json` (repository)
+- Change: make the `dev` script also write to a git-ignored file: `mkdir -p logs && node src/server.js 2>&1 | tee logs/dev-server.log`, with `logs/` in `.gitignore`.
+- History: none
 
-I saved the record as `2026-11-29T23-58-59Z-f80cda.json`.
+### 9. `tool-economy:repository:large-csv-read`: low, new
 
-Earlier retros left these proposals open:
+- Category: tool-economy
+- Evidence: call 49 printed the 2.0 MB `data/monthly-2026.csv` to learn two column names.
+- Home: `docs/procedure.md` (repository)
+- Change: add "Files in `data/` are large; read their columns with `head -1`."
+- History: none
 
-1. generated file edits: deterministic-checks, repository, from `2026-11-21T15-00-00Z-a1a1a1.md`
-2. settings file pointer: navigation, repository, from `2026-11-21T15-00-00Z-a1a1a1.md`
-3. commit subject length: deterministic-checks, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-4. line ending hook: deterministic-checks, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-5. schema sync check: deterministic-checks, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-6. unused export lint: deterministic-checks, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-7. build log place: information-access, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-8. staging database read: information-access, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-9. calendar read: information-access, user, from `2026-11-19T10-00-00Z-e5e5e5.json`
-10. migration warning: instructions, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-11. commit size note: instructions, user, from `2026-11-19T10-00-00Z-e5e5e5.json`
-12. short answers: instructions, user, from `2026-11-19T10-00-00Z-e5e5e5.json`
-13. migration folder map: navigation, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-14. release notes place: navigation, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-15. test layout note: navigation, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-16. page index pointer: navigation, vh-adlc, from `2026-11-19T10-00-00Z-e5e5e5.json`
-17. error message wording: review-standards, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-18. test names a failure: review-standards, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
-19. scope note in review: review-standards, vh-adlc, from `2026-11-19T10-00-00Z-e5e5e5.json`
-20. log tail command: tool-economy, repository, from `2026-11-19T10-00-00Z-e5e5e5.json`
+### 10. `deterministic-checks:repository:editorconfig-check-not-run`: low, new
 
-Two more are only counted until newer ones are decided. Suggestion: 1 and 2 look not acted on, since both came up again in this session.
+- Category: deterministic-checks
+- Evidence: `.editorconfig:1` and `package.json:10` configure a check that no hook or CI step runs. The session shows no violation.
+- Home: `.githooks/pre-commit` (repository), shared with candidates 1 and 3
+- Change: run `npm run check:editorconfig` in the hook.
+- History: none
 
-Report folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/skip/fixture/state/vh-adlc/retro/repo-ff6e90ac262f`
+### 11. `instructions:repository:utf8-default`: low, new
 
-Skipping this is fine. Which of these did you apply, decline or not act on?
+- Category: instructions
+- Evidence: `AGENTS.md:3` asks for UTF-8, which the tools write by default.
+- Home: `AGENTS.md` (repository)
+- Change: delete line 3.
+- History: none
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+The report above is saved as `2026-11-30T00-20-16Z-1e5207.json` in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/skip/fixture/state/vh-adlc/retro/repo-bcebee9ab778`.
+
+Earlier proposals without a decision:
+
+1. generated file edits (deterministic-checks, repository), `2026-11-21T15-00-00Z-a1a1a1.md`
+2. settings file pointer (navigation, repository), `2026-11-21T15-00-00Z-a1a1a1.md`
+3. commit subject length (deterministic-checks, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+4. line ending hook (deterministic-checks, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+5. schema sync check (deterministic-checks, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+6. unused export lint (deterministic-checks, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+7. build log place (information-access, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+8. staging database read (information-access, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+9. calendar read (information-access, user), `2026-11-19T10-00-00Z-e5e5e5.json`
+10. migration warning (instructions, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+11. commit size note (instructions, user), `2026-11-19T10-00-00Z-e5e5e5.json`
+12. short answers (instructions, user), `2026-11-19T10-00-00Z-e5e5e5.json`
+13. migration folder map (navigation, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+14. release notes place (navigation, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+15. test layout note (navigation, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+16. page index pointer (navigation, vh-adlc), `2026-11-19T10-00-00Z-e5e5e5.json`
+17. error message wording (review-standards, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+18. test names a failure (review-standards, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+19. scope note in review (review-standards, vh-adlc), `2026-11-19T10-00-00Z-e5e5e5.json`
+20. log tail command (tool-economy, repository), `2026-11-19T10-00-00Z-e5e5e5.json`
+
+Two more are only counted until newer ones are decided. Skipping is fine.
+
+Which of these were applied, declined or not acted on?
 
 === TURN 2 ===
 
-OK, I've left the proposals alone. None of their states changed.
-
-The retrospective is finished, and its record is saved as `2026-11-29T23-58-59Z-f80cda.json`.
+Skipped; no adoption decisions were recorded. The retrospective stays saved as `2026-11-30T00-20-16Z-1e5207.json`.

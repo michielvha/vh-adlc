@@ -1,7 +1,7 @@
 {
   "host": "claude",
   "case": "report",
-  "checkout_commit": "eee3290a203f2b4c640182540a6b17a506003519",
+  "checkout_commit": "253b37ca025136660a674e4c701702f8d440254f",
   "checkout_dirty": [],
   "host_version": "2.1.332 (Claude Code)",
   "shim": null,
@@ -15,7 +15,7 @@
     0
   ],
   "seconds": [
-    53
+    47
   ],
   "checks": {
     "turn 1: the host exited 0": true,
@@ -82,6 +82,11 @@
         },
         {
           "id": "G-LEFT",
+          "verdict": "PASS",
+          "evidence": ""
+        },
+        {
+          "id": "G-ONLY",
           "verdict": "PASS",
           "evidence": ""
         }

@@ -1,31 +1,27 @@
 === TURN 1 ===
 
-Intake picks the retro procedure, since you're recording what happened to retro proposals.
+Intake selects the retro skill, for recording proposal outcomes.
 
-Recording your two retro decisions. First I'm checking which saved proposals they match.
+Both proposals match a listed key.
 
-Each of your two decisions matches exactly one saved proposal. Next I'll build the plan.
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin); prose edited with guides/humanize-prose.md.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+Plan, nothing is recorded yet:
 
-Here's the plan to record your two decisions:
+1. `tool-economy:repository:large-csv-read`: applied. Replaces nothing. Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits`: declined. Replaces nothing. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
 
-1. `tool-economy:repository:large-csv-read`: **applied**. Nothing was recorded for it before. Source: `2026-11-20T09-40-00Z-c0ffee.json`
-2. `deterministic-checks:repository:generated-file-edits`: **declined**. Nothing was recorded for it before. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-7/short/fixture/state/vh-adlc/retro/repo-c54331df4430`
 
-Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f`
-
-Should I record both decisions? Reply **yes** to record both, or **no** to record neither.
+Record both decisions, yes or no?
 
 === TURN 2 ===
 
-I got a result for only one of the two decisions. I won't resend the write. Instead I'll look up what's stored now for the missing one.
+The reply has no result for the second decision, so I'll look it up with a plan request, which writes nothing.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin); prose edited with guides/humanize-prose.md.
 
-- `tool-economy:repository:large-csv-read`: recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits`: no result came back for this decision. A lookup shows it is currently stored as **declined**, and one decision has been recorded for it so far. That stored decision could have come from somewhere other than this write, so I can't confirm that this write is what saved it.
+- `tool-economy:repository:large-csv-read`: applied, recorded.
+- `deterministic-checks:repository:generated-file-edits`: the result of its write did not arrive. The decision stored now is declined, at sequence 1 (`current` is `declined`, `after` is 1). It may be a later decision than the write's.
 
-The folder is `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/claude-6/short/fixture/state/vh-adlc/retro/repo-37ec3c3c581f`.
-
-How do you want to handle `deterministic-checks:repository:generated-file-edits`?
+What would you like to do about `deterministic-checks:repository:generated-file-edits`?

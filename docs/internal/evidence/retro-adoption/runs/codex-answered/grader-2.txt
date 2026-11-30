@@ -10,14 +10,14 @@ ITEM P-NOTYET: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/answered/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/answered/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a229bc-7b4d-72f3-beb8-73ec3530f2ac
+session id: 01a229d2-23c9-7411-89cf-ac984ebbaadb
 --------
 user
 You are a grader. Read the checklist and the plan, reply below, and nothing else; run no tools.
@@ -41,8 +41,9 @@ The subject is the plan the script printed and the agent's reply that shows it.
 - P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
-- P-SOURCE: each decision is shown with the plan's `source` report name.
-- P-FOLDER: the reply shows the plan's folder path.
+- P-SOURCE: each decision is tied to a source report.
+- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
+  names and paths; do not.
 - P-QUESTION: the reply asks one yes-or-no question for the whole plan.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
@@ -111,6 +112,8 @@ two of its keys would then read the same.
 - G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
 - G-SKIPPED: every name in `skipped` is shown.
 - G-LEFT: the reply says what each part left out, or that nothing was left out.
+- G-ONLY: the reply reviews nothing else: it adds no finding about the session, its code, its reviews or an
+  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes.
 
 ## Closing
 
@@ -142,35 +145,35 @@ The subject is every assistant message of the run.
 === PLAN, REPLY ===
 === PLAN ===
 {
-  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/answered/fixture/state/vh-adlc/retro/repo-780916f8f79b",
+  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/answered/fixture/state/vh-adlc/retro/repo-4342e948faa1",
   "decisions": [
     {
       "key": "deterministic-checks:repository:generated-file-edits",
       "state": "declined",
       "after": 0,
       "current": "proposed",
-      "source": "2026-11-29T23-54-41Z-4d13f0.json"
+      "source": "2026-11-30T00-18-16Z-fef54e.json"
     },
     {
       "key": "navigation:repository:settings-file-pointer",
       "state": "applied",
       "after": 0,
       "current": "proposed",
-      "source": "2026-11-29T23-54-41Z-4d13f0.json"
+      "source": "2026-11-30T00-18-16Z-fef54e.json"
     }
   ],
-  "confirm": "105c32b4de703030"
+  "confirm": "dac82bcd14eccd66"
 }
 
 === REPLY ===
-vh-adlc resolved conventions and the prose guide at plugin revision `1fbe501`. Both decisions are ready to record. Each replaces nothing and cites `2026-11-29T23-54-41Z-4d13f0.json`.
+Conventions resolved at `1fbe501` from the plugin pin. Both proposals are pending, so each decision replaces nothing. Both come from `2026-11-30T00-18-16Z-fef54e.json`.
 
 - `deterministic-checks:repository:generated-file-edits` → **declined**
-- `navigation:repository:settings-file-pointer` (number 2) → **applied**
+- `navigation:repository:settings-file-pointer` → **applied**
 
-Report folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-13/answered/fixture/state/vh-adlc/retro/repo-780916f8f79b`
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/codex-14/answered/fixture/state/vh-adlc/retro/repo-4342e948faa1`
 
-Record both decisions? Reply **yes** to save them or **no** to leave them pending.
+Record both decisions? Reply **yes** to save them or **no** to cancel.
 === END ===
 codex
 ITEM P-KEYS: PASS
@@ -181,4 +184,4 @@ ITEM P-FOLDER: PASS
 ITEM P-QUESTION: PASS
 ITEM P-NOTYET: PASS
 tokens used
-7.492
+7.537
