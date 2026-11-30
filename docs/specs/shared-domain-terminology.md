@@ -134,6 +134,7 @@ None.
 | 2026-11-30 | R-12 | spec | `0cb287499cf8151644f77d3f7145a9326aca021c` | gpt-6.2-sol | procedural | 4 should-fix |
 | 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | gpt-6.2-sol | procedural | 3 should-fix |
 | 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | n/a | n/a | accepted by owner |
+| 2026-11-30 | R-14 | spec | `eca915b1f16878ff540ab8bd3b12e591f62fd092` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 1 nit |
 
 ### R-1
 
@@ -813,6 +814,100 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04
 EVIDENCE: Design allowlists the Git mirror rewrite for installation. The revised AC-04 relies on separate native marketplace refresh commands to reach the advanced mirror. In disposable profiles with only the file transport allowed, both clients registered the synthetic HTTPS catalog with the rewrite. Removing it made `codex plugin marketplace upgrade vhco-tools` and `claude plugin marketplace update vhco-tools` exit 1 with `transport 'https' not allowed`. Both clients upgraded with the rewrite in place.
 PROPOSAL: Explicitly allow the same process-scoped rewrite for the native marketplace refresh and any upgrade command that accesses the mirror. Require the native refresh and plugin update to succeed before checking the fresh session.
+
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03, Tasks / T1, T3 and T4
+EVIDENCE: `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:100-121` emits a bare sentence under Open Questions and requires the draft to match that output exactly. In a disposable copy with the other required sections present, the pinned `gate planned` ignored the bare sentence and reported one unanswered question when the same sentence started with `### Q1: `. The proof accepts a question the gate cannot see and rejects a correctly structured one.
+PROPOSAL: Generate a valid feature document with the pinned Open Questions format. Verify that the unresolved case registers one question with the binary and that the answered case registers zero.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter / goal, Context / Owner summary and Background, Scope, Design / Glossary and Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02, Tasks / T1 and T3
+EVIDENCE: The changed fixture emits `[Suspend access](../glossary.md)` into `/work/feature.md` (`tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:77-83`, `native.ts:5`). I generated the draft and resolved the link to `/glossary.md`, while the fixture stages the definition at `/work/glossary.md`. The harness accepts the broken link by exact equality. Its two-domain case also cites `billing.md` without linking that agreeing definition from the glossary.
+PROPOSAL: Put the draft under the fixture's declared feature root and resolve the glossary links and citations from the draft's real location. Require the agreeing-definition and distinct-domain fixtures to reach their intended tracked definitions.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T2 and T3
+EVIDENCE: Design says the simulator checks preceding inputs and results. The changed `run.ts:145-153` checks for the installed instruction text and chooses the response by request count. `native.ts:30-46` prepares the draft from the expected answer before the client asks the question. The proof can reach the expected draft even if the answer delivered to the simulated provider is missing or wrong.
+PROPOSAL: Require the simulator to observe the expected native question result before it returns the draft write. Add a negative control that changes the delivered answer and fails before the write.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-02 and AC-03, Test Plan / AC-02 and AC-03, Tasks / T1 and T3
+EVIDENCE: The changed `native.ts:5` writes `/work/feature.md`, while `fixture-git.ts:8,82-128` gates and commits `docs/specs/meaning.md`. The supersession helper rewrites the latter directly and expects the native draft to remain untracked. The drift helper likewise seeds `covers` independently of the native draft at `fixture-git.ts:132-155`. These checks can pass without the actual authored draft carrying the superseding decision or the covered source. The rejected-gate branch returns before the native session starts (`run.ts:179-185`).
+PROPOSAL: Bind the native write, gate, revision commits and drift baseline to the same feature document. Inspect that document at the committed branch tip and exercise the rejected transition through the same fixture entry point that would otherwise write it.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter / status description, Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04, Tasks / T5
+EVIDENCE: The changed `run.ts:20-48,73-89` stages one snapshot and supports fresh installation only. It has no upgrade scenario, prior installation comparison or mirror advance. `native.ts:169-203` calls Claude's skill by name without resolving its path from the native registry. T5 cites an upgrade to 0.43.1, while both changed manifests in the reviewed export declare 0.44.1. The committed procedure cannot execute the exact-candidate upgrade proof it names.
+PROPOSAL: Provide a rerunnable upgrade procedure that verifies the prior enabled install, uses the mirror rewrite for refresh and update, and binds the fresh session's resolved skill to the current candidate on both clients. Retain the command outcomes and exact package identities.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: The changed `run.ts:128-132` checks the file and environment canaries and probes the outside listener once in the runner, before the child launches. It does not observe effective isolation at install, inventory, scenario or helper boundaries, and Design still omits upgrade from its explicit canary stages. The startup branches at `run.ts:138-142,167-170,205-209` expect a text reply only. `simulator.test.ts:4-21` exercises one late-tool refusal with a valid follow-up, while the named native pending-integration and unexpected-integration controls have no runner scenario.
+PROPOSAL: Make the required controls runnable on both clients, including the startup question and write. Observe the canaries at each distinct native launch boundary, probe from each network-capable boundary, and require an otherwise valid follow-up to fail after each injected violation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: The changed `run.ts:57-69,93-125` closes the outside listener, waits for the launcher and removes the canary file. It records no check that owned processes and temporary profiles are gone, and exposes no cancellation, timeout, partial launch, overlap or retry controls. T2 is checked even though its evidence describes only successful startup, the outside listener and one refused request.
+PROPOSAL: Add a runnable procedure that observes process and profile cleanup across the required outcomes. Verify that overlapping runs and a retry after partial launch each retain evidence from their own invocation.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Check the term and Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T4
+EVIDENCE: The changed `runner.test.ts:8-29` checks fixed phrases in the checkout and removes each regex match from a string before checking that the same regex no longer matches. It never loads an instruction mutation in a disposable candidate. The rule `/read the relevant code, examples.*domain documentation/i` rejects the equivalent instruction `Read relevant code, examples and existing domain documentation.` The Test Plan gives no must-pass or must-fail wording examples for these patterns.
+PROPOSAL: Check each required behavior against the installed candidate and exercise a candidate with that instruction removed. If the proof uses patterns, give acceptable wording variants and counterexamples in the affected Test Plan rows.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04, Tasks / T2 through T5
+EVIDENCE: The changed `run.ts:20-31` records the package source as `HEAD` but mounts the live runner directory at `run.ts:103-106`. A covered change to the runner or fixtures can alter a result that still names the unchanged candidate commit. The advertised command also needs Linux, Bubblewrap, the native CLI and, for Claude scenarios, an Agent SDK installation that the command does not provision. Both startup attempts in this review stopped before the CLI ran with Bubblewrap reporting `open /proc/<pid>/ns/ns failed`.
+PROPOSAL: Run the proof from one identified source snapshot, or refuse covered working-tree changes and record the runner and fixture identity. Document the required runtime and how to identify a host where the isolation is available.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T4
+EVIDENCE: Scope limits the new step to authoring and permitted revisions. The changed `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:18-26` issues instructions to ask questions and edit the draft before selecting author or review mode at lines 35-37 and before the route and writer checks. The loaded section does not explicitly exclude a review-only invocation.
+PROPOSAL: Place the terminology step under author mode after the existing entry checks, or explicitly make those checks and the author-mode decision prerequisites. Verify that a review-only invocation does not enter the terminology authoring step.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: Design requires a status-only transition that preserves old ticks, evidence and residuals until the normative revision. Its proof covers an uninterrupted revision and a rejected gate, but leaves resume after the transition commit unspecified. A resumed author sees `draft` and can treat the next edit as first-time authoring while retaining implementation evidence for the superseded meaning.
+PROPOSAL: State how an author recognizes and resumes an interrupted normative revision from the existing feature-branch transition commit. Verify that the resumed revision resets the earlier evidence and residuals without repeating the transition.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / status description, Context / Owner summary, Acceptance Criteria / AC-01 and AC-02, Tasks / T1 through T5
+EVIDENCE: The AC-01 and AC-02 evidence lines omit the command or action, target commit and limitations required by the pinned feature-document standard. The status description lists only full package verification as open, while AC-03 remains unticked and the exported runner lacks several required controls. The focused run observed seven passing tests across the runner, simulator and glossary files. Those tests did not launch either native client.
+PROPOSAL: Record each observed result with its action, exact target and limits. Update the status and owner summary to identify the native, isolation and package checks that still lack evidence for the current candidate.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` says to measure rather than remember. The changed terminology section describes routing material choices through Open Questions at line 22.
+PROPOSAL: Point the citation to the instruction that routes the choice through Open Questions.
 
 
 ## Sources
