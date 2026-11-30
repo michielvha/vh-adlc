@@ -27,7 +27,8 @@ that table's orchestration row.
    If its `plugin.stale` is true, follow the stale-orchestrator rule in `references/orchestrate.md`
    before anything else. If it reports `plugin.binary_warning`, run only the binary
    `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH.
-3. Follow `references/orchestrate.md` for the whole workstream.
+3. Follow `references/orchestrate.md` for the whole workstream. When the Mac dashboard is opted in,
+   follow its report preparation procedure after the ordinary status pass.
 
 ## Status
 

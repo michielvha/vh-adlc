@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { demoId, demoLedger } from "./demo";
 import { githubSource } from "./github";
+import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
 import { initializeLedger, maxHubReportBytes, publishLedger, readSnapshot, validateHubReport } from "./ledger";
 import { prepareMarkdownReport } from "./markdown-ledger";
 import { startReader, type WorkstreamSource } from "./reader";
@@ -11,7 +12,8 @@ const usage = `Usage:
   bun cli.ts serve --workstream ID (--file LEDGER.md | --github OWNER/REPO#ISSUE) [--workspace ID] [--markdown-ledger]
     [--claude-chat URL] [--chat-label NAME] [--chat-link NAME=URL ...]
   bun cli.ts init|publish|read LEDGER.md
-  bun cli.ts hub prepare [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
+  bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
+  bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE
 
 Public GitHub issues need no token. For private issues, set VH_ADLC_WORKSTREAM_TOKEN with Issues read access.
 init and publish take a snapshot or batch on stdin and print the updated Markdown to stdout.`;
@@ -33,25 +35,56 @@ async function prepare(args: string[]) {
   try {
     const { values } = parseArgs({
       args, options: {
+        config: { type: "string" }, bundle: { type: "boolean" }, requested: { type: "boolean" },
         markdown: { type: "boolean" }, workspace: { type: "string" }, workstream: { type: "string" },
         source: { type: "string" }, "ledger-url": { type: "string" }, "observed-at": { type: "string" },
       },
     });
+    if (Boolean(values.config) !== Boolean(values.bundle) || (values.requested && !values.bundle)) {
+      throw new Error("Bundle preparation requires the opt-in record");
+    }
+    const skip = () => console.log(JSON.stringify({ schemaVersion: 1, command: "prepare", status: "skipped", reason: "disabled" }));
+    const settings = values.config && readPreparation(values.config);
+    if (values.config && (!settings || !settings.enabled)) return skip();
     const input = await reportInput();
     const { workspace, workstream, source, "ledger-url": ledgerUrl, "observed-at": observedAt } = values;
     if (values.markdown && (!workspace || !workstream || !source || !ledgerUrl || !observedAt)) {
       throw new Error("Mac Markdown requires workspace, workstream, source, ledger URL and observation time");
     }
-    if (!values.markdown && args.length) throw new Error("Typed reports supply their binding in stdin");
+    if (!values.markdown && [workspace, workstream, source, ledgerUrl, observedAt].some(Boolean)) throw new Error("Typed reports supply their binding in stdin");
     const report = values.markdown && workspace && workstream && source && ledgerUrl && observedAt
       ? prepareMarkdownReport(input, { workspaceId: workspace, workstreamId: workstream, source, ledgerUrl, observedAt })
       : validateHubReport(JSON.parse(input));
     const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
     if (Buffer.byteLength(prepared) > maxHubReportBytes) throw new Error("Prepared report exceeds 1 MiB");
+    if (settings && values.config) {
+      const path = values.config;
+      const bundle = finalizeReport(settings, prepared, () => readPreparation(path));
+      if (!bundle) return skip();
+      if (values.requested) console.error(`Report: ${bundle.complete}\nSHA-256: ${bundle.digest}`);
+    }
     process.stdout.write(prepared);
   } catch {
     console.error("Could not prepare the workstream report. Check the report fields, format and size.");
     console.log(JSON.stringify({ schemaVersion: 1, command: "prepare", status: "refused", reason: "invalid_report" }));
+    process.exitCode = 2;
+  }
+}
+
+function copy(args: string[]) {
+  try {
+    const { values } = parseArgs({
+      args, options: { config: { type: "string" }, bundle: { type: "string" }, to: { type: "string" } },
+    });
+    const { config, bundle, to } = values;
+    if (!config || !bundle || !to) throw new Error("Copy requires config, bundle and destination");
+    const settings = readPreparation(config);
+    if (!settings) throw new Error("Missing preparation settings");
+    const digest = copyReport(settings, bundle, to);
+    console.log(JSON.stringify({ schemaVersion: 1, command: "copy", status: "copied", sha256: digest }));
+  } catch {
+    console.error("Could not verify and copy the report bundle.");
+    console.log(JSON.stringify({ schemaVersion: 1, command: "copy", status: "refused", reason: "invalid_bundle" }));
     process.exitCode = 2;
   }
 }
@@ -113,6 +146,7 @@ async function main([command, ...args]: string[]) {
   if (command === "--help" || command === "help") return console.log(usage);
   if (command === "serve") return serve(args);
   if (command === "hub" && args[0] === "prepare") return prepare(args.slice(1));
+  if (command === "hub" && args[0] === "copy") return copy(args.slice(1));
   if (args.length !== 1 || !["init", "publish", "read"].includes(command)) throw new Error(usage);
   const body = await Bun.file(args[0]).text();
 

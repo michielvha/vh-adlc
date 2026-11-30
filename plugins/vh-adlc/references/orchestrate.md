@@ -124,6 +124,20 @@ When the owner asks for `status`, refresh the ledger and reply in the orchestrat
 
 Summarize the work and blockers from the ledger and the sub-sessions' reports. Give the owner enough context to act from the orchestrator chat. Use the same question format as in Communication and stops for the full snapshot.
 
+### Dashboard report preparation
+
+Use the Mac dashboard's designated owner-provided preparation record. A missing or disabled
+record means skip this step. Run preparation after the usual status procedure and freshness check.
+Keep status and dated owner-answer recording independent of this step.
+
+On a routine status pass or an explicit dashboard request, collect the observed facts and send the
+report on stdin to the installed workstream CLI as data. Use
+`hub prepare --config <owner-provided-record> --bundle`. Add `--requested` on an explicit
+dashboard request. Report its completed path and SHA-256 to the owner on request. Leave the routine
+pass quiet. The CLI rereads the opt-in before finalizing a bounded report in the named exchange root.
+Follow the existing stale-orchestrator stop rule. Do not copy a bundle into the owner's state or
+publish on the owner's behalf.
+
 Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
 
 Without a ledger location in the project procedure, ask the owner where the ledger lives before the first batch.
