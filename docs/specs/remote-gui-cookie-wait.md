@@ -119,6 +119,93 @@ None yet; written once the document is planned.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-30 | R-1 | spec | `55bee03a5f003d1d57c29d55dd257eeb85fe3a6b` | gpt-6.2-sol | procedural | 4 blocking, 8 should-fix |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, opening paragraph, Context Owner summary and Background, Scope, Design, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The goal promises a retained sign-in after 35 seconds and AC-02 promises cookie retention in every run below load 4. Chromium schedules a background commit after 30 seconds. The commit can run later or fail to begin a transaction, and the unchanged stop does not wait for it. The planned proof samples load every five seconds and observes ten runs per host. It can establish the outcome in those runs. The README also says providers can expire their own sessions, which the goal omits. [Chromium cookie store](https://raw.githubusercontent.com/chromium/chromium/158.0.8127.36/net/extras/sqlite/sqlite_persistent_cookie_store.cc)
+PROPOSAL: Make 35 seconds the recommended wait and require every qualifying run in the named proof to retain the fixture cookie. State that the advice applies to persistent sign-ins and that the provider can still expire them.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context Owner summary and Background, Scope, Design, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: Scope excludes Chromium versions other than the two in Background. The public guidance and AC-02 have no version boundary. The product accepts a host-supplied executable and CI uses the runner's `/usr/bin/google-chrome` without pinning its version (`plugins/remote-gui/README.md:163-175`, `.github/workflows/ci.yml:144-157`).
+PROPOSAL: State whether the recommendation applies to all supported hosts and identify the two builds as the evidence boundary. Have the proof record the browser build and say how to interpret a run on a different build.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary, Scope stop behavior, Design compatibility paragraph, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: AC-02 requires SIGTERM followed two seconds later by SIGKILL. `closeReusable` exits if Chromium has already stopped, and the cited lifecycle test measures the fallback with a stand-in that ignores SIGTERM (`plugins/remote-gui/internal/browser/browser.go:302-320`, `plugins/remote-gui/internal/browser/lifecycle_test.go:618-659`). A normal stop after which Chromium exits promptly would fail the criterion as written.
+PROPOSAL: Specify that SIGKILL follows after the grace period only if Chromium is still running. Name the stand-in test and its timing assertion in the proof.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope `TestRealReusableProfileAcrossSessions`, Design expiry paragraph, Acceptance Criteria AC-03, Test Plan AC-03
+EVIDENCE: A 60-second TTL starts before browser startup (`plugins/remote-gui/internal/session/session.go:183,228-234`). Startup alone can consume more than 25 seconds, leaving less than 35 seconds even before the first handoff and cookie setup. The expiry case also reuses a cookie that went through two orderly Chromium exits before expiry, so it can pass without exercising persistence of a pending cookie at expiry (`plugins/remote-gui/internal/browser/browser_test.go:901-934,986-999`, `plugins/remote-gui/internal/browser/phase.go:190-229`).
+PROPOSAL: Check that the expiry timestamp leaves at least 35 seconds after setting a fresh cookie following the final handoff. Give an insufficient window a setup outcome and verify that the next session receives that fresh cookie.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, opening paragraph, Context Owner summary, Scope, Design shared wait and expiry paragraphs, Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: Scope gives the dedicated test a 35-second wait, while the AC-03 proof accepts any constant of at least 35 seconds. A constant of 45 seconds could pass all the stated checks while the published recommendation still says 35. An assertion on cookie age immediately before stop would also catch a path that reads the constant but applies it to the wrong timestamp.
+PROPOSAL: Require the dedicated test to request stop at the 35-second boundary, with ordinary scheduling overhead allowed. Check the elapsed time from confirmed cookie setup and tie the shared constant to the value in the README and skill.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope ten counted runs and expiry wait, Design timing budget, Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The pinned `conventions/test-strategy.md:59-77` sets a five-minute Large-test budget absent a recorded project budget. Ten serial 35-second waits already take 350 seconds before any browser work. Twenty attempts take 700 seconds in waits alone, and the separate expiry change adds another 20 seconds to the suite. Design carries forward an unnamed budget and gives no measured budget check.
+PROPOSAL: Keep the ten qualifying runs and specify a proof that fits the recorded budget, or raise a measured project budget for an owner decision. Check the uncached test and package times on CI hardware.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background, Test Plan AC-02 and AC-03, Sources
+EVIDENCE: The 35-second, 42-run SIGINT and script results lack a linked run record, exact source revision, commands or per-run output. Background defines loss as a cookie missing from the database, while the cited real test checks the next session's HTTP Cookie header (`plugins/remote-gui/internal/browser/browser_test.go:563-573,1156-1169`). The 0.45-load CI log identifies Chrome 158.0.8127.36. The 1.04-load job log gives the executable path and failure but does not identify the build. [Issue #163](https://github.com/michielvha/vh-adlc/issues/163), [0.45-load job](https://github.com/michielvha/vh-adlc/actions/runs/46286925241/job/141421655312), [1.04-load job](https://github.com/michielvha/vh-adlc/actions/runs/45182976519/job/137721238798)
+PROPOSAL: Cite the raw trial evidence with its revisions, commands, browser builds and observed outcomes. Identify the database and HTTP checks in their respective rows and limit the CI version claim to the job whose log identifies it.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Background, Test Plan AC-02 and AC-03, Sources
+EVIDENCE: The planned CI proof depends on both Go browser cases running. The workflow runs the mobile fixture first in the same shell step (`.github/workflows/ci.yml:153-157`). Its separate open failure can stop the step before either Go case executes. Issue #188 also points cookie failures to #163. [Issue #188](https://github.com/michielvha/vh-adlc/issues/188#issuecomment-7264298147), [Issue #243](https://github.com/michielvha/vh-adlc/issues/243)
+PROPOSAL: Name a targeted CI invocation that executes both Go cases independently of the mobile fixture, or make the CI proof explicitly pending whenever the earlier step prevents it. Cite #163 for the cookie failures.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design stop and compatibility behavior, Acceptance Criteria AC-02, Test Plan AC-02 and AC-03
+EVIDENCE: The pinned feature standard requires `covers` to include paths whose changes can affect the feature. The four entries omit `browser.go`, which implements the signal sequence, `lifecycle_test.go`, which proves it, and `.github/workflows/ci.yml`, which determines whether the real tests run. A change confined to one of those paths would fall outside the declared freshness coverage.
+PROPOSAL: Cover the stop implementation and its direct lifecycle dependencies, the stand-in proof and the CI workflow that runs the browser checks.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope treatment of the old feature, Open Questions Q1, Sources
+EVIDENCE: Q1 lists two affected criteria, but the completed spec's AC-13 also requires the half-minute advice this changes (`docs/specs/remote-gui-reusable-profiles.md:194-195`). Option B labels the entire feature superseded even though this document leaves the rest of the feature in force. The recorded owner answer describes an amendment, while the draft proposes a separate feature and leaves its backlink unsettled. [Owner decision on #163](https://github.com/michielvha/vh-adlc/issues/163#issuecomment-7264708274)
+PROPOSAL: Identify the wait-related portions of AC-02, AC-13 and AC-16 in the backlink. Reconcile the separate document with the recorded amendment, and keep only options that leave the rest of the completed specification authoritative.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design README and skill guidance, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The automated check can pass when both texts contain an unrelated mention of 35 seconds and the loss sentence, even if the wait instruction is missing or the load caveat is reversed. The pattern row says “the new sentence” and “each old sentence” in place of the actual must-pass and must-fail examples required by the pinned convention.
+PROPOSAL: Give concrete examples for the wait instruction, recent-sign-in loss and the load threshold. Include a wrong example that retains “35 seconds” while misstating the instruction or dropping the caveat.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope, Design compatibility paragraph, Test Plan AC-01
+EVIDENCE: The pinned delivery convention requires the spec to name the affected artifact, its publication path and a pre-merge check through that path. The README and skill are delivered in the independently installed marketplace plugin. The proposed text assertions read checkout files, and the existing installed-copy check builds the CLI and checks its help (`plugins/remote-gui/README.md:25-34`, `tests/remote-gui/package.test.ts:6-8,20-36`).
+PROPOSAL: Name the marketplace plugin and its delivery path. Apply the README and skill assertions to the installed copy before merge.
 
 ## Sources
 
