@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-11-30 at cec64a25; R-11 F-01 and F-02 deferred. Ready to claim."
+status: in-progress
+status_description: "Being built on feat/orchestration-worktree-start; T1 to T3 open."
 issue: https://github.com/michielvha/vh-adlc/issues/239
+branch: feat/orchestration-worktree-start
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
 covers:
   - docs/specs/workstream-orchestration.md
