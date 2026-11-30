@@ -236,6 +236,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-29 | R-1 | spec | `f43bbfd53cfb14c622d11268358d24e4675dbfe0` | gpt-6.2-sol | procedural | 5 blocking, 11 should-fix, 1 nit |
 | 2026-11-30 | R-2 | spec | `e5864edfc245bdb2cb9a1d2667bfd724eab245e4` | gpt-6.2-sol | procedural | 7 blocking, 13 should-fix, 1 nit |
+| 2026-11-30 | R-3 | spec | `bdd1e9a56fb60455ce1aa5df7e53094cdaa17e71` | gpt-6.2-sol | procedural | 4 blocking, 15 should-fix, 0 nit |
 
 ### R-1
 
@@ -506,6 +507,141 @@ SEVERITY: nit
 WHERE: Background, Sources
 EVIDENCE: Background cites the Mac ledger for the Cookie wait incident, but Sources omits that issue and retains three WorkOS references from the hosted design removed in this revision. The active design has no WorkOS claim for those pages to support. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179).
 PROPOSAL: Add the Mac ledger with the claim it supports and remove unused references from the active Sources list.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (The local service, The status pass and snapshot), AC-02, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-05, AC-06 and AC-08
+EVIDENCE: The revised design selects a new loopback port and bearer token on each start, but the publisher takes its endpoint from workstream configuration and its token from a separate file. A restart can leave the configured port pointing at another local listener. The helper can send the new token and private snapshot to that listener before any hub-side Host or scope check runs. The restart proof gives the test the new credential and leaves the installed helper's endpoint discovery untested.
+PROPOSAL: Bind publisher discovery and server authentication to the same live hub instance before transmitting credentials or snapshots. Prove that the installed helper reconnects after restart and that a listener at the retired address receives neither.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (The local service, The status pass and snapshot), AC-02 and AC-06, Test Plan AC-02 and AC-06
+EVIDENCE: The revised scope checks both IDs in the endpoint path against the credential and hub configuration. It gives no check that the snapshot came from that workstream. A resumed orchestrator can use a valid endpoint and token for A with a snapshot assembled from B. The negative cases vary the URL or credential, so they can pass while this publishes B's private data to A. The current reader checks the payload's workstream ID against its configured source at `plugins/vh-adlc/scripts/workstream/reader.ts:100-117`.
+PROPOSAL: Bind the verified source, payload identity and authenticated endpoint to the same workspace and workstream. Test a correctly authenticated request with the right path and a snapshot from the other fixture.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter covers, Owner summary, Scope, Design (The status pass and snapshot), AC-02, AC-04 and AC-06, Test Plan AC-02, AC-04 and AC-06, Open Questions
+EVIDENCE: The revision says the owner opts in through `## Orchestration`, but the current grant enumerates the permitted writes and excludes local snapshot publication. The project procedure is read under a rule that can select a different version from the remote default branch. The spec does not say what establishes the owner's grant for the exact source and local destination, or whether a procedure edit can create or retarget that grant. `plugins/vh-adlc/references/orchestrate.md:27-38,223-237`, `plugins/vh-adlc/references/authority.md:37`, `plugins/vh-adlc/references/loop-settings.md:172-201`.
+PROPOSAL: Raise an Open Question to settle how the owner grants and withdraws publication for the exact source and destination, then carry that rule into the orchestration and authority references. Prove that a procedure edit alone cannot enable publication or redirect an existing grant.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Product feature list increment 1, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, Test Plan AC-03
+EVIDENCE: AC-03 says **Open chat** opens a session only when its question “is still current”. The revised hub holds a periodic projection, and the browser polls every 15 seconds while visible. An answer, withdrawal or retarget can occur after the last verification, including while a tab is hidden. Even a fresh hub read cannot know about a change the orchestrator has yet to publish. The test checks the link after retargeting and misses a click during that gap.
+PROPOSAL: Define the link's guarantee in terms of the latest verified publication and make the as-of time visible, or require a source check at activation if actual currentness is required. Test withdrawal and retarget between a successful read and activation, including after returning to a hidden tab.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Product feature list increment 1, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03 and AC-08, Test Plan AC-03 and AC-08
+EVIDENCE: The revision introduces stable session IDs as the key for owner pairing, but gives the publisher and owner no common source for that key. The prototype hashes the work-item name to produce a session ID, which changes on rename and stays the same when a worker is replaced under the same name. The current tests use fixed IDs and do not exercise a resumed orchestrator reconstructing them from the ordinary ledger. `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:76-91,104-123`, `plugins/vh-adlc/references/orchestrate.md:114-119,218-228`.
+PROPOSAL: Name the existing identity source or specify where a stable session key is recorded and how the owner finds it at pairing. Prove that a rename and an orchestrator restart preserve a binding, and that a replacement under the same work item needs an explicit new binding and retarget.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Product feature list increment 1, Scope, Design (Finding a question and opening its chat), AC-03, Test Plan AC-03
+EVIDENCE: The revised pairing flow verifies identity once at startup. Claude Remote Control can disconnect or lose its session while the workstream report remains fresh. The cited Mac ledger records that exact loss after a Remote Control restart. The proof opens a working disposable chat, then checks malformed or mismatched links. It leaves an unavailable but correctly paired chat untested. [Claude Remote Control limitations](https://code.claude.com/docs/en/remote-control#limitations), [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179#why-this-workstream-exists).
+PROPOSAL: Define what **Open chat** promises after the initial identity check and how the owner recognizes and recovers an unavailable Claude route. Rehearse a disconnected or retired route while its dashboard question remains current.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Background, Product feature list increment 1, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revised design and AC-03 require choices and recommendations but do not require carrying the exact decision target or action, what the answer authorizes, and the recorded reply channel for every question. The ordinary procedure requires those facts. The cited Mac ledger includes a question that names an exact revision and a separate claim permission, alongside the Cookie question whose alternatives have no exact reply text. The existing structured validator also requires exact reply text for every option and rejects unassigned questions in its default mode. A candidate can pass the proposed fixture while losing context or refusing real questions. `plugins/vh-adlc/references/orchestrate.md:152-160`, `plugins/vh-adlc/scripts/workstream/ledger.ts:169-216`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179#open-decisions).
+PROPOSAL: Define the hub question fields around the existing status-pass contract, including nullable assignment and optional reply text. Prove the displayed target, permissions and answer channel with both a revision-specific decision and a question like Cookie wait.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Background, Product feature list increment 1, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: Background says the existing pass already verifies the needed reports. The procedure checks every recorded blocker with the forge and checks completion before archiving, but it does not verify every historical delivery claim during each pass. The prototype treats matching report text about a merged PR as a built outcome without a forge check. The proposed proof seeds an outcome, then checks that it remains visible. That can pass while an unverified claim appears as the latest verified delivery. `plugins/vh-adlc/references/orchestrate.md:108-140,207-210`, `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:128-147`.
+PROPOSAL: Specify which source evidence qualifies a delivery for the overview, including after a rebuild, and how unknown history is shown. Seed a verified delivery, a later unchecked claim and a completed session without delivery, then assert which delivery, active work, blocker, next step and history the owner sees.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The status pass and snapshot), AC-02 and AC-08, Test Plan AC-02 and AC-08
+EVIDENCE: The new full-snapshot publisher may obtain its expected revision when invoked, after the pass has assembled its facts. A delayed pass can obtain the revision of a newer publication and overwrite it if both pass timestamps tie or the delayed pass timestamps its completion. The same-revision race and older-timestamp cases do not exercise this order.
+PROPOSAL: Specify how the publisher binds the compare-and-swap revision to the source observation, and how it handles tied timestamps. Test a pass delayed between observing the source and obtaining the revision after a newer pass commits.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design (The local service, The status pass and snapshot), AC-02 and AC-08, Test Plan AC-02 and AC-08
+EVIDENCE: A replacement empty store has neither the previous revision nor its replay receipts. The revised protocol permits a retry with the same event and expected revision after a lost response. If the original write used the initial revision and the helper reconnects to the new store, that old request can look like a first publication and become current before the required verified rebuild. The restart proof keeps the old store, and the rebuild proof starts with no delayed request.
+PROPOSAL: Distinguish an ordinary restart from a replacement store in the publish contract. Reject attempts created for the old store and prove that the first accepted view after a reset comes from a new verified pass.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The status pass and snapshot), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The revised status pass invokes the optional publisher inline and says coordination continues on failure. It sets no bound for a hub that accepts the connection and stops responding, or a write waiting on a locked database. The unreachable-hub case can fail immediately and pass while a stalled hub holds up an ordinary status pass.
+PROPOSAL: Define a bounded publish attempt and when uncertain results are reconciled. Exercise a hub that accepts a request without returning a receipt, and observe that the status pass completes and can reconcile on the next pass.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-02, AC-03 and AC-08, Test Plan AC-01, AC-02, AC-03 and AC-08
+EVIDENCE: The revised UI uses the workstream's “documented status-pass interval”, but does not say how the hub or browser obtains it, or what happens when the procedure omits it. The current procedure gives a two-hour default while a sub-session is active. AC-02 also promises separate empty and unavailable views, but its row checks a failed refresh after data exists, and AC-08 checks the populated result after rebuilding. Those proofs can pass with an incorrect interval or a single first-load state. `plugins/vh-adlc/references/orchestrate.md:108-110,223-237`.
+PROPOSAL: Specify how the effective interval reaches the view, including the default and the idle case. Check expiry with the hub still reachable and distinguish an authorized empty store from an unavailable first load and a stale retained view.
+
+FINDING: F-13
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The local service, Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03, AC-06 and AC-08, Open Questions
+EVIDENCE: The revised design requires owner-configured bindings and expressly excludes a network API operation for changing them. The pinned API-first convention requires configurable resources to be readable and writable through the API. The document names neither a protected local administrative interface nor an owner-approved exception to the convention. `conventions/http-api.md:16-21`.
+PROPOSAL: Raise an Open Question to preserve startup-only pairing under an explicit exception or choose a protected local administrative interface. Record the decision with the existing restrictions on browser and publisher access.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The local service, The status pass and snapshot), AC-02 and AC-08, Test Plan AC-02 and AC-08
+EVIDENCE: The new API describes conflicts, invalid input and multiple timestamps without specifying the response contract. The pinned HTTP convention requires consistent 409 conflicts, 422 for well-formed invalid content, the conflicting or invalid field, and UTC RFC 3339 response timestamps at one precision. The proposed test can pass with generic refusals or incompatible timestamp encodings. `conventions/http-api.md:23-41`.
+PROPOSAL: State the status, field and timestamp contracts for publish and metadata responses. Assert the same conflict response for a stale request and a race loser, and assert the validation error and timestamp format through the installed client.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The local service), AC-05 and AC-06, Test Plan AC-05, AC-06 and AC-08
+EVIDENCE: The revised design promises credential rotation, owner-only handoff and refusal without a local interactive channel. The plan retries only the old browser password, checks logs and browser responses, and replays with the new publisher credential. It can pass while the old publisher token still works, the handoff permissions are wrong, or startup exposes the password when output is captured. The origin case also permits testing several invalid request properties together, which can mask a missing check.
+PROPOSAL: Test independent Host, Origin and Fetch Metadata failures with otherwise valid requests. Check the handoff file and directory modes, old-token denial on the new instance, and refusal without leaking the password through a noninteractive launch.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Design (Installed candidate), Test Plan AC-01, AC-02, AC-04, AC-05 and AC-08
+EVIDENCE: The revision correctly identifies both marketplace source paths but calls `browser-smoke.mjs` an installed hub journey. The script imports the checkout's `reader.ts`, loads fixtures from `docs/internal/prototypes/workstream-page/fixtures/`, and starts the legacy reader directly. That fixture directory is outside `covers`. The pinned conventions require a documented aggregate verification command and proof of the actual delivery path. A clean payload copy and a passing checkout-based browser run can be obtained independently. `tests/vh-adlc/workstream/browser-smoke.mjs:5-14,37-52`, `conventions/delivery.md:111-117`, `conventions/frontend-testing.md:26-38`.
+PROPOSAL: Name the marketplace installation and update paths and document one local verification command that launches the installed hub and publisher without source-tree imports. Put the fixtures it uses under covered paths and use an existing reader installation to check compatibility on upgrade and rollback.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Finding a question and opening its chat, Installed candidate), AC-01, AC-03 and AC-05, Test Plan AC-01, AC-03 and AC-05
+EVIDENCE: The revised browser row specifies captures of populated and stale views, keyboard focus and overflow. It leaves the sign-in and native-navigation engines unspecified and omits the empty and unavailable captures and the affected zoom check. The pinned frontend standard requires Firefox for engine-sensitive sign-in and navigation, inspected captures of important states, and responsive checks beyond overflow. `conventions/frontend-testing.md:81-109,134-172`.
+PROPOSAL: Assign sign-in, native-link navigation and recovery to the relevant browser projects. Add inspected captures for empty and unavailable views and check readable content, reachable controls and 200 percent zoom in the affected flow.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design (Finding a question and opening its chat), AC-01, AC-02 and AC-03, Test Plan AC-01, AC-02 and AC-03
+EVIDENCE: The revision changes the user-facing meanings of freshness, empty and unavailable views, and **Needs you** now includes unassigned and unenrolled questions. The pinned feature-document convention requires glossary rows and a criterion holding new or changed user-facing terms to those definitions. The current criteria use the terms without a glossary. `conventions/feature-documents.md:175-177`.
+PROPOSAL: Define the affected labels in a short glossary and tie them to the existing criteria and browser assertions.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter status description, Owner summary, Background, Sources
+EVIDENCE: The revised summary retains the claim that the prototype displayed the live issue with verified session links. The cited CLI and route parser establish support for user-supplied links checked by URL shape and label. The 23 passing tests from `bun test tests/vh-adlc/workstream docs/internal/prototypes/workstream-page/ledger.test.mjs` use fixtures and do not observe a live paired chat. The public issue confirms the Cookie example but provides no record of the claimed prototype observation or milestone decision. `plugins/vh-adlc/scripts/workstream/cli.ts:45-65`, `plugins/vh-adlc/scripts/workstream/replies.ts:15-29`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179).
+PROPOSAL: Cite a dated, redacted observation and the recorded owner decision if available. Describe the prototype claims at the level the cited evidence establishes.
 
 ## Sources
 
