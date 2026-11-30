@@ -1,0 +1,117 @@
+import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
+
+const cli = fileURLToPath(new URL("../../../plugins/vh-adlc/scripts/workstream/cli.ts", import.meta.url));
+const ledgerUrl = "https://github.com/example/work/issues/179";
+const observedAt = "2026-11-30T09:30:00.000Z";
+const context = { workspaceId: "local", workstreamId: "mac", source: "Mac status" };
+
+function run(input: unknown, args: string[] = []) {
+  return Bun.spawnSync([process.execPath, cli, "hub", "prepare", ...args], {
+    stdin: new Blob([typeof input === "string" ? input : JSON.stringify(input)]),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+}
+
+function prepared(input: unknown, args: string[] = []) {
+  const result = run(input, args);
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  const stdout = result.stdout.toString();
+  expect(stdout.split("\n").length).toBe(2);
+  const record = JSON.parse(stdout);
+  expect(record).toMatchObject({ schemaVersion: 1, command: "prepare", status: "prepared" });
+  return record.report;
+}
+
+const markdown = `## Sub-sessions
+| Feature | Worktree (Mac) | Branch | Local session | State | Next step |
+| --- | --- | --- | --- | --- | --- |
+| #163 Cookie wait | feature | prototype/cookie | cookie | working | wait |
+| #239 Worker | codex exec | done | inspect history |
+
+## Open decisions
+- **Cookie wait (#163).** Narrow: reduce scope. Others: replace, park. Recommendation: narrow. Reply: "cookie: narrow".
+- **Cookie wait (#163).** Narrow: reduce scope. Others: replace, park. Recommendation: narrow. Reply: "cookie: narrow".
+- **Which next step?** Reply in "Worker": "continue".
+
+## Reports
+- 2026-11-28: PR #20 merged.
+- 2026-11-30: PR #24 merged.
+- 2026-11-29: PR #25 might be merged later.
+
+## Owner decisions
+- 2026-11-30: Scheduling note quoting "PR #37 merged" as an example.
+`;
+
+function reportInput() {
+  return {
+    schemaVersion: 1,
+    ...context,
+    observedAt,
+    historyCoverage: "partial",
+    historyRange: { start: "2026-11-28T12:15:00+02:00", end: "2026-11-29T04:30:00-03:00" },
+    sessions: [],
+    questions: [{
+      id: "q-first", sessionId: null, title: "What is next?", reason: "A decision is needed.",
+      target: "PR #24", targetRevision: "abc123", channel: null,
+      options: [{ id: "leave", label: "Leave open", detail: "", authorization: "No further changes" }],
+    }],
+    deliveries: [
+      { id: "second", title: "Second", recordedAt: "2026-11-29T00:00:00.000Z", source: "https://github.com/example/work/pull/29" },
+      { id: "first", title: "First", recordedAt: "2026-11-30T00:00:00.000Z", source: "https://github.com/example/work/pull/30" },
+    ],
+    decisions: [],
+  };
+}
+
+test("preparation preserves typed question details and normalizes history to UTC", () => {
+  const result = prepared(reportInput());
+  expect(result).toMatchObject({
+    ...context,
+    observedAt,
+    historyCoverage: "partial",
+    historyRange: { start: "2026-11-28T10:15:00.000Z", end: "2026-11-29T07:30:00.000Z" },
+    questions: reportInput().questions,
+  });
+  expect(result.deliveries.map(({ id }: { id: string }) => id)).toEqual(["first", "second"]);
+  expect(prepared({ ...reportInput(), historyCoverage: "complete", historyRange: undefined, deliveries: [] }).historyCoverage)
+    .toBe("complete");
+});
+
+test("Mac Markdown keeps duplicate questions distinct and only reports recorded deliveries", () => {
+  const result = prepared(markdown, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(result).toMatchObject({ ...context, observedAt, historyCoverage: "unknown" });
+  expect(result.questions.length).toBe(3);
+  expect(new Set(result.questions.map(({ id }: { id: string }) => id)).size).toBe(3);
+  expect(result.questions[0]).toMatchObject({
+    sessionId: result.sessions[0].id, channel: null,
+    options: [
+      { id: expect.any(String), label: "Narrow", reply: "cookie: narrow", recommended: true },
+      { id: expect.any(String), label: "Replace" },
+      { id: expect.any(String), label: "Park" },
+    ],
+  });
+  expect(result.questions[2]).toMatchObject({ sessionId: null, channel: "Worker" });
+  expect(result.deliveries.map(({ source }: { source: string }) => source)).toEqual([
+    "https://github.com/example/work/pull/24", "https://github.com/example/work/pull/20",
+  ]);
+  expect(result.decisions.length).toBe(1);
+});
+
+test("invalid schemas, duplicate IDs and invalid history bounds refuse without leaking input", () => {
+  const input = reportInput();
+  for (const data of [
+    { ...input, schemaVersion: 2 },
+    { ...input, questions: [...input.questions, input.questions[0]] },
+    { ...input, historyRange: { start: observedAt, end: "2026-11-29T09:30:00.000Z" } },
+    { ...input, questions: [{ ...input.questions[0], options: [...input.questions[0].options, input.questions[0].options[0]] }] },
+    { ...input, source: "X".repeat(501) + "raw-private-fixture" },
+  ]) {
+    const result = run(data);
+    expect(result.exitCode).toBe(2);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ schemaVersion: 1, command: "prepare", status: "refused", reason: "invalid_report" });
+    expect(result.stderr.toString()).not.toContain("raw-private-fixture");
+  }
+});

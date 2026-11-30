@@ -466,7 +466,8 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 
 ## Tasks
 
-- [ ] T4 `tests/vh-adlc/workstream/hub-report.test.ts` - Add failing cases for the versioned report, the Mac Markdown input, distinct question IDs, delivery ordering and history coverage (AC-01, AC-02, AC-03).
+- [x] T4 `tests/vh-adlc/workstream/hub-report.test.ts` - Add failing cases for the versioned report, the Mac Markdown input, distinct question IDs, delivery ordering and history coverage (AC-01, AC-02, AC-03).
+      Evidence: `bun test tests/vh-adlc/workstream/hub-report.test.ts` ran three cases. All failed at the missing `hub prepare` command as intended.
 - [ ] T5 `plugins/vh-adlc/scripts/workstream/ledger.ts`, `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts`, `plugins/vh-adlc/scripts/workstream/cli.ts` - Add the shared report validation and credential-free `hub prepare` command. The new report cases pass alongside the existing ledger and Markdown reader tests (AC-01, AC-02, AC-03, AC-04).
 - [ ] T6 `tests/vh-adlc/workstream/hub-prepare.test.ts`, `tests/vh-adlc/check.test.ts` - Add failing opt-in and bundle cases for routine status, explicit preparation, quiet discovery, disable before finalization, source mismatch, bounded staging and safe owner copy (AC-02, AC-04, AC-05).
 - [ ] T7 `plugins/vh-adlc/scripts/workstream/cli.ts`, `plugins/vh-adlc/scripts/workstream/hub-transfer.ts`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/references/authority.md` - Implement the documented opt-in and report exchange. The new preparation cases pass, and normal status and dated-answer recording still follow the existing procedure (AC-02, AC-04, AC-05).
