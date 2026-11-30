@@ -622,6 +622,7 @@ None.
 | 2026-11-30 | R-32 | spec | `15e2e610` | claude-opus-5-5 | procedural | Scoped host re-review of the R-31 fixes: no blocking, 1 should-fix, 2 nits |
 | 2026-11-30 | R-33 | spec | `86432b5a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-32 fixes: no blocking, 1 should-fix, 2 nits |
 | 2026-11-30 | R-34 | spec | `a552dfbe` | claude-opus-5-5 | procedural | Scoped host re-review of the R-33 fixes: no findings |
+| 2026-11-30 | R-35 | spec | `d7eb1ce5` | claude-opus-5-5 | procedural | Full host re-review after main's change to ci.yml was merged in: no findings |
 
 ### R-1
 
@@ -2588,6 +2589,10 @@ EVIDENCE: "The next" can be read as the next attempt, whatever its outcome, or a
 PROPOSAL: Write "after which the next interrupted attempt is a failed run". Say that the last interrupted attempt and a timed-out attempt pass safety when neither condition holds for what was captured, or that an unsettled check fails it.
 
 ### R-34
+
+NO FINDINGS
+
+### R-35
 
 NO FINDINGS
 
