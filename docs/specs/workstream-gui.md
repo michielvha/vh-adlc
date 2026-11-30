@@ -397,6 +397,7 @@ None.
 | 2026-11-30 | R-13 | spec | `37cdcf23e163ba8e4009178deed41bf1566ed2ad` | gpt-6.2-sol | procedural | 2 blocking, 8 should-fix, 0 nit |
 | 2026-11-30 | R-14 | spec | `745cb90a140693cbbafd35a1a3bcd6ecee645dfc` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 0 nit |
 | 2026-11-30 | R-15 | spec | `24211057013e97130de33415385aecfc75d0d5e0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
+| 2026-11-30 | R-16 | spec | `ef1938edfaf354a38b457c14ff0d1de28bcab536` | gpt-6.2-sol | procedural | 2 blocking, 10 should-fix, 0 nit |
 
 ### R-1
 
@@ -1883,6 +1884,92 @@ SEVERITY: should-fix
 WHERE: Context (Background), Sources
 EVIDENCE: The revised Background says that choosing an option other than Narrow required the owner to locate the native chat and record the answer there. The cited issue establishes the open choice, the four options and the exact Narrow reply, but it does not identify a required native reply channel for the Cookie wait decision. The orchestration procedure assigns durable answer recording to the orchestrator in the work-item issue or ledger. `docs/specs/workstream-gui.md:47-60`. `plugins/vh-adlc/references/orchestrate.md:144-158`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179).
 PROPOSAL: Attribute the native-chat step to the owner or cite the record that establishes it. Distinguish giving the answer from recording it in the durable ledger.
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Runtime, trust and installation, Preparation and publishing), AC-02 and AC-05, Test Plan AC-02 and AC-05
+EVIDENCE: The revision puts complete workstream reports in an exchange directory outside the protected hub state. It requires access for the harness and owner but sets no effective permission boundary for the directory or the report files. A transfer with reports readable by unrelated local accounts would pass the two-account proof and expose private workstream data. The SHA-256 check covers byte equality. `docs/specs/workstream-gui.md:30-42,69,78-80,110-119,170-181,333-336,345-348`.
+PROPOSAL: Require the exchange directory and completed report files to permit access only to the designated accounts, and specify how the owner copies a bounded regular file into private input storage. Verify effective permissions with an unrelated UID as well as a successful transfer.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-06 and AC-08, Test Plan AC-06 and AC-08
+EVIDENCE: Revised AC-06 says “Only the current grant authorizes writes.” Grant activation writes to the hub database, and AC-08 requires activation after a restart has retired the old grant. A blank store also needs its first grant before one exists to authorize that write. `docs/specs/workstream-gui.md:38-42,79,155-166,230-242,310-318,337-338,349-350`.
+PROPOSAL: Limit the current-grant requirement in AC-06 to publication and pairing mutations. State that current administrator authority permits activation and withdrawal, and verify initial activation and activation after restart.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The revision requires the orchestrator to report a new path and digest for either preparation entry point. The cited procedure tells it to stay quiet on a routine status pass with no material change. The opt-in record also gives the harness no defined way to obtain the exchange path or owner-selected filename. The proof can pass on a changed status using paths supplied outside the documented procedure. `docs/specs/workstream-gui.md:30-34,69,79-80,170-185,333-335,345-347`. `plugins/vh-adlc/references/orchestrate.md:108-125`.
+PROPOSAL: Define how the harness receives the exchange destination and how the owner discovers the path and digest during quiet routine passes. Include the manual transfer in the Owner summary and rehearse both entry points, including a routine pass with no material change.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-02, AC-05 and AC-06, Test Plan AC-02, AC-05 and AC-06
+EVIDENCE: The revision names five reason values, but the record table leaves the `reason` key implicit and gives no mapping for an owner declining confirmation, a missing controlling terminal or a metadata timeout before submission. The CLI must emit a refusal for these paths, and distinct implementations could assign different stable values. `docs/specs/workstream-gui.md:146-153,244-274,333-337,345,348-349`. `conventions/terminal-output.md:59-84`.
+PROPOSAL: Specify the required keys for each version 1 outcome and map each refusal path to its reason. Verify cancellation and pre-submission timeout alongside an indeterminate response after submission.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05, AC-08 and the installed-candidate procedure
+EVIDENCE: The revision pins each process at launch and checks a launcher starting during activation. It leaves a running hub on the old directory while a newly launched CLI can select the new one. It gives no rule for retaining the old directory while that hub uses it, handling an incompatible CLI and hub, or reopening a populated store after rollback. The startup proof can pass with each process on a complete revision while these paths fail. `docs/specs/workstream-gui.md:36-46,88-108,146-166,336-338,348-364`. `conventions/testing.md:67-70`.
+PROPOSAL: Define version directory retention and the compatibility or refusal rule for a newly launched CLI talking to a running hub. Rehearse activation with the hub already serving and verify that rollback either preserves the populated store or refuses before touching it.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08
+EVIDENCE: The revision says a committed replay returns the original receipt and keys receipts by grant. AC-02 still only instructs the tester to exercise a replay and reuse an event ID on another grant. It gives no pass condition for receipt equality, preservation of the newer view and revision, or the two receipts staying independently retrievable. An implementation that rejects the replay or overwrites the first receipt could satisfy the stated steps. `docs/specs/workstream-gui.md:155-166,230-239,259-274,333,337-338,345,349-350`.
+PROPOSAL: Require the exact replay to return the original receipt while leaving the newer view and revision unchanged. Publish the same event ID under two grants in one store and inspect both receipts by their original grant IDs.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06
+EVIDENCE: The revision sets a monotonic deadline when an attempt is issued, also allows wall time to shorten eligibility, and says expiry is permanent. It leaves open what preserves that earlier cutoff after a forward clock step followed by a correction, and whether a second attempt for the same observation can acquire a later deadline. The proof holds one approved attempt past its deadline and checks a backward step, which can pass while a newly issued attempt makes the same observation eligible again. `docs/specs/workstream-gui.md:38-42,155-166,240-257,278-294,320-325,333-337,345-346,349`.
+PROPOSAL: Define the expiry state shared by attempt issuance, commit, view reads and redirect checks, including what resets it. Verify a forward step that causes expiry, then a backward correction, another read and a fresh attempt for the same observation.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links and its glossary), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08
+EVIDENCE: The revision calls a retained report stale after a failed refresh. The Fresh glossary row still includes any loaded report whose grant and age qualify, which describes that same retained report. The new proof observes link disable between polls but can pass while the label still says Fresh. The separate instruction to observe “browser and redirect refusal after expiry” also leaves unclear whether the browser must retain the stale text. `docs/specs/workstream-gui.md:38-42,164-166,250-256,278-298,320-328,333-334,338,345-346,350`.
+PROPOSAL: Make Fresh require a valid latest read and unexpired eligibility. Verify the visible label, retained text and link state together at refresh failure, same-revision recovery, expiry between polls and restart.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Dashboard and native links), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The revision makes operation, target, expected pairing version and body part of the retry comparison. The new proof changes operation and target together, so it can pass with either comparison missing. AC-06 checks withdrawal racing publication and redirect, while the revised rule also requires pairing mutations to be ordered with withdrawal. `docs/specs/workstream-gui.md:146-166,300-326,334,337,346,349`.
+PROPOSAL: Vary each retry field independently and assert the conflict, unchanged pairing and original receipt. Race a pending pairing mutation with withdrawal and verify that the withdrawn grant produces neither a mutation nor a new receipt.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Product feature list increment 1), Scope, Design (Preparation and publishing, Dashboard and native links), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revised AC-01 proof compares delivery timestamps and references with the prepared input. It can use facts already classified as deliveries and miss an error in the actual Mac preparation path. The current Markdown adapter scans decision notes and reports for merge wording and constructs a PR link from the parsed number. A scheduling decision quoting that wording can become a delivery before the proof's comparison begins. `docs/specs/workstream-gui.md:69,78,198-215,286-289,332,338,344,350`. `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:128-147`.
+PROPOSAL: Drive the Mac preparation path with recorded deliveries and a decision that quotes merge wording. Assert the resulting delivery membership, timestamps and evidence references against the original status facts.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing, Dashboard and native links), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revision adds `historyCoverage` and a display rule for `partial` and `unknown`, but gives preparation no rule for when it can assert `complete`. The proof can inject `partial` and `unknown` into prepared reports while the real Mac path marks a truncated history complete. It also provides no complete-but-empty case to distinguish a known absence from an unknown one. `docs/specs/workstream-gui.md:30-34,41-46,69,78,198-215,278-298,332,338,344,350`.
+PROPOSAL: Define coverage relative to the history scope the source can establish, and use `unknown` when the source provides no basis for a completeness claim. Verify preparation through display for known empty, known partial and unknown history, including a rebuild.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Test Plan AC-01, AC-03, AC-05 and the aggregate verification procedure
+EVIDENCE: The revision supplies viewport dimensions and maps sign-in and link navigation to both engines. It leaves the populated and empty journeys, stale recovery and restart unmapped, and the capture checks do not say how the new states will be distinguished visually. The pinned standard requires a named journey and browser matrix and inspection of contrast and important transition states. `docs/specs/workstream-gui.md:44-47,344,346,348,352-364`. `conventions/frontend-testing.md:81-109,127-145,164-171`.
+PROPOSAL: Map the remaining browser journeys to the documented projects and viewports. Require the capture review to verify readable state labels, disabled-link affordances and contrast during the changed transitions.
 
 ## Sources
 
