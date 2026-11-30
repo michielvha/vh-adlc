@@ -5,9 +5,14 @@ import { join } from "node:path";
 import { initializeLedger, publishLedger } from "../../../plugins/vh-adlc/scripts/workstream/ledger.ts";
 import { startReader } from "../../../plugins/vh-adlc/scripts/workstream/reader.ts";
 
-const [packageEntry, captures] = Bun.argv.slice(2);
+const [packageEntry, captures, mode] = Bun.argv.slice(2);
 if (!packageEntry || !captures) throw new Error("Pass a playwright-core entry point and capture directory");
 const { chromium, firefox } = await import(packageEntry);
+if (mode === "--hub") {
+  const { hubBrowserJourney } = await import("./fixtures/hub-browser.mjs");
+  await hubBrowserJourney({ chromium, firefox }, captures);
+  process.exit(0);
+}
 const fixture = new URL("../../../docs/internal/prototypes/workstream-page/fixtures/", import.meta.url);
 const legacy = await Bun.file(new URL("ledger.md", fixture)).text();
 const initial = await Bun.file(new URL("initial.json", fixture)).json();
