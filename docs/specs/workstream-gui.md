@@ -698,6 +698,7 @@ None.
 | 2026-12-01 | R-28 | spec | `6f7da77aab1ee3d420447fcd16a751f35b404308` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nits |
 | 2026-12-01 | R-29 | spec | `74f84065cf9e692cf2b92bbbfcbc0b688a0e0922` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix, 0 nits |
 | 2026-12-01 | R-30 | spec | `1320e7245991e18200b9db837e7d5b3a16288aea` | gpt-6.2-sol | procedural | 1 blocking, 4 should-fix, 0 nits |
+| 2026-12-01 | R-31 | spec | `37c33dc7f8825bd7593adc825c30b54fbf5499fa` | gpt-6.2-sol | procedural | 0 blocking, 2 should-fix, 1 nit |
 
 ### R-1
 
@@ -3383,6 +3384,29 @@ SEVERITY: should-fix
 WHERE: Context (Owner summary), Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
 EVIDENCE: The new held scheduled-read case verifies Stale and disabled links after the previous budget expires. It also passes if every scheduled poll marks the page Stale and disables links on request start, even with ample budget. The revised Fresh definition at line 504 still applies while the accepted result remains eligible, and lines 458-461 and 474 distinguish scheduled budget checks from the explicit resume events that disable links while waiting.
 PROPOSAL: Pair the new case with a scheduled poll held while the previous accepted result still has a positive budget. Require Fresh and the same enabled links throughout the hold.
+
+### R-31
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API), AC-06, Test Plan AC-05 and AC-06, Tasks T16 and T17
+EVIDENCE: This revision promises that the current CLI withdraws the exact grant the owner confirmed on the preceding hub. The AC-05 proof leaves that grant active throughout confirmation, so it also passes if the CLI fetches the latest grant after confirmation and withdraws a replacement. The preceding hub already rejects a retired grant ID inside the write transaction at `a6886b6f:plugins/vh-adlc/scripts/workstream/hub-store.ts:156-159,198-205`.
+PROPOSAL: Hold the current CLI at the withdrawal prompt, replace the grant with the preceding CLI, then confirm the original prompt. Require a conflict and verify that the replacement grant remains active.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: The new pending-revalidation proof compares Last read with both browser clocks held fixed, but never requires the retained timestamp to differ from the frozen UTC time. A handler that stamps Last read before discarding a superseded response can therefore pass. The case where the newer read finishes first does not explicitly compare Last read after the older success arrives.
+PROPOSAL: Set the retained Last read to a distinct UTC instant before freezing the clocks for the pending checks. In the case where the newer read finishes first, assert its exact Last read timestamp after releasing the older response at a different UTC instant within the view's age budget.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Design (Browser and owner API), Test Plan AC-05
+EVIDENCE: AC-05 already checks that the current CLI can withdraw the exact active grant while the preceding hub serves its original assets. This revision adds a second withdrawal of the active grant after the activation refusal without saying that the fixture seeds a new grant between checks.
+PROPOSAL: Use one sequence with the preceding hub serving its original assets. Verify that activation refuses and leaves the grant active, then withdraw that grant with the current CLI.
 
 ## Sources
 
