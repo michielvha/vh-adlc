@@ -78,7 +78,9 @@ test.skipIf(!enabled)('two inline taps edit a URL and a field through stock Chro
 <script>
 const field=document.querySelector('#entry');
 let count=0;
-function post(path,value){fetch(path,{method:'POST',body:JSON.stringify(value)})}
+// Requests sent together can arrive in any order; the last report must be the newest.
+let sent=Promise.resolve();
+function post(path,value){const body=JSON.stringify(value);sent=sent.then(()=>fetch(path,{method:'POST',body})).catch(()=>{})}
 function geometry(){post('/geometry',{top:outerHeight-innerHeight})}
 setTimeout(geometry,600);
 addEventListener('resize',geometry);
@@ -216,7 +218,12 @@ setInterval(async ()=>{
         // existing URL using Chromium's native address-bar behavior.
         await canvas.click({ position: { x: 18, y: 140 } });
         for (let attempt = 0; attempt < 40 && !observations.bootstrapClicked; attempt++) await delay(100);
-        assert.equal(observations.bootstrapClicked, true, 'the remote page did not receive focus before the first tap');
+        // Decided before the capture, which would give a late report more time.
+        const clickReported = observations.bootstrapClicked;
+        if (!clickReported) await captureFailure();
+        assert.equal(clickReported, true,'the remote page did not receive focus before the first tap. Fixture reads: '
+            + JSON.stringify(fixtureReads) + '; pointer frames: ' + JSON.stringify(pointerFrames.slice(-6))
+            + '; address field: ' + JSON.stringify([addressField.x, addressField.y, addressField.width, addressField.height]));
         // On the iPhone Chromium initially reports the omnibox's wider bounds,
         // then tightens them as the suggestions open without changing focus.
         await page.evaluate(() => {

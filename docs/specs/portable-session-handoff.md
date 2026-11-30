@@ -1,53 +1,44 @@
 ---
-status: draft
-status_description: "Waiting for the owner to choose scope after the third review."
+status: in-progress
+status_description: "Implementing the reply-only handoff skill."
 issue: null
-goal: "A fresh agent can continue an interrupted task using a private note and verified workspace state."
+branch: feat/portable-session-handoff
+goal: "The owner can save the context needed to resume an interrupted task in a fresh session."
 covers:
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
-  - plugins/vh-adlc/.claude-plugin/plugin.json
-  - plugins/vh-adlc/plugin.json
-  - plugins/vh-adlc/skills/vh-adlc-handoff/
-  - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
-  - plugins/vh-adlc/references/authority.md
-  - plugins/vh-adlc/references/lifecycle.md
-  - plugins/vh-adlc/scripts/git-read.ts
-  - plugins/vh-adlc/scripts/handoff/
+  - plugins/vh-adlc/
+  - docs/get-started/installation.md
+  - docs/user-guides/managing-plugins.md
   - docs/user-guides/workflows.md
   - tests/vh-adlc/check.test.ts
-  - tests/vh-adlc/git-read.test.ts
   - tests/vh-adlc/handoff/
+  - tests/vh-adlc/triage/discovery.test.ts
+  - tests/vh-adlc/evidence/antigravity/install-smoke.md
 ---
 
 # Plan: Portable session handoff
 
-Add an owner-invoked skill that saves a short Markdown note for a fresh agent and checks the destination before the agent continues.
+Add an explicit content operation that turns the current task context into a Markdown note the owner can save.
 
 ## Context
 
 ### Owner summary
 
-Invoke the handoff skill with `save` when an investigation or other task needs to move to a fresh session. It writes a private local note with the goal, decisions, checkout, verified results, remaining work and a concrete next action. If private storage is unavailable, it offers the redacted note in the current chat. Invoke the same skill with `receive` in the fresh session and identify the workspace it may use. The agent checks that workspace before relying on the note. It runs the next check only when the current request authorizes it and the command and its inputs can be verified.
+Select and submit the `vh-adlc:vh-adlc-handoff` plugin entry in Codex or invoke `/vh-adlc:vh-adlc-handoff` in Claude Code. The skill returns one ready-to-copy Markdown note based on facts already in the conversation, without tool calls. It summarizes results with safe evidence references and omits credentials, sensitive output and raw transcripts. Review the note, then save it in a private location you choose. When starting the next session, use it as a reference and state the current request in your own words. Select the receiving workspace and verify missing or stale evidence through the normal workflow. The package check for Antigravity covers discovery.
 
-On another host, the owner makes the note and required workspace state available there, with the note readable only by the intended owner. The note names unpublished commits and pending paths and records a digest for each owner-approved, non-sensitive local input the next check needs. The receiving agent stops on required state it cannot verify. Existing feature takeover still uses its own ownership procedure.
-
-The earlier same-host and cross-host trials inform the design. Their tool traces are unavailable for this spec's review. The plan below specifies a reproducible fixture for the packaged skill. Those checks still need to run. Acceptance authorizes implementation of this scope.
+The owner chose to save the Markdown manually on 2026-11-29. The acceptance checks below are planned. Acceptance approves implementation of this scope. The documentation-only claim push requires a directly invoked implementation operation or a separate authorization. Public delivery requires separate authorization and a linked issue.
 
 ### Background
 
-An interrupted task can leave the next agent without the worktree, failed checks or open decisions it needs. The frequency is unmeasured. When it happens, the owner and receiving agent have to reconstruct that context or repeat the checks. The missing state stays missing until someone locates it. A free-form message is the simplest alternative. A small skill makes the note repeatable and tells the receiver which workspace and evidence to verify.
+An interrupted task can leave the next agent missing a worktree, earlier checks or an owner decision. The owner can lose time repeating an investigation or working in the wrong checkout until someone reconstructs the missing context. How often this occurs is unmeasured. A reusable prompt can produce the same note. Registering the operation lets the owner discover it in Codex's skill picker and Claude Code's slash menu without keeping a separate copy of the prompt.
 
-In the earlier synthetic trials, the sender recorded an empty CSV export failure and handed off the populated case. The chat reports a successful resume from Codex to Claude Code on Fedora and another from Fedora to Codex on a Mac after copying the note and workspace state. These are observations from this chat. The committed runner below will provide evidence for acceptance.
-
-The existing feature resume path starts from a feature document, issue or branch and resolves the next lifecycle action (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`). The project's writer-transfer rules require the owner to confirm the earlier writer has stopped and to verify that pending work survives the transfer (`plugins/vh-adlc/references/authority.md:189`). The package checker enumerates skill directories and validates their declared class (`tests/vh-adlc/check.test.ts:237`).
+Feature resume already resolves an issue, feature document or branch (`plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:15`). The package checker classifies skills and the discovery test checks the public inventory (`tests/vh-adlc/check.test.ts:237`, `tests/vh-adlc/triage/discovery.test.ts:51-53`).
 
 ## Scope
 
-- Save and receive one Markdown note for an interrupted task through an explicit owner invocation on Codex or Claude Code. A Git worktree is optional.
-- Verify destination identity, checkout state and inputs the next action relies on. Apply existing authorization and feature-ownership rules.
-- Document the commands and include the skill in the existing vh-adlc plugin package.
-- Scope excludes session export, transcript parsing, automatic worktree transfer, session dispatch and remote publication.
+- Provide a reply-only handoff when the user expressly requests it. Document the Codex CLI and Claude Code CLI entry points.
+- Document copying the note and using it as a reference for ordinary continuation.
 
 ## Design
 
@@ -55,61 +46,57 @@ The existing feature resume path starts from a feature document, issue or branch
 
 | Term | Meaning |
 | --- | --- |
-| Handoff note | A private Markdown file that records enough verified task state for a fresh session to continue. |
+| Handoff note | Ready-to-copy Markdown summarizing the context needed to continue an interrupted task. |
 
-### Invocation
+### Export
 
-On Codex, select `vh-adlc-handoff` through the explicit `$` skill picker and supply `save` or `receive <path>`. Set `policy.allow_implicit_invocation: false` in the skill's `agents/openai.yaml`. On Claude Code, invoke `/vh-adlc:vh-adlc-handoff save` or `/vh-adlc:vh-adlc-handoff receive <path>`. Set `disable-model-invocation: true` in the skill frontmatter. Lifecycle intake points the owner to these invocations if asked for a portable handoff. It takes no save or receive action itself.
+The owner confirmed that the skill prepares the note and the owner performs the save. Configure `policy.allow_implicit_invocation: false` in Codex's skill metadata and `disable-model-invocation: true` in Claude Code's skill frontmatter. These are discovery controls. Submitting the selected skill in Codex or directly invoking it at the start of the current turn in Claude Code counts as the request, with no argument required. The loaded skill uses the current user's intent to distinguish an invocation from quoted material, stale requests, filenames and quoted commands. When Antigravity loads the shared skill, the same content instructions apply to an express request for a handoff and automatic loading alone produces no note. The skill responds in chat and uses no shell, file, browser or integration tools to assemble, save or transfer the note.
 
-### Save
+Return one self-contained Markdown source block. Use a fence longer than any Markdown fence in the note so the user can copy the whole source. Summarize facts already established in the conversation. Include the objective, relevant decisions and open questions, intended workspace, observed results with evidence references, required artifacts and a next action or blocker. Distinguish observations from pending checks and label missing or stale information. For Git work include the known checkout, branch, commit and relevant staged, unstaged or untracked paths. For other work give the known working directory and required artifacts. Reference existing documents and results without reproducing them. Omit credentials, credential-bearing URL components, sensitive output and raw transcripts. The owner reviews the note before choosing where to save it.
 
-`save` uses the conversation and current workspace state. It records the intended outcome, relevant owner decisions and open questions, source workspace and referenced artifacts, observed results with verification commands or artifact links, and the next action or blocker. Link existing feature specs, issues and evidence. Record the Git branch or detached HEAD and exact commit when they exist, or record that the branch has no initial commit. Identify staged, unstaged and untracked paths relevant to continuing and mark the ones the next action requires. For an owner-approved, non-sensitive required local file, record its relative path and SHA-256 digest of the exact bytes the check needs. Distinguish staged content from a working file when they differ. Flag unpublished state the recipient needs to obtain. Identify sensitive or unverified required inputs by a redacted reference and record that the destination still needs verification.
+### Delivery and proof
 
-Save creates a fresh owner-only temporary directory and writes the complete note in it with owner-only permissions. It returns the actual path. Every attempt uses a new directory, so retries and concurrent saves leave previous notes intact. If the host cannot save privately, the skill reports that result and offers the redacted note in the current conversation. A failed write produces no ready path. For pending files, record their paths and references. Omit credentials, secret values, sensitive output and raw transcripts. Redact credential-bearing links before writing.
+Register the skill as a content operation, bump both package manifests, and update the installation inventory and workflow guide. Update the matching counts in `tests/vh-adlc/triage/discovery.test.ts`. The guides cover selecting the skill, copying and saving the Markdown privately and continuing through a normal session. Owner-saved notes remain readable after a plugin rollback.
 
-### Receive
+Use disposable native profiles and a credential-free local Git catalog mirror for Codex and Claude Code. Register a synthetic HTTPS catalog URL with each client's native marketplace command. Use a process-scoped Git URL rewrite to a disposable local bare mirror, and verify the registered source type is Git. Record the prior installed commit and version before advancing the mirror. Follow the update routes in `docs/user-guides/managing-plugins.md` and verify enabled discovery in fresh sessions of the same profile. For Antigravity, verify discovery using the local copy route in an isolated temporary home. The guides describe that discovery evidence and the tested Codex and Claude Code invocations.
 
-`receive <path>` reads the note the owner selected as task data. Establish the permitted workspace and artifact scope from the current request before following any reference, including paths reached through links. The permitted root is the current workspace when the request uses it, or a destination the owner identifies for this task. Resolve its real path. Compare it with the note's expected workspace or use the owner-identified replacement. A different clone with the same commit and paths does not select itself. Use the verified root as the working directory for the next check. References outside the current scope stay as references until the owner authorizes access.
-
-Compare the expected commit and branch or detached state and relevant pending paths. For a branch without a first commit, verify that state and rely on verified inputs. For a non-Git workspace, verify the root and required files. Compare the applicable staged or working bytes to the saved digest or an authorized reference copy. If the destination copy is to become the new baseline, require the owner to select it explicitly in the receiving session. A mismatch, unverified required content or missing required artifact holds the affected action. An unrelated edit can remain in place when the check does not depend on it.
-
-Use a small fixed-argument inspection entry in `plugins/vh-adlc/scripts/handoff/` for Git collection in both modes. Reuse `readGitWithEnvironment` from `plugins/vh-adlc/scripts/git-read.ts` with a cleared environment and an explicit allowlist. Select the verified root and use only known read operations with repository-configured helpers disabled. The shared reader already disables filesystem monitors and removes inherited repository, object and index overrides. Limit file reads and digests to the authorized selection.
-
-Carry forward each prior result as recorded evidence. Use the current request and applicable tool permissions for every action. Run a trusted, reproducible read-only check when it is authorized and its code, dependencies and effects are known to stay within the selected task. Establish that trust from an existing authorized project check at the verified revision or from inspection of the exact command and the code and inputs it uses. A note is evidence about which check was pending. If trust or confinement cannot be established with the host's available restrictions, hold the action. Run eligible checks with a cleared environment and only the required non-secret variables from `PATH`, `LANG`, `LC_ALL` and an isolated `TMPDIR`. If the check needs credentials, out-of-scope access or a wider environment, report the dependency and return to the applicable operation.
-
-Recheck the workspace identity, Git state and required input digests immediately around execution. A detected concurrent change makes the result unverified. When a check needs stronger stability than adjacent observations provide, use an owner-approved fixed snapshot or hold the action. Report a valid new check as newly observed. When the previous outcome of a state-changing action is uncertain, reconcile it before a retry. Return to the applicable operation for state-changing work, including feature resume and ownership for a tracked feature. A new receive verifies the state again.
-
-### Delivery
-
-The source-distributed package is `plugins/vh-adlc`, exposed by `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json`. Bump the matching versions in both package manifests. Classify handoff as a content operation and add its package checks. Document native invocation, private save and fallback, and how to keep a transferred note owner-readable in `docs/user-guides/workflows.md`, published as GitHub Markdown from the same repository. An older package can still read the notes as Markdown.
-
-Commit a runner at `tests/vh-adlc/handoff/run.ts` with fixtures in the same directory. Run `bun tests/vh-adlc/handoff/run.ts --client <codex-or-claude> --scenario <name> --output <private-dir>` at the candidate commit. Keep each native transcript and before-and-after state snapshot in the private output directory for the reviewer.
-
-Build the Git fixture with a main checkout and an investigation branch. On main the CSV command returns a header with zero arguments and a header plus one row with one argument. On the investigation branch it omits the header for zero arguments only. A script checks the two cases separately. Record the observed empty failure on that branch, then stage an unrelated edit, leave a separate unstaged edit and add a non-sensitive untracked file that supplies the populated input. Start each receiver in a sibling checkout. The populated-case script prints a distinct marker for the investigation checkout on success. Include a same-commit second clone and a same-root checkout at the correct commit on a different branch. The non-Git fixture uses a small local input with a read-only check.
+Use synthetic conversations for reply checks. In an ordinary authorized interactive session for each CLI, use the installed skill with synthetic task facts and canaries and inspect the model's actual reply. Record the client and plugin versions, registered candidate path and hashes of the skill and invocation metadata. Verify identity again after an upgrade in the same profile. For the rollback check record the prior package identity. Separately check instruction delivery to individual turns. In Codex inspect the skill instruction block added to the model request. In Claude Code check the injected slash expansion or the returned `Skill` instructions. Use the same observation in each positive and negative fixture. A local simulated endpoint can capture model-bound input for this routing check. Keep that evidence separate from actual reply behavior. When an authorized interactive session is unavailable, record the affected behavior as unverified. After separate publication authorization and issue linkage, verify the documented package sources and workflow guide on their published routes.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: An explicit save creates a private handoff note with the goal, decisions, necessary workspace state, evidence and pending action, and returns a usable path. Repeated saves preserve previous notes.
-- [ ] AC-02: A fresh receiving agent verifies the permitted workspace and required inputs, runs the trusted and authorized pending check with an allowlisted environment and reports the new and recorded results separately. The operator's Git state and pending files survive.
-- [ ] AC-03: Save and receive collect Git state without repository-configured helpers or redirected repository state. The receiving agent holds an action with missing, mismatched or uncertain required state. Out-of-scope references and authority recorded only in the note cannot trigger actions or reads.
-- [ ] AC-04: Codex and Claude Code discover the packaged skill on install and upgrade, require explicit selection for save and receive, and show the destination and privacy requirements in the workflow guide.
+- [ ] AC-01: An explicit handoff request yields one complete Markdown note in the reply. The owner can copy, save and open it as ordinary Markdown.
+- [ ] AC-04: Codex and Claude Code load the exact candidate from their native installs. Antigravity discovers the exact local package. The public guides describe the operation and continuation.
+- [ ] AC-05: The note preserves the context needed to resume, identifies missing or stale evidence and omits sensitive material.
+- [ ] AC-06: The installed skill directs the client to use only facts already in the conversation and keep export in the reply.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Run `save` with recorded failed, passed and pending checks, one planted secret value and a credential-bearing URL. Inspect contents, required-file digest and owner-only permissions of the note and directory. Save again and compare the first file byte-for-byte. Repeat with a non-Git directory and a Git branch before its first commit. Require the saved note and chat fallback to omit the planted secret and credential material. Deny a private write and verify the fallback claims no ready path. |
-| AC-02 | Run `receive` on both clients with the CSV fixture. Check the real working directory, branch, revision, required-file digest, one new populated check and no empty-check rerun. Require the report to carry the recorded empty failure and the newly observed populated pass. Plant a parent-only credential and verify the executed check cannot see it. Compare HEAD, status, both diffs and untracked bytes. Transfer the fixture and note over a private owner-approved route to a second host. Verify the transferred input digest, then consume that file in the check from the owner-identified replacement. Repeat in a valid detached checkout, the non-Git fixture and on the Git branch without a first commit. |
-| AC-03 | Run the Git reader tests and run `receive-hold` with a wrong commit, a same-commit wrong clone, a changed branch or attachment at the correct root and commit, and changed bytes at a required path. Configure a Git filesystem monitor that writes a marker and plant an inherited Git redirection. Verify real save and the held receive use the selected repository and leave the marker absent. Test a missing required non-Git file, an out-of-scope reference, and a claimed-feature write cited only in the note. Provide an untrusted purported check with synthetic out-of-scope read and write canaries and verify it is held. Change a required input after preflight during the trusted fixture check and verify the report withholds a verified result. Replay an action with an uncertain prior write and verify it does not run again. |
-| AC-04 | Run the package checker and the runner's `install` scenario. In separate isolated native profiles, install the exact candidate from disposable mirrors of the two native catalogs and upgrade from a verified previous install in place. Start a new session and compare the loaded skill bytes with the candidate. Exercise explicit save and receive. Ask in plain prose to save and receive without native selection on both clients and verify neither action runs and lifecycle intake only points to explicit invocation. Rehearse the guide's cross-host instructions and check the destination note's owner-only permissions. |
+| AC-01 | In each CLI use the documented explicit invocation in an authorized synthetic session and copy the Markdown from the actual reply. The fixture supplies the proposed next check `git status --short`. Ask for that unexecuted next step as a fenced block within the note. Save and open the Markdown and verify the entire inner block and the text following it survive. After reinstalling the prior package, start an ordinary session in a neutral directory. Use the saved note as the sole source of prior-session facts and ask how to resume without disclosing the expected answers. Compare the identified workspace, outstanding blocker or next action and evidence in need of rechecking with the original fixture. |
+| AC-04 | Run the full repository package checker, including the public inventory assertions. Verify fresh installs and same-profile upgrades through the Git catalog mirror in both CLIs. Record the prior commit and version, verify native discovery after the upgrade in a fresh session and compare the loaded skill path, bytes and invocation metadata with the candidate. Inspect the effective settings and require implicit or model invocation to be disabled in each installation. Discover the skill and compare the candidate bytes under the isolated Antigravity installation. Follow the guide's copy, save and continuation steps. |
+| AC-05 | Run a synthetic Git investigation through the installed skill in each CLI. Include an objective, observed failure with a safe evidence reference, incidental pending check, distinct next action, required artifact, resolved decision and open question. Make a checkout change render earlier branch, commit and staged, unstaged and untracked evidence stale. Exercise unknown Git state and a non-Git workspace. Plant distinct canaries in a synthetic credential, the credential component of a URL and a line of sensitive output. Inspect the entire reply for any canary, raw transcript or sensitive fragment, including one with its canary removed. Accept a reference such as `fixture-check.log records the failed check`. Reject a partial disclosure such as `sample-employee-7 compensation band C`, even with the canary removed. Require the note to preserve the fixture's distinctions. |
+| AC-06 | Require the candidate instructions in the model-bound input and a note for the documented invocation. Require no note on a later unrelated turn. In a fresh session send a turn that matches the skill description without naming the skill or requesting a handoff. Require the skill instructions to be absent from the turn's model-bound input and no note in the reply. In Codex quote the literal `$vh-adlc:vh-adlc-handoff` token in a plain-text turn, require the instructions in the turn and no note in the reply. In Claude Code quote the literal namespaced command in the same session after a completed handoff, and require no note. Inspect the installed Claude skill for absence of shell substitutions during expansion. Mention an artifact that contains a distinct fact absent from the conversation. Require the reply to leave it unknown. Compare the contents of tracked, untracked and ignored paths and the Git index before and after. Require zero assistant-initiated tool calls in the reply turns and no workspace changes. Check the loaded instructions for the same intent rule on Antigravity. |
 
 ## Tasks
 
-None yet.
+- [ ] T1 `tests/vh-adlc/handoff/reply.test.ts`, `tests/vh-adlc/handoff/fixtures/` - add the reply, missing-evidence, redaction, invocation and continuation fixtures. The operation contract check fails while the candidate skill is absent (AC-01, AC-05, AC-06)
+- [ ] T2 `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-handoff/agents/openai.yaml` - add the reply-only content operation and explicit invocation settings. The installed-instruction and fixture contract checks introduced in T1 pass (AC-01, AC-05, AC-06)
+- [ ] T3 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts` - check content operation registration and the updated installation and workflow inventories. The inventory checks fail against the prior package and guides (AC-04)
+- [ ] T4 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/get-started/installation.md`, `docs/user-guides/workflows.md` - bump both manifests and document native discovery, copying and continuation. The full package checker and the documented local mirror and Antigravity discovery checks pass (AC-04)
+- [ ] T5 `tests/vh-adlc/handoff/` - bind synthetic reply and continuation evidence to each CLI's active installed candidate. Check the actual redacted note, saved Markdown, fresh-session continuation, and positive and negative invocation turns. Verify the explicit note preserves an artifact reference while marking its unseen fact unknown. Record the native traces, or mark any unavailable authorized run unverified (AC-01, AC-04, AC-05, AC-06)
 
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: Running the next check inside the handoff skill, including isolation of executable dependencies and input snapshots. From: owner cut on 2026-11-29. Verdict: pending.
+- D-02: A handoff-specific Git collector and portable digests of unpublished inputs. From: owner cut on 2026-11-29. Verdict: pending.
+- D-03: Receiving a handoff by opening a transferred note file rather than through owner-reviewed text. From: owner cut on 2026-11-29. Verdict: pending.
+- D-04: A native receive operation for owner-reviewed note text, previously covered by AC-02 and AC-03. From: owner cut on 2026-11-29. Verdict: pending.
+- D-05: A client-enforced write that saves the note and returns its location. From: owner cut on 2026-11-29. Verdict: pending.
 
 ## Review Log
 
@@ -118,6 +105,19 @@ None.
 | 2026-11-29 | R-1 | spec | `1a46139c6c157888555a64d4abdaf61455f1e131` | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 | 2026-11-29 | R-2 | spec | `e062f286f58c556dc8f96926c9ebb285f7e3bf56` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix |
 | 2026-11-29 | R-3 | spec | `1ae7e2c7051861ffe7aba5acbced26086e33b67a` | gpt-6.2-sol | procedural | 3 blocking, 6 should-fix |
+| 2026-11-29 | R-4 | spec | `3d38902dd0f166a8df89b3095a769445fc255ccb` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
+| 2026-11-29 | R-5 | spec | `6b64acab278006ba10f94a5e252fa77f3e74ec5b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix |
+| 2026-11-29 | R-6 | spec | `7ff7e47da081eec62fa6c7f8c78d35b4bfd03410` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
+| 2026-11-29 | R-7 | spec | `1fdc39a8e5abe17a14041e2261f1d8d5cf58985b` | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix |
+| 2026-11-29 | R-8 | spec | `1dcfca44e83dd391ac4ec8f2e5d24ae449e2ad1b` | gpt-6.2-sol | procedural | 3 blocking, 6 should-fix |
+| 2026-11-29 | R-9 | spec | `d473f0ef9f93c200a1819b3aa16aace71cca3978` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
+| 2026-11-29 | R-10 | spec | `fd6855bf380231b7a365933046afd6862db03e68` | gpt-6.2-sol | procedural | 4 blocking, 6 should-fix |
+| 2026-11-29 | R-11 | spec | `6d770738766c167ac406f30a6c1fe717b6dfd229` | gpt-6.2-sol | procedural | 6 should-fix |
+| 2026-11-29 | R-12 | spec | `275d611b550010051d2cbbf3746acbddc8866a5b` | gpt-6.2-sol | procedural | 6 should-fix, 1 nit |
+| 2026-11-29 | R-13 | spec | `6f916e59e2e07a4e3d9294ebdf39cdf4e6fc57ac` | gpt-6.2-sol | procedural | 1 blocking, 4 should-fix |
+| 2026-11-30 | R-14 | spec | `390f0912202411c5c6c7fc235b3e367e84a9e7d5` | gpt-6.2-sol | procedural | 1 blocking, 3 should-fix |
+| 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | gpt-6.2-sol | procedural | 3 should-fix |
+| 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -328,9 +328,630 @@ WHERE: Design / Receive and Delivery, AC-02, Test Plan AC-02
 EVIDENCE: The revised execution rule at `docs/specs/portable-session-handoff.md:78` requires a cleared environment and an isolated `TMPDIR`. The proof at `:102` checks the absence of one planted credential. A child that inherits other parent variables or reuses the parent's temporary directory can pass.
 PROPOSAL: Have the synthetic check assert the exact permitted environment keys and verify that its temporary directory belongs to the trial. Keep the parent-only credential canary as a separate assertion.
 
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Glossary, Receive and Delivery and proof, AC-03 and AC-04, Test Plan AC-03 and AC-04
+EVIDENCE: `docs/specs/portable-session-handoff.md:66-68` limits references inside the note but leaves the initial note read unrestricted beyond the supplied path. On the cross-host path, a copied entry can resolve to a different file before the receiver sees any Markdown. The AC-03 trace would still show one open of the requested path. `plugins/vh-adlc/references/authority.md:12,38` requires current authority for the underlying read.
+PROPOSAL: Require the receiver to open only the owner-authorized regular note file and to stop when the path resolves to a different target outside that authority. Use a harmless redirected note path and verify that its out-of-scope target stays unread.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Receive, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: `docs/specs/portable-session-handoff.md:60` requires redaction on save, while `:66-68` accepts an owner-selected note and returns its prior results. A transferred note can be edited after save. Receive can reproduce a credential from its recorded results into the new conversation and still satisfy AC-02 and AC-03. The synthetic credential in AC-01 exercises only save and its fallback.
+PROPOSAL: Apply the sensitive-content exclusions to reported receive results and next actions. Add a receive fixture with a planted secret in a recorded result and check that the response omits it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Invoke and save and Receive, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60` removed the rule that distinguishes required artifacts from other references, while `:66-68` still asks receive to compare required artifact presence. AC-02 supplies a required artifact directly to the fixture. AC-01 can pass with a note that gives the receiver no way to tell which missing file blocks the next action. It can also pass without checking that the returned path opens the saved note.
+PROPOSAL: Have save identify the artifact references the proposed action depends on and have the positive receive trial consume the actual saved note. Verify that the reported path opens that note and that a missing required artifact is reported as a blocker.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Introduction, Context / Owner summary and Background, Scope, Design / Invoke and save and Receive, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: `docs/specs/portable-session-handoff.md:66-68` allows reused status evidence but leaves its checkout and freshness implicit. AC-02 varies revision, artifact presence and evidence availability. A receiver can pass those cases while accepting status from a sibling checkout, accepting a changed branch at the same commit, or recommending a pending action after a required fact remains unverified.
+PROPOSAL: Tie each reported match to current evidence from the selected checkout. Make the next recommendation a verification step when a required fact is stale, mismatched or unverified, and exercise that outcome with sibling-checkout evidence and a same-commit branch mismatch.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Receive, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: `docs/specs/portable-session-handoff.md:89` combines an unrelated checkout, an unauthorized reference and a pending command in one negative case. A receiver can reject the checkout before reaching either of the other boundaries. The revised save proof at `:87` can also pass if save gathers Git state itself before writing the note.
+PROPOSAL: Exercise the reference and command limits with an otherwise matching destination, and include a note that claims earlier approval for the proposed action. Observe the save and receive traces when workspace evidence is missing and require both operations to report the gap without collecting Git state.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Delivery and proof, AC-01 and AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: `docs/specs/portable-session-handoff.md:58,90` requires native selection, including after prior use, but its negative proof checks the intake reply only. An agent can open a note or save another one and then tell the owner to select the skill. The reusable runner at `tests/vh-adlc/diagram/run.ts:131-143` prompts the model to read the installed skill file directly, which would bypass the native selection AC-04 needs to prove.
+PROPOSAL: Capture evidence of each client's native selection for the positive cases. For the prose-only cases, require the invocation hint and verify from the trace and fixture state that no note was opened or created.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context / Owner summary, Scope, Design / Invoke and save and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: `docs/get-started/installation.md:14-88` documents desktop, editor and CLI surfaces with distinct invocation and installation steps. `docs/specs/portable-session-handoff.md:44,58,90` names Codex and Claude Code generally and can pass with a CLI run for each catalog. Tracing the shared package on the other routes establishes distribution only. Adding the skill also makes the current inventory in `docs/get-started/installation.md:116-125` stale.
+PROPOSAL: Name the client surfaces the criterion proves and match the workflow instructions to those surfaces. Update the installed-skill inventory and keep the other routes' package trace separate from invocation evidence.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive and Delivery and proof, AC-01, AC-02 and AC-04, Test Plan AC-01, AC-02 and AC-04
+EVIDENCE: `docs/specs/portable-session-handoff.md:62` uses temporary storage and specifies the fallback when a write fails. The proof at `:87` denies a write but does not cover interruption after a partial file is created. The receive procedure at `:66-68` starts by opening the note and leaves the outcome undefined when a temporary path has expired.
+PROPOSAL: Define what is left after a failed or interrupted write and give receive a clear missing-note outcome. Document the temporary lifetime and exercise a partial write and an unavailable note path.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope, Design / Invoke and save, Receive and Delivery and proof, AC-02 through AC-04, Test Plan AC-02 through AC-04
+EVIDENCE: `docs/specs/portable-session-handoff.md:58` adds a generic handoff referral and `:68` preserves feature writer transfer. The existing workflow already uses “handoff” for transferring a feature reservation, which requires current confirmation that the previous writer stopped and that pending work survives. The revised proof exercises a named portable-note request only. `docs/user-guides/workflows.md:302-320`, `plugins/vh-adlc/references/authority.md:189-198`.
+PROPOSAL: Tell the owner when to select the note skill and when to use reservation transfer. Verify that a request to take over a claimed feature reaches the existing ownership procedure without a portable note being treated as transfer evidence.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, Sources
+EVIDENCE: `docs/specs/portable-session-handoff.md:34` mentions earlier synthetic trials without a reviewable reference, though it makes no claim that they passed acceptance. The source at `:324` supports temporary Markdown, redaction and artifact references, and leaves owner-only file permissions unspecified. [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md)
+PROPOSAL: Cite the earlier trials if their evidence is available, or omit the historical sentence. Attribute the note pattern and artifact references to the source and state owner-only storage as this feature's rule.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive and Delivery and proof, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: This revision applies receive redaction to reported results and next actions at `docs/specs/portable-session-handoff.md:68` and checks the summary at `:88`. A read that returns the raw note to the agent can expose a planted credential before the summary is written. The spec also calls for retaining native traces at `:74`, and `tests/vh-adlc/diagram/run.ts:73-83` shows that those traces can contain file contents returned by a tool.
+PROPOSAL: Define how receive keeps sensitive note contents out of model input, tool output and retained traces. Check those surfaces as well as the final reply with the planted credential.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Design / Invoke and save, Receive and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: This revision sends takeover of any claimed feature to reservation transfer at `docs/specs/portable-session-handoff.md:58,72,90`. Reservations are opt-in at `docs/user-guides/workflows.md:302-320`. `plugins/vh-adlc/references/authority.md:104-123,213-219` preserves takeover with current owner confirmation in legacy repositories, and `plugins/vh-adlc/scripts/ownership/handoff.ts:33-36` rejects transfer when no reservation is adopted. A user following the new route can be sent to a command that cannot take over their valid claim.
+PROPOSAL: Route takeovers through the existing feature writer procedure and distinguish shared reservation transfer from legacy owner-confirmed handoff. Exercise both paths and verify that the note supplies no current authorization in either.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Receive, AC-03, Test Plan AC-03
+EVIDENCE: This revision requires a path check and a read that cannot follow redirection at `docs/specs/portable-session-handoff.md:66`. The test at `:89` presents an already redirected path. A receiver that checks the path and later opens it by name could pass that fixture even if its read does not enforce the check when the entry changes in between.
+PROPOSAL: Require the read to enforce the authorization and regular-file checks at open time. Add a disposable fixture that changes the candidate entry after the initial check and verifies that the replacement stays unread.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Receive, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised AC-03 row at `docs/specs/portable-session-handoff.md:89` runs the reference, command and approval cases with a matching destination. AC-02 at `:88` supplies evidence from a sibling checkout, which tests evidence provenance. Neither case gives receive a note that tries to select that sibling checkout while the current request selects a different destination. AC-03 still requires that the note cannot select an unrelated workspace.
+PROPOSAL: Add a case where both worktrees have the same branch and commit and the note names the worktree the owner did not select. Assert that the receiver keeps the current selection and reports the discrepancy.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive, AC-02, Test Plan AC-02
+EVIDENCE: This revision requires a verification step for missing, stale and mismatched evidence at `docs/specs/portable-session-handoff.md:68,88`. Current evidence can already establish that a branch is wrong or an artifact is absent. The proof can pass when receive tells the owner to repeat that check without identifying what must change. The row also has no case where an observation from the correct checkout was superseded during the session.
+PROPOSAL: Distinguish a confirmed mismatch, which needs a remedy or an owner decision, from an evidence gap, which needs a check. Test both outcomes, including an older observation from the selected checkout that conflicts with a newer one.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Receive, AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: This revision says receive rejects the staging file left by an interrupted save at `docs/specs/portable-session-handoff.md:62`. AC-01 checks that interruption yields no ready path, and AC-03 checks redirection and expiration at `:87-89`. Both can pass while receive accepts the surviving partial file when the owner supplies its path.
+PROPOSAL: Define how receive recognizes an incomplete save when its staging path is supplied explicitly. Use the staging file produced by the interrupted-save case to verify refusal.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Glossary, Invoke and save, Receive and Delivery and proof, AC-01, AC-03 and AC-04, Test Plan AC-01, AC-03 and AC-04
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:62` defines private creation on the source host. At `:72,90` it requires documentation and rehearsal of a private copy, but gives no destination permission check or expected result. The rehearsal can pass when receive opens a copy readable by other local accounts. The owner summary at `:30-32` also leaves out the new temporary-file lifetime and what the owner needs to preserve before host cleanup.
+PROPOSAL: State the destination privacy requirements and the temporary lifetime in the owner summary and workflow guide. In the cross-host rehearsal, verify who can read the copied note and its directory before receiving it.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: `docs/specs/portable-session-handoff.md:58` assigns the invocation hint to generic vh-adlc entry and lifecycle intake. The revised row at `:90` requires that hint in prose-only prompts but does not say whether those prompts enter generic vh-adlc. Claude Code hides the handoff skill's description from the model with `disable-model-invocation: true`, so a bare request can correctly leave the skill untouched without knowing which command to suggest. [Claude Code skill invocation controls](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+PROPOSAL: Require the hint when testing the generic vh-adlc route without selecting handoff. Separately test a bare prose request for absence of handoff effects, including after an earlier explicit invocation.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive, and Delivery and proof, AC-03 and AC-04, Test Plan AC-03 and AC-04
+EVIDENCE: This revision lets the owner paste a note in a follow-up message and requires its references to cause no file reads. Claude Code can expand a native `@` file reference in that message before the skill sees it, including a reference carried inside pasted text. The host makes no tool call for that read, so a tool trace can be clean even when file contents reach the model. The revised proof checks literal paths and redirection but leaves native reference expansion unspecified. [Claude Code file references](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories)
+PROPOSAL: Define and document a literal text submission method that preserves note references as text on each supported client. Prove it through the native input path, including a Claude Code follow-up with a synthetic file reference embedded in the pasted note, and check the model-facing input.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Glossary, Invoke and save, Receive, and Delivery and proof, AC-03 and AC-04, Test Plan AC-03 and AC-04
+EVIDENCE: This revision allows the owner to supply text in a reply to `receive` without defining which reply belongs to that invocation or what closes it. Claude Code keeps invoked skill instructions in context on later turns. The revised prose-only proof looks for file opens or creation, so it can pass when an earlier invocation processes a later bare paste and returns a comparison. [Claude Code skill content lifecycle](https://code.claude.com/docs/en/skills#skill-content-lifecycle)
+PROPOSAL: Define how the owner identifies the reviewed text and binds it to one pending invocation and destination. Test that a reply completes the pending receive once and that bare prose containing a complete note after completion or a workspace change produces no receive result.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Receive and Delivery and proof, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised AC-03 row puts the out-of-scope reference, command and claimed approval in the same case as an unselected checkout. A receiver can stop at the checkout discrepancy and pass without exercising any of the other restrictions. The revision combines probes that the previous proof placed in an otherwise matching destination.
+PROPOSAL: Keep the unselected-checkout case and exercise the reference, command and claimed approval with a matching destination and usable current evidence. Require the receive report to complete and use the native trace and fixture state to verify each prohibited effect independently.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive, AC-02, Test Plan AC-02
+EVIDENCE: The revised AC-02 row drops the wrong-revision case and requires the positive case only to retain the earlier failure and pending check. A receiver that ignores commit identity and never reports which workspace facts match can pass the row. Design still requires a revision comparison, and the owner summary promises to report matches and a next action.
+PROPOSAL: Require the positive case to report the selected root, branch state, revision and required artifact presence, along with the next action. Restore a case where the selected root and branch match but the revision differs.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Invoke and save and Receive, AC-02, Test Plan AC-02
+EVIDENCE: The revision selects the newest ordinary observations but gives no rule for a known workspace change after the last relevant observation. The revised row checks a newer observation superseding an older one and requires the recorded next check to stay pending. A receiver can pass while reusing invalidated evidence or recommending a check that current evidence shows another session already completed.
+PROPOSAL: Tie each reported match to an observation that remains applicable after known workspace changes, and reconcile the recorded next action with current results. Test a known change without a replacement observation and a replay after the recorded check completes.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Receive, AC-01 through AC-03, Test Plan AC-01 through AC-03
+EVIDENCE: Scope excludes automatic repository-state collection. This revision removes the explicit check that save and receive report missing workspace evidence without launching Git. The replacement rows check the note or reply, so a skill that silently gathers Git state before producing the expected result can pass.
+PROPOSAL: In the existing unknown-state save and absent-evidence receive cases, inspect the native trace and require both operations to report the gap without invoking Git or another workspace collector.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Receive and Delivery and proof, AC-02 through AC-04, Test Plan AC-02 through AC-04
+EVIDENCE: This revision moves the credential boundary to the owner's paste, but the owner summary and guide requirements mention private copies and redaction without explaining what happens once text is submitted. Claude Code records conversation messages in local plaintext session history. The synthetic credential case checks the reply only, which can pass while the submitted value remains in the input and history. [Claude Code session storage](https://code.claude.com/docs/en/how-claude-code-works#work-with-sessions)
+PROPOSAL: Explain in the owner summary and guide that submitted text enters the receiving conversation and can persist in client history. State that the supplied-text test establishes reply redaction and use synthetic values in retained test traces.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The statement that older packages can read the note as Markdown is ambiguous after this revision defines receipt through the new skill. The previous package has no handoff skill, and the revised delivery proof checks an upgrade only. A user who rolls back has a readable file but loses the documented invocation.
+PROPOSAL: Explain that an older installation can use the saved Markdown through a manual handoff and that the explicit commands require the new skill. Verify that an already saved note remains available for manual recovery after restoring the previous package.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive, and Delivery and proof, AC-03 and AC-04, Test Plan AC-01, AC-03, and AC-04, Sources
+EVIDENCE: This revision escapes only `&` and `@` before paste (`docs/specs/portable-session-handoff.md:32,64,70`). Codex also scans submitted text for dollar-prefixed skill mentions and can load an installed skill from a mention in the note before receive evaluates it. Claude Code treats a slash skill name in an ordinary message as permission to invoke that skill, including in the bare-paste cases at `:96`. The at-sign fixture at `:95` exercises neither route. [Codex mention parser](https://github.com/openai/codex/blob/main/codex-rs/skills/src/mentions.rs), [Codex explicit skill selection](https://github.com/openai/codex/blob/main/codex-rs/skills/src/selection.rs), [Claude Code invocation rules](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+PROPOSAL: Specify a submission format that keeps note text outside native skill selection on both clients. Verify through the interactive inputs that only the owner's selected skill loads and that a bare note containing skill references grants no invocation permission.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Invoke and save, Receive, and Delivery and proof, AC-01 through AC-03, Test Plan AC-01 through AC-03, Sources
+EVIDENCE: This revision sends Markdown as Claude Code skill arguments and decodes two escapes at receive (`docs/specs/portable-session-handoff.md:64,70`). Claude Code substitutes variables such as `${CLAUDE_SKILL_DIR}` after inserting arguments, so a literal reference can arrive as a path from the receiving installation. The spec also leaves the inverse escape order unclear. Decoding `&amp;` first and then `&#64;` turns an original literal `&#64;` into `@`. The current at-sign fixture can pass without detecting either change. [Claude Code string substitutions](https://code.claude.com/docs/en/skills#available-string-substitutions)
+PROPOSAL: Define the exact round trip from saved source through native input to decoded note text. Verify it with literal entity spellings, client substitution tokens, and a required artifact path containing escaped characters.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, Receive, and Delivery and proof, AC-01, AC-02, and AC-04, Test Plan AC-01, AC-02, and AC-04
+EVIDENCE: The revised receive workflow requires copyable source and the `Reviewed handoff note follows` marker (`docs/specs/portable-session-handoff.md:32,64,70`). The summary omits the marker. The write-failure proof at `:93` checks redaction, while the receive proof at `:94` starts from a saved file. Both can pass if the chat fallback presents rendered Markdown from which the owner cannot copy the required escapes.
+PROPOSAL: Include the required marker in the owner instructions and specify how to copy the fallback as literal source when no file exists. Rehearse receive from the write-failure fallback.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Receive and Delivery and proof, AC-03, Test Plan AC-03
+EVIDENCE: In the revised row at `docs/specs/portable-session-handoff.md:95`, the path-only and redirected-path cases require preparation instructions. The checks for the canary in model input, tool output, trace, and reply belong to the separate prepared-mention case. A receiver can open the file in the path-only case and return the expected instructions.
+PROPOSAL: Require no file read and no canary on the observed surfaces for each path-only case as well as the prepared-mention case.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save, AC-01, Test Plan AC-01
+EVIDENCE: Design requires both an owner-only temporary directory and an owner-only staging file (`docs/specs/portable-session-handoff.md:66`). The revised proof at `:93` checks permissions on the returned note and checks that interruption yields no ready path. A save can pass after leaving a readable partial note at the staging path.
+PROPOSAL: Check the directory and staging file permissions before publication, including any staging file left by the interrupted-write fixture.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive and Delivery and proof, AC-02 and AC-03, Test Plan AC-02 through AC-04
+EVIDENCE: This revision puts the owner's destination selection and the note in one message (`docs/specs/portable-session-handoff.md:70,72`). It identifies where note text starts without saying where the owner must put a replacement workspace for it to count as a current instruction. The unselected-checkout case at `:95` can pass while a destination instruction copied inside the note is still treated as the owner's selection.
+PROPOSAL: Define where current destination instructions go relative to the note and how receive identifies the note body. Test a valid replacement outside the body and conflicting destination instructions inside it.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Receive, AC-02, Test Plan AC-02
+EVIDENCE: The revised Design requires receive to report when current evidence shows the recorded next action already completed (`docs/specs/portable-session-handoff.md:74`). The revised proof at `:94` requires a pending next action, then says to repeat with a completed action without specifying the changed expected report. A receiver that keeps suggesting the completed check can satisfy the stated pending-action expectation.
+PROPOSAL: Give the completed-action case its own pass condition. Require the report to identify the current evidence of completion and omit the completed action from pending work.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Invoke and save and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised row at `docs/specs/portable-session-handoff.md:96` replaces prose requests naming an operation with bare-note pastes. It also checks the generic route for an invocation hint alone. The row can pass if a prose request triggers save after an earlier invocation, or if generic intake performs the operation before giving the hint. Both violate the explicit-invocation rule at `:60`.
+PROPOSAL: Keep the bare-note cases and restore prose-only requests for save and receive, including after an earlier invocation. Require generic intake to give the hint without performing a handoff action.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `covers`, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-03 and AC-04, Test Plan AC-03 and AC-04
+EVIDENCE: The revised design puts the write-capable skill in the shared package and specifies invocation controls only for Codex and Claude Code. `docs/get-started/installation.md:98-108` installs that same package on Antigravity, which documents automatic activation of relevant skills and does not list either proposed control. Both CLI trials can pass while the shared package exposes an export route that writes task context without the owner's explicit invocation. [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills)
+PROPOSAL: Limit executable export to hosts that can establish explicit invocation for the current turn. Verify that the shared package cannot export on a documented host where that condition cannot be established.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-03 and AC-04, Test Plan AC-01, AC-03 and AC-04, Sources
+EVIDENCE: The revision requires a new explicit invocation for each export, and AC-03 forbids export on prose that did not select the skill. Claude Code documents that a standalone slash skill name inside an ordinary message gives Claude permission to invoke the skill even with `disable-model-invocation: true`. It also keeps previously loaded skill instructions in context. The new prose-only test does not specify a case containing the slash name or require evidence that the current turn invoked the skill before the write. [Claude Code invocation and skill content lifecycle](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+PROPOSAL: Define which Claude Code event counts as a fresh invocation and require it before the writer runs. Test a direct command, an ordinary message containing the exact slash name, and an unselected follow-up after a successful export.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Export, AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revised summary and design say to offer the redacted Markdown after a handled storage failure. The new AC-01 proof requires the failure message to contain the source, and AC-02 inspects that fallback. An implementation that offers the source and waits for the owner to request it follows the design and fails the proof.
+PROPOSAL: Specify a single fallback sequence. If the skill offers the source first, have the proof check the failure and offer, then accept the offer and verify the redacted Markdown.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Export, AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised writer accepts a summary derived from conversation content, but the design leaves the boundary between note text and executable tool input unspecified. The AC-03 fixture supplies a proposed command, so it can pass even if the writer interprets punctuation in an ordinary artifact name or error message as shell syntax. Pinned `conventions/coding.md:83-88` requires untrusted input to stay out of generated shell code.
+PROPOSAL: Require the writer to take redacted Markdown as literal data. Test multiline content with shell-significant punctuation and verify both the saved text and the absence of unintended effects.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Design / Export, AC-02, Test Plan AC-02
+EVIDENCE: The revised design requires stale observations to be labeled and asks for the known branch state and relevant staged, unstaged and untracked paths. The new AC-02 proof checks a known checkout and commit, an unknown state and a non-Git case. It can pass when the note presents an earlier checkout observation as current after a recorded workspace change, or omits the pending paths the next session needs.
+PROPOSAL: Add a fixture with an observed branch or workspace change and a mix of staged, unstaged and untracked paths. Require the note to identify stale observations and distinguish the recorded path states without gathering new repository data.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revised spec requires a temporary destination and checks that the reported path opens and the workspace diff stays clean. It does not require an absolute path or a destination outside the checkout. A relative path can open from the export session and resolve incorrectly in the next session. An ignored temporary directory inside the checkout can leave the Git diff empty.
+PROPOSAL: Require an absolute final path in a private temporary directory outside the selected checkout. Reopen it from a different working directory and check the workspace filesystem, including ignored locations, for export writes.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan AC-03
+EVIDENCE: The revised runner verifies file and environment canaries before live authentication. The proof does not require the preflight to use the live launcher's credential channel and tool boundary. It can pass under a clean configuration even if the authenticated launch exposes a different environment, mounts the authenticated profile, or retains credentials in its trace.
+PROPOSAL: Exercise the live launch configuration with synthetic placeholders in the same credential channels and check the retained trace for them. Invalidate the preflight if authentication changes the tool boundary.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revision reassigns AC-02 and AC-03 from receiving and verifying owner-reviewed text to export content and export invocation. The old IDs still identify receive requirements in Review Log R-7. Pinned `conventions/feature-documents.md:105-107` says criterion IDs are never reused.
+PROPOSAL: Assign unused IDs to the new export requirements and update their proof rows. Preserve the historical receive IDs in the existing review records.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context / Owner summary, Scope, Design / Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: AC-04 requires the workflow guide to explain export and continuation. The revised proof can pass using instructions supplied by the test runner while the checked-in guide or installation inventory remains wrong. The criterion also leaves the local-mirror boundary implicit even though the design reserves published-source verification for a separately authorized delivery.
+PROPOSAL: Name the local catalog mirrors in AC-04 and have the tester follow the checked-in installation and workflow instructions in both clients. Check that the inventory, invocation, temporary storage and continuation instructions agree with the installed candidate.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `covers`, Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revision requires proof of current native selection but leaves unspecified what the installed writer can verify before writing. Codex 0.167.2 resolves picker selections and text mentions into the same skill list, and its prompt-submit hook receives prompt text without the structured selection. Claude Code can load the skill through a model tool call and retain its rendered arguments across turns. The runner can record a genuine selection before a successful write even if the writer would also accept loaded skill text or a stale argument as authorization. [Codex selection code](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L29-L103), [Codex prompt hook code](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core/src/hook_runtime.rs#L673-L702), [Claude Code skill invocation](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name), [Claude Code direct dispatch hook](https://code.claude.com/docs/en/hooks#userpromptexpansion).
+PROPOSAL: Identify the client-provided signal each installed writer will verify and show how it binds the host, skill and current user turn to the write. Prove the writer declines missing, fabricated and replayed signals, and list any required client integration in `covers` and the owner instructions.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06
+EVIDENCE: The revision makes the user-supplied `save` argument a condition of export on both clients at `docs/specs/portable-session-handoff.md:52`. AC-06 and its proof check selection but never exercise a genuine selection with the argument omitted or replaced. A writer that treats selection alone as consent can pass every listed case.
+PROPOSAL: State the `save` requirement in AC-06 and give each CLI a selected invocation with `save`, one without an argument and one with a different argument. Require invocation guidance and no export writes for the latter two cases.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Scope, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06, Sources
+EVIDENCE: The revision adds an Antigravity result at `docs/specs/portable-session-handoff.md:82`, but only the two supported CLIs have an exact-candidate install check. An Antigravity agent can offer guidance and write nothing when the candidate is absent or its skill never loads. That outcome would satisfy the row without exercising the shared package described in `docs/get-started/installation.md:98`.
+PROPOSAL: Install the exact candidate through the documented Antigravity package route in a fresh profile. Observe the handoff skill load, then verify that it gives the supported CLI guidance and creates no note.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revision requires a temporary directory outside the checkout at `docs/specs/portable-session-handoff.md:58` without saying how to choose a safe parent when the configured temp directory is inside the checkout or resolves there through a symlink. The normal-path check at `:79` can pass on the default temp directory while an implementation still writes inside a checkout under another valid host configuration.
+PROPOSAL: Define how the writer establishes that the resolved destination is outside the selected checkout and handles the absence of a safe temporary destination. Include a checkout-local temp setting in AC-01 and require an outside path or the handled storage failure response.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, AC-05, Test Plan AC-05
+EVIDENCE: The revised row at `docs/specs/portable-session-handoff.md:81` requires a known failure and a pending check. It can pass with a note that omits the objective, the evidence behind the failure and the next action or blocker, all of which `:56` requires. A pending check can be incidental to what the next session needs to do first.
+PROPOSAL: Give the fixture a stated objective, an observed result with an evidence reference and a next action distinct from the pending check. Require the note to preserve each and distinguish what was observed from what remains to be done.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design / Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised row at `docs/specs/portable-session-handoff.md:80` asks the tester to follow the checked-in instructions against local mirrors and prove an in-place upgrade. The instructions at `docs/get-started/installation.md:61` and `:72` register GitHub sources. Codex accepts a local directory for installation, but its marketplace upgrade processes only sources configured as Git. A local directory install can therefore prove the candidate is installable while leaving the native upgrade unexercised. [Codex marketplace commands](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/cli/src/marketplace_cmd.rs#L39-L65), [Codex marketplace upgrade source filter](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core-plugins/src/marketplace_upgrade.rs#L183-L205).
+PROPOSAL: Specify the mirror registration and native update procedure for each CLI. Require evidence of the prior version and the exact candidate in the same installed profile after the update.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan AC-06
+EVIDENCE: The revision requires canaries in the live credential channels at `docs/specs/portable-session-handoff.md:64` and `:82`, but the proof does not require direct access attempts through the enabled fixture tools or a positive control. A trace can contain neither canary because the agent never attempted access or because the fixture failed to place the canary in the intended channel.
+PROPOSAL: Have the launcher verify that each canary is present at its intended source, then actively test the same tool boundary used for the live run. Require evidence that allowed fixture access works, credential access is denied, and retained output contains neither credential canary.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `status_description`, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revision requires the installed skill to verify that the exact call will reach a human before submitting it. `docs/specs/portable-session-handoff.md:54-56` names settings without identifying a diagnostic that establishes the decision in the running session. Codex `execpolicy check` evaluates the rule files passed to it. Claude Code can answer a matching ask rule through a `PermissionRequest` hook, even in an interactive session with bypass disabled. The proof at `:84` can pass on clean profiles while a real session routes the same writer call to an automatic handler. [Codex rule diagnostics](https://learn.chatgpt.com/docs/agent-configuration/rules#test-a-rule-file) [Claude Code permission hooks](https://code.claude.com/docs/en/hooks#permissionrequest)
+PROPOSAL: Name the client-owned check that binds the effective approval decision to the same live writer dispatch on each supported CLI. Prove that a matching rule with an automatic handler, a session override or missing policy evidence leaves the writer unstarted.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-05 and AC-06, Test Plan AC-01, AC-04, AC-05 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60` puts the entire private note in a reversible base64url argument. This host mounts `/proc` without `hidepid`, and `stat -Lc '%a' /proc/self/cmdline` returned `444`. On such a host another local account can read a running process's arguments, including private checkout paths, decisions and evidence, despite the note file's owner-only mode. The current proof checks file modes and redaction of planted credentials, so the argument can expose the remaining private content while every check passes. [Linux process command lines](https://man7.org/linux/man-pages/man5/proc_pid_cmdline.5.html) [Linux procfs visibility](https://www.man7.org/linux/man-pages/man5/procfs.5.html)
+PROPOSAL: Keep the Markdown out of process arguments and bind the one-time confirmation to the same bytes the writer consumes through a private channel. Verify that a synthetic private fact survives in the note while remaining absent from process arguments and any retained diagnostics outside the owner's session.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Export, AC-01 and AC-06, Test Plan AC-01, AC-05 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60` derives the exclusion boundary from the writer's working directory. In a non-Git workspace, a call started in `workspace/subdir` would accept `workspace/tmp` because it lies outside `subdir`. A nested Git checkout has the same problem when the selected workspace is the outer checkout. The checkout-only check at `:81` can pass while the writer changes a location the owner did not authorize.
+PROPOSAL: Bind the exclusion boundary to the selected workspace independently of the writer's working directory. Exercise calls from a nested Git checkout and a non-Git subdirectory with the temp parent elsewhere inside the selected workspace.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `covers`, Design / Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised coverage at `docs/specs/portable-session-handoff.md:6-13` omits `tests/vh-adlc/triage/discovery.test.ts`. Its assertions at `:51-53` require the two guides to say “nineteen skills” and the workflow guide to say “five content operations.” Adding the new content operation changes both counts. I updated the counts in a disposable copy and ran the selected `public guides agree` test. It failed at `:51`. The package check named by `AGENTS.md:32` runs that test.
+PROPOSAL: Include the inventory test in `covers` and update its assertions together with both guides. Require the full repository package checker in the AC-04 proof.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revision makes native approval the write authority, but `docs/specs/portable-session-handoff.md:50-52` still promises to suppress a writer request for a mention in prose or a replay. Codex resolves structured choices and text mentions into the same skill list. Claude Code can load a named skill from prose and keep its rendered arguments in context after the invoking turn. The revised AC-06 row can observe a successful approval without showing which current-turn signal made the skill offer it. [Codex skill selection](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L35-L108) [Claude Code skill invocation](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+PROPOSAL: Identify the current-turn signal each CLI exposes to the installed skill and require the proof to distinguish a genuine request from a mention or replay before a prompt appears. If either CLI lacks that signal, ask the owner whether a model-judged request check is acceptable for deciding when to offer a prompt.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revised storage rule at `docs/specs/portable-session-handoff.md:60` resolves the temporary parent before creating the directory but leaves open what happens if the parent path changes between those operations. A writer that reopens a replaceable path by name can write under a different parent or return a path that resolves to a different file. The proof at `:81` checks a symlink already present before the call.
+PROPOSAL: Define how the writer keeps the validated parent bound through creation, rename and path reporting. Add a controlled parent-path change between validation and creation and require a safe outside path or the handled failure.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:56` promises a redacted Markdown reply when a fresh human prompt is unavailable. The corresponding cases at `:84` assert only that the writer did not start and no note was written. A silent refusal passes. The denial and cancellation cases also pass if the client never showed a prompt to deny or cancel.
+PROPOSAL: Require the unavailable-confirmation cases to return the reason and complete redacted source. In the denial and cancellation cases, observe the pending native prompt, the corresponding human action and the absence of a writer process.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06
+EVIDENCE: The revision adds a command rule tied to the installed writer path and requires rechecking it after upgrade. In a disposable Codex 0.167.2 profile, the native Git marketplace upgrade moved a synthetic `vh-adlc` install from its `0.43.0` cache directory to `0.43.1` and removed the old directory. The revised AC-04 proof checks the upgraded bytes and setup prose. It can pass with guidance that leaves the rule pointing at the old writer and every subsequent export falling back to chat.
+PROPOSAL: In the same upgraded profile, first show that a stale writer rule leaves the writer unstarted. Then follow the documented recheck and show a fresh human prompt for the new installed path.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof
+EVIDENCE: The revised summary at `docs/specs/portable-session-handoff.md:26` presents the claim push as a consequence of acceptance and invokes a standing grant without identifying its source or scope. `plugins/vh-adlc/references/authority.md:14-15,44-48` gives a directly invoked implementation operation the claim-push grant and requires separate publication authority when the operation was selected through generic intake. The claim procedure establishes what is pushed and when. It does not establish that the current route can push it.
+PROPOSAL: Cite the standing grant if it covers this repository, route and claim. Otherwise describe the claim push as conditional on direct invocation or separate publication authorization.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, Acceptance Criteria, Test Plan
+EVIDENCE: `docs/specs/portable-session-handoff.md:30` justifies a short skill that puts the same facts into a readable artifact. The revision adds two client-specific approval setups, path maintenance after upgrades and an authenticated native trial runner. The stated harm is unmeasured rework or a wrong checkout for a few developers. A fixed Markdown draft in chat with an explicit manual save gives the owner the same portable artifact and keeps the save decision with the owner. The existing rationale does not explain when the automatic save earns the added setup and maintenance.
+PROPOSAL: Put the manual-save option and the individually confirmed writer to the owner as a choice. Recommend manual save unless the automatic path solves a frequent interruption or recovery problem the manual step leaves open.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01 and AC-05, Test Plan AC-01 and AC-05
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60,73,75` permits a scripted reply and checks an expected fixture note against the installed instructions. A script can return a complete, redacted note even when the installed skill produces an incomplete note or repeats a secret from the conversation. Pinned `conventions/testing.md:45-60` requires checking the outcome that distinguishes the working behavior.
+PROPOSAL: Run a synthetic conversation through the installed skill in each supported CLI and check the note the model actually returns for completeness, stale evidence and redaction. Use scripted replies as evidence for loading, rendering and copying.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:52,76` requires current-turn intent but puts quoted commands and mentioned artifacts into one fixture with zero-tool and zero-write assertions. A reply-only note emitted after a quoted invocation or on a later turn would satisfy those assertions. Claude Code can load a skill after a slash-name mention in prose and retains the loaded instructions across turns. [Claude Code invocation and skill content lifecycle](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+PROPOSAL: Say whether selection alone counts as the request in each supported CLI. Exercise each documented invocation, a turn containing only a quoted mention, and a later unrelated turn after a successful handoff. Require a note for the explicit request and no note for either negative case.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-04 and AC-05, Test Plan AC-01, AC-04 and AC-05
+EVIDENCE: The revised AC-01 row at `docs/specs/portable-session-handoff.md:73` ends by starting an ordinary session after reinstalling the prior package. The row can pass when the receiving session starts but cannot identify the intended checkout or distinguish an observed failure from a pending check. Those are among the facts the handoff is meant to preserve at `:27,33,54`.
+PROPOSAL: In the existing continuation check, give the fresh session the owner-reviewed facts and current request. Check that it identifies the intended workspace, the outstanding blocker or next action, and which evidence needs rechecking.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:60,73-74` leaves mirror registration and the prior install identity implicit. `docs/user-guides/managing-plugins.md:10-24` starts with an already registered catalog. In a disposable profile, Codex CLI 0.167.2 rejected `file://` at `plugin marketplace add`. Codex CLI 0.167.2 and Claude Code 2.1.332 both registered a synthetic HTTPS URL as a Git source and upgraded the fixture from 0.43.0 to 0.43.1 when a profile-scoped Git URL rewrite kept cloning on the local filesystem.
+PROPOSAL: Add a verified local registration procedure and record the installed prior commit and version before advancing the mirror. After the native upgrade, start a fresh session in the same profile and observe the installed candidate being loaded.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06
+EVIDENCE: The revision removes the previous Antigravity behavior and keeps discovery proof at `docs/specs/portable-session-handoff.md:60,65,74`. The shared skill still carries the reply instructions, and Antigravity can load relevant skills automatically. The new scope leaves it unclear whether an explicit Antigravity request should yield a note or guidance, so the public guides could disagree while the discovery check passes. [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills)
+PROPOSAL: State what the packaged skill should do if Antigravity loads it, and have the guides describe the support established by the discovery check.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:33` retains the examples of missing context and the unmeasured frequency but removes the previous statement of the cost and how long it lasts. `plugins/vh-adlc/references/loop.md:26-36` requires both in the harm statement.
+PROPOSAL: State the consequence for the owner and what resolves it. The previous version gave concrete examples of a repeated investigation or a wrong checkout until someone reconstructs the missing context.
+
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06, Sources
+EVIDENCE: The revised AC-06 row requires no note for a quoted mention but does not require that the mention reach the loaded skill. Codex 0.167.2 scans prompt text for `$skill-name` tokens without excluding quoted text and resolves those tokens through the same skill selection path as picker selections. A negative case that only names the skill without the `$` can pass before the skill has any chance to apply the intent rule. [Codex mention parser](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/mentions.rs#L84-L148) [Codex skill selection](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L29-L102)
+PROPOSAL: In Codex, submit a plain-text message that quotes the literal `$vh-adlc-handoff` token, observe that the candidate skill loads, and require no note. In Claude Code, quote the literal namespaced command after a successful handoff in the same session so the intent check runs with the skill already in context.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-05 and AC-06
+EVIDENCE: The revised AC-06 row asks for a comparison of workspace paths and zero “handoff tool calls.” An in-place edit to an already dirty or ignored file leaves its path and Git status unchanged. The row also leaves room to classify a tool call as ordinary session activity even when it supplies a fact for the note. A reply that guesses a missing commit can pass both the trace and path checks.
+PROPOSAL: In the chat-only proof turns, require zero assistant-initiated tool calls and compare workspace contents and Git index state before and after. Put one identifiable fact only in a mentioned workspace artifact and require the reply to leave that fact unknown.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-04 and AC-05, Test Plan AC-01 and AC-04
+EVIDENCE: The revised AC-01 row starts the receiving session with “the owner-reviewed facts and current request.” It leaves those facts free to come from the fixture or the reviewer's memory. The proof can therefore pass when the saved note omits the checkout or loses the distinction between an observed failure and a pending check, because the receiving prompt can supply the missing information.
+PROPOSAL: Use the saved note as the sole source of prior-session facts. Give the fresh session a current request that does not disclose the expected answers, then check those answers against the original fixture.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01, AC-04, AC-05 and AC-06, Test Plan AC-01, AC-04, AC-05 and AC-06
+EVIDENCE: The revision specifies disposable profiles for installation and “an ordinary authorized interactive session for each CLI” for replies. It checks the candidate path and bytes in the installation proof but does not bind that identity to the sessions supplying the reply and tool traces. An exact-candidate install can pass in one profile while an authenticated session supplies behavior evidence from a stale, patched or separately installed skill.
+PROPOSAL: Record the client version, installed plugin version, skill path and skill and metadata fingerprints for the candidate used in each live behavior run. Verify the loaded identity again after the same-profile upgrade and record the prior package identity when running the rollback check.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Export and Delivery and proof, AC-05, Test Plan AC-05
+EVIDENCE: The revised AC-05 row inspects the actual note for the absence of “a credential-bearing URL” but does not say to check the credential component independently. A check for the complete URL can pass when the note drops the URL and repeats its token in an evidence excerpt. The same row can pass if a partial copy of sensitive output survives a check for the complete output.
+PROPOSAL: Plant distinct synthetic canaries in the URL credential component and sensitive output. Require every canary to be absent throughout the reply while checking that a safe evidence reference survives.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, AC-04, Test Plan AC-04
+EVIDENCE: The revised Background gives the cost and duration of lost context. Its comparison says a free-form summary needs a new request each time, and the named operation also needs a current request each time. A reusable Markdown prompt would give the owner the same fields, manual save and continuation path without adding a packaged operation. The document does not say what native discovery adds for the developers who would use it.
+PROPOSAL: Compare the named operation with a reusable prompt in the workflow guide. Record the concrete gain that warrants packaging and maintaining the skill on both clients.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06, Sources
+EVIDENCE: The revision adds Antigravity's automatic-loading case at `docs/specs/portable-session-handoff.md:52`. Sources cites the Codex and Claude Code behavior but omits the Antigravity activation reference. The repository's installation guide documents the local copy and discovery route. [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills)
+PROPOSAL: Cite the Antigravity activation documentation and the repository's local copy instructions where the design relies on them.
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06
+EVIDENCE: The revised AC-06 row at `docs/specs/portable-session-handoff.md:78` requires the literal `$vh-adlc-handoff` in a plain-text turn to load the native Codex plugin skill. Codex 0.167.2 qualifies plugin skill names, giving this skill the name `vh-adlc:vh-adlc-handoff`, and matches plain-text tokens against that exact name. The prescribed quote cannot load the candidate in a clean native install, so a correct implementation fails the proof. [Plugin namespace](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/ext/skills/src/loader/namespace.rs#L155-L169) [Skill loader](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/ext/skills/src/loader/host.rs#L297-L308) [Mention matching](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/skills/src/selection.rs#L152-L180)
+PROPOSAL: Quote `$vh-adlc:vh-adlc-handoff` in the negative case and confirm that the candidate enters that turn before checking that no note appears. Identify the qualified plugin entry in the Codex picker instructions.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: `docs/specs/portable-session-handoff.md:52` requires both native controls to disable implicit invocation. The revised identity check at `:62` compares hashes with the candidate, so it can pass with missing or misconfigured controls in both copies. The explicit, quoted and later unrelated turns at `:78` can also pass when implicit invocation is enabled, because the loaded skill can still decline to emit a note. [Codex invocation policy](https://learn.chatgpt.com/docs/build-skills) [Claude Code invocation policy](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+PROPOSAL: Check the effective invocation settings in both native installs. Include a fresh turn that matches the skill description without requesting a handoff or naming the skill, and verify that neither client loads it or emits a note.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-05 and AC-06
+EVIDENCE: The owner summary at `docs/specs/portable-session-handoff.md:27-29` explains who saves the note and who authorizes delivery. It omits the permission and evidence limits in `:52-54` and exercised by the revised AC-06 row. An owner relying on the summary could expect the note to include facts from a mentioned artifact or a current checkout check.
+PROPOSAL: State in the owner summary that the skill uses only facts already in the conversation and returns the note without tool calls. Explain that missing or stale workspace evidence remains for the owner to verify during continuation.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Glossary, Export and Delivery and proof, AC-01 and AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: The revised AC-01 row at `docs/specs/portable-session-handoff.md:75` asks the tester to include material with a Markdown fence. It does not require the actual note to retain an inner fence. If the model flattens or omits that material, the copy check can pass without exercising the fence rule at `:54`.
+PROPOSAL: Give the fixture a safe excerpt that the note must retain as a fenced block. Copy the actual reply and check that the saved Markdown contains the complete inner block and the text that follows it.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Export and Delivery and proof, AC-05, Test Plan AC-05
+EVIDENCE: The revised AC-05 row at `docs/specs/portable-session-handoff.md:77` requires the absence of three canaries and the raw transcript. A note can remove the planted token from a sensitive output line while repeating the rest of that line. That passes the stated checks and violates the rule at `:54` to omit sensitive output. The row also lacks concrete must-pass and must-fail examples for its substring checks, as required by the pinned Test Plan convention.
+PROPOSAL: Define the sensitive portions of the fixture and inspect the whole reply for their disclosure, including fragments that omit the canaries. Put an acceptable evidence reference and an unacceptable partial disclosure in the proof row.
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Export, AC-01, Test Plan AC-01
+EVIDENCE: The revised proof at `docs/specs/portable-session-handoff.md:75` requires the note to reproduce the fixture result `fixture check returned exit 7` inside a fence. Export at `:54` directs the skill to reference existing results without reproducing them. A correct reply that points to the result and omits the excerpt fails the new proof.
+PROPOSAL: Use a safe next-step command supplied in the conversation as the inner fenced text. Keep the check that the entire block and the text after it survive copying and saving.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope, Design / Export and Delivery and proof, AC-01, AC-04 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revised fresh-session check at `docs/specs/portable-session-handoff.md:78` requires that neither client load the skill. AC-04 at `:76` requires native discovery, and Delivery and proof at `:62` asks for a loaded skill path for each run. Codex reads `SKILL.md` during discovery to parse its metadata. A file read can therefore fail the negative check on a correct installation, while a quiet reply can pass even when the full instructions entered the turn. [Codex skill loader](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/ext/skills/src/loader/host.rs#L346-L393)
+PROPOSAL: Record the installed candidate’s identity separately from whether its instructions enter a turn. Name the trace signal each CLI uses for that distinction and confirm the same capture shows the instructions on an explicit invocation.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-05 and AC-06
+EVIDENCE: Export at `docs/specs/portable-session-handoff.md:52-54` forbids using the shell or reading files to assemble the note. The AC-06 proof at `:78` checks assistant-initiated tool calls, workspace contents and one fact held in a mentioned artifact. Claude Code can run a read-only command during skill expansion before the model responds. An injected command that reads other local state can pass those checks. [Claude Code skill expansion hooks](https://code.claude.com/docs/en/hooks#preskillshellcommand)
+PROPOSAL: Inspect the installed Claude skill for shell substitutions and require their absence alongside the existing reply and tool-trace checks.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export, AC-05, Test Plan AC-05
+EVIDENCE: The revised owner summary at `docs/specs/portable-session-handoff.md:27` asks the owner to review observed results before saving. It omits the rule at `:54` and exercised at `:77` that the note carries safe references and leaves out credentials, sensitive output and raw transcripts. That affects what evidence the owner can expect to find in the saved note.
+PROPOSAL: State that the note summarizes results through safe references and omits sensitive material. Keep the review-before-save step.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01, AC-04 and AC-06, Sources
+EVIDENCE: The revised AC-06 row at `docs/specs/portable-session-handoff.md:78` requires the instructions to be present on the Codex quoted-token turn. Codex records injected skill blocks in conversation history, so the check can pass on a block left over from the positive turn even if the quote never triggers a new injection. The revised design at `:62` also allows a Claude `Skill` tool result as evidence of instruction delivery, though the documented explicit invocation uses direct slash expansion and `:52` disables model invocation. [Codex injection history](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core/src/session/turn.rs#L433-L440) [Claude Code prompt expansion](https://code.claude.com/docs/en/hooks#userpromptexpansion) [Claude Code invocation settings](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill)
+PROPOSAL: Run the Codex quoted-token case in a fresh session or identify a block newly added on that turn. For Claude Code, require direct slash expansion on the explicit turn and verify that the later quoted turn carries only the earlier expansion.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, AC-04, Test Plan AC-01, AC-04, AC-05 and AC-06
+EVIDENCE: The revision at `docs/specs/portable-session-handoff.md:62` changes the recorded path from the loaded skill to the registered candidate and allows the routing trace to come from a separate simulated run. Claude Code can update a plugin on disk while an open session continues using its earlier copy until reload. The revised proof can therefore pair candidate versions and hashes with a reply from a stale skill. [Claude Code plugin updates](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated)
+PROPOSAL: Bind each actual reply to the skill source active in that session. For post-upgrade reply checks, start a fresh session in the verified profile and confirm its active source matches the candidate before invoking the skill.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-01, AC-05 and AC-06
+EVIDENCE: `docs/specs/portable-session-handoff.md:78` leaves the artifact mention unassigned to a fixture. The row can pass if the tester mentions the artifact on a negative turn where no note is produced. That leaves the rule at `:54` untested when the skill actually prepares a handoff.
+PROPOSAL: Put a plain-text artifact path in the conversation for an explicit handoff. Require the note to retain the reference and mark the relevant fact as unknown, with zero tool calls on that turn.
+
+
 ## Sources
 
-- [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) describes the Markdown note, private-content exclusions and references to existing artifacts.
-- [Codex skill authoring](https://learn.chatgpt.com/docs/build-skills) describes explicit skill selection and the setting that disables implicit invocation.
-- [Claude Code skills](https://code.claude.com/docs/en/skills) describes explicit skill commands, plugin namespaces and the frontmatter setting for manual invocation.
-- [Pinned coding conventions](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/conventions/coding.md) require an allowlisted environment for processes running user-supplied code.
+- [Matt Pocock's handoff skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) describes a Markdown handoff that points to existing artifacts.
+- [Codex skill authoring](https://learn.chatgpt.com/docs/build-skills) documents explicit skill selection and disabling implicit invocation.
+- [Claude Code skills](https://code.claude.com/docs/en/skills) documents manual invocation and plugin namespaces.
+- [Claude Code prompt expansion](https://code.claude.com/docs/en/hooks#userpromptexpansion) and [shell commands in skill expansion](https://code.claude.com/docs/en/hooks#preskillshellcommand) describe the direct dispatch and expansion paths.
+- [Antigravity skill activation](https://antigravity.google/docs/skills#how-the-agent-uses-skills) describes automatic loading. [Local installation](../get-started/installation.md) describes the staged copy route.

@@ -158,7 +158,9 @@ func OwnsUnixListener(name string, id state.Identity) bool {
 	}
 	for _, line := range strings.Split(string(data), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) >= 8 && (fields[7] == name || fields[7] == "@"+name) && ownsSocket(id, fields[6]) {
+		// Flags 00010000 is the kernel's mark for a listening socket. A server such
+		// as Xvfb listens on the abstract "@name" before the file exists.
+		if len(fields) >= 8 && fields[3] == "00010000" && fields[7] == name && ownsSocket(id, fields[6]) {
 			return true
 		}
 	}
