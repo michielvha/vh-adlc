@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted matched-version chat handoff, wake recovery and selected-store rollout."
+status: in-progress
+status_description: "Implementing matched-version chat handoff, wake recovery and selected-store rollout."
 branch: prototype/workstream-page
 issue: null
 goal: "An owner opens a private Mac dashboard, sees the orchestrator's current workstream report and choices, and can open the local Codex chat or Claude chat the owner verified for a decision."
