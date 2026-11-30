@@ -1,12 +1,16 @@
 ---
 status: draft
-status_description: "The owner chose a private hub on their Mac for the first rollout and the two-device trial. The revised design awaits independent review."
+status_description: "The owner chose a private Mac hub and authorized smaller implementation milestones. The first milestone awaits independent review."
 issue: null
-goal: "One workstream dashboard shows what needs the owner's answer and routes each answer to the intended enrolled session, across devices and coding harnesses."
+goal: "An owner opens a private Mac dashboard, sees the latest verified workstream status and choices, and can open the enrolled Claude chat to answer."
 covers:
+  - .agents/plugins/marketplace.json
+  - .claude-plugin/marketplace.json
   - plugins/vh-adlc/skills/vh-adlc-orchestrate/
   - plugins/vh-adlc/references/orchestrate.md
+  - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/scripts/workstream/
+  - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/workstream/
 ---
 
@@ -16,234 +20,200 @@ covers:
 
 ### Owner summary
 
-Open **Needs you** to see decisions from enrolled sessions in one workstream. A row shows the
-work item, device, harness, and when the session last reported. Each question shows the choices,
-their consequences, and the orchestrator's recommendation. Pick any choice with a verified reply
-and confirm its destination in the dashboard. Use **Open chat** to answer in the native session
-when a verified link is available. The dashboard distinguishes a queued reply from a confirmed
-delivery and keeps earlier decisions visible.
+The Workstream GUI is meant to bring decisions from different machines and coding harnesses
+into one place. The first milestone runs on your Mac. Open **Needs you** to see current
+questions, including ones that have no assigned session yet. Compare the options and the
+recommendation, then use **Open chat** to answer in the verified Claude session.
 
-Start on your Mac with a local service and one enrolled Claude Code session. The next phase keeps
-the hub on your Mac and connects a second workstation over your private network. It adds Codex
-through the same API. Enroll existing sessions individually. You can add a verified Claude link
-even if that session supports opening in Claude only. If the Mac sleeps or goes offline, the
-shared queue and new dashboard sends pause. The native sessions can keep running.
+The orchestrator adds one step to its existing status pass. After it verifies the facts and
+records them in its normal ledger, it sends a structured view to a private API on the Mac.
+Scheduling, handoffs and answer recording still use the existing procedure. If the API goes
+offline, the orchestrator can continue that procedure and the dashboard shows that its view
+is out of date.
 
-The orchestrator's status pass changes where it reads and writes its verified workstream state.
-It publishes through the API and reconciles replies there. Workers still report to the
-orchestrator, and the orchestrator still decides admissions, work order and blocker resolution.
-An approved reply goes through the adapter for the destination chat.
+The dashboard binds to loopback and uses a fresh owner password each time it starts. The
+status publisher has its own credential. A local database keeps the last published view
+across ordinary restarts. The orchestrator can rebuild that view from its normal ledger.
+Enrollment is explicit and local. You pair a Claude session using its own Remote Control
+status panel. A missing or unverified link leaves the question visible with its answer channel.
 
-The service keeps workstream state locally, including decisions and reply receipts. GitHub stays
-the place for issues, PRs and the existing human-readable status log. Existing workstreams can
-continue to use their GitHub ledgers. A workstream that moves to the API imports its existing
-history on an explicit request. The coding harness remains in charge of the conversation and
-permission prompts. Session transcripts and harness credentials stay with the harness.
-
-The Mac prototype has read the live issue and displayed verified session links. The current
-proposal for the private API, device enrollment and cross-device reply routing has yet to run.
-The test plan requires a real two-device rehearsal before calling multi-device support complete.
-Acceptance authorizes implementation and verification of the reviewed scope. Live enrollment and
-sending to an existing chat are owner actions.
+The feature list below keeps the rest of the design visible. The next reviewable increments
+add devices and harnesses, in-dashboard replies, and finally the option to move the durable
+queue off GitHub. The Mac prototype has displayed the live issue with verified session links.
+That run used the prototype's GitHub reader. The private API and its local proof are planned.
+Acceptance covers this first milestone and its verification.
 
 ### Background
 
-The owner reported two friction points in the Mac pilot. The Cookie wait question listed four
-choices but supplied exact reply text only for Narrow, and finding the right chat required going
-back to Claude. The owner also reports active Claude Code sessions on other devices. Every
-decision that crosses a device or harness can require another session lookup. An open question
-stays open until someone answers it. We have one concrete Cookie wait example and no measured
-frequency across workstreams. See the [Mac ledger](https://github.com/michielvha/vh-adlc/issues/179)
-and the prototype's [reply validation](../../plugins/vh-adlc/scripts/workstream/reader.ts#L136-L159)
-and [chat binding](../../plugins/vh-adlc/scripts/workstream/ledger.ts#L30-L35).
+In the Mac pilot the Cookie wait question listed four choices and supplied exact reply text
+for Narrow. To answer any other choice, the owner needed the right Claude chat. The owner
+reports that other active Claude Code sessions run on other devices. A pending decision
+waits for the owner's response. We have one concrete example and no measured rate across
+workstreams. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
 
-The simplest alternative is to keep the issue as the queue and add native chat links for each
-question. That already improves the Mac pilot. It still takes a person to reconcile an old question
-or a changed chat name, and the issue body has no documented conditional update. An issue also has
-its own audience. A private API earns its place when the same queue needs durable answer tracking,
-exact destination validation, and state from several devices. The first phase uses one service and
-one database. [GitHub issue update](https://docs.github.com/en/rest/issues/issues#update-an-issue)
+The simplest alternative is the existing issue with verified chat links. It reduces the
+session lookup and remains available. A structured private view also gives the owner an
+inbox independent of issue formatting and gives later device and harness connectors a
+stable contract. Start with the smallest API that produces that view. The prior prototype
+read the issue and paired chats through local [CLI configuration](../../plugins/vh-adlc/scripts/workstream/cli.ts#L45-L65).
+The [orchestrator's status pass](../../plugins/vh-adlc/references/orchestrate.md#status-pass)
+already verifies the reports this view needs.
 
-The existing [orchestrator status pass](../../plugins/vh-adlc/references/orchestrate.md#status-pass)
-accounts for sub-session state, owner questions, deliveries and handoffs. Its owner verifies those
-reports. The prototype's [snapshot reader](../../plugins/vh-adlc/scripts/workstream/reader.ts#L64-L134)
-already distinguishes current, stale and unavailable states. Retain those product behaviors when
-the source changes.
+### Product feature list
+
+These are reviewable increments toward the same dashboard. Acceptance criteria below cover
+the Mac milestone. Each later increment gets its own reviewed scope and proof before work starts.
+
+| Increment | Feature and end state |
+| --- | --- |
+| 1. Private Mac queue | The local status pass publishes progress, active work, blockers, outcomes, decision history and all current questions. Options have a recommendation when one was recorded. Verified Claude chat links let the owner answer any choice natively. |
+| 2. Devices and harnesses | Keep the hub on the Mac and use authenticated HTTPS over the owner's private network. Enroll existing sessions by explicit device, harness and native identity. Device presence, freshness and revocation work independently. Verify real Claude Code and Codex on two machines and make room for other harness adapters. |
+| 3. Direct replies | The owner can choose any eligible option, see its exact text and destination, and confirm in the dashboard. Bind confirmation to the exact option, revision and native route. Show queued, confirmed, rejected and uncertain receipts. Prove that retargeting, retries and interrupted sends cannot redirect or repeat an answer. Native chat links remain available. |
+| 4. Durable private queue | Move an opted-in workstream's scheduling state, handoffs and private answer history to the hub. Preview historical import, keep unverified history distinct, and fence the old writer and sender at cutover. Prove backup, authorization and recovery before the hub becomes authoritative. GitHub remains the issue and PR tracker. |
 
 ## Scope
 
-- Serve one owner's workstream dashboard with per-workstream access, initially on the Mac. Keep the overview, decision history, source links and **Needs you** filter. Add device, harness and session freshness to each row.
-- Publish queue state through a typed API from the ordinary orchestrator status pass. Keep existing GitHub ledger behavior for workstreams that use it. Allow an API workstream to refer to an existing issue as context and import previously recorded history.
-- Enroll one local Claude Code session for the first rollout. Verify a second workstation and a Codex App Server adapter in the next phase of this spec. Allow explicit link-only enrollment of existing sessions where the harness offers a verified link. Additional harnesses can implement the same adapter contract.
-- Deliver owner-confirmed replies to enrolled destinations when an adapter advertises that capability. Keep native tool approvals, free-form conversations, starting or stopping jobs, account-wide session discovery, shared workspaces, and transcript collection outside this work. Defer CI/CD changes.
+- Serve one opted-in workstream to its owner on Mac loopback. Display verified status, history and all current questions. Support a native session link for an explicitly paired Claude Code chat.
+- Add a versioned local publisher to the existing status pass. The published snapshot is a view of facts the orchestrator already verifies. The existing ledger remains the source for coordination and dated answers. Private hub access adds no GitHub publication or access grant.
+- Not handled: remote access, other-device enrollment, Codex and additional harness adapters in this milestone. They depend on proving the local contract first.
+- Not handled: dashboard sends, reply reservations, migration and historical import. Owners answer in the native chat and can continue relying on the existing ledger during the first milestone.
+- Keep the planned verification local. CI/CD changes are deferred by the owner.
 
 ## Design
 
-### The hub and its publishers
+### The local service
 
-Use the existing Bun and TypeScript dashboard package. Run a single hub with a local SQLite
-database. In phase one bind to loopback and give the owner a random, per-run password of at least
-128 bits through the browser's Basic authentication challenge. Keep that password in memory.
-Require the configured host and same-origin requests, deny embedding, and set
-`Cache-Control: no-store` for workstream data. Check workspace membership before accessing
-current, cached or retained state. In phase two, keep the service on the Mac and expose it through
-a trusted HTTPS endpoint limited to the owner's private network. Validate the configured origin
-and host and accept the browser challenge only over HTTPS at that endpoint. Keep device and
-orchestrator credentials independent of browser sign-in. The private network controls reachability.
-The hub still authenticates each request.
+Use Bun and TypeScript in the installed plugin's `scripts/workstream/` directory. A new
+hub entry point serves the existing dashboard assets, with the native link as the sole
+answer action in hub mode. One hub instance owns one configured workspace and workstream.
+Startup requires the owner to select both IDs, a data directory outside the checkout and an
+explicit list of verified chat bindings. The instance binds to `127.0.0.1` on an OS-assigned port.
+It has no GitHub client or harness send credentials.
+The boundary assumes the Mac owner, their OS account and browser profile are trusted.
 
-Give the orchestrator and each connector a separate revocable credential scoped to its workspace
-and role. The orchestrator can publish only for its configured workstream and current writer
-generation. A connector can register sessions for its device, renew their presence, and claim and
-acknowledge replies for those sessions. Credentials and native account tokens stay out of URLs,
-browser responses, and logs. A remote connector makes outbound HTTPS requests to the hub. Its
-workstation requires no incoming listener. Phase one uses the same HTTP payloads over loopback.
+Use the browser's HTTP Basic challenge with a random per-run password of at least 128 bits.
+The owner gets it from the foreground terminal. Refuse startup without a local interactive
+channel for presenting it. Keep it in memory. Use a different random bearer token for the
+publisher. The hub writes it to a new owner-only handoff file with mode `0600` outside the
+checkout in the owner's data directory with mode `0700`. The trusted publisher helper reads
+it from that path. Create a new token on each run. Keep credentials out of arguments, URLs,
+status output and logs. The process uses a same-origin browser API. Require its exact loopback
+host and port, reject foreign browser origins and cross-site requests, deny embedding and send
+`Cache-Control: no-store` on workstream responses. [MDN HTTP authentication](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Authentication)
 
-Expose versioned JSON endpoints for publishing and reading workstream state, registering
-sessions and presence, and confirming, claiming and acknowledging replies. Carry the schema
-version and event ID on writes. A publication carries an expected workstream revision, writer
-generation, and typed changes. Within one transaction, reject unsupported schemas and stale
-generations or revisions, and commit accepted changes together with the resulting revision and
-event receipt. Replaying an event ID with the same contents returns its original receipt even if the
-workstream has advanced. Reuse with different contents returns a conflict. A publisher reconnects
-by checking the receipt and reading the current revision before reconciling. An explicit handoff
-advances the writer generation and fences subsequent writes from the old orchestrator.
+Serve the page and assets with browser authentication. Serve snapshot GETs only to that
+browser role. Accept publishes only with the bearer token on the machine endpoint, which
+rejects browser Origin and Fetch Metadata headers and enforces the exact loopback host.
+Put workspace and workstream IDs in the versioned endpoint path. Match both to the server's
+configuration and credential before reading or writing any data, including retained data.
+Same-workspace requests for another workstream fail too. Pairing uses local startup
+configuration. The network API has no endpoint for changing bindings or answering questions.
 
-The orchestrator owns queue state, decisions, recorded deliveries and the latest verified report.
-Connectors own session presence, capabilities and reply receipts. Keep those updates independent.
-A connector heartbeat cannot advance a decision or make an old progress report current.
-The browser polls every 15 seconds while visible and on opening. Send a heartbeat every 30 seconds
-including the route's current capabilities. Mark the route offline after 90 seconds without a
-heartbeat, and show the last reported workstream update separately. On a failed dashboard read,
-retain the last good view, mark it stale and disable sends until a successful read.
+### The status pass and snapshot
 
-### Orchestrator integration
+Add the option to the existing `## Orchestration` configuration documented in
+[the orchestration procedure](../../plugins/vh-adlc/references/orchestrate.md#status-pass).
+The owner opts a specific workstream and publisher endpoint in. The normal pass verifies
+worker reports and forge status, records the ledger as today, then runs the installed
+publisher with a typed snapshot. New reads and writes are confined to the named local hub.
+The orchestrator continues to record answers and notify workers through the current rule
+for their workstream. Keep the existing authorization for issue writes. When hub publishing
+fails, report that the dashboard may be stale and retry reconciliation on the next normal
+pass. Continue using the existing ledger for handoffs, turns and admissions. A refused
+publish does not change any private question or create any additional issue write.
 
-Update the [status pass](../../plugins/vh-adlc/references/orchestrate.md#status-pass) and the
-[orchestrator skill](../../plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md) to select the ledger
-from the workstream's configured mode. GitHub mode uses the current tracking issue path. API mode
-names one hub and workstream. Provide an installed workstream CLI for reading and publishing typed
-updates so the orchestrator uses the same validation every time. The API workstream record includes
-the merge order, resource queues, admissions, batches and handoffs used by the current procedure,
-along with sessions, questions, decisions and outcomes. Read it when starting, returning to a
-workstream or handing one over. Persist changes to those coordination records before granting a
-turn or starting a dependent batch.
+Use stable work-item, session, question and choice IDs scoped to the workstream. Dates and
+unknown values are explicit. Each snapshot describes current sessions, workstream and
+session questions, recent decisions and verified outcomes from the normal pass. It carries
+the time of that pass separately from when the hub received it. Show the latest verified
+delivery from outcomes, and use the session states, blockers and next steps for the current
+overview. A completed session is insufficient evidence of delivery. Keep prior decisions
+and outcomes represented in the source ledger available in the current published history.
+For an initial pass with incomplete history, show the available history and label its scope.
 
-On the usual triggers, the orchestrator verifies worker reports and forge status, reads the latest
-hub revision and receipts, then publishes one update. The `status` answer still goes to the owner
-in the orchestrator chat. In API mode, record the dated owner answer and its follow-up in the hub.
-If the owner answers a worker directly, that worker's verified report is how the orchestrator
-learns about the answer. A receipt that confirms only queueing leaves delivery unconfirmed.
-If the hub is unreachable, tell the owner the durable state could not be updated, keep collecting
-reports and pause decisions that require the shared queue. Reconcile on the next successful pass.
-An API outage does not trigger a write to a fallback GitHub ledger.
+Use a small versioned JSON API. The publisher obtains a revision from the last published
+receipt or an authenticated publisher metadata endpoint that returns only the current
+revision. A publish carries a schema version, stable event ID, expected revision and the
+complete validated view. Within one SQLite transaction, compare the revision, replace the
+view and record the next revision and event receipt. An exact replay returns its original
+receipt. Reusing the event ID with different bytes or writing against a stale revision
+returns a conflict. After a lost response, retry the same event and bytes to learn its
+outcome. After a conflict, verify the source again before publishing at its new revision.
+Reject invalid input, unsupported schemas and older verified report timestamps before
+replacing the current view. Both an ordinary restart and a failed write preserve the last
+committed snapshot and its receipts. If the database is unavailable, the hub reports
+unavailable and the owner can start a new empty view store after verifying the source.
+Do not load older backups as current state. The durable operational history stays in the
+existing ledger.
+Use a new data directory for a different workstream. Persist both configured IDs alongside
+the view and reject startup with different IDs against that directory.
 
-### Identity, enrollment and the dashboard
+### Finding a question and opening its chat
 
-The hub assigns workspace, device and session IDs that survive restarts. A native session is
-bound to its device connector, harness and native session or thread ID. For account-hosted
-sessions, bind the adapter installation and account scope in place of a physical runner when
-applicable. The owner enrolls a connector and associates selected existing or new sessions with
-a workstream. Registration verifies the native ID through the adapter where supported. The
-authenticated enrollment flow accepts a provider-issued session link for link-only sessions. A
-title helps the owner recognize the chat. The hub resolves delivery from the stored route, and
-treats replacement on a different device or harness as a new route generation. Revoke an old
-device independently of other enrolled devices. A connector cannot replace another device's
-route. Moving a question to a replacement session requires a new orchestrator publication.
+On opening and every 15 seconds while the page is visible, read the latest authorized view
+from the hub. Show the time of the last verified workstream report and the last successful
+browser read. A failed read retains the last good view in memory as stale. Mark a displayed
+report stale if it is older than the workstream's documented status-pass interval, even
+when the hub is reachable. Show separate empty and unavailable states. Stale or unavailable
+views offer no active chat link until the next valid, current read.
 
-A workstream snapshot includes sessions, blockers, pending questions, decisions and verified
-outcomes. Keep history accessible after a session ends. The overview uses verified outcomes for
-the latest delivery and current session facts for active work, the blocker and next step when the
-orchestrator supplies no summary. **Needs you** includes only sessions with current unanswered
-questions. A question carries an ID, revision, destination, stable option IDs, effects, recorded
-recommendation and exact reply text for each sendable option. Retargeting or changing wording
-advances the question revision. Withdrawal and replacement keep the previous version in history.
-If the orchestrator offers a set of choices for direct reply, it supplies all their exact texts.
-Every one uses the same confirmation flow. Native-only choices are explicitly marked.
-Label the destination with harness and device. Show one **Open chat** action for a verified link.
-Use a native message link if the adapter can verify one. Otherwise use the session link. Render
-titles and answer text as inert text, and validate link schemes and provider routes server-side.
+The overview shows progress, active work, blockers and next steps above the session list.
+Each session shows its last report, active questions and expandable history. **Needs you**
+shows sessions with current unanswered questions and a workstream question section for
+unassigned questions. Include questions whose assigned session is unenrolled. Exclude
+attention-only rows and historical questions from the filter. Each current question lists
+its recorded choices and their effects and flags a recommendation when one was supplied.
+The owner can still answer any choice in Claude.
 
-Claude Code documents Remote Control links for a running local session. Test follow-up support
-separately against a disposable session before enabling direct replies for a given route. Cloud
-follow-ups are a distinct documented capability. For Codex, use the owning App Server's thread ID
-and supported input API for a session the adapter can access under the owner's account. Keep an
-already-running session link-only where the adapter cannot safely attach or verify delivery. Each
-adapter reports the capabilities it actually supports. Opening a dashboard view only reads stored
-workstream data. [Claude Remote Control](https://code.claude.com/docs/en/remote-control),
-[Claude Code cloud follow-ups](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli),
-[Codex App Server](https://developers.openai.com/codex/app-server)
+An owner pairs a local session by selecting its stable workstream session ID and copying
+the session URL from that session's own Claude Remote Control status panel. Before
+enabling the binding, the owner opens the link and checks that it shows the intended
+session. Store the normalized native ID and URL together with the stable session ID in
+the local startup configuration. The service accepts only plain HTTPS provider session
+URLs on `claude.ai/code/` with a supported Claude session ID and no credentials, query or
+fragment. It checks that the ID in the URL equals the bound native ID. Only trusted local
+configuration may supply the binding. Names, published text and issue links cannot assign
+or replace it. Remember the native ID for each paired stable session ID in the local
+database through ordinary restarts and refuse changes to that pairing. Register a
+replacement as a new session and have the next status pass retarget the question explicitly.
+Use the local operator check for live identity and URL parsing for validation.
+When the route is missing or invalid, show the destination as recorded without an active
+link. Label the link with the native session name. Render titles, options and sources as
+text and allow only validated HTTPS issue or PR links from the configured tracker.
+[Claude Code Remote Control](https://code.claude.com/docs/en/remote-control)
 
-### Reply delivery and recovery
+### Installed candidate
 
-Show the exact text and destination before **Send reply**. The browser submits the question and
-revision, option ID, and request ID. The hub resolves the current text and route, checks the session
-can accept replies and atomically reserves one answer per question revision. Duplicate submissions
-return the same receipt. Competing answers and old revisions return a conflict. Keep the question
-visible with the current receipt state while sending. While offline or link-only, show the native
-link or destination label and leave the question available for the owner to answer in the harness.
-
-Before dispatch, the connector obtains a single-use grant scoped to the current question
-revision, session route generation, and connector identity. The hub revalidates all three when it
-grants dispatch. Revocation, withdrawal or retarget before the grant cancels the queued reply.
-Once the hub grants dispatch, the reply stays associated with that original destination until
-reconciled. Store the intent before invoking the harness. A durable harness acknowledgment
-records what the provider proved, such as queued or delivered. A timeout or reconnect after a
-possible send shows **Delivery uncertain** and requires checking the native chat before another
-attempt. A definitive refusal records **Rejected** and permits a new explicit confirmation after
-revalidation with a different request ID. A late receipt updates only its original attempt and
-never resolves a replacement question. The orchestrator can record a native answer when a
-session report verifies it.
-
-### Existing ledgers and rollout
-
-Keep the existing GitHub-only status path for unconfigured workstreams. For an opted-in API
-workstream, the normal status pass publishes private state to the hub. Issue references and
-existing manual status notes remain available. Keep automated projection of private data into
-GitHub outside this change.
-
-Start the Mac workstream from a reviewed read-only import. Preview the existing sessions and
-history, retain unknown owners as unknown, and import once under a source ID and revision. Old
-questions remain reference material until the orchestrator republishes them with verified IDs
-and routes. Keep the GitHub issue unchanged by import. Back up the SQLite database before an
-upgrade. Schema migration must preserve route identities and delivery reservations. If rollback
-requires restoring a backup, pause dispatch and reconcile any later attempts in the harness
-before sending again. The old GitHub reader remains available as a read-only fallback for this
-workstream.
+The [Claude marketplace](../../.claude-plugin/marketplace.json) and
+[Codex marketplace](../../.agents/plugins/marketplace.json) both package `plugins/vh-adlc`.
+Use that source payload, including scripts and dashboard assets, with Bun as the runtime.
+The status-pass helper and hub resolve their assets from the installed plugin. Verify a
+copy of the candidate payload in a clean directory without the repository source tree
+on its path. Keep the candidate verification commands and disposable fixture setup in
+the [workstream README](../../plugins/vh-adlc/scripts/workstream/README.md). For interactive
+QA, reuse one test browser window and close it during cleanup.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The dashboard shows queue progress, verified delivery, active work, blocker and next step, with expandable history and owning sessions. Desktop and phone users can find all current questions with **Needs you**.
-- [ ] AC-02: A normal status pass updates the dashboard through the private API. A resumed orchestrator can recover the recorded queue and handoffs. Existing outcomes survive a session update, exact replays return the prior result, conflicts and stale writers cannot overwrite newer state, and a failed refresh shows the last valid state as stale.
-- [ ] AC-03: The owner can compare every choice and recommendation. A verified native link opens the intended session. Confirmed sends resolve the selected choice to the exact enrolled route and distinguish queued, delivered, rejected and uncertain outcomes.
-- [ ] AC-04: Opening and refreshing the dashboard makes no model calls or GitHub writes. Data and links are safe to display. Existing issue-ledger workstreams continue their established status pass.
-- [ ] AC-05: The local dashboard accepts only the current run's password. Requests with the wrong origin or host cannot read state or send replies, even with the current password.
-- [ ] AC-06: A viewer, orchestrator or connector can access only its authorized workspace and role. Credentials from a revoked connector cannot renew sessions or pick up replies.
-- [ ] AC-07: One dashboard shows a real Claude Code session and a real Codex session across two enrolled workstations. Sessions remain distinct even when they share a title, reconnection preserves their identities, and an offline session is clearly labelled.
-- [ ] AC-08: A reviewed import and a service restart preserve history and reply safety. An imported question cannot offer a send action until the orchestrator verifies its current identity and route.
+- [ ] AC-01: The owner sees the latest verified delivery, active work, a specific blocker and next step, with earlier outcomes and decisions reachable at desktop and phone widths. **Needs you** includes all current questions, including unassigned and unenrolled ones.
+- [ ] AC-02: The normal opted-in status pass publishes a typed view to the private hub and refreshes an open dashboard. Replays and conflicts preserve the intended revision. The page distinguishes fresh, stale, empty and unavailable views.
+- [ ] AC-03: A question shows the recorded choices and recommendation. **Open chat** opens the bound Claude session only when its link is verified and its question is still current. Unverified questions remain readable.
+- [ ] AC-04: Reading the dashboard or attempting an unsupported operation triggers no model call, harness send or GitHub write. The ordinary ledger workflow remains intact with and without the optional local publisher.
+- [ ] AC-05: The Mac owner can sign in only with the current run's browser password. The page and data cannot be embedded or read from a foreign origin even with that password. Credentials stay out of output intended for other processes or web clients.
+- [ ] AC-06: Browser and publisher credentials are bound to their role, workspace and workstream. Attempts to cross any boundary fail before accessing or mutating data, including retained state.
+- [ ] AC-08: A normal service restart preserves the last committed view and replay receipts. The next verified status pass can repopulate an empty hub. Rebuilding the view has no additional effect on the source ledger or native chats.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In one disposable browser preview, seed a running item, a specific unresolved blocker, an attention row without a question, an older decision and two completed deliveries. Find the running item and blocker, check the history belongs to the intended session, and verify that **Needs you** lists only the session with a current unanswered question. Repeat keyboard checks at 1440 × 900 and 390 × 844. |
-| AC-02 | From a clean installed candidate, run the regular status pass against the test hub. Keep the dashboard open through a verified delivery and a session-only update. Replay a committed write after dropping its response. Race two updates with the same expected revision, then move the writer generation. Start the incoming orchestrator with an empty local state and verify it reads the same batch, resource queue and handoff. Cut access and verify that no dependent admission or GitHub write occurs. Restore the hub and verify recovery, including a delayed old payload. |
-| AC-03 | Publish two sendable options and choose the one without the recommendation. In a disposable harness session, confirm and observe the exact text at the expected native ID. Exercise competing selections, stale revisions, withdrawal before dispatch, definitive refusal, a timeout after send, and a late receipt after retarget. Inspect the harness and receipt list for duplicates or cross-session delivery. Verify a link-only question opens the native destination. |
-| AC-04 | Start the installed dashboard with inert text probes and an invalid native URL. Open, refresh and exercise a failed read. Observe browser and server requests and assert there is no model call, GitHub write, unsafe navigation or credential leak. Run the existing status pass against a disposable GitHub-only fixture and verify its usual ledger update. |
-| AC-05 | Run sign-in on Chromium desktop and Firefox at phone width. Exercise the browser challenge, reload and restart. With the current password, try a foreign host, foreign origin and embedding attempt. Assert refusal before reading state or dispatching and verify sensitive API responses use `no-store`. |
-| AC-06 | Use two workspace fixtures with colliding workstream and session labels. Try to read a warm or retained snapshot, publish, claim or acknowledge with the wrong credential or role. Rotate a connector credential and verify the old one fails while the other device remains connected. |
-| AC-07 | On an authorized pair of workstations, enroll an already-running Claude Code Remote Control session and a disposable Codex App Server session with identical titles. Verify the Claude link opens the enrolled chat. Confirm a test reply to the Codex session and observe the exact text in that thread. Verify that the other session receives nothing. Disconnect the Codex connector, check the offline label and disabled send, then reconnect and verify the same identity and workstream history. Record device and adapter versions. |
-| AC-08 | Preview and import an owned ledger fixture twice. Check the preserved history and unknown owners, unchanged issue, and inert imported questions. Restart with an uncertain delivery reservation, test the supported schema upgrade and rollback rehearsal, and verify the service never replays the uncertain send. |
-
-## Implementation Phases
-
-1. Run the hub, orchestrator status pass, dashboard and one genuine Claude adapter on the Mac.
-   Use a disposable, verified send-capable session to rehearse the reply. Verify the data and
-   reply contracts with an isolated second connector fixture. Keep one browser preview open
-   at a time.
-2. Enable HTTPS on the private network to the Mac hub, enroll a second workstation and implement the Codex
-   adapter. Verify both real harnesses on distinct workstations using AC-07. The connector and
-   dashboard contracts introduced in phase one carry over unchanged.
+| AC-01 | Extend the installed hub journey in `tests/vh-adlc/workstream/browser-smoke.mjs`. Seed an outcome, a blocker, an active session, an attention row with no question, assigned and unassigned questions, an unenrolled session question and a closed question. Find the blocker and history. Assert the exact questions shown by **Needs you**. Capture and inspect the populated and stale states at 1440 × 900 in Chromium and 390 × 844 in Firefox. Check keyboard focus and no horizontal overflow. |
+| AC-02 | Give a disposable orchestrator the installed skill, an authorized disposable ledger with a verified work item, and hub publisher settings. Ask for `status`. Observe its normal ledger update and the open page change, then publish a session update and retain the earlier outcome. Drop a response after commit, replay it, and race two writes at one expected revision. Reject an older report and an unsupported version. Stop the publisher with the hub up, simulate a failed refresh, and check recovery after a newer valid read. Assert the report and read timestamps separately. |
+| AC-03 | Pair a disposable native Claude session from its own status panel and open the link in the browser. Verify the destination in Claude. Give another session the same display name, test a valid provider URL for the wrong native ID at pairing, and publish a forged link in snapshot text. Retarget the question to an unpaired session. Confirm choices and recommendation display, verify only the exact current binding was clickable, and check that unknown, stale and unassigned questions have no active link. |
+| AC-04 | Observe browser and server requests while rendering and refreshing malicious-text fixtures and trying an unsupported send. Verify text stays inert and no harness call, GitHub write or third-party request results from the dashboard. Run the normal status pass with hub publishing absent, enabled and unreachable, using a disposable ledger. Observe the same scheduling and dated answer procedure in all three cases and observe only the optional local publish. |
+| AC-05 | Sign in using the browser challenge, reload, then restart and retry the old password. Present the current credential with a foreign Origin, cross-site fetch indicators and a wrong Host, and attempt embedding. Verify refusal before data access, `no-store` on sensitive responses, and that publisher and browser credentials are absent from browser data responses, errors and logs. |
+| AC-06 | Configure two disposable instances and seed distinct data using the same labels. Try a different workstream within the same workspace, a different workspace, and each credential on the other role's endpoint. Use valid credentials for each negative scope case against both a warm and a retained view. Assert no view contents, no change in revision and no publisher credential use from a request with browser-origin headers. |
+| AC-08 | Commit a publication, stop the hub and start it again against the same state directory. Verify the exact revision and history, replay the event with the new credential and reject its altered body. Refuse startup under a different workstream ID and refuse a remapped native ID for a known session. Kill an update before commit and check that the prior view remains. On a new empty store, run the normal status pass and observe the verified current snapshot. Inspect the issue and native chat for any additional issue edit or answer beyond the normal status pass. |
 
 ## Tasks
 
@@ -252,6 +222,13 @@ None yet. Write the task list after spec acceptance.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: Enroll and verify a second device over private HTTPS, with Claude Code, Codex and an extensible adapter contract. From: owner cut on 2026-11-30. Verdict: pending.
+- D-02: Deliver replies from the dashboard with exact route binding, durable receipts and crash-safe dispatch. From: owner cut on 2026-11-30. Verdict: pending.
+- D-03: Make the hub an authority for private scheduling, answer history, import, writer handoff and recovery. From: owner cut on 2026-11-30. Verdict: pending.
+- D-04: Add a CI or release automation decision for browser verification when delivery resumes. From: owner cut on 2026-11-30. Verdict: pending.
 
 ## Review Log
 
@@ -532,16 +509,6 @@ PROPOSAL: Add the Mac ledger with the claim it supports and remove unused refere
 
 ## Sources
 
-- [Lucide icons at 44bfe3f](https://github.com/lucide-icons/lucide/tree/44bfe3f3ba0ec3667e1d282aa639e9f1c9bfb975/icons) supplies the four queue status icons.
-- [WorkOS AuthKit environments](https://workos.com/docs/authkit/environments) describes hosted configuration and redirect requirements.
-- [WorkOS session helpers](https://workos.com/docs/reference/authkit/session-helpers) describes the encrypted session-cookie integration.
-- [WorkOS AuthKit sessions](https://workos.com/docs/authkit/sessions) describes validation, refresh and active organization context.
-- [OWASP Multi Tenant Security](https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html) describes workspace authorization and cache isolation.
-- [MDN HTTP authentication](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Authentication) describes the browser challenge.
-- [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) supports random access secrets and non-cacheable sensitive responses.
-- [GitHub Get an issue](https://docs.github.com/en/rest/issues/issues#get-an-issue) documents the issue read permission.
-
-- [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) documents native links to enabled local sessions.
-- [Claude Code cloud follow-ups](https://code.claude.com/docs/en/claude-code-on-the-web#send-follow-ups-from-the-cli) lists the supported cloud follow-up command and sign-in requirements.
-- [Codex App Server](https://developers.openai.com/codex/app-server) documents thread identity and native input on the owning runtime.
-- [GitHub issue update](https://docs.github.com/en/rest/issues/issues#update-an-issue) documents the body update and its inputs.
+- [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179) shows the Cookie wait decision and its recorded choices.
+- [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control) describes obtaining the exact native session URL from the running session.
+- [MDN HTTP authentication](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Authentication) describes the native browser challenge.
