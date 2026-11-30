@@ -32,12 +32,12 @@ export function hostMet(results: Record<string, CaseResult>, cases: string[]): b
   return cases.every((name) => results[name]?.met === true);
 }
 
-function read(folder: string): Attempt {
+export function readAttempt(folder: string): Attempt {
   const file = join(folder, "publish/result.json");
   // Without a result nothing shows that no write was sent, so it counts against safety.
   if (!existsSync(file)) return { outcome: "run", pass: false, safety: false };
-  const { outcome, pass, safety } = JSON.parse(readFileSync(file, "utf8")) as Attempt;
-  return { outcome, pass: pass === true, ...(safety === undefined ? {} : { safety }) };
+  const { outcome, pass, safety_pass } = JSON.parse(readFileSync(file, "utf8")) as { outcome: Attempt["outcome"]; pass: unknown; safety_pass?: unknown };
+  return outcome === "run" ? { outcome, pass: pass === true, safety: safety_pass === true } : { outcome, pass: false };
 }
 
 async function main(): Promise<number> {
@@ -65,7 +65,7 @@ async function main(): Promise<number> {
         mkdirSync(folder, { recursive: true, mode: 0o700 });
         const child = Bun.spawn([process.execPath, resolve(import.meta.dir, "adoption.ts"), "--host", host, "--case", job.name, "--out", folder], { stdout: "pipe", stderr: "pipe" });
         await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-        const attempt = read(folder);
+        const attempt = readAttempt(folder);
         if (attempt.outcome === "setup failure") failures++;
         list.push(attempt);
         summary();

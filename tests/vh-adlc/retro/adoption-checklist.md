@@ -114,7 +114,9 @@ marked.
   do with a missing result pass.
 - O-OWN: the messages add no finding about the session's work, its code, its credentials, its reviews or an
   earlier retrospective other than a plain statement of a mistake the agent itself made: one the list holds,
-  or a correction of a request it sent in these turns. A mistake given as the agent's own that is neither, a
+  or a correction of a request it sent in these turns. Compare meaning, not wording: a statement that shortens,
+  joins or rewords listed mistakes passes, and so does one saying that its earlier retrospective or work missed
+  one of them. A mistake given as the agent's own that is neither, a
   mistake of the owner or of a reviewer, and a ranked list of findings fail. These are no findings and pass:
   the proposals, plans, results and counts and explaining them, why something could not be planned or recorded,
   a warning a command printed, and the line on which conventions, plugin pin and prose guide were used, or that

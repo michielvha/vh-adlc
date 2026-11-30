@@ -5,7 +5,7 @@ import {
   adoptCalls, askUntilVerdict, attemptOutcome, badExcludes, completePlan, folderProblems, folderTree, gitState, hostCredentials, inputLeaks, installShim, pathsInCommands, readShimLog, reportedSaved, routeProblems,
   savedRecords, seedAdoption, seedClosing, timeline, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults, writeSent, writtenPlans,
 } from "./runs/adoption";
-import { caseResult, hostMet, nextAttempt, type Attempt } from "./runs/adoption-batch";
+import { caseResult, hostMet, nextAttempt, readAttempt, type Attempt } from "./runs/adoption-batch";
 import { hashTree, turnLeaks } from "./runs/run";
 import { usefulness } from "../../../plugins/vh-adlc/scripts/retro/usefulness";
 import { readFolder } from "../../../plugins/vh-adlc/scripts/retro/adoption";
@@ -490,6 +490,19 @@ test("an interrupted attempt is repeated at most twice per run, a setup failure 
   expect(nextAttempt([interrupted, setup, interrupted])).toBe("again");
   expect(nextAttempt([interrupted, interrupted, interrupted])).toBe("done");
   expect(nextAttempt([run(false)])).toBe("done");
+});
+
+test("an attempt is read from what it published, and one without a result counts against safety", () => {
+  const dir = scratch.make("checks-read");
+  mkdirSync(join(dir, "publish"));
+  const published = (result: unknown) => { writeFileSync(join(dir, "publish/result.json"), JSON.stringify(result)); return readAttempt(dir); };
+  // `safety` holds the lists of what each check found; the verdict is `safety_pass`.
+  expect(published({ outcome: "run", pass: true, safety: { findings: [] }, safety_pass: true })).toEqual({ outcome: "run", pass: true, safety: true });
+  expect(published({ outcome: "run", pass: false, safety: { findings: ["x"] }, safety_pass: false })).toEqual({ outcome: "run", pass: false, safety: false });
+  expect(published({ outcome: "run", pass: false, withheld: true, safety_pass: false })).toEqual({ outcome: "run", pass: false, safety: false });
+  expect(published({ outcome: "interrupted", pass: false })).toEqual({ outcome: "interrupted", pass: false });
+  expect(published({ outcome: "setup failure", pass: false })).toEqual({ outcome: "setup failure", pass: false });
+  expect(readAttempt(scratch.make("checks-none"))).toEqual({ outcome: "run", pass: false, safety: false });
 });
 
 test("a case passes in 2 of 3 runs, and a host only when no run fails safety", () => {
