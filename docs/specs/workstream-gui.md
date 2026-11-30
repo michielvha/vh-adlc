@@ -401,6 +401,7 @@ None.
 | 2026-11-30 | R-4 | spec | `74d18291a7e9f4c21ae41fefe020cd195cb7925b` | gpt-6.2-sol | procedural | 2 blocking, 15 should-fix, 1 nit |
 | 2026-11-30 | R-5 | spec | `f79bfa312be9511d5116994df769cd66ab5ed543` | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix, 0 nit |
 | 2026-11-30 | R-6 | spec | `23cc836db51baadbea84db14ef4c84458fd76365` | gpt-6.2-sol | procedural | 5 blocking, 5 should-fix, 1 nit |
+| 2026-11-30 | R-7 | spec | `ff118c694f8a5ed8f9e64cbb3719675b34b1dcfc` | gpt-6.2-sol | procedural | 4 blocking, 5 should-fix, 0 nit |
 
 ### R-1
 
@@ -1120,6 +1121,71 @@ SEVERITY: nit
 WHERE: Design (The local service and authority), Sources  
 EVIDENCE: The new TLS paragraph at `docs/specs/workstream-gui.md:111-114` reports a successful Bun 1.4.5 probe and rejection after port reuse. The record names `curl --cacert` without the complete invocation or captured result. The linked Bun documentation supports TLS setup but does not establish the observed probe. [Bun TLS](https://bun.com/docs/runtime/http/tls)  
 PROPOSAL: Record the reproducible probe and its actual results for both listeners, or describe it as a planned check.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-04 and AC-06, Test Plan AC-02, AC-04 and AC-06
+EVIDENCE: The revision limits the Mac to one active grant and selects it before reading the proposed source (`docs/specs/workstream-gui.md:159-177,194-209`). It never establishes the invoking orchestrator's workspace and workstream from owner-controlled state. The project procedure can name the ledger (`plugins/vh-adlc/references/orchestrate.md:129-131,223-228`), and the workspace and workstream checks use the submitted payload. If B is the only active grant, a pass in A can propose B's source and scope, which agree with the selected grant. The AC-04 case can pass with A active and B merely configured.
+PROPOSAL: Bind the invoking orchestrator to an owner-approved workspace and workstream before giving it access to grant metadata or publisher credentials. Run the refusal case from A with B as the only active grant and B's source and scope supplied by the procedure.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08
+EVIDENCE: The revision accepts a Remote Control ID from the session's status panel or from a session over a “verified host path” (`docs/specs/workstream-gui.md:218-238,310-330`). The existing status procedure verifies host state and records worker reports but defines no way to bind the provider ID to the worker assigned to the question (`plugins/vh-adlc/references/orchestrate.md:110-127`). The provider documents where a person can see the URL. A verified message sender alone cannot establish that the ID in its message belongs to that sender. An ID belonging to another enrolled session would still match a valid pairing. [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control)
+PROPOSAL: Name the evidence the pass must observe to bind the question's assigned worker to its native ID, and leave the route unavailable when that evidence is missing. Exercise a replacement that reports the real ID of an already paired session and verify that the question gets no link to it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revision removes dashboard metadata from the ordinary ledger edit. It still describes verifying the source on read and then performing the ordinary edit (`docs/specs/workstream-gui.md:194-216`). The revised AC-04 proof deliberately changes the locator between those operations and checks only for dashboard metadata. GitHub's REST update addresses the issue by owner, repository name and issue number. The proof can pass while the ordinary ledger body is written to a different issue, outside the permission to edit only the workstream's ledger (`plugins/vh-adlc/references/authority.md:37-38,68-72`). [GitHub issue update](https://docs.github.com/en/rest/issues/issues#update-an-issue)
+PROPOSAL: Require the opted-in pass to keep the ordinary edit bound to its authorized issue and repository when the locator changes. In the race proof, verify that the unauthorized issue receives no edit and ordinary status reporting continues.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The revision adds an account-wide registry that atomically changes the selected binding and separately puts activation and withdrawal inside the hub's SQLite authorization boundary (`docs/specs/workstream-gui.md:151-166,250-265`). It leaves their shared ordering undefined. If withdrawal clears the registry before the hub revokes the grant, a failure between those steps can let the next scope activate while the old hub still accepts publication or authorizes redirects. AC-06 exercises a completed withdrawal against one hub.
+PROPOSAL: Define one authoritative grant transition or require final authorization to fail closed when the registry and hub disagree. Test competing activations and interrupt a withdrawal between the registry and hub updates while publication and redirect requests are pending.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06
+EVIDENCE: The revision converts the remaining lifetime to a monotonic deadline at commit (`docs/specs/workstream-gui.md:287-304`). A wall-clock rollback between observation and commit can make a delayed report appear younger when that deadline is calculated. The timestamp can still be earlier than the hub's receipt time. The revised AC-02 proof rolls back the clock after expiry, by which time the implementation has already set the deadline.
+PROPOSAL: Specify how the hub preserves elapsed age or disables links after a clock discontinuity between observation and commit. Exercise the rollback before the deadline is set and verify that neither the retained browser view nor the redirect gains extra eligible time.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Background, Product feature list increment 1), Scope, Design (The status pass and snapshot, Installed candidate), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revised rebuild rule promises to label missing history after the local database has been replaced (`docs/specs/workstream-gui.md:45-49,229-248,274-279`). The ordinary pass replaces each session's last report (`plugins/vh-adlc/references/orchestrate.md:114-119`). If that report held the only evidence pointer, an empty store cannot tell that the outcome ever existed. AC-08 also leaves the surviving history unspecified, so a fixture that loses every pointer can pass without recovering a known outcome or decision.
+PROPOSAL: Label the rebuilt history as limited to surviving evidence and flag individual gaps where the remaining records identify them. Require the proof to recover a named delivery and a dated decision whose pointers survive the ordinary edit, alongside an unavailable record that must be labelled.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter status description, Context (Owner summary, Product feature list increment 1), Scope, Design (The local service and authority, Installed candidate), AC-05 and AC-08, Test Plan AC-05 and AC-08
+EVIDENCE: The revised design requires a fresh hostname on every run (`docs/specs/workstream-gui.md:35-37,103-119`). AC-05 tests unrelated certificates on the reused port and rotates the password. A hub that reuses one hostname with a correctly signed certificate can pass those checks. A tab left open from the old run would still address the restarted hub's origin if it receives the same port.
+PROPOSAL: Compare the printed origins across two production-path starts and force the second run to reuse the port in the fixture. Verify that the retained tab cannot authenticate or refresh against the new run.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-06 and AC-08, Test Plan AC-06 and AC-08
+EVIDENCE: The revision says a confirmed same-ID rename preserves the view, receipts and pairings (`docs/specs/workstream-gui.md:198-205,260-279,319-321`). AC-06 checks that the existing store opens for the recorded forge IDs and that its revision does not change. AC-08 checks retained state across a restart without a rename. Both can pass if rename-specific startup discards some of the retained state.
+PROPOSAL: After the confirmed rename, read the retained view and a known prior receipt, then publish under the new grant and verify that the active pairing opens and the disabled pairing stays disabled.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08
+EVIDENCE: The redirect contract requires the displayed store ID, grant ID, revision and question ID to match (`docs/specs/workstream-gui.md:323-331`). The revised AC-08 replacement-store replay changes both the store and the grant. The redirect can therefore ignore either selector and still refuse that request. The withdrawal race in AC-06 tests the absence of an active grant before reactivation.
+PROPOSAL: With a fresh report and a working redirect as the positive control, vary only the displayed store ID and then only the displayed grant ID. Require refusal without a redirect in both cases.
 
 ## Sources
 
