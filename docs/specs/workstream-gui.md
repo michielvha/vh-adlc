@@ -489,6 +489,7 @@ None.
 | 2026-11-30 | R-17 | spec | `315a4efe5e8fc77ba5bfbbdb2690c8483c19279a` | gpt-6.2-sol | procedural | 1 blocking, 10 should-fix, 1 nit |
 | 2026-11-30 | R-18 | spec | `d19ec56604b76e47a79662fb12d7223c41403c3b` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 1 nit |
 | 2026-11-30 | R-19 | spec | `dbf9a906bbe9e633e50404ac663af85d02eab7bd` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix, 2 nit |
+| 2026-11-30 | R-20 | spec | `8a256bad8414298ff621784bd57530c38f105d7b` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
 
 ### R-1
 
@@ -2333,6 +2334,78 @@ SEVERITY: nit
 WHERE: Test Plan AC-01, AC-02 and AC-03
 EVIDENCE: The revised rows at `docs/specs/workstream-gui.md:418` repeat known-empty and unknown history checks, exact replay after a newer publication, event ID reuse across grants, same-revision recovery and independently changed pairing retry fields. Several later instructions already state stronger outcomes for the same behavior. `conventions/test-strategy.md:29` calls for one proof per behavior at the lowest layer that can establish it.
 PROPOSAL: Keep the strongest pass condition for each repeated check. Keep browser coverage where it independently verifies a visible state or navigation outcome.
+
+### R-20
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Preparation and publishing, combined wait budget, publish record table and refusal reasons), AC-02, Test Plan AC-02
+EVIDENCE: The revision makes the `attempt` flush the record boundary at `docs/specs/workstream-gui.md:327`. If connecting to the hub times out after the flush with zero request bytes sent, line 332 assigns `timeout` to the pre-submit hub timeout and lines 340-341 assign `transport_unavailable` to the same outcome. The revised proof at line 431 requires an exact reason.
+PROPOSAL: Assign one reason to a post-flush timeout with proven zero bytes sent. Assert the exact records, IDs, reason and exit code for that case and for a metadata timeout before the flush.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Browser and owner API, Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The opt-in record names the approved display source at `docs/specs/workstream-gui.md:181-186`. The new finalization check at lines 200-203 compares the enabled state, workspace and workstream scope, and exchange root. It can finalize a report with the former source label after the owner changes only that label. The new proof at line 431 exercises disabling preparation alone.
+PROPOSAL: Include the approved display source in the final check. Change only that field after staging valid output and require the incomplete attempt to be removed without exposing a completed bundle.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing), AC-02, Test Plan AC-02 and the documentation plan
+EVIDENCE: The revision bounds each staged report and removes ordinary failures at `docs/specs/workstream-gui.md:197-208`. Every successful routine pass can still leave a unique bundle, including quiet passes with no material change. The transfer procedure at lines 210-220 and the documentation plan at lines 438-452 give the owner no procedure for disposing of copied bundles or staging directories left by an interruption. Routine passes also run after every sub-session report under `plugins/vh-adlc/references/orchestrate.md:108-121`.
+PROPOSAL: Document how the owner identifies and removes consumed bundles and abandoned staging directories without touching an active preparation. Include that procedure in the interrupted and quiet-pass rehearsal.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing, Dashboard and native links glossary), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revision at `docs/specs/workstream-gui.md:240-256` introduces `historyRange` and displays its UTC bounds beside the incomplete history label. It leaves the range's validation undefined, including whether reversed bounds are accepted. Line 430 calls for checking both UTC bounds and separately checking coverage states at preparation and display. It does not explicitly compare the prepared bounds with the declared source interval, and the rebuild row at line 436 checks only a gap label. An implementation can render both ends of a range it derived incorrectly.
+PROPOSAL: Define when the range is present and how invalid bounds are handled. Use distinct declared bounds and compare their exact UTC instants in the prepared report and rendered view, including after rebuild.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing), AC-02, Test Plan AC-02
+EVIDENCE: The revised rule at `docs/specs/workstream-gui.md:285-315` requires the hub to reject future observation times against actual UTC at issuance and commit, including for direct owner API requests. The revised row at line 431 can pass if the CLI refuses after the clock step and never submits the write. Its general future-timestamp case can also pass with an issuance check that uses the effective clock, if both clocks agree in that fixture.
+PROPOSAL: Exercise both checks through the authenticated hub API with actual UTC behind effective time. Require the issuance and commit responses to identify the future observation, and require the commit refusal to leave the view and receipts unchanged.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links and its glossary), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03, AC-08 and the aggregate browser procedure
+EVIDENCE: The new rules at `docs/specs/workstream-gui.md:355-366` require links to disable while a focus, page restoration or tab return refresh is pending. They also require a visible tab to recover on its scheduled refresh after wake without a focus event. The wake proof at line 431 checks the UI after the first refresh, which can be triggered by focus. The other browser checks at lines 432 and 436 do not hold a successful refresh pending after any of the new triggers. [Mozilla clock report](https://bugzilla.mozilla.org/show_bug.cgi?id=1709767)
+PROPOSAL: Hold the view response after each resume trigger and verify that links stay disabled until a current view arrives. In the wake proof, observe the scheduled refresh without a focus event and check old-route refusal before that refresh completes.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-05, AC-06 and AC-08
+EVIDENCE: The revised AC-05 proof at `docs/specs/workstream-gui.md:434` asks for the exact unsupported-version refusal when the receiving hub gets an absent or unsupported version. Lines 106-109 require the receiving hub to check each mutation, but leave the request field and HTTP refusal unspecified. Lines 336 and 346 name a CLI reason. A test of that reason alone can pass through the CLI's compatibility check without exercising the receiving hub.
+PROPOSAL: Specify the mutation version field, the receiving hub's HTTP refusal and its mapping to `unsupported_api`. Send otherwise valid requests to the receiving hub with the field absent, unsupported and supported across the mutation endpoints, and assert the exact refusals and unchanged state and receipts.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06
+EVIDENCE: The revised AC-06 race at `docs/specs/workstream-gui.md:435` holds delivery of a result selected before withdrawal and requires a fresh retired-grant request to fail. It does not say to assert that the held result still delivers the original successful publication receipt or the authorized redirect. An implementation can discard the earlier result when withdrawal finishes and still pass the stated refusal check. Lines 271-280 and 406-413 distinguish the earlier authorized operation from a fresh request.
+PROPOSAL: After releasing each held response, assert the original committed receipt or authorized redirect. Then assert the refusal of the fresh request and verify that the refused request adds no receipt or navigation.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06, AC-08 and the aggregate browser procedure
+EVIDENCE: The revised AC-08 proof at `docs/specs/workstream-gui.md:436` sends the original selectors to the new authenticated origin before activating a new grant. An implementation that checks only whether any grant is active can pass that refusal, then serve the retained pairing after activation and before fresh publication. Lines 169-177, 295-297 and 396-410 require the retained report's links to stay inactive across that transition.
+PROPOSAL: Repeat the original-route check immediately after activating the new grant and before publishing the replacement report. Require retained stale text, disabled native links and zero provider navigation.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan AC-01, AC-02 and AC-03
+EVIDENCE: The revised rows at `docs/specs/workstream-gui.md:430-432` still repeat checks for known-empty and unknown history, event ID reuse across grants, exact replay after a newer publication, same-revision recovery and changed pairing retry fields. Several of the later instructions already state stronger outcomes for the same behavior. The pinned `conventions/test-strategy.md:29-43` calls for one proof per behavior at the lowest layer that can establish it.
+PROPOSAL: Keep the strongest assertion for each repeated check. Keep browser checks that independently establish visible state or navigation.
 
 ## Sources
 
