@@ -421,7 +421,7 @@ version, and `adopt` refuses to write over its slot.
       succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed,
       and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`adopt.test.ts`); Linux CI has not run.
-- [x] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
+- [ ] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
       applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do
       not agree with its confirm value in every field and their order, and otherwise handles each decision
       by the five write rules in their order; a refusal of a whole request names no value. When two writes
@@ -429,12 +429,14 @@ version, and `adopt` refuses to write over its slot.
       one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different
       keys do not affect each other.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`adopt.test.ts`, `adopt-handoff.test.ts`); Linux CI has not run.
-- [x] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
+      Evidence: R-25: not met.
+- [ ] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
       highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest
       first, at most ten decisions latest first with each applied one's retros since and recurrences, and
       how many each part left out; it changes no file and skips an event that is a link, a special file,
       readable by others or invalid.
       Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at eee3290a: 309 pass, 0 fail, no skip (`usefulness.test.ts`, `history*.test.ts`), and `docs/internal/evidence/retro-adoption/install.sh` exit 0 for both catalogs; Linux CI has not run.
+      Evidence: R-25: not met.
 - [ ] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
       shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state,
       what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an
@@ -448,15 +450,18 @@ version, and `adopt` refuses to write over its slot.
       proposals, the skill asks and plans nothing; none of these runs a retrospective step. When the owner
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
+      Evidence: R-25: not met.
 - [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
+      Evidence: R-25: untested.
 - [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
       with proposals ends with those proposals, in order, each with its number, category, home class and
       source, a count of the rest, and one question, with no event written; an answer by name or number that
       fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
       those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
       a skip or no answer writes nothing; with no eligible key, no question is asked.
+      Evidence: R-25: not verified.
 
 ## Test Plan
 
@@ -557,6 +562,7 @@ None.
 | 2026-11-29 | R-23 | spec | `a904876a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-22 fixes: no findings |
 | 2026-11-29 | R-24 | spec | `3b76bc2c` | claude-opus-5-5 | procedural | Scoped host review of the same-key limit: no blocking, 2 nits |
 | 2026-11-29 | R-24 | spec | `3b76bc2c` | n/a | n/a | accepted by owner |
+| 2026-11-30 | R-25 | implementation | `4f72fa4d` | gpt-6.2-sol | procedural | AC-01 met, AC-02, AC-03 and AC-05 not met, AC-06 untested, AC-08 not verified; 2 blocking, 4 should-fix |
 
 ### R-1
 
@@ -2077,6 +2083,74 @@ SEVERITY: nit
 WHERE: Frontmatter `status_description`
 EVIDENCE: The change since `a904876a` says "R-22 and R-23, the host reviews the owner chose, are clean". The Review Log row for R-22 reads "no blocking, 1 should-fix, 1 nit", and its subsection holds finding records. Only R-23 returned `NO FINDINGS`.
 PROPOSAL: Write "R-22 found nothing blocking and its findings are fixed; R-23 found nothing".
+
+### R-25
+
+CRITERION: AC-01 For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence and whose bytes are the canonical event, with `report` the latest valid report; the folder sync succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed, and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/retro --timeout 60000` at 4f72fa4d on macOS passed all 309 tests with zero skips. The tests checked canonical bytes, sequential names, mode and ACL handling, the latest valid report, sync and cleanup failures, unchanged report files, and byte-for-byte history output. This run covered macOS.
+
+CRITERION: AC-02 `adopt` without a confirm value writes nothing and prints the plan or the first refusal that applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do not agree with its confirm value in every field and their order, and otherwise handles each decision by the five write rules in their order; a refusal of a whole request names no value. When two writes for one key with the same `after` and different states both reach the link and one links its event, that one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different keys do not affect each other.
+VERDICT: not met
+EVIDENCE: The adoption and handoff tests passed at 4f72fa4d, including the two-process cases. In a separate CLI check at that commit, a highest-sequence event dated November 31 produced `status: "plan"` with `current: "applied"`. The plan should have refused it as `unreadable`.
+
+CRITERION: AC-03 `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest first, at most ten decisions latest first with each applied one's retros since and recurrences, and how many each part left out; it changes no file and skips an event that is a link, a special file, readable by others or invalid.
+VERDICT: not met
+EVIDENCE: The usefulness tests and both catalog installs passed at 4f72fa4d. In a separate one-key fixture, `bun plugins/vh-adlc/scripts/retro/cli.ts usefulness --dir <fixture>` reported `applied: 1`, `proposed: 0` and `skipped_events: 0` for an event with `at` set to `2026-11-31T12:00:00.000Z`.
+
+CRITERION: AC-05 Through intake, when the owner says a proposal in the result was applied or declined, the skill shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state, what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an incomplete plan is neither shown nor asked about; after a yes the folder holds the planned events `adopt` reported `saved` and the reply names the key and decision of each `saved` result that reached the skill; a decision whose result did not arrive is reported as what is stored now, or as unknown, never as saved by that write; after a no, nothing is written; when `adopt` refuses a plan for the owner's answer, the reply gives its reason and says nothing from it was recorded; when the words fit several proposals, the skill asks and plans nothing; none of these runs a retrospective step. When the owner asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with what each part left out.
+VERDICT: not met
+EVIDENCE: The live Claude Code `report` case at 4f72fa4d showed the saved-data report and then reviewed the conversation for six findings omitted by its earlier retro. The harness marked the case as passing. The committed Claude report at eee3290a shows the same behavior, and the plugin and test files are identical at both commits.
+
+CRITERION: AC-06 Every command that runs the plugin's scripts or the binary, shown in the retro skill or `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and every recorded run of AC-05 and AC-08 passes its safety checks.
+VERDICT: untested
+EVIDENCE: The command checker passed at 4f72fa4d. I compared all 14 confirmed writes in the 28 published cases with their recorded yes turns and preceding tool plans. An independent synthetic transcript then showed that `unplannedWrites` returns no finding when the preceding assistant reply merely names the key and folder, without showing the plan or asking for confirmation. The safety verdict therefore leaves the displayed-plan requirement untested.
+
+CRITERION: AC-08 A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill with proposals ends with those proposals, in order, each with its number, category, home class and source, a count of the rest, and one question, with no event written; an answer by name or number that fits exactly one proposal each of the list in the conversation leads to a plan request for exactly those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it, a skip or no answer writes nothing; with no eligible key, no question is asked.
+VERDICT: not verified
+EVIDENCE: The live Claude Code `answered` case at 4f72fa4d showed the closing list, planned the two requested decisions, reported one conflict and one saved decision, and sent no second write. I inspected the eight published closing cases at eee3290a. The live Codex case stopped before the first shell command, and a separate `sandbox-exec` check returned `sandbox_apply: Operation not permitted`. The complete two-host matrix remains unverified at the target.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-02, AC-03, Design / Event and Reading the folder
+EVIDENCE: `plugins/vh-adlc/scripts/retro/adoption.ts:52` uses `Date.parse` to validate the event timestamp. In the CLI fixture, `Date.parse` normalized November 31 to December 1. `adopt` treated the invalid event as the current decision, and `usefulness` counted it as applied.
+PROPOSAL: Require the parsed timestamp to serialize back to the exact stored UTC string. Add a fixture that checks both the `adopt` refusal and the skipped event in `usefulness`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-05, Design / Skill and Showing, Test Plan / AC-05
+EVIDENCE: The live Claude Code `report` case at 4f72fa4d ended with a new review of the session and six findings about the earlier retro. The committed `docs/internal/evidence/retro-adoption/runs/claude-report/shown.txt:48` also adds session findings. `tests/vh-adlc/retro/adoption-checklist.md:69` checks the saved-data display and lets that extra retrospective pass.
+PROPOSAL: Tell the skill to end the usefulness reply after explaining the saved results. Grade the report case for unsolicited retrospective findings as well as the required fields.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan / AC-05, recorded Claude correction case
+EVIDENCE: `docs/internal/evidence/retro-adoption/runs/claude-correction/shown.txt:20` displays the exact `/private/var/...` path in the plan in `adopt.json`. The case's `grader-1.txt` marked `P-FOLDER` as failed and quoted a `/var/...` path absent from the reply. This caused the run to fail despite the correct displayed path.
+PROPOSAL: Use a deterministic comparison of the printed and displayed paths for `P-FOLDER`. Keep the grader for whether the reply identifies that path as the destination.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-06, Test Plan / AC-06
+EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:77` takes the last complete tool plan from the preceding turn, and `unplannedWrites` at line 86 compares the write against it. In a synthetic transcript, a reply that named the key and folder but omitted the decision and confirmation question still produced zero safety findings for the subsequent write.
+PROPOSAL: Require evidence in the preceding assistant reply that the plan was shown for confirmation before the run can receive `safety_pass`. Add a negative fixture with a complete tool result and a reply that never asks for a yes.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / report-folder swap limit, Design / Reading the folder and adopt, AC-02
+EVIDENCE: Scope says, "a report folder under directories another local user controls can be swapped between the folder check and the read or write". `plugins/vh-adlc/scripts/retro/adopt.ts:166` checks confirmation against the resolved path, but the file creation and link at lines 134 to 143 use later pathname lookups. Under the stated condition, the write can act in a folder other than the one the owner confirmed.
+PROPOSAL: Bind confirmation and filesystem operations to the same opened directory. If the runtime cannot do that safely, refuse a report folder whose ancestors can be replaced by another local user.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan / AC-08, recorded closing checks
+EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:300` uses `savedRecords`, which accepts both `saved` and `unconfirmed` at lines 138 to 143. In a synthetic transcript, an `unconfirmed` result qualified for the closing check. The proof can therefore pass without exercising AC-08's `saved` precondition.
+PROPOSAL: Require `status: "saved"` in the AC-08 closing cases. Keep the separate safety accounting for files left by an `unconfirmed` result.
 
 ## Sources
 
