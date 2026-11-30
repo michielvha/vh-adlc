@@ -22,7 +22,10 @@ function setup(path: string) {
   const clock = { wallMs: start, continuousMs: 1_000 };
   const open = () => new HubStore(path, binding, () => ({ ...clock }));
   let hub = open();
-  const activate = (maxAgeMs = age) => ({ schemaVersion: 1, ...hub.activate(admin, { schemaVersion: 1, maxAgeMs }) });
+  const activate = (maxAgeMs = age) => {
+    const { storeId, grantGeneration } = hub.metadata(admin);
+    return { schemaVersion: 1, ...hub.activate(admin, { schemaVersion: 1, storeId, grantGeneration, maxAgeMs }) };
+  };
   const prepared = (at = start, title = "Cookie wait") => JSON.stringify({
     schemaVersion: 1, command: "prepare", status: "prepared",
     report: { schemaVersion: 1, ...binding, observedAt: new Date(at).toISOString(),
@@ -108,6 +111,28 @@ test("restart retires links and preserves same-store receipts but never accepts 
     fault(() => other.receipt(admin, request), 409, "scope_mismatch", "storeId");
     expect(other.view(browser).state).toBe("empty");
   } finally { other.close(); }
+}));
+
+test("activation requires the exact generation confirmed by the owner", () => fixture((f) => {
+  const first = f.hub.metadata(admin);
+  const input = { schemaVersion: 1, storeId: first.storeId, grantGeneration: first.grantGeneration };
+  fault(() => f.hub.activate(admin, { schemaVersion: 1 }), 422, "invalid_report", "grantGeneration");
+  const winner = f.hub.activate(admin, input);
+  const active = f.hub.metadata(admin);
+  expect(active.grantId).toBe(winner.grantId);
+  expect(active.grantGeneration).not.toBe(first.grantGeneration);
+  fault(() => f.hub.activate(admin, input), 409, "conflict", "grantGeneration");
+  expect(f.hub.metadata(admin)).toEqual(active);
+
+  f.hub.withdraw(admin, { schemaVersion: 1, ...winner });
+  const withdrawn = f.hub.metadata(admin);
+  fault(() => f.hub.activate(admin, { ...input, grantGeneration: active.grantGeneration }), 409, "conflict", "grantGeneration");
+  expect(f.hub.metadata(admin)).toEqual(withdrawn);
+  f.restart();
+  const restarted = f.hub.metadata(admin);
+  fault(() => f.hub.activate(admin, { ...input, grantGeneration: withdrawn.grantGeneration }), 409, "conflict", "grantGeneration");
+  expect(f.hub.metadata(admin)).toEqual(restarted);
+  expect(f.hub.activate(admin, { ...input, grantGeneration: restarted.grantGeneration }).grantId).toBeString();
 }));
 
 test("effective time keeps advancing after a forward step, with sleep and corrected wall time", () => fixture(({ hub, activate, issue, clock }) => {
@@ -200,3 +225,30 @@ test("Codex pairing is scoped to an existing local chat and its exact request", 
   expect(hub.pair(admin, "set", input)).toEqual(pairing);
   fault(() => hub.pair(admin, "set", { ...input, provider: "claude" }), 409, "conflict", "requestId");
 }));
+
+test("the two publication requests accept equivalent UTC offsets and distinguish invalid shape from syntax",
+  () => fixture(({ hub, activate, prepared }) => {
+    const grant = activate();
+    const before = hub.view(browser);
+    const target = { ...grant, baseRevision: 0, observedAt: "2026-11-30T14:00:00+02:00", eventId: "offset-event" };
+    fault(() => hub.publish(admin, "["), 400, "invalid_report");
+    fault(() => hub.publish(admin, "[]"), 422, "invalid_report", "body");
+    expect(hub.view(browser)).toMatchObject({ revision: before.revision, report: before.report });
+    expect(hub.receipt(admin, target)).toBeNull();
+    const confirmedAt = "2026-11-30T11:59:58.000Z";
+    const otherAt = "2026-11-30T11:59:59.000Z";
+    for (const nestedAt of [confirmedAt, otherAt]) {
+      const request = { ...target, observedAt: confirmedAt };
+      const { attemptId } = hub.issueAttempt(admin, request);
+      fault(() => hub.publish(admin, JSON.stringify({ ...request, attemptId, observedAt: otherAt,
+        prepared: prepared(Date.parse(nestedAt)) })), 409, "conflict", "observedAt");
+      expect(hub.view(browser)).toMatchObject({ revision: before.revision, report: before.report });
+      expect(hub.receipt(admin, target)).toBeNull();
+    }
+    const { attemptId } = hub.issueAttempt(admin, target);
+    const result = hub.publish(admin, JSON.stringify({
+      ...target, attemptId, observedAt: "2026-11-30T09:00:00-03:00", prepared: prepared(),
+    }));
+    expect(result.revision).toBe(1);
+    expect(hub.view(browser).report?.observedAt).toBe("2026-11-30T12:00:00.000Z");
+  }));

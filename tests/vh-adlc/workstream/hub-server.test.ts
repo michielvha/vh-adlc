@@ -77,8 +77,15 @@ macTest("the private browser and Unix-socket roles reject invalid requests befor
       expect((await machine(scope + "/meta", { Authorization: "Bearer " + hub.browserSecret })).status).toBe(403);
       expect((await machine(scope + "/meta", { Authorization: admin, "Sec-Fetch-Site": "same-origin" })).status).toBe(403);
       expect((await machine("/api/v1/other/mac/meta", { Authorization: admin })).status).toBe(404);
+      const initial = await (await machine(scope + "/meta", { Authorization: admin })).json();
+      const missing = await machine(scope + "/activate", { Authorization: admin }, { schemaVersion: 1 });
+      expect(missing.status).toBe(422);
+      expect(await missing.json()).toMatchObject({ field: "grantGeneration" });
+      expect(await (await machine(scope + "/meta", { Authorization: admin })).json()).toEqual(initial);
       for (const schemaVersion of [undefined, 7, 1]) {
-        const response = await machine(scope + "/activate", { Authorization: admin }, { schemaVersion });
+        const response = await machine(scope + "/activate", { Authorization: admin }, {
+          schemaVersion, storeId: initial.storeId, grantGeneration: initial.grantGeneration,
+        });
         expect(response.status).toBe(schemaVersion === 1 ? 200 : 422);
         if (schemaVersion !== 1) expect(await response.json()).toMatchObject({ reason: "unsupported_api", field: "schemaVersion" });
       }
@@ -114,6 +121,16 @@ macTest("unsafe paths and unrelated TLS fail, and a new process identity retires
       expect((await request(second.url, f.cert, scope + "/view", {
         Authorization: "Basic " + btoa("owner:" + first.browserSecret),
       })).status).toBe(403);
+      const databasePath = join(f.stateDir, "dashboard.sqlite");
+      const original = readFileSync(databasePath);
+      const forbidden = await fetch("http://workstream-admin.localhost" + scope + "/pair", {
+        unix: second.socket, method: "POST",
+        headers: { authorization: "Bearer " + first.adminSecret, "content-type": "application/json" },
+        body: JSON.stringify({ schemaVersion: 1, pairingProtocol: 2 }),
+      });
+      expect(forbidden.status).toBe(403);
+      expect(await forbidden.json()).toMatchObject({ reason: "bad_credentials" });
+      expect(readFileSync(databasePath)).toEqual(original);
     } finally { second.close(); }
   } finally { f.remove(); }
 });

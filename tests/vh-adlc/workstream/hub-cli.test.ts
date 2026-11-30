@@ -81,7 +81,7 @@ async function fixture(use: (f: {
     const special = await behavior?.(action, input, socket);
     if (special) return special;
     switch (action) {
-      case "meta": return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1,
+      case "meta": return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1, grantGeneration: "generation-test",
         pairingProtocol: 2, nativeChatProviders: ["claude", "codex"] });
       case "activate": return Response.json({ ...ids, maxAgeMs: input.maxAgeMs });
       case "attempt": return Response.json({ attemptId: "attempt-test" });
@@ -112,6 +112,44 @@ async function fixture(use: (f: {
 }
 
 const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("activation refuses an older hub before confirmation and sends the current generation when supported", async () => {
+  await fixture(async ({ tty, requests }) => {
+    const result = await tty("activate");
+    expect(result.exitCode).toBe(2);
+    expect(result.records).toMatchObject([{ command: "activate", status: "refused", reason: "unsupported_api" }]);
+    expect(result.terminal).not.toContain("Activate this publishing grant?");
+    expect(requests.map(({ action }) => action)).toEqual(["meta"]);
+    const withdrawn = await tty("withdraw");
+    expect(withdrawn.exitCode).toBe(0);
+    expect(withdrawn.records).toMatchObject([{ command: "withdraw", status: "withdrawn", ...ids }]);
+    expect(requests.map(({ action }) => action)).toEqual(["meta", "meta", "withdraw"]);
+    expect(requests.at(-1)?.input).toEqual({ schemaVersion: 1, storeId: ids.storeId, grantId: ids.grantId });
+  }, (action) => {
+    if (action === "meta") return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1 });
+    if (action === "withdraw") return Response.json(ids);
+  });
+  await fixture(async ({ tty, requests }) => {
+    expect((await tty("activate")).exitCode).toBe(0);
+    expect(requests.at(-1)).toMatchObject({ action: "activate", input: { grantGeneration: "generation-test" } });
+  });
+});
+
+macTest("an uncertain administrative mutation is not replayed and the owner can inspect the resulting pairing", async () => {
+  const url = "https://claude.ai/code/session_test";
+  await fixture(async ({ tty, requests }) => {
+    const outcome = await tty("pair", ["--question", "cookie", "--url", url, "--request-id", "recovery-test"]);
+    expect(outcome.exitCode).toBe(3);
+    expect(outcome.records).toMatchObject([{ command: "pair", status: "unconfirmed", requestId: "recovery-test" }]);
+    expect(requests.filter(({ action }) => action === "pair")).toHaveLength(1);
+    const before = requests.length;
+    const status = await tty("status", ["--question", "cookie"]);
+    expect(status.exitCode).toBe(0);
+    expect(status.records).toMatchObject([{ command: "status", status: "current", pairingId: "current-pairing", destination: url }]);
+    expect(requests.slice(before).map(({ action }) => action)).toEqual(["meta", "question"]);
+  }, (action) => action === "pair" ? Response.json({ reason: "state_unavailable" }, { status: 503 }) :
+    action === "question" ? Response.json({ pairingId: "current-pairing", destination: url, question: { id: "cookie", title: "Cookie wait" } }) : undefined);
+});
 
 macTest("owner CLI refuses redirected nonterminal execution before touching a hub", () => {
   const run = Bun.spawnSync([process.execPath, cli, "hub", "publish", ...scope],
