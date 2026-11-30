@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
-import { startHub } from "../../../plugins/vh-adlc/scripts/workstream/hub-server";
+import { namedStoreDir, startHub } from "../../../plugins/vh-adlc/scripts/workstream/hub-server";
 
 const binding = { workspaceId: "local", workstreamId: "mac", source: "Mac" };
 const scope = "/api/v1/local/mac";
@@ -148,6 +148,41 @@ macTest("an unsupported store is left byte-identical and no administrator socket
     expect(readFileSync(path)).toEqual(original);
     expect(await Bun.file(join(f.stateDir, "owner.sock")).exists()).toBe(false);
   } finally { f.remove(); }
+});
+
+macTest("a named current hub uses its own issuer and leaves the preceding unnamed store alone", async () => {
+  const preceding = fixture();
+  const currentIssuer = fixture();
+  try {
+    const previousDb = join(preceding.stateDir, "dashboard.sqlite");
+    const previousStage = join(preceding.stateDir, ".leaf-interrupted");
+    const db = new Database(previousDb);
+    db.exec("PRAGMA user_version=1; CREATE TABLE preserved (value TEXT); INSERT INTO preserved VALUES ('previous report')");
+    db.close();
+    chmodSync(previousDb, 0o600);
+    mkdirSync(previousStage, { mode: 0o700 });
+    const marker = join(previousStage, "marker");
+    writeFileSync(marker, "keep this stage", { mode: 0o600 });
+    const protectedPaths = [previousDb, preceding.cert, preceding.key, marker];
+    const original = protectedPaths.map(path => readFileSync(path));
+
+    for (const invalid of [undefined, "", "..", "../old", "same\n", "_first", "x".repeat(42)]) {
+      expect(() => namedStoreDir(preceding.stateDir, invalid)).toThrow("Use --store");
+      expect(protectedPaths.map(path => readFileSync(path))).toEqual(original);
+    }
+    const selected = namedStoreDir(preceding.stateDir, "same");
+    expect(selected).toBe(join(preceding.stateDir, "stores-v2", "same"));
+    mkdirSync(join(preceding.stateDir, "stores-v2"), { mode: 0o700 });
+    mkdirSync(selected, { mode: 0o700 });
+    copyFileSync(currentIssuer.cert, join(selected, "issuer.pem"));
+    copyFileSync(currentIssuer.key, join(selected, "issuer-key.pem"));
+    const hub = await startHub({ ...binding, stateDir: selected, settingsDir: preceding.stateDir });
+    try {
+      expect((await request(hub.url, currentIssuer.cert, "/")).status).toBe(401);
+      await expect(request(hub.url, preceding.cert, "/")).rejects.toThrow();
+      expect(protectedPaths.map(path => readFileSync(path))).toEqual(original);
+    } finally { hub.close(); }
+  } finally { currentIssuer.remove(); preceding.remove(); }
 });
 
 macTest("authorized HTTPS navigation emits the exact Codex handoff and retired links have no destination", async () => {

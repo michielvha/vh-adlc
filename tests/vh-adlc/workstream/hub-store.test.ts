@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { HubStore } from "../../../plugins/vh-adlc/scripts/workstream/hub-store";
@@ -113,6 +113,101 @@ test("restart retires links and preserves same-store receipts but never accepts 
   } finally { other.close(); }
 }));
 
+test("startup rejects a populated preceding store or foreign database without altering bytes", () => {
+  const directory = mkdtempSync(join(tmpdir(), "vh-dashboard-previous-store-"));
+  try {
+    for (const [label, diskVersion] of [["previous", 1], ["foreign", 0]] as const) {
+      const path = join(directory, label + ".sqlite");
+      const legacy = new Database(path);
+      legacy.exec("CREATE TABLE retained_report (value TEXT NOT NULL); INSERT INTO retained_report VALUES ('preserve me');");
+      if (diskVersion === 1) legacy.exec("PRAGMA user_version = 1;");
+      legacy.close();
+      const before = readFileSync(path);
+      expect(() => new HubStore(path, binding, () => ({ wallMs: start, continuousMs: 1_000 })))
+        .toThrow(diskVersion === 1 ? "Use --store with a fresh name" : "Unsupported dashboard store schema");
+      expect(readFileSync(path).equals(before)).toBe(true);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("startup binds the optional repository and preserves receipts through matching restarts", () => fixture((f) => {
+  const grant = f.activate();
+  const body = f.issue(grant, "retained");
+  const receipt = f.hub.publish(admin, JSON.stringify(body));
+  f.close();
+  const before = readFileSync(f.path);
+  const different = { ...binding, repository: "https://github.com/example/dashboard-fixture" };
+  const clock = () => ({ ...f.clock });
+  expect(() => new HubStore(f.path, different, clock)).toThrow("Dashboard store binding does not match");
+  expect(readFileSync(f.path).equals(before)).toBe(true);
+
+  const current = new HubStore(f.path, binding, clock);
+  try { expect(current.receipt(admin, body)).toEqual(receipt); }
+  finally { current.close(); }
+}));
+
+test("binding refusal allows SQLite recovery only in the selected store", () => fixture((f) => {
+  const grant = f.activate();
+  const request = f.issue(grant, "retained-before-crash");
+  const publication = f.hub.publish(admin, JSON.stringify(request));
+  const pairing = f.hub.pair(admin, "set", { ...grant, pairingProtocol: 2, revision: publication.revision,
+    requestId: "retained-pairing", questionId: "cookie", expectedPairingId: null,
+    url: "https://claude.ai/code/session_test" });
+  f.close();
+  const seed = new Database(f.path);
+  seed.exec("CREATE TABLE fixture_padding (data BLOB); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<64) "
+    + "INSERT INTO fixture_padding SELECT zeroblob(4096) FROM n;");
+  seed.close();
+
+  const interrupt = Bun.spawnSync([process.execPath, "-e", `
+    import { Database } from "bun:sqlite";
+    const db = new Database(Bun.argv[1]);
+    db.exec("PRAGMA cache_size=2; PRAGMA cache_spill=ON; PRAGMA journal_mode=DELETE; PRAGMA synchronous=OFF; BEGIN IMMEDIATE; "
+      + "UPDATE state SET value='uncommitted'; DELETE FROM pairing_receipts; DELETE FROM publication_receipts; "
+      + "UPDATE fixture_padding SET data=randomblob(4096);");
+    process.kill(process.pid, "SIGKILL");
+  `, f.path]);
+  expect(interrupt.signalCode).toBe("SIGKILL");
+
+  const other = f.path + ".inactive";
+  const control = f.path + ".control";
+  const suffix = "-journal";
+  expect(readFileSync(f.path + suffix).subarray(0, 8).toString("hex")).toBe("d9d505f920a163d7");
+  for (const destination of [other, control]) {
+    copyFileSync(f.path, destination);
+    copyFileSync(f.path + suffix, destination + suffix);
+  }
+  const untouched = [readFileSync(other), readFileSync(other + suffix)];
+  const clock = () => ({ ...f.clock });
+  const snapshot = (path: string) => {
+    const database = new Database(path);
+    try { return ["identity", "state", "publication_receipts", "pairing_receipts"]
+      .map(table => database.query("SELECT * FROM " + table).all()); }
+    finally { database.close(); }
+  };
+  const original = snapshot(control);
+  for (const mismatch of [{ workspaceId: "another" }, { workstreamId: "windows" }, { source: "Wrong source" },
+    { repository: "https://github.com/wrong/repo" }]) {
+    copyFileSync(other, f.path);
+    copyFileSync(other + suffix, f.path + suffix);
+    expect(() => new HubStore(f.path, { ...binding, ...mismatch }, clock)).toThrow("Dashboard store binding does not match");
+    expect(existsSync(f.path + suffix)).toBe(false);
+    expect(snapshot(f.path)).toEqual(original);
+  }
+  expect([readFileSync(other), readFileSync(other + suffix)]).toEqual(untouched);
+
+  const recovered = new HubStore(f.path, binding, clock);
+  try {
+    expect(recovered.view(browser).report?.questions[0].title).toBe("Cookie wait");
+    expect(recovered.receipt(admin, request)).toEqual(publication);
+    const fixtureDb = new Database(f.path, { readonly: true });
+    try {
+      const { value } = fixtureDb.query<{ value: string }, []>("SELECT value FROM pairing_receipts").get()!;
+      expect(JSON.parse(value)).toEqual(pairing);
+    } finally { fixtureDb.close(); }
+  } finally { recovered.close(); }
+}));
+
 test("activation requires the exact generation confirmed by the owner", () => fixture((f) => {
   const first = f.hub.metadata(admin);
   const input = { schemaVersion: 1, storeId: first.storeId, grantGeneration: first.grantGeneration };
@@ -140,11 +235,16 @@ test("effective time keeps advancing after a forward step, with sleep and correc
   const first = issue(grant, "event-1");
   hub.publish(admin, JSON.stringify(first));
   const pending = issue(grant, "event-2");
+  const original = hub.view(browser);
+  const originalReceipt = hub.receipt(admin, first);
   clock.wallMs = start + age - 600_000;
   expect(hub.view(browser)).toMatchObject({ state: "fresh", remainingMs: 600_000 });
   clock.wallMs = start - 60_000;
   fault(() => issue(grant, "future"), 422, "invalid_report", "observedAt");
   fault(() => hub.publish(admin, JSON.stringify(pending)), 422, "invalid_report", "observedAt");
+  expect(hub.view(browser)).toMatchObject({ revision: original.revision, report: original.report });
+  expect(hub.receipt(admin, first)).toEqual(originalReceipt);
+  expect(hub.receipt(admin, pending)).toBeNull();
   clock.wallMs = start;
   const afterCorrection = issue(grant, "event-3");
   clock.continuousMs += 600_000; // mach_continuous_time includes elapsed sleep time.

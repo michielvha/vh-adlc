@@ -72,7 +72,15 @@ macTest("both marketplaces select a complete exact revision and rollback retains
     const update = f.select("codex", second);
     expect(update.exitCode, update.stderr.toString()).toBe(0);
     expect(readFileSync(f.markerAt(second), "utf8")).toBe("second");
-    expect(f.launch("exec", "--help").stdout.toString()).toContain("hub serve");
+    const help = f.launch("exec", "--help").stdout.toString();
+    expect(help).toContain("hub serve --workspace ID --workstream ID --source LABEL --store NAME");
+    const cli = join(repo, "plugins/vh-adlc/scripts/workstream/cli.ts");
+    for (const options of [[], ["--store", "../other"], ["--store", "old\n"]]) {
+      const refused = Bun.spawnSync([process.execPath, cli, "hub", "serve", "--workspace", "local",
+        "--workstream", "mac", "--source", "Fixture", ...options], { stdout: "pipe", stderr: "pipe" });
+      expect(refused.exitCode).not.toBe(0);
+      expect(refused.stderr.toString()).toContain("Use --store with a dashboard store name");
+    }
     expect(f.launch("select", first).exitCode).toBe(0);
     expect(readFileSync(join(f.install, "current"), "utf8").trim()).toBe(first);
     expect(readFileSync(f.markerAt(second), "utf8")).toBe("second");
