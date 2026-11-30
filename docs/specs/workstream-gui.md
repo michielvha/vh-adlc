@@ -331,6 +331,7 @@ None.
 | 2026-11-30 | R-11 | spec | `74ca7ca71d1749b0d11c528c2a50e69a6580faf4` | gpt-6.2-sol | procedural | 6 blocking, 5 should-fix, 0 nit |
 | 2026-11-30 | R-12 | spec | `df94ec20a37305136d7c0fdd023be90a89b507b6` | gpt-6.2-sol | procedural | 0 blocking, 11 should-fix, 0 nit |
 | 2026-11-30 | R-13 | spec | `37cdcf23e163ba8e4009178deed41bf1566ed2ad` | gpt-6.2-sol | procedural | 2 blocking, 8 should-fix, 0 nit |
+| 2026-11-30 | R-14 | spec | `745cb90a140693cbbafd35a1a3bcd6ecee645dfc` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 0 nit |
 
 ### R-1
 
@@ -1617,6 +1618,113 @@ SEVERITY: should-fix
 WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-04 and AC-08, Test Plan AC-01, AC-04 and AC-08
 EVIDENCE: The revision links an ordinary answer only when the ledger points to its comment. The ordinary procedure puts the answer on the work-item issue and directs the sub-session there without requiring a ledger pointer. AC-01 adds that pointer as a separate fixture step and leaves the usual comment-only case untested. The design also excludes fetching comments as delivery evidence without saying whether a history link itself triggers a forge read. `docs/specs/workstream-gui.md:89-91,202-203,315-335,428-430,477,483`; `plugins/vh-adlc/references/orchestrate.md:119,152`.
 PROPOSAL: State what history can show when an answer exists only as a work-item comment and whether a recorded link is displayed without fetching it. Exercise the ordinary comment-only procedure as well as a ledger entry with an explicit same-repository comment link.
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, Product feature list increment 1), Scope, Design (Browser and owner API, Preparation and publishing), AC-02 and AC-06, Test Plan AC-02 and AC-06
+EVIDENCE: The revision replaces the publisher capability with shared administrator authentication but retains Scope's claim that only the trusted publisher can submit a report. The API checks the administrator credential and grant. The confirmation happens entirely in the CLI. The hub has no way to distinguish a confirmed CLI submission from another request carrying the same administrator authority. `docs/specs/workstream-gui.md:29-40,65,75,135-150,165-173,197-200`.
+PROPOSAL: State that the administrator credential authorizes publication under the active grant and that the installed CLI enforces preview and confirmation for its operator. If the owner requires the hub itself to enforce confirmation, resolve that authority requirement before accepting the design.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation), AC-05, Test Plan AC-05 and installed-candidate procedure
+EVIDENCE: The revision protects the installed payload and its ancestors. Neither the installation rule nor the proof establishes who controls the source supplying that payload during installation or update. Copying an untrusted local marketplace payload into an owner-only directory can pass the installed-file checks, then execute that payload under the account that holds the keys and credentials. Both marketplace entries use local paths. `docs/specs/workstream-gui.md:35-39,89-108,278,290,294-300`; `.agents/plugins/marketplace.json:18-21`; `.claude-plugin/marketplace.json:18-19`.
+PROPOSAL: Define the owner-trusted source for production installation and updates, including how local marketplace sources are admitted. Check that the untrusted account cannot substitute the source or change what the owner launcher executes during an update.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, Product feature list increment 1), Scope, Design (Preparation and publishing, Dashboard and native links), AC-03 and AC-08, Test Plan AC-03 and AC-08
+EVIDENCE: The revised report schema requires unique in-view IDs but gives the hub no way to distinguish a stable source identity from a generated display ID. The Mac adapter hashes question text and derives its session ID from the work item's name. Repeating the text or replacing the session behind the same work item can preserve both apparent selectors even though the original approval does not cover the new decision or session. The revised proof uses per-view questions but does not check this behavior against the actual Mac format. `docs/specs/workstream-gui.md:23-27,176-195,254-269,288`; `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:18-19,80-83,104-123`.
+PROPOSAL: Define how the report distinguishes explicit, unambiguous source identity from display IDs and how it detects a replaced session. Require confirmation whenever either identity cannot be established, and exercise the real Mac format, a replaced session and a missing intervening decision.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (Browser and owner API), AC-05, Test Plan AC-05
+EVIDENCE: The revised proof requires two genuine hub starts on the same port. The production startup contract always asks the OS to assign the port, and the proof supplies no supported way to select the previous port. A conforming candidate can choose different ports on every observed restart. `docs/specs/workstream-gui.md:35-36,117-126,278,290`.
+PROPOSAL: Check that genuine hub starts produce different hostnames regardless of their assigned ports. Test the retired URL separately by binding each substitute listener to the first hub's released port.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Product feature list increment 1), Scope, Design (Browser and owner API, Preparation and publishing), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04 and AC-08
+EVIDENCE: The revision puts preparation and publication on opposite sides of the OS-account boundary. The opt-in record contains only the workstream and enabled flag, while the report must also carry the workspace and the owner-chosen source label exactly as the hub expects. Preparation emits a `prepared` envelope containing `report`, whereas publication takes the report itself. The proof names both commands without specifying how a real orchestrator obtains the public binding values or how the owner transfers and extracts the prepared bytes. `docs/specs/workstream-gui.md:29-39,144-172,176-180,210-218,287,289,292`.
+PROPOSAL: Specify the nonsecret inputs that let preparation produce the accepted binding and document one owner-mediated transfer from harness output to publisher stdin. Run both orchestration entry points through that transfer under the separate UIDs, including an owner-disabled direct invocation.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The revision drops the two-hour default without stating whether the owner must supply an interval. It bounds expiry by a hub check before confirmation, but leaves the inputs and deadline calculation for that check unspecified. A clock step during the confirmation prompt is distinct from the test's clock step after expiry. `docs/specs/workstream-gui.md:35-40,144-150,165-172,202-208,235-240,264-268,287`.
+PROPOSAL: State the default or require an explicit finite interval. Define the age and deadline captured before confirmation, how prompt time consumes that window, and the outcome if the report expires while the owner is reviewing it. Test a backward clock step during confirmation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Design (Preparation and publishing, Dashboard and native links), AC-01, AC-02, AC-03 and AC-08, Test Plan AC-02 and AC-08
+EVIDENCE: The revised publisher reads the current base revision after it receives a previously prepared report. A report observed before the currently displayed one can therefore get a fresh base revision and replace the newer view while both are within the age limit. The stale-revision test exercises two submissions against one base and leaves this ordinary sequential case open. `docs/specs/workstream-gui.md:5,23-32,65,165-184,197-208,274-276,287,292`.
+PROPOSAL: Define what the owner publisher does when the selected report predates the current observation. Check two separately prepared reports submitted in reverse observation order, with a freshly read base revision for each.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: An exact publish replay carries the base revision the original commit already advanced. A pairing retry can likewise carry the version that a subsequent disable advanced. The revised transaction rules promise original receipts and also reject stale versions, without saying which check takes precedence. Receipt lookup after a lost response and rejection of changed request IDs can both pass while exact retries fail. `docs/specs/workstream-gui.md:197-200,214-224,254-262,287-288,291-292`.
+PROPOSAL: After current authorization and binding checks, resolve an exact committed replay before rejecting a stale mutation revision or version. Test original receipt equality and unchanged state after a later publication and after a pairing disable.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08
+EVIDENCE: The revised expiry rule says that once a report is stale it cannot become fresh again. The glossary also calls a retained report stale after a failed refresh, even if its grant and age remain valid. The text leaves two outcomes for a successful read of the same revision after a brief outage, and it does not say when a retained tab must disable its links between reads. `docs/specs/workstream-gui.md:149-150,202-208,228-242,264-268,287,292`.
+PROPOSAL: Distinguish a failed read that can recover on the same revision from permanent ineligibility caused by age or a retired grant. Define when an open or resumed tab disables links, and test same-revision recovery before expiry and continued refusal after expiry.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Product feature list increment 1), Design (Browser and owner API, Dashboard and native links), AC-03, AC-05, AC-06 and AC-08, Test Plan AC-03, AC-05, AC-06 and AC-08
+EVIDENCE: The revised design requires the owner to open the link and the hub to check the current pairing before redirecting. It specifies `no-store` for workstream data but leaves native redirect responses and speculative browser navigation implicit. The wrong-selector and withdrawal checks can pass without ever repeating a previously successful navigation through the browser's normal cache. `docs/specs/workstream-gui.md:23-27,65,129-133,228-242,264-269,288,290-292`.
+PROPOSAL: Apply the no-store policy explicitly to native redirect responses and ensure the dashboard does not request or prefetch those routes before activation. In a real browser, open a working link, disable or replace its pairing, then follow that same link again and verify that no provider navigation occurs.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Product feature list increment 1), Design (Preparation and publishing), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revision makes a completed delivery, date and evidence reference properties of the prepared report. The cited snapshot permits `built` outcomes with optional evidence. The existing Markdown adapter searches both owner decisions and reports for merge wording and constructs a repository PR link after stripping link destinations. One already-classified PR and one scheduling row do not show that the producer preserves the recorded evidence or keeps unchecked claims, completed sessions and decisions out of deliveries. `docs/specs/workstream-gui.md:176-187,274,286,292`; `plugins/vh-adlc/scripts/workstream/ledger.ts:20-27,131-153`; `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:7-15,128-147`.
+PROPOSAL: Define how preparation represents a recorded delivery and its evidence separately from other outcomes. Use representative status input with two deliveries in reverse date order, a completed session, a scheduling decision and an unchecked claim, and assert the resulting delivery list and evidence links.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Product feature list increment 1), Scope, Design (Preparation and publishing), AC-01 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revised design replaces the view on every publish, promises retained decision history, and says a replacement store cannot recover absent source history. The tests seed history once and rebuild from a report that includes it. They leave open what a routine publication does when it omits a previously displayed decision or delivery, and what an installed upgrade or rollback does with the retained store. `docs/specs/workstream-gui.md:39-45,65,74-76,176-187,197-200,220-224,286-287,292-300`.
+PROPOSAL: State whether publication retains prior history or displays only the history included in the approved report. Check omission on a routine refresh and document how to return to the existing reader without modifying the hub store or ledger.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-02, AC-04, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revised stdout contract declares a stable `status` but does not give the literal value for an uncertain publication, specify whether a post-submission refusal carries both IDs, or distinguish authorized receipt absence from a wrong-store `404` in the CLI contract. The named timestamp and reason fields are also left open. A test that parses JSON and checks exit codes can accept incompatible records. `docs/specs/workstream-gui.md:138-141,197-224,287,291-292`; `conventions/terminal-output.md:53-67`.
+PROPOSAL: Give every version 1 outcome its literal status and required fields. Assert exact record sequences and exit codes for refusal before submission, refusal after submission, an uncertain result, an absent authorized receipt and a wrong-store lookup.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, AC-01 and AC-03, Test Plan AC-01, AC-03 and installed-candidate procedure
+EVIDENCE: The revision removes the named Playwright verification and the concrete viewport dimensions. The proposed captures and one live chat rehearsal can be completed manually. The pinned frontend standard requires automated Playwright journeys, repeatable owned seed data, a recorded viewport matrix and an aggregate verification command. The existing workstream README already names a Playwright journey for the prototype. `docs/specs/workstream-gui.md:42-45,78,286,288,294-300`; `conventions/frontend-testing.md:12-39,57-116`; `plugins/vh-adlc/scripts/workstream/README.md:98-120`.
+PROPOSAL: Name the local Playwright journeys and their viewport matrix, and make the aggregate command run the fixture, language checks, production build and automated scenarios. Keep the real Claude rehearsal and browser zoom check as separate manual evidence.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Background), Sources
+EVIDENCE: The revised Background identifies one blocked choice and gives no measured frequency, but drops the consequence that work waits for the owner's answer. It does not say whether the delay clears on its own. It also recasts the earlier owner report about other devices as a current fact. The cited ledger shows the Cookie wait choices and a past Fedora orchestrator that went offline, without establishing current Claude sessions on other devices. `docs/specs/workstream-gui.md:23-27,47-59`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: State which work waited, what had to happen for it to resume and what is known about the frequency. Attribute the other-device observation to the owner or cite evidence for the current claim.
 
 ## Sources
 
