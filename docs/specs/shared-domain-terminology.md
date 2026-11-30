@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "The terminology step passed simulated native checks in Codex and Claude Code. The full package check and independent review are pending."
+status_description: "The simulated native trials ran in both clients. Independent review found SDK isolation and draft fixture gaps that block readiness."
 issue: null
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
@@ -135,6 +135,7 @@ None.
 | 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | gpt-6.2-sol | procedural | 3 should-fix |
 | 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-14 | spec | `eca915b1f16878ff540ab8bd3b12e591f62fd092` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 1 nit |
+| 2026-12-01 | R-15 | spec | `e180c8f3e26b5494d9cf06f48cf96250b407b575` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 1 nit |
 
 ### R-1
 
@@ -909,6 +910,119 @@ WHERE: Context / Background
 EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` says to measure rather than remember. The changed terminology section describes routing material choices through Open Questions at line 22.
 PROPOSAL: Point the citation to the instruction that routes the choice through Open Questions.
 
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: Design keeps owner homes and login stores outside the native processes. The changed runner takes the parent directory of the resolved `--claude-sdk` path and mounts that entire directory into the namespace without validating its contents or location (`tests/vh-adlc/domain-terminology/run.ts:143-145,178-185,393-428`). An SDK entry stored alongside private files makes those files readable to the fixture processes. The login-file probe checks a different directory.
+PROPOSAL: Stage the verified SDK and its required runtime files in an exclusive fixture directory, then mount that directory. Check that unrelated files adjacent to the source SDK stay outside the namespace.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Check the term and Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T1 and T4
+EVIDENCE: The changed `instruction-rules.ts:5,23-25` requires the phrase `identify the intended domain`. In a Bun probe against the exported candidate, replacing that sentence with `Choose the relevant domain when a name has valid meanings in more than one domain.` returned `["domain"]` as the missing rules. The runner rejects that equivalent instruction before launching the client (`run.ts:326-333`). The Test Plan still omits must-pass and must-fail examples for these patterns.
+PROPOSAL: Make the instruction proof accept equivalent wording that preserves the required behavior. List the accepted and rejected examples in each affected Test Plan row that uses a pattern.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter / goal, Context / Owner summary, Design / Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02, Tasks / T3
+EVIDENCE: The changed supersession fixture starts with a glossary that already defines closure as deletion and code that suspends access (`tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:21-24,89-96`). After the owner supersedes the earlier decision in favor of deletion, the expected revision writes an inline definition with neither a link to the agreeing glossary nor a citation for the conflicting code (`fixture-git.ts:123-129`). Both native write handlers require exact equality with that draft (`native.ts:104-109,240-242`). A revision that includes the required link and citation fails the proof.
+PROPOSAL: Require the superseding draft to link the applicable glossary and cite the conflicting code. Verify the link, citation and decision in the committed revision.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T1 and T3
+EVIDENCE: The changed `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:122-138` emits `## Sources` before Acceptance Criteria. The pinned feature-document standard places Sources last. The binary checks the order of required sections only (`internal/doc/doc.go:244-254`), so lint can pass this fixture. The exact-draft assertion at `scenarios.ts:142-143` rejects the same draft with Sources in the required position.
+PROPOSAL: Generate the fixture with Sources last and check the required section placement independently of draft equality.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T2 and T3
+EVIDENCE: The changed native scripts can reach the expected conflict, source citations and declined-edit resume without either client reading the relevant evidence. `native.ts:31-50,133-138,215-242` exposes no Codex fixture reader and only allows Claude Code to read the supersession draft. `run.ts:334-347` runs the Git and gate checks in the harness, while `native.ts:49,166-173,271-277` scripts the resume reply without reading the saved decision. The proof can pass without exercising the read, revision and resume paths described in Design.
+PROPOSAL: Have the scripted native turns read the relevant fixture sources and saved decision through the fixed helpers. Bind the lifecycle checks to the corresponding authoring actions and require the simulator to observe the expected results before continuing.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T4
+EVIDENCE: In a Bun probe against the changed `instruction-rules.ts:2-14,23-25`, `missingRules` returned `[]` after the instructions were changed to ignore conflicting sources and ask again for a settled term. It also returned `[]` after a change that told authors to omit agreeing sources from `covers`. The current mutations remove the text a regex already matches, leaving these failures undetected.
+PROPOSAL: Add negative variants for the individual obligations the Test Plan names, including conflict citations, settled terms and coverage of agreeing sources. Require each control to fail for its specific violation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04, Tasks / T5
+EVIDENCE: The changed `run.ts:32-43,69-100,159-164` creates two independent Git mirrors, switches the rewrite between them and omits the Codex `plugin add` step that follows `marketplace upgrade` in `docs/user-guides/managing-plugins.md:10-15`. It checks the prior Codex skill at a constructed cache path without checking whether the native registry enables that copy. The result can describe an upgrade without establishing the enabled starting state or exercising the documented sequence against one advancing mirror.
+PROPOSAL: Verify the prior enabled operation in each native registry. Advance the same mirror, run the documented update sequence and verify the resolved candidate in a new session.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: The changed `run.ts:48-55,227-238,334-347` reads the login canary and probes the listener from the Bun supervisor. It inspects the environment object intended for a child and combines native inventory and scenario in one check. The Git and vh-adlc helpers and MCP probe do not make those observations from their own boundaries. `simulator.ts:70-79` checks request bodies and tool declarations, while `run.ts:371-376` scans only the trace and captured request bodies. Request headers, install receipts and native stderr are outside that scan.
+PROPOSAL: Observe the effective environment, file denial and egress from each required launch and network-capable helper boundary. Check incoming headers and every retained output for both synthetic markers.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: The changed Codex control treats any inventory entry with the probe name as a pass for either the ready or pending case (`tests/vh-adlc/domain-terminology/native.ts:141-146`). The pending control can pass if the entry is ready or already failed. Neither native pending case observes the required clean initial tool list because it stops before the first request. The late-tool test sends directly to the simulator, and the startup turn itself expects text without the required question or write (`native.ts:147-164,262-274`, `simulator.test.ts:4-21`).
+PROPOSAL: Verify each injected integration's actual startup state and establish the clean tool-list condition with a control that isolates it. Exercise the late declaration, valid follow-up refusal and startup question and write on the named client paths.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: The changed cleanup controls check that one namespace PID disappears after a profile marker was created (`run.ts:129-137,195-224`). The partial-failure control starts only after successful installation (`run.ts:320-325`). Failures during staging or namespace startup occur outside the cleanup observation, and the plan gives no executable overlap or retry comparison of profiles, origins, simulator state or evidence.
+PROPOSAL: Cover failures before native startup as well as after installation. Specify an overlap check and a retry after partial launch with independently identifiable processes, profiles and evidence.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04, Tasks / T2 through T5
+EVIDENCE: The changed runner snapshots the inner code and package from `HEAD` (`run.ts:152-164`), but the documented command starts the outer launcher from the live checkout (`run.ts:393-428`). The outer launcher controls the isolation and result checks, and it can differ from the commit named in the receipt. The documented invocation also leaves the SDK setup and compatible namespace host unspecified. This review's Bubblewrap smoke check failed with `open /proc/<pid>/ns/ns failed` before either client ran.
+PROPOSAL: Bind both launcher stages to the reviewed snapshot or refuse changes to the launcher before it can produce evidence. Document the required runtimes, SDK setup and isolation preflight.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03, Tasks / T4
+EVIDENCE: Scope limits both triggers to user-facing terms. The changed skill says to check a shared user-facing term `or when competing meanings affect the feature's behavior` (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:22`). The second clause also admits internal implementation terms. The current trigger check matches that sentence without testing the boundary.
+PROPOSAL: Apply the user-facing qualifier to both triggers in the installed instructions. Add a check that a dispute over an internal term stays within the ordinary spec procedure.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term, Acceptance Criteria / AC-01, Test Plan / AC-01
+EVIDENCE: The recorded-rule fixture treats `owner-rule.md` as decisive (`tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:43-49`). The fixture's `AGENTS.md` names the convention pin and feature root alone (`fixture-git.ts:82-85`). Nothing identifies the file as an owner instruction. The pinned Open Questions rule grounds recorded rules in the product profile, instruction files and the project procedure, so the proof can pass when an ordinary domain document is mistaken for owner authority.
+PROPOSAL: Identify the authoritative rule through the fixture's instruction or project procedure. Check that a conflicting ordinary document is cited as evidence and cannot settle the owner's choice by itself.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02
+EVIDENCE: The changed skill recognizes an interrupted revision if the last feature-document commit is the status-only transition (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:28`). An intervening summary or status-description commit leaves the draft and superseded evidence in place while defeating that test. The changed fixture always proceeds directly from transition to revision (`fixture-git.ts:115-141`).
+PROPOSAL: Identify the unfinished revision from the recorded transition and its normative baseline. Exercise a resume after an intervening nonnormative commit and require the earlier ticks, evidence and residuals to reset during the revision.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / status description, Context / Owner summary, Acceptance Criteria / AC-01 and AC-02, Tasks / T1 through T5
+EVIDENCE: The checked criteria's evidence omits the commands, exact commits and limitations required by the pinned standard. T5 names a 0.43.1 upgrade, while both exported manifests declare 0.44.1. The owner summary states the native boundary and tool restrictions as facts even though current boundary checks remain open. This review observed eight passing focused tests and separately exercised the Git and gate fixtures in disposable directories. Neither result establishes native installation, routing or isolation at this commit.
+PROPOSAL: Tie each retained result to its command, exact candidate and limits. Reconcile the ticks, task evidence and owner summary with the checks still pending for this candidate.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background
+EVIDENCE: The citation to `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` points to the end of the new-document instruction. The changed skill routes material terminology choices through Open Questions at line 24 and states the general owner-decision procedure at lines 96-101.
+PROPOSAL: Cite the lines that state the Open Questions procedure.
 
 ## Sources
 
