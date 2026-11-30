@@ -322,6 +322,7 @@ None.
 | 2026-11-30 | R-2 | spec | `e5864edfc245bdb2cb9a1d2667bfd724eab245e4` | gpt-6.2-sol | procedural | 7 blocking, 13 should-fix, 1 nit |
 | 2026-11-30 | R-3 | spec | `bdd1e9a56fb60455ce1aa5df7e53094cdaa17e71` | gpt-6.2-sol | procedural | 4 blocking, 15 should-fix, 0 nit |
 | 2026-11-30 | R-4 | spec | `74d18291a7e9f4c21ae41fefe020cd195cb7925b` | gpt-6.2-sol | procedural | 2 blocking, 15 should-fix, 1 nit |
+| 2026-11-30 | R-5 | spec | `f79bfa312be9511d5116994df769cd66ab5ed543` | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix, 0 nit |
 
 ### R-1
 
@@ -855,6 +856,113 @@ SEVERITY: nit
 WHERE: Design (The local service and authority), Sources
 EVIDENCE: The new Bun 1.4.5 fixture claim has no command or output citation (`docs/specs/workstream-gui.md:92-93`). On the review Mac, a disposable `Bun.serve({ unix })` and `fetch(url, { unix })` fixture returned HTTP 200 with the expected Host and path. That establishes the runtime primitive.
 PROPOSAL: Cite the reproducible fixture command and result beside the claim.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Scope, Design (The local service and authority, The status pass and snapshot), AC-05, AC-06 and AC-08, Test Plan AC-05, AC-06 and AC-08
+EVIDENCE: The revised permission checks at `docs/specs/workstream-gui.md:100-105` forbid ACLs that let other accounts replace directory entries. A read or search ACL can still pass, and the owner-only file check names only the socket and credentials. In a disposable Mac probe, a directory retained mode `0700` with an `everyone` list and search ACL, and Bun 1.4.5 created its SQLite database at `0644` under umask `022`. The stored snapshot and pairings can therefore be readable to another account. [Apple file permission evaluation](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemDetails/FileSystemDetails.html)
+PROPOSAL: Require effective owner-only access to the state directory and its databases and sidecar files, including inherited ACLs. Add a refusal check for a nominally `0700` state directory with an ACL that grants another account read or search access.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Scope, Design (The local service and authority, Finding a question and opening its chat), AC-03, AC-05, AC-06 and AC-08, Test Plan AC-03, AC-05, AC-06 and AC-08
+EVIDENCE: The revised recovery proof deliberately reuses a browser origin at `docs/specs/workstream-gui.md:300`, but it checks an old tab only against another genuine hub. The page keeps polling its old loopback port and Basic credentials may be sent preemptively to a later listener there. The old page also treats that listener as its own origin. The grant, store and revision checks protect navigation only when the genuine hub handles it. [RFC 7617, reusing credentials](https://www.rfc-editor.org/rfc/rfc7617.html#section-2.2)
+PROPOSAL: Bind browser sign-in, refresh and chat navigation to an authenticated hub endpoint that remains distinguishable after port reuse. Keep an authenticated tab open through shutdown and verify that an unrelated replacement listener receives no credential and cannot supply a fresh view or a chat redirect.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revised grant is for one exact issue, but `docs/specs/workstream-gui.md:120-130,147-155,194-201,209-214` leaves the canonical identity undefined. The existing reader identifies an issue by repository URL and number at `plugins/vh-adlc/scripts/workstream/github.ts:5-12,28-32`. GitHub permits repository name reuse after a rename, so those same fields can identify a different issue. The revised proof varies the source while leaving the alias-valid, identity-changed case untested. [GitHub repository rename rules](https://docs.github.com/en/enterprise-cloud@latest/repositories/creating-and-managing-repositories/renaming-a-repository), [GitHub issue response fields](https://docs.github.com/en/rest/issues/issues#get-an-issue)
+PROPOSAL: Bind the grant and stored source to a forge-issued issue identity checked against the actual read. Define how a repository transfer affects that grant and test refusal when the approved locator resolves to a different issue identity.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06
+EVIDENCE: The revision adds live withdrawal and replacement at `docs/specs/workstream-gui.md:120-127`. It puts store and revision checks inside the publication transaction at lines 194-201, but leaves the ordering of the active-grant check, the commit and the withdrawal acknowledgement unspecified. The redirect checks at lines 251-256 have the same ordering gap with withdrawal and pairing disable. An accepted request can still be waiting to commit or choose its redirect when revocation succeeds. AC-06 calls for an in-flight write but leaves its pause point unspecified.
+PROPOSAL: Define one ordering for revocation, publication commits and redirect authorization. Pause requests after their initial checks, complete withdrawal or disable, then verify that the resumed requests cannot commit or authorize navigation.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-03, AC-04 and AC-05, Test Plan AC-01, AC-03, AC-04 and AC-05
+EVIDENCE: The revised snapshot includes historical claims as well as verified status. The rendering rule at `docs/specs/workstream-gui.md:249-250` requires inert text for choices, targets and answer channels, leaving report-supplied session names, blockers, next steps and history outside that rule. The existing dashboard escapes these values at `plugins/vh-adlc/scripts/workstream/dashboard.ts:86-115`. The generic malicious-text fixture can pass while a historical entry is rendered as active content inside the authenticated page.
+PROPOSAL: Require inert rendering for every report-controlled text field and restrict active links to the specified routes. Exercise representative question, status and history fields in the authenticated browser proof.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Product feature list increment 1, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03 and AC-08, Test Plan AC-03 and AC-08
+EVIDENCE: The revised session-key rule says both “Retain the key through handoff” and “use a new key for a verified replacement” at `docs/specs/workstream-gui.md:164-171`. The existing procedure hands work off to replacement sessions, including resumed copies, at `plugins/vh-adlc/references/orchestrate.md:25,172-182`. A handoff that creates a new native session satisfies both descriptions. Keeping its key would keep the old chat binding on a newly published question.
+PROPOSAL: Define key continuity by verified session identity. Exercise an orchestrator-only handoff, a resume of the same session and a feature handoff to a different native session.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Background, Product feature list increment 1, Scope, Design (The status pass and snapshot), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revised rebuild rule at `docs/specs/workstream-gui.md:184-192` expects the ledger to retain outcomes and their evidence references, but “Record the evidence reference and date with that outcome” does not say where to record them. The ordinary status pass records state and last reports, and dated owner answers can be on separate work-item issues. See `plugins/vh-adlc/references/orchestrate.md:114-125,152-160`. A fixture with prewritten evidence pointers can pass AC-08 even if the production pass keeps newly verified evidence only in SQLite.
+PROPOSAL: Specify how the ordinary pass leaves durable evidence pointers for the facts it verifies. Prove recovery by first recording an outcome through that pass, then rebuilding without the database and recovering it from those pointers.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03, AC-04 and AC-08, Test Plan AC-02, AC-03, AC-04 and AC-08
+EVIDENCE: The revised flow at `docs/specs/workstream-gui.md:147-171` writes the opaque key in the usual ledger edit and then submits the view. It defines uncertain results for the hub write only. If the ledger edit is refused or its result is unknown, one implementation can publish the new key anyway. The owner can pair it, then an orchestrator handoff can assign a different key because the original was never recorded.
+PROPOSAL: Define which session assignments can be published when the ledger edit fails or its result is uncertain, while preserving readable questions. Verify a refused or ambiguous ledger write followed by a pass from a replacement orchestrator.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-02, AC-03, AC-06 and AC-08, Test Plan AC-01, AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The revision makes expiry an owner-granted limit and preserves separate observation and receipt times at `docs/specs/workstream-gui.md:120-127,194-207,218-231,251-256`. It leaves the expiry calculation unspecified. A report delayed in transit can receive a new full interval if the hub starts the clock at receipt. An observation clock that runs ahead can also extend eligibility if the hub accepts the timestamp without a bound. AC-02 varies the interval and repository cadence but does not distinguish these implementations.
+PROPOSAL: Define the expiry deadline from the verified observation and cap it using trusted hub time. Check delayed and future-dated reports and verify that an expired report remains readable without opening its chat.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: Under the revised restart and withdrawal rules, a retained report can be within its interval under an ended grant. At `docs/specs/workstream-gui.md:228-235`, that report satisfies the stated Fresh definition and the grant-ended Stale definition. The owner summary also skips the fresh grant and report needed after an ordinary restart. AC-08 checks credential rotation and forbids remapping, but those checks can pass even if a disabled pairing becomes active again.
+PROPOSAL: Make Fresh require a successful read of a report under the current active grant and explain the restart sequence in the summary. Restart with one active and one disabled pairing, then verify the retained stale view and that only the active pairing can open after a new grant and report.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08
+EVIDENCE: The revision adds prior receipt lookup after restart at `docs/specs/workstream-gui.md:194-210`. The publisher role list at lines 137-143 names only metadata and submission. The text omits the lookup identity and response fields, and exact replay and stale-revision rejection both describe a retry after the first commit advances the revision. The AC-02 replay proof checks one revision without comparing the original and returned receipts.
+PROPOSAL: Specify the read-only, scope-bound receipt lookup and which checks take precedence for an exact retry. Verify the original receipt is returned unchanged, wrong-role lookups fail, and a prior-grant write fails while lookup works with the rotated publisher credential.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Product feature list increment 1, Scope, Design (Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: At `docs/specs/workstream-gui.md:237-245`, the revised CLI rejects unsupported hosts and paths, while the owner API expressly checks only agreement between the canonical URL and native ID. A direct API call with an unsupported destination and a matching path ID distinguishes these checks. AC-03 tries a mismatched ID but does not exercise an agreeing ID on a forbidden destination.
+PROPOSAL: Require the owner API to enforce the provider URL rules itself and use that validation from the CLI. Check a matching ID with an unsupported destination through the authenticated API.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Product feature list increment 1, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, Test Plan AC-03
+EVIDENCE: The revised design names the action requested and the display rules for absent target, answer channel, recommendation and exact reply at `docs/specs/workstream-gui.md:173-178`. AC-03 omits the requested action, and its proof omits an assertion on the supplied exact reply and the missing-field displays. A question can pass the row while losing the only copyable reply or showing no requested action for a generic yes-or-no choice.
+PROPOSAL: Include the requested action in AC-03. Assert the exact supplied reply, the missing target and channel labels, and the omission of an absent recommendation and reply text.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-06, Test Plan AC-02, AC-04 and AC-06
+EVIDENCE: The revised owner-only setting at `docs/specs/workstream-gui.md:120-131` leaves its source and precedence open. Bun automatically loads repository `.env` files. If the installed helper uses the resulting environment to select an owner grant while running from a checkout, that checkout can influence selection. The proof changes the project procedure alone. [Bun environment file loading](https://bun.com/docs/runtime/environment-variables)
+PROPOSAL: Define the trusted source of grant selection and exclude checkout-loaded environment and configuration from it. Verify that a conflicting checkout setting cannot enable publication or select another valid grant.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Installed candidate), AC-01, Test Plan AC-01
+EVIDENCE: The revised AC-01 proof says to record 200 percent browser zoom and the effective viewport at `docs/specs/workstream-gui.md:294`. It drops the method and states no pass condition for reading the question or reaching its controls at that zoom. The pinned `conventions/frontend-testing.md:132-159` requires observed zoom behavior on affected flows, with the actual method and viewport recorded.
+PROPOSAL: Restore the zoom method and require the owner-question flow to remain readable and operable at 200 percent. Keep a manual browser check if the automation can only resize the viewport.
 
 ## Sources
 
