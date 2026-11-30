@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revising the Mac dashboard for a private workstream API and enrolled sessions across devices and harnesses. The revised design awaits review."
+status_description: "The owner chose a private hub on their Mac for the first rollout and the two-device trial. The revised design awaits independent review."
 issue: null
 goal: "One workstream dashboard shows what needs the owner's answer and routes each answer to the intended enrolled session, across devices and coding harnesses."
 covers:
@@ -23,12 +23,16 @@ and confirm its destination in the dashboard. Use **Open chat** to answer in the
 when a verified link is available. The dashboard distinguishes a queued reply from a confirmed
 delivery and keeps earlier decisions visible.
 
-Start on the Mac with a local service and one enrolled Claude Code session. The orchestrator
-publishes updates to the service through a versioned local API. The next phase connects a second
-workstation and adds Codex through the same API, so a second device changes the connection and
-credentials without changing the dashboard model. Enroll existing sessions individually. You can
-add a verified Claude link even if that session supports opening in Claude only. The draft asks
-where the shared service should run for the two-device trial.
+Start on your Mac with a local service and one enrolled Claude Code session. The next phase keeps
+the hub on your Mac and connects a second workstation over your private network. It adds Codex
+through the same API. Enroll existing sessions individually. You can add a verified Claude link
+even if that session supports opening in Claude only. If the Mac sleeps or goes offline, the
+shared queue and new dashboard sends pause. The native sessions can keep running.
+
+The orchestrator's status pass changes where it reads and writes its verified workstream state.
+It publishes through the API and reconciles replies there. Workers still report to the
+orchestrator, and the orchestrator still decides admissions, work order and blocker resolution.
+An approved reply goes through the adapter for the destination chat.
 
 The service keeps workstream state locally, including decisions and reply receipts. GitHub stays
 the place for issues, PRs and the existing human-readable status log. Existing workstreams can
@@ -82,11 +86,11 @@ database. In phase one bind to loopback and give the owner a random, per-run pas
 128 bits through the browser's Basic authentication challenge. Keep that password in memory.
 Require the configured host and same-origin requests, deny embedding, and set
 `Cache-Control: no-store` for workstream data. Check workspace membership before accessing
-current, cached or retained state. Apply the same viewer-to-workspace check with the remote
-sign-in selected in Q1. For a private hub, the phase-one challenge can also run over trusted HTTPS
-on the private network. For a hosted hub, use a server-side session with an explicitly configured
-OIDC issuer and owner identity, and secure cookies. Keep device and orchestrator credentials
-independent of browser sign-in.
+current, cached or retained state. In phase two, keep the service on the Mac and expose it through
+a trusted HTTPS endpoint limited to the owner's private network. Validate the configured origin
+and host and accept the browser challenge only over HTTPS at that endpoint. Keep device and
+orchestrator credentials independent of browser sign-in. The private network controls reachability.
+The hub still authenticates each request.
 
 Give the orchestrator and each connector a separate revocable credential scoped to its workspace
 and role. The orchestrator can publish only for its configured workstream and current writer
@@ -112,6 +116,27 @@ The browser polls every 15 seconds while visible and on opening. Send a heartbea
 including the route's current capabilities. Mark the route offline after 90 seconds without a
 heartbeat, and show the last reported workstream update separately. On a failed dashboard read,
 retain the last good view, mark it stale and disable sends until a successful read.
+
+### Orchestrator integration
+
+Update the [status pass](../../plugins/vh-adlc/references/orchestrate.md#status-pass) and the
+[orchestrator skill](../../plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md) to select the ledger
+from the workstream's configured mode. GitHub mode uses the current tracking issue path. API mode
+names one hub and workstream. Provide an installed workstream CLI for reading and publishing typed
+updates so the orchestrator uses the same validation every time. The API workstream record includes
+the merge order, resource queues, admissions, batches and handoffs used by the current procedure,
+along with sessions, questions, decisions and outcomes. Read it when starting, returning to a
+workstream or handing one over. Persist changes to those coordination records before granting a
+turn or starting a dependent batch.
+
+On the usual triggers, the orchestrator verifies worker reports and forge status, reads the latest
+hub revision and receipts, then publishes one update. The `status` answer still goes to the owner
+in the orchestrator chat. In API mode, record the dated owner answer and its follow-up in the hub.
+If the owner answers a worker directly, that worker's verified report is how the orchestrator
+learns about the answer. A receipt that confirms only queueing leaves delivery unconfirmed.
+If the hub is unreachable, tell the owner the durable state could not be updated, keep collecting
+reports and pause decisions that require the shared queue. Reconcile on the next successful pass.
+An API outage does not trigger a write to a fallback GitHub ledger.
 
 ### Identity, enrollment and the dashboard
 
@@ -189,7 +214,7 @@ workstream.
 ## Acceptance Criteria
 
 - [ ] AC-01: The dashboard shows queue progress, verified delivery, active work, blocker and next step, with expandable history and owning sessions. Desktop and phone users can find all current questions with **Needs you**.
-- [ ] AC-02: A normal status pass updates the dashboard through the private API. Existing outcomes survive a session update, exact replays return the prior result, conflicts and stale writers cannot overwrite newer state, and a failed refresh shows the last valid state as stale.
+- [ ] AC-02: A normal status pass updates the dashboard through the private API. A resumed orchestrator can recover the recorded queue and handoffs. Existing outcomes survive a session update, exact replays return the prior result, conflicts and stale writers cannot overwrite newer state, and a failed refresh shows the last valid state as stale.
 - [ ] AC-03: The owner can compare every choice and recommendation. A verified native link opens the intended session. Confirmed sends resolve the selected choice to the exact enrolled route and distinguish queued, delivered, rejected and uncertain outcomes.
 - [ ] AC-04: Opening and refreshing the dashboard makes no model calls or GitHub writes. Data and links are safe to display. Existing issue-ledger workstreams continue their established status pass.
 - [ ] AC-05: The local dashboard accepts only the current run's password. Requests with the wrong origin or host cannot read state or send replies, even with the current password.
@@ -202,7 +227,7 @@ workstream.
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | In one disposable browser preview, seed a running item, a specific unresolved blocker, an attention row without a question, an older decision and two completed deliveries. Find the running item and blocker, check the history belongs to the intended session, and verify that **Needs you** lists only the session with a current unanswered question. Repeat keyboard checks at 1440 × 900 and 390 × 844. |
-| AC-02 | From a clean installed candidate, run the regular status pass against the test hub. Keep the dashboard open through a verified delivery and a session-only update. Replay a committed write after dropping its response. Race two updates with the same expected revision, then move the writer generation. Verify that a bad read, a delayed old payload and recovery show the right revision and freshness. |
+| AC-02 | From a clean installed candidate, run the regular status pass against the test hub. Keep the dashboard open through a verified delivery and a session-only update. Replay a committed write after dropping its response. Race two updates with the same expected revision, then move the writer generation. Start the incoming orchestrator with an empty local state and verify it reads the same batch, resource queue and handoff. Cut access and verify that no dependent admission or GitHub write occurs. Restore the hub and verify recovery, including a delayed old payload. |
 | AC-03 | Publish two sendable options and choose the one without the recommendation. In a disposable harness session, confirm and observe the exact text at the expected native ID. Exercise competing selections, stale revisions, withdrawal before dispatch, definitive refusal, a timeout after send, and a late receipt after retarget. Inspect the harness and receipt list for duplicates or cross-session delivery. Verify a link-only question opens the native destination. |
 | AC-04 | Start the installed dashboard with inert text probes and an invalid native URL. Open, refresh and exercise a failed read. Observe browser and server requests and assert there is no model call, GitHub write, unsafe navigation or credential leak. Run the existing status pass against a disposable GitHub-only fixture and verify its usual ledger update. |
 | AC-05 | Run sign-in on Chromium desktop and Firefox at phone width. Exercise the browser challenge, reload and restart. With the current password, try a foreign host, foreign origin and embedding attempt. Assert refusal before reading state or dispatching and verify sensitive API responses use `no-store`. |
@@ -216,7 +241,7 @@ workstream.
    Use a disposable, verified send-capable session to rehearse the reply. Verify the data and
    reply contracts with an isolated second connector fixture. Keep one browser preview open
    at a time.
-2. Enable the agreed private remote access, enroll a second workstation and implement the Codex
+2. Enable HTTPS on the private network to the Mac hub, enroll a second workstation and implement the Codex
    adapter. Verify both real harnesses on distinct workstations using AC-07. The connector and
    dashboard contracts introduced in phase one carry over unchanged.
 
@@ -226,18 +251,7 @@ None yet. Write the task list after spec acceptance.
 
 ## Open Questions
 
-### Q1: Where should the hub run for the first two-workstation trial?
-
-**Recommendation:** A. Private hub on an owner-controlled machine. It tests the device boundary
-using the local design and keeps workstream data on your equipment.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Private hub** | Keep the hub on an owner-controlled Mac or other always-on machine. Devices connect over the owner's private network using HTTPS, and the app retains its own viewer and connector checks. | If the hub goes offline, the shared view and new sends pause while the native sessions keep running. |
-| **B. Hosted hub** | Run the same service behind authenticated HTTPS with a persistent database volume and app-level workspace access, independent of workstation uptime. | Choose and operate a host that can store workstream metadata and answer receipts remotely, including the account and storage setup. |
-
-**Why this is yours:** This sets where session metadata lives and whether the shared queue depends
-on a machine you run. The first phase runs on the Mac in both cases.
+None.
 
 ## Review Log
 
