@@ -669,6 +669,7 @@ None.
 | 2026-11-30 | R-24 | spec | `c7367b4abb439a8658e09f404a9be3ef1d4296af` | gpt-6.2-sol | procedural | 2 blocking, 11 should-fix, 0 nits |
 | 2026-11-30 | R-25 | spec | `e8982b8344703d0138d39be8326f88f523f58a7e` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
 | 2026-11-30 | R-26 | spec | `d9e20f6fe16f10a739b98c45cee3120be692fda3` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
+| 2026-11-30 | R-27 | spec | `410f8b7b4d11fc0cdcc8d9bbeea73fbec03e629b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 1 nit |
 
 ### R-1
 
@@ -3150,6 +3151,71 @@ SEVERITY: nit
 WHERE: Context (Owner summary), Test Plan AC-03 and installed dashboard verification, Task T17
 EVIDENCE: This revision records a Chrome run that restored both original links without focus, publication or re-pairing. The note gives no date, candidate commit, command or capture. The checked-in browser fixture triggers recovery with focus and exercises a single Claude destination (`tests/vh-adlc/workstream/fixtures/hub-browser.mjs:65-67,97-123`).
 PROPOSAL: Cite a dated rehearsal record that identifies the candidate and shows both links recovering on the scheduled poll. If the record is unavailable, remove the result claim and keep the rehearsal pending.
+
+### R-27
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Design (Runtime, trust and installation, Browser and owner API), AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision isolates the two versions by directory, but AC-05 still requires the current hub to refuse a repository binding mismatch before changing the selected store. After a crash, SQLite can recover that store's hot journal and change its files before the startup transaction can read the binding. The same test row expects normal journal recovery when the matching payload reopens the store. [SQLite rollback journal recovery](https://www.sqlite.org/lockingv3.html#dealing_with_hot_journals)
+PROPOSAL: State whether ordinary recovery of the selected store may precede binding validation. If it may, verify that a mismatch leaves the recovered report, receipts, binding and socket untouched while preserving the strict no-access rule for the inactive version's directory.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Runtime, trust and installation, Dashboard and native links), AC-03 and AC-05, Test Plan AC-03 and AC-05, Tasks T18 and T19
+EVIDENCE: The revised AC-05 row retains a mixed-version mutation check. Design treats a missing provider capability list as support for Claude, while also promising that a stale confirmation cannot restore a pairing after removal. The preceding hub uses `null` for both an untouched question and a removed pairing, so it cannot enforce that promise for a current CLI using its Claude pairing endpoint. `plugins/vh-adlc/scripts/workstream/hub-store.ts:315-344` at `a6886b6f538ca377956f51431f9a48ac3bf754d3`.
+PROPOSAL: Require the current CLI to verify that the receiving hub enforces the pairing version before offering confirmation. Name a compatible mutation for the mixed-version positive control and verify that pairing is refused before confirmation on a receiver without the fence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Dashboard and native links), AC-03 and AC-05, Test Plan AC-03 and AC-05, Tasks T18 and T19
+EVIDENCE: This revision inserts current-store setup immediately before “Its CLI pairs, unpairs and pairs Claude again against the current hub.” The closest antecedent is now the current payload. Running its CLI against its own hub can pass without checking whether the preceding client can use the current hub's post-removal `pairingId` token.
+PROPOSAL: Name the installed CLI from `a6886b6f` as the client for all three operations against the current hub. Verify the replacement link, retired link and receipt through that mixed-version sequence.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision promises that each payload opens only its own state directory and uses its own issuer. Comparing the inactive database and journal after launch would pass if startup read the inactive issuer or created and removed certificate staging there. The same-name scenario also leaves the new required-name behavior untested, including omission when the preceding unnamed store exists. The preceding CLI uses the settings root when `--store` is omitted, and the server creates temporary certificate files in its selected state directory. `plugins/vh-adlc/scripts/workstream/cli.ts:101-121` and `plugins/vh-adlc/scripts/workstream/hub-server.ts:70-107` at `a6886b6f538ca377956f51431f9a48ac3bf754d3`.
+PROPOSAL: Verify the presented certificate against each store's distinct issuer and observe that startup leaves the inactive directory untouched. Exercise omitted and invalid names against the current payload with a populated preceding unnamed store in place.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing, Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T17 and T19
+EVIDENCE: The revised browser calculation counts sleep if UTC advances while the elapsed-time clock pauses. The spec already accounts for backward UTC corrections on the hub. If a correction also hides the sleep interval on the browser's UTC clock, both browser readings can undercount elapsed time and a delayed response can display Fresh with links the hub already refuses. The new browser case advances UTC and cannot establish the behavior under that combination.
+PROPOSAL: Define when the browser must obtain a fresh server response before trusting a retained age budget, and state the limit of browser-only expiry when neither client clock can account for sleep. Verify that a stale response cannot restore links once revalidation has started.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T14, T15, T17 and T19
+EVIDENCE: The new cutoff proof says to hold a successful response without requiring proof that its body was produced while the report was eligible. The existing browser fixture holds the request before `route.continue()`. Reusing that barrier lets the hub generate an already-Stale response after the cutoff, so the test can pass with the browser's elapsed-time check missing. `tests/vh-adlc/workstream/fixtures/hub-browser.mjs:103-110`.
+PROPOSAL: Capture a real Fresh response with positive remaining lifetime before moving the clocks and delay delivery of that same body until after the cutoff. Observe the label and link state through delivery and until the next response.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02, Tasks T24 and T25
+EVIDENCE: This revision varies only the top-level commit `observedAt` while the attempt and nested report still agree. A handler that compares the two commit timestamps and ignores the timestamp bound to the issued attempt would refuse on `observedAt` and pass the revised proof. Design binds the attempt to the issued instant at `docs/specs/workstream-gui.md:396-401`.
+PROPOSAL: Keep the request-versus-report mismatch and add a separate case where both commit timestamps agree on an eligible instant different from the one bound to the attempt. Require refusal on `observedAt` with the report, revision and receipts unchanged.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-02 and AC-03 and installed dashboard verification, Tasks T14, T15, T17, T18 and T19
+EVIDENCE: This revision adds the browser cutoff case to AC-02 and scheduled wake recovery to AC-03. T19 requires the checks to pass but omits AC-02, and the preceding test task T18 does not require either browser check to fail before the dashboard change. The earlier browser tasks are already checked. The pinned feature-document standard orders new checks before implementation.
+PROPOSAL: Assign the new automated browser checks to a failing-test task before T19 and name the affected fixture files and criteria. Keep the separately authorized physical sleep rehearsals in the installed verification task.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Design (Preparation and publishing)
+EVIDENCE: This revision says a missing or disabled selection grants no authority even when another record is enabled. The next sentence about permissions repeats the missing-or-disabled rule without adding a condition. `docs/specs/workstream-gui.md:235-241`.
+PROPOSAL: Keep the exact-path rule and its explicit no-fallback condition in one place.
 
 ## Sources
 
