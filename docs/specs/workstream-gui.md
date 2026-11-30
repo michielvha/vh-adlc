@@ -693,6 +693,7 @@ None.
 | 2026-11-30 | R-26 | spec | `d9e20f6fe16f10a739b98c45cee3120be692fda3` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
 | 2026-11-30 | R-27 | spec | `410f8b7b4d11fc0cdcc8d9bbeea73fbec03e629b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 1 nit |
 | 2026-12-01 | R-28 | spec | `6f7da77aab1ee3d420447fcd16a751f35b404308` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nits |
+| 2026-12-01 | R-29 | spec | `74f84065cf9e692cf2b92bbbfcbc0b688a0e0922` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix, 0 nits |
 
 ### R-1
 
@@ -3290,6 +3291,57 @@ SEVERITY: should-fix
 WHERE: Design (Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
 EVIDENCE: The new held-response proof releases the earlier response while the current revalidation read is pending. A browser that suppresses old responses only while a read is pending passes this case, then can accept an old Fresh response after a newer read has marked the report Stale or replaced its pairing. Design requires ignoring superseded results regardless of arrival order.
 PROPOSAL: Let the revalidation read finish first with a stale view or a changed pairing, then release the earlier Fresh response. Verify that the current text, label and link identities survive delivery of the superseded response.
+
+### R-29
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Runtime, trust and installation, Browser and owner API), AC-06, Test Plan AC-05 and AC-06, Tasks T17 and T24 through T25
+EVIDENCE: The revised compatibility sequence in Test Plan AC-05 requires the current CLI to withdraw a grant from the preceding hub. The same row requires the current CLI to emit `unsupported_api` before confirmation or a write whenever metadata lacks `grantGeneration`. Design at lines 220-231 requires that capability for activation. A withdrawal that correctly supports the preceding hub must proceed without it.
+PROPOSAL: Limit the missing-generation refusal to activation in AC-05. Name the operation in each compatibility check and retain successful withdrawal against the same preceding hub as a positive control.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T17 through T19
+EVIDENCE: This revision makes a positive browser budget a condition of restoring links. Design at line 484 still says a valid current report replaces the preceding state with Fresh. AC-03's wake and transient-failure proofs still require restoration on a successful poll before hub expiry without establishing a positive browser budget. The new near-cutoff case shows why those conditions differ.
+PROPOSAL: Use the positive browser budget condition in the Fresh transition and the wake criterion. Give the successful recovery fixtures enough time to satisfy that condition and assert Stale with links disabled after the first read in the near-cutoff case.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: The revised Fresh glossary row at line 503 uses the latest successful read. If the next refresh fails while the earlier result still has browser time remaining, that successful read still meets the Fresh definition. The Stale row and lines 482-483 classify the same retained view as Stale.
+PROPOSAL: Make Fresh require that the latest accepted refresh succeeded and that its budget remains positive. Keep the failed-refresh proof within the earlier result's positive budget so it distinguishes failure from expiry.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: Design at line 469 requires ignoring superseded errors. The revised ordering proof releases an earlier Fresh response both before and after the current read completes. A browser that guards successful responses but still handles an earlier request's late failure as current can pass both cases and then mark a newer Fresh view Stale.
+PROPOSAL: After a newer read renders Fresh with the changed pairing, release a superseded request as a failure. Verify that the text, label and exact enabled link identities remain unchanged.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T17 through T19
+EVIDENCE: Lines 461 and 471-475 require the scheduled refresh to recheck the browser budget. AC-02 checks the visible tab after its first wake refresh and separately checks delivery of held Fresh bytes. AC-03 holds reads for the explicit resume triggers. These cases can pass if a scheduled wake poll leaves an already expired link enabled until its response arrives.
+PROPOSAL: Start with a rendered Fresh view, advance UTC across its cutoff while the browser's elapsed clock pauses, and hold the next scheduled read without an explicit resume event. Require readable text, Stale and disabled links while that read is pending.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: The revised unnamed-store case in AC-05 seeds a database and hot journal. It does not seed any abandoned certificate staging or explicitly require tracing reads of the protected files. The preceding startup code creates `.leaf-` staging in its selected state directory at `plugins/vh-adlc/scripts/workstream/hub-server.ts:70-107`. A check of the remaining files could miss an inactive issuer read or cleanup that only runs when abandoned staging exists.
+PROPOSAL: Seed an abandoned staging directory in the preceding unnamed store and trace the valid current launch for reads and mutations of all protected paths. Compare the seeded paths and bytes after launch.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-05, AC-06 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: The revised binding-mismatch comparison in AC-05 names the grant, generation, report, receipts and binding. It omits the store ID and report revision, which are separate persisted fields in `plugins/vh-adlc/scripts/workstream/hub-store.ts:101`. A refused launch could change the store ID and leave the listed records equal while breaking receipt lookup using the original store ID.
+PROPOSAL: Compare the recovered store ID and report revision for each binding mismatch. Confirm that the matching restart can still use the original receipt selectors.
 
 ## Sources
 
