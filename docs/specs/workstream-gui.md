@@ -450,6 +450,7 @@ None.
 | 2026-11-30 | R-15 | spec | `24211057013e97130de33415385aecfc75d0d5e0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
 | 2026-11-30 | R-16 | spec | `ef1938edfaf354a38b457c14ff0d1de28bcab536` | gpt-6.2-sol | procedural | 2 blocking, 10 should-fix, 0 nit |
 | 2026-11-30 | R-17 | spec | `315a4efe5e8fc77ba5bfbbdb2690c8483c19279a` | gpt-6.2-sol | procedural | 1 blocking, 10 should-fix, 1 nit |
+| 2026-11-30 | R-18 | spec | `d19ec56604b76e47a79662fb12d7223c41403c3b` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 1 nit |
 
 ### R-1
 
@@ -2108,6 +2109,106 @@ SEVERITY: nit
 WHERE: Test Plan AC-02 and AC-03
 EVIDENCE: The revised rows keep earlier instructions to replay after a newer publication, reuse an event ID across grants, rehearse both transfers, recover the same revision and vary pairing request IDs. Later sentences repeat those checks with clearer pass conditions. `docs/specs/workstream-gui.md:375-376`. `conventions/test-strategy.md:29-43`.
 PROPOSAL: Keep one instruction per behavior with its strongest pass condition. Identify the browser-specific observation where a browser journey also covers behavior checked at the API.
+
+### R-18
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08
+EVIDENCE: The revised grant clock uses an unspecified monotonic clock. On macOS, a monotonic clock can stop during sleep. If a forward step leaves ten minutes of report eligibility, the wall clock is corrected backward, and the Mac sleeps for fifteen minutes, a clock that stops during sleep can still allow publication or native navigation after the cutoff. The revised AC-02 test advances the monotonic clock directly and would miss this. `docs/specs/workstream-gui.md:41-44,164-173,268-291,323-343,369-374,394-399`. [Apple documentation for the clock that stops during sleep](https://developer.apple.com/documentation/kernel/1462446-mach_absolute_time), [Apple documentation for the continuous clock](https://developer.apple.com/documentation/driverkit/mach_continuous_time)
+PROPOSAL: Require the hub's observation clock and attempt deadlines to count elapsed time during system sleep. Test a forward step, a backward correction and a suspend across the shortened cutoff, then assert stale retained text, redirect refusal and no publication or receipt.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and AC-05, Open Questions
+EVIDENCE: The revision adds creation and renaming of staging directories to both orchestration entry points. The existing orchestration instructions enumerate the permitted writes, and the authority table has no entry for the exchange. The spec names the owner's opt-in record and covers both references, but leaves the change to their permission rules implicit. `docs/specs/workstream-gui.md:9-11,30-36,71,81-82,177-205,394-397`. `plugins/vh-adlc/references/orchestrate.md:27-38` and `plugins/vh-adlc/references/authority.md:37`.
+PROPOSAL: Raise an Open Question to confirm that the owner-controlled opt-in grants the orchestrator permission to create and finalize bundles within the named exchange root. Record the approved grant in both references and prove that disabled orchestration creates no bundle.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and AC-05
+EVIDENCE: The revised handoff renames the staging directory “on success,” and `prepare` exits 0 for both `prepared` and `skipped`. If the owner disables preparation after orchestration checks the opt-in but before the CLI reads it, exit 0 alone permits a completed bundle containing `skipped`. The interruption and direct-disabled checks do not exercise that boundary. `docs/specs/workstream-gui.md:177-204,294-305,394-397`.
+PROPOSAL: Finalize a bundle only after a successful exit with exactly one valid `prepared` record within the publisher's size limit and a complete checksum. Exercise a skip during orchestration and a failed preparation that already wrote stdout, and require neither to appear as a completed bundle.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing), AC-02 and AC-05, Test Plan AC-02 and AC-05
+EVIDENCE: The revised transfer validates the opened report and hashes the finished private copy. It gives the checksum no corresponding file or size checks and does not require the report byte limit to hold during copying. A report that grows after the initial size check can fill the destination before the digest is checked. An ordinary blocking open can also wait on a FIFO before the regular-file check. The new mutation proof can pass by eventually reporting a digest mismatch. `docs/specs/workstream-gui.md:183-209,312-313,394,397`. [Apple open manual](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/open.2.html)
+PROPOSAL: Validate both files within the same opened, verified bundle, and capture the expected digest once. Require prompt refusal of unexpected file types and enforce byte limits during both reads. Test a growing report and a nonregular checksum as well as a changed digest.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revised coverage rule lets a report count as complete for a declared range, but the schema and display carry only `historyCoverage`. A complete report for yesterday and a complete report for the entire workstream can therefore give the owner the same impression of coverage, including after rebuild. The proof checks known-empty, partial and unknown history without comparing a complete narrow range with a complete workstream history. `docs/specs/workstream-gui.md:71,80,219-239,381,387,393,399`.
+PROPOSAL: Carry and display the declared range when completeness applies to that range, or reserve the unqualified complete state for the whole workstream. Test a complete recent interval that omits an older delivery and verify what the dashboard tells the owner after rebuild.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08
+EVIDENCE: The revision uses the effective grant clock for attempt issuance and commit while retaining “Reject future observation times.” After a forward jump and correction, the effective time can be well ahead of current UTC. An observation ahead of current UTC but behind the effective time passes one reading of the future-time rule and fails another. The future-input and clock-correction scenarios do not combine these conditions. `docs/specs/workstream-gui.md:264-291,323-343,394-395,399`.
+PROPOSAL: Specify which clock validates a future observation and which clock limits age, and explain when the owner needs a new grant after a correction. Test an observation between the corrected wall time and the effective grant time.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02
+EVIDENCE: The record table requires a pre-submission refusal to emit only `refused`, while also requiring `attempt` to be flushed before submission. The revised reason list still leaves the sequence undefined if the socket becomes unavailable after the flush but before any request can be sent. The existing pre-submit timeout and lost-response checks do not pin down that interval. `docs/specs/workstream-gui.md:280-319,394`.
+PROPOSAL: Define the record boundary at the flushed `attempt`. Specify the result when the CLI can establish that no write was sent, and reserve `unconfirmed` for an indeterminate outcome. Test loss of the socket immediately after the flush.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing), AC-02, AC-05 and AC-06, Test Plan AC-02, AC-05 and AC-06
+EVIDENCE: The revised reason list assigns a wrong store to `scope_mismatch` and stale state to `conflict`. The publication rule also calls a noncurrent store stale and groups it with revision conflicts. Receipt lookup has an explicit machine reason, while a publish against a replaced store can receive either reason under the current wording. The new `terminal_required` and `unsupported_api` paths are exercised as refusals without asserting their machine records. `docs/specs/workstream-gui.md:103-107,153-159,254-263,294-319,394,397-399`.
+PROPOSAL: Map wrong-store publication and lookup, stale grant or revision, missing terminal and API mismatch to exact reason values and record sequences. Assert those results with redirected stdout.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing, Dashboard and native links), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The revised AC-03 proof requires 409 when only the expected pairing version changes. The pairing design compares that version but lists only operation, target and body in its explicit changed-retry 409 rule. The new general `conflict` wording belongs to the machine-output contract for prepare, publish and receipt. `docs/specs/workstream-gui.md:294-313,359-367,395,398`.
+PROPOSAL: Include the expected pairing version in the pairing endpoint's changed-retry 409 rule. Keep the byte-identical receipt condition for an exact retry.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links and its glossary), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03, AC-08 and the aggregate browser procedure
+EVIDENCE: The new browser timer explicitly disables links, but does not say to change Fresh to Stale when the timer expires. AC-03 checks link disable between polls, then checks the stale label after a failed refresh or after expiry. This can pass while the visible dashboard still says Fresh at the between-poll cutoff. The plan also leaves open whether a delayed response whose conservative deadline has already passed can briefly enable links. `docs/specs/workstream-gui.md:41-44,268-291,323-345,394-409`.
+PROPOSAL: Apply the same deadline to the freshness label and native-link affordance. In both browser projects, verify the label, retained text and disabled links together before the next poll, including when a successful response arrives after its conservative deadline.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06, AC-08 and the aggregate browser procedure
+EVIDENCE: The revised AC-08 proof opens a new tab after expiry and again after restarting on the same store. It can reuse the expired report for both checks. That sequence passes if expiry works but restart fails to retire an otherwise fresh report and its pairing. `docs/specs/workstream-gui.md:41-44,164-173,287-291,323-343,383-387,395-409`.
+PROPOSAL: Restart with a report that is still within its age limit and a link that worked immediately before shutdown. Verify that a newly authenticated tab reads stale retained text, the old route cannot redirect and the new administrator credential can retrieve the original receipt.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06
+EVIDENCE: The revision fixes the pairing race by pausing before the ordering guard. AC-06 still pauses publish and redirect “before final authorization.” A correct handler can hold the guard at that point, so withdrawal waits and the request is entitled to win. The redirect design explicitly allows a response authorized first to remain in transit. `docs/specs/workstream-gui.md:164-173,254-258,280-291,359-374,394-398`.
+PROPOSAL: Pause the publish and redirect requests before each acquires its final ordering guard, observe withdrawal complete, then resume them. Require no commit, new receipt or redirect. State the expected outcome separately when the request wins the guard.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-05, AC-06 and AC-08
+EVIDENCE: The revised upgrade proof uses a stable old hub for the compatible operation and a stable incompatible target for refusal. The design calls for a CLI schema check before mutation, but leaves undefined how the checked hub is tied to the receiving hub if a restart occurs between the check and the write. A CLI can pass both proofs while reusing compatibility information from a retired instance. `docs/specs/workstream-gui.md:95-115,128-131,147-173,280-292,359-367,394,397-399`.
+PROPOSAL: Bind the compatibility check to the hub instance used for the mutation, or require the receiving hub to validate the request's protocol version before accessing mutable state. Test a hub replacement between compatibility discovery and a mutation.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan AC-02 and AC-03
+EVIDENCE: AC-02 repeats replay after a newer publication and event ID reuse across grants. AC-03 repeats same-revision recovery and changed pairing request IDs. In each case a later instruction already gives the stronger pass condition. `docs/specs/workstream-gui.md:394-395`. `conventions/test-strategy.md:29-43`.
+PROPOSAL: Keep one instruction per behavior with its strongest pass condition. Keep a separate browser check where it proves a visible state or navigation outcome the API cannot observe.
 
 ## Sources
 
