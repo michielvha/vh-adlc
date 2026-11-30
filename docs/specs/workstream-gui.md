@@ -374,6 +374,7 @@ None.
 | 2026-11-30 | R-12 | spec | `df94ec20a37305136d7c0fdd023be90a89b507b6` | gpt-6.2-sol | procedural | 0 blocking, 11 should-fix, 0 nit |
 | 2026-11-30 | R-13 | spec | `37cdcf23e163ba8e4009178deed41bf1566ed2ad` | gpt-6.2-sol | procedural | 2 blocking, 8 should-fix, 0 nit |
 | 2026-11-30 | R-14 | spec | `745cb90a140693cbbafd35a1a3bcd6ecee645dfc` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 0 nit |
+| 2026-11-30 | R-15 | spec | `24211057013e97130de33415385aecfc75d0d5e0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
 
 ### R-1
 
@@ -1767,6 +1768,99 @@ SEVERITY: should-fix
 WHERE: Context (Owner summary and Background), Sources
 EVIDENCE: The revised Background identifies one blocked choice and gives no measured frequency, but drops the consequence that work waits for the owner's answer. It does not say whether the delay clears on its own. It also recasts the earlier owner report about other devices as a current fact. The cited ledger shows the Cookie wait choices and a past Fedora orchestrator that went offline, without establishing current Claude sessions on other devices. `docs/specs/workstream-gui.md:23-27,47-59`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
 PROPOSAL: State which work waited, what had to happen for it to resume and what is known about the frequency. Attribute the other-device observation to the owner or cite evidence for the current claim.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing, Dashboard and native links), AC-03, Test Plan AC-03
+EVIDENCE: The revision separates display IDs from durable IDs, but it does not define how the hub establishes that the two durable IDs came from an authenticated source or that the native ID names the owner-verified Claude URL. The report crosses from a separate account as ordinary JSON. The administrator authenticates publication, and the proof accepts unchanged explicit ID values. A later report can assert the previous values and inherit approval for a different decision or session. The Owner summary also describes a single stable source ID as sufficient. `docs/specs/workstream-gui.md:23-27,66,75,163-184,205-213,278-298,314,326`.
+PROPOSAL: Require fresh pairing for each publication in the Mac milestone unless the hub can independently establish both identities and their binding to the confirmed destination. If carry-forward remains in scope, verify that copied or mismatched identities leave the question readable with no active chat link.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08
+EVIDENCE: The revision calls two hours the grant's default expiry interval, then measures it from each report's observation time. One implementation can expire administrator publishing authority two hours after activation. Another can leave the grant active until withdrawal or restart and apply two hours to each report. The tests do not distinguish these outcomes for a recent report submitted under an older grant. The Owner summary omits the default. `docs/specs/workstream-gui.md:35-40,76,150-159,220-238,258-276,313-318,325,329-330`.
+PROPOSAL: State what expires, when each clock starts and how the owner renews it. Put the default in the Owner summary and check a recent report submitted after the original two-hour interval.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06
+EVIDENCE: The revision starts a monotonic deadline before the CLI confirmation and requires refusal if the report expires before commit. It also permits an authenticated API submission without a prompt. It does not say how the hub obtains and enforces the CLI deadline, or when it establishes the deadline for a direct submission. A CLI can pass the prompt clock test while the hub starts a new age window on receipt or commits after expiry while waiting for the write transaction. `docs/specs/workstream-gui.md:76,150-159,177-184,220-238,300-306,313-317,325-326,329`.
+PROPOSAL: Define the hub's authoritative deadline for each publication path and check it at commit. Test a submission that waits through its deadline after confirmation and require the view and receipts to stay unchanged.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04, AC-08 and the installed-candidate procedure
+EVIDENCE: The revision tells the owner to copy the report from preparation stdout. The routine command runs in the orchestrator's account, and the publisher accepts up to 1 MiB. Claude Code can return only a preview of large shell output, and the existing status procedure tells the orchestrator to stay quiet when nothing material changed. A small report transferred between test terminals can pass without showing how the owner obtains the complete output during ordinary orchestration. `docs/specs/workstream-gui.md:29-39,66,76,163-186,240-248,313-318,325,327,330-342`. `plugins/vh-adlc/references/orchestrate.md:119-125`. [Claude Code shell output limits](https://code.claude.com/docs/en/env-vars).
+PROPOSAL: Specify how the owner obtains the full report artifact from each orchestration entry point across the two accounts. Rehearse the documented transfer with a report larger than the shell tool's inline output limit and compare the payload bytes at both ends.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Runtime, trust and installation), AC-05, Test Plan AC-05 and the installed-candidate procedure
+EVIDENCE: The revised install rule selects and verifies a trusted revision, but leaves activation undefined if a trusted update is interrupted or overlaps startup. The copy can change the installed tree after the launcher checks it and before it loads another module or asset. The proof checks a denied substitution by the other account, which can pass even if a normal owner update leaves a mixed installation. `docs/specs/workstream-gui.md:35-39,90-114,316,328,332-342`. `conventions/testing.md:67-69`.
+PROPOSAL: Define when a verified revision becomes active and keep each launch on that revision. Rehearse an interrupted update and a launch during activation, with a pass condition that the hub uses one complete verified revision or refuses startup.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The revision fixes the order of replay checks, but the lookup contract still takes only `storeId` and `eventId` while retaining receipts across grants. It leaves event ID uniqueness across grants unstated. The pairing rule similarly leaves the mutation operation and target out of the definition of an exact request. The proof names a replay after a newer publication and a retry after disable, but it does not require the publication replay to return the original receipt and leave the newer view unchanged. `docs/specs/workstream-gui.md:150-159,220-228,240-254,288-298,313-318,325-326,329-330`.
+PROPOSAL: Define receipt keys and exactly which request fields identify a replay, including the pairing operation and target. Assert original receipt equality and unchanged state after a later publication, and check ID reuse across grants and across different pairing operations.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08
+EVIDENCE: The revised proof asks for exact JSON records, but the table still leaves the names of the timestamp and reason fields open and does not specify which receipt result represents a wrong store. Both an authorized miss and a wrong-store lookup can produce an HTTP `404`. The CLI therefore has no stated rule that keeps an unauthorized or misdirected lookup from appearing as `not_found`. `docs/specs/workstream-gui.md:141-146,225-231,240-254,313-318,325,329-330`. `conventions/terminal-output.md:64-67`.
+PROPOSAL: Specify the required field names and reason codes for each version 1 outcome. Require an authorized miss to return `not_found` with exit 4 and specify the distinct refusal record and exit for a wrong store.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-06 and AC-08, Test Plan AC-06 and AC-08
+EVIDENCE: AC-06 forbids a read crossing a grant boundary. AC-08 requires the new administrator to retrieve the original receipt after restart, when the old grant is retired. The receipt design names the store and current administrator but does not state whether receipts belong to the store independently of the grant that authorized their write. The two criteria permit opposite results for the same lookup. `docs/specs/workstream-gui.md:141-159,220-225,244-254,317-318,329-330`.
+PROPOSAL: State the access rule for historical receipts and align AC-06 with it. Verify the same-store receipt lookup after restart alongside refusal to replay that write under the retired grant.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing, Dashboard and native links and its glossary), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08
+EVIDENCE: The new refresh rule disables active links after a failed read, while the Stale glossary row names only chat links. The Fresh row can also describe the same report during a transient read failure because its grant and age still qualify. The tests can pass by checking the next poll and the redirect refusal while an open tab continues to label the report Fresh and offer its link after expiry. `docs/specs/workstream-gui.md:158-159,230-238,258-276,300-308,313-318,325-326,330`.
+PROPOSAL: Make the state labels mutually exclusive throughout refresh failure and recovery, and say whether recorded GitHub evidence links remain active. Check visible state and link eligibility at expiry between polls, then check recovery of the same revision after a transient failure within its age limit.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Product feature list increment 1), Scope, Design (Preparation and publishing, Dashboard and native links), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revision separates deliveries from decisions, but its proof can supply facts already classified as deliveries. The current Mac Markdown adapter scans both owner decisions and reports for merge wording and constructs a PR URL from the parsed number. The new proof does not require the Mac preparation path to distinguish a completed delivery from a decision that quotes merge wording or to preserve the evidence the status facts actually recorded. `docs/specs/workstream-gui.md:66,75,188-203,265-267,312,318,324,330`. `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:128-147`.
+PROPOSAL: Exercise the documented Mac preparation input with recorded deliveries, an unchecked merge claim and a scheduling decision that quotes delivery wording. Check which entries become deliveries and compare their timestamps and evidence references with the source records.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (Preparation and publishing), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revision requires the dashboard to show only history supplied in the latest approved report and to label unavailable history as incomplete. The report contract gives the dashboard no stated way to distinguish a partial history from a complete history with no entries. Seeding a gap for one report and checking that an omitted row disappears from another can pass without making that distinction. `docs/specs/workstream-gui.md:39-45,66,75,188-203,312,318,324,330`.
+PROPOSAL: Define how preparation records known or incomplete history coverage and how the dashboard handles unknown coverage. Check the history label when an ordinary publication or a new-store rebuild supplies only part of the recorded history.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), AC-01, AC-03 and AC-05, Test Plan AC-01, AC-03, AC-05 and the installed-candidate procedure
+EVIDENCE: The revision restores an aggregate command and names automated journeys, but AC-01 still gives browser widths without a width-by-height matrix or a mapping of journeys to browser projects. The aggregate procedure also does not expressly include the empty-state journey or the relevant unit and integration checks. The pinned standard requires those checks and the matrix, and the existing browser smoke already demonstrates how to record dimensions for both engines. `docs/specs/workstream-gui.md:42-45,324,326,328,332-342`. `conventions/frontend-testing.md:26-39,81-124`. `tests/vh-adlc/workstream/browser-smoke.mjs:39-51`.
+PROPOSAL: Name or reference the owned viewport matrix and map the affected journeys and engine-sensitive checks to it. Include the empty-state journey and relevant unit and integration checks in the documented aggregate command.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Background), Sources
+EVIDENCE: The revised Background says that choosing an option other than Narrow required the owner to locate the native chat and record the answer there. The cited issue establishes the open choice, the four options and the exact Narrow reply, but it does not identify a required native reply channel for the Cookie wait decision. The orchestration procedure assigns durable answer recording to the orchestrator in the work-item issue or ledger. `docs/specs/workstream-gui.md:47-60`. `plugins/vh-adlc/references/orchestrate.md:144-158`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179).
+PROPOSAL: Attribute the native-chat step to the owner or cite the record that establishes it. Distinguish giving the answer from recording it in the durable ledger.
 
 ## Sources
 
