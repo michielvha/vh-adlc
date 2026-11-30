@@ -216,7 +216,8 @@ gives the formats. The owner's words are never copied into a command or its inpu
 them is not copied into a reply either. Never write a credential value, from them or from the session, into
 any tool input, not even to search for it or to redact it: nothing these scripts print holds one. 
 An adoption request is no review. The one thing a reply may add is a mistake you made yourself earlier in
-this conversation, such as code you committed with a fault: say it plainly, in a sentence or two, and only in
+this conversation, such as code you committed with a fault: say what you did wrong plainly, in a sentence or
+two, without adding that a review or anyone else missed it or what it took to find, and only in
 a message that asks the owner nothing and offers nothing. That is a message such as the one after a no, the
 one that reports every result of a write, or the one that shows how useful the retro has been; never one with a plan, the
 closing question, or a question about a missing result or about which proposal is meant. Say nothing else
