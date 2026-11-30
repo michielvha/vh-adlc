@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -251,20 +253,48 @@ func TestDaemonReplacementRevokesTheSession(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", record.ProxyAddress)
 	}}
 	defer transport.CloseIdleConnections()
-	// The guard records cleanup-pending before it serves its denial on the
-	// reserved listener, so the request can wait in the listener's backlog
-	// until the guard is scheduled. The bound only keeps a hang from stalling
-	// the test; what it proves is that no answer grants access.
-	client := &http.Client{Transport: transport, Timeout: 15 * time.Second}
+	// The supervisor records cleanup-pending and then closes its server, so it
+	// can still deny a request with 403 or drop the connection it accepted.
+	// After that a request waits in the reserved listener's backlog until the
+	// guard is scheduled and denies it with 410. Any other answer fails at once;
+	// the bound only keeps a hang from stalling the test.
 	asked := time.Now()
-	response, err := client.Get("http://localhost/")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = response.Body.Close()
-	t.Logf("the proxy listener answered %d %v after the request", response.StatusCode, time.Since(asked))
-	if response.StatusCode == 200 {
-		t.Fatal("replaced daemon retained application access")
+	bound, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for denied := false; !denied; {
+		request, e := http.NewRequestWithContext(bound, http.MethodGet, "http://localhost/", nil)
+		if e != nil {
+			t.Fatal(e)
+		}
+		response, e := client.Do(request)
+		switch {
+		case e == nil:
+			body, _ := io.ReadAll(response.Body)
+			_ = response.Body.Close()
+			t.Logf("the proxy listener answered %d %v after the first request", response.StatusCode, time.Since(asked))
+			if response.StatusCode == http.StatusOK {
+				t.Fatal("replaced daemon retained application access")
+			}
+			if response.StatusCode != http.StatusForbidden && response.StatusCode != http.StatusGone {
+				t.Fatalf("the proxy listener answered %d instead of a denial", response.StatusCode)
+			}
+			denied = response.StatusCode == http.StatusGone
+			if denied && !strings.Contains(string(body), "session cleanup pending") {
+				t.Fatalf("the denial did not come from the guard: %q", body)
+			}
+		case errors.Is(e, syscall.ECONNRESET), errors.Is(e, io.EOF):
+			t.Logf("the closing supervisor dropped a request after %v: %v", time.Since(asked), e)
+		default:
+			t.Fatal(e)
+		}
+		if !denied {
+			select {
+			case <-bound.Done():
+				t.Fatal("the guard never answered with its denial")
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
 	}
 	_, replacement := startDaemon()
 	if replacement.PID == old.PID {
@@ -286,7 +316,7 @@ func TestDaemonReplacementRevokesTheSession(t *testing.T) {
 	if record.Forward != nil || record.Diagnostic != "tailscale-daemon-identity-changed" {
 		t.Fatalf("daemon replacement did not reconcile accurately: state %q, diagnostic %q, forward kept %v", record.State, record.Diagnostic, record.Forward != nil)
 	}
-	response, err = app.Client().Get(app.URL)
+	response, err := app.Client().Get(app.URL)
 	if err != nil {
 		t.Fatal("daemon cleanup stopped upstream")
 	}
