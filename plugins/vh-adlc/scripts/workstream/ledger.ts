@@ -16,6 +16,8 @@ export type SessionState = keyof typeof sessionStates;
 export type Session = ReturnType<typeof sessionRecord>;
 export type Question = ReturnType<typeof askList>[number];
 export type Snapshot = ReturnType<typeof validateSnapshot>;
+export type HubReport = ReturnType<typeof validateHubReport>;
+export const maxHubReportBytes = 1024 * 1024;
 
 export type Outcome = {
   id: string;
@@ -67,6 +69,111 @@ function instant(value: unknown, label: string) {
     throw new Error(label + " must be an ISO timestamp in UTC");
   }
   return value;
+}
+
+function reportInstant(value: unknown, label: string) {
+  const parts = typeof value === "string"
+    ? /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value)
+    : null;
+  if (!parts) throw new Error(label + " must be an RFC 3339 timestamp");
+  instant(parts[1] + "." + (parts[2] ?? "").padEnd(3, "0").slice(0, 3) + "Z", label);
+  const date = new Date(value as string);
+  if (!Number.isFinite(date.valueOf())) throw new Error(label + " must be an RFC 3339 timestamp");
+  return date.toISOString();
+}
+
+function reportLink(value: unknown, label: string) {
+  const url = URL.parse(line(value, label));
+  if (url?.protocol !== "https:" || url.username || url.password) {
+    throw new Error(label + " must be an HTTPS URL without credentials");
+  }
+  return url.href;
+}
+
+function distinctIds(rows: readonly { id: string }[], label: string) {
+  if (new Set(rows.map(({ id }) => id)).size !== rows.length) throw new Error("Duplicate " + label + " ID");
+  return rows;
+}
+
+function hubQuestion(input: unknown, sessions: ReadonlySet<string>) {
+  const row = requireFields(input, ["id", "sessionId", "title", "reason", "options"], "Question",
+    ["target", "targetRevision", "channel", "recommendation", "source"]);
+  const sessionId = row.sessionId === null ? null : identifier(row.sessionId, "Question session ID");
+  if (!Array.isArray(row.options)) throw new Error("Question options must be a list");
+  const options = row.options.map((input) => {
+    const option = requireFields(input, ["id", "label", "detail"], "Option", ["authorization", "reply", "recommended"]);
+    if (option.recommended !== undefined && typeof option.recommended !== "boolean") {
+      throw new Error("Option recommendation must be a boolean");
+    }
+    return {
+      id: identifier(option.id, "Option"), label: line(option.label, "Option label"),
+      detail: option.detail === "" ? "" : line(option.detail, "Option effect"),
+      ...(option.authorization === undefined ? {} : { authorization: line(option.authorization, "Option authorization") }),
+      ...(option.reply === undefined ? {} : { reply: line(option.reply, "Exact reply") }),
+      ...(option.recommended === undefined ? {} : { recommended: option.recommended }),
+    };
+  });
+  distinctIds(options, "choice");
+  if (options.filter(({ recommended }) => recommended).length > 1) throw new Error("Multiple recommended choices");
+  return {
+    id: identifier(row.id, "Question"), sessionId: sessionId && sessions.has(sessionId) ? sessionId : null,
+    title: line(row.title, "Question title"), reason: line(row.reason, "Question reason"),
+    target: row.target == null ? null : line(row.target, "Question target"),
+    ...(row.targetRevision === undefined ? {} : { targetRevision: line(row.targetRevision, "Target revision") }),
+    channel: row.channel == null ? null : line(row.channel, "Answer channel"),
+    ...(row.recommendation === undefined ? {} : { recommendation: line(row.recommendation, "Recommendation") }),
+    ...(row.source === undefined ? {} : { source: reportLink(row.source, "Question source") }),
+    options,
+  };
+}
+
+function reportOutcomes(input: unknown, observedAt: string, deliveries: boolean) {
+  if (!Array.isArray(input)) throw new Error("Report outcomes must be a list");
+  const rows = input.map((value) => {
+    const row = requireFields(value, ["id", "title", "recordedAt", ...(deliveries ? ["source"] : [])],
+      deliveries ? "Delivery" : "Decision", ["source", "detail"]);
+    const recordedAt = reportInstant(row.recordedAt, "Outcome date");
+    if (recordedAt > observedAt) throw new Error("An outcome is newer than its report");
+    return {
+      id: identifier(row.id, "Outcome"), title: line(row.title, "Outcome title"), recordedAt,
+      ...(row.detail === undefined ? {} : { detail: line(row.detail, "Outcome detail") }),
+      ...(row.source === undefined ? {} : { source: reportLink(row.source, "Outcome evidence") }),
+    };
+  });
+  distinctIds(rows, deliveries ? "delivery" : "decision");
+  return rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+}
+
+export function validateHubReport(input: unknown) {
+  const row = requireFields(input, ["schemaVersion", "workspaceId", "workstreamId", "source", "observedAt",
+    "historyCoverage", "sessions", "questions", "deliveries", "decisions"], "Workstream report", ["historyRange"]);
+  version(row);
+  const observedAt = reportInstant(row.observedAt, "Observation time");
+  const sessions = sessionList(row.sessions, observedAt);
+  const sessionIds = new Set(sessions.map(({ id }) => id));
+  if (!Array.isArray(row.questions)) throw new Error("Questions must be a list");
+  const questions = row.questions.map((question) => hubQuestion(question, sessionIds));
+  distinctIds(questions, "question");
+  const coverage = row.historyCoverage;
+  if (coverage !== "complete" && coverage !== "partial" && coverage !== "unknown") {
+    throw new Error("historyCoverage must be complete, partial or unknown");
+  }
+  let historyRange: { start: string; end: string } | undefined;
+  if (Object.hasOwn(row, "historyRange")) {
+    const range = requireFields(row.historyRange, ["start", "end"], "historyRange");
+    const start = reportInstant(range.start, "historyRange start");
+    const end = reportInstant(range.end, "historyRange end");
+    if (start > end || coverage !== "partial") throw new Error("Invalid historyRange");
+    historyRange = { start, end };
+  }
+  return {
+    schemaVersion: 1 as const,
+    workspaceId: identifier(row.workspaceId, "Workspace"), workstreamId: identifier(row.workstreamId, "Workstream"),
+    source: line(row.source, "Source"), observedAt, historyCoverage: coverage,
+    ...(historyRange ? { historyRange } : {}), sessions, questions,
+    deliveries: reportOutcomes(row.deliveries, observedAt, true),
+    decisions: reportOutcomes(row.decisions, observedAt, false),
+  };
 }
 
 export type ForgeReference =

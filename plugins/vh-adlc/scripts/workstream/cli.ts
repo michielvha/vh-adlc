@@ -1,7 +1,8 @@
 import { parseArgs } from "node:util";
 import { demoId, demoLedger } from "./demo";
 import { githubSource } from "./github";
-import { initializeLedger, publishLedger, readSnapshot } from "./ledger";
+import { initializeLedger, maxHubReportBytes, publishLedger, readSnapshot, validateHubReport } from "./ledger";
+import { prepareMarkdownReport } from "./markdown-ledger";
 import { startReader, type WorkstreamSource } from "./reader";
 import { claudeChat, claudeChatLink, replyDelivery } from "./replies";
 
@@ -10,9 +11,50 @@ const usage = `Usage:
   bun cli.ts serve --workstream ID (--file LEDGER.md | --github OWNER/REPO#ISSUE) [--workspace ID] [--markdown-ledger]
     [--claude-chat URL] [--chat-label NAME] [--chat-link NAME=URL ...]
   bun cli.ts init|publish|read LEDGER.md
+  bun cli.ts hub prepare [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
 
 Public GitHub issues need no token. For private issues, set VH_ADLC_WORKSTREAM_TOKEN with Issues read access.
 init and publish take a snapshot or batch on stdin and print the updated Markdown to stdout.`;
+
+async function reportInput() {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let bytes = 0;
+  const parts: string[] = [];
+  for await (const chunk of Bun.stdin.stream()) {
+    bytes += chunk.byteLength;
+    if (bytes > maxHubReportBytes) throw new Error("Report input exceeds 1 MiB");
+    parts.push(decoder.decode(chunk, { stream: true }));
+  }
+  parts.push(decoder.decode());
+  return parts.join("");
+}
+
+async function prepare(args: string[]) {
+  try {
+    const { values } = parseArgs({
+      args, options: {
+        markdown: { type: "boolean" }, workspace: { type: "string" }, workstream: { type: "string" },
+        source: { type: "string" }, "ledger-url": { type: "string" }, "observed-at": { type: "string" },
+      },
+    });
+    const input = await reportInput();
+    const { workspace, workstream, source, "ledger-url": ledgerUrl, "observed-at": observedAt } = values;
+    if (values.markdown && (!workspace || !workstream || !source || !ledgerUrl || !observedAt)) {
+      throw new Error("Mac Markdown requires workspace, workstream, source, ledger URL and observation time");
+    }
+    if (!values.markdown && args.length) throw new Error("Typed reports supply their binding in stdin");
+    const report = values.markdown && workspace && workstream && source && ledgerUrl && observedAt
+      ? prepareMarkdownReport(input, { workspaceId: workspace, workstreamId: workstream, source, ledgerUrl, observedAt })
+      : validateHubReport(JSON.parse(input));
+    const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
+    if (Buffer.byteLength(prepared) > maxHubReportBytes) throw new Error("Prepared report exceeds 1 MiB");
+    process.stdout.write(prepared);
+  } catch {
+    console.error("Could not prepare the workstream report. Check the report fields, format and size.");
+    console.log(JSON.stringify({ schemaVersion: 1, command: "prepare", status: "refused", reason: "invalid_report" }));
+    process.exitCode = 2;
+  }
+}
 
 async function serve(args: string[]) {
   const { values } = parseArgs({
@@ -70,6 +112,7 @@ async function serve(args: string[]) {
 async function main([command, ...args]: string[]) {
   if (command === "--help" || command === "help") return console.log(usage);
   if (command === "serve") return serve(args);
+  if (command === "hub" && args[0] === "prepare") return prepare(args.slice(1));
   if (args.length !== 1 || !["init", "publish", "read"].includes(command)) throw new Error(usage);
   const body = await Bun.file(args[0]).text();
 

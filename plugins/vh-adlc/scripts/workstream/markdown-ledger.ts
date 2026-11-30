@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { decisionChoices } from "./decision-choices";
-import { validateSnapshot, type Outcome, type SessionState } from "./ledger";
+import { validateHubReport, validateSnapshot, type Outcome, type SessionState } from "./ledger";
 
 export type MarkdownLedger = { body: string; title: string; updatedAt: string };
 
@@ -58,7 +58,7 @@ function sessionState(description: string): SessionState {
   return "unknown";
 }
 
-function workItems(lines: string[]) {
+function workItems(lines: string[], localReport = false) {
   const table = lines.filter((line) => /^\s*\|.*\|\s*$/.test(line)).map(cells);
   const headers = table[0]?.map((cell) => plain(cell).toLowerCase()) ?? [];
   const feature = headers.findIndex((column) => ["feature", "work item", "work"].includes(column));
@@ -67,7 +67,7 @@ function workItems(lines: string[]) {
   if ([feature, state, next].includes(-1) || !table[1]?.every((cell) => /^:?-{3,}:?$/.test(cell))) {
     throw new Error("Workstream sub-session table is unavailable");
   }
-  return table.slice(2).map((row) => {
+  return table.slice(2).map((row, index) => {
     // The Mac ledger also uses a four-cell row with feature, local session, state and next step.
     const short = row.length === 4 && headers.length === 6
       && feature === 0 && state === 4 && next === 5
@@ -79,7 +79,7 @@ function workItems(lines: string[]) {
     const phase = sessionState(activity);
     const issues = new Set([...row[feature].matchAll(/(?:#|\/issues\/)(\d+)/g)].map((match) => match[1]));
     return { issues, session: {
-      id: "work-" + key(name),
+      id: localReport ? "work-" + (index + 1) : "work-" + key(name),
       name,
       state: phase,
       activity,
@@ -117,7 +117,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
       title: plain(title),
       reason: plain(parsed.context) || "See the open decision in the ledger.",
       target: "Mac workstream",
-      channel: channel ? plain(channel) : "Orchestrator chat",
+      channel: channel ? plain(channel) : null,
       options: parsed.choices.map((choice) => ({ ...choice, label: plain(choice.label), detail: plain(choice.detail) })),
       ...(parsed.recommendation ? { recommendation: plain(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
@@ -125,7 +125,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
   });
 }
 
-function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string) {
+function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string, localReport = false) {
   const outcomes: Outcome[] = [];
   const repoUrl = ledgerUrl.replace(/\/issues\/\d+$/, "");
   const mergeNumbers = new Set<string>();
@@ -138,25 +138,59 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
       const detail = plain(note[2]);
       if (kind === "decision") {
         outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
+        if (localReport) continue;
       }
-      const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
+      const merged = (localReport
+        ? /^(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))(?=[.!,;:\s]|$)/i
+        : /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i).exec(detail);
       const number = merged?.[1] ?? merged?.[2];
       if (!number || mergeNumbers.has(number)) continue;
+      const source = `${repoUrl}/pull/${number}`;
+      if (localReport && [...note[2].matchAll(inlineLink)].some(([, label, href]) =>
+        label.includes("#" + number) && href !== source)) continue;
       mergeNumbers.add(number);
       outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " merged", detail, recordedAt: date.toISOString(),
-        source: `${repoUrl}/pull/${number}` });
+        source });
     }
   }
   return [...new Map(outcomes.map((outcome) => [outcome.id, outcome])).values()];
 }
 
-export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string, url: string) {
-  const date = new Date(ledger.updatedAt);
-  if (!Number.isSafeInteger(+date) || +date <= 0) throw new Error("Invalid GitHub issue update time");
-  const entries = sections(ledger.body);
+function workstreamSections(body: string) {
+  const entries = sections(body);
   const subSessions = entries.get("sub-sessions");
   const decisions = entries.get("open decisions");
   if (!subSessions || !decisions) throw new Error("The GitHub issue does not use the Mac workstream ledger format");
+  return { entries, subSessions, decisions };
+}
+
+export function prepareMarkdownReport(body: string, context: {
+  workspaceId: string; workstreamId: string; source: string; observedAt: string; ledgerUrl: string;
+}) {
+  const { workspaceId, workstreamId, source, observedAt, ledgerUrl } = context;
+  if (!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/[1-9]\d*$/.test(ledgerUrl)) {
+    throw new Error("Use a canonical GitHub issue URL");
+  }
+  const { entries, subSessions, decisions } = workstreamSections(body);
+  const items = workItems(subSessions, true);
+  const questions = ownerQuestions(decisions, items).map((question, index) => ({
+    ...question, id: "question-" + (index + 1), target: null,
+    options: question.options.map((option, choice) => ({ ...option, id: "choice-" + (choice + 1) })),
+  }));
+  const cutoff = new Date(observedAt).toISOString();
+  const history = recorded(entries, cutoff, ledgerUrl, true);
+  return validateHubReport({
+    schemaVersion: 1, workspaceId, workstreamId, source, observedAt,
+    historyCoverage: "unknown", sessions: items.map(({ session }) => session), questions,
+    deliveries: history.flatMap(({ kind, ...record }) => kind === "built" ? [record] : []),
+    decisions: history.flatMap(({ kind, ...record }) => kind === "decision" ? [record] : []),
+  });
+}
+
+export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string, url: string) {
+  const date = new Date(ledger.updatedAt);
+  if (!Number.isSafeInteger(+date) || +date <= 0) throw new Error("Invalid GitHub issue update time");
+  const { entries, subSessions, decisions } = workstreamSections(ledger.body);
   const publishedAt = date.toISOString();
   const items = workItems(subSessions);
   return validateSnapshot({
@@ -165,7 +199,7 @@ export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string,
     publishedAt,
     workstream: { id: workstreamId, title: "Mac workstream", description: plain(ledger.title) },
     sessions: items.map(({ session }) => session),
-    asks: ownerQuestions(decisions, items),
+    asks: ownerQuestions(decisions, items).map((question) => ({ ...question, channel: question.channel ?? "Orchestrator chat" })),
     outcomes: recorded(entries, publishedAt, url),
   }, { allowMissingReply: true });
 }
