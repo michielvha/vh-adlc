@@ -30,6 +30,37 @@ function fixture() {
 
 const macTest = process.platform === "darwin" ? test : test.skip;
 
+macTest("an explicit YAML opt-in accepts one entry per field and retains existing bundles", () => {
+  const f = fixture();
+  try {
+    rmSync(f.config);
+    const config = join(f.dir, "prepare.yaml");
+    const uid = process.getuid!();
+    const raw = ["# Owner preparation settings", "enabled: true", "workspaceId: local", "workstreamId: mac",
+      'source: "Mac" # Verified label', "ownerUid: " + uid, "harnessUid: " + uid,
+      "exchangeRoot: " + JSON.stringify(f.exchangeRoot), ""].join("\n");
+    const save = (contents: string) => writeFileSync(config, contents, { mode: 0o600 });
+    const prepare = ["prepare", "--config", config, "--bundle"];
+    save(raw);
+    expect(f.run(prepare, report).exitCode).toBe(0);
+    const [existing] = readdirSync(f.exchangeRoot);
+    const existingReport = join(f.exchangeRoot, existing, "report.jsonl");
+    const before = readFileSync(existingReport);
+    const staging = join(f.exchangeRoot, ".pending-unrelated");
+    mkdirSync(staging, { mode: 0o700 });
+    const sentinel = join(staging, "in-use");
+    writeFileSync(sentinel, "keep this");
+    for (const invalid of [raw + "enabled: true\n", raw + "unexpected: a\n", raw + '"enabled": false\n']) {
+      save(invalid);
+      expect(f.run(prepare, report).exitCode).toBe(2);
+    }
+    save(raw.replace("enabled: true", "enabled: false"));
+    expect(JSON.parse(f.run(prepare, report).stdout.toString())).toMatchObject({ status: "skipped" });
+    expect(readFileSync(existingReport).equals(before)).toBe(true);
+    expect(readFileSync(sentinel, "utf8")).toBe("keep this");
+  } finally { f.remove(); }
+});
+
 macTest("opt-in publishes only complete bundles and the owner can verify a private copy", () => {
   const f = fixture();
   try {
@@ -62,6 +93,64 @@ macTest("disabled, mismatched and oversized preparation never finalizes output",
     expect(f.run(args, { ...report, source: "Different source" }).exitCode).toBe(2);
     expect(f.run(args, "X".repeat(1024 * 1024 + 1)).exitCode).toBe(2);
     expect(readdirSync(f.exchangeRoot)).toEqual([]);
+  } finally { f.remove(); }
+});
+
+macTest("an explicit missing or disabled opt-in never falls back to another enabled path", () => {
+  const f = fixture();
+  try {
+    const chosen = join(f.dir, "chosen.yaml");
+    const enabled = readFileSync(f.config);
+    const args = ["prepare", "--config", chosen, "--bundle"];
+    const missing = f.run(args, report);
+    expect(missing.exitCode).toBe(0);
+    expect(JSON.parse(missing.stdout.toString())).toMatchObject({ status: "skipped", reason: "disabled" });
+    const record = JSON.parse(enabled.toString());
+    const disabled = Object.entries({ ...record, enabled: false }).map(([key, value]) => key + ": " + JSON.stringify(value)).join("\n") + "\n";
+    writeFileSync(chosen, disabled, { mode: 0o600 });
+    const skipped = f.run(args, report);
+    expect(skipped.exitCode).toBe(0);
+    expect(JSON.parse(skipped.stdout.toString())).toMatchObject({ status: "skipped", reason: "disabled" });
+    expect(readFileSync(f.config)).toEqual(enabled);
+    expect(readFileSync(chosen, "utf8")).toBe(disabled);
+    expect(readdirSync(f.exchangeRoot)).toEqual([]);
+  } finally { f.remove(); }
+});
+
+macTest("a full exchange preserves completed bundles and removes only its own incomplete staging", () => {
+  const f = fixture();
+  try {
+    const args = ["prepare", "--config", f.config, "--bundle"];
+    expect(f.run(args, report).exitCode).toBe(0);
+    const [existing] = readdirSync(f.exchangeRoot);
+    const original = join(f.exchangeRoot, existing, "report.jsonl");
+    const bytes = readFileSync(original);
+    const other = join(f.exchangeRoot, ".pending-other-invocation");
+    mkdirSync(other, { mode: 0o700 });
+    writeFileSync(join(other, "marker"), "keep this staging");
+    const fault = join(f.dir, "disk-full.ts");
+    writeFileSync(fault, `
+      import { mock } from "bun:test";
+      import * as fs from "node:fs";
+      const original = { ...fs };
+      mock.module("node:fs", () => ({
+        ...original,
+        writeFileSync(path, ...args) {
+          if (typeof path === "string" && path.includes("/.pending-") && path.endsWith("/report.sha256")) {
+            throw Object.assign(new Error("Fixture volume has no space"), { code: "ENOSPC" });
+          }
+          return original.writeFileSync(path, ...args);
+        },
+      }));
+    `, { mode: 0o600 });
+    const result = Bun.spawnSync([process.execPath, "--preload", fault, cli, "hub", ...args], {
+      stdin: new Blob([JSON.stringify(report)]), stdout: "pipe", stderr: "pipe",
+    });
+    expect(result.exitCode, result.stderr.toString()).toBe(2);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ status: "refused" });
+    expect(readdirSync(f.exchangeRoot).sort()).toEqual([existing, ".pending-other-invocation"].sort());
+    expect(readFileSync(original)).toEqual(bytes);
+    expect(readFileSync(join(other, "marker"), "utf8")).toBe("keep this staging");
   } finally { f.remove(); }
 });
 
