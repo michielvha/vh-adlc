@@ -64,6 +64,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       });
       const snapshot = (label) => page.screenshot({ path: join(captures, `${engine}-${label}.png`), fullPage: true });
       const status = (state) => page.locator("#read-status").getByText(state, { exact: true });
+      const lastRead = () => page.locator("#read-status time").getAttribute("datetime");
       const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.route("**" + scope + "/view", (route) => route.fulfill({ status: 503 }));
       await page.goto(hub.url.href);
@@ -148,12 +149,15 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.waitForFunction(() => window.heldView.reads.length >= 2);
       await refresh();
       await page.waitForFunction(() => window.heldView.reads.length >= 3);
+      const retainedRead = await lastRead();
+      await page.waitForFunction(previous => Date.now() > Date.parse(previous), retainedRead);
       await page.evaluate(async () => {
         window.heldView.reads[1].release();
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       await status("Stale").waitFor();
       assert.equal(await links.count(), 0);
+      assert.equal(await lastRead(), retainedRead);
       await page.evaluate(() => window.heldView.reads[2].release());
       await status("Fresh").waitFor();
       assert.deepEqual(await destinations(), [originalDestinations[0]]);
@@ -168,13 +172,16 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.evaluate(() => window.heldView.reads[4].release());
       await links.waitFor();
       const replacedDestinations = await destinations();
+      const replacementRead = await lastRead();
       assert.equal(new URL(replacedDestinations[0], hub.url).searchParams.get("pairingId"), pairing.pairingId);
+      await page.waitForFunction(previous => Date.now() > Date.parse(previous), replacementRead);
       await page.evaluate(async () => {
         window.heldView.reads[3].release();
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       assert.deepEqual(await destinations(), replacedDestinations);
       assert.equal(await status("Fresh").count(), 1);
+      assert.equal(await lastRead(), replacementRead);
 
       await refresh();
       await page.waitForFunction(() => window.heldView.reads.length >= 6);
