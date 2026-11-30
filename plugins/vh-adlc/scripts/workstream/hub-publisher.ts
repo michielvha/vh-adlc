@@ -245,6 +245,9 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
       throw new Refused("state_unavailable");
     }
     if (staged) {
+      if (meta.dayPrecisionDeliveries !== true && staged.report.deliveries.some(({ recordedPrecision }) => recordedPrecision === "day")) {
+        throw new Refused("unsupported_api");
+      }
       const { observedAt, source } = staged.report;
       if (source !== meta.source || staged.report.workspaceId !== workspaceId || staged.report.workstreamId !== workstreamId) {
         throw new Refused("scope_mismatch");

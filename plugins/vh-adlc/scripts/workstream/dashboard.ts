@@ -437,10 +437,15 @@ function privateDashboard(config: BrowserConfig) {
 
   function history(items: HubReport["decisions"], primary = false) {
     if (!items.length) return '<p class="outcome-empty">None recorded.</p>';
-    const html = items.map(({ title, recordedAt, detail, source }) => `<li>
-      <strong>${text(title)}</strong>${detail ? `<p>${text(detail)}</p>` : ""}
-      <div class="outcome-meta"><time datetime="${text(recordedAt)}">${text(deliveryTime.format(new Date(recordedAt)))}</time>${evidence(source)}</div>
-    </li>`);
+    const html = items.map(({ title, recordedAt, recordedPrecision, detail, source }) => {
+      const byDay = recordedPrecision === "day";
+      const datetime = byDay ? recordedAt.slice(0, 10) : recordedAt;
+      const label = (byDay ? ledgerDate : deliveryTime).format(new Date(recordedAt));
+      return `<li>
+        <strong>${text(title)}</strong>${detail ? `<p>${text(detail)}</p>` : ""}
+        <div class="outcome-meta"><time datetime="${text(datetime)}">${text(label)}</time>${evidence(source)}</div>
+      </li>`;
+    });
     const list = (items: string[]) => `<ul class="outcome-list">${items.join("")}</ul>`;
     return primary && html.length > 1
       ? list(html.slice(0, 1)) + '<details class="more-outcomes"><summary>Earlier deliveries</summary>' + list(html.slice(1)) + "</details>"

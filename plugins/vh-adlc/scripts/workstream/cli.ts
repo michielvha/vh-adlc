@@ -6,7 +6,7 @@ import { githubSource } from "./github";
 import { isOwnerCommand, runOwner } from "./hub-publisher";
 import { defaultSettingsDir, requireInstalledDashboard, startHub } from "./hub-server";
 import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
-import { initializeLedger, maxHubReportBytes, publishLedger, readSnapshot, validateHubReport } from "./ledger";
+import { initializeLedger, maxHubReportBytes, prepareHubReport, publishLedger, readSnapshot } from "./ledger";
 import { prepareMarkdownReport } from "./markdown-ledger";
 import { startReader, type WorkstreamSource } from "./reader";
 import { claudeChat, claudeChatLink, replyDelivery } from "./replies";
@@ -63,7 +63,7 @@ async function prepare(args: string[]) {
     if (!values.markdown && [workspace, workstream, source, ledgerUrl, observedAt].some(Boolean)) throw new Error("Typed reports supply their binding in stdin");
     const report = values.markdown && workspace && workstream && source && ledgerUrl && observedAt
       ? prepareMarkdownReport(input, { workspaceId: workspace, workstreamId: workstream, source, ledgerUrl, observedAt })
-      : validateHubReport(JSON.parse(input));
+      : prepareHubReport(JSON.parse(input));
     const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
     if (Buffer.byteLength(prepared) > maxHubReportBytes) throw new Error("Prepared report exceeds 1 MiB");
     if (settings && values.config) {

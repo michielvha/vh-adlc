@@ -175,7 +175,7 @@ export class HubStore {
   metadata(access: HubAccess) {
     return this.#run(access, "admin", (state) => ({
       schemaVersion: 1 as const, ...this.#binding, storeId: state.storeId,
-      pairingProtocol, nativeChatProviders,
+      pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true,
       grantId: state.grant?.id ?? null, maxAgeMs: state.grant?.maxAgeMs ?? null, revision: state.revision,
     }));
   }

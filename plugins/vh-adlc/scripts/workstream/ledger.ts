@@ -71,7 +71,7 @@ function instant(value: unknown, label: string) {
   return value;
 }
 
-function reportInstant(value: unknown, label: string) {
+export function reportInstant(value: unknown, label: string) {
   const parts = typeof value === "string"
     ? /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$/.exec(value)
     : null;
@@ -131,17 +131,41 @@ function reportOutcomes(input: unknown, observedAt: string, deliveries: boolean)
   if (!Array.isArray(input)) throw new Error("Report outcomes must be a list");
   const rows = input.map((value) => {
     const row = requireFields(value, ["id", "title", "recordedAt", ...(deliveries ? ["source"] : [])],
-      deliveries ? "Delivery" : "Decision", ["source", "detail"]);
+      deliveries ? "Delivery" : "Decision", ["source", "detail", ...(deliveries ? ["recordedPrecision"] : [])]);
     const recordedAt = reportInstant(row.recordedAt, "Outcome date");
     if (recordedAt > observedAt) throw new Error("An outcome is newer than its report");
+    if (row.recordedPrecision !== undefined &&
+        (row.recordedPrecision !== "day" || !recordedAt.endsWith("T00:00:00.000Z"))) {
+      throw new Error("Day-precision delivery dates use midnight UTC");
+    }
     return {
       id: identifier(row.id, "Outcome"), title: line(row.title, "Outcome title"), recordedAt,
+      ...(row.recordedPrecision === "day" ? { recordedPrecision: "day" as const } : {}),
       ...(row.detail === undefined ? {} : { detail: line(row.detail, "Outcome detail") }),
       ...(row.source === undefined ? {} : { source: reportLink(row.source, "Outcome evidence") }),
     };
   });
   distinctIds(rows, deliveries ? "delivery" : "decision");
-  return rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+  return rows.sort((a, b) => {
+    const byDate = b.recordedAt.localeCompare(a.recordedAt);
+    if (byDate || !deliveries) return byDate;
+    return a.id < b.id ? -1 : 1;
+  });
+}
+
+export function prepareHubReport(input: unknown) {
+  if (input && typeof input === "object" && "historyCoverage" in input &&
+      input.historyCoverage === "complete" && Object.hasOwn(input, "historyRange")) {
+    const { historyRange, ...report } = input as Record<string, unknown>;
+    const range = requireFields(historyRange, [], "historyRange", ["start", "end"]);
+    const start = "start" in range ? reportInstant(range.start, "historyRange start") : undefined;
+    const end = "end" in range ? reportInstant(range.end, "historyRange end") : undefined;
+    if (!start && !end) throw new Error("historyRange requires a declared bound");
+    return validateHubReport({
+      ...report, historyCoverage: "partial", ...(start && end ? { historyRange: { start, end } } : {}),
+    });
+  }
+  return validateHubReport(input);
 }
 
 export function validateHubReport(input: unknown) {

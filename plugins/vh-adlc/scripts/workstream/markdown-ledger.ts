@@ -141,7 +141,7 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         if (localReport) continue;
       }
       const merged = (localReport
-        ? /^(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))(?=[.!,;:\s]|$)/i
+        ? /^(?:PR #(\d+) (?:was )?merged|(?:the )?(?:owner|orchestrator) merged (?:PR )?#(\d+))(?=[.!,;:\s]|$)/i
         : /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i).exec(detail);
       const number = merged?.[1] ?? merged?.[2];
       if (!number || mergeNumbers.has(number)) continue;
@@ -182,7 +182,7 @@ export function prepareMarkdownReport(body: string, context: {
   return validateHubReport({
     schemaVersion: 1, workspaceId, workstreamId, source, observedAt,
     historyCoverage: "unknown", sessions: items.map(({ session }) => session), questions,
-    deliveries: history.flatMap(({ kind, ...record }) => kind === "built" ? [record] : []),
+    deliveries: history.flatMap(({ kind, ...record }) => kind === "built" ? [{ ...record, recordedPrecision: "day" }] : []),
     decisions: history.flatMap(({ kind, ...record }) => kind === "decision" ? [record] : []),
   });
 }
