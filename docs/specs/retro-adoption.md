@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted at R-35 (d7eb1ce5) on 2026-11-30; the skill, the runs' checks and the 84 final runs remain, on feat/retro-adoption."
+status: in-progress
+status_description: "In progress again on feat/retro-adoption; accepted at R-35 (d7eb1ce5) on 2026-11-30; the skill, the runs' checks and the 84 final runs remain."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
