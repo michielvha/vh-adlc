@@ -684,6 +684,7 @@ None.
 | 2026-11-30 | R-25 | spec | `e8982b8344703d0138d39be8326f88f523f58a7e` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
 | 2026-11-30 | R-26 | spec | `d9e20f6fe16f10a739b98c45cee3120be692fda3` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
 | 2026-11-30 | R-27 | spec | `410f8b7b4d11fc0cdcc8d9bbeea73fbec03e629b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 1 nit |
+| 2026-12-01 | R-28 | spec | `6f7da77aab1ee3d420447fcd16a751f35b404308` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nits |
 
 ### R-1
 
@@ -3230,6 +3231,57 @@ SEVERITY: nit
 WHERE: Design (Preparation and publishing)
 EVIDENCE: This revision says a missing or disabled selection grants no authority even when another record is enabled. The next sentence about permissions repeats the missing-or-disabled rule without adding a condition. `docs/specs/workstream-gui.md:235-241`.
 PROPOSAL: Keep the exact-path rule and its explicit no-fallback condition in one place.
+
+### R-28
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision bans all startup reads, writes and recovery in the inactive store directory at `docs/specs/workstream-gui.md:195-205`. The preceding unnamed store uses the settings root, which also holds the shared instance lock and socket and contains the current store. A valid current launch must access that root. The new proof tests omitted and invalid names with the preceding unnamed store present, so it never exercises a valid launch against that layout.
+PROPOSAL: Define the protected paths of the preceding unnamed store, including its database, sidecars and issuer files, and identify the shared paths startup may use. Verify a valid named current launch alongside a populated unnamed preceding store with a hot journal.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Runtime, trust and installation, Dashboard and native links), AC-03 and AC-05, Test Plan AC-03 and AC-05, Tasks T18 and T19
+EVIDENCE: This revision adds `pairingProtocol` to the exact retry digest. AC-03 still requires 409 for each independently changed retry field. Changing or omitting the new protocol field instead requires 422 on `pairingProtocol` before mutable state access, including receipt lookup. An implementation following that ordering fails the unqualified retry proof.
+PROPOSAL: Limit the 409 retry cases to requests with supported protocol and schema values. Verify that a missing or unsupported protocol still returns 422 when the request ID already has a receipt.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Dashboard and native links), AC-03, AC-05 and AC-06, Test Plan AC-03 and AC-05, Tasks T17 through T19
+EVIDENCE: The revised AC-05 checks depend on successful metadata discovery against the preceding hub and still direct the reviewer to observe no mutable state access on unsupported receiving versions. At `a6886b6f538ca377956f51431f9a48ac3bf754d3`, `plugins/vh-adlc/scripts/workstream/hub-store.ts:124-143,175-179` shows that metadata discovery reads state and persists the effective clock when a grant is active. The preceding hub cannot pass a no-access assertion covering discovery.
+PROPOSAL: Allow the preceding hub's existing authenticated discovery and assert that the incompatible CLI sends no mutation request after discovery. For socket replacement after successful discovery, require rejection of the old credentials before state access and verify that the replacement hub's state is unchanged.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API), AC-05, AC-06 and AC-08, Test Plan AC-05, Tasks T26 and T27
+EVIDENCE: This revision requires startup to check the binding before retiring the grant. The new mismatch proof compares the recovered report, receipts, binding and socket, but excludes the active grant and its generation. Startup could retire the grant and then refuse the binding mismatch while passing every listed comparison. A control that completes normal startup would also retire its grant.
+PROPOSAL: Use a control that performs only SQLite recovery, then compare the persisted grant and generation as well as the report, receipts and binding after a refused launch. Use an interrupted fixture with an active grant and change each stored binding field independently.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-03 and AC-05, Test Plan AC-03 and AC-05, Tasks T18 and T19
+EVIDENCE: This revision requires the CLI to check both protocol 2 and the advertised provider before it previews a pairing. The preceding hub lacks protocol 2, and the matched positive controls advertise both providers. A CLI that ignores `nativeChatProviders` passes those cases.
+PROPOSAL: Add a protocol 2 fixture that advertises Claude only. Verify that it accepts Claude and unpairing, and that the CLI refuses Codex before preview or confirmation and sends no mutation request.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T17 through T19
+EVIDENCE: The wake promise says a successful read of the same eligible report restores its links. The browser subtracts the full interval since request start from the remaining time sampled by the hub. If the hub samples three seconds of eligibility after four seconds of request delay and the response arrives immediately, the required calculation marks a still-current report Stale. The glossary also says expiry is permanent, although a prompt subsequent read could restore that same revision.
+PROPOSAL: Define link restoration in terms of a positive browser budget and distinguish a conservative browser timeout from permanent hub expiry. Add a near-cutoff case where the first response exhausts the browser budget and a prompt second read restores the same still-eligible revision.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: The new held-response proof releases the earlier response while the current revalidation read is pending. A browser that suppresses old responses only while a read is pending passes this case, then can accept an old Fresh response after a newer read has marked the report Stale or replaced its pairing. Design requires ignoring superseded results regardless of arrival order.
+PROPOSAL: Let the revalidation read finish first with a stale view or a changed pairing, then release the earlier Fresh response. Verify that the current text, label and link identities survive delivery of the superseded response.
 
 ## Sources
 
