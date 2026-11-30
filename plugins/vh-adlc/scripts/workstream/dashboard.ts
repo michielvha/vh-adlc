@@ -417,6 +417,7 @@ function privateDashboard(config: BrowserConfig) {
   let sequence = 0;
   let refreshTimer: number | undefined;
   let staleTimer: number | undefined;
+  let freshness: { remainingMs: number; elapsedStart: number; wallStart: number } | undefined;
   let linksConfirmed = false;
   let filter: "all" | SessionState = "all";
   const questions = element("workstream-questions");
@@ -458,7 +459,16 @@ function privateDashboard(config: BrowserConfig) {
     ).join("");
   }
 
+  function focusQueueHeading() {
+    const heading = element("sessions-title");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+
   function renderQuestions(report: HubReport) {
+    if (questions.contains(document.activeElement) && document.activeElement?.matches("[data-native-chat]")) {
+      focusQueueHeading();
+    }
     questions.hidden = filter !== "all" && filter !== "attention";
     const list = element("workstream-question-list");
     const names = new Map(report.sessions.map(({ id, name }) => [id, name]));
@@ -499,6 +509,7 @@ function privateDashboard(config: BrowserConfig) {
       const guidance = card.querySelector<HTMLElement>("[data-native-guidance]")!;
       const questionId = card.dataset.hubQuestion!;
       const pairingId = pairings.get(questionId);
+      if (document.activeElement === link && (!pairingId || state !== "fresh")) focusQueueHeading();
       link.hidden = !pairingId;
       if (active && retained?.grantId && pairingId) {
         const { storeId, grantId, revision } = retained;
@@ -580,15 +591,24 @@ function privateDashboard(config: BrowserConfig) {
   }
 
   function expire() {
+    window.clearTimeout(staleTimer);
+    freshness = undefined;
     linksConfirmed = false;
     state = "stale";
     renderStatus();
   }
 
+  function budgetLeft(sample: NonNullable<typeof freshness>) {
+    const elapsed = Math.max(0, performance.now() - sample.elapsedStart, Date.now() - sample.wallStart);
+    return sample.remainingMs - elapsed;
+  }
+
   async function check() {
     window.clearTimeout(refreshTimer);
+    if (freshness && budgetLeft(freshness) <= 0) expire();
     const current = ++sequence;
-    const started = performance.now();
+    const elapsedStart = performance.now();
+    const wallStart = Date.now();
     try {
       const response = await fetch(config.scope + "/view", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error("Unavailable");
@@ -598,21 +618,24 @@ function privateDashboard(config: BrowserConfig) {
       const different = next.revision !== retained?.revision || next.storeId !== retained?.storeId;
       retained = next;
       state = next.state;
-      const remaining = next.remainingMs - (performance.now() - started);
+      const sample = { remainingMs: next.remainingMs, elapsedStart, wallStart };
+      const remaining = budgetLeft(sample);
       window.clearTimeout(staleTimer);
       if (state === "fresh" && remaining <= 0) state = "stale";
       linksConfirmed = state === "fresh";
+      freshness = linksConfirmed ? sample : undefined;
       if (linksConfirmed) staleTimer = window.setTimeout(expire, Math.min(remaining, 0x7fffffff));
       if (next.report && different) renderReport(next.report);
       renderStatus();
     } catch {
       if (current !== sequence) return;
       window.clearTimeout(staleTimer);
+      freshness = undefined;
       state = retained?.report ? "stale" : "unavailable";
       linksConfirmed = false;
       renderStatus();
     } finally {
-      if (current === sequence && document.visibilityState === "visible") refreshTimer = window.setTimeout(check, Math.max(0, 15_000 - (performance.now() - started)));
+      if (current === sequence && document.visibilityState === "visible") refreshTimer = window.setTimeout(check, Math.max(0, 15_000 - (performance.now() - elapsedStart)));
     }
   }
 

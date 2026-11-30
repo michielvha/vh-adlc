@@ -98,7 +98,9 @@ evidence links. Open the printed HTTPS URL and sign in as `owner` with that
 run's browser password. Keep the administrator secret for the owner terminal.
 It goes into the hidden prompt for each owner command. Stop the hub with
 Ctrl-C. The prior report and receipts survive restart. Activate a new grant
-and publish a new report to enable chat links again.
+and publish a new report to enable chat links again. After ordinary Mac sleep,
+the same running hub restores eligible links on its next successful refresh.
+If a report expires before wake, continue the chat in its native app.
 
 ### Prepare and publish a report
 
@@ -167,6 +169,9 @@ and check that the writer has exited before removing any abandoned
 
 ### Pair a question
 
+Run the current CLI with the current hub to pair or unpair either provider.
+The preceding CLI and hub can still work together on their original store.
+
 Copy the Remote Control URL from the intended Claude session's status
 panel. Use its clean `https://claude.ai/code/...` address. Review the exact
 question, its current publication, and the canonical destination in the
@@ -175,6 +180,18 @@ terminal before answering `yes`.
 ```sh
 "$dashboard" exec hub pair --workspace local --workstream mac --question "$question_id" --url "$claude_url"
 ```
+
+For a Codex desktop chat on this Mac, open the intended chat and use
+**Copy chat deep link** (Command-Option-L). Check that the copied link opens
+that same chat. Use the resulting `codex://threads/<uuid>` link:
+
+```sh
+"$dashboard" exec hub pair --workspace local --workstream mac --question "$question_id" --provider codex --url "$codex_url"
+```
+
+The browser may ask you to open the ChatGPT desktop app. The question and
+its recorded answer channel remain available if you decline or the app is
+unavailable. [Codex desktop commands](https://learn.chatgpt.com/docs/reference/commands)
 
 Use `hub unpair --workspace local --workstream mac --question "$question_id"`
 to disable that link or `hub withdraw --workspace local --workstream mac` to
@@ -212,13 +229,15 @@ Record the separate Mac rehearsals after obtaining the required access.
   and after it stops. Exercise routine and requested bundles from that account.
   Verify the owner can copy each selected report and an unrelated account can
   neither traverse the exchange nor read a completed bundle.
-- On a disposable Mac, leave the dashboard visible and cross a short report-age
-  cutoff during system sleep. Confirm that the continuous clock advanced and
-  the page retains its text with a Stale label and disabled links on its first
-  scheduled refresh after wake. Try the old link and check the hub refuses it.
-- Rehearse one owner-approved disposable Claude Remote Control link. Verify
-  the correct native session opens, then unpair it and confirm the old link
-  fails. Inspect keyboard focus and readability at 200 percent browser zoom.
+- On an authorized disposable Mac, leave the hub and dashboard running with a
+  report that will stay current across sleep. Verify that wake refresh restores
+  both exact chat destinations without publishing or pairing again. Repeat
+  across a short report cutoff and verify continuous elapsed time, the Stale
+  label, readable questions and rejection of the old routes.
+- Follow a disposable Claude Remote Control link from a signed-in browser and
+  a disposable Codex link through the Mac app prompt. Verify the intended chat
+  opens, then unpair it and confirm the old link fails. Inspect keyboard focus
+  and readability at 200 percent browser zoom.
 
 ## Prototype reader
 

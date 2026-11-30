@@ -231,7 +231,10 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.goto(hub.url.href);
       await status("Fresh").waitFor();
 
+      await link.focus();
       await call("unpair", { ...pairing, expectedPairingId: pairing.pairingId, pairingProtocol: 2, requestId: crypto.randomUUID() });
+      await refresh();
+      await page.waitForFunction(() => document.activeElement?.id === "sessions-title");
       const refused = await page.goto(new URL(old, hub.url).href);
       assert.equal(refused.status(), 409);
       assert.equal(native.length, 1);
@@ -243,8 +246,10 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await refresh();
       await status("Fresh").waitFor();
       await page.getByRole("link", { name: "Open chat" }).waitFor();
+      await link.focus();
       const expiredPath = scope + "/open?" + new URLSearchParams(expiring).toString();
       await status("Stale").waitFor({ timeout: 8_000 });
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
       assert.equal(await page.getByRole("link", { name: "Open chat" }).count(), 0);
       assert.equal((await page.goto(new URL(expiredPath, hub.url).href)).status(), 409);
       await page.goto(hub.url.href);

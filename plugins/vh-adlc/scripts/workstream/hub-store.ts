@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { advanceEffectiveClock, type ClockSample, type HubClock } from "./hub-clock";
 import { parsePrepared } from "./hub-transfer";
 import { maxHubReportBytes, type HubReport } from "./ledger";
-import { claudeChatLink } from "./replies";
+import { isNativeChatProvider, nativeChatProviders, nativeChatUrl, pairingProtocol } from "./native-chat";
 
 export type HubBinding = Pick<HubReport, "workspaceId" | "workstreamId" | "source">;
 export type HubAccess = Pick<HubBinding, "workspaceId" | "workstreamId"> & { role: "admin" | "browser" };
@@ -175,6 +175,7 @@ export class HubStore {
   metadata(access: HubAccess) {
     return this.#run(access, "admin", (state) => ({
       schemaVersion: 1 as const, ...this.#binding, storeId: state.storeId,
+      pairingProtocol, nativeChatProviders,
       grantId: state.grant?.id ?? null, maxAgeMs: state.grant?.maxAgeMs ?? null, revision: state.revision,
     }));
   }
@@ -295,7 +296,10 @@ export class HubStore {
   }
 
   pair(access: HubAccess, operation: "set" | "remove", input: Input, raw = JSON.stringify(input)) {
-    return this.#mutate(access, input, (state): PairingReceipt => {
+    this.#authorize(access, "admin");
+    version(input);
+    if (input.pairingProtocol !== pairingProtocol) throw new HubFault(422, "unsupported_api", "pairingProtocol");
+    return this.#run(access, "admin", (state): PairingReceipt => {
       const grant = this.#active(state, input);
       const requestId = id(input, "requestId");
       const digest = hash(operation + "\n" + raw);
@@ -314,18 +318,20 @@ export class HubStore {
       }
       const existing = this.#pairing(questionId);
       if (input.expectedPairingId !== (existing?.id ?? null)) conflict("expectedPairingId");
-      let pairingId: string | null = null;
-      if (operation === "set") {
-        let url: string;
-        try {
-          if (typeof input.url !== "string" || input.url.length > 1024) throw new Error();
-          url = claudeChatLink(input.url, "Claude Code").url;
-        } catch { throw new HubFault(422, "invalid_report", "url"); }
-        pairingId = randomUUID();
-        this.#db.run("INSERT OR REPLACE INTO pairings VALUES (?, ?, ?)", [questionId, pairingId, url]);
-      } else {
-        this.#db.run("DELETE FROM pairings WHERE question_id = ?", [questionId]);
+      const provider = input.provider === undefined ? "claude" : input.provider;
+      if (!isNativeChatProvider(provider) || (operation === "remove" && input.provider !== undefined)) {
+        throw new HubFault(422, "invalid_report", "provider");
       }
+      let url = "";
+      if (operation === "set") {
+        try { url = nativeChatUrl(provider, input.url); }
+        catch { throw new HubFault(422, "invalid_report", "url"); }
+      }
+      // Preserve the comparison token after removal. Keep inactive destinations
+      // out of browser views and retain null in existing unpair receipts.
+      const currentVersion = randomUUID();
+      this.#db.run("INSERT OR REPLACE INTO pairings VALUES (?, ?, ?)", [questionId, currentVersion, url]);
+      const pairingId = url ? currentVersion : null;
       const receipt = { storeId: state.storeId, grantId: grant.id, requestId, revision: state.revision,
         questionId, pairingId };
       this.#db.run("INSERT INTO pairing_receipts VALUES (?, ?, ?, ?)", [grant.id, requestId, digest, JSON.stringify(receipt)]);
@@ -350,7 +356,7 @@ export class HubStore {
       const report = state.publication?.report ?? null;
       const remainingMs = this.#remainingView(state);
       const pairings = remainingMs ? this.#db.query<{ questionId: string; pairingId: string }, []>(
-        "SELECT question_id AS questionId, id AS pairingId FROM pairings ORDER BY question_id",
+        "SELECT question_id AS questionId, id AS pairingId FROM pairings WHERE url <> '' ORDER BY question_id",
       ).all() : [];
       return {
         schemaVersion: 1 as const, storeId: state.storeId, grantId: state.publication?.grantId ?? null,
@@ -368,7 +374,7 @@ export class HubStore {
         return null;
       }
       const pairing = this.#pairing(input.questionId);
-      return pairing && pairing.id === input.pairingId ? pairing.url : null;
+      return pairing?.url && pairing.id === input.pairingId ? pairing.url : null;
     });
   }
 }

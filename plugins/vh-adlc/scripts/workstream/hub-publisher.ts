@@ -7,7 +7,7 @@ import { adminHostname, defaultSettingsDir, requireInstalledDashboard, scopedPat
 import { defaultMaxAgeMs } from "./hub-store";
 import { checkHubDirectory, checkHubEntry, parsePrepared } from "./hub-transfer";
 import { maxHubReportBytes } from "./ledger";
-import { claudeChatLink } from "./replies";
+import { isNativeChatProvider, nativeChatUrl, pairingProtocol } from "./native-chat";
 
 const ownerCommands = ["activate", "withdraw", "publish", "receipt", "pair", "unpair"] as const;
 type OwnerCommand = typeof ownerCommands[number];
@@ -174,7 +174,7 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     const { values } = parseArgs({ args, options: {
       workspace: { type: "string" }, workstream: { type: "string" }, store: { type: "string" },
       grant: { type: "string" }, event: { type: "string" }, "age-ms": { type: "string" },
-      question: { type: "string" }, url: { type: "string" }, "request-id": { type: "string" },
+      question: { type: "string" }, provider: { type: "string" }, url: { type: "string" }, "request-id": { type: "string" },
     } });
     const workspaceId = requiredId(values, "workspace", "scope_mismatch");
     const workstreamId = requiredId(values, "workstream", "scope_mismatch");
@@ -271,20 +271,30 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
       }
       return;
     }
+    const provider = values.provider ?? "claude";
+    if (!isNativeChatProvider(provider) || (values.provider && command !== "pair")) throw new Refused("invalid_report");
+    if (meta.pairingProtocol !== pairingProtocol) {
+      throw new Refused("unsupported_api");
+    }
+    if (command === "pair" && (!Array.isArray(meta.nativeChatProviders) || !meta.nativeChatProviders.includes(provider))) {
+      throw new Refused("unsupported_api");
+    }
     const questionId = requiredId(values, "question", "invalid_report");
     const selectors = { storeId, grantId, revision: String(revision), questionId };
     const before = await call("question?" + new URLSearchParams(selectors).toString());
     const expectedPairingId = before.pairingId === null ? null : requiredId(before, "pairingId");
     let url: string | undefined;
+    const label = provider === "claude" ? "Claude session" : "Codex chat";
     if (command === "pair") {
-      try { url = claudeChatLink(values.url ?? "", "Claude Code").url; }
+      try { url = nativeChatUrl(provider, values.url); }
       catch { throw new Refused("invalid_report"); }
     }
     output(terminal, safeJson({ ...selectors, question: before.question, expectedPairingId }));
-    if (url) output(terminal, "Claude session: " + url);
-    confirm(terminal, url ? "Pair this question with the verified Claude session?" : "Disable this question's chat link?");
+    if (url) output(terminal, label + ": " + url);
+    confirm(terminal, url ? `Pair this question with the verified ${label}?` : "Disable this question's chat link?");
     const requestId = values["request-id"] === undefined ? randomUUID() : requiredId(values, "request-id", "invalid_report");
-    const reply = await call(command, "POST", { ...grant, revision, requestId, questionId, expectedPairingId, ...(url ? { url } : {}) });
+    const destination = url ? { url, ...(provider === "codex" ? { provider } : {}) } : {};
+    const reply = await call(command, "POST", { ...grant, revision, requestId, questionId, expectedPairingId, pairingProtocol, ...destination });
     emit(command, command === "pair" ? "paired" : "unpaired", {
       storeId, grantId, revision, requestId, questionId, pairingId: reply.pairingId,
     });
