@@ -23,6 +23,8 @@ with tempfile.TemporaryFile() as document, tempfile.TemporaryFile() as stdout, t
     document.seek(0)
     pid, tty = pty.fork()
     if pid == 0:
+        tty_keepalive = os.dup(0)
+        os.set_inheritable(tty_keepalive, True)
         for index, handle in enumerate([document, stdout, stderr]):
             os.dup2(handle.fileno(), index)
         os.execv(sys.argv[1], sys.argv[1:])

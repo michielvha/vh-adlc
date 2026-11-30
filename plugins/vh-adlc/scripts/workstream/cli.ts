@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { demoId, demoLedger } from "./demo";
 import { githubSource } from "./github";
+import { isOwnerCommand, runOwner } from "./hub-publisher";
 import { defaultSettingsDir, startHub } from "./hub-server";
 import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
 import { initializeLedger, maxHubReportBytes, publishLedger, readSnapshot, validateHubReport } from "./ledger";
@@ -18,6 +19,9 @@ const usage = `Usage:
   bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
   bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE
   bun cli.ts hub serve --workspace ID --workstream ID --source LABEL [--repository URL] [--store NAME]
+  bun cli.ts hub activate|withdraw|publish --workspace ID --workstream ID [--age-ms MS]
+  bun cli.ts hub receipt --workspace ID --workstream ID --store ID --grant ID --event ID
+  bun cli.ts hub pair|unpair --workspace ID --workstream ID --question ID [--url URL]
 
 Public GitHub issues need no token. For private issues, set VH_ADLC_WORKSTREAM_TOKEN with Issues read access.
 init and publish take a snapshot or batch on stdin and print the updated Markdown to stdout.`;
@@ -182,6 +186,7 @@ async function main([command, ...args]: string[]) {
   if (command === "hub" && args[0] === "prepare") return prepare(args.slice(1));
   if (command === "hub" && args[0] === "serve") return serveHub(args.slice(1));
   if (command === "hub" && args[0] === "copy") return copy(args.slice(1));
+  if (command === "hub" && args[0] && isOwnerCommand(args[0])) return runOwner(args[0], args.slice(1));
   if (args.length !== 1 || !["init", "publish", "read"].includes(command)) throw new Error(usage);
   const body = await Bun.file(args[0]).text();
 
