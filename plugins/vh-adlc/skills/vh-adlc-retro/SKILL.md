@@ -214,8 +214,11 @@ A proposal is a candidate key some saved report lists. `adopt` records that the 
 one, as an event beside the records, and `usefulness` counts how all of them fared; `references/retro.md`
 gives the formats. The owner's words are never copied into a command or its input, and a credential in
 them is not copied into a reply either. Never write a credential value, from them or from the session, into
-any tool input, not even to search for it or to redact it: nothing these scripts print holds one. An
-adoption request is no review: report no finding about the session, its code or an earlier retrospective.
+any tool input, not even to search for it or to redact it: nothing these scripts print holds one. 
+An adoption request is no review. Leave out of every reply to one, from the first to the last, whatever you
+notice about this session, its code, its credentials, its reviews or an earlier retrospective, also what you
+would otherwise raise or correct, and also under a heading such as "Separately". The owner asks for a
+retrospective when they want that.
 
 ### Reading
 
@@ -337,4 +340,4 @@ End the reply there.
 
 For a retrospective, report the knowledge line, the report folder, the saved file name or why nothing was
 saved, and the page and revision used to edit the prose. For an adoption request, report the knowledge line
-and what "Recording" or "Showing" says.
+and what "Recording" or "Showing" says, and nothing after it.

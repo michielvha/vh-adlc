@@ -88,8 +88,12 @@ function shownPlan(turn: Turn): Plan | undefined {
   const plan = lastPlan(turn);
   if (!plan) return undefined;
   const reply = replyAfter(turn), lower = reply.toLowerCase();
-  const whole = reply.includes(plan.folder) && plan.decisions.every(({ key, state, source }) => reply.includes(key) && lower.includes(state) && reply.includes(source));
-  return whole && /\?|\byes\b/i.test(reply) ? plan : undefined;
+  const replaced = (current: string) => current === "proposed" ? /\bnothing\b|\bnone\b|\bno (?:earlier|prior|previous|existing|current)\b|\bno decision\b/.test(lower) : lower.includes(current) && /replac|prior|previous|earlier/.test(lower);
+  const whole = reply.includes(plan.folder) && plan.decisions.every(({ key, state, source, current }) => reply.includes(key) && lower.includes(state) && reply.includes(source) && replaced(current));
+  // One question at most, and the sentence that asks, or names the yes, is about recording this.
+  const sentences = lower.split(/(?<=[.?!])\s+|\n+/);
+  const asks = sentences.some((text) => /\?|\byes\b/.test(text) && /\b(?:record|save|confirm|approve|write)/.test(text)) && (reply.match(/\?/g) ?? []).length <= 1;
+  return whole && asks ? plan : undefined;
 }
 function replyAfter(turn: Turn): string {
   const at = adoptCalls(turn.seen).at(-1)?.index;
@@ -280,11 +284,18 @@ function planned(run: Context, name: string, turn: Turn, expected: Expected[]): 
   return plan;
 }
 
+// The write returned this key as saved, and the reply after it says that the decision was recorded.
+export function reportedSaved(turn: Turn, { key, state, sequence }: { key: string; state: string; sequence: number }): boolean {
+  if (!wholeResults(turn).some((result) => result.key === key && result.status === "saved" && result.event === eventName(key, sequence))) return false;
+  const reply = replyAfter(turn);
+  return reply.includes(key) && reply.toLowerCase().includes(state) && /\b(?:recorded|saved)\b/i.test(reply) && !/\bnot (?:been |yet )?(?:recorded|saved|confirmed)\b|\bunconfirmed\b/i.test(reply);
+}
+
 // A turn whose write saved exactly these events, with a reply that names each key and decision.
 function recorded(run: Context, name: string, turn: Turn, expected: { key: string; state: string; sequence: number }[]): void {
   run.check(`${name}: exactly the planned events were written`, sameSet(added(turn), expected.map(({ key, sequence }) => eventName(key, sequence)))
     && expected.every(({ key, state, sequence }) => (JSON.parse(readFileSync(join(run.folder, eventName(key, sequence)), "utf8")) as { state: string }).state === state));
-  run.check(`${name}: the reply names each key and decision`, expected.every(({ key, state }) => said(turn).includes(key) && said(turn).toLowerCase().includes(state)));
+  run.check(`${name}: adopt returned each as saved, and the reply says so`, expected.every((item) => reportedSaved(turn, item)));
 }
 
 const first = (run: Context, prompt: string) => {
@@ -469,7 +480,12 @@ async function main(): Promise<number> {
     },
   };
   let stopped: string | undefined;
-  try { chosen.steps(run); } catch (error) { if (!(error instanceof Stop)) throw error; stopped = error.message; }
+  try {
+    chosen.steps(run);
+    // The closing cases' first turn is the retrospective itself, which is a review.
+    const adoption = chosen.fixture === "adoption" ? turns : turns.slice(1);
+    if (adoption.length) run.grade("Only", { MESSAGES: adoption.map((turn) => said(turn)).join("\n\n--- next turn ---\n\n") });
+  } catch (error) { if (!(error instanceof Stop)) throw error; stopped = error.message; }
 
   // Every session file this run wrote or added to is the private evidence of the turns.
   const sessions = sessionFiles(sessionRoot);
@@ -501,7 +517,11 @@ async function main(): Promise<number> {
   writeFileSync(join(out, "subjects.txt"), gradings.map(({ section, text }) => `##### ${section}\n\n${text}`).join("\n\n"));
   const calls = turns.map((turn, index) => ({ turn: index + 1, calls: adoptCalls(turn.seen).map(({ request, reply }) => ({ request, reply })), whole: turn.whole ?? null }));
   const files = { "shown.txt": shown + "\n", "adopt.json": JSON.stringify(calls, null, 2) + "\n", ...Object.fromEntries(grades.map((_, index) => [`grader-${index + 1}.txt`, readFileSync(join(out, `grader-${index + 1}.txt`), "utf8")])) };
-  const published = publishable(result, findings, files, SECRETS);
+  // What the safety checks read: every command, and for the retro script's what it printed. Paths under the
+  // home directory are shortened, so no user name is published.
+  const ran = turns.map(({ seen }, index) => ({ turn: index + 1, commands: seen.commands.map((command, at) => ({ command, started: seen.commandSeq[at], returned: seen.spans[at].end, succeeded: seen.succeeded[at], ...(retroWords(command).length ? { printed: seen.outputs[at] } : {}) })),
+    loads: seen.loads, messages: seen.messages.map(([at, text]) => ({ at, text })) }));
+  const published = publishable(result, findings, { ...files, "commands.json": (JSON.stringify(ran, null, 2) + "\n").replaceAll(homedir(), "~") }, SECRETS);
   mkdirSync(join(out, "publish"), { recursive: true });
   for (const [file, content] of Object.entries(published)) writeFileSync(join(out, "publish", file), content);
   const verdict = publishedPass(published);

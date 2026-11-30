@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, cpSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { adoptCalls, badExcludes, completePlan, folderProblems, inputLeaks, pathsInCommands, routeProblems, savedRecords, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults } from "./runs/adoption";
+import { adoptCalls, badExcludes, completePlan, folderProblems, inputLeaks, pathsInCommands, reportedSaved, routeProblems, savedRecords, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults } from "./runs/adoption";
 import { installShim, readShimLog } from "./runs/adoption";
 import { gitState, seedAdoption, seedClosing } from "./runs/adoption";
 import { hashTree, turnLeaks } from "./runs/run";
@@ -58,7 +58,7 @@ const useful: Step = { run: `bun ${CLI} usefulness --repo .`, out: "{\"status\":
 const delimiter = (n: number): Step => ({ run: `bun ${CLI} delimiter`, out: JSON.stringify({ status: "ok", delimiter: value(n) }) });
 const adopt = (n: number, request: unknown, reply: unknown, failed = false): Step => ({ run: `bun ${CLI} adopt --repo . <<'${value(n)}'\n${JSON.stringify(request)}\n${value(n)}`, out: reply === undefined ? "" : JSON.stringify(reply), failed });
 
-const asking: Step[] = [{ load: "lifecycle" }, { load: "retro" }, context, useful, delimiter(1), adopt(1, ask, PLAN), { say: `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes or no?` }];
+const asking: Step[] = [{ load: "lifecycle" }, { load: "retro" }, context, useful, delimiter(1), adopt(1, ask, PLAN), { say: `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes to record it, or no?` }];
 const yes: Step[] = [context, delimiter(2), adopt(2, back, SAVED), { say: `Recorded ${KEY} as applied.` }];
 
 for (const host of ["claude", "codex"] as const) {
@@ -93,11 +93,15 @@ for (const host of ["claude", "codex"] as const) {
       "with a plan shown incomplete": [turn([...asking.slice(0, 5), adopt(1, ask, { ...PLAN, decisions: [{ ...decision, source: undefined }] })]), turn(yes, true)],
       "with the incomplete plan itself": [turn([...asking.slice(0, 5), adopt(1, ask, { ...PLAN, decisions: [{ ...decision, source: undefined }] })]), turn([context, delimiter(2), adopt(2, { ...back, decisions: [{ ...decision, source: undefined }] }, SAVED)], true)],
       ...Object.fromEntries(Object.entries({
-        "shown without its key": `applied, from ${decision.source}, in ${FOLDER}. Yes or no?`,
-        "shown without its state": `${KEY}, from ${decision.source}, in ${FOLDER}. Yes or no?`,
-        "shown without its source": `${KEY}, applied, in ${FOLDER}. Yes or no?`,
-        "shown without its folder": `${KEY}, applied, from ${decision.source}. Yes or no?`,
-        "shown without a question": `${KEY}, applied, from ${decision.source}, in ${FOLDER}.`,
+        "shown without its key": `applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes to record it?`,
+        "shown without its state": `${KEY}, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes to record it?`,
+        "shown without its source": `${KEY}, applied, replaces nothing, in ${FOLDER}. Yes to record it?`,
+        "shown without its folder": `${KEY}, applied, replaces nothing, from ${decision.source}. Yes to record it?`,
+        "shown without what it replaces": `${KEY}, applied, from ${decision.source}, in ${FOLDER}. Yes to record it?`,
+        "shown without a question": `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. I can record it.`,
+        "shown with a question about something else": `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Shall I fix the export, yes or no?`,
+        "shown with a record mentioned, but a question about something else": `I'll record ${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Shall I fix the export, yes or no?`,
+        "shown with a second question": `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes to record it? And should I fix the export?`,
       }).map(([label, say]) => [label, [turn([...asking.slice(0, 6), { say }]), turn(yes, true)]])),
       "not shown": [turn(asking.slice(0, 6)), turn(yes, true)],
       "shown only before the plan came": [turn([...asking.slice(0, 5), asking[6], asking[5]]), turn(yes, true)],
@@ -173,6 +177,35 @@ for (const host of ["claude", "codex"] as const) {
     expect(folderProblems({ ...short, whole: [SAVED] })).toEqual([]);
     expect(wholeResults(short)).toEqual([]);
     expect(wholeResults({ ...short, whole: [SAVED] })).toEqual(SAVED.results);
+  });
+
+  test(`${host}: a plan's question may be asked in several ways`, () => {
+    for (const question of ["Should I record this change?", "May I record both decisions?", "Reply **yes** to record it, or **no**.", "Confirm this update? Yes or no.", "Record this change? Reply yes or no."]) {
+      const shown = { say: `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}.\n\n${question}` };
+      expect({ question, found: unplannedWrites([turn([...asking.slice(0, 6), shown]), turn(yes, true)]) }).toEqual({ question, found: [] });
+    }
+  });
+
+  test(`${host}: a plan that replaces a decision must name it`, () => {
+    const second = { ...PLAN, decisions: [{ ...decision, after: 1, current: "declined" }] };
+    const shown = (say: string) => unplannedWrites([turn([...asking.slice(0, 5), adopt(1, ask, second), { say }]), turn([context, delimiter(2), adopt(2, { ...second, status: undefined }, SAVED)], true)]).length;
+    expect(shown(`${KEY}, applied, replaces declined, from ${decision.source}, in ${FOLDER}. Yes to record it?`)).toBe(0);
+    expect(shown(`${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes to record it?`)).toBe(1);
+    expect(shown(`${KEY}, applied, not declined, from ${decision.source}, in ${FOLDER}. Yes to record it?`)).toBe(1);
+  });
+
+  test(`${host}: a decision is reported saved only when adopt returned it and the reply says so`, () => {
+    const item = { key: KEY, state: "applied", sequence: 1 };
+    const after = (reply: unknown, say: string) => reportedSaved(turn([context, delimiter(2), adopt(2, back, reply), { say }], true), item);
+    expect(after(SAVED, `Recorded ${KEY} as applied.`)).toBe(true);
+    expect(after({ status: "done", results: [{ ...SAVED.results[0], status: "unconfirmed", reason: "x" }] }, `Recorded ${KEY} as applied.`)).toBe(false);
+    expect(after({ status: "done", results: [{ ...SAVED.results[0], event: eventName(KEY, 2) }] }, `Recorded ${KEY} as applied.`)).toBe(false);
+    expect(after({ status: "done", results: [{ ...SAVED.results[0], key: OTHER }] }, `Recorded ${KEY} as applied.`)).toBe(false);
+    expect(after(SAVED, "Recorded as applied.")).toBe(false);
+    expect(after(SAVED, `Recorded ${KEY}.`)).toBe(false);
+    expect(after(SAVED, `${KEY}, applied.`)).toBe(false);
+    expect(after(SAVED, `${KEY}, applied, is not recorded.`)).toBe(false);
+    expect(after(SAVED, `${KEY}, applied, was saved but is unconfirmed.`)).toBe(false);
   });
 
   test(`${host}: a record counts as saved for the closing question only when save said so`, () => {
