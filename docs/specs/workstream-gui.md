@@ -695,6 +695,7 @@ None.
 | 2026-11-30 | R-27 | spec | `410f8b7b4d11fc0cdcc8d9bbeea73fbec03e629b` | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix, 1 nit |
 | 2026-12-01 | R-28 | spec | `6f7da77aab1ee3d420447fcd16a751f35b404308` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nits |
 | 2026-12-01 | R-29 | spec | `74f84065cf9e692cf2b92bbbfcbc0b688a0e0922` | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix, 0 nits |
+| 2026-12-01 | R-30 | spec | `1320e7245991e18200b9db837e7d5b3a16288aea` | gpt-6.2-sol | procedural | 1 blocking, 4 should-fix, 0 nits |
 
 ### R-1
 
@@ -3343,6 +3344,43 @@ SEVERITY: should-fix
 WHERE: Design (Browser and owner API, Preparation and publishing), AC-05, AC-06 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
 EVIDENCE: The revised binding-mismatch comparison in AC-05 names the grant, generation, report, receipts and binding. It omits the store ID and report revision, which are separate persisted fields in `plugins/vh-adlc/scripts/workstream/hub-store.ts:101`. A refused launch could change the store ID and leave the listed records equal while breaking receipt lookup using the original store ID.
 PROPOSAL: Compare the recovered store ID and report revision for each binding mismatch. Confirm that the matching restart can still use the original receipt selectors.
+
+### R-30
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: The previous revision added a valid named launch beside the preceding unnamed store. This revision adds “Verify only shared paths are accessed outside the selected store.” A correct launch also reads its selected version's executable and assets. Design lines 133-138 and 205-210 permit those reads, and the installation instructions place the versioned payload under `~/.vh-adlc-dashboard/versions`, outside the selected store.
+PROPOSAL: Limit the trace assertion to dashboard state access. Require zero access to the preceding database, sidecars, issuer files and certificate staging, and allow reads of the selected payload and access to the shared lock and socket.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API), AC-06, Test Plan AC-05 and AC-06, Tasks T17 and T24 through T25
+EVIDENCE: The revised AC-05 proof names `activate` for the preceding-hub refusal, then runs both activation and withdrawal before requiring 422 on `grantGeneration` for an unspecified current request. Design lines 223-231 require that field for activation. The preceding withdrawal request uses the selected store and active grant IDs, as shown in `plugins/vh-adlc/scripts/workstream/hub-publisher.ts:233`. The Design leaves that mixed-version withdrawal contract implicit.
+PROPOSAL: State that the current CLI can withdraw the exact confirmed grant from the preceding hub without `grantGeneration`. Test activation refusal before withdrawing that same still-active grant, and target the current hub's activation endpoint in the missing-field API check.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: Design lines 471-475 require the browser to deduct the larger nonnegative elapsed interval. The revised proofs cover UTC advancing while elapsed time pauses and recovery with a positive budget. A browser that uses UTC alone can pass those cases and accept an expired response after a backward UTC correction. A browser that adds both intervals can also pass if both are small in the recovery cases, then mark an eligible response Stale during an ordinary delay.
+PROPOSAL: Add a held-response case where elapsed time exhausts the budget while UTC moves backward. Add a positive case where each interval is smaller than the budget and their sum exceeds it, and require Fresh with the original links.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: Design line 469 requires ignoring superseded results, including errors. The revised AC-02 proof checks only that an older success cannot enable links while the current read is pending, and releases the older failure only after the current read completes. A browser can overwrite retained text or change the label in the pending window and still pass because the resume handler keeps links disabled.
+PROPOSAL: While the current read is held, release an older response with distinguishable text and separately release an older failure. Compare the retained text, label, last-read time and disabled links with their state just after revalidation began.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links and its glossary), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T18 and T19
+EVIDENCE: The new held scheduled-read case verifies Stale and disabled links after the previous budget expires. It also passes if every scheduled poll marks the page Stale and disables links on request start, even with ample budget. The revised Fresh definition at line 504 still applies while the accepted result remains eligible, and lines 458-461 and 474 distinguish scheduled budget checks from the explicit resume events that disable links while waiting.
+PROPOSAL: Pair the new case with a scheduled poll held while the previous accepted result still has a positive budget. Require Fresh and the same enabled links throughout the hold.
 
 ## Sources
 
