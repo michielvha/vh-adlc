@@ -9,7 +9,7 @@ import { checkHubDirectory, checkHubEntry, parsePrepared } from "./hub-transfer"
 import { maxHubReportBytes } from "./ledger";
 import { isNativeChatProvider, nativeChatUrl, pairingProtocol } from "./native-chat";
 
-const ownerCommands = ["activate", "withdraw", "publish", "receipt", "pair", "unpair"] as const;
+const ownerCommands = ["activate", "withdraw", "publish", "receipt", "pair", "unpair", "status"] as const;
 type OwnerCommand = typeof ownerCommands[number];
 type Reply = Record<string, unknown>;
 type OwnerFixture = { socket: string; budgetMs: number };
@@ -170,6 +170,7 @@ function committed(reply: Reply, ids: { storeId: string; grantId: string; eventI
 export async function runOwner(command: OwnerCommand, args: string[], fixture?: OwnerFixture) {
   let terminal: number | undefined;
   let sentIds: { storeId: string; grantId: string; eventId: string } | undefined;
+  let recoveryIds: Reply | undefined;
   try {
     const { values } = parseArgs({ args, options: {
       workspace: { type: "string" }, workstream: { type: "string" }, store: { type: "string" },
@@ -202,6 +203,22 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     if (meta.workspaceId !== workspaceId || meta.workstreamId !== workstreamId) throw new Refused("scope_mismatch");
     const storeId = requiredId(meta, "storeId");
     const identity = { schemaVersion: 1, storeId };
+    const mutate = async (input: Reply, recovery: Reply, matches: (reply: Reply) => boolean) => {
+      try {
+        const reply = await call(command, "POST", input);
+        if (matches(reply)) return reply;
+      }
+      catch (error) {
+        if (!(error instanceof Refused) || !error.possibleSend) throw error;
+      }
+      recoveryIds = recovery;
+      throw new Uncertain();
+    };
+
+    if (command === "status" && values.question === undefined) {
+      emit(command, "current", { storeId, grantId: meta.grantId, revision: meta.revision, grantGeneration: meta.grantGeneration });
+      return;
+    }
 
     if (command === "receipt") {
       const expected = requiredId(values, "store", "scope_mismatch");
@@ -220,23 +237,32 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
       return;
     }
     if (command === "activate") {
+      const grantGeneration = requiredId(meta, "grantGeneration", "unsupported_api");
       const maxAgeMs = values["age-ms"] === undefined ? defaultMaxAgeMs : Number(values["age-ms"]);
       if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0 || maxAgeMs > 365 * 24 * 60 * 60_000) {
         throw new Refused("invalid_report");
       }
-      output(terminal, safeJson({ workspaceId, workstreamId, source: meta.source, storeId, maxAgeMs }));
+      output(terminal, safeJson({ workspaceId, workstreamId, source: meta.source, repository: meta.repository,
+        storeId, grantGeneration, maxAgeMs }));
       confirm(terminal, "Activate this publishing grant?");
-      const reply = await call("activate", "POST", { ...identity, maxAgeMs });
+      const reply = await mutate({ ...identity, grantGeneration, maxAgeMs }, { storeId, grantGeneration },
+        result => result.storeId === storeId && result.maxAgeMs === maxAgeMs &&
+          typeof result.grantId === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(result.grantId));
       emit(command, "activated", { storeId, grantId: requiredId(reply, "grantId"), maxAgeMs });
       return;
     }
+    if ((command === "pair" || command === "unpair") && meta.pairingProtocol !== pairingProtocol) {
+      throw new Refused("unsupported_api");
+    }
+    if (staged?.report.deliveries.some(({ recordedPrecision }) => recordedPrecision === "day") &&
+        meta.dayPrecisionDeliveries !== true) throw new Refused("unsupported_api");
     const grantId = requiredId(meta, "grantId", "conflict");
     const grant = { ...identity, grantId };
 
     if (command === "withdraw") {
       output(terminal, safeJson({ ...grant, workspaceId, workstreamId }));
       confirm(terminal, "Withdraw this publishing grant?");
-      await call("withdraw", "POST", grant);
+      await mutate(grant, { storeId, grantId }, result => result.storeId === storeId && result.grantId === grantId);
       emit(command, "withdrawn", { storeId, grantId });
       return;
     }
@@ -245,9 +271,6 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
       throw new Refused("state_unavailable");
     }
     if (staged) {
-      if (meta.dayPrecisionDeliveries !== true && staged.report.deliveries.some(({ recordedPrecision }) => recordedPrecision === "day")) {
-        throw new Refused("unsupported_api");
-      }
       const { observedAt, source } = staged.report;
       if (source !== meta.source || staged.report.workspaceId !== workspaceId || staged.report.workstreamId !== workstreamId) {
         throw new Refused("scope_mismatch");
@@ -276,9 +299,6 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     }
     const provider = values.provider ?? "claude";
     if (!isNativeChatProvider(provider) || (values.provider && command !== "pair")) throw new Refused("invalid_report");
-    if (meta.pairingProtocol !== pairingProtocol) {
-      throw new Refused("unsupported_api");
-    }
     if (command === "pair" && (!Array.isArray(meta.nativeChatProviders) || !meta.nativeChatProviders.includes(provider))) {
       throw new Refused("unsupported_api");
     }
@@ -286,6 +306,11 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     const selectors = { storeId, grantId, revision: String(revision), questionId };
     const before = await call("question?" + new URLSearchParams(selectors).toString());
     const expectedPairingId = before.pairingId === null ? null : requiredId(before, "pairingId");
+    if (command === "status") {
+      if (before.destination !== null && typeof before.destination !== "string") throw new Refused("unsupported_api");
+      emit(command, "current", { storeId, grantId, revision, questionId, pairingId: expectedPairingId, destination: before.destination });
+      return;
+    }
     let url: string | undefined;
     const label = provider === "claude" ? "Claude session" : "Codex chat";
     if (command === "pair") {
@@ -297,13 +322,16 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     confirm(terminal, url ? `Pair this question with the verified ${label}?` : "Disable this question's chat link?");
     const requestId = values["request-id"] === undefined ? randomUUID() : requiredId(values, "request-id", "invalid_report");
     const destination = url ? { url, ...(provider === "codex" ? { provider } : {}) } : {};
-    const reply = await call(command, "POST", { ...grant, revision, requestId, questionId, expectedPairingId, pairingProtocol, ...destination });
+    const recovery = { storeId, grantId, revision, requestId, questionId };
+    const reply = await mutate({ ...grant, revision, requestId, questionId, expectedPairingId, pairingProtocol, ...destination },
+      recovery, result => Object.entries(recovery).every(([key, value]) => result[key] === value) &&
+        (command === "pair" ? typeof result.pairingId === "string" && result.pairingId.length > 0 : result.pairingId === null));
     emit(command, command === "pair" ? "paired" : "unpaired", {
       storeId, grantId, revision, requestId, questionId, pairingId: reply.pairingId,
     });
   } catch (error) {
-    if (error instanceof Uncertain && sentIds) {
-      emit(command, "unconfirmed", sentIds);
+    if (error instanceof Uncertain && (sentIds || recoveryIds)) {
+      emit(command, "unconfirmed", sentIds ?? recoveryIds);
       process.exitCode = 3;
     } else {
       emit(command, "refused", { ...sentIds, reason: error instanceof Refused ? error.reason : "invalid_report" });

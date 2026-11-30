@@ -23,6 +23,7 @@ const usage = `Usage:
   bun cli.ts hub receipt --workspace ID --workstream ID --store ID --grant ID --event ID
   bun cli.ts hub pair --workspace ID --workstream ID --question ID --url URL [--provider claude|codex]
   bun cli.ts hub unpair --workspace ID --workstream ID --question ID
+  bun cli.ts hub status --workspace ID --workstream ID [--question ID]
 
 Public GitHub issues need no token. For private issues, set VH_ADLC_WORKSTREAM_TOKEN with Issues read access.
 init and publish take a snapshot or batch on stdin and print the updated Markdown to stdout.`;

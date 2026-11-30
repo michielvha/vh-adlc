@@ -196,6 +196,10 @@ end the grant. After a new publication, confirm each destination again. A
 stale question remains readable with the recorded answer channel and its
 choices. [Claude Remote Control](https://code.claude.com/docs/en/remote-control)
 
+If an administration command reports `unconfirmed`, run `hub status` with the
+same workspace and workstream before confirming another change. Add
+`--question "$question_id"` to check the current pairing and destination.
+
 ### Verify the installed private dashboard
 
 On the Mac, use disposable home-directory fixtures. Install

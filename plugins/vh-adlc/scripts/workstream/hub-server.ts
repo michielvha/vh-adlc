@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { userInfo } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import { macContinuousClock } from "./hub-clock";
-import { HubFault, HubStore, type HubAccess, type HubBinding } from "./hub-store";
+import { HubFault, HubStore, parseHubRequest, type HubAccess, type HubBinding } from "./hub-store";
 import { checkHubDirectory, checkHubEntry } from "./hub-transfer";
 import { maxHubReportBytes } from "./ledger";
 
@@ -167,14 +167,6 @@ async function body(request: Request) {
   }
 }
 
-function object(raw: string): Record<string, unknown> {
-  try {
-    const value = JSON.parse(raw);
-    if (value && typeof value === "object" && !Array.isArray(value)) return value;
-  } catch {}
-  throw new HubFault(400, "invalid_report");
-}
-
 function ownerHandler(store: HubStore, scope: string, access: HubAccess, secret: string) {
   return async (request: Request): Promise<Response> => {
     if (request.headers.get("host") !== adminHostname ||
@@ -197,13 +189,13 @@ function ownerHandler(store: HubStore, scope: string, access: HubAccess, secret:
       if (request.method === "POST") {
         if (action === "publish") return response(store.publish(access, await body(request)));
         switch (action) {
-          case "activate": return response(store.activate(access, object(await body(request))));
-          case "withdraw": return response(store.withdraw(access, object(await body(request))));
-          case "attempt": return response(store.issueAttempt(access, object(await body(request))));
+          case "activate": return response(store.activate(access, parseHubRequest(await body(request))));
+          case "withdraw": return response(store.withdraw(access, parseHubRequest(await body(request))));
+          case "attempt": return response(store.issueAttempt(access, parseHubRequest(await body(request))));
           case "pair":
           case "unpair": {
             const raw = await body(request);
-            return response(store.pair(access, action === "pair" ? "set" : "remove", object(raw), raw));
+            return response(store.pair(access, action === "pair" ? "set" : "remove", parseHubRequest(raw), raw));
           }
         }
       }

@@ -9,6 +9,8 @@ const cli = fileURLToPath(new URL("../../../plugins/vh-adlc/scripts/workstream/c
 const scope = ["--workspace", "local", "--workstream", "mac"];
 const source = { workspaceId: "local", workstreamId: "mac", source: "Mac" };
 const ids = { storeId: "store-test", grantId: "grant-test" };
+const pairReceipt = ({ revision, requestId, questionId }: Record<string, unknown>, pairingId: string | null) =>
+  Response.json({ ...ids, revision, requestId, questionId, pairingId });
 const observedAt = "2026-11-30T12:01:00.000Z";
 const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report: {
   ...source, observedAt, schemaVersion: 1, historyCoverage: "unknown", decisions: [], deliveries: [], sessions: [],
@@ -151,6 +153,37 @@ macTest("an uncertain administrative mutation is not replayed and the owner can 
     action === "question" ? Response.json({ pairingId: "current-pairing", destination: url, question: { id: "cookie", title: "Cookie wait" } }) : undefined);
 });
 
+macTest("withdrawal keeps the confirmed grant when an earlier hub replaces it after discovery", async () => {
+  const replacement = "replacement-grant";
+  let active = ids.grantId;
+  await fixture(async ({ tty, requests }) => {
+    const outcome = await tty("withdraw");
+    expect(outcome.exitCode).toBe(2);
+    expect(outcome.records).toMatchObject([{ command: "withdraw", status: "refused", reason: "conflict" }]);
+    expect(requests.map(({ action }) => action)).toEqual(["meta", "withdraw"]);
+    expect(requests.at(-1)?.input.grantId).toBe(ids.grantId);
+    expect(active).toBe(replacement);
+  }, (action, input) => {
+    if (action === "meta") {
+      const observed = active;
+      active = replacement;
+      return Response.json({ schemaVersion: 1, ...source, ...ids, grantId: observed, revision: 1 });
+    }
+    if (action === "withdraw" && input.grantId !== active) return Response.json({ reason: "conflict" }, { status: 409 });
+    active = "";
+    return Response.json({ ...ids, grantId: replacement });
+  });
+});
+
+macTest("an incomplete success response leaves a pairing unconfirmed", async () => {
+  await fixture(async ({ tty, requests }) => {
+    const outcome = await tty("pair", ["--question", "cookie", "--url", "https://claude.ai/code/session_test", "--request-id", "missing-receipt"]);
+    expect(outcome.exitCode).toBe(3);
+    expect(outcome.records).toMatchObject([{ status: "unconfirmed", requestId: "missing-receipt" }]);
+    expect(requests.filter(({ action }) => action === "pair")).toHaveLength(1);
+  }, action => action === "pair" ? Response.json({ pairingId: "wrong-or-missing-selectors" }) : undefined);
+});
+
 macTest("owner CLI refuses redirected nonterminal execution before touching a hub", () => {
   const run = Bun.spawnSync([process.execPath, cli, "hub", "publish", ...scope],
     { stdin: new Blob([prepared]), stdout: "pipe", stderr: "pipe", detached: true });
@@ -239,10 +272,10 @@ macTest("owner CLI refuses either pairing provider or unpair on an older hub bef
     expect(requests.find(({ action }) => action === "pair")?.input).toMatchObject({
       pairingProtocol: 2, provider: "codex", url: link.toLowerCase(), expectedPairingId: "old-pairing",
     });
-  }, (action) => {
+  }, (action, input) => {
     if (action === "meta") return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1,
       pairingProtocol: 2, nativeChatProviders: ["claude", "codex"] });
-    if (action === "pair") return Response.json({ pairingId: "new-pairing" });
+    if (action === "pair") return pairReceipt(input, "new-pairing");
   });
 });
 
@@ -262,10 +295,10 @@ macTest("a matched hub can advertise Claude pairing without offering Codex", asy
     expect(unpair.records).toMatchObject([{ status: "unpaired" }]);
     expect(requests.filter(({ action }) => action === "pair" || action === "unpair")
       .map(({ action, input }) => [action, input.pairingProtocol])).toEqual([["pair", 2], ["unpair", 2]]);
-  }, (action) => {
+  }, (action, input) => {
     if (action === "meta") return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1,
       pairingProtocol: 2, nativeChatProviders: ["claude"] });
-    if (action === "pair") return Response.json({ pairingId: "new-pairing" });
-    if (action === "unpair") return Response.json({ pairingId: null });
+    if (action === "pair") return pairReceipt(input, "new-pairing");
+    if (action === "unpair") return pairReceipt(input, null);
   });
 });

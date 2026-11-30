@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { advanceEffectiveClock, type ClockSample, type HubClock } from "./hub-clock";
 import { parsePrepared } from "./hub-transfer";
-import { maxHubReportBytes, type HubReport } from "./ledger";
+import { maxHubReportBytes, reportInstant, type HubReport } from "./ledger";
 import { isNativeChatProvider, nativeChatProviders, nativeChatUrl, pairingProtocol } from "./native-chat";
 
 export type HubBinding = Pick<HubReport, "workspaceId" | "workstreamId" | "source">;
@@ -10,7 +10,7 @@ export type HubAccess = Pick<HubBinding, "workspaceId" | "workstreamId"> & { rol
 type Input = Record<string, unknown>;
 type Grant = { id: string; maxAgeMs: number; clock: ClockSample };
 type Publication = { grantId: string; report: HubReport };
-type State = { storeId: string; revision: number; grant: Grant | null; publication: Publication | null };
+type State = { storeId: string; revision: number; grantGeneration: string; grant: Grant | null; publication: Publication | null };
 type Pairing = { id: string; url: string };
 type PublicationReceipt = {
   storeId: string; grantId: string; eventId: string; revision: number; committedAt: string;
@@ -29,6 +29,14 @@ export class HubFault extends Error {
   }
 }
 
+export function parseHubRequest(raw: string): Input {
+  let value: unknown;
+  try { value = JSON.parse(raw); }
+  catch { throw new HubFault(400, "invalid_report"); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new HubFault(422, "invalid_report", "body");
+  return value as Input;
+}
+
 function version(input: Input) {
   if (input.schemaVersion !== 1) throw new HubFault(422, "unsupported_api", "schemaVersion");
 }
@@ -42,12 +50,8 @@ function id(input: Input, field: string) {
 }
 
 function utc(input: Input, field: string) {
-  const value = input[field];
-  const instant = typeof value === "string" ? Date.parse(value) : NaN;
-  if (!Number.isFinite(instant) || new Date(instant).toISOString() !== value) {
-    throw new HubFault(422, "invalid_report", field);
-  }
-  return instant;
+  try { return Date.parse(reportInstant(input[field], field)); }
+  catch { throw new HubFault(422, "invalid_report", field); }
 }
 
 function conflict(field: string): never { throw new HubFault(409, "conflict", field); }
@@ -74,6 +78,7 @@ export class HubStore {
         }
         const state = this.#state();
         state.grant = null;
+        state.grantGeneration = randomUUID();
         this.#save(state);
         this.#db.run("DELETE FROM attempts");
       }).immediate();
@@ -98,7 +103,7 @@ export class HubStore {
     `);
     const { workspaceId, workstreamId, source } = this.#binding;
     this.#db.run("INSERT INTO identity VALUES (?, ?, ?)", [workspaceId, workstreamId, source]);
-    const initial: State = { storeId: randomUUID(), revision: 0, grant: null, publication: null };
+    const initial: State = { storeId: randomUUID(), revision: 0, grantGeneration: randomUUID(), grant: null, publication: null };
     this.#db.run("INSERT INTO state VALUES (1, ?)", [JSON.stringify(initial)]);
   }
 
@@ -175,20 +180,23 @@ export class HubStore {
   metadata(access: HubAccess) {
     return this.#run(access, "admin", (state) => ({
       schemaVersion: 1 as const, ...this.#binding, storeId: state.storeId,
-      pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true,
+      pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true, grantGeneration: state.grantGeneration,
       grantId: state.grant?.id ?? null, maxAgeMs: state.grant?.maxAgeMs ?? null, revision: state.revision,
     }));
   }
 
   activate(access: HubAccess, input: Input) {
     return this.#mutate(access, input, (state, now) => {
+      const generation = id(input, "grantGeneration");
       if (input.storeId !== undefined) this.#store(state, input);
+      if (generation !== state.grantGeneration) conflict("grantGeneration");
       const maxAgeMs = input.maxAgeMs === undefined ? defaultMaxAgeMs : input.maxAgeMs;
       if (typeof maxAgeMs !== "number" || !Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0 || maxAgeMs > maxAgeLimit) {
         throw new HubFault(422, "invalid_report", "maxAgeMs");
       }
       const grantId = randomUUID();
       state.grant = { id: grantId, maxAgeMs, clock: now };
+      state.grantGeneration = randomUUID();
       this.#save(state);
       this.#db.run("DELETE FROM attempts");
       this.#db.run("DELETE FROM pairings");
@@ -200,6 +208,7 @@ export class HubStore {
     return this.#mutate(access, input, (state) => {
       const grant = this.#active(state, input);
       state.grant = null;
+      state.grantGeneration = randomUUID();
       this.#save(state);
       this.#db.run("DELETE FROM attempts");
       this.#db.run("DELETE FROM pairings");
@@ -223,14 +232,7 @@ export class HubStore {
 
   publish(access: HubAccess, raw: string) {
     this.#authorize(access, "admin");
-    let input: Input;
-    try {
-      const value = JSON.parse(raw);
-      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
-      input = value;
-    } catch {
-      throw new HubFault(400, "invalid_report");
-    }
+    const input = parseHubRequest(raw);
     return this.#mutate(access, input, (state, now): PublicationReceipt => {
       const grant = this.#active(state, input);
       const eventId = id(input, "eventId");
@@ -347,7 +349,8 @@ export class HubStore {
       const questionId = id(input, "questionId");
       const question = state.publication.report.questions.find(({ id }) => id === questionId);
       if (!question) throw new HubFault(404, "scope_mismatch", "questionId");
-      return { question, pairingId: this.#pairing(questionId)?.id ?? null };
+      const pair = this.#pairing(questionId);
+      return { question, pairingId: pair?.id ?? null, destination: pair?.url || null };
     });
   }
 
