@@ -96,6 +96,14 @@ A new work item starts in a fresh worktree from an up-to-date default branch, a 
 
 The worktree comes from the host's worktree tool or the project's worktree provisioning, never from one the orchestrator creates itself.
 
+Start every sub-session in its own worktree, so it works there from its first turn.
+
+A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
+
+When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, under the existing handoff rules; a new branch in the same worktree needs no fresh session.
+
+For auxiliary work an authority rule already lets a sub-session do in another worktree, it uses `git worktree add` and works there by absolute path; this rule grants no worktree creation and never moves the assigned work.
+
 The brief names the work item, its scope, the recorded decisions, the code areas the session owns and those another session owns, the interface contracts it produces or consumes, and the exclusive resources it may use.
 
 Before a heavy job on an exclusive resource, the sub-session asks the orchestrator for its turn and waits for it.
@@ -132,6 +140,10 @@ For every recorded blocker, read its PR or issue state with the forge CLI, and t
 A read that fails, times out or returns an error is unknown, never merged, clear, idle or done.
 
 A failed read is retried on the next status pass.
+
+Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its working directory and its name where the host shows one, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
+
+A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 When the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own.
 

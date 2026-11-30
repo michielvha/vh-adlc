@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Being built on feat/orchestration-worktree-start; T1 to T3 open."
+status: complete
+status_description: "Built on feat/orchestration-worktree-start; Codex implementation review R-12 met both criteria at c449bcb0. Linux CI on the PR is still due."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 branch: feat/orchestration-worktree-start
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
@@ -52,8 +52,9 @@ ignored-files sentence the owner had
 files in a host-created worktree can be lost to the host's cleanup, as they can today.
 
 There is no new permission, script, watcher or settings change. Both manifests move to the next minor
-above main's; main is at 0.43.0, so the candidate is 0.44.0. The planned proof is the
-rule-text test, the version and an install through the Codex and Claude catalogs; none has been run.
+above main's; main is at 0.43.0, so the candidate is 0.44.0. The rule-text test, the
+version comparison and the installs through the Codex and Claude catalogs passed on macOS; Linux CI has not
+run.
 Starting a session and reporting a prompt are not proven in a real run: the first launch on this release
 shows the start, and the first session that waits on a prompt shows the report. Acceptance authorises building this on its feature branch. Merging and releasing stay
 separate.
@@ -144,8 +145,10 @@ from main.
 
 AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay unused.
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
-- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-worktree-start with T1 to T3 applied, macOS, 85 pass, 0 fail. Includes the merged sentence check, the exact-spelling check and the missing-S-65, `waitingfor` and `Git worktree add` cases. Limitations: macOS only; the full plugin-checker suite and Linux CI have not run.
+- [x] AC-04: Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+      Evidence: with `origin/main` fetched at `e7d66960`, both of its manifests read 0.43.0 and both manifests on the branch read 0.44.0: same major, minor plus one, patch 0. The manifest tests pass in the run above. `marketplace add <worktree path>` and the install command ran with an empty `CLAUDE_CONFIG_DIR` and an empty `CODEX_HOME`; each installed vh-adlc 0.44.0 from that path, and `cmp` found `references/orchestrate.md` identical to the branch in both. Limitations: macOS only; the install used the uncommitted T3 manifests.
 
 ## Test Plan
 
@@ -156,9 +159,12 @@ AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay un
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` merges this document after the archive rules, and a new check asserts each of its sentences in its section with exact spelling, with the cases the Test Plan names; `bun test tests/vh-adlc/check.test.ts -t "workstream orchestration reference"` fails because the reference lacks S-60 to S-63, S-65 and S-68 (AC-01)
-- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the six sentences under `## The brief` and `## Status pass`; the T1 tests pass (AC-01)
-- [ ] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor above `origin/main`'s; `bun test tests/vh-adlc/check.test.ts` passes in full, and the evidence records the version comparison and an install through each catalog (AC-04)
+- [x] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` merges this document after the archive rules, and a new check asserts each of its sentences in its section with exact spelling, with the cases the Test Plan names; `bun test tests/vh-adlc/check.test.ts -t "workstream orchestration reference"` fails because the reference lacks S-60 to S-63, S-65 and S-68 (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"` on the feature branch before T2, macOS: 9 pass, 4 fail. The sentence, rewording, merge and exact-spelling tests each report S-60 to S-63, S-65 and S-68 missing.
+- [x] T2 `plugins/vh-adlc/references/orchestrate.md` - the six sentences under `## The brief` and `## Status pass`; the T1 tests pass (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"`, macOS: 13 pass, 0 fail. The whole file: 84 pass, 1 fail, "a package change comes with a version change", which T3 addresses.
+- [x] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor above `origin/main`'s; `bun test tests/vh-adlc/check.test.ts` passes in full, and the evidence records the version comparison and an install through each catalog (AC-04)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, macOS: 85 pass, 0 fail. Version comparison and the two catalog installs as AC-04 records. Also `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/triage/discovery.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000`: 27 pass, 0 fail. The full plugin-checker suite has not run locally; Linux CI runs it on the PR.
 
 ## Open Questions
 
@@ -198,6 +204,7 @@ None.
 | 2026-11-30 | R-10 | spec | `cec64a25` | gpt-6.2-sol | procedural | 1 blocking, 0 should-fix, 1 nit |
 | 2026-11-30 | R-11 | spec | `cec64a25` | claude-opus-5-5 | procedural | host gate the owner allowed on #239 when Codex blocks only on #245; 0 blocking, 2 should-fix, 0 nit |
 | 2026-11-30 | R-11 | spec | `cec64a25` | n/a | n/a | accepted by owner |
+| 2026-11-30 | R-12 | implementation | `c449bcb0` | gpt-6.2-sol | procedural | both criteria met; 1 nit on the owner summary |
 
 ### R-1
 
@@ -892,6 +899,23 @@ SEVERITY: should-fix
 WHERE: Design / Required sentences (S-60 and S-61), Design / the paragraph after S-68
 EVIDENCE: The last revision replaced S-60's "a claimed feature in its owning linked worktree" and "ask the owner when no path gives that start" with "Start every sub-session in its own worktree", and says S-15 and S-43 "still say which worktree that is". S-15 sends a claimed feature to its owning worktree (`plugins/vh-adlc/references/orchestrate.md:95`). For a feature claimed under the default `implement_worktree: shared`, that can be the primary checkout. S-60 and S-15 then disagree, and S-61's statement that a session started in its worktree "is already isolated" is false there. S-61's stop covers only an operation that answers `enter-host-worktree`, and `isolation()` returns `continue` for `shared` (`plugins/vh-adlc/scripts/loop/claim.ts:75`). Claude Code's docs say a background session in the shared checkout cannot use its edit tools until it moves into a worktree, which is the call S-61 forbids (https://code.claude.com/docs/en/agent-view#how-file-edits-are-isolated). The harm is limited to a stuck or improvised session, since new work items already start in fresh worktrees. The stated limit on the launch command, its arguments and the launch record does not name this case.
 PROPOSAL: Widen S-61's last clause so the sub-session also stops and reports when the host itself requires `EnterWorktree` before it can edit. Alternatively, state the primary-checkout claim as a Scope limit, leaving it to S-04's rule to ask the owner.
+
+### R-12
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `c449bcb0` passed 85 tests on macOS, including the missing-sentence and wrong-case checks. A separate byte comparison of the committed files found S-60 through S-63 under The brief and S-65 and S-68 under Status pass. The check covers rule text.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+VERDICT: met
+EVIDENCE: Fetched upstream `main` at `e7d66960` and verified that both manifests advance from 0.43.0 to 0.44.0 at `c449bcb0`. Codex CLI 0.172.0 and Claude Code 2.1.332 each installed `vh-adlc@vhco-tools` from a local copy of that commit using fresh profiles on macOS. `cmp` confirmed that both installed copies of `references/orchestrate.md` and both manifests matched the candidate byte for byte.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary, `docs/specs/orchestration-worktree-start.md:55-56`
+EVIDENCE: The summary says “none has been run” about the rule-text test, version comparison and catalog installs. This review executed all three checks at `c449bcb0`.
+PROPOSAL: Update the owner summary with the observed checker, version and catalog results. Keep the existing sentence about live session verification.
 
 ## Sources
 
