@@ -1,0 +1,178 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
+
+const publisher = fileURLToPath(new URL("../../../plugins/vh-adlc/scripts/workstream/hub-publisher.ts", import.meta.url));
+const cli = fileURLToPath(new URL("../../../plugins/vh-adlc/scripts/workstream/cli.ts", import.meta.url));
+const scope = ["--workspace", "local", "--workstream", "mac"];
+const source = { workspaceId: "local", workstreamId: "mac", source: "Mac" };
+const ids = { storeId: "store-test", grantId: "grant-test" };
+const observedAt = "2026-11-30T12:01:00.000Z";
+const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report: {
+  ...source, observedAt, schemaVersion: 1, historyCoverage: "unknown", decisions: [], deliveries: [], sessions: [],
+  questions: [{ id: "cookie", sessionId: null, title: "Hostile \u202e title", reason: "Recorded question", options: [] }],
+} }) + "\n";
+
+const pty = String.raw`
+import errno, json, os, pty, select, sys, tempfile, time
+data = json.load(sys.stdin)
+with tempfile.TemporaryFile() as document, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+    document.write(data["input"].encode("utf-8"))
+    document.seek(0)
+    pid, tty = pty.fork()
+    if pid == 0:
+        for index, handle in enumerate([document, stdout, stderr]):
+            os.dup2(handle.fileno(), index)
+        os.execv(sys.argv[1], sys.argv[1:])
+    limit = time.monotonic() + 10
+    output = b""
+    secret_sent = False
+    confirmation_sent = False
+    try:
+        while time.monotonic() < limit and select.select([tty], [], [], max(0, limit - time.monotonic()))[0]:
+            try:
+                chunk = os.read(tty, 65536)
+                if not chunk: break
+            except OSError as error:
+                if error.errno == errno.EIO: break
+                raise
+            output += chunk
+            if b"Administrator secret: " in output and not secret_sent:
+                # The prompt is printed only once the owner terminal's echo is off.
+                os.write(tty, data["secret"].encode() + b"\n")
+                secret_sent = True
+            if b"[yes/no] " in output and not confirmation_sent:
+                os.write(tty, (data["answer"] + "\n").encode())
+                confirmation_sent = True
+        else:
+            os.kill(pid, 9)
+        _, code = os.waitpid(pid, 0)
+    finally:
+        os.close(tty)
+    stdout.seek(0)
+    stderr.seek(0)
+    print(json.dumps({"terminal": output.decode("utf-8"), "stdout": stdout.read().decode("utf-8"),
+        "stderr": stderr.read().decode("utf-8"), "exitCode": os.waitstatus_to_exitcode(code)}))
+`;
+
+type Behavior = (action: string, input: Record<string, unknown>, socket: string) => Response | undefined | Promise<Response | undefined>;
+
+async function fixture(use: (f: {
+  socket: string;
+  tty: (command: string, args?: string[], answer?: string, budgetMs?: number) => Promise<{
+    terminal: string; stdout: string; stderr: string; exitCode: number;
+    records: Record<string, unknown>[]; leaked: boolean;
+  }>;
+  requests: { action: string; input: Record<string, unknown> }[];
+}) => Promise<void>, behavior?: Behavior) {
+  const temp = mkdtempSync("/private/tmp/vh-hub-cli-");
+  const socket = join(temp, "owner.sock");
+  const secret = randomBytes(24).toString("base64url");
+  const requests: { action: string; input: Record<string, unknown> }[] = [];
+  const server = Bun.serve({ unix: socket, async fetch(request) {
+    if (request.headers.get("authorization") !== "Bearer " + secret) return Response.json({ reason: "bad_credentials" }, { status: 403 });
+    const action = new URL(request.url).pathname.split("/").at(-1)!;
+    const input = request.method === "POST" ? await request.json() as Record<string, unknown> : {};
+    requests.push({ action, input });
+    const special = await behavior?.(action, input, socket);
+    if (special) return special;
+    switch (action) {
+      case "meta": return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1 });
+      case "activate": return Response.json({ ...ids, maxAgeMs: input.maxAgeMs });
+      case "attempt": return Response.json({ attemptId: "attempt-test" });
+      case "publish": return Response.json({ ...ids, eventId: input.eventId, revision: 2, committedAt: observedAt });
+      case "receipt": return Response.json({ reason: "not_found" }, { status: 404 });
+      case "question": return Response.json({ pairingId: "old-pairing", question: { id: "cookie", title: "Cookie wait" } });
+      case "pair": return Response.json({ schemaVersion: 1, reason: "conflict", field: "expectedPairingId" }, { status: 409 });
+      default: return new Response(null, { status: 500 });
+    }
+  } });
+  try {
+    await use({ socket, requests, tty: async (command, args = [], answer = "yes", budgetMs = 5_000) => {
+      const code = `import { runOwner } from ${JSON.stringify(publisher)};
+        await runOwner(Bun.argv[1], Bun.argv.slice(2), { socket: ${JSON.stringify(socket)}, budgetMs: ${budgetMs} });`;
+      const child = Bun.spawn(["/usr/bin/python3", "-c", pty, process.execPath, "-e", code, command, ...scope, ...args], {
+        stdin: new Blob([JSON.stringify({ input: command === "publish" ? prepared : "", secret, answer })]),
+        stdout: "pipe", stderr: "pipe",
+      });
+      const [stdout, stderr, status] = await Promise.all([
+        new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited,
+      ]);
+      if (status) throw new Error(stderr);
+      const result = JSON.parse(stdout);
+      return { ...result, records: result.stdout.trim().split("\n").filter(Boolean).map(JSON.parse),
+        leaked: (result.terminal + result.stdout + result.stderr).includes(secret) };
+    } });
+  } finally { void server.stop(true); rmSync(temp, { recursive: true, force: true }); }
+}
+
+test("owner CLI refuses redirected nonterminal execution before touching a hub", () => {
+  const run = Bun.spawnSync([process.execPath, cli, "hub", "publish", ...scope],
+    { stdin: new Blob([prepared]), stdout: "pipe", stderr: "pipe", detached: true });
+  expect(run.exitCode).toBe(2);
+  expect(JSON.parse(run.stdout.toString())).toMatchObject({ schemaVersion: 1, command: "publish",
+    status: "refused", reason: "terminal_required" });
+});
+
+test("PTY approval publishes only the exact previewed bytes and flushes versioned records", async () => {
+  await fixture(async ({ tty, requests }) => {
+    const grant = await tty("activate");
+    expect(grant.exitCode).toBe(0);
+    expect(grant.terminal).toContain("7200000");
+    const result = await tty("publish");
+    expect(result.exitCode).toBe(0);
+    expect(result.leaked).toBe(false);
+    expect(result.terminal).toContain("Hostile \\u202e title");
+    expect(result.terminal).not.toContain("\u202e");
+    expect(result.terminal).toContain(observedAt);
+    expect(result.records).toEqual([
+      { schemaVersion: 1, command: "publish", status: "attempt", ...ids, eventId: expect.any(String) },
+      { schemaVersion: 1, command: "publish", status: "committed", ...ids, eventId: result.records[0].eventId,
+        revision: 2, committedAt: observedAt },
+    ]);
+    expect(requests.find(({ action }) => action === "publish")?.input.prepared).toBe(prepared);
+  });
+});
+
+test("cancelled confirmation never sends, receipts preserve absence and stale pairing fails", async () => {
+  await fixture(async ({ tty, requests }) => {
+    const cancelled = await tty("publish", [], "no");
+    expect(cancelled.exitCode).toBe(2);
+    expect(cancelled.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "operator_cancelled" }]);
+    expect(requests.map(({ action }) => action)).toEqual(["meta", "attempt"]);
+    const absent = await tty("receipt", ["--store", ids.storeId, "--grant", ids.grantId, "--event", "event-x"]);
+    expect(absent.exitCode).toBe(4);
+    expect(absent.records).toEqual([{ schemaVersion: 1, command: "receipt", status: "not_found", ...ids, eventId: "event-x" }]);
+    const stale = await tty("pair", ["--question", "cookie", "--url", "https://claude.ai/code/cse_test?private=removed"]);
+    expect(stale.exitCode).toBe(2);
+    expect(stale.terminal).toContain("https://claude.ai/code/cse_test");
+    expect(stale.terminal).not.toContain("private=removed");
+    expect(stale.records[0]).toMatchObject({ status: "refused", reason: "conflict" });
+    expect(requests.at(-1)?.input).toMatchObject({ expectedPairingId: "old-pairing", url: "https://claude.ai/code/cse_test" });
+  });
+});
+
+test("combined owner CLI network budget distinguishes pre-flush timeout and possible send", async () => {
+  await fixture(async ({ tty }) => {
+    const before = await tty("publish", [], "yes", 140);
+    expect(before.exitCode).toBe(2);
+    expect(before.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "timeout" }]);
+  }, async (action) => { if (action === "meta") await Bun.sleep(200); });
+  await fixture(async ({ tty }) => {
+    const after = await tty("publish", [], "yes", 450);
+    expect(after.exitCode).toBe(3);
+    expect(after.records.map(({ status }) => status)).toEqual(["attempt", "unconfirmed"]);
+    expect(after.records[1]).toMatchObject({ ...ids, eventId: after.records[0].eventId });
+  }, async (action) => {
+    if (action === "meta") await Bun.sleep(150);
+    if (action === "publish") await Bun.sleep(375);
+  });
+  await fixture(async ({ tty }) => {
+    const absent = await tty("publish");
+    expect(absent.exitCode).toBe(2);
+    expect(absent.records.map(({ status }) => status)).toEqual(["attempt", "refused"]);
+    expect(absent.records[1]).toMatchObject({ ...ids, eventId: absent.records[0].eventId, reason: "transport_unavailable" });
+  }, (action, _input, socket) => { if (action === "attempt") rmSync(socket); });
+});
