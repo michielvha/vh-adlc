@@ -102,8 +102,8 @@ phone test and the product code it uses are the same at `886dfe64`, where the jo
 here and 15 of 20 on main's source (#244). The opt-in browser suites other than the phone test ran
 only in CI.
 
-Raw output, 2026-11-30, sw-dev, branch source, outside a sandbox. Lines are unedited except colour codes
-and trailing git status. The old daemon test's 30 runs are counted from the saved log.
+Raw output, 2026-11-30, sw-dev, branch source, outside a sandbox. Passing runs show their last lines; colour codes
+and a trailing git status are removed. The old daemon test ran 30 times, and the figures are read from its saved log.
 
 ```text
 ### listener test, without the fix (listener.go from e0a651b4)
