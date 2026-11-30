@@ -579,6 +579,7 @@ None.
 | 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix, 1 nit |
 | 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-22 | spec | `a6886b6f538ca377956f51431f9a48ac3bf754d3` | gpt-6.2-sol | procedural | 1 blocking, 18 should-fix, 3 nits |
+| 2026-11-30 | R-23 | spec | `3829b643b62cc2a4dee38dfade3f0473d8720274` | gpt-6.2-sol | procedural | 1 blocking, 13 should-fix, 2 nits |
 
 ### R-1
 
@@ -2709,6 +2710,120 @@ SEVERITY: nit
 WHERE: Test Plan AC-01, AC-02, AC-03 and AC-08
 EVIDENCE: The current rows repeat coverage labels, metadata timeout, cross-grant event IDs, committed replay, same-revision recovery and pairing retry fields. AC-08 asks for a second activation after already activating a new grant in the same restart sequence. The preceding review identified the same duplication. `docs/specs/workstream-gui.md:465-471,2516-2521`, `conventions/test-strategy.md:29-43`
 PROPOSAL: Keep the strongest assertion for each behavior and retain browser checks that establish a distinct visible result. Publish under the grant already activated in the restart fixture.
+
+### R-23
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02
+EVIDENCE: `docs/specs/workstream-gui.md:324-327` says an observation ahead of corrected wall time fails before preview. The revised AC-02 row also requires an attempt issued before the correction, followed by a refusal at commit. In that case the observation was valid at issuance and the owner could already have reviewed it.
+PROPOSAL: State the refusal separately for each check. An observation ahead of actual UTC at issuance prevents preview. If it becomes future during confirmation, commit refuses before updating the report or writing a receipt.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API, Dashboard and native links), AC-05, AC-06 and AC-08, Test Plan AC-03, AC-05 and AC-08, Tasks T17 and T21
+EVIDENCE: This revision requires the selected store's repository binding to survive rollback. At the specified rollback commit `a6886b6f`, `hub-store.ts:66-78` checks only workspace, workstream and source, and `hub-server.ts:215-227,294` takes the repository directly from the launch options. AC-05 can exercise repository changes under the new package and roll back separately with matching options. That leaves the preceding package's unchecked startup path untested.
+PROPOSAL: Specify which trusted launch step enforces the saved binding before an earlier package opens the store. Exercise matching and mismatched repository options during rollback, including a legacy store whose saved binding has no repository.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Dashboard and native links), AC-03 and AC-06, Test Plan AC-03 and AC-06, Tasks T19 and T21
+EVIDENCE: The new recovery rule at `docs/specs/workstream-gui.md:466-471` tells the owner to check current state before confirming another mutation. AC-06 drops responses only after commit. If the first activation is still pending when the owner reads the grant, it can commit after the replacement activation. The existing activation path checks the store and creates a fresh grant without an expected grant or generation check (`hub-store.ts:182-194`).
+PROPOSAL: Define how recovery distinguishes a pending activation from a settled one, or fence delayed activations against the state the owner confirmed. Exercise that ordering and verify that lost withdrawal and unpair responses also recover through authenticated reads without a follow-up mutation.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02, AC-04 and AC-05, Test Plan AC-02, AC-04 and AC-05, Tasks T6, T7 and T20
+EVIDENCE: The revised finalization rule checks that the enabled scope, source and exchange root still match. It leaves out the designated owner and harness UIDs, even though those IDs determine who may write and read the staged bundle. The existing comparison checks both UIDs (`hub-transfer.ts:191-195`). The new staged-field controls and final opt-in controls would pass if those UID checks were removed.
+PROPOSAL: Include both designated UIDs in the final authorization comparison. Change each independently before finalization and require no completed bundle.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04, Task T20
+EVIDENCE: The new disposal rule at `docs/specs/workstream-gui.md:221-227` asks the harness UID to verify a selection after a pause and an idle check. It leaves open how both preparation entry points stay paused through removal and how abandoned staging is selected and authorized. The current authority reference grants creation and finalization in the exchange root. It contains no disposal grant (`plugins/vh-adlc/references/authority.md:37-38`).
+PROPOSAL: Define the owner approval and exact target for both completed and abandoned bundles, and keep both entry points paused through verification and removal. Test a new preparation request during disposal and require the selected bundle and unrelated staging to follow their separate authorization checks.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing), AC-02, Test Plan AC-02, Task T20
+EVIDENCE: This revision makes the rename the preparation commit and directs the owner to discover the bundle after a lost response. A matching report and checksum establish that a bundle is intact. They do not identify which outstanding request produced it when quiet or concurrent preparations leave more than one candidate. AC-02 can pass with a single bundle in the exchange.
+PROPOSAL: Specify how the owner identifies the interrupted request's bundle or resolves an ambiguous selection before transfer. Exercise lost success output with another valid completed bundle already present.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing), AC-02 and AC-05, Test Plan AC-02 and AC-05, Task T20
+EVIDENCE: This revision requires strict owner-authored YAML, but the pinned coding convention also requires the `.yaml` suffix. The proof names no duplicate-key or unknown-key cases, and the linked setup still tells owners to save JSON (`plugins/vh-adlc/scripts/workstream/README.md:103-123`). T20 omits that guide and leaves the existing JSON opt-in's upgrade and rollback behavior undefined.
+PROPOSAL: Name the `.yaml` setup and how an existing owner-controlled JSON opt-in is handled on upgrade and rollback. Update the linked guide in the task and prove valid YAML, unknown-key refusal and duplicate-key refusal on the installed path.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), AC-03, Test Plan AC-03 and the installed verification procedure, Tasks T17 and T19
+EVIDENCE: The revised owner summary names Codex, account isolation and sleep as the remaining live checks. T17 records that the disposable Claude URL was reached but browser viewing stopped at Claude sign-in. AC-03 requires the browser handoff to open the intended session, and the aggregate browser fixture uses a substitute destination (`tests/vh-adlc/workstream/fixtures/hub-browser.mjs:115-125`).
+PROPOSAL: Add the signed-in Claude browser rehearsal to the remaining validation in the owner summary. Keep its pass condition tied to observing the intended session after the click.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Product feature list), Design (Preparation and publishing, Dashboard and native links), AC-01 and AC-08, Test Plan AC-01 and AC-08, Task T20
+EVIDENCE: The new PR #200 example comes from a date-only ledger entry. The existing adapter encodes dates as midnight UTC, and the dashboard displays them with hours and minutes (`markdown-ledger.ts:134-152`, `dashboard.ts:412-414,437-443`). The design calls this a recorded delivery time and the proof asks for the latest delivery, but neither explains what the owner sees when the input supplies only a date or when several deliveries share that date. The cited issue confirms the date-only source. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Define the display precision and ordering for date-only deliveries. Pin the exact PR #200 date and evidence URL in the fixture, and list the literal scheduling-quote and unchecked report examples that must produce no delivery.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing, Dashboard and native links), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revised AC-01 row removed the check that a complete recent interval is labelled partial for the workstream. Its remaining screen check can use values already in UTC, and the rebuild row can pass without checking that the bounds survive. Those cases leave the range, normalization and incomplete-history rules at `docs/specs/workstream-gui.md:259-281` only partly covered.
+PROPOSAL: Prepare a complete recent interval with distinct nonzero offsets. Assert the exact UTC bounds and partial label in the prepared report and dashboard, including after rebuild.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Preparation and publishing), AC-02, Test Plan AC-02, Task T21
+EVIDENCE: This revision requires 400 for malformed JSON and 422 with a field for valid JSON of the wrong shape. The AC-02 row says to assert "400 or 422 with the appropriate field where applicable." The existing publish handler returns 400 for both cases (`hub-store.ts:223-232`), and the row does not explicitly reject that result for the array.
+PROPOSAL: Give malformed syntax and a valid array separate expected responses. Name the 422 field for an invalid top-level shape and require unchanged report and receipts in both cases.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Dashboard and native links), AC-01 and AC-03, Test Plan AC-01 and AC-03, Tasks T19 and T21
+EVIDENCE: The revised design moves focus to the workstream queue heading if a new report or stale state removes the focused control (`docs/specs/workstream-gui.md:400-403`). The revised proof checks removal in a new publication. Its stale checks can all pass without a native link holding focus when it disappears.
+PROPOSAL: Focus an active native link, make the same report stale, and assert that focus lands on the queue heading. Keep the same-revision preservation check for a control that stays available.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Dashboard and native links), AC-03, AC-05 and AC-08, Test Plan AC-03, AC-05 and AC-08, Tasks T18, T19 and T21
+EVIDENCE: The revised compatibility proof uses the preceding CLI to pair an untouched question. That never exercises the newly non-null `pairingId` token after removal. The preceding CLI passes that field back as `expectedPairingId` for both pair and unpair (`hub-publisher.ts:274-289` at `a6886b6f`). The bare HTTP replay checks do not exercise that client flow.
+PROPOSAL: Use the preceding CLI to pair, unpair and pair again through the new hub. Open the link through the browser, verify the retired link stays disabled, and check that the existing Claude receipt format still works.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-01, AC-02, AC-03, AC-04, AC-05, AC-06 and AC-08, Tasks T18 through T21
+EVIDENCE: T18 puts specific failing tests before T19. The new T20 and T21 combine tests and implementation in the same task across several unrelated contracts. T21 gives a test directory instead of the affected files and overlaps T18 and T19 on pairing version ordering. The pinned feature-document convention requires one commit per task, named files and failing tests first.
+PROPOSAL: Assign each new behavior to one task sequence with an observable failing check before its implementation. Name the affected test, implementation and user-guide files and give each sequence a concrete pass condition.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Background), Sources
+EVIDENCE: This revision attributes the four Cookie wait choices to the owner, but Sources still says the live issue shows the question and its choices. The issue's current Open decisions section is empty, and its body contains no Cookie wait entry. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Describe the live issue as workstream context and evidence for the recorded PR #200 merge. Keep the Cookie wait details attributed to the owner unless a stable snapshot is cited.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan AC-02
+EVIDENCE: The revised row gives the corrected-clock issuance and commit scenario twice. The earlier wording supplies the refusal and unchanged-state assertions, while the new wording supplies the clock relationship and direct endpoint calls.
+PROPOSAL: Combine them into one scenario that states the two clock values, request ordering, refusal field and unchanged report and receipts.
 
 ## Sources
 
