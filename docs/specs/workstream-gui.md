@@ -513,6 +513,7 @@ None.
 | 2026-11-30 | R-10 | spec | `e71f33161f137ec342d0b01dc918fa2e6e32ab0f` | gpt-6.2-sol | procedural | 4 blocking, 8 should-fix, 1 nit |
 | 2026-11-30 | R-11 | spec | `74ca7ca71d1749b0d11c528c2a50e69a6580faf4` | gpt-6.2-sol | procedural | 6 blocking, 5 should-fix, 0 nit |
 | 2026-11-30 | R-12 | spec | `df94ec20a37305136d7c0fdd023be90a89b507b6` | gpt-6.2-sol | procedural | 0 blocking, 11 should-fix, 0 nit |
+| 2026-11-30 | R-13 | spec | `37cdcf23e163ba8e4009178deed41bf1566ed2ad` | gpt-6.2-sol | procedural | 2 blocking, 8 should-fix, 0 nit |
 
 ### R-1
 
@@ -1727,6 +1728,78 @@ SEVERITY: should-fix
 WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
 EVIDENCE: The revision gives `receipt` a `not_found` result and asks the proof to distinguish a committed write from one with no receipt. A publisher can time out while its authorized request is still in flight. A separate lookup can see no receipt before the original transaction commits. The proof covers responses lost before and after commit without requiring a lookup in that interval. `docs/specs/workstream-gui.md:249-261,309-324,450,452,454-455`.
 PROPOSAL: Define `not_found` as absence at lookup time unless the hub can prove the attempt has ended without committing. Hold the original write pending during lookup, then release it and verify the resulting receipt.
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: AC-06 requires a boundary crossing to fail before data access. The revised content query requests `title` and `body` before comparing the returned issue and repository IDs. The revision allows a mismatch after a transfer and requires an unchanged hub, which would still pass if the response contained out-of-scope content. GitHub documents lookup by repository and issue number without specifying the response during a transfer. `docs/specs/workstream-gui.md:242-256,470,478`. [GitHub repository schema](https://docs.github.com/en/graphql/reference/repos#repository)
+PROPOSAL: Require the content read to enforce both approved identities before returning content. Give the transfer rehearsal an explicit pass condition covering the absence of out-of-scope content in the response as well as unchanged hub state.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (The local service and authority, Installed candidate), AC-05, Test Plan AC-04 and AC-05
+EVIDENCE: The trusted launcher runs installed plugin code. The revised AC-05 proof checks the selected runtime, install record, launcher and configuration, while the protection rule and proof omit the installed code the launcher executes. Those checks can pass while the separate UID can modify code that runs in the owner account and receives credentials. `docs/specs/workstream-gui.md:139-145,177-193,443-449,469,480-481`.
+PROPOSAL: Protect the executable plugin payload and its path against modification or replacement by the separate UID. Check the actual installed entry points and loaded code while the hub serves and after it stops.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-04, AC-05, AC-06 and AC-08, Test Plan AC-04, AC-05, AC-06 and AC-08
+EVIDENCE: The revision names `workstream hub grant` and requires an authenticated identity check before reopening the store. It leaves the reopen entry point and the source of the forge credential implicit. The owner summary lists the new grant and publisher credential after restart without saying that reopening the retained view now depends on GitHub identity verification. AC-08 checks a different identity and leaves unavailable GitHub or missing credentials untested. `docs/specs/workstream-gui.md:31-52,156-193,365-370,453-459,481-483`.
+PROPOSAL: Name the installed reopen command, its credential input and the result when identity verification is unavailable. Reflect the restart dependency and repository-wide PR and release evidence permission in the owner summary, and exercise refusal without changing the existing store.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08
+EVIDENCE: The revised grant confirms a canonical locator. The identity lookup is limited to IDs and numbers, and GitHub's GraphQL repository lookup follows renames by default. A lookup using the old locator can therefore match both IDs without exercising the specified owner-confirmed rename. AC-06 tests a confirmed rename and leaves an old locator untested. `docs/specs/workstream-gui.md:165-175,242-261,482`. [GitHub repository lookup](https://docs.github.com/en/graphql/reference/repos#repository)
+PROPOSAL: Define how activation, publication and reopen distinguish a current locator from a rename alias. Check that the old locator cannot silently resume publication and that the confirmed new locator preserves the store and receipts.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04 and AC-08
+EVIDENCE: The revision assigns the opt-in record read to `hub prepare`. AC-04 requires both orchestration entry points to avoid invoking that command when disabled, then asks for skipped JSON under the separate UID. It does not specify how orchestration reads the owner setting before invocation or identify the skipped case as a direct CLI call. The adjacent instruction to document “this bounded write” also leaves unclear which action the orchestration references should authorize. `docs/specs/workstream-gui.md:195-203,219-226,263-276,478,480,483`.
+PROPOSAL: Define the opt-in check shared by routine status and on-demand orchestration, and state that the installed CLI enforces it on direct invocation. Prove zero invocations for disabled orchestration and a `skipped` record for a direct disabled call, and name the owner publisher as the hub writer in the authority references.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04, AC-05 and AC-08, Test Plan AC-02, AC-04, AC-05 and AC-08
+EVIDENCE: The revision gives preparation a trusted harness record and the publisher an owner's trusted copy. It does not say how either record is selected, protected and refreshed on an actual project-scoped update. The existing helper accepts `CLAUDE_CONFIG_DIR` and treats a missing record as non-stale. The ordinary orchestration procedure stops a genuinely stale orchestrator before status work, while the revised AC-04 row asks for stale or unreadable metadata to be refused without disrupting status. `docs/specs/workstream-gui.md:227-240,447-459,478,480-481`; `plugins/vh-adlc/scripts/loop/plugin-version.ts:33-56`; `plugins/vh-adlc/references/orchestrate.md:108-114,166-178`.
+PROPOSAL: Define the authoritative record and update path for each account and project. Check optional preparation refusal under a fresh orchestrator separately from a stale orchestrator, which must still follow the existing stop procedure.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revised JSON table names keys and exit codes but leaves the `command` values, payload types and `source` and `questions` shapes open. “Before a request” can mean before the earlier metadata request or before the publication request, producing different transcripts after metadata or forge failures. The API also uses 404 for out-of-scope selectors without specifying how receipt lookup distinguishes that refusal from authorized absence. `docs/specs/workstream-gui.md:209-215,242-244,263-281,348-363,478,480,482-483`; `conventions/terminal-output.md:53-67`.
+PROPOSAL: Specify the version 1 field types and discriminators, the exact point where `attempt` is emitted, and how each pre-send and post-send failure maps to the records. Check exact transcripts for metadata failure, authorized absence and wrong-store refusal.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Background and Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-02, AC-04, AC-06 and AC-08, Test Plan AC-01, AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revision accepts bare PR numbers and exact release tags while requiring foreign and malformed pointers to cause zero authenticated reads. It leaves precedence undefined when a reference has both an artifact number and a link. The existing Markdown adapter strips link destinations before extracting a PR number and generating a local URL. An implementation following that path can misattribute a delivery even when separate bare-number and off-repository fixtures pass. `docs/specs/workstream-gui.md:306-335,429-430,477,480`; `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:7-15,128-147`.
+PROPOSAL: Preserve the destination of linked references through validation and derive local URLs only for genuinely bare references. Add literal passing and failing report examples to the proof, including a linked reference whose label and destination name different artifacts.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The status pass and snapshot, Installed candidate), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revision accepts Markdown reports and typed outcomes and orders deliveries by forge event time. The existing reader gives a structured snapshot precedence over the entire Markdown adapter. The rebuilt view has no rule for combining or deduplicating the two sources, and AC-08 only requires the previous reader to encounter the mixed-format ledger. A rebuild can silently omit the latest verified delivery when it appears only in the Markdown beside a structured snapshot. `docs/specs/workstream-gui.md:306-335,458-460,477-478,483`; `plugins/vh-adlc/scripts/workstream/reader.ts:100-107`.
+PROPOSAL: State how an installed publisher handles both formats in one ledger, including duplicate references. Check a fresh rebuild with distinct deliveries in each format and the same artifact present in both.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-01, AC-04 and AC-08, Test Plan AC-01, AC-04 and AC-08
+EVIDENCE: The revision links an ordinary answer only when the ledger points to its comment. The ordinary procedure puts the answer on the work-item issue and directs the sub-session there without requiring a ledger pointer. AC-01 adds that pointer as a separate fixture step and leaves the usual comment-only case untested. The design also excludes fetching comments as delivery evidence without saying whether a history link itself triggers a forge read. `docs/specs/workstream-gui.md:89-91,202-203,315-335,428-430,477,483`; `plugins/vh-adlc/references/orchestrate.md:119,152`.
+PROPOSAL: State what history can show when an answer exists only as a work-item comment and whether a recorded link is displayed without fetching it. Exercise the ordinary comment-only procedure as well as a ledger entry with an explicit same-repository comment link.
 
 ## Sources
 
