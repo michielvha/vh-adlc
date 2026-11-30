@@ -11,9 +11,18 @@ function fixture() {
   const stateDir = mkdtempSync(join(userInfo().homedir, ".vh-hub-test-"));
   const cert = join(stateDir, "issuer.pem");
   const key = join(stateDir, "issuer-key.pem");
+  const config = join(stateDir, "issuer.cnf");
+  writeFileSync(config, `[req]
+distinguished_name=subject
+x509_extensions=ca
+[subject]
+[ca]
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+`, { mode: 0o600 });
   const make = Bun.spawnSync(["/usr/bin/openssl", "req", "-x509", "-nodes", "-newkey", "rsa:2048",
     "-subj", "/CN=Dashboard disposable fixture issuer", "-days", "1",
-    "-keyout", key, "-out", cert], { stdout: "pipe", stderr: "pipe" });
+    "-config", config, "-keyout", key, "-out", cert], { stdout: "pipe", stderr: "pipe" });
   if (make.exitCode) throw new Error(make.stderr.toString());
   chmodSync(cert, 0o600);
   chmodSync(key, 0o600);
@@ -50,9 +59,9 @@ test("the private browser and Unix-socket roles reject invalid requests before s
       expect(page.output).toContain('"state":"empty"');
       expect(page.output.toLowerCase()).toContain("cache-control: no-store");
       expect(page.output.toLowerCase()).toContain("frame-ancestors 'none'");
-      for (const extra of [{ Host: "other.localhost" }, { Origin: "https://other.invalid" },
-        { "Sec-Fetch-Site": "cross-site" }]) {
-        expect((await request(hub.url, f.cert, scope + "/view", { ...extra, Authorization: browser })).status).toBe(403);
+      for (const [key, value] of [["Host", "other.localhost"], ["Origin", "https://other.invalid"],
+        ["Sec-Fetch-Site", "cross-site"]]) {
+        expect((await request(hub.url, f.cert, scope + "/view", { [key]: value, Authorization: browser })).status).toBe(403);
       }
       expect((await request(hub.url, f.cert, scope + "/view", { Authorization: admin })).status).toBe(403);
       expect((await request(hub.url, f.cert, "/api/v1/local/other/view", { Authorization: browser })).status).toBe(404);

@@ -1,6 +1,6 @@
 import { CString, dlopen, read as ffiRead } from "bun:ffi";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize } from "node:path";
 import { maxHubReportBytes, validateHubReport, type HubReport } from "./ledger";
 
@@ -27,6 +27,7 @@ function loadDarwin() {
     openat: { args: ["i32", "ptr", "i32", "i32"], returns: "i32" },
     __error: { args: [], returns: "ptr" },
     acl_get_fd_np: { args: ["i32", "i32"], returns: "ptr" },
+    acl_get_link_np: { args: ["ptr", "i32"], returns: "ptr" },
     acl_to_text: { args: ["ptr", "ptr"], returns: "ptr" },
     acl_free: { args: ["ptr"], returns: "i32" },
   }).symbols;
@@ -44,9 +45,10 @@ function openAt(parent: number, name: string, flags: number, optional = false) {
   throw new Error("Could not safely open report exchange entry");
 }
 
-function aclEntries(fd: number) {
-  const { acl_get_fd_np, acl_to_text, acl_free, __error } = darwin();
-  const acl = acl_get_fd_np(fd, aclTypeExtended);
+function aclEntries(fd: number | string) {
+  const { acl_get_fd_np, acl_get_link_np, acl_to_text, acl_free, __error } = darwin();
+  const acl = typeof fd === "number" ? acl_get_fd_np(fd, aclTypeExtended)
+    : acl_get_link_np(Buffer.from(fd + "\0"), aclTypeExtended);
   if (!acl) {
     if (ffiRead.i32(__error()!) === enoent) return [];
     throw new Error("Could not inspect exchange ACL");
@@ -62,7 +64,7 @@ function aclEntries(fd: number) {
   } finally { acl_free(acl); }
 }
 
-function inspectAcl(fd: number, uids: number[], rights: string[]) {
+function inspectAcl(fd: number | string, uids: number[], rights: string[]) {
   for (const entry of aclEntries(fd)) {
     const [kind, _uuid, _name, uid, flags, permissions, extra] = entry.split(":");
     const [action, ...inheritance] = (flags ?? "").split(",");
@@ -269,4 +271,31 @@ export function copyReport(settings: Preparation, bundle: string, destination: s
     } finally { closeSync(fd); }
   });
   return digest;
+}
+
+export function checkHubDirectory(path: string) {
+  const uid = process.getuid!();
+  return fromDirectory(path, [uid], (fd) => {
+    inspectPrivate(fd, "directory", uid, uid);
+    return fstatSync(fd);
+  });
+}
+
+export function checkHubEntry(path: string, kind: "file" | "socket", optional = false) {
+  const uid = process.getuid!();
+  if (kind === "socket") {
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat && optional) return false;
+    if (!stat?.isSocket() || stat.uid !== uid || (stat.mode & 0o077) !== 0) throw new Error("Unsafe dashboard socket");
+    inspectAcl(path, [uid], []);
+    return true;
+  }
+  return fromDirectory(dirname(path), [uid], (parent) => {
+    const fd = openAt(parent, basename(path), fileFlags, optional);
+    if (fd === undefined) return false;
+    try {
+      inspectPrivate(fd, "file", uid, uid);
+      return true;
+    } finally { closeSync(fd); }
+  });
 }

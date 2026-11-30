@@ -1,6 +1,9 @@
+import { closeSync, openSync, writeSync } from "node:fs";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { demoId, demoLedger } from "./demo";
 import { githubSource } from "./github";
+import { defaultSettingsDir, startHub } from "./hub-server";
 import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
 import { initializeLedger, maxHubReportBytes, publishLedger, readSnapshot, validateHubReport } from "./ledger";
 import { prepareMarkdownReport } from "./markdown-ledger";
@@ -14,6 +17,7 @@ const usage = `Usage:
   bun cli.ts init|publish|read LEDGER.md
   bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
   bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE
+  bun cli.ts hub serve --workspace ID --workstream ID --source LABEL [--repository URL] [--store NAME]
 
 Public GitHub issues need no token. For private issues, set VH_ADLC_WORKSTREAM_TOKEN with Issues read access.
 init and publish take a snapshot or batch on stdin and print the updated Markdown to stdout.`;
@@ -89,6 +93,36 @@ function copy(args: string[]) {
   }
 }
 
+async function serveHub(args: string[]) {
+  const { values } = parseArgs({
+    args, options: {
+      workspace: { type: "string" }, workstream: { type: "string" }, source: { type: "string" },
+      repository: { type: "string" }, store: { type: "string" },
+    },
+  });
+  const { workspace, workstream, source, repository, store } = values;
+  if (!workspace || !workstream || !source || (store && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}$/.test(store))) {
+    throw new Error(usage);
+  }
+  let terminal: number;
+  try { terminal = openSync("/dev/tty", "r+"); }
+  catch { throw new Error("A controlling terminal is required to serve the dashboard"); }
+  const settingsDir = defaultSettingsDir();
+  let active: Awaited<ReturnType<typeof startHub>> | undefined;
+  try {
+    process.umask(0o077);
+    active = await startHub({ workspaceId: workspace, workstreamId: workstream, source, repository, settingsDir,
+      stateDir: store ? join(settingsDir, "stores", store) : settingsDir });
+    writeSync(terminal, `Dashboard: ${active.url.href}\nUsername: owner\nPassword: ${active.browserSecret}\nAdministrator secret: ${active.adminSecret}\n`);
+    const stop = () => { active?.close(); process.exit(0); };
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+  } catch (error) {
+    active?.close();
+    throw error;
+  } finally { closeSync(terminal); }
+}
+
 async function serve(args: string[]) {
   const { values } = parseArgs({
     args,
@@ -146,6 +180,7 @@ async function main([command, ...args]: string[]) {
   if (command === "--help" || command === "help") return console.log(usage);
   if (command === "serve") return serve(args);
   if (command === "hub" && args[0] === "prepare") return prepare(args.slice(1));
+  if (command === "hub" && args[0] === "serve") return serveHub(args.slice(1));
   if (command === "hub" && args[0] === "copy") return copy(args.slice(1));
   if (args.length !== 1 || !["init", "publish", "read"].includes(command)) throw new Error(usage);
   const body = await Bun.file(args[0]).text();
