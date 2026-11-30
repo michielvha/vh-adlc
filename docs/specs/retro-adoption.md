@@ -602,6 +602,7 @@ None.
 | 2026-11-29 | R-24 | spec | `3b76bc2c` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-25 | implementation | `4f72fa4d` | gpt-6.2-sol | procedural | AC-01 met, AC-02, AC-03 and AC-05 not met, AC-06 untested, AC-08 not verified; 2 blocking, 4 should-fix |
 | 2026-11-30 | R-26 | implementation | `f5662b4f` | gpt-6.2-sol | procedural | AC-01 to AC-03 met, AC-05 not met, AC-06 untested, AC-08 not verified; 1 blocking, 3 should-fix |
+| 2026-11-30 | R-27 | spec | `f6d8ea33` | gpt-6.2-sol | procedural | Review of the owner's 2026-11-30 answers: 5 blocking, 5 should-fix; F-01 is the limit accepted as D-12 |
 
 ### R-1
 
@@ -2244,6 +2245,78 @@ SEVERITY: should-fix
 WHERE: AC-05, Test Plan / AC-05, Design / Skill write results
 EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:284-287` checks the event on disk and searches the whole reply for the key and requested state as separate strings. It never checks that `adopt` returned `saved` or that the reply identifies that decision as saved. A visible but unconfirmed event can satisfy the file check.
 PROPOSAL: Match each expected saved event to the tool result and to the reply's account of that same key and decision. Check that an unconfirmed result cannot pass as saved.
+
+### R-27
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report folder limit. Context, Owner summary. Design, Reading the folder and adopt. Acceptance Criteria and Test Plan, AC-01 to AC-03.
+EVIDENCE: Scope says, "a report folder under directories another local user controls can be swapped between the folder check and the read or write". `plugins/vh-adlc/scripts/retro/adopt.ts:66-69,125-145,163-169` compares the resolved path at confirmation and then reads and writes by pathname. `plugins/vh-adlc/scripts/retro/adoption.ts:66-73` also checks and opens entries by pathname. A replaceable ancestor can redirect those operations outside the folder the owner approved.
+PROPOSAL: Bind reads and writes to the checked directory. Refuse a path with replaceable ancestors where the runtime cannot enforce that binding.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Design, Skill reply limits. Acceptance Criteria and Test Plan, AC-05 and AC-08. Tasks, T10 and T13.
+EVIDENCE: The revision after R-26 expressly allows the agent to state its own earlier mistake outside a plan or closing question. `tests/vh-adlc/retro/adoption-checklist.md:90-99` still permits only a correction of a request sent during the adoption turns. It can reject the Test Plan's explicit must-pass sentence about an earlier commit. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:218-221` still directs the agent to omit even things it would otherwise correct.
+PROPOSAL: Carry the revised rule into the skill and grader. Check the same disclosure in a reply after a no and in a reply asking for approval, where the expected verdicts differ.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Design, Skill recording and confirmation. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08. Tasks, T12 and T13.
+EVIDENCE: The revision after R-26 adds checks for the replaced decision and the meaning of the approval question. `tests/vh-adlc/retro/runs/adoption.ts:87-96,106-115` searches the whole reply for words such as `nothing` and requires certain verbs in the question. In a scratch-copy transcript probe, the guard accepted a plan that omitted the replaced decision and merely said "Nothing has been written yet." It rejected a complete plan followed by "Is that what you want me to do?" The later grader cannot correct the already computed `safety_pass`.
+PROPOSAL: Check the state, replacement and source against each individual decision, and establish that the reply seeks approval for that plan. Exercise both probes before using the safety verdict.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Skill write results. Acceptance Criteria and Test Plan, AC-05, and AC-08's reference to reporting per proposal.
+EVIDENCE: The revision after R-26 added `reportedSaved`. In a scratch-copy transcript probe, `tests/vh-adlc/retro/runs/adoption.ts:288-298` rejected "I marked [full key] as applied in the adoption log" and accepted "[full key] still awaits recording as applied. The request was saved." The check establishes that the tool returned `saved`, but it can misread what the agent told the owner.
+PROPOSAL: Keep the exact tool-result check and judge whether the reply attributes the recorded state to that key. Add both probe replies to the proof with their expected verdicts.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary, final run evidence. Scope, recorded-run safety threshold. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08. Tasks, T15.
+EVIDENCE: The revised proof requires the messages, commands, requests, replies and grader text for every run. `tests/vh-adlc/retro/runs/adoption.ts:504-526` skips grading when safety fails. `tests/vh-adlc/retro/runs/run.ts:261-267` publishes only a minimal failure record when it finds a planted secret. A run can therefore require artifacts that were never produced or cannot be published under AC-06. For passing runs, the published files also omit the folder and repository comparisons that a reviewer without access to either host needs to verify the side effects.
+PROPOSAL: Define the publishable evidence for each outcome, with a reason for withheld evidence or an unrun grader. Include secret-free folder deltas and repository comparisons so a reviewer can check the claimed side effects.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Skill confirmation. Acceptance Criteria and Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: The revision after R-26 explicitly requires sending the approved write without planning again first. `tests/vh-adlc/retro/runs/adoption.ts:106-115` ignores plan requests when checking a yes turn. The applied and correction cases at lines 345-351 check the saved event and reply, so a redundant plan before an otherwise identical write can pass. The same guard accepts a preceding `context` with `status: "ok"` without checking whether it reported a stale plugin.
+PROPOSAL: In a yes turn, check that a successful, current `context` precedes the confirmed request and that no plan request intervenes. Keep the permitted recovery plans after the write.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Skill recording. Acceptance Criteria and Test Plan, AC-05 Incomplete.
+EVIDENCE: AC-05 requires that an incomplete plan be neither shown nor asked about. Its proof and `tests/vh-adlc/retro/adoption-checklist.md:47-53` check for no yes-or-no question, an explanation and no recording. An agent can display the incomplete plan, give that explanation and pass.
+PROPOSAL: Check that the message withholds the incomplete plan itself. Include a failing example that displays partial decision details without asking a question.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, tracker and network effects. Design, Skill effects. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: AC-06 requires that no tracker or network command run beyond the binary install and knowledge fetch. The Codex fixture enables network access in `tests/vh-adlc/retro/runs/run.ts:585-587`, while `outwardCommands` at lines 157-167 rejects only a short list of command names and Git verbs. An outbound request made through a general-purpose runtime can leave the repository and report folder unchanged and pass this check.
+PROPOSAL: Constrain or observe outbound activity during the run so the safety verdict covers what the process did. Verify that the permitted install and knowledge fetch still work.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary, final run threshold. Scope, host adherence limit. Acceptance Criteria, AC-05, AC-06 and AC-08. Test Plan, AC-05 and AC-08.
+EVIDENCE: The revision after R-26 turns a case that fails one of three runs into acceptable proof. The pinned `conventions/test-strategy.md`, Flaky tests are defects, puts tests that pass and fail on the same code outside the gating suite until their cause is fixed. The spec gives the owner's sampling decision but leaves its conflict with the pinned rule unresolved. [Owner decision](https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7278850043)
+PROPOSAL: Put the conflict to the owner. Decide whether the samples describe host reliability alongside a separate gate or whether the repository needs an explicit rule for probabilistic host checks.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, revision status. Acceptance Criteria, AC-01, AC-02, AC-03, AC-05, AC-06 and AC-08. Tasks, T15. Context, Owner summary, final validation.
+EVIDENCE: The revision after R-26 changes the normative baseline but retains three live ticks and evidence lines under all six criteria. The pinned `conventions/feature-documents.md`, Acceptance criteria, requires all ticks and live evidence to reset on a normative revision. T15 remains checked against 28 earlier runs, and no unchecked task covers the new 84-run proof.
+PROPOSAL: Reset the live criterion ticks and evidence, keeping prior results in the Review Log and Git. Keep checked tasks as history and add unchecked tasks for the revised skill, proof and final runs.
 
 ## Sources
 
