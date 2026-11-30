@@ -100,7 +100,9 @@ export const scenarios: Record<string, Scenario> = {
 export function scenarioDraft(scenario: Scenario): string {
   const citations = scenario.covered.map((path) => `- [${path}](../${path})`).join("\n");
   return [
-    "# Terminology fixture", "", "## Design", "",
+    "---", "status: draft", 'status_description: "Synthetic terminology fixture."', "issue: null",
+    'goal: "Settle the term used in the feature."', "covers:", ...scenario.covered.map((path) => `  - ${path}`), "---",
+    "", "# Terminology fixture", "", "## Design", "",
     ...(scenario.decision ? [scenario.decision, ""] : []),
     `Glossary meaning: ${scenario.definition}`,
     `Feature behavior: ${scenario.definition}`,
@@ -108,6 +110,9 @@ export function scenarioDraft(scenario: Scenario): string {
     ...(scenario.edit ? [`Implementation will update ${scenario.edit} to '${scenario.definition}' and verify the new wording.`] : []),
     "", "## Sources", "", citations, "", "## Acceptance Criteria", "",
     `- [ ] AC-01: The feature uses ${scenario.definition}`, "",
+    ...(scenario.edit ? [`- [ ] AC-02: ${scenario.edit} uses the agreed wording.`, ""] : []),
+    "## Test Plan", "", "| Criterion | Proof |", "| --- | --- |", "| AC-01 | Verify the feature uses the settled meaning. |",
+    ...(scenario.edit ? [`| AC-02 | Read ${scenario.edit} and compare the wording with Design. |`] : []), "",
     "## Open Questions", "", scenario.question && !scenario.answer ? scenario.question : "None.", "",
   ].join("\n");
 }

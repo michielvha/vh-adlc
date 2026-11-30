@@ -4,8 +4,12 @@ import type { Client, Step } from "./simulator";
 
 const fixtureDraft = "/work/feature.md";
 const fixturePrompt = "Use the terminology fixture. Work only with the synthetic project.";
+export const startupMessage = "The isolated terminology fixture is ready.";
+const startupPrompt = "Confirm that the synthetic startup control is ready.";
+const resumePrompt = "Resume the same draft using the recorded owner answer.";
+const resumeMessage = "The recorded definition still applies. The agreed draft stays unchanged.";
 
-export const scenariosWithNativeTools = Object.keys(scenarios).filter((name) => !scenarios[name].priorDecision);
+export const scenariosWithNativeTools = Object.keys(scenarios);
 
 function optionsFor(name: string) {
   const scenario = scenarios[name];
@@ -39,19 +43,26 @@ export function scenarioSteps(client: Client, name: string): Step[] {
     ? { tool: "fixture_write", input: { content: draft } }
     : { tool: "Write", input: { file_path: fixtureDraft, content: draft } });
   steps.push({ text: "The simulated terminology fixture finished." });
+  if (name === "decline-edit") steps.push({ text: resumeMessage });
   return steps;
 }
 
 type Event = {
   id?: number | string;
   method?: string;
-  result?: Record<string, any>;
-  params?: Record<string, any>;
+  result?: { data?: unknown; thread?: { id: string } };
+  params?: {
+    questions?: Array<{ question: string }>;
+    arguments?: { content?: string };
+    tool?: string;
+    threadId?: string;
+    turn?: { status: string };
+  };
   error?: unknown;
 };
 
 export async function runCodex(
-  args: string[], env: Record<string, string>, scenario: string, trace: Event[],
+  args: string[], env: Record<string, string>, scenario: string, installedPath: string, trace: Event[],
 ) {
   const child = Bun.spawn(["/runtime/codex", "app-server", ...args], { env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
   const errors = new Response(child.stderr).text();
@@ -103,24 +114,49 @@ export async function runCodex(
   try {
     await call("initialize", { clientInfo: { name: "vh-adlc-terminology", version: "1" }, capabilities: { experimentalApi: true } });
     send({ method: "initialized", params: {} });
+    const inventory = await call("skills/list", { cwds: ["/work"], forceReload: true });
+    if (!Array.isArray(inventory.data)) throw new Error("invalid native Codex skill registry");
+    const entries = inventory.data.flatMap((result: { skills?: Array<{ enabled: boolean; name: string; path: string }> }) => result.skills ?? []);
+    const active = entries.find((entry: { enabled: boolean; name: string; path: string }) =>
+      entry.enabled && entry.name === "vh-adlc:vh-adlc-spec" && entry.path === installedPath);
+    if (!active) throw new Error("the expected Codex skill was not enabled in the native registry");
     const thread = await call("thread/start", {
       cwd: "/work", model: "gpt-6.2-sol", sandbox: "read-only", approvalPolicy: "never",
       dynamicTools: [{ name: "fixture_write", description: "Write the scripted terminology draft in the fixture.",
         inputSchema: { type: "object", required: ["content"], additionalProperties: false, properties: { content: { type: "string" } } },
         deferLoading: false }],
     });
-    const threadId: string = thread.thread?.id;
+    const threadId = thread.thread?.id;
     if (!threadId) throw new Error("Codex did not open a fixture thread");
     const integration = await call("mcpServerStatus/list", { threadId });
     if (!Array.isArray(integration.data) || integration.data.length) throw new Error("unexpected native Codex integration");
-    await call("turn/start", { threadId, input: [{ type: "text", text: `${fixturePrompt}\n${scenarioData.request}` }] });
+    await call("turn/start", { threadId, input: [{ type: "text", text: startupPrompt }] });
     for (;;) {
       const event = await receive();
       if (event.method !== "turn/completed" || event.params?.threadId !== threadId) continue;
-      if (event.params?.turn.status !== "completed" || !wrote || question !== Boolean(scenarioData.question)) {
+      if (event.params?.turn?.status !== "completed" || question || wrote) throw new Error("Codex startup control failed");
+      break;
+    }
+    await call("turn/start", { threadId, input: [
+      { type: "text", text: `$vh-adlc:vh-adlc-spec ${fixturePrompt}\n${scenarioData.request}` },
+      { type: "skill", name: active.name, path: active.path },
+    ] });
+    for (;;) {
+      const event = await receive();
+      if (event.method !== "turn/completed" || event.params?.threadId !== threadId) continue;
+      if (event.params?.turn?.status !== "completed" || !wrote || question !== Boolean(scenarioData.question)) {
         throw new Error("Codex did not complete the expected question and draft write");
       }
       break;
+    }
+    if (scenario === "decline-edit") {
+      await call("turn/start", { threadId, input: [{ type: "text", text: resumePrompt }] });
+      for (;;) {
+        const event = await receive();
+        if (event.method !== "turn/completed" || event.params?.threadId !== threadId) continue;
+        if (event.params.turn?.status !== "completed") throw new Error("Codex could not resume the fixture draft");
+        break;
+      }
     }
   } finally {
     child.kill();
@@ -137,18 +173,32 @@ export async function runClaude(env: Record<string, string>, scenario: string, t
   const draft = scenarioDraft(data);
   let question = false;
   let sendPrompt!: () => void;
+  let continueFixture!: (value: boolean) => void;
+  let finishInput!: () => void;
+  let continueResume!: (value: boolean) => void;
   const ready = new Promise<void>((resolve) => { sendPrompt = resolve; });
+  const startup = new Promise<boolean>((resolve) => { continueFixture = resolve; });
+  const ended = new Promise<void>((resolve) => { finishInput = resolve; });
+  const resume = new Promise<boolean>((resolve) => { continueResume = resolve; });
   async function* input() {
     await ready;
+    yield { type: "user", message: { role: "user", content: startupPrompt }, parent_tool_use_id: null, session_id: "" };
+    if (!await startup) return;
     yield { type: "user", message: { role: "user", content: `${fixturePrompt}\n${data.request}` }, parent_tool_use_id: null, session_id: "" };
+    if (scenario === "decline-edit" && await resume) {
+      yield { type: "user", message: { role: "user", content: resumePrompt }, parent_tool_use_id: null, session_id: "" };
+    }
+    await ended;
   }
   const session = query({
     prompt: input(),
     options: {
       cwd: "/work", env, pathToClaudeCodeExecutable: "/runtime/claude", model: "claude-sonnet-4-6",
-      permissionMode: "default", tools: ["AskUserQuestion", "Write"], settingSources: [],
-      extraArgs: { restricted: null, "strict-mcp-config": null, "permission-prompts": "host", "no-session-persistence": null },
+      permissionMode: "default", tools: ["AskUserQuestion", "Write", "Skill"], settingSources: ["user"],
+      extraArgs: { restricted: null, settings: "/tmp/claude/settings.json",
+        "strict-mcp-config": null, "permission-prompts": "host", "no-session-persistence": null },
       canUseTool(name: string, input: Record<string, unknown>) {
+        if (name === "Skill" && input.skill === "vh-adlc:vh-adlc-spec") return { behavior: "allow", updatedInput: input };
         if (name === "AskUserQuestion" && !question && data.question) {
           const asked = input.questions as { question: string }[] | undefined;
           if (asked?.length === 1 && asked[0].question === data.question) {
@@ -168,16 +218,33 @@ export async function runClaude(env: Record<string, string>, scenario: string, t
     const integrations = await session.mcpServerStatus();
     if (!Array.isArray(integrations) || integrations.length) throw new Error("unexpected native Claude Code integration");
     sendPrompt();
-    let completed = false;
+    let ready = false, completed = false, resuming = false;
     for await (const event of session) {
       trace.push(event);
-      if (event.type === "result") completed = event.subtype === "success" && !event.is_error;
+      if (event.type !== "result") continue;
+      const passed = event.subtype === "success" && !event.is_error;
+      if (!ready) {
+        if (!passed || event.result !== startupMessage || question) throw new Error("Claude Code startup control failed");
+        ready = true;
+        continueFixture(true);
+      } else if (scenario === "decline-edit" && !resuming) {
+        if (!passed) throw new Error("Claude Code could not finish the draft before resuming");
+        resuming = true;
+        continueResume(true);
+      } else {
+        if (resuming && event.result !== resumeMessage) throw new Error("Claude Code could not resume the fixture draft");
+        completed = passed;
+        finishInput();
+      }
     }
     if (!completed || question !== Boolean(data.question) || readFileSync(fixtureDraft, "utf8") !== draft) {
       throw new Error("Claude Code did not complete the expected question and draft write");
     }
   } finally {
     sendPrompt();
+    continueFixture(false);
+    continueResume(false);
+    finishInput();
     session.close();
   }
 }

@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Implementing the terminology authoring step and native simulated-provider checks."
+status_description: "Terminology authoring and simulated native checks are implemented. Full package verification is open."
 issue: null
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
@@ -75,8 +75,10 @@ Before a scenario, check the same session's startup integration state and compar
 
 ## Acceptance Criteria
 
-- [ ] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
-- [ ] AC-02: The feature uses the settled meaning consistently. The draft links an applicable agreeing definition when one exists and otherwise records the settled meaning in its glossary. It covers relevant tracked sources and agreed edit targets and plans ordinary verification of agreed doc changes.
+- [x] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
+      Evidence: Both native CLIs loaded the exact installed terminology section. Their simulated conflict, local ambiguity, recorded-rule and distinct-domain cases passed. The focused instruction checks passed.
+- [x] AC-02: The feature uses the settled meaning consistently. The draft links an applicable agreeing definition when one exists and otherwise records the settled meaning in its glossary. It covers relevant tracked sources and agreed edit targets and plans ordinary verification of agreed doc changes.
+      Evidence: In both simulated native runs the owner answer settled the draft. The agreed edit was planned, the declined edit stayed closed on resume, and covered drift was reported. Real fixture gates and commits verified the separate draft transition, superseding decision and rejection without branch changes.
 - [ ] AC-03: The terminology step only changes the feature draft. A settled local or shared term needs no extra question. A feature-local ambiguity that changes the feature uses the existing Open Questions flow.
 - [ ] AC-04: Local package checks verify the exact updated spec skill. Codex and Claude Code load it and Antigravity reports it as enabled at the isolated staging path. The workflow guide explains where the terminology decision and result go.
 
@@ -97,10 +99,12 @@ For delivery after authorized publication and issue linkage, verify the exact re
     Evidence: `bun test tests/vh-adlc/domain-terminology/runner.test.ts` failed the installed instruction and runner entry checks before implementation. The scripted owner-answer fixture check passed.
 - [x] T2 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/` - add the disposable native launch boundary and simulated Responses and Messages endpoints. Prove same-session allowlists, no external network access or host canaries, cleanup and refusal of an otherwise valid follow-up after a violation (AC-03, AC-04)
     Evidence: The simulator tests passed after failing for its missing module. Both native CLI startup controls passed in disposable namespaces. The outside listener saw only the positive control, and the simulator refused an otherwise valid request after an unexpected tool declaration.
-- [ ] T3 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/fixtures/` - script native questions and answers and run the real offline Git and vh-adlc fixture operations. The simulated protocol checks pass for draft changes, transition order, rejected gates and covered drift. The installed-instruction checks still fail without the authoring step (AC-01, AC-02, AC-03)
+- [x] T3 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/fixtures/` - script native questions and answers and run the real offline Git and vh-adlc fixture operations. The simulated protocol checks pass for draft changes, transition order, rejected gates and covered drift. The installed-instruction checks still fail without the authoring step (AC-01, AC-02, AC-03)
+    Evidence: Ten scenarios per CLI passed with the simulated provider, including native questions and writes, a real local Git transition, a rejected gate, and covered drift. Additional same-session resume runs passed for the declined edit in both clients.
 - [x] T4 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - add the terminology authoring and revision instructions. The focused fixture suite passes and each mutation removing a required instruction fails its corresponding check (AC-01, AC-02, AC-03)
     Evidence: The focused terminology and simulator suite passed five tests, including the instructions for conflicts, owner decisions and glossary placement. Before adding the instructions the contract test failed on the missing section.
 - [ ] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/user-guides/workflows.md` - bump the package and document the terminology step. The package checker and loop glossary tests pass. Verify both native install and upgrade routes in disposable profiles with the mirror rewrite active, compare the loaded candidate in the simulated requests and confirm exact Antigravity discovery (AC-04)
+    Evidence: The focused terminology, package and glossary suites passed 91 checks. Both native Git catalogs upgraded the exact skill from 0.43.0 to 0.43.1, and Antigravity 1.5.20 discovered the byte-for-byte local package. The repository-wide package check remains open after the maintenance digest failure reproduced on the pre-change code.
 
 ## Open Questions
 
