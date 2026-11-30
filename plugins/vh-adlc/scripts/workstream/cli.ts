@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { demoId, demoLedger } from "./demo";
 import { githubSource } from "./github";
 import { isOwnerCommand, runOwner } from "./hub-publisher";
-import { defaultSettingsDir, startHub } from "./hub-server";
+import { defaultSettingsDir, requireInstalledDashboard, startHub } from "./hub-server";
 import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
 import { initializeLedger, maxHubReportBytes, publishLedger, readSnapshot, validateHubReport } from "./ledger";
 import { prepareMarkdownReport } from "./markdown-ledger";
@@ -88,6 +88,7 @@ function copy(args: string[]) {
     if (!config || !bundle || !to) throw new Error("Copy requires config, bundle and destination");
     const settings = readPreparation(config);
     if (!settings) throw new Error("Missing preparation settings");
+    if (settings.ownerUid !== settings.harnessUid) requireInstalledDashboard();
     const digest = copyReport(settings, bundle, to);
     console.log(JSON.stringify({ schemaVersion: 1, command: "copy", status: "copied", sha256: digest }));
   } catch {
@@ -108,6 +109,7 @@ async function serveHub(args: string[]) {
   if (!workspace || !workstream || !source || (store && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}$/.test(store))) {
     throw new Error(usage);
   }
+  requireInstalledDashboard();
   let terminal: number;
   try { terminal = openSync("/dev/tty", "r+"); }
   catch { throw new Error("A controlling terminal is required to serve the dashboard"); }

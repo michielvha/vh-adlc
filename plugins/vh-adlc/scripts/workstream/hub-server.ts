@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { randomBytes, timingSafeEqual, X509Certificate, createPrivateKey } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
-import { join, normalize } from "node:path";
+import { dirname, join, normalize } from "node:path";
 import { macContinuousClock } from "./hub-clock";
 import { HubFault, HubStore, type HubAccess, type HubBinding } from "./hub-store";
 import { checkHubDirectory, checkHubEntry } from "./hub-transfer";
@@ -31,6 +31,14 @@ function safePrivatePath(path: string) {
     throw new Error("Dashboard state must be under the account's real home");
   }
   checkHubDirectory(path);
+}
+
+export function requireInstalledDashboard() {
+  const versions = join(defaultSettingsDir(), "versions");
+  const selected = dirname(dirname(import.meta.dir));
+  if (dirname(selected) !== versions || !/^[0-9a-f]{40}$/.test(selected.slice(versions.length + 1)) ||
+      process.cwd() !== selected) throw new Error("Run the private dashboard through its trusted launcher");
+  checkHubDirectory(selected);
 }
 
 function acquireLock(path: string) {

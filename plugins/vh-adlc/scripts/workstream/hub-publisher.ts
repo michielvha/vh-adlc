@@ -3,7 +3,7 @@ import { closeSync, openSync, writeSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { adminHostname, defaultSettingsDir, scopedPath } from "./hub-server";
+import { adminHostname, defaultSettingsDir, requireInstalledDashboard, scopedPath } from "./hub-server";
 import { defaultMaxAgeMs } from "./hub-store";
 import { checkHubDirectory, checkHubEntry, parsePrepared } from "./hub-transfer";
 import { maxHubReportBytes } from "./ledger";
@@ -185,6 +185,7 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     const socket = fixture?.socket ?? join(settings, "owner.sock");
     if (!fixture) {
       try {
+        requireInstalledDashboard();
         checkHubDirectory(settings);
         if (!checkHubEntry(socket, "socket", true)) throw new Refused("transport_unavailable");
       } catch (error) {

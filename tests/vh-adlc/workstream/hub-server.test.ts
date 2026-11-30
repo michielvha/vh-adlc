@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
@@ -112,5 +113,20 @@ test("unsafe paths and unrelated TLS fail, and a new process identity retires th
         Authorization: "Basic " + btoa("owner:" + first.browserSecret),
       })).status).toBe(403);
     } finally { second.close(); }
+  } finally { f.remove(); }
+});
+
+test("an unsupported store is left byte-identical and no administrator socket is started", async () => {
+  const f = fixture();
+  try {
+    const path = join(f.stateDir, "dashboard.sqlite");
+    const db = new Database(path);
+    db.exec("PRAGMA user_version=9; CREATE TABLE fixture (value TEXT); INSERT INTO fixture VALUES ('preserve')");
+    db.close();
+    chmodSync(path, 0o600);
+    const original = readFileSync(path);
+    await expect(f.start()).rejects.toThrow("Unsupported dashboard store schema");
+    expect(readFileSync(path)).toEqual(original);
+    expect(await Bun.file(join(f.stateDir, "owner.sock")).exists()).toBe(false);
   } finally { f.remove(); }
 });

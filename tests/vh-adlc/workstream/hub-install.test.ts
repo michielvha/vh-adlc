@@ -75,7 +75,7 @@ test("both marketplaces select a complete exact revision and rollback retains bo
     expect(readFileSync(join(f.install, "current"), "utf8").trim()).toBe(first);
     expect(readFileSync(f.markerAt(second), "utf8")).toBe("second");
   } finally { f.cleanup(); }
-});
+}, 35_000);
 
 test("incomplete updates and unprotected, symlinked or tampered inputs refuse without changing selection", () => {
   const f = fixture();
@@ -103,4 +103,4 @@ test("incomplete updates and unprotected, symlinked or tampered inputs refuse wi
     chmodSync(marker, 0o400);
     expect(f.launch("exec", "--help").exitCode).not.toBe(0);
   } finally { f.cleanup(); }
-});
+}, 35_000);

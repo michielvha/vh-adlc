@@ -23,7 +23,7 @@ function run(argv: string[], options: { cwd?: string; capture?: boolean; input?:
   const result = Bun.spawnSync(argv, { cwd: options.cwd ?? repo, stdin: options.input ? new Blob([Buffer.from(options.input)]) : "ignore",
     stdout: options.capture ? "pipe" : "inherit", stderr: "inherit", env: { ...process.env, ...options.extraEnv } });
   if (result.exitCode) throw new Error("Verification command failed: " + argv.slice(0, 3).join(" "));
-  return options.capture ? result.stdout : Buffer.alloc(0);
+  return options.capture && result.stdout ? Buffer.from(result.stdout) : Buffer.alloc(0);
 }
 
 try {

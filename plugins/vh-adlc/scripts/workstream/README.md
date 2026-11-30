@@ -1,5 +1,227 @@
 # Mac Workstreams dashboard
 
+## Private Mac dashboard
+
+The private hub shows the orchestrator's most recently approved report. It lists
+the available choices and flags any recorded recommendation. Use **Open chat**
+to reach the Claude session you paired with that decision and answer there. The
+ordinary workstream ledger still holds coordination and dated owner answers.
+
+### Install from a selected marketplace commit
+
+Run the hub, publisher, and browser in your trusted Mac account. Run checkout
+processes in a different, non-admin account while the trusted installation,
+state, keys, or sockets exist. The launcher checks its input paths and the
+owner-only dashboard settings. Make a separate clone of the upstream marketplace
+in an owner-only directory outside the checkout used by the orchestrator.
+Verify the upstream and the exact commit before installation. Use an absolute,
+physical path to your supported Bun executable, such as a selected Homebrew
+Cellar binary. An executable symlink is refused.
+
+Set `marketplace` to the protected clone, `revision` to its approved full
+40-character commit, and `runtime` to that physical Bun executable. Inspect the
+launcher at the selected commit before running it.
+
+```sh
+umask 077
+git -C "$marketplace" show "$revision:plugins/vh-adlc/scripts/workstream/launch.sh" > "$marketplace/dashboard-launch.sh"
+/bin/bash -p "$marketplace/dashboard-launch.sh" install codex "$marketplace" "$revision" "$runtime"
+dashboard="$HOME/.vh-adlc-dashboard/launch.sh"
+"$dashboard" exec --help
+```
+
+Use `claude` to select the Claude marketplace catalog. Installation reads the
+catalog and exact Git blobs from the protected clone, verifies the full payload,
+and atomically selects one sealed version under
+`~/.vh-adlc-dashboard/versions`. Each running hub serves its original assets.
+A new owner CLI checks the running hub's API before it writes. Keep old
+directories while any process could use them. To revert the selection, run
+`"$dashboard" select "$previous_revision"` with a previously installed commit.
+A hub refuses an incompatible disk schema before altering the store. A
+subsequent process must start again to use the selected version.
+
+If an installer is interrupted, `"$dashboard" exec --help` checks the current
+selection. After confirming no installer is running, remove an abandoned
+`.update-lock` and its incomplete `.install.*` directory if necessary. A
+directory under `versions` without a sealed mode is ineligible for selection.
+Check that it is inactive and finish a fresh install from the same verified
+revision.
+
+### Configure trusted HTTPS and start the hub
+
+Keep the dedicated issuer key and certificate in the owner-only settings
+directory as `issuer-key.pem` and `issuer.pem`, both mode `0600`. Use a
+dedicated CA with server TLS trust and a DNS constraint for
+`.workstream.localhost`. The hub creates a new, short-lived leaf with one
+exact hostname per launch. Use the printed hostname with its port.
+
+To create a local issuer in that directory, use a unique CA name and the
+following OpenSSL configuration. Keep the private key in owner-only storage.
+
+```sh
+settings="$HOME/.vh-adlc-dashboard"
+umask 077
+issuer_config=$(mktemp "$settings/issuer.XXXXXXXX")
+cat > "$issuer_config" <<'CA'
+[req]
+distinguished_name=subject
+x509_extensions=ca
+[subject]
+[ca]
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+nameConstraints=critical,permitted;DNS:.workstream.localhost
+CA
+/usr/bin/openssl req -x509 -nodes -newkey rsa:3072 -days 90 -config "$issuer_config" \
+  -subj '/CN=vh-adlc Mac Workstream Dashboard Issuer' \
+  -keyout "$settings/issuer-key.pem" -out "$settings/issuer.pem"
+rm "$issuer_config"
+/usr/bin/openssl x509 -in "$settings/issuer.pem" -noout -fingerprint -sha256
+```
+
+Compare that SHA-256 fingerprint with the certificate you select in your
+browser's trust settings. On macOS, the trusted owner can import the certificate
+in Keychain Access and configure SSL trust. Firefox can use approved macOS
+roots or import the same certificate in its own certificate settings. Keep the
+key out of the browser and account trust store. When rotating the issuer, verify
+the new fingerprint, replace the protected files, remove the old trust entry,
+and restart. A hub run needs a restart before its leaf expires.
+[Chromium local trust](https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/faq.md)
+[Firefox certificate authority setup](https://support.mozilla.org/en-US/kb/setting-certificate-authorities-firefox)
+
+```sh
+"$dashboard" exec hub serve --workspace local --workstream mac --source 'Mac workstream'
+```
+
+Add `--repository https://github.com/OWNER/REPOSITORY` to enable matching
+evidence links. Open the printed HTTPS URL and sign in as `owner` with that
+run's browser password. Keep the administrator secret for the owner terminal.
+It goes into the hidden prompt for each owner command. Stop the hub with
+Ctrl-C. The prior report and receipts survive restart. Activate a new grant
+and publish a new report to enable chat links again.
+
+### Prepare and publish a report
+
+Give the orchestrator the path to its owner-managed preparation record.
+Save this JSON shape with the two accounts' actual numeric UIDs and a physical
+exchange directory:
+
+```json
+{
+  "enabled": true,
+  "ownerUid": 501,
+  "harnessUid": 502,
+  "workspaceId": "local",
+  "workstreamId": "mac",
+  "source": "Mac workstream",
+  "exchangeRoot": "/absolute/protected/exchange"
+}
+```
+
+Keep the record mode `0600`, owned by the trusted owner. Give the harness a
+named file ACL for `read,readattr,readsecurity` and a named directory ACL for
+`search,readattr,readsecurity` where needed. Place it in a separate
+owner-controlled directory. The exchange root is mode `0700` and belongs to
+the harness. Give the owner a named ACL for
+`list,search,readattr,readsecurity`. For example, with the corresponding
+short account name in `owner_account`, the harness can use
+`chmod +a "user:$owner_account allow list,search,readattr,readsecurity" "$exchange"`.
+The two paths need physical, non-replaceable ancestors. Use a protected shared
+location or an account tree with the required traversal already in place.
+Enable only this workstream's binding. Before using it with live data,
+check that a third, unrelated non-admin UID cannot traverse the exchange
+or read its bundles.
+
+After its normal status pass, the orchestrator runs `hub prepare --config
+FILE --bundle` from its installed plugin with observed report data on stdin.
+An explicit dashboard request adds `--requested` and returns the completed
+path and SHA-256. A routine pass is quiet. Look under the exchange root for
+`report-*` directories containing `report.jsonl` and `report.sha256`. The
+Mac Markdown adapter also accepts `--markdown --workspace ID --workstream ID
+--source LABEL --ledger-url URL --observed-at TIME` with the observed ledger
+text on stdin. The adapter does not fetch the ledger.
+
+Use a mode-`0700` input directory in private owner storage. Select one completed
+bundle and confirm its path and checksum. Give `--to` a new private file path.
+
+```sh
+"$dashboard" exec hub copy --config "$prepare_record" --bundle "$bundle" --to "$private_report"
+"$dashboard" exec hub activate --workspace local --workstream mac
+"$dashboard" exec hub publish --workspace local --workstream mac < "$private_report"
+```
+
+The default grant accepts observations up to two hours old. Review the
+binding and full report in the terminal, then enter `yes` to publish those
+bytes. On an uncertain result, look up the IDs from the `attempt` record.
+
+```sh
+"$dashboard" exec hub receipt --workspace local --workstream mac \
+  --store "$store_id" --grant "$grant_id" --event "$event_id"
+```
+
+A `not_found` receipt is an observation at lookup time. A pending attempt
+can still commit. After a successful publication, remove the selected
+checksum-verified bundle when you no longer need it. Disable preparation
+and check that the writer has exited before removing any abandoned
+`.pending-*` directory. Leave active bundles alone.
+
+### Pair a question
+
+Copy the Remote Control URL from the intended Claude session's status
+panel. Use its clean `https://claude.ai/code/...` address. Review the exact
+question, its current publication, and the canonical destination in the
+terminal before answering `yes`.
+
+```sh
+"$dashboard" exec hub pair --workspace local --workstream mac --question "$question_id" --url "$claude_url"
+```
+
+Use `hub unpair --workspace local --workstream mac --question "$question_id"`
+to disable that link or `hub withdraw --workspace local --workstream mac` to
+end the grant. After a new publication, confirm each destination again. A
+stale question remains readable with the recorded answer channel and its
+choices. [Claude Remote Control](https://code.claude.com/docs/en/remote-control)
+
+### Verify the installed private dashboard
+
+On the Mac, use disposable home-directory fixtures. Install
+`typescript`, `@types/node`, `bun-types`, and `playwright-core@1.65.1` in
+a temporary dependency directory. Install the Playwright Chromium and Firefox
+builds there. Set the three paths below to those dependencies.
+
+```sh
+export WORKSTREAM_VERIFY_TSC="$qa/node_modules/typescript/bin/tsc"
+export WORKSTREAM_VERIFY_TYPES="$qa/node_modules/@types"
+export WORKSTREAM_VERIFY_BUN_DECLARATION="$qa/node_modules/bun-types/index.d.ts"
+export PLAYWRIGHT_BROWSERS_PATH="$qa/browsers"
+node "$qa/node_modules/playwright-core/cli.js" install chromium firefox
+bun tests/vh-adlc/workstream/verify.ts "$qa/node_modules/playwright-core/index.mjs" "$qa/captures"
+```
+
+The aggregate verifier snapshots the checked-in candidate through both
+marketplace catalogs, checks TypeScript and the launcher, builds the browser
+and CLI bundles, and runs local tests and browser journeys. It uses disposable
+browser profiles and explicit fixture-only certificate trust. It also checks
+that no fixture connects to a real Claude session. Review the populated,
+empty, stale, recovered, and restarted captures in both browser sizes.
+
+Record the separate Mac rehearsals after obtaining the required access.
+
+- With a distinct non-admin harness account, verify that it cannot traverse or
+  change owner settings, installed code, runtime or socket, while the hub runs
+  and after it stops. Exercise routine and requested bundles from that account.
+  Verify the owner can copy each selected report and an unrelated account can
+  neither traverse the exchange nor read a completed bundle.
+- On a disposable Mac, leave the dashboard visible and cross a short report-age
+  cutoff during system sleep. Confirm that the continuous clock advanced and
+  the page retains its text with a Stale label and disabled links on its first
+  scheduled refresh after wake. Try the old link and check the hub refuses it.
+- Rehearse one owner-approved disposable Claude Remote Control link. Verify
+  the correct native session opens, then unpair it and confirm the old link
+  fails. Inspect keyboard focus and readability at 200 percent browser zoom.
+
+## Prototype reader
+
 Run this from the vh-adlc checkout in a terminal on the Mac.
 
 ```sh
@@ -21,7 +243,7 @@ workstream_cli=plugins/vh-adlc/scripts/workstream/cli.ts
 workstream_fixtures=docs/internal/prototypes/workstream-page/fixtures
 bun "$workstream_cli" init "$workstream_fixtures/ledger.md" \
   < "$workstream_fixtures/initial.json" > "$workstream_dir/ledger.md"
-bun "$workstream_cli" serve --workstream stackweaver-rehearsal --file "$workstream_dir/ledger.md"
+bun "$workstream_cli" serve --workstream queue-rehearsal --file "$workstream_dir/ledger.md"
 ```
 
 From another terminal, use that same temporary directory to prepare the next ledger

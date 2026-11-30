@@ -143,6 +143,12 @@ export class HubStore {
     return result.value;
   }
 
+  #mutate<T>(access: HubAccess, input: Input, action: (state: State, now: ClockSample) => T): T {
+    this.#authorize(access, "admin");
+    version(input);
+    return this.#run(access, "admin", action);
+  }
+
   #store(state: State, input: Input) {
     if (id(input, "storeId") !== state.storeId) throw new HubFault(409, "scope_mismatch", "storeId");
   }
@@ -174,8 +180,7 @@ export class HubStore {
   }
 
   activate(access: HubAccess, input: Input) {
-    return this.#run(access, "admin", (state, now) => {
-      version(input);
+    return this.#mutate(access, input, (state, now) => {
       if (input.storeId !== undefined) this.#store(state, input);
       const maxAgeMs = input.maxAgeMs === undefined ? defaultMaxAgeMs : input.maxAgeMs;
       if (typeof maxAgeMs !== "number" || !Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0 || maxAgeMs > maxAgeLimit) {
@@ -191,8 +196,7 @@ export class HubStore {
   }
 
   withdraw(access: HubAccess, input: Input) {
-    return this.#run(access, "admin", (state) => {
-      version(input);
+    return this.#mutate(access, input, (state) => {
       const grant = this.#active(state, input);
       state.grant = null;
       this.#save(state);
@@ -203,8 +207,7 @@ export class HubStore {
   }
 
   issueAttempt(access: HubAccess, input: Input) {
-    return this.#run(access, "admin", (state, now) => {
-      version(input);
+    return this.#mutate(access, input, (state, now) => {
       const grant = this.#active(state, input);
       if (input.baseRevision !== state.revision) conflict("baseRevision");
       const observed = utc(input, "observedAt");
@@ -227,8 +230,7 @@ export class HubStore {
     } catch {
       throw new HubFault(400, "invalid_report");
     }
-    return this.#run(access, "admin", (state, now): PublicationReceipt => {
-      version(input);
+    return this.#mutate(access, input, (state, now): PublicationReceipt => {
       const grant = this.#active(state, input);
       const eventId = id(input, "eventId");
       const digest = hash(raw);
@@ -293,8 +295,7 @@ export class HubStore {
   }
 
   pair(access: HubAccess, operation: "set" | "remove", input: Input, raw = JSON.stringify(input)) {
-    return this.#run(access, "admin", (state): PairingReceipt => {
-      version(input);
+    return this.#mutate(access, input, (state): PairingReceipt => {
       const grant = this.#active(state, input);
       const requestId = id(input, "requestId");
       const digest = hash(operation + "\n" + raw);
