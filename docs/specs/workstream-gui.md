@@ -403,6 +403,7 @@ None.
 | 2026-11-30 | R-5 | spec | `f79bfa312be9511d5116994df769cd66ab5ed543` | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix, 0 nit |
 | 2026-11-30 | R-6 | spec | `23cc836db51baadbea84db14ef4c84458fd76365` | gpt-6.2-sol | procedural | 5 blocking, 5 should-fix, 1 nit |
 | 2026-11-30 | R-7 | spec | `ff118c694f8a5ed8f9e64cbb3719675b34b1dcfc` | gpt-6.2-sol | procedural | 4 blocking, 5 should-fix, 0 nit |
+| 2026-11-30 | R-8 | spec | `0d99537da2d629f22e9b6bb26397c0b3862c2ebb` | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix, 0 nit |
 
 ### R-1
 
@@ -1187,6 +1188,92 @@ SEVERITY: should-fix
 WHERE: Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08
 EVIDENCE: The redirect contract requires the displayed store ID, grant ID, revision and question ID to match (`docs/specs/workstream-gui.md:323-331`). The revised AC-08 replacement-store replay changes both the store and the grant. The redirect can therefore ignore either selector and still refuse that request. The withdrawal race in AC-06 tests the absence of an active grant before reactivation.
 PROPOSAL: With a fresh report and a working redirect as the positive control, vary only the displayed store ID and then only the displayed grant ID. Require refusal without a redirect in both cases.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-06, Test Plan AC-02, AC-04 and AC-06
+EVIDENCE: The revision uses the launcher’s OS working directory to establish which workstream invoked it (`docs/specs/workstream-gui.md:162-172`). The working directory identifies where a command started. A command launched by workstream A can run with workstream B’s directory, so the check can hand A access to B’s publication metadata and credential. AC-04 changes the proposed source and scope while keeping the working directory in A.
+PROPOSAL: Bind the publisher to an owner-authorized invocation whose workstream identity the caller cannot choose. Exercise an invocation from A whose launcher sees B’s working directory and require refusal before credential or metadata access.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-04, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08, Sources
+EVIDENCE: The revised source check requires the repository numeric ID and issue node ID from the actual ledger read (`docs/specs/workstream-gui.md:207-217`). The cited REST issue response supplies `node_id` and `repository_url` but no repository numeric ID. The existing reader validates that URL and returns the body, without either stable ID (`plugins/vh-adlc/scripts/workstream/github.ts:17-38`). A separate lookup by mutable repository name leaves the design without a rule tying the returned repository ID to the issue body used for publication. [GitHub Get an issue](https://docs.github.com/en/rest/issues/issues#get-an-issue)
+PROPOSAL: Name the authenticated forge query that returns the ledger body, issue identity and its repository identity together. Verify those fields with a disposable GitHub ledger and require refusal when the source read cannot establish their relationship.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-04 and AC-06, Test Plan AC-03, AC-04 and AC-06
+EVIDENCE: The revision adds a terminal confirmation that prints report-controlled question text alongside the canonical destination (`docs/specs/workstream-gui.md:311-324`). The inert-text rule and hostile-text proof cover the browser. Terminal controls in the question can change what the administrator sees at the confirmation prompt, undermining the owner’s approval of the exact question and destination.
+PROPOSAL: Render the stored question and its identifying context as inert text in the admin terminal, with a distinct canonical destination and confirmation prompt. Add a pseudo-terminal proof that hostile question text cannot alter those fields or the prompt.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08
+EVIDENCE: The revision allows fresh confirmation for a retired session and promises that a revoked pairing produces a refresh instruction (`docs/specs/workstream-gui.md:318-336`). The redirect contains only the publication and question selectors. If the owner disables the first pairing and confirms a replacement for the same question under the same publication, a link left open in an old tab can resolve to the replacement. The pause-and-disable proof stops before that replacement exists.
+PROPOSAL: Bind each rendered link to its particular pairing, or require a new publication before a disabled pairing can be replaced. Confirm a replacement and check that a link captured under the disabled pairing still refuses to redirect.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08
+EVIDENCE: The revised AC-03 proof isolates the store and grant selectors, but its replacement-view case does not require a current pairing before trying the old link (`docs/specs/workstream-gui.md:327-332,374`). A redirect that ignores the supplied revision can pass that case by finding that the replacement question has no pairing yet.
+PROPOSAL: Pair the question again under a new revision with the same question ID and demonstrate a working current redirect. Then vary only the revision, followed by a separate check that varies only the question ID.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Background, Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04 and AC-08
+EVIDENCE: AC-02 still says the normal opted-in status pass publishes. The revised design and proof allow a standalone read-only refresh, and AC-04 no longer runs the ordinary workflow with and without opt-in (`docs/specs/workstream-gui.md:200-205,361-366,373-378`). The existing `status` request refreshes the ledger, and the ordinary procedure records dated answers (`plugins/vh-adlc/references/orchestrate.md:110-125,152`). The new proofs can pass while normal `status` never refreshes the dashboard or opt-in breaks ordinary answer recording.
+PROPOSAL: Specify what invokes dashboard publication on demand and during ordinary status work, then align AC-02 and AC-08 with those entry points. Exercise ordinary status and dated-answer recording with the dashboard enabled and disabled on the disposable ledger.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03 and AC-08, Test Plan AC-02 and AC-08
+EVIDENCE: The revision uses monotonic attempt age for expiry but still rejects a new observation at or below the last accepted wall-clock timestamp (`docs/specs/workstream-gui.md:267-269,285-300`). After the clock is corrected backward, an entirely fresh observation can be rejected until the clock catches up to the saved timestamp. The new rollback proof checks when links expire and never establishes that the next genuinely fresh pass can publish.
+PROPOSAL: Define publication ordering and recovery after a clock correction without allowing an older observation to win. After a rollback, verify that a fresh read can replace the view and a delayed pre-rollback attempt cannot.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08
+EVIDENCE: The revision retains attempt IDs only until expiry, checks a live attempt for a new write, and promises the original receipt for an exact retry under the same active grant (`docs/specs/workstream-gui.md:250-269,289-293`). AC-02 does not distinguish replay after the attempt is evicted from replay while it is still live. It can also pass without checking that an expired attempt rejects a previously uncommitted event.
+PROPOSAL: Run both cases after attempt expiry with the same valid grant. Require the unchanged receipt and revision for the committed replay, and no receipt or revision advance for the uncommitted event.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The status pass and snapshot), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The five-second budget covers metadata and publication together (`docs/specs/workstream-gui.md:29-34,219-222`). The revised proof stalls the hub after accepting a connection. If that stall consumes the whole budget during metadata, an implementation with two independent five-second timeouts can pass.
+PROPOSAL: Have metadata succeed after consuming most of the budget, then stall publication. Measure the combined wait and require the status summary and unconfirmed-publication result at the shared deadline.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, Installed candidate), AC-05 and AC-06, Test Plan AC-05 and AC-06
+EVIDENCE: The revised AC-05 row drops the explicit checks for credentials in browser data, errors, URLs and logs, and replaces the specific SQLite and sidecar mode and ACL assertions with “permissions” (`docs/specs/workstream-gui.md:127-152,364-365,376`). A hub that refuses unsafe directories and rotates its credentials can pass while exposing a role secret in an error or creating a sidecar with wider access.
+PROPOSAL: Restore negative assertions for each fixture secret outside its intended channel and inspect the effective access of normally created databases, sidecars and handoff files.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revision makes stable IDs conditional on available evidence, still requires unique question IDs, and promises every current question in **Needs you** (`docs/specs/workstream-gui.md:224-238,302-309`). The existing Markdown reader derives the question ID from its title and detail (`plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:96-123`). Distinct open decisions with identical recorded text can therefore collide. Neither proof requires both questions to survive when the source provides no stable ID.
+PROPOSAL: Define how the publisher assigns distinct IDs within one publication when the source lacks stable identifiers. Seed two such open decisions and verify that both remain readable and that pairing one confers no link on the other.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context (Owner summary, Background, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08, Open Questions
+EVIDENCE: The revision makes the owner find and open the native chat before pairing, then repeats that work after every publication even when the open decision is unchanged (`docs/specs/workstream-gui.md:23-27,224-228,311-322`). Finding the right chat was the friction in the Cookie wait example. The existing procedure calls for status passes before admissions and after worker reports, so a routine refresh can erase a useful link while the same decision still waits (`plugins/vh-adlc/references/orchestrate.md:108-110`). The tests can pass without showing a usable flow for that case.
+PROPOSAL: Ask the owner to choose between confirmation for every publication and retaining confirmation only while the exact decision and owner-verified destination remain unchanged. Rehearse an unchanged refresh followed by a changed decision so the owner can assess the repeat work and the confirmation boundary.
 
 ## Sources
 
