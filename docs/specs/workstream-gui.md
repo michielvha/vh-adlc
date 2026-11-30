@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "The owner chose the local password for the Mac pilot and requested workspace access controls for a later hosted version. The first independent review found blockers in the publication design and proof."
+status_description: "The owner chose the local password for the Mac pilot and requested workspace access controls for a later hosted version. The first independent review found blockers in the publication design and proof. The owner asked to build locally and defer CI/CD."
 issue: null
 goal: "Opening the Mac workstream GUI shows current queue progress, recent decisions and what needs the owner's answer."
 covers:
@@ -18,7 +18,7 @@ covers:
 
 The Mac workstream has several active sessions. Opening an issue or finding the right message is often necessary to reconstruct what shipped, which choices were made, and which decision is holding up work. The GUI puts that information in one workstream overview.
 
-The queue status and summary sit above one session overview. Each session shows its pending questions and the decisions that shaped its work. A choice spanning several sessions appears with the session responsible for coordinating it. **Needs you** filters the list to the sessions that require an answer. Open a session to see the options, exact replies and where to send them. Each delivered item and recorded decision gives its date and what changed or why the choice matters. Source links are there for verification, and earlier entries remain on the page.
+The queue status and summary sit above one session overview. Each session shows its pending questions and the decisions that shaped its work. A choice spanning several sessions appears with the session responsible for coordinating it. **Needs you** filters the list to the sessions that require an answer. Open a session to compare the choices and see the ledger’s recommendation. **Open chat** takes you to the connected Claude session to answer any choice there. When the ledger gives exact reply text for the configured orchestrator chat, you can send it from the dashboard after confirming the destination and message. Each delivered item and recorded decision gives its date and what changed or why the choice matters. Source links are there for verification, and earlier entries remain on the page.
 
 The orchestrator keeps the overview current as it verifies worker reports and records decisions. The Mac reads a validated snapshot from the configured GitHub issue. Opening the page makes no model calls. A failed refresh shows when the last valid snapshot was read. The browser and local service use TypeScript.
 
@@ -28,10 +28,10 @@ The [local rehearsal](../internal/analysis/workstream-page-concept.md#local-rehe
 
 ## Scope
 
-- Serve an authenticated, read-only GUI on Mac loopback. Pilot with one reader and one configured workstream. Keep the data contract independent of project and agent harness.
+- Serve an authenticated GUI on Mac loopback with read-only ledger access. Pilot with one reader and one configured workstream. Keep the data contract independent of project and agent harness.
 - Establish the authentication entry point and workspace access checks in the pilot. Hosted account sign-in and tenant provisioning belong to the SaaS delivery.
 - Publish workstream deliveries, recorded decisions, unresolved asks and current session state using the existing orchestrator status pass and GitHub ledger.
-- Keep the existing approval channels. Private sharing, approval from the GUI and transcript ingestion are outside this pilot.
+- Send the owner's confirmed exact reply to the configured Mac orchestrator chat. The chat remains the approval and execution channel. Private sharing and transcript ingestion are outside this pilot.
 
 ## Design
 
@@ -91,16 +91,7 @@ For hosted delivery, the same server can handle a WorkOS AuthKit callback and en
 
 ## Open Questions
 
-### Q1: Should the dashboard browser checks run through the existing checker or a separate command?
-
-**Recommendation:** B. Add a separate browser verification command so the Mac job can install the browser dependencies and run the checks explicitly.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Extend the plugin checker** | One documented entry point for plugin and browser checks, also used in CI. | The checker needs browser setup for the runs that include the dashboard. |
-| **B. Add a browser verification command** | A documented local command that the Mac CI job runs alongside the plugin checker. | Two commands cover the dashboard change. |
-
-**Why this is yours:** The choice changes which checks and dependencies contributors get from the existing plugin checker. Both options require the browser checks in CI.
+None.
 
 ## Review Log
 

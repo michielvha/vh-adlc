@@ -1,0 +1,171 @@
+import { createHash } from "node:crypto";
+import { decisionChoices } from "./decision-choices";
+import { validateSnapshot, type Outcome, type SessionState } from "./ledger";
+
+export type MarkdownLedger = { body: string; title: string; updatedAt: string };
+
+const inlineLink = /!?\[([^\]]+)\]\([^\s)]+\)/g;
+
+function plain(value: string) {
+  const text = value.replace(inlineLink, "$1")
+    .replace(/\\([|*_])/g, "$1")
+    .replace(/\*\*|\x60/g, "")
+    .replace(/[\s\x00-\x1f\x7f]+/g, " ")
+    .trim();
+  return text.length <= 500 ? text : text.slice(0, 499).trimEnd() + "…";
+}
+
+function key(value: string) {
+  return createHash("sha256").update(value).digest("hex").slice(0, 16);
+}
+
+function sections(body: string) {
+  const found = new Map<string, string[]>();
+  let current: string[] | undefined;
+  let fence: string | undefined;
+  for (const line of body.split(/\r?\n/)) {
+    const marker = line.match(/^ {0,3}(\x60{3,}|~{3,})/);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = undefined;
+      continue;
+    }
+    if (fence) continue;
+    const heading = /^## (.+?)\s*#*\s*$/.exec(line);
+    if (heading) {
+      const name = heading[1].trim().toLowerCase();
+      if (found.has(name)) throw new Error("Repeated workstream heading");
+      current = [];
+      found.set(name, current);
+    } else if (/^# /.test(line)) {
+      current = undefined;
+    } else {
+      current?.push(line);
+    }
+  }
+  return found;
+}
+
+function cells(line: string) {
+  return line.trim().slice(1, -1).split(/(?<!\\)\|/).map((part) => part.trim());
+}
+
+function sessionState(description: string): SessionState {
+  if (/^(?:done|archived|merged|delivered|finished|stopped and archived)\b/i.test(description)) return "done";
+  if (/^(?:failed|error)\b/i.test(description)) return "failed";
+  if (/\b(?:blocked|waits? (?:on|for)|waiting (?:on|for)|on hold)\b/i.test(description)) return "blocked";
+  if (/\b(?:working|running|active|in progress|review|revision|building|accepted|draft pr)\b/i.test(description)) return "active";
+  return "unknown";
+}
+
+function workItems(lines: string[]) {
+  const table = lines.filter((line) => /^\s*\|.*\|\s*$/.test(line)).map(cells);
+  const headers = table[0]?.map((cell) => plain(cell).toLowerCase()) ?? [];
+  const feature = headers.findIndex((column) => ["feature", "work item", "work"].includes(column));
+  const state = headers.indexOf("state");
+  const next = headers.indexOf("next step");
+  if ([feature, state, next].includes(-1) || !table[1]?.every((cell) => /^:?-{3,}:?$/.test(cell))) {
+    throw new Error("Workstream sub-session table is unavailable");
+  }
+  return table.slice(2).map((row) => {
+    // The Mac ledger also uses a four-cell row with feature, local session, state and next step.
+    const short = row.length === 4 && headers.length === 6
+      && feature === 0 && state === 4 && next === 5
+      && headers[1] === "worktree (mac)" && headers[2] === "branch" && headers[3] === "local session";
+    if (row.length !== headers.length && !short) throw new Error("Workstream sub-session row has the wrong columns");
+    const name = plain(row[feature]);
+    if (!name) throw new Error("Workstream sub-session row has no feature");
+    const activity = plain(row[short ? 2 : state]) || "State not recorded";
+    const phase = sessionState(activity);
+    const issues = new Set([...row[feature].matchAll(/(?:#|\/issues\/)(\d+)/g)].map((match) => match[1]));
+    return { issues, session: {
+      id: "work-" + key(name),
+      name,
+      state: phase,
+      activity,
+      blockers: phase === "blocked" ? [{ id: "ledger", label: activity }] : [],
+      next: plain(row[short ? 3 : next]) || "No next step recorded",
+      owner: "See the open decisions in the ledger",
+      host: "Host not recorded",
+      harness: /\bcodex exec\b/i.test(row[short ? 1 : headers.indexOf("local session")] ?? "") ? "Codex" : "Harness not recorded",
+      checkedAt: null,
+    } };
+  });
+}
+
+function decisionBullets(lines: string[]) {
+  return lines.flatMap((line) => {
+    const match = /^\s*[-*] (\*\*(.+?)\*\*\s*(.*)|(.+))$/.exec(line);
+    if (!match) return [];
+    return [{ title: match[2] ?? match[4], detail: match[3] ?? "" }];
+  });
+}
+
+function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
+  return decisionBullets(lines).map(({ title, detail }) => {
+    const source = [title, detail].filter(Boolean).join(" ");
+    const destination = /\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60):\s*/i.exec(detail);
+    const channel = destination?.[1] ?? destination?.[2] ?? destination?.[3];
+    const parsed = decisionChoices(destination ? detail.replace(destination[0], "Reply: ") : detail || title);
+    const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
+    const link = href ? URL.parse(href) : null;
+    const issueNumbers = new Set([...title.matchAll(/#(\d+)/g)].map((match) => match[1]));
+    const matches = items.filter((item) => [...item.issues].some((issue) => issueNumbers.has(issue)));
+    return {
+      id: "ask-" + key(source),
+      sessionId: matches.length === 1 ? matches[0].session.id : null,
+      title: plain(title),
+      reason: plain(parsed.context) || "See the open decision in the ledger.",
+      target: "Mac workstream",
+      channel: channel ? plain(channel) : "Orchestrator chat",
+      options: parsed.choices.map((choice) => ({ ...choice, label: plain(choice.label), detail: plain(choice.detail) })),
+      ...(parsed.recommendation ? { recommendation: plain(parsed.recommendation) } : {}),
+      ...(link && !link.username && !link.password ? { source: link.href } : {}),
+    };
+  });
+}
+
+function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string) {
+  const outcomes: Outcome[] = [];
+  const repoUrl = ledgerUrl.replace(/\/issues\/\d+$/, "");
+  const mergeNumbers = new Set<string>();
+  for (const [section, kind] of [["owner decisions", "decision"], ["reports", "built"]] as const) {
+    for (const raw of entries.get(section) ?? []) {
+      const note = /^\s*[-*] (\d{4}-\d{2}-\d{2})(?:,[^:]*?)?:\s*(.+)$/.exec(raw);
+      if (!note) continue;
+      const date = new Date(note[1] + "T00:00:00.000Z");
+      if (!Number.isFinite(+date) || !date.toISOString().startsWith(note[1]) || date.toISOString() > publishedAt) continue;
+      const detail = plain(note[2]);
+      if (kind === "decision") {
+        outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
+      }
+      const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
+      const number = merged?.[1] ?? merged?.[2];
+      if (!number || mergeNumbers.has(number)) continue;
+      mergeNumbers.add(number);
+      outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " merged", detail, recordedAt: date.toISOString(),
+        source: `${repoUrl}/pull/${number}` });
+    }
+  }
+  return [...new Map(outcomes.map((outcome) => [outcome.id, outcome])).values()];
+}
+
+export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string, url: string) {
+  const date = new Date(ledger.updatedAt);
+  if (!Number.isSafeInteger(+date) || +date <= 0) throw new Error("Invalid GitHub issue update time");
+  const entries = sections(ledger.body);
+  const subSessions = entries.get("sub-sessions");
+  const decisions = entries.get("open decisions");
+  if (!subSessions || !decisions) throw new Error("The GitHub issue does not use the Mac workstream ledger format");
+  const publishedAt = date.toISOString();
+  const items = workItems(subSessions);
+  return validateSnapshot({
+    schemaVersion: 1,
+    revision: +date,
+    publishedAt,
+    workstream: { id: workstreamId, title: "Mac workstream", description: plain(ledger.title) },
+    sessions: items.map(({ session }) => session),
+    asks: ownerQuestions(decisions, items),
+    outcomes: recorded(entries, publishedAt, url),
+  }, { allowMissingReply: true });
+}
