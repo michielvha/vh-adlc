@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "The private Mac dashboard uses trusted HTTPS. The first milestone publishes an owner-confirmed local report and awaits independent review."
+status: planned
+status_description: "The owner accepted the reviewed Mac milestone. The dashboard uses trusted HTTPS and owner-confirmed reports."
 issue: null
 goal: "An owner opens a private Mac dashboard, sees the orchestrator's current workstream report and choices, and can open the Claude chat the owner verified for a decision."
 covers:
@@ -503,6 +503,7 @@ None.
 | 2026-11-30 | R-19 | spec | `dbf9a906bbe9e633e50404ac663af85d02eab7bd` | gpt-6.2-sol | procedural | 1 blocking, 9 should-fix, 2 nit |
 | 2026-11-30 | R-20 | spec | `8a256bad8414298ff621784bd57530c38f105d7b` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
 | 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix, 1 nit |
+| 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | n/a | n/a | accepted by owner |
 
 ### R-1
 
