@@ -117,6 +117,7 @@ None yet; written once the document is planned.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-30 | R-1 | spec | `55bee03a5f003d1d57c29d55dd257eeb85fe3a6b` | gpt-6.2-sol | procedural | 4 blocking, 8 should-fix |
+| 2026-11-30 | R-2 | spec | `ac8c19407e9438b4fa109a75bec2f82bee27fde9` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix |
 
 ### R-1
 
@@ -203,6 +204,99 @@ SEVERITY: should-fix
 WHERE: Context Owner summary, Scope, Design compatibility paragraph, Test Plan AC-01
 EVIDENCE: The pinned delivery convention requires the spec to name the affected artifact, its publication path and a pre-merge check through that path. The README and skill are delivered in the independently installed marketplace plugin. The proposed text assertions read checkout files, and the existing installed-copy check builds the CLI and checks its help (`plugins/remote-gui/README.md:25-34`, `tests/remote-gui/package.test.ts:6-8,20-36`).
 PROPOSAL: Name the marketplace plugin and its delivery path. Apply the README and skill assertions to the installed copy before merge.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal and `covers`, Context Owner summary, Scope, Design marketplace paragraph, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revision says existing users get the new guidance by updating the plugin, but scopes the change to prose and tests. Both remote-gui manifests declare `0.5.0`, and `scripts/release/lock-binary.sh:18` updates only the vh-adlc manifests. Claude Code keeps its cached copy when the explicit version is unchanged. The package test at `tests/remote-gui/package.test.ts:27-34` copies source files directly, so it can pass while existing users still get the old skill after a marketplace update. [Claude Code marketplace update rules](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)
+PROPOSAL: Include the coordinated manifest version change in the scope for owner acceptance. Prove that a marketplace update from 0.5.0 to the candidate installs both revised files, separately from authorization to publish.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary, Scope stop behavior, Design compatibility paragraph, Acceptance Criteria AC-03, Test Plan AC-03
+EVIDENCE: The revised AC-03 applies the two-second grace period to `stop` without qualification. `browser.go:302-320` implements that grace period in the supervisor's browser close. If the supervisor misses the guard deadline, `daemon.go:122-141,380-397` lets the guard sweep send SIGTERM and then SIGKILL after polling at 25 ms intervals. `TestDelayedSupervisorLeavesChromiumToTheGuard` exercises the fallback at `lifecycle_test.go:972-1026`. The stand-in cited by the new row only exercises the supervisor path.
+PROPOSAL: Apply the two-second criterion to the existing supervisor close and state when the guard sweep takes over. Name the existing guard fallback check alongside the supervisor signal check.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, opening paragraph, Scope cookie-test wait, Design cookie age and timing paragraphs, Acceptance Criteria AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The revised Design measures the age against `cookieWait` and `cookieWait + 10s` and says a wrong constant fails the browser test. With `cookieWait` changed to 30 seconds, a measured age of 30 seconds passes that check. The TypeScript equality check can catch a mismatch with the prose, but it cannot establish that the browser age check rejects the 30-second case required by AC-04. Measuring against the same timestamp used to schedule the wait also cannot detect a misplaced timestamp by itself.
+PROPOSAL: Measure from confirmed receipt of the fixture cookie and give the proof an independent 35-to-under-45-second expectation. Specify which check must fail for the 30-second control.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background, Scope load caveat, Design split tests and public guidance, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revised AC-02 says the one-minute load average stays below 4, but its proof samples as today. `browser_test.go:677-696,1156-1159,1178-1181` reads the load about every five seconds, starting after the cookie page loads and ending after the next session's header check. It can miss excursions between readings, and an unreadable value is treated as infinite. A qualifying sample is narrower evidence than the criterion describes.
+PROPOSAL: Define a counted run by its maximum observed one-minute load over an explicit sampling window. Say that unreadable load cannot qualify and that a missing cookie fails any otherwise qualifying attempt.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope cookie-test split, Design timing budget, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: The revision changes the existing pooled requirement of ten qualifying attempts out of twenty at `browser_test.go:1149-1188` to two quotas of five out of seven. If load disqualifies three of the first seven attempts and none of the next six, ten attempts qualify overall, but the first test fails even when every qualifying cookie survives. The new cap can make an otherwise passing CI run red on load alone.
+PROPOSAL: Keep a shared qualification target across bounded groups, or document the tighter load cutoff and how insufficient qualifying attempts are reported without being mistaken for cookie loss.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background, Scope cookie-test split, Design timing budget, Test Plan AC-02
+EVIDENCE: The revised Design says both tests fit based on estimates from sw-dev and refers to an unnamed package budget. The pinned `conventions/test-strategy.md:59-78` gives a Large test five minutes and its package fifteen minutes, requires uncached CI-hardware measurements, and calls for setup time to be reported separately. `.github/workflows/ci.yml:157` uses Go's default ten-minute timeout, and its non-verbose output on success gives the package total without the two test durations.
+PROPOSAL: Name the test and package budgets, set the runner timeout above the package budget, and retain dated CI measurements for setup, each split test and the full browser package.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope browser-build evidence, Design timing budget, Test Plan AC-02
+EVIDENCE: The new targeted command fails with `internal/browser: directory not found` when run from the repository root. From the plugin module it also needs the Linux GUI prerequisites. The targeted command and the CI command at `.github/workflows/ci.yml:157` omit `-v` and `-json`, so a successful package run hides per-test version and load logs. The workflow prints Chrome's version separately at line 154, but that does not show which tests ran or what they counted.
+PROPOSAL: Give the command with its module directory, opt-in and prerequisite reference. Preserve output that identifies both tests, the actual browser build, the qualifying attempts and any skips.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope cookie-test split, Design timing budget, Test Plan AC-02
+EVIDENCE: The revision creates two Large tests, but the row calls for a single targeted invocation and one package run in CI. The pinned `conventions/test-strategy.md:87-92` requires three targeted runs of a new Large test on a kept environment before merge. The reported sw-dev repetitions used the original unsplit test with its wait changed.
+PROPOSAL: Require three targeted runs of each new test in the same prepared environment and record any failure or retry.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, opening paragraph, Context Owner summary, Scope public guidance, Design public guidance, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: Context explicitly says 35 seconds is a recommendation and that a background write can still be pending. The public wording and criterion require loss warnings only for a more recent sign-in, provider expiry or high load. Both installed files can therefore pass while still implying that a valid persistent sign-in is certain to survive at 35 seconds on a quiet host.
+PROPOSAL: Carry the recommendation's limit into both public texts and AC-01. Include a failing example that promises retention once 35 seconds have passed under load 4.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope installed-copy check, Design public guidance, Acceptance Criteria AC-01 and AC-04, Test Plan AC-01 and AC-04
+EVIDENCE: The revised AC-01 row still describes its positive inputs as "the new wait sentence, the loss sentence and the load sentence" without giving concrete text. It omits the provider-expiry example and does not say that each installed file must independently satisfy all claims. A check could pass a skill that drops the provider caveat or moves the advice out of the owner reminder at `plugins/remote-gui/skills/remote-gui/SKILL.md:65`. This row changed after R-1.
+PROPOSAL: Give concrete passing and failing text for the complete advice in each installed file. Include a missing provider caveat, a missing owner reminder and a disagreement between the installed text and the Go constant.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background measurement table and follow-up paragraph, Scope browser-build evidence, Design timing budget, Sources
+EVIDENCE: The revised Background says the two CI losses are the only losses below load 4. The linked raw rows contain eight script losses below 4 at signal time, two at one second and six at 29.5 seconds. The same source reports 30 successful product-test attempts and a peak of 3.47, but does not contain the exact tested revision, the per-attempt logs, the 2.43 figure or the 394-second runtime. [Published trial rows](https://github.com/michielvha/vh-adlc/issues/163#issuecomment-7275114879)
+PROPOSAL: Limit the two-loss statement to the reported CI failures at 30 seconds and identify the script's load as a reading taken when the signal was sent. Link the raw product-test record for the remaining measurements or describe them as reported results pending that record.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope, Open Questions Q1, Sources
+EVIDENCE: The revision removed Q1 from the Owner summary and says acceptance authorizes the README, skill and test changes and nothing else. Q1's recommended option edits the completed reusable-profiles document, but Scope neither lists that conditional edit nor gives it separate authorization. The linked owner decision describes an amendment, while the summary attributes the separate-document choice to the orchestrator without identifying its record. [Recorded owner decision](https://github.com/michielvha/vh-adlc/issues/163#issuecomment-7264708274)
+PROPOSAL: State the unresolved backlink choice and the exact old clauses it would supersede in the Owner summary. Cite the decision to use a separate feature and make clear whether choosing A authorizes the old document's pointer.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context Background handoff explanation, Scope stop and across-session boundaries, Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revision adds `browser.go`, the stand-in test and CI to `covers`, but omits `phase.go`, whose handoff close is the stated reason for excluding the across-session test, and `session.go` and `daemon.go`, which route the real test's `stop` and select its fallback. A change confined to one of those files can alter a premise or proof without making this review stale.
+PROPOSAL: Add the files owning those handoff and stop paths to `covers`, along with the marketplace inputs used by the installed-copy proof.
 
 ## Sources
 
