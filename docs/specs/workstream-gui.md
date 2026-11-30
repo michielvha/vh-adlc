@@ -1,6 +1,7 @@
 ---
-status: planned
-status_description: "The owner accepted the reviewed Mac milestone. The dashboard uses trusted HTTPS and owner-confirmed reports."
+status: in-progress
+status_description: "Implementing the accepted Mac milestone on the owner-selected local prototype branch."
+branch: prototype/workstream-page
 issue: null
 goal: "An owner opens a private Mac dashboard, sees the orchestrator's current workstream report and choices, and can open the Claude chat the owner verified for a decision."
 covers:
