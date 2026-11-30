@@ -132,3 +132,49 @@ macTest("an unsupported store is left byte-identical and no administrator socket
     expect(await Bun.file(join(f.stateDir, "owner.sock")).exists()).toBe(false);
   } finally { f.remove(); }
 });
+
+macTest("authorized HTTPS navigation emits the exact Codex handoff and retired links have no destination", async () => {
+  const f = fixture();
+  try {
+    const hub = await f.start();
+    try {
+      const ownerPost = async (action: string, body: Record<string, unknown>) => {
+        const response = await fetch("http://workstream-admin.localhost" + scope + "/" + action, {
+          unix: hub.socket, method: "POST",
+          headers: { authorization: "Bearer " + hub.adminSecret, "content-type": "application/json" },
+          body: JSON.stringify({ schemaVersion: 1, ...body }),
+        });
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+      const initial = await (await fetch("http://workstream-admin.localhost" + scope + "/meta", {
+        unix: hub.socket, headers: { authorization: "Bearer " + hub.adminSecret },
+      })).json();
+      const { storeId, grantId } = await ownerPost("activate", { storeId: initial.storeId, grantGeneration: initial.grantGeneration });
+      const observedAt = new Date().toISOString();
+      const { attemptId } = await ownerPost("attempt", { storeId, grantId, baseRevision: 0, observedAt });
+      const { revision } = await ownerPost("publish", {
+        storeId, grantId, baseRevision: 0, observedAt, attemptId, eventId: "codex-event",
+        prepared: JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report: {
+          schemaVersion: 1, ...binding, observedAt, historyCoverage: "unknown", decisions: [], deliveries: [],
+          sessions: [], questions: [{ id: "codex-question", sessionId: null, title: "Open the local chat",
+            reason: "Confirm the intended chat", options: [] }],
+        } }),
+      });
+      const target = { storeId, grantId, revision, questionId: "codex-question" };
+      const url = "codex://threads/01a22e78-1af9-7470-91a2-cb02677717d7";
+      const { pairingId } = await ownerPost("pair", { ...target, requestId: "pair-codex", expectedPairingId: null, pairingProtocol: 2,
+        provider: "codex", url });
+      const route = scope + "/open?" + new URLSearchParams({ ...target, revision: String(revision), pairingId });
+      const browser = { Authorization: "Basic " + btoa("owner:" + hub.browserSecret) };
+      const paired = await request(hub.url, f.cert, route, browser);
+      expect(paired.status).toBe(303);
+      expect(paired.output.toLowerCase()).toContain("location: " + url);
+      expect(paired.output.toLowerCase()).toContain("referrer-policy: no-referrer");
+      await ownerPost("unpair", { ...target, requestId: "retire-codex", expectedPairingId: pairingId, pairingProtocol: 2 });
+      const retired = await request(hub.url, f.cert, route, browser);
+      expect(retired.status).toBe(409);
+      expect(retired.output.toLowerCase()).not.toContain("location:");
+    } finally { hub.close(); }
+  } finally { f.remove(); }
+});

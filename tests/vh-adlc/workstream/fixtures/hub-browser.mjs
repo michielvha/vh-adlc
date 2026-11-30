@@ -74,7 +74,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await status("Empty").waitFor();
       await snapshot("empty");
       const call = owner(hub);
-      const pairing = await publish(call, 120_000);
+      let pairing = await publish(call, 120_000);
       await refresh();
       await status("Fresh").waitFor();
       assert.equal(await page.locator("img").count(), 0);
@@ -93,6 +93,113 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.equal(await page.getByText("cookie: park", { exact: true }).count(), 1);
       await snapshot("needs-you");
       assert.equal(native.length, 0);
+
+      const { storeId, grantId, revision } = pairing;
+      const codex = await call("pair", { storeId, grantId, revision, requestId: crypto.randomUUID(), questionId: "unknown",
+        expectedPairingId: null, pairingProtocol: 2, provider: "codex", url: "codex://threads/5ede960b-9e83-4919-9b47-04bc3d919af8" });
+      const links = page.getByRole("link", { name: "Open chat" });
+      const destinations = () => links.evaluateAll(items => items.map(link => link.getAttribute("href")));
+      await refresh();
+      await links.nth(1).waitFor();
+      const originalDestinations = await destinations();
+      await page.evaluate(() => {
+        window.resumeSignals = 0;
+        for (const type of ["focus", "pageshow"]) window.addEventListener(type, () => window.resumeSignals++);
+        document.addEventListener("visibilitychange", () => window.resumeSignals++);
+      });
+      const viewRoute = "**" + scope + "/view";
+      await page.route(viewRoute, route => route.abort("internetdisconnected"));
+      await status("Stale").waitFor({ timeout: 22_000 });
+      assert.equal(await links.count(), 0);
+      await page.unroute(viewRoute);
+      await status("Fresh").waitFor({ timeout: 22_000 });
+      assert.deepEqual(await destinations(), originalDestinations);
+      assert.equal(await page.evaluate(() => window.resumeSignals), 0);
+      assert.equal((await call("meta")).revision, revision);
+      await call("unpair", { storeId, grantId, revision, requestId: crypto.randomUUID(), questionId: "unknown",
+        expectedPairingId: codex.pairingId, pairingProtocol: 2 });
+
+      await page.evaluate(view => {
+        const fetchView = window.fetch;
+        const wallClock = Date.now;
+        window.heldView = { reads: [], wallClock, restore: () => { window.fetch = fetchView; Date.now = wallClock; } };
+        window.fetch = async (target, options) => {
+          const response = await fetchView(target, options);
+          if (target !== view || !response.ok) return response;
+          const body = await response.clone().json();
+          await new Promise((release, fail) => window.heldView.reads.push({ body, release, fail }));
+          return response;
+        };
+      }, scope + "/view");
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length === 1);
+      const heldFresh = await page.evaluate(() => window.heldView.reads[0].body);
+      assert.equal(heldFresh.state, "fresh");
+      assert.ok(heldFresh.remainingMs > 0);
+      await page.evaluate(remaining => {
+        Date.now = () => window.heldView.wallClock() + remaining + 1000;
+        window.heldView.reads[0].release();
+      }, heldFresh.remainingMs);
+      await status("Stale").waitFor();
+      assert.equal(await links.count(), 0);
+      await page.evaluate(() => { Date.now = window.heldView.wallClock; });
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length >= 2);
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length >= 3);
+      await page.evaluate(async () => {
+        window.heldView.reads[1].release();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      await status("Stale").waitFor();
+      assert.equal(await links.count(), 0);
+      await page.evaluate(() => window.heldView.reads[2].release());
+      await status("Fresh").waitFor();
+      assert.deepEqual(await destinations(), [originalDestinations[0]]);
+
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length >= 4);
+      const replacement = await call("pair", { storeId, grantId, revision, requestId: crypto.randomUUID(), questionId: pairing.questionId,
+        expectedPairingId: pairing.pairingId, pairingProtocol: 2, url: destination });
+      pairing = { ...pairing, pairingId: replacement.pairingId };
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length >= 5);
+      await page.evaluate(() => window.heldView.reads[4].release());
+      await links.waitFor();
+      const replacedDestinations = await destinations();
+      assert.equal(new URL(replacedDestinations[0], hub.url).searchParams.get("pairingId"), pairing.pairingId);
+      await page.evaluate(async () => {
+        window.heldView.reads[3].release();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.deepEqual(await destinations(), replacedDestinations);
+      assert.equal(await status("Fresh").count(), 1);
+
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length >= 6);
+      await refresh();
+      await page.waitForFunction(() => window.heldView.reads.length >= 7);
+      await page.evaluate(() => window.heldView.reads[6].release());
+      await links.waitFor();
+      await page.evaluate(async () => {
+        window.heldView.reads[5].fail(new Error("Late diagnostic failure"));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.deepEqual(await destinations(), replacedDestinations);
+      assert.equal(await status("Fresh").count(), 1);
+      await page.evaluate(() => {
+        const { remainingMs } = window.heldView.reads[6].body;
+        Date.now = () => window.heldView.wallClock() + remainingMs + 1000;
+      });
+      await page.waitForFunction(() => window.heldView.reads.length >= 8, undefined, { timeout: 22_000 });
+      await status("Stale").waitFor();
+      await page.getByRole("heading", { name: "Cookie wait" }).waitFor();
+      assert.equal(await links.count(), 0);
+      await page.evaluate(() => {
+        window.heldView.restore();
+        window.heldView.reads[7].release();
+      });
+      await status("Fresh").waitFor();
 
       await page.route("**" + scope + "/view", (route) => route.fulfill({ status: 503 }));
       await refresh();
@@ -124,7 +231,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.goto(hub.url.href);
       await status("Fresh").waitFor();
 
-      await call("unpair", { ...pairing, expectedPairingId: pairing.pairingId, requestId: crypto.randomUUID() });
+      await call("unpair", { ...pairing, expectedPairingId: pairing.pairingId, pairingProtocol: 2, requestId: crypto.randomUUID() });
       const refused = await page.goto(new URL(old, hub.url).href);
       assert.equal(refused.status(), 409);
       assert.equal(native.length, 1);

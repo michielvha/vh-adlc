@@ -122,7 +122,8 @@ export function owner(hub) {
 }
 
 export async function publish(call, age = 120_000) {
-  const { storeId, grantId } = await call("activate", { maxAgeMs: age });
+  const metadata = await call("meta");
+  const { storeId, grantId } = await call("activate", { storeId: metadata.storeId, grantGeneration: metadata.grantGeneration, maxAgeMs: age });
   const { revision: baseRevision } = await call("meta");
   const observedAt = new Date().toISOString();
   const selectors = { storeId, grantId, baseRevision, observedAt };
@@ -146,6 +147,7 @@ export async function publish(call, age = 120_000) {
   const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
   const { revision } = await call("publish", { ...selectors, attemptId, prepared, eventId: crypto.randomUUID() });
   const { pairingId } = await call("pair", { storeId, grantId, revision, requestId: crypto.randomUUID(),
-    questionId: "cookie", expectedPairingId: null, url: "https://claude.ai/code/session_dashboardfixture" });
+    questionId: "cookie", expectedPairingId: null, pairingProtocol: metadata.pairingProtocol,
+    url: "https://claude.ai/code/session_dashboardfixture" });
   return { storeId, grantId, revision, pairingId, questionId: "cookie" };
 }

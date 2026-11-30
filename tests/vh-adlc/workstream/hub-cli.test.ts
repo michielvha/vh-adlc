@@ -81,7 +81,8 @@ async function fixture(use: (f: {
     const special = await behavior?.(action, input, socket);
     if (special) return special;
     switch (action) {
-      case "meta": return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1 });
+      case "meta": return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1,
+        pairingProtocol: 2, nativeChatProviders: ["claude", "codex"] });
       case "activate": return Response.json({ ...ids, maxAgeMs: input.maxAgeMs });
       case "attempt": return Response.json({ attemptId: "attempt-test" });
       case "publish": return Response.json({ ...ids, eventId: input.eventId, revision: 2, committedAt: observedAt });
@@ -179,4 +180,54 @@ macTest("combined owner CLI network budget distinguishes pre-flush timeout and p
     expect(absent.records.map(({ status }) => status)).toEqual(["attempt", "refused"]);
     expect(absent.records[1]).toMatchObject({ ...ids, eventId: absent.records[0].eventId, reason: "transport_unavailable" });
   }, (action, _input, socket) => { if (action === "attempt") rmSync(socket); });
+});
+
+macTest("owner CLI refuses either pairing provider or unpair on an older hub before confirmation", async () => {
+  const link = "codex://threads/01A22E78-1AF9-7470-91A2-CB02677717D7";
+  const args = ["--provider", "codex", "--question", "cookie", "--url", link];
+  await fixture(async ({ tty, requests }) => {
+    for (const [command, options] of [["pair", args], ["pair", ["--question", "cookie", "--url", "https://claude.ai/code/cse_test"]],
+      ["unpair", ["--question", "cookie"]]] as [string, string[]][]) {
+      const result = await tty(command, options);
+      expect(result.records).toEqual([{ schemaVersion: 1, command, status: "refused", reason: "unsupported_api" }]);
+      expect(result.terminal).not.toContain("[yes/no]");
+    }
+    expect(requests.map(({ action }) => action)).toEqual(["meta", "meta", "meta"]);
+  }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1 }) : undefined);
+  await fixture(async ({ tty, requests }) => {
+    const result = await tty("pair", args);
+    expect(result.exitCode).toBe(0);
+    expect(result.terminal).toContain(link.toLowerCase());
+    expect(requests.find(({ action }) => action === "pair")?.input).toMatchObject({
+      pairingProtocol: 2, provider: "codex", url: link.toLowerCase(), expectedPairingId: "old-pairing",
+    });
+  }, (action) => {
+    if (action === "meta") return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1,
+      pairingProtocol: 2, nativeChatProviders: ["claude", "codex"] });
+    if (action === "pair") return Response.json({ pairingId: "new-pairing" });
+  });
+});
+
+macTest("a matched hub can advertise Claude pairing without offering Codex", async () => {
+  await fixture(async ({ tty, requests }) => {
+    const codex = await tty("pair", ["--provider", "codex", "--question", "cookie", "--url",
+      "codex://threads/5ede960b-9e83-4919-9b47-04bc3d919af8"]);
+    expect(codex.exitCode).toBe(2);
+    expect(codex.records).toMatchObject([{ reason: "unsupported_api" }]);
+    expect(codex.terminal).not.toContain("[yes/no]");
+    expect(requests.map(({ action }) => action)).toEqual(["meta"]);
+    const claude = await tty("pair", ["--question", "cookie", "--url", "https://claude.ai/code/session_test"]);
+    expect(claude.exitCode).toBe(0);
+    expect(claude.records).toMatchObject([{ status: "paired" }]);
+    const unpair = await tty("unpair", ["--question", "cookie"]);
+    expect(unpair.exitCode).toBe(0);
+    expect(unpair.records).toMatchObject([{ status: "unpaired" }]);
+    expect(requests.filter(({ action }) => action === "pair" || action === "unpair")
+      .map(({ action, input }) => [action, input.pairingProtocol])).toEqual([["pair", 2], ["unpair", 2]]);
+  }, (action) => {
+    if (action === "meta") return Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1,
+      pairingProtocol: 2, nativeChatProviders: ["claude"] });
+    if (action === "pair") return Response.json({ pairingId: "new-pairing" });
+    if (action === "unpair") return Response.json({ pairingId: null });
+  });
 });

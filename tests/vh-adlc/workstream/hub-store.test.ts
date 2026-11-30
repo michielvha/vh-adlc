@@ -138,22 +138,65 @@ test("pairings are exact to the publication and version, and retry never recreat
   const report = hub.publish(admin, JSON.stringify(issue(grant, "event")));
   const request = { ...grant, revision: report.revision, requestId: "pair", questionId: "cookie",
     expectedPairingId: null, url: "https://claude.ai/code/session_test?secret=ignored" };
-  const pair = hub.pair(admin, "set", request);
-  const target = { ...request, pairingId: pair.pairingId! };
+  for (const pairingProtocol of [undefined, 1, "2"]) {
+    fault(() => hub.pair(admin, "set", { ...request, pairingProtocol }), 422, "unsupported_api", "pairingProtocol");
+  }
+  expect(hub.inspectQuestion(admin, request).pairingId).toBeNull();
+  const confirmed = { ...request, pairingProtocol: 2 };
+  const pair = hub.pair(admin, "set", confirmed);
+  for (const pairingProtocol of [undefined, 3]) {
+    fault(() => hub.pair(admin, "set", { ...confirmed, pairingProtocol }), 422, "unsupported_api", "pairingProtocol");
+  }
+  expect(hub.pair(admin, "set", confirmed)).toEqual(pair);
+  const target = { ...confirmed, pairingId: pair.pairingId! };
   expect(hub.redirect(browser, target)).toBe("https://claude.ai/code/session_test");
   for (const [field, value] of Object.entries({
     storeId: "other", grantId: "other", revision: report.revision + 1, questionId: "other", pairingId: "other",
   })) expect(hub.redirect(browser, { ...target, [field]: value })).toBeNull();
-  hub.pair(admin, "remove", { ...request, requestId: "remove", expectedPairingId: pair.pairingId, url: undefined });
-  expect(hub.pair(admin, "set", request)).toEqual(pair);
+  const remove = { ...confirmed, requestId: "remove", expectedPairingId: pair.pairingId, url: undefined };
+  for (const pairingProtocol of [undefined, 1, "2"]) {
+    fault(() => hub.pair(admin, "remove", { ...remove, pairingProtocol }), 422, "unsupported_api", "pairingProtocol");
+  }
+  expect(hub.redirect(browser, target)).toBe("https://claude.ai/code/session_test");
+  hub.pair(admin, "remove", remove);
+  expect(hub.pair(admin, "set", confirmed)).toEqual(pair);
   expect(hub.redirect(browser, target)).toBeNull();
   for (const changed of [{ questionId: "other" }, { expectedPairingId: "other" }, { url: "https://claude.ai/code/cse_new" }]) {
-    fault(() => hub.pair(admin, "set", { ...request, ...changed }), 409, "conflict", "requestId");
+    fault(() => hub.pair(admin, "set", { ...confirmed, ...changed }), 409, "conflict", "requestId");
   }
-  fault(() => hub.pair(admin, "remove", { ...request, url: undefined }), 409, "conflict", "requestId");
-  const replacement = hub.pair(admin, "set", { ...request, requestId: "replacement" });
+  fault(() => hub.pair(admin, "remove", { ...confirmed, url: undefined }), 409, "conflict", "requestId");
+  const newVersion = hub.inspectQuestion(admin, target).pairingId;
+  expect(newVersion).not.toBeNull();
+  fault(() => hub.pair(admin, "set", { ...confirmed, requestId: "stale-first" }), 409, "conflict", "expectedPairingId");
+  expect(hub.redirect(browser, { ...target, pairingId: newVersion })).toBeNull();
+  const replacement = hub.pair(admin, "set", { ...confirmed, expectedPairingId: newVersion, requestId: "replacement" });
   hub.publish(admin, JSON.stringify(issue(grant, "new-view")));
   expect(hub.redirect(browser, { ...target, pairingId: replacement.pairingId! })).toBeNull();
   hub.withdraw(admin, grant);
-  fault(() => hub.pair(admin, "set", { ...request, requestId: "after-withdraw" }), 409, "conflict", "grantId");
+  fault(() => hub.pair(admin, "set", { ...confirmed, requestId: "after-withdraw" }), 409, "conflict", "grantId");
+}));
+
+test("Codex pairing is scoped to an existing local chat and its exact request", () => fixture(({ hub, activate, issue }) => {
+  const grant = activate();
+  const report = hub.publish(admin, JSON.stringify(issue(grant, "codex-event")));
+  const request = { ...grant, revision: report.revision, requestId: "codex-pair", questionId: "cookie",
+    expectedPairingId: null, provider: "codex", pairingProtocol: 2 };
+  const chatId = "01A22E78-1AF9-7470-91A2-CB02677717D7";
+  for (const url of [
+    "https://claude.ai/code/session_test", "codex://threads/new", "codex://settings",
+    `codex://threads/${chatId}?prompt=hello`, `codex://threads/${chatId}#another`,
+    `codex://threads/${chatId}/`, `codex://threads/%30${chatId.slice(1)}`,
+    `codex://owner@threads/${chatId}`, `codex://threads:1/${chatId}`,
+    `codex://threads/${chatId}\n`,
+  ]) {
+    fault(() => hub.pair(admin, "set", { ...request, url }), 422, "invalid_report", "url");
+  }
+  expect(hub.metadata(admin)).toMatchObject({ pairingProtocol: 2, nativeChatProviders: ["claude", "codex"] });
+  fault(() => hub.pair(admin, "set", { ...request, provider: "unknown", url: "codex://threads/" + chatId }),
+    422, "invalid_report", "provider");
+  const input = { ...request, url: "codex://threads/" + chatId };
+  const pairing = hub.pair(admin, "set", input);
+  expect(hub.redirect(browser, { ...request, pairingId: pairing.pairingId })).toBe("codex://threads/" + chatId.toLowerCase());
+  expect(hub.pair(admin, "set", input)).toEqual(pairing);
+  fault(() => hub.pair(admin, "set", { ...input, provider: "claude" }), 409, "conflict", "requestId");
 }));
