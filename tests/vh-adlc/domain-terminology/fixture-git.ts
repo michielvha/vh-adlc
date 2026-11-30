@@ -129,6 +129,7 @@ export function prepareProject(name: string) {
         throw new Error("the native revision changed an unexpected path");
       }
       if (gate("lint", feature).result !== "pass") throw new Error("fixture revision lint failed");
+      writeFileSync("/evidence/draft.diff", git("diff", "--", feature) + "\n", { mode: 0o600 });
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
       if (git("rev-parse", `${branch}^`) !== moved || git("rev-parse", `${moved}^`) !== before ||
@@ -150,6 +151,8 @@ export function prepareProject(name: string) {
       throw new Error("the simulated author modified data outside the feature draft");
     }
     if (gate("lint", feature).result !== "pass") throw new Error("the native draft is malformed");
+    const diff = command(["git", "diff", "--no-index", "--", "/dev/null", feature], 1);
+    writeFileSync("/evidence/draft.diff", diff + "\n", { mode: 0o600 });
     const planning = gate("gate", "planned", feature);
     const unanswered = Boolean(scenario.question && !scenario.answer);
     if (planning.result !== "fail" || !planning.data?.failing ||

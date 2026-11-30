@@ -188,6 +188,7 @@ export class IntegrationBlocked extends Error {
 
 export async function runClaude(
   env: Record<string, string>, scenario: string, draft: string, trace: unknown[], probe?: McpProbe, wrongAnswer = false,
+  abortController?: AbortController,
 ) {
   const sdkPath = "/sdk/sdk.mjs";
   const { query } = await import(sdkPath);
@@ -214,7 +215,7 @@ export async function runClaude(
   const session = query({
     prompt: input(),
     options: {
-      cwd: "/work", env, pathToClaudeCodeExecutable: "/runtime/claude", model: "claude-sonnet-4-6",
+      cwd: "/work", env, pathToClaudeCodeExecutable: "/runtime/claude", model: "claude-sonnet-4-6", abortController,
       permissionMode: "default", tools: ["AskUserQuestion", "Write", "Skill", ...(scenario === "supersede-decision" ? ["Read"] : [])],
       settingSources: ["user"],
       extraArgs: { restricted: null, settings: "/tmp/claude/settings.json",

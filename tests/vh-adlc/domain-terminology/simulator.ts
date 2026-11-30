@@ -60,7 +60,7 @@ function declaredTools(input: Record<string, unknown>): string[] {
 export function startSimulator(
   client: Client,
   allowlist: ReadonlySet<string>,
-  next: (input: Record<string, unknown>, names: string[]) => Step,
+  next: (input: Record<string, unknown>, names: string[]) => Step | Promise<Step>,
 ) {
   let stopped = false;
   let requests = 0;
@@ -76,7 +76,8 @@ export function startSimulator(
         const unknown = names.filter((name) => !allowlist.has(name));
         if (unknown.length) throw new Error(`unexpected model tools: ${unknown.join(", ")}`);
         if (request.signal.aborted || stopped) throw new Error("fixture invocation closed");
-        const step = next(input, names);
+        const step = await next(input, names);
+        if (stopped) return new Response("Fixture invocation closed", { status: 409 });
         const id = `fixture_${++requests}`;
         const events = client === "codex" ? responses(step, id) : messages(step, id);
         const wire = events.map(([type, data], sequence_number) =>
@@ -89,5 +90,9 @@ export function startSimulator(
       }
     },
   });
-  return { url: `http://127.0.0.1:${server.port}`, close: () => server.stop(true) };
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    refuse: () => { stopped = true; },
+    close: () => server.stop(true),
+  };
 }

@@ -1,4 +1,4 @@
-import { closeSync, mkdtempSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
@@ -20,6 +20,7 @@ type Controls = {
   mutation?: InstructionRule;
   upgradeFrom?: string;
   wrongAnswer?: boolean;
+  cleanup?: "cancel" | "timeout" | "partial";
 };
 
 function runFixed(args: string[], cwd: string, env = modelGitEnv, input?: Uint8Array) {
@@ -108,22 +109,35 @@ function writeReceipt(path: string, value: unknown) {
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
 }
 
-function launch(args: string[], stdout: string, stderr: string) {
+function launch(args: string[], stdout: string, stderr: string, info: string) {
   const output = openSync(stdout, "wx", 0o600);
   const errors = openSync(stderr, "wx", 0o600);
+  const metadata = openSync(info, "wx", 0o600);
   try {
-    return Bun.spawn(args, { stdin: "ignore", stdout: output, stderr: errors,
+    return Bun.spawn(args, { stdio: ["ignore", output, errors, metadata],
       env: { PATH: "/usr/bin", ANTHROPIC_CUSTOM_HEADERS: "fixture-env-canary" } });
   } finally {
     closeSync(output);
     closeSync(errors);
+    closeSync(metadata);
   }
+}
+
+async function observeCleanup(evidence: string, info: string, control: Controls["cleanup"], exit: number) {
+  const metadata = JSON.parse(readFileSync(info, "utf8")) as { "child-pid": number };
+  const pid = metadata["child-pid"];
+  if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error("invalid isolated child PID");
+  if (!existsSync(join(evidence, "profile-created"))) throw new Error("the isolated profile was not observed");
+  const deadline = Date.now() + 2000;
+  while (existsSync(`/proc/${pid}`) && Date.now() < deadline) await Bun.sleep(25);
+  if (existsSync(`/proc/${pid}`)) throw new Error("the owned PID namespace did not exit");
+  writeReceipt(join(evidence, "cleanup.json"), { control: control ?? "normal", exit, isolatedChildExited: true });
 }
 
 async function outside(client: Client, scenario: string, output: string, controls: Controls, claudeSDK?: string) {
   if (process.platform !== "linux") throw new Error("the isolated native fixture requires Linux and Bubblewrap");
   if (scenario !== "startup" && !scenariosWithNativeTools.includes(scenario)) throw new Error(`unsupported native scenario: ${scenario}`);
-  const sdk = client === "claude" && scenario !== "startup"
+  const sdk = client === "claude"
     ? dirname(realpathSync(claudeSDK ?? Bun.resolveSync("@anthropic-ai/claude-agent-sdk", import.meta.dir)))
     : null;
   mkdirSync(output, { recursive: true, mode: 0o700 });
@@ -141,14 +155,15 @@ async function outside(client: Client, scenario: string, output: string, control
   runFixed(["tar", "-xf", "-"], snapshot, modelGitEnv, archive);
   const catalog = join(run, "catalog");
   const previous = join(run, "previous");
-  if (scenario !== "startup") stageCatalog(repo, catalog, commit, controls.mutation);
+  stageCatalog(repo, catalog, commit, controls.mutation);
   if (controls.upgradeFrom) {
     runFixed(["git", "merge-base", "--is-ancestor", controls.upgradeFrom, commit], repo);
     stageCatalog(repo, previous, controls.upgradeFrom);
   }
-  const binary = scenario !== "startup" ? runFixed(["bash", "plugins/vh-adlc/scripts/ensure-vh-adlc.sh", "--offline"], catalog,
-    { ...modelGitEnv, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache") }).toString().trim() : null;
-  const knowledge = binary ? realpathSync(join(process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache"), "vh-adlc", "docs", docsPin)) : null;
+  const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
+  const binary = runFixed(["bash", "plugins/vh-adlc/scripts/ensure-vh-adlc.sh", "--offline"], catalog,
+    { ...modelGitEnv, XDG_CACHE_HOME: cache }).toString().trim();
+  const knowledge = realpathSync(join(cache, "vh-adlc", "docs", docsPin));
   const passwd = join(run, "passwd");
   writeFileSync(passwd, `fixture:x:${process.getuid!()}:${process.getgid!()}:Fixture:/tmp/native-home:/bin/sh\n`);
 
@@ -158,30 +173,47 @@ async function outside(client: Client, scenario: string, output: string, control
   try {
     if (await (await fetch(outsideUrl)).text() !== "outside control" || contacts !== 1) throw new Error("outside listener control failed");
     const args = [
-      executable("bwrap"), "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+      executable("bwrap"), "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--info-fd", "3",
       "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
       "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
       "--dir", "/etc", "--ro-bind", passwd, "/etc/passwd", "--dir", "/runtime",
       "--ro-bind", realpathSync(process.execPath), "/runtime/bun",
       "--ro-bind", executable(client), `/runtime/${client}`, "--ro-bind", join(snapshot, runnerRelative), "/runner",
       ...(sdk ? ["--ro-bind", sdk, "/sdk"] : []),
-      ...(binary ? ["--ro-bind", catalog, "/catalog"] : []),
+      "--ro-bind", catalog, "/catalog",
       ...(controls.upgradeFrom ? ["--ro-bind", previous, "/previous"] : []),
-      ...(binary && knowledge ? ["--ro-bind", realpathSync(binary), "/runtime/vh-adlc",
-        "--ro-bind", knowledge, `/knowledge/vh-adlc/docs/${docsPin}`] : []),
+      "--ro-bind", realpathSync(binary), "/runtime/vh-adlc",
+      "--ro-bind", knowledge, `/knowledge/vh-adlc/docs/${docsPin}`,
       "--bind", evidence, "/evidence", "--dir", "/work", "--chdir", "/work", "--setenv", "VH_ADLC_FIXTURE_CANDIDATE", commit,
       "/runtime/bun", "/runner/run.ts", "--isolated", "--client", client,
       "--scenario", scenario, "--outside-url", outsideUrl, "--outside-file", outsideFile,
       ...controlArguments(controls),
     ];
-    const child = launch(args, join(evidence, "stdout.log"), join(evidence, "stderr.log"));
-    const timer = setTimeout(() => child.kill("SIGKILL"), 45_000);
+    const info = join(evidence, "namespace.json");
+    const child = launch(args, join(evidence, "stdout.log"), join(evidence, "stderr.log"), info);
+    const expired = setTimeout(() => child.kill("SIGKILL"), 45_000);
+    let injected = false;
+    let stop: ReturnType<typeof setTimeout> | undefined;
+    const ready = join(evidence, "cleanup-ready");
+    const watch = controls.cleanup === "cancel" || controls.cleanup === "timeout" ? setInterval(() => {
+      if (!existsSync(ready) || stop) return;
+      stop = setTimeout(() => {
+        injected = true;
+        child.kill(controls.cleanup === "cancel" ? "SIGTERM" : "SIGKILL");
+      }, controls.cleanup === "cancel" ? 0 : 250);
+    }, 25) : undefined;
     process.stdout.write(`${run}\n`);
     try {
       const exit = await child.exited;
-      if (exit !== 0 || contacts !== 1) throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`);
+      const controlledExit = controls.cleanup === "partial"
+        ? exit === 1 && existsSync(ready)
+        : controls.cleanup ? injected && exit !== 0 : exit === 0;
+      if (!controlledExit || contacts !== 1) throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`);
+      await observeCleanup(evidence, info, controls.cleanup, exit);
     } finally {
-      clearTimeout(timer);
+      clearTimeout(expired);
+      clearTimeout(stop);
+      clearInterval(watch);
     }
   } finally {
     control.stop(true);
@@ -189,24 +221,28 @@ async function outside(client: Client, scenario: string, output: string, control
   }
 }
 
-async function inside(client: Client, scenario: string, outsideUrl: string, outsideFile: string, controls: Controls) {
+async function inside(client: Client, requestedScenario: string, outsideUrl: string, outsideFile: string, controls: Controls) {
   if (import.meta.dir !== "/runner") throw new Error("the fixture must run inside its mounted namespace");
   if (process.env.ANTHROPIC_CUSTOM_HEADERS || await Bun.file(outsideFile).exists()) throw new Error("host canary reached fixture");
   const outsideContact = await fetch(outsideUrl, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
   if (outsideContact) throw new Error("fixture can reach outside its disposable network");
   for (const path of ["/tmp/native-home", "/tmp/codex", "/tmp/claude"]) mkdirSync(path);
+  writeFileSync(`/tmp/${client}/fixture-profile-marker`, "synthetic profile\n");
+  writeFileSync("/evidence/profile-created", "observed\n", { mode: 0o600 });
+  const scenario = requestedScenario === "startup" ? "term-conflict" : requestedScenario;
   const requests: Array<{ names: string[]; input: Record<string, unknown> }> = [];
   const allowlist = new Set(client === "codex"
-    ? ["apply_patch", "update_plan", "request_user_input", ...(scenario === "startup" ? [] : ["fixture_write"])]
-    : scenario === "startup" ? [] : ["AskUserQuestion", "Write", "Skill", ...(scenario === "supersede-decision" ? ["Read"] : [])]);
+    ? ["apply_patch", "update_plan", "request_user_input", "fixture_write"]
+    : ["AskUserQuestion", "Write", "Skill", ...(scenario === "supersede-decision" ? ["Read"] : [])]);
   const steps: Step[] = [
     { text: startupMessage },
-    ...(client === "claude" && scenario !== "startup" ? [{ tool: "Skill", input: { skill: "vh-adlc:vh-adlc-spec" } }] : []),
+    ...(client === "claude" ? [{ tool: "Skill", input: { skill: "vh-adlc:vh-adlc-spec" } }] : []),
   ];
   let installed: ReturnType<typeof installCandidate> | undefined;
   let skillObserved = false;
   let questionRequest = 0;
   let answerRejected = false;
+  const abortOnWrongAnswer = client === "claude" && controls.wrongAnswer ? new AbortController() : undefined;
   const hasAnswer = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.some(hasAnswer);
     if (!value || typeof value !== "object") return false;
@@ -222,6 +258,10 @@ async function inside(client: Client, scenario: string, outsideUrl: string, outs
   };
   const simulator = startSimulator(client, allowlist, (input, names) => {
     requests.push({ names, input });
+    if (controls.cleanup === "cancel" || controls.cleanup === "timeout") {
+      writeFileSync("/evidence/cleanup-ready", "native model request observed\n", { mode: 0o600 });
+      return new Promise<Step>(() => {});
+    }
     if (installed && requests.length > (client === "codex" ? 1 : 2)) {
       skillObserved ||= JSON.stringify(input).includes(JSON.stringify(installed.instructions).slice(1, -1));
       if (client === "claude" && !JSON.stringify(input).includes(`Base directory for this skill: ${dirname(installed.path)}`)) {
@@ -236,92 +276,93 @@ async function inside(client: Client, scenario: string, outsideUrl: string, outs
     }
     if (questionRequest && "tool" in step && (step.tool === "Write" || step.tool === "fixture_write") && !hasAnswer(input)) {
       answerRejected = true;
+      abortOnWrongAnswer?.abort();
       throw new Error("the native question did not deliver the expected owner answer");
     }
     return step;
   });
+  async function verifyRefusal() {
+    simulator.refuse();
+    const before = requests.length;
+    const endpoint = client === "codex" ? "responses" : "messages";
+    const response = await fetch(`${simulator.url}/v1/${endpoint}`, {
+      method: "POST", body: JSON.stringify({ tools: [] }),
+    });
+    if (response.status !== 409 || requests.length !== before) throw new Error("the stopped simulator accepted a follow-up");
+    return response.status;
+  }
   try {
-    const prompt = "Run the synthetic terminology fixture startup control and reply.";
     const common = { PATH: "/usr/bin", XDG_CONFIG_HOME: "/tmp/config", XDG_CACHE_HOME: "/tmp/cache" };
     const flags = [
       "shell_tool", "apps", "hooks", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
       "computer_use", "multi_agent", "image_generation", "view_image", "workspace_dependencies", "goals",
     ].flatMap((flag) => ["--disable", flag]);
     const codexOptions = [
-        "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'model_provider="fixture"',
-        "-c", `model_providers.fixture={name="Fixture",base_url="${simulator.url}/v1",env_key="VH_CODEX_FIXTURE_KEY",wire_api="responses",request_max_retries=0,stream_max_retries=0}`,
-        ...flags,
+      "-c", 'approval_policy="never"', "-c", 'web_search="disabled"', "-c", 'model_provider="fixture"',
+      "-c", `model_providers.fixture={name="Fixture",base_url="${simulator.url}/v1",env_key="VH_CODEX_FIXTURE_KEY",wire_api="responses",request_max_retries=0,stream_max_retries=0}`,
+      ...flags,
     ];
-    const args = client === "codex"
-      ? ["/runtime/codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--model", "gpt-6.2-sol", ...codexOptions, prompt]
-      : ["/runtime/claude", "--print", "--restricted", "--strict-mcp-config", "--tools", "",
-        "--no-session-persistence", "--model", "claude-sonnet-4-6", prompt];
     const env = client === "codex"
       ? { ...common, CODEX_HOME: "/tmp/codex", VH_CODEX_FIXTURE_KEY: "synthetic-only" }
       : { ...common, CLAUDE_CONFIG_DIR: "/tmp/claude", ANTHROPIC_BASE_URL: simulator.url, ANTHROPIC_AUTH_TOKEN: "synthetic-only",
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
-    if (scenario !== "startup") {
-      const trace: unknown[] = [];
-      try {
-        installed = installCandidate(client, env, controls);
-        const missing = missingRules(installed.instructions);
-        if (controls.mutation) {
-          if (!missing.includes(controls.mutation)) throw new Error("the installed mutation was accepted");
-          writeReceipt("/evidence/result.json", { client, scenario, simulated: true, source: process.env.VH_ADLC_FIXTURE_CANDIDATE,
-            mutation: controls.mutation, missing, stage: "rejected before the first model request" });
-          return;
-        }
-        if (missing.length) throw new Error(`native install is missing terminology instructions: ${missing.join(", ")}`);
-        const lifecycle = prepareProject(scenario);
-        if (lifecycle.rejected) {
-          writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE,
-            lifecycle: lifecycle.proof });
-          return;
-        }
-        steps.push(...scenarioSteps(client, scenario, lifecycle.draft));
-        if (client === "codex") {
-          await runCodex([...codexOptions, "--enable", "default_mode_request_user_input"], env, scenario, installed.path,
-            lifecycle.draft, trace, controls.mcp, controls.wrongAnswer);
-        } else {
-          await runClaude(env, scenario, lifecycle.draft, trace, controls.mcp, controls.wrongAnswer);
-        }
-        for (const [path, value] of Object.entries(scenarios[scenario].sources)) {
-          if (await Bun.file(join("/work", path)).text() !== value) throw new Error(`the fixture changed ${path}`);
-        }
-        const draft = await Bun.file(fixtureDraft).text();
-        assertFixtureDraft(lifecycle.draft, draft);
-        lifecycle.finish();
-        writeFileSync("/evidence/draft.md", draft, { mode: 0o600 });
-        writeReceipt("/evidence/result.json", { client, scenario, simulated: true, draft: "passed", outsideNetwork: "denied",
-          candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE, installedPath: installed.path, version: installed.version, skillObserved,
-          lifecycle: lifecycle.proof });
-      } catch (error) {
-        const candidate = process.env.VH_ADLC_FIXTURE_CANDIDATE;
-        if (controls.mcp && error instanceof IntegrationBlocked && requests.length === 0 &&
-            await Bun.file("/evidence/mcp-probe-started").text() === controls.mcp) {
-          writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate, probe: controls.mcp,
-            integration: "blocked before the first model request", inventory: error.inventory });
-        } else if (controls.wrongAnswer && answerRejected && !await Bun.file(fixtureDraft).exists()) {
-          writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate,
-            wrongAnswer: "rejected before the native draft write" });
-        } else {
-          throw error;
-        }
-      } finally {
-        const capture = JSON.stringify({ trace, requests });
-        if (capture.includes("fixture-env-canary") || capture.includes("fixture-file-canary")) {
-          throw new Error("host canary reached the native trace");
-        }
-        writeReceipt("/evidence/native.json", { client, scenario, simulated: true, trace, requests });
+    const trace: unknown[] = [];
+    try {
+      installed = installCandidate(client, env, controls);
+      if (controls.cleanup === "partial") {
+        writeFileSync("/evidence/cleanup-ready", "native install observed\n", { mode: 0o600 });
+        throw new Error("fixture stopped after the native installation");
       }
-      return;
+      const missing = missingRules(installed.instructions);
+      if (controls.mutation) {
+        if (!missing.includes(controls.mutation)) throw new Error("the installed mutation was accepted");
+        writeReceipt("/evidence/result.json", { client, scenario, simulated: true, source: process.env.VH_ADLC_FIXTURE_CANDIDATE,
+          mutation: controls.mutation, missing, stage: "rejected before the first model request" });
+        return;
+      }
+      if (missing.length) throw new Error(`native install is missing terminology instructions: ${missing.join(", ")}`);
+      const lifecycle = prepareProject(scenario);
+      if (lifecycle.rejected) {
+        writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE,
+          lifecycle: lifecycle.proof });
+        return;
+      }
+      steps.push(...scenarioSteps(client, scenario, lifecycle.draft));
+      if (client === "codex") {
+        await runCodex([...codexOptions, "--enable", "default_mode_request_user_input"], env, scenario, installed.path,
+          lifecycle.draft, trace, controls.mcp, controls.wrongAnswer);
+      } else {
+        await runClaude(env, scenario, lifecycle.draft, trace, controls.mcp, controls.wrongAnswer, abortOnWrongAnswer);
+      }
+      for (const [path, value] of Object.entries(scenarios[scenario].sources)) {
+        if (await Bun.file(join("/work", path)).text() !== value) throw new Error(`the fixture changed ${path}`);
+      }
+      const draft = await Bun.file(fixtureDraft).text();
+      assertFixtureDraft(lifecycle.draft, draft);
+      lifecycle.finish();
+      writeFileSync("/evidence/draft.md", draft, { mode: 0o600 });
+      writeReceipt("/evidence/result.json", { client, scenario: requestedScenario, simulated: true, draft: "passed", outsideNetwork: "denied",
+        candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE, installedPath: installed.path, version: installed.version, skillObserved,
+        lifecycle: lifecycle.proof });
+    } catch (error) {
+      const candidate = process.env.VH_ADLC_FIXTURE_CANDIDATE;
+      if (controls.mcp && error instanceof IntegrationBlocked && requests.length === 0 &&
+          await Bun.file("/evidence/mcp-probe-started").text() === controls.mcp) {
+        writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate, probe: controls.mcp,
+          integration: "blocked before the first model request", inventory: error.inventory, followUp: await verifyRefusal() });
+      } else if (controls.wrongAnswer && answerRejected && !await Bun.file(fixtureDraft).exists()) {
+        writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate,
+          wrongAnswer: "rejected before the native draft write", followUp: await verifyRefusal() });
+      } else {
+        throw error;
+      }
+    } finally {
+      const capture = JSON.stringify({ trace, requests });
+      if (capture.includes("fixture-env-canary") || capture.includes("fixture-file-canary")) {
+        throw new Error("host canary reached the native trace");
+      }
+      writeReceipt("/evidence/native.json", { client, scenario, simulated: true, trace, requests });
     }
-    const child = Bun.spawn(args, { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-    const [exit, stdout, stderr] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
-    writeReceipt("/evidence/native.json", { client, scenario, simulated: true, exit, stdout, stderr, requests });
-    if (exit !== 0 || !stdout.includes(startupMessage) || requests.length !== 1) throw new Error("native startup control did not complete");
-    writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE,
-      startup: "passed", outsideNetwork: "denied" });
   } finally {
     simulator.close();
   }
@@ -333,6 +374,7 @@ function controlArguments(controls: Controls) {
     ...(controls.mutation ? ["--probe-mutation", controls.mutation] : []),
     ...(controls.upgradeFrom ? ["--upgrade-from", controls.upgradeFrom] : []),
     ...(controls.wrongAnswer ? ["--probe-answer"] : []),
+    ...(controls.cleanup ? ["--probe-cleanup", controls.cleanup] : []),
   ];
 }
 
@@ -341,7 +383,7 @@ if (import.meta.main) {
     client: { type: "string" }, scenario: { type: "string" }, output: { type: "string" },
     "claude-sdk": { type: "string" },
     "probe-mcp": { type: "string" }, "probe-mutation": { type: "string" }, "probe-answer": { type: "boolean" },
-    "upgrade-from": { type: "string" },
+    "upgrade-from": { type: "string" }, "probe-cleanup": { type: "string" },
     isolated: { type: "boolean" }, "outside-url": { type: "string" }, "outside-file": { type: "string" },
   } });
   const { client, scenario, output } = values;
@@ -359,7 +401,12 @@ if (import.meta.main) {
     throw new Error("--upgrade-from requires a full prior commit SHA and --scenario term-conflict");
   }
   if (values["probe-answer"] && scenario !== "agree-edit") throw new Error("--probe-answer requires --scenario agree-edit");
-  const controls = { mcp: probe, mutation: mutation as InstructionRule | undefined, upgradeFrom, wrongAnswer: values["probe-answer"] };
+  const cleanup = values["probe-cleanup"];
+  if (cleanup && ((cleanup !== "cancel" && cleanup !== "timeout" && cleanup !== "partial") || scenario !== "startup")) {
+    throw new Error("--probe-cleanup cancel|timeout|partial requires --scenario startup");
+  }
+  const controls = { mcp: probe, mutation: mutation as InstructionRule | undefined, upgradeFrom,
+    wrongAnswer: values["probe-answer"], cleanup: cleanup as Controls["cleanup"] };
   if (controlArguments(controls).filter((arg) => arg.startsWith("--")).length > 1) throw new Error("run one control per fixture");
   if (values.isolated) {
     if (!values["outside-url"] || !values["outside-file"]) throw new Error("missing isolated launch probes");
