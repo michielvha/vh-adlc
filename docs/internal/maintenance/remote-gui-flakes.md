@@ -71,7 +71,12 @@ that answers 200 fails it at once. A guard that answers only 403 fails it at 15 
 
 Phone fixture. In a rig with Xvfb, x11vnc and Chrome, 14 unordered posts arrived late in 8 runs of 18
 trials. On 2 CPUs the phone test failed 4 of 40 before the change, 2 of them on the missing emoji, and
-4 of 60 after it, none on the value assertion. The focus diagnostic was added after that loop. With it the test
+4 of 60 after it, none on the value assertion. A later
+interleaved comparison of main's test and the branch's, 2 CPUs, same fixed binary, load 4 to 6, 60 runs each:
+2 failures on each side and none on the value assertion, so this comparison neither shows the ordering
+change helping nor harming. Its 4 failures were main's test: "visible prompt was only cleared after expiry" and
+"corrected address did not load"; the branch's: "held reply was only checked after expiry" twice. The focus diagnostic
+was added after the 60-run loop above. With it the test
 passed 3 of 3, and with the click report suppressed it failed with the pointer frames and a screenshot.
 The remaining failures (2 "no focused address bar", 2 "corrected address did not load") are not
 diagnosed and are not among the CI failures read for #188.
@@ -88,6 +93,11 @@ Other checks on sw-dev, outside any sandbox. At `25bf5536`: `go build ./cmd/remo
 `bun test tests/remote-gui` (11 pass, 47 skipped, 0 fail). At `cafc2daa`'s Go source: the daemon test passed
 20 of 20, a 410 with another body failed it, and `go test -race -count=1 ./...` passed except
 `internal/state`. CI run 46320107779 at `886dfe64`: the remote-gui job passed.
+CI run 46322435974 at `f0af0ab5`: the remote-gui job failed at `mobile.e2e.test.js:348`, waiting 5.5 s for an
+editable-field reply; the other jobs passed. Neither side of the comparison hit that. The fixture's reports are sent
+from the phone page's entry field, the cover and resize handlers, and the test waits there on a request the viewer
+makes, so no path was found from the change to it. It is recorded on #188 as another intermittent failure. The
+phone test and the product code it uses are the same at `886dfe64`, where the job passed.
 `go test -race ./internal/state` fails on this host in `TestSocketLeasePreservesAReplacedPath`, 11 of 20
 here and 15 of 20 on main's source (#244). The opt-in browser suites other than the phone test ran
 only in CI.
