@@ -1,10 +1,9 @@
 import { closeSync, openSync, writeSync } from "node:fs";
-import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { demoId, demoLedger } from "./demo";
 import { githubSource } from "./github";
 import { isOwnerCommand, runOwner } from "./hub-publisher";
-import { defaultSettingsDir, requireInstalledDashboard, startHub } from "./hub-server";
+import { defaultSettingsDir, namedStoreDir, requireInstalledDashboard, startHub } from "./hub-server";
 import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
 import { initializeLedger, maxHubReportBytes, prepareHubReport, publishLedger, readSnapshot } from "./ledger";
 import { prepareMarkdownReport } from "./markdown-ledger";
@@ -18,7 +17,7 @@ const usage = `Usage:
   bun cli.ts init|publish|read LEDGER.md
   bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
   bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE
-  bun cli.ts hub serve --workspace ID --workstream ID --source LABEL [--repository URL] [--store NAME]
+  bun cli.ts hub serve --workspace ID --workstream ID --source LABEL --store NAME [--repository URL]
   bun cli.ts hub activate|withdraw|publish --workspace ID --workstream ID [--age-ms MS]
   bun cli.ts hub receipt --workspace ID --workstream ID --store ID --grant ID --event ID
   bun cli.ts hub pair --workspace ID --workstream ID --question ID --url URL [--provider claude|codex]
@@ -108,19 +107,19 @@ async function serveHub(args: string[]) {
     },
   });
   const { workspace, workstream, source, repository, store } = values;
-  if (!workspace || !workstream || !source || (store && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}$/.test(store))) {
+  if (!workspace || !workstream || !source) {
     throw new Error(usage);
   }
+  const settingsDir = defaultSettingsDir();
+  const stateDir = namedStoreDir(settingsDir, store);
   requireInstalledDashboard();
   let terminal: number;
   try { terminal = openSync("/dev/tty", "r+"); }
   catch { throw new Error("A controlling terminal is required to serve the dashboard"); }
-  const settingsDir = defaultSettingsDir();
   let active: Awaited<ReturnType<typeof startHub>> | undefined;
   try {
     process.umask(0o077);
-    active = await startHub({ workspaceId: workspace, workstreamId: workstream, source, repository, settingsDir,
-      stateDir: store ? join(settingsDir, "stores", store) : settingsDir });
+    active = await startHub({ workspaceId: workspace, workstreamId: workstream, source, repository, settingsDir, stateDir });
     writeSync(terminal, `Dashboard: ${active.url.href}\nUsername: owner\nPassword: ${active.browserSecret}\nAdministrator secret: ${active.adminSecret}\n`);
     const stop = () => { active?.close(); process.exit(0); };
     process.once("SIGINT", stop);

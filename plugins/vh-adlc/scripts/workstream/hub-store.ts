@@ -5,7 +5,7 @@ import { parsePrepared } from "./hub-transfer";
 import { maxHubReportBytes, reportInstant, type HubReport } from "./ledger";
 import { isNativeChatProvider, nativeChatProviders, nativeChatUrl, pairingProtocol } from "./native-chat";
 
-export type HubBinding = Pick<HubReport, "workspaceId" | "workstreamId" | "source">;
+export type HubBinding = Pick<HubReport, "workspaceId" | "workstreamId" | "source"> & { repository?: string };
 export type HubAccess = Pick<HubBinding, "workspaceId" | "workstreamId"> & { role: "admin" | "browser" };
 type Input = Record<string, unknown>;
 type Grant = { id: string; maxAgeMs: number; clock: ClockSample };
@@ -21,7 +21,7 @@ type PairingReceipt = {
 
 export const defaultMaxAgeMs = 2 * 60 * 60_000;
 const maxAgeLimit = 365 * 24 * 60 * 60_000;
-const diskVersion = 1;
+const diskVersion = 2;
 
 export class HubFault extends Error {
   constructor(public readonly status: number, public readonly reason: string, public readonly field?: string) {
@@ -69,11 +69,18 @@ export class HubStore {
     try {
       this.#db.transaction(() => {
         const { user_version } = this.#db.query<{ user_version: number }, []>("PRAGMA user_version").get()!;
-        if (user_version === 0) this.#initialize();
-        else if (user_version !== diskVersion) throw new Error("Unsupported dashboard store schema");
-        const saved = this.#db.query<HubBinding, []>("SELECT workspaceId, workstreamId, source FROM identity").get();
-        if (!saved || saved.workspaceId !== binding.workspaceId ||
-            saved.workstreamId !== binding.workstreamId || saved.source !== binding.source) {
+        if (user_version === 0 && !this.#db.query("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
+          this.#initialize();
+        } else if (user_version === 1) {
+          throw new Error("This dashboard store belongs to the preceding version. Use --store with a fresh name and keep the original store.");
+        } else if (user_version !== diskVersion) {
+          throw new Error("Unsupported dashboard store schema");
+        }
+        const saved = this.#db.query<Omit<HubBinding, "repository"> & { repository: string | null }, []>(
+          "SELECT workspaceId, workstreamId, source, repository FROM identity",
+        ).get();
+        if (!saved || saved.workspaceId !== binding.workspaceId || saved.workstreamId !== binding.workstreamId ||
+            saved.source !== binding.source || saved.repository !== (binding.repository ?? null)) {
           throw new Error("Dashboard store binding does not match");
         }
         const state = this.#state();
@@ -90,7 +97,7 @@ export class HubStore {
 
   #initialize() {
     this.#db.exec(`
-      CREATE TABLE identity (workspaceId TEXT NOT NULL, workstreamId TEXT NOT NULL, source TEXT NOT NULL);
+      CREATE TABLE identity (workspaceId TEXT NOT NULL, workstreamId TEXT NOT NULL, source TEXT NOT NULL, repository TEXT);
       CREATE TABLE state (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), value TEXT NOT NULL);
       CREATE TABLE attempts (id TEXT PRIMARY KEY, grant_id TEXT NOT NULL, revision INTEGER NOT NULL,
         observed INTEGER NOT NULL, deadline INTEGER NOT NULL);
@@ -99,10 +106,10 @@ export class HubStore {
       CREATE TABLE pairings (question_id TEXT PRIMARY KEY, id TEXT NOT NULL, url TEXT NOT NULL);
       CREATE TABLE pairing_receipts (grant_id TEXT NOT NULL, request_id TEXT NOT NULL,
         digest TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (grant_id, request_id));
-      PRAGMA user_version = 1;
+      PRAGMA user_version = ${diskVersion};
     `);
-    const { workspaceId, workstreamId, source } = this.#binding;
-    this.#db.run("INSERT INTO identity VALUES (?, ?, ?)", [workspaceId, workstreamId, source]);
+    const { workspaceId, workstreamId, source, repository } = this.#binding;
+    this.#db.run("INSERT INTO identity VALUES (?, ?, ?, ?)", [workspaceId, workstreamId, source, repository ?? null]);
     const initial: State = { storeId: randomUUID(), revision: 0, grantGeneration: randomUUID(), grant: null, publication: null };
     this.#db.run("INSERT INTO state VALUES (1, ?)", [JSON.stringify(initial)]);
   }

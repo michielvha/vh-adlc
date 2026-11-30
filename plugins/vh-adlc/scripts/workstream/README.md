@@ -37,8 +37,11 @@ and atomically selects one sealed version under
 A new owner CLI checks the running hub's API before it writes. Keep old
 directories while any process could use them. To revert the selection, run
 `"$dashboard" select "$previous_revision"` with a previously installed commit.
-A hub refuses an incompatible disk schema before altering the store. A
-subsequent process must start again to use the selected version.
+A hub refuses an incompatible disk schema before altering the store. Stop the
+hub and let any in-flight launch finish before switching versions for rollout or
+rollback. Start the selected version with its own store. Keep the existing
+version 1 store with its installed revision. For this version, choose a fresh
+store name and use a newly prepared report from the ledger to populate it.
 
 If an installer is interrupted, `"$dashboard" exec --help` checks the current
 selection. After confirming no installer is running, remove an abandoned
@@ -49,18 +52,20 @@ revision.
 
 ### Configure trusted HTTPS and start the hub
 
-Keep the dedicated issuer key and certificate in the owner-only settings
+Keep the dedicated issuer key and certificate in the owner-only store
 directory as `issuer-key.pem` and `issuer.pem`, both mode `0600`. Use a
 dedicated CA with server TLS trust and a DNS constraint for
 `.workstream.localhost`. The hub creates a new, short-lived leaf with one
 exact hostname per launch. Use the printed hostname with its port.
 
-To create a local issuer in that directory, use a unique CA name and the
-following OpenSSL configuration. Keep the private key in owner-only storage.
+Choose a fresh name and create its issuer once. Keep the private key in
+owner-only storage.
 
 ```sh
-settings="$HOME/.vh-adlc-dashboard"
+store_name=mac-dashboard
+settings="$HOME/.vh-adlc-dashboard/stores-v2/$store_name"
 umask 077
+mkdir -p -m 700 "$settings"
 issuer_config=$(mktemp "$settings/issuer.XXXXXXXX")
 cat > "$issuer_config" <<'CA'
 [req]
@@ -90,17 +95,20 @@ and restart. A hub run needs a restart before its leaf expires.
 [Firefox certificate authority setup](https://support.mozilla.org/en-US/kb/setting-certificate-authorities-firefox)
 
 ```sh
-"$dashboard" exec hub serve --workspace local --workstream mac --source 'Mac workstream'
+"$dashboard" exec hub serve --workspace local --workstream mac --source 'Mac workstream' --store "$store_name"
 ```
 
-Add `--repository https://github.com/OWNER/REPOSITORY` to enable matching
-evidence links. Open the printed HTTPS URL and sign in as `owner` with that
+Add `--repository https://github.com/OWNER/REPOSITORY` at first launch to enable
+matching evidence links. Use the same repository choice on restart. Open the
+printed HTTPS URL and sign in as `owner` with that
 run's browser password. Keep the administrator secret for the owner terminal.
 It goes into the hidden prompt for each owner command. Stop the hub with
 Ctrl-C. The prior report and receipts survive restart. Activate a new grant
-and publish a new report to enable chat links again. After ordinary Mac sleep,
-the same running hub restores eligible links on its next successful refresh.
-If a report expires before wake, continue the chat in its native app.
+with the current CLI and current hub, then publish a report to enable chat
+links again. After ordinary Mac sleep, the same running hub restores eligible
+links on the next successful refresh. If a report expires before wake, the
+dashboard keeps its questions and answer channels visible. Continue the chat
+in its native app.
 
 ### Prepare and publish a report
 

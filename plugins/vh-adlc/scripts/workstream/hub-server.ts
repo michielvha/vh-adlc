@@ -10,7 +10,14 @@ import { maxHubReportBytes } from "./ledger";
 
 export const adminHostname = "workstream-admin.localhost";
 export const defaultSettingsDir = () => join(userInfo().homedir, ".vh-adlc-dashboard");
-type HubOptions = HubBinding & { stateDir: string; settingsDir?: string; repository?: string };
+type HubOptions = HubBinding & { stateDir: string; settingsDir?: string };
+
+export function namedStoreDir(settingsDir: string, store: string | undefined) {
+  if (!store || /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,40}$/.exec(store)?.[0] !== store) {
+    throw new Error("Use --store with a dashboard store name of 1 to 41 ASCII letters, digits, hyphens or underscores, starting with a letter or digit.");
+  }
+  return join(settingsDir, "stores-v2", store);
+}
 
 const securityHeaders = {
   "Cache-Control": "no-store",
@@ -287,7 +294,8 @@ export async function startHub(options: HubOptions) {
     const browserSecret = randomBytes(24).toString("base64url");
     const adminSecret = randomBytes(24).toString("base64url");
     if (!checkHubEntry(db, "file", true)) writeFileSync(db, "", { mode: 0o600, flag: "wx" });
-    const binding = { workspaceId: options.workspaceId, workstreamId: options.workstreamId, source: options.source };
+    const binding = { workspaceId: options.workspaceId, workstreamId: options.workstreamId, source: options.source,
+      repository: options.repository };
     store = new HubStore(db, binding, clock);
     if (wasSocket) rmSync(socket);
     admin = Bun.serve({ unix: socket, fetch: ownerHandler(store, scope, { ...binding, role: "admin" }, adminSecret) });
