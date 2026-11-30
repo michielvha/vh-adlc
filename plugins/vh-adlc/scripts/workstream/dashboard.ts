@@ -1,3 +1,5 @@
+import type { HubStore } from "./hub-store";
+import type { HubReport } from "./ledger";
 import { isSessionState, replyMatchesChat, sessionStates, type Outcome, type Question, type Session, type SessionState, type Snapshot } from "./ledger";
 import type { DashboardView } from "./reader";
 
@@ -274,7 +276,7 @@ function renderWorkstream(stream: Snapshot) {
     { css: "", symbol: "list-todo", label: "Sessions", count: stream.sessions.length },
     { css: "active", symbol: "circle-play", label: "In progress", count: stream.sessions.filter(({ state }) => state === "active").length },
     { css: "blocked", symbol: "circle-minus", label: "Blocked", count: stream.sessions.filter(({ state }) => state === "blocked").length },
-    { css: "attention", symbol: "message-circle-question-mark", label: "Needs you", count: stream.asks ? count : "—" },
+    { css: "attention", symbol: "message-circle-question-mark", label: "Needs you", count: stream.asks ? count : "&mdash;" },
   ];
   element("overview").innerHTML = metrics.map(({ css, symbol, label, count }) =>
     `<div class="metric ${css}"><dt><span class="metric-icon">${icon(symbol, true)}</span>${label}</dt><dd>${count}</dd></div>`,
@@ -398,7 +400,254 @@ for (const list of [sessionsList, element("workstream-question-list")]) {
 for (const button of filters) {
   button.addEventListener("click", () => {
     const filter = button.dataset.filter;
-    if (filter === "all" || isSessionState(filter)) setFilter(filter);
+    if (!hubConfig && (filter === "all" || isSessionState(filter))) setFilter(filter);
   });
 }
-void refresh();
+type PrivateView = ReturnType<HubStore["view"]>;
+type BrowserState = PrivateView["state"] | "unavailable";
+type BrowserConfig = { scope: string; repository?: string };
+
+function privateDashboard(config: BrowserConfig) {
+  const deliveryTime = new Intl.DateTimeFormat(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short",
+  });
+  let retained: PrivateView | undefined;
+  let state: BrowserState = "unavailable";
+  let lastReadAt = "";
+  let sequence = 0;
+  let refreshTimer: number | undefined;
+  let staleTimer: number | undefined;
+  let linksConfirmed = false;
+  let filter: "all" | SessionState = "all";
+  const questions = element("workstream-questions");
+  const sessions = element("sessions-title").closest("section")!;
+  const titleBar = sessions.querySelector(".panel-title")!;
+  titleBar.after(questions);
+  questions.classList.remove("panel", "progress-summary");
+  questions.classList.add("hub-questions");
+  element("unlinked-title").textContent = "Decision history";
+  element("sessions-title").textContent = "Workstream queue";
+  filters[0]?.parentElement?.setAttribute("aria-label", "Filter workstream queue");
+
+  function evidence(url?: string) {
+    if (!url || !config.repository || !url.startsWith(config.repository + "/")) return "";
+    return `<a href="${text(url)}" target="_blank" rel="noreferrer">Source</a>`;
+  }
+
+  function history(items: HubReport["decisions"], primary = false) {
+    if (!items.length) return '<p class="outcome-empty">None recorded.</p>';
+    const html = items.map(({ title, recordedAt, detail, source }) => `<li>
+      <strong>${text(title)}</strong>${detail ? `<p>${text(detail)}</p>` : ""}
+      <div class="outcome-meta"><time datetime="${text(recordedAt)}">${text(deliveryTime.format(new Date(recordedAt)))}</time>${evidence(source)}</div>
+    </li>`);
+    const list = (items: string[]) => `<ul class="outcome-list">${items.join("")}</ul>`;
+    return primary && html.length > 1
+      ? list(html.slice(0, 1)) + '<details class="more-outcomes"><summary>Earlier deliveries</summary>' + list(html.slice(1)) + "</details>"
+      : list(html);
+  }
+
+  function metrics(report: HubReport) {
+    const rows = [
+      { css: "", symbol: "list-todo", label: "Sessions", count: report.sessions.length },
+      { css: "active", symbol: "circle-play", label: "In progress", count: report.sessions.filter(({ state }) => state === "active").length },
+      { css: "blocked", symbol: "circle-minus", label: "Blocked", count: report.sessions.filter(({ state }) => state === "blocked").length },
+      { css: "attention", symbol: "message-circle-question-mark", label: "Needs you", count: report.questions.length },
+    ];
+    element("overview").innerHTML = rows.map(({ css, symbol, label, count }) =>
+      `<div class="metric ${css}"><dt><span class="metric-icon">${icon(symbol, true)}</span>${label}</dt><dd>${count}</dd></div>`,
+    ).join("");
+  }
+
+  function renderQuestions(report: HubReport) {
+    questions.hidden = filter !== "all" && filter !== "attention";
+    const list = element("workstream-question-list");
+    const names = new Map(report.sessions.map(({ id, name }) => [id, name]));
+    list.innerHTML = report.questions.length ? report.questions.map((question) => `<article class="ask hub-question" data-hub-question="${text(question.id)}">
+      <div class="ask-heading">
+        <div>
+          <p class="question-session">${text((question.sessionId && names.get(question.sessionId)) || "No session assigned")}</p>
+          <h3>${text(question.title)}</h3>
+          <p>${text(question.reason)} ${evidence(question.source)}</p>
+        </div>
+        <a class="ask-chat-link" data-native-chat hidden>Open chat</a>
+      </div>
+      <dl class="question-facts">
+        <div><dt>Target</dt><dd>${text(question.target ?? "Not recorded")}</dd></div>
+        <div><dt>Revision</dt><dd>${text(question.targetRevision ?? "Not recorded")}</dd></div>
+        <div><dt>Answer channel</dt><dd>${text(question.channel ?? "Not recorded")}</dd></div>
+      </dl>
+      ${question.recommendation && !question.options.some(({ recommended }) => recommended)
+        ? `<p><strong>Recommendation</strong> ${text(question.recommendation)}</p>` : ""}
+      ${question.options.length ? `<ul class="ask-options">${question.options.map((option) => `
+        <li class="choice-row${option.recommended ? " recommended-option" : ""}">
+          <div class="choice-summary"><div class="choice-heading"><strong>${text(option.label)}</strong>
+            ${option.recommended ? '<span class="recommendation-label">Recommended</span>' : ""}</div>
+            ${option.detail ? `<p>${text(option.detail)}</p>` : ""}
+            ${option.authorization ? `<p class="option-authority">Allows ${text(option.authorization)}</p>` : ""}</div>
+          ${option.reply ? `<div class="choice-action reply"><code>${text(option.reply)}</code></div>` : ""}
+        </li>`).join("")}</ul>` : ""}
+      <p class="native-guidance" data-native-guidance>Find the original question in native chat.</p>
+    </article>`).join("") : '<p class="empty">No unanswered questions.</p>';
+    updateLinks();
+  }
+
+  function updateLinks() {
+    const active = state === "fresh" && linksConfirmed;
+    const pairings = new Map(retained?.pairings.map(({ questionId, pairingId }) => [questionId, pairingId]));
+    for (const card of questions.querySelectorAll<HTMLElement>("[data-hub-question]")) {
+      const link = card.querySelector<HTMLAnchorElement>("[data-native-chat]")!;
+      const guidance = card.querySelector<HTMLElement>("[data-native-guidance]")!;
+      const questionId = card.dataset.hubQuestion!;
+      const pairingId = pairings.get(questionId);
+      link.hidden = !pairingId;
+      if (active && retained?.grantId && pairingId) {
+        const { storeId, grantId, revision } = retained;
+        const selectors = new URLSearchParams({ storeId, grantId, revision: String(revision), questionId, pairingId });
+        link.href = config.scope + "/open?" + selectors;
+        link.removeAttribute("aria-disabled");
+        link.removeAttribute("tabindex");
+        guidance.hidden = true;
+      } else {
+        link.removeAttribute("href");
+        link.setAttribute("aria-disabled", "true");
+        link.tabIndex = -1;
+        guidance.hidden = false;
+      }
+    }
+  }
+
+  function renderQueue(report: HubReport) {
+    const expanded = new Set([...sessionsList.querySelectorAll<HTMLDetailsElement>("details[open]")].map((row) => row.dataset.session));
+    const focused = document.activeElement?.closest<HTMLDetailsElement>("details[data-session]")?.dataset.session;
+    const visible = filter === "attention" ? [] : report.sessions.filter(({ state }) => filter === "all" || filter === state);
+    sessionsList.hidden = filter === "attention";
+    const empty = element("sessions-empty");
+    empty.hidden = filter === "attention" || Boolean(visible.length);
+    empty.textContent = report.sessions.length ? "No sessions match this filter." : "No sessions have been reported.";
+    sessionsList.innerHTML = visible.map((session) => `<li><details class="session" data-session="${text(session.id)}" ${expanded.has(session.id) ? "open" : ""}>
+      <summary><span><span class="session-name"><strong>${text(session.name)}</strong></span>
+      <span class="session-activity">${text(session.activity)}</span></span>
+      <span class="status ${session.state}">${session.state === "attention" ? "Waiting" : sessionStates[session.state]}</span></summary>
+      <div class="session-detail"><dl class="facts">
+      <div class="fact"><dt>Waiting on</dt><dd>${session.blockers.map((item) => `<span>${text(blockerLabel(item))}</span>`).join("") || "None reported"}</dd></div>
+      <div class="fact"><dt>Next step</dt><dd>${text(session.next)}</dd></div>
+      <div class="fact"><dt>From you</dt><dd>${text(session.owner)}</dd></div></dl>${renderSessionMeta(session)}</div>
+    </details></li>`).join("");
+    if (focused) [...sessionsList.querySelectorAll<HTMLDetailsElement>("details")].find((row) => row.dataset.session === focused)
+      ?.querySelector("summary")?.focus({ preventScroll: true });
+  }
+
+  function renderReport(report: HubReport) {
+    const active = report.sessions.filter(({ state }) => state === "active");
+    const blocked = report.sessions.find(({ state }) => state === "blocked");
+    const lead = blocked ?? active[0];
+    element("workstream-title").textContent = report.source;
+    const observed = element("snapshot-date");
+    observed.hidden = false;
+    observed.innerHTML = `Observed <time datetime="${text(report.observedAt)}">${text(report.observedAt)}</time>`;
+    element("workstream-description").textContent = "Reported by the orchestrator";
+    element("progress-copy").textContent = lead?.activity ?? "No active work is reported.";
+    element("progress-active").textContent = active.map(({ name }) => name).join(" · ") || "No active sessions.";
+    element("progress-blockers").textContent = blocked?.blockers.map(blockerLabel).join(" · ") || "No reported blockers.";
+    element("progress-next").textContent = lead?.next ?? "No next step is recorded.";
+    element("built-outcomes").innerHTML = history(report.deliveries, true);
+    element("unlinked-outcomes").innerHTML = history(report.decisions);
+    element("unlinked-decisions").hidden = filter !== "all";
+    const coverage = element("history-coverage");
+    coverage.hidden = false;
+    coverage.textContent = report.historyCoverage === "complete" ? "Complete recorded history" :
+      report.historyRange ? "Incomplete history · " + report.historyRange.start + " to " + report.historyRange.end :
+      report.historyCoverage === "unknown" ? "Incomplete history · Coverage unknown" : "Incomplete history";
+    metrics(report);
+    renderQuestions(report);
+    renderQueue(report);
+  }
+
+  function renderStatus() {
+    const node = element("read-status");
+    const labels = { empty: "Empty", unavailable: "Unavailable", fresh: "Fresh", stale: "Stale" };
+    const messages = {
+      empty: "This workstream has no published report.",
+      unavailable: "The dashboard could not load a report.",
+      fresh: "",
+      stale: "Showing the last report. Native chat links are disabled.",
+    };
+    node.innerHTML = `<strong class="report-state ${state}">${labels[state]}</strong>`
+      + (messages[state] ? `<span>${messages[state]}</span>` : "")
+      + (lastReadAt ? `<span>Last read <time datetime="${text(lastReadAt)}">${text(dateTime.format(new Date(lastReadAt)))}</time></span>` : "");
+    element("workstream-view").hidden = !retained?.report;
+    updateLinks();
+  }
+
+  function expire() {
+    linksConfirmed = false;
+    state = "stale";
+    renderStatus();
+  }
+
+  async function check() {
+    window.clearTimeout(refreshTimer);
+    const current = ++sequence;
+    const started = performance.now();
+    try {
+      const response = await fetch(config.scope + "/view", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      if (!response.ok) throw new Error("Unavailable");
+      const next = await response.json() as PrivateView;
+      if (current !== sequence) return;
+      lastReadAt = new Date().toISOString();
+      const different = next.revision !== retained?.revision || next.storeId !== retained?.storeId;
+      retained = next;
+      state = next.state;
+      const remaining = next.remainingMs - (performance.now() - started);
+      window.clearTimeout(staleTimer);
+      if (state === "fresh" && remaining <= 0) state = "stale";
+      linksConfirmed = state === "fresh";
+      if (linksConfirmed) staleTimer = window.setTimeout(expire, Math.min(remaining, 0x7fffffff));
+      if (next.report && different) renderReport(next.report);
+      renderStatus();
+    } catch {
+      if (current !== sequence) return;
+      window.clearTimeout(staleTimer);
+      state = retained?.report ? "stale" : "unavailable";
+      linksConfirmed = false;
+      renderStatus();
+    } finally {
+      if (current === sequence && document.visibilityState === "visible") refreshTimer = window.setTimeout(check, Math.max(0, 15_000 - (performance.now() - started)));
+    }
+  }
+
+  function resume() {
+    linksConfirmed = false;
+    updateLinks();
+    if (document.visibilityState === "visible") void check();
+  }
+
+  for (const button of filters) button.addEventListener("click", () => {
+    const selected = button.dataset.filter;
+    if (selected !== "all" && !isSessionState(selected)) return;
+    filter = selected;
+    for (const choice of filters) choice.setAttribute("aria-pressed", String(choice === button));
+    element("unlinked-decisions").hidden = filter !== "all";
+    if (retained?.report) {
+      // Changing the filter keeps question text and pairing controls in place.
+      questions.hidden = filter !== "all" && filter !== "attention";
+      renderQueue(retained.report);
+    }
+  });
+  window.addEventListener("focus", resume);
+  window.addEventListener("pageshow", resume);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resume();
+    else {
+      ++sequence;
+      window.clearTimeout(refreshTimer);
+      linksConfirmed = false;
+      updateLinks();
+    }
+  });
+  resume();
+}
+
+const hubConfig = (window as Window & { workstreamHub?: BrowserConfig }).workstreamHub;
+if (hubConfig) privateDashboard(hubConfig);
+else void refresh();

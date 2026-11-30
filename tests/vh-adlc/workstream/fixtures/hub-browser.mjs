@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { createConnection, createServer } from "node:net";
+import { once } from "node:events";
 import { browserProfile, makeFixture, owner, publish, scope } from "./private-hub.mjs";
 
 export async function hubBrowserJourney({ chromium, firefox }, captures) {
@@ -12,19 +14,40 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
     if (engine === "firefox" && process.env.WORKSTREAM_SKIP_FIREFOX === "1") continue;
     const fixture = await makeFixture();
     let hub;
+    const proxy = createServer((connection) => {
+      connection.once("data", (document) => {
+        if (!hub || !document.toString().startsWith(`CONNECT ${hub.url.host} HTTP/1.`)) {
+          connection.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+          return;
+        }
+        const loopback = createConnection({ host: "127.0.0.1", port: Number(hub.url.port) }, () => {
+          connection.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+          connection.pipe(loopback).pipe(connection);
+        });
+        connection.on("close", () => loopback.destroy());
+        loopback.on("error", () => connection.destroy());
+      });
+      connection.on("error", () => connection.destroy());
+      connection.setTimeout(20_000, () => connection.destroy());
+    }).listen(0, "127.0.0.1");
+    await once(proxy, "listening");
     let context;
     try {
       hub = await fixture.start();
-      const profile = await browserProfile(engine, fixture);
+      const executablePath = (engine === "chromium" ? process.env.WORKSTREAM_CHROMIUM : process.env.WORKSTREAM_FIREFOX)
+        ?? launcher.executablePath();
+      const profile = await browserProfile(engine, fixture, executablePath);
       const attach = () => launcher.launchPersistentContext(profile, {
         viewport, ignoreHTTPSErrors: false,
-        httpCredentials: { username: "owner", password: hub.browserSecret },
+        httpCredentials: { username: "owner", password: hub.browserSecret, origin: hub.url.origin },
+        proxy: { server: "http://127.0.0.1:" + proxy.address().port },
         ...(engine === "chromium" ? {
           executablePath: process.env.WORKSTREAM_CHROMIUM,
           args: ["--enable-features=EnableCertManagementUIV2Write"],
         } : {
-          executablePath: process.env.WORKSTREAM_FIREFOX,
-          firefoxUserPrefs: { "network.dns.localDomains": hub.url.hostname, "security.enterprise_roots.enabled": fixture.externalTrust },
+          executablePath,
+          firefoxUserPrefs: { "network.dns.localDomains": hub.url.hostname,
+            "security.enterprise_roots.enabled": fixture.externalTrust },
         }),
       });
       context = await attach();
@@ -33,16 +56,11 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const errors = [];
       const outgoing = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      let native = 0;
-      await context.route("https://claude.ai/**", async (route) => {
-        native += 1;
-        assert.equal(route.request().headers().referer, undefined);
-        assert.equal(route.request().headers().authorization, undefined);
-        await route.fulfill({ contentType: "text/plain", body: "Disposable native navigation fixture" });
-      });
-      await context.route("https://example.invalid/**", async (route) => {
-        outgoing.push(route.request().url());
-        await route.abort();
+      const native = [];
+      const destination = "https://claude.ai/code/session_dashboardfixture";
+      page.on("request", (request) => {
+        if (request.url() === destination) native.push(request);
+        else if (!request.url().startsWith(hub.url.origin + "/")) outgoing.push(request.url());
       });
       const snapshot = (label) => page.screenshot({ path: join(captures, `${engine}-${label}.png`), fullPage: true });
       const status = (state) => page.locator("#read-status").getByText(state, { exact: true });
@@ -69,7 +87,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.getByText("Recommended", { exact: true }).waitFor();
       assert.equal(await page.getByText("cookie: park", { exact: true }).count(), 1);
       await snapshot("needs-you");
-      assert.equal(native, 0);
+      assert.equal(native.length, 0);
 
       await page.route("**" + scope + "/view", (route) => route.fulfill({ status: 503 }));
       await refresh();
@@ -89,16 +107,22 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const link = page.getByRole("link", { name: "Open chat" });
       const old = await link.getAttribute("href");
       await snapshot("recovered");
-      await link.click();
-      await page.waitForURL("https://claude.ai/code/session_dashboardfixture");
-      assert.equal(native, 1);
-      await page.goBack();
+      const navigation = page.waitForRequest(destination);
+      const settled = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame());
+      await link.click({ noWaitAfter: true });
+      const attempted = await navigation;
+      await settled;
+      const headers = await attempted.allHeaders();
+      assert.equal(headers.referer, undefined);
+      assert.equal(headers.authorization, undefined);
+      assert.equal(native.length, 1);
+      await page.goto(hub.url.href);
       await status("Fresh").waitFor();
 
       await call("unpair", { ...pairing, expectedPairingId: pairing.pairingId, requestId: crypto.randomUUID() });
       const refused = await page.goto(new URL(old, hub.url).href);
       assert.equal(refused.status(), 409);
-      assert.equal(native, 1);
+      assert.equal(native.length, 1);
       await page.goto(hub.url.href);
       await status("Fresh").waitFor();
       assert.equal(await page.getByRole("link", { name: "Open chat" }).count(), 0);
@@ -130,6 +154,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
     } finally {
       await context?.close();
       hub?.close();
+      proxy.close();
       await fixture.close();
     }
   }

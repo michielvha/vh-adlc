@@ -207,8 +207,12 @@ function ownerHandler(store: HubStore, scope: string, access: HubAccess, secret:
 async function browserAssets(scope: string, repository: string | undefined) {
   const build = await Bun.build({ entrypoints: [join(import.meta.dir, "dashboard.ts")], target: "browser" });
   if (!build.success || build.outputs.length !== 1) throw new Error("Could not build the dashboard assets");
+  const template = await Bun.file(join(import.meta.dir, "index.html")).text();
+  const marker = "<!-- private dashboard configuration -->";
+  if (!template.includes(marker)) throw new Error("Dashboard template is missing its configuration marker");
+  const html = template.replace(marker, '<script src="/dashboard-config.js"></script>');
   return new Map<string, { bytes: string | Blob; type: string }>([
-    ["/", { bytes: await Bun.file(join(import.meta.dir, "index.html")).text(), type: "text/html; charset=utf-8" }],
+    ["/", { bytes: html, type: "text/html; charset=utf-8" }],
     ["/dashboard.css", { bytes: await Bun.file(join(import.meta.dir, "dashboard.css")).text(), type: "text/css; charset=utf-8" }],
     ["/dashboard.js", { bytes: build.outputs[0], type: "text/javascript; charset=utf-8" }],
     ["/dashboard-config.js", { bytes: `window.workstreamHub = ${JSON.stringify({ scope, repository })};`,

@@ -1,8 +1,8 @@
 import { chmod, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createHash, X509Certificate } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { userInfo } from "node:os";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { Database } from "bun:sqlite";
 
 export const binding = { workspaceId: "local", workstreamId: "mac", source: "Mac workstream" };
@@ -53,13 +53,14 @@ export async function makeFixture() {
   }
 }
 
-export async function browserProfile(engine, fixture) {
+export async function browserProfile(engine, fixture, executable) {
   const profile = join(fixture.directory, engine);
   await mkdir(profile, { mode: 0o700 });
   if (fixture.externalTrust) return profile;
   if (engine === "chromium") {
     // Fixture-only Chrome profile trust database. Chromium still validates the
     // issuer, name and certificate. The account trust store is untouched.
+    // https://chromium.googlesource.com/chromium/src/+/main/components/server_certificate_database/
     const raw = new X509Certificate(await Bun.file(fixture.cert).text()).raw;
     const directory = join(profile, "Default");
     await mkdir(directory, { mode: 0o700 });
@@ -73,14 +74,11 @@ export async function browserProfile(engine, fixture) {
         Buffer.from([0x0a, 0x02, 0x08, 0x03])]);
     } finally { db.close(); }
   } else {
-    const tool = Bun.which("certutil");
-    if (!tool) throw new Error("Firefox fixture trust requires NSS certutil or WORKSTREAM_FIXTURE_CA_DIR");
-    const invoke = (...args) => {
-      const result = Bun.spawnSync([tool, ...args], { stdout: "pipe", stderr: "pipe" });
-      if (result.exitCode) throw new Error("Could not initialize Firefox fixture-only certificate trust");
-    };
-    invoke("-N", "-d", "sql:" + profile, "--empty-password");
-    invoke("-A", "-d", "sql:" + profile, "-n", "Workstream browser fixture", "-t", "C,,", "-i", fixture.cert);
+    const libraryPath = dirname(executable);
+    const script = fileURLToPath(new URL("./firefox-trust.mjs", import.meta.url));
+    const result = Bun.spawnSync([process.execPath, script, join(libraryPath, "libnss3.dylib"), profile, fixture.cert],
+      { env: { ...process.env, DYLD_LIBRARY_PATH: libraryPath }, stdout: "pipe", stderr: "pipe" });
+    if (result.exitCode) throw new Error(result.stderr.toString());
   }
   return profile;
 }
