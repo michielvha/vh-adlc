@@ -33,7 +33,7 @@ to the repository using the skill.
 
 ## Session retrospective
 
-`vh-adlc-retro` is included in vh-adlc 0.44.0. At the end of a session, ask for a retrospective; the
+`vh-adlc-retro` is included in vh-adlc 0.45.0. At the end of a session, ask for a retrospective; the
 skill reviews that conversation, shows you a ranked report in chat, and saves a small recurrence record
 in a per-user folder outside the checkout, one per repository. Tell it which proposals you applied or
 declined, and after your yes to the plan it shows, it records each decision beside the records; ask how
