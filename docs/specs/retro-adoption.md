@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Built on feat/retro-adoption; revised after R-26 for the owner's answers of 2026-11-30 on how recorded runs count and what an adoption reply may say. Accepted before at R-24 (3b76bc2c); this revision needs acceptance."
+status: planned
+status_description: "Accepted at R-35 (d7eb1ce5) on 2026-11-30; the skill, the runs' checks and the 84 final runs remain, on feat/retro-adoption."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
@@ -623,6 +623,7 @@ None.
 | 2026-11-30 | R-33 | spec | `86432b5a` | claude-opus-5-5 | procedural | Scoped host re-review of the R-32 fixes: no blocking, 1 should-fix, 2 nits |
 | 2026-11-30 | R-34 | spec | `a552dfbe` | claude-opus-5-5 | procedural | Scoped host re-review of the R-33 fixes: no findings |
 | 2026-11-30 | R-35 | spec | `d7eb1ce5` | claude-opus-5-5 | procedural | Full host re-review after main's change to ci.yml was merged in: no findings |
+| 2026-11-30 | R-35 | spec | `d7eb1ce5` | n/a | n/a | accepted by owner |
 
 ### R-1
 
