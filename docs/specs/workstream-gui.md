@@ -545,6 +545,7 @@ None.
 | 2026-11-30 | R-20 | spec | `8a256bad8414298ff621784bd57530c38f105d7b` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
 | 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix, 1 nit |
 | 2026-11-30 | R-21 | spec | `bded90d62b620886b38b929a61184c346ee1f97d` | n/a | n/a | accepted by owner |
+| 2026-11-30 | R-22 | spec | `a6886b6f538ca377956f51431f9a48ac3bf754d3` | gpt-6.2-sol | procedural | 1 blocking, 18 should-fix, 3 nits |
 
 ### R-1
 
@@ -2519,6 +2520,162 @@ SEVERITY: nit
 WHERE: Test Plan AC-01, AC-02, AC-03 and AC-08
 EVIDENCE: `docs/specs/workstream-gui.md:442-444` repeats checks for coverage states, metadata timeout, post-flush indeterminacy, cross-grant event IDs, committed replay, same-revision recovery and pairing retry fields. Line 448 activates the new grant for the added restart check, then asks to activate again before publishing without giving the second activation a separate purpose. The pinned `conventions/test-strategy.md:29-43` calls for one proof per behavior at the lowest layer that establishes it.
 PROPOSAL: Keep the strongest assertion for each repeated check and retain browser checks that establish a distinct visible result. Publish under the grant already activated in the restart fixture.
+
+### R-22
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04, Tasks T6 and T7
+EVIDENCE: `docs/specs/workstream-gui.md:201-212` requires successful `hub prepare` exit and validated stdout before the completed bundle becomes visible. The current orchestration procedure invokes `hub prepare --config FILE --bundle`, which completes the rename before it writes the `prepared` record to stdout. The Test Plan asks for a failed producer after partial stdout to leave no completed bundle. The documented entry point can already have finalized the bundle at that point. `plugins/vh-adlc/references/orchestrate.md:135-147`, `plugins/vh-adlc/scripts/workstream/cli.ts:63-78`, `plugins/vh-adlc/scripts/workstream/hub-transfer.ts:204-229`
+PROPOSAL: Specify which process owns staging and which event commits the bundle. Align the orchestration command and proof with that boundary, and distinguish failure before commit from failure to deliver the success record afterward.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing, Dashboard and native links), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The reviewed `hub prepare --markdown` command returned zero deliveries for the cited ledger at its reported update time, `2026-11-30T21:52:11.000Z`. Its Reports section explicitly records that the owner merged PR #200 on November 27. The adapter recognizes only certain opening phrases and omits that entry. The current passing fixture uses different merge wording. `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:128-155`, `tests/vh-adlc/workstream/hub-report.test.ts:82-101`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Define which recorded merge statements the Mac adapter recognizes. Add a frozen specimen of the cited ledger's actual wording and assert the resulting delivery date and PR evidence, alongside the scheduling-quote negative control.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Dashboard and native links), AC-03 and AC-06, Test Plan AC-03 and AC-06, Tasks T12, T13, T18 and T19
+EVIDENCE: `docs/specs/workstream-gui.md:431-439` requires a new mutation to match the current pairing version. The current contract uses `null` for both a never-paired question and a question after removal. A confirmation begun while unpaired can therefore survive a subsequent pair and unpair at the same report revision. The test replays an already committed request after removal, which exercises a different path. `plugins/vh-adlc/scripts/workstream/hub-store.ts:297-331`, `tests/vh-adlc/workstream/hub-store.test.ts:136-158`
+PROPOSAL: Define how the pairing version records removal, with compatibility for existing Claude clients. Prove that a pending first-time request conflicts after another terminal pairs and unpairs the same question.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Dashboard and native links), AC-03 and AC-04, Test Plan AC-03 and the aggregate browser procedure, Tasks T17 through T19
+EVIDENCE: This revision adds real Codex handoff in both browsers. `docs/specs/workstream-gui.md:422-426` also promises that the question and answer channel remain available if handoff fails. The AC-03 row checks this fallback only for Claude. T18 calls the Codex behavior one-click even though the design allows an app-open prompt, and the aggregate procedure names only Claude and zoom as separate live checks. OpenAI documents a Copy chat deep link action and the existing-local-chat route. [ChatGPT desktop commands](https://learn.chatgpt.com/docs/reference/commands)
+PROPOSAL: Document how the owner copies and verifies the link from the intended Codex chat. Name the independent Codex rehearsal for both browsers, including a normal app-open prompt and a declined or unavailable handoff that leaves the question and answer channel reachable.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Dashboard and native links), AC-03, AC-05 and AC-08, Test Plan AC-03, AC-05 and AC-08, Tasks T16, T18 and T19
+EVIDENCE: This revision promises compatibility for existing Claude clients, older hubs and the existing disk format at `docs/specs/workstream-gui.md:411-420`. The proof checks an omitted provider field and a Codex refusal against an older hub. It can pass without running the preceding client, reopening its populated store, or rolling back after the new hub wrote a Codex pairing. `tests/vh-adlc/workstream/verify.ts:29-61` installs the candidate from both catalogs.
+PROPOSAL: Name the preceding package fixture and verify an existing CLI can pair and open Claude through the new hub. Reopen its populated store, then roll back after a Codex pairing and verify retained history, receipt readability and stale native routes.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The spec defines how to recover a lost publication result, but gives no owner recovery procedure for activation, withdrawal, pairing or unpairing. The current CLI prints a pairing request ID only after success and can emit `refused` after a possible send for these commands. A lost activation response can lead the owner to activate again and retire a grant that already took effect. `docs/specs/workstream-gui.md:170-181,331-364,431-439`, `plugins/vh-adlc/scripts/workstream/hub-publisher.ts:222-240,274-298`
+PROPOSAL: Define how the owner checks the current grant and pairing after an uncertain result. Test a lost response after a committed activation and a committed pairing, and require recovery without repeating either change.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02 and AC-05, Test Plan AC-02, AC-05 and the documentation procedure
+EVIDENCE: The cleanup added in the preceding revision asks the owner to remove consumed and abandoned bundles. The documented separate-UID ACL gives the owner only listing, traversal and metadata access on the harness-owned exchange. The transfer helper also permits only reader rights. The spec checks path and checksum at copy time and leaves cleanup of a subsequently changed selection undefined. `docs/specs/workstream-gui.md:194-199,214-225`, `plugins/vh-adlc/scripts/workstream/README.md:121-128,162-166`, `plugins/vh-adlc/scripts/workstream/hub-transfer.ts:16-17,113-120`
+PROPOSAL: Assign cleanup to an account with the required effective permissions and define how it checks that the bundle is still the selected one. Rehearse cleanup across the two UIDs with a changed selection and an active staging directory as negative controls.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and the documentation procedure
+EVIDENCE: The preceding revision's cleanup covers a bundle after successful publication and abandoned staging. Each quiet pass creates a unique completed bundle, including passes before admission and after sub-session reports. Completed reports that expire or are never selected have no documented disposal path. `docs/specs/workstream-gui.md:209-217`, `plugins/vh-adlc/references/orchestrate.md:118-145`
+PROPOSAL: Document and rehearse discarding a completed bundle that was never published, using the same ownership and selection checks as consumed bundle cleanup.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The finalization rule added in the preceding revision checks whether the opt-in still has the same scope and source. It leaves out a check that those values match the staged record. The current implementation does compare them, but the stated proof only changes the opt-in and could pass if the staged record comparison were removed. `docs/specs/workstream-gui.md:185-209,233-240,466`, `plugins/vh-adlc/scripts/workstream/hub-transfer.ts:204-209`
+PROPOSAL: Require the staged report's workspace, workstream and source to match the verified opt-in. Hold the opt-in fixed in the negative checks and verify that each mismatch leaves no completed bundle.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing), AC-02, Test Plan AC-02
+EVIDENCE: The preceding revision distinguishes actual UTC from effective grant time at issuance and commit. The current proof leaves the observation's position relative to effective time unspecified and does not require the commit request to reach the hub. An observation ahead of both clocks can pass with the wrong clock check. `docs/specs/workstream-gui.md:296-325,466`
+PROPOSAL: Exercise both authenticated hub endpoints directly with an otherwise eligible observation later than actual UTC and at or before effective time. Issue the commit attempt before the correction, then assert the observation-field refusal and unchanged report and receipts.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-05, AC-06 and AC-08
+EVIDENCE: The receiving-hub rule added in the preceding revision requires a version refusal before mutable state access and preservation of `unsupported_api` by the CLI. The AC-05 row checks unchanged state, which permits an earlier read. AC-02 can satisfy its API mismatch check at discovery without exercising a refusal from the receiving hub. `docs/specs/workstream-gui.md:105-113,341-360,411-419,466,469`
+PROPOSAL: Observe that neither invalid-version request reaches mutable state access. Let CLI discovery succeed in a separate case, then assert the exact refusal record and exit when the receiving hub returns `unsupported_api`.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-02, AC-03, AC-06 and AC-08, Test Plan AC-02, AC-03, AC-06 and AC-08
+EVIDENCE: The preceding revision's retired-grant proof checks for no receipt and no navigation. A publication that changes the report before refusing can leave no receipt. A browser can also fail to follow a redirect that the hub should have refused. The restart row again checks the browser outcome without checking the hub's response. `docs/specs/workstream-gui.md:179-181,282-294,420,441-448,470-471`
+PROPOSAL: Assert the old-grant publication refusal with the report and receipts unchanged. Assert a response without a redirect destination after withdrawal and both before and after new-grant activation on restart.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing, Dashboard and native links), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The history-bounds proof revised in the preceding pass covers distinct UTC bounds and a reversed pair. It leaves out malformed timestamps, a source with one declared bound and the named refusal field. The pinned HTTP convention also accepts RFC 3339 offsets on requests, while the implementation's request selector requires exact millisecond UTC and the plan checks only emitted UTC. `docs/specs/workstream-gui.md:248-256,295-299,465-466,471`, `conventions/http-api.md:36-41`, `plugins/vh-adlc/scripts/workstream/hub-store.ts:44-49`
+PROPOSAL: Use nonzero offsets in the history and API request fixtures and assert their exact normalized UTC instants. Check omission for a source with only one bound and the `historyRange` field for malformed and reversed bounds.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02
+EVIDENCE: `docs/specs/workstream-gui.md:295` reserves 400 for malformed JSON and requires 422 with a field for well-formed invalid input. The reviewed publish handler combines JSON parse failure with wrong top-level JSON types, so a valid JSON array receives 400. The row lists several invalid reports but does not check this distinction. `plugins/vh-adlc/scripts/workstream/hub-store.ts:223-232`
+PROPOSAL: Add separate proof for invalid JSON syntax and valid JSON with an invalid shape. Assert the status and field and verify that both refusals preserve the report and receipts.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Browser and owner API, Dashboard and native links), AC-05, AC-06 and AC-08, Test Plan AC-05, AC-06 and AC-08
+EVIDENCE: `docs/specs/workstream-gui.md:170-175,385-388` binds the optional canonical repository to the store and uses it to authorize active evidence links. The reviewed store checks only workspace, workstream and source. The browser takes the repository from the current launch configuration. Restarting with a different repository can therefore change which retained evidence links are active while preserving the original store identity. `plugins/vh-adlc/scripts/workstream/hub-store.ts:66-75,86-101`, `plugins/vh-adlc/scripts/workstream/hub-server.ts:215-227`
+PROPOSAL: Specify and test what happens when the canonical repository is added, removed or changed on restart. Preserve the store's configured link boundary across ordinary restart and rollback.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation), AC-05, Test Plan AC-05 and the installation procedure, Tasks T16 and T17
+EVIDENCE: `docs/specs/workstream-gui.md:98-119` reserves local marketplace sources for disposable fixtures. The documented production installation requires a protected local clone of the upstream marketplace and reads the selected commit from it. Both catalog entries point to a bundled local plugin path. The current wording gives two different readings of which source is allowed in production. `plugins/vh-adlc/scripts/workstream/README.md:10-36`, `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.json`
+PROPOSAL: Distinguish a protected local copy of a verified upstream revision from a developer-authored fixture source. Make that distinction explicit in the installation proof.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02 and AC-05, Test Plan AC-02 and AC-05, Tasks T6 and T7
+EVIDENCE: The spec introduces a record the owner writes and reviews. The README documents it as JSON and the reader uses `JSON.parse`. The pinned coding convention requires YAML for human-authored settings. The record is separate from the machine-generated report envelope. `docs/specs/workstream-gui.md:185-199`, `plugins/vh-adlc/scripts/workstream/README.md:103-123`, `plugins/vh-adlc/scripts/workstream/hub-transfer.ts:136-155`, `conventions/coding.md:77-81`
+PROPOSAL: Specify the preparation record as strict `.yaml` settings and update the setup and permission proof. Keep generated reports and CLI records in their existing machine formats.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan (aggregate verification procedure), Tasks T16 and T17
+EVIDENCE: Running the aggregate command as printed in `docs/specs/workstream-gui.md:473-485,505-506` stopped at `tests/vh-adlc/workstream/verify.ts:10` before any check. The verifier requires two absolute arguments, three TypeScript paths and a committed Git checkout. The README gives the arguments and environment, but the spec presents the incomplete invocation as the verification command.
+PROPOSAL: Point the Test Plan to the full executable README procedure and name its checkout prerequisite. Keep the aggregate evidence tied to the exact candidate and the separate Mac rehearsals.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links), AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The owner summary says to expand a question. The current private dashboard renders choices directly, and the normative design and proof leave the interaction unspecified. The proof checks reachable controls and keyboard focus at a captured state, while publishing a new revision replaces the question list and can drop focus during use. `docs/specs/workstream-gui.md:24-29,366-397,465-467`, `plugins/vh-adlc/scripts/workstream/dashboard.ts:461-492,588-607`
+PROPOSAL: Align the summary with the intended question interaction. Exercise keyboard reading through a refresh and a new publication, and specify where focus lands when the currently focused control disappears.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks T18 and T19
+EVIDENCE: The new Codex tasks name no files or criterion IDs. T18 names cases to add but omits the expected failure condition. T19 does not name which automated checks must pass. `docs/specs/workstream-gui.md:508-509`, `conventions/feature-documents.md:135-147`
+PROPOSAL: Give each task its paths, criterion IDs and observable check. Keep the failing proof first and identify the separate real desktop rehearsal.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Background), Design (Dashboard and native links), Sources
+EVIDENCE: This revision cites the Codex commands page in Design but omits it from Sources. The live Mac ledger now records Cookie decisions without the earlier four-choice text cited in Background. It supports the workstream context, while the exact historical question needs a stable citation. `docs/specs/workstream-gui.md:54-62,428-429,2523-2531`. [ChatGPT desktop commands](https://learn.chatgpt.com/docs/reference/commands), [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Add the Codex source with the local-chat contract it supports. Cite a retained snapshot for the Cookie question or attribute the details to the owner's account.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan AC-01, AC-02, AC-03 and AC-08
+EVIDENCE: The current rows repeat coverage labels, metadata timeout, cross-grant event IDs, committed replay, same-revision recovery and pairing retry fields. AC-08 asks for a second activation after already activating a new grant in the same restart sequence. The preceding review identified the same duplication. `docs/specs/workstream-gui.md:465-471,2516-2521`, `conventions/test-strategy.md:29-43`
+PROPOSAL: Keep the strongest assertion for each behavior and retain browser checks that establish a distinct visible result. Publish under the grant already activated in the restart fixture.
 
 ## Sources
 
