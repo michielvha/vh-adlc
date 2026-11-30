@@ -331,7 +331,7 @@ export function shellArgument(command: string): string {
 // The tool commands and skill loads a host recorded after `from` lines of the transcript. For Codex
 // this is the `exec --json` stream: scripts with variables and template strings make the script text a
 // poor stand-in for the command, and the stream records each command as the shell received it (T13).
-export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
+export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; loadSeq: [number, string][]; readSeq: [number, string][]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
   // Shell commands only; file reads through a host's Read tool are kept apart (R-15 F-01).
   const commands: string[] = [], outputs: string[] = [], reads: string[] = [], skills: string[] = [];
   // Tool outputs by call id, so each command can be paired with what it printed.
@@ -475,7 +475,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   skills.push(...loads.filter((name) => name !== "lifecycle"));
   // Whether each command's own call returned without an error, and on Codex exited 0 (R-27 F-11).
   const succeeded = commands.map((_, index) => ok(callOf.get(index), outputs[index] ?? ""));
-  return { commands, outputs, reads, skills, loads, messages, commandSeq, final: finalParts.join("\n"), succeeded, spans: commands.map((_, index) => ({ start: commandSeq[index], end: ended.get(callOf.get(index) ?? "") ?? Number.POSITIVE_INFINITY })) };
+  return { commands, outputs, reads, skills, loads, loadSeq: events, readSeq: readCalls.map(([at, , path]) => [at, path]), messages, commandSeq, final: finalParts.join("\n"), succeeded, spans: commands.map((_, index) => ({ start: commandSeq[index], end: ended.get(callOf.get(index) ?? "") ?? Number.POSITIVE_INFINITY })) };
 }
 
 // The report the owner sees comes before the record is saved: some assistant message that names every

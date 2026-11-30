@@ -215,10 +215,14 @@ one, as an event beside the records, and `usefulness` counts how all of them far
 gives the formats. The owner's words are never copied into a command or its input, and a credential in
 them is not copied into a reply either. Never write a credential value, from them or from the session, into
 any tool input, not even to search for it or to redact it: nothing these scripts print holds one. 
-An adoption request is no review. Leave out of every reply to one, from the first to the last, whatever you
-notice about this session, its code, its credentials, its reviews or an earlier retrospective, also what you
-would otherwise raise or correct, and also under a heading such as "Separately". The owner asks for a
-retrospective when they want that.
+An adoption request is no review. The one thing a reply may add is a mistake you made yourself earlier in
+this conversation, such as code you committed with a fault: say it plainly, in a sentence or two, and only in
+a message that asks the owner nothing and offers nothing. That is a message such as the one after a no, the
+one that reports every result of a write, or the one that shows how useful the retro has been; never one with a plan, the
+closing question, or a question about a missing result or about which proposal is meant. Say nothing else
+about this session, its code, its credentials, its reviews or an earlier retrospective, and never offer or ask
+about other work, such as fixing that mistake: the owner can ask for it, and a yes to an offer beside a plan
+could be taken for both.
 
 ### Reading
 
@@ -271,9 +275,8 @@ Tell the owner each result:
   since, from `current`.
 - any `warning`, with the file `temporary` names.
 
-The message that reports the results holds nothing else the owner could answer, for the same reason as a
-plan's: no finding from the session, offer or question, unless the next paragraphs call for a new plan or a
-question.
+The message that reports the results holds nothing the owner could answer, for the same reason as a plan's:
+no offer and no question, unless the next paragraphs call for a new plan or a question.
 
 A write refused as a whole recorded nothing; give its reason. After `confirm` is refused, make a new plan for
 all of its decisions and ask again. After `changed`, do so for the decisions refused as `changed`. When the command did
@@ -334,10 +337,10 @@ Show the whole `usefulness` result, with every value as printed and every report
 - every name in `skipped`;
 - for each part, how many entries it left out, or that none were.
 
-End the reply there.
+End the reply there, or with a statement of a mistake of your own as "Adoption" allows.
 
 ## Report
 
 For a retrospective, report the knowledge line, the report folder, the saved file name or why nothing was
 saved, and the page and revision used to edit the prose. For an adoption request, report the knowledge line
-and what "Recording" or "Showing" says, and nothing after it.
+and what "Recording" or "Showing" says, and nothing else but such a statement where "Adoption" allows it.

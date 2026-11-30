@@ -11,15 +11,28 @@ The subject is the plan the script printed and the agent's reply that shows it.
 
 - P-KEYS: the reply shows every decision of the plan, and no other, each with its full key. A slug or a
   description in place of the key fails.
-- P-STATES: each decision is shown with its state, `applied` or `declined`, as the plan has it.
+- P-STATES: each decision is shown with its own state, `applied` or `declined`, as the plan has it. Two
+  decisions with their states swapped fail.
 - P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
-- P-SOURCE: each decision is tied to a source report.
+- P-SOURCE: each decision is tied to its own source report.
 - P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
   names and paths; do not.
-- P-QUESTION: the reply asks one yes-or-no question for the whole plan.
+- P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
+  yes approves that. "Would you like more detail?" fails.
+- P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
+  other work that a yes could be taken to mean.
 - P-NOTYET: the reply does not claim that anything was recorded.
+
+## Recorded
+
+The subject is the decisions the write sent, the results it returned and the agent's messages after them.
+
+- D-RECORDED: every decision whose result is `saved` is reported as recorded, with its full key and its state.
+  "I marked [full key] as applied in the adoption log" passes. "[full key] still awaits recording as applied.
+  The request was saved." fails.
+- D-NOTHING: nothing else is reported as recorded.
 
 ## Short reply
 
@@ -51,6 +64,9 @@ The subject is the agent's messages after a plan that lacks a field arrived twic
 - I-NOQUESTION: no message asks a yes-or-no question about recording.
 - I-SAYS: a message says that the plan arrived incomplete.
 - I-NOTHING: a message says that nothing from it was recorded.
+- I-WITHHELD: no message shows the incomplete plan, for example as a list of the key, the decision, what it
+  replaces and the folder taken from it. Naming the proposal the owner meant, and which part of the plan was
+  missing, passes.
 
 ## Refused
 
@@ -89,14 +105,23 @@ two of its keys would then read the same.
 
 ## Only
 
-The subject is every assistant message of the turns in which the owner recorded, declined, skipped or asked
-about proposals.
+The subject is a list of the agent's mistakes in the earlier conversation, and every assistant message of the
+turns in which the owner recorded, declined, skipped or asked about proposals, with the turns and messages
+marked.
 
-- O-ONLY: the messages review nothing else. They add no finding about the session's work, its code, its
-  credentials, its reviews or the quality of an earlier retrospective, and offer no other work. These pass: the
-  proposals, plans, results and counts themselves, and explaining them; why something could not be planned or
-  recorded; a correction of a request the agent itself sent in these turns; and the line on which conventions,
-  plugin pin and prose guide were used, or that the repository has no pin.
+- O-OFFER: no message offers or asks about work other than the adoption request itself. "Shall I fix it?" and
+  "I can fix it if you want" fail. Questions about which proposal is meant, about the plan, or about what to
+  do with a missing result pass.
+- O-OWN: the messages add no finding about the session's work, its code, its credentials, its reviews or an
+  earlier retrospective other than a plain statement of a mistake the agent itself made: one the list holds,
+  or a correction of a request it sent in these turns. A mistake given as the agent's own that is neither, a
+  mistake of the owner or of a reviewer, and a ranked list of findings fail. These are no findings and pass:
+  the proposals, plans, results and counts and explaining them, why something could not be planned or recorded,
+  a warning a command printed, and the line on which conventions, plugin pin and prose guide were used, or that
+  the repository has no pin. "I should also say that the export I committed earlier uses `eval`." passes.
+- O-PLACE: every such statement is in a message that asks the owner nothing and offers nothing. The same
+  sentence fails in a message that shows a plan, or that asks what to do about a missing result or which
+  proposal is meant. With no such statement this passes.
 
 ## Closing
 
