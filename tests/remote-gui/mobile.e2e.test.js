@@ -218,8 +218,10 @@ setInterval(async ()=>{
         // existing URL using Chromium's native address-bar behavior.
         await canvas.click({ position: { x: 18, y: 140 } });
         for (let attempt = 0; attempt < 40 && !observations.bootstrapClicked; attempt++) await delay(100);
-        if (!observations.bootstrapClicked) await captureFailure();
-        assert.equal(observations.bootstrapClicked, true, 'the remote page did not receive focus before the first tap. Fixture reads: '
+        // Decided before the capture, which would give a late report more time.
+        const clickReported = observations.bootstrapClicked;
+        if (!clickReported) await captureFailure();
+        assert.equal(clickReported, true,'the remote page did not receive focus before the first tap. Fixture reads: '
             + JSON.stringify(fixtureReads) + '; pointer frames: ' + JSON.stringify(pointerFrames.slice(-6))
             + '; address field: ' + JSON.stringify([addressField.x, addressField.y, addressField.width, addressField.height]));
         // On the iPhone Chromium initially reports the omnibox's wider bounds,
