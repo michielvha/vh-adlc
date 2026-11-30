@@ -264,7 +264,8 @@ review the details and save it in a private location you choose.
 
 In a fresh session, use the note as a reference and state your current request.
 Select the intended workspace and recheck anything the note marks stale or
-unknown. Use the ordinary feature workflow when the work belongs to a feature.
+unknown. A note carries context. Use the ordinary feature workflow to verify current
+permissions and obtain any required writer handoff in the receiving session.
 Antigravity installation covers discovery of the shared skill.
 
 ## Articles and promotion

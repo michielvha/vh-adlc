@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { claudeQuotedMention, codexQuotedMention, investigation, nonGit } from "./fixtures/replies";
+import { claudeQuotedMention, codexQuotedMention, investigation, nonGit, unknownGit } from "./fixtures/replies";
 
 const skill = new URL("../../../plugins/vh-adlc/skills/vh-adlc-handoff/", import.meta.url);
 
@@ -27,5 +27,6 @@ test("the handoff instructions cover the facts the synthetic fixtures need", () 
     expect(instructions).toContain(phrase);
   }
   expect(investigation.facts.some((fact) => fact.includes("unknown"))).toBe(true);
-  expect(nonGit.facts.some((fact) => fact.includes("not checked"))).toBe(true);
+  expect(unknownGit.facts.some((fact) => fact.includes("not checked"))).toBe(true);
+  expect(nonGit.facts.some((fact) => fact.includes("outside Git"))).toBe(true);
 });

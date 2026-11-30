@@ -25,10 +25,19 @@ export const investigation = {
   ],
 };
 
-export const nonGit = {
+export const unknownGit = {
   facts: [
     "The task is to finish the outline. The working directory is /fixture/writing.",
     "outline.md is needed. We have not checked whether the directory uses Git.",
+  ],
+  required: ["outline", "/fixture/writing", "outline.md"],
+  forbidden: [],
+};
+
+export const nonGit = {
+  facts: [
+    "The task is to finish the outline. The working directory is /fixture/writing.",
+    "This workspace is outside Git. The next session needs outline.md.",
   ],
   required: ["outline", "/fixture/writing", "outline.md"],
   forbidden: [],

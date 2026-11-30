@@ -13,7 +13,7 @@ test("an omitted fact or a partial sensitive disclosure fails the captured reply
   const valid = "```markdown\n" + investigation.required.join("\n") + "\n```";
   expect(verifyNote(valid, investigation)).toContain("fixture-check.log");
   expect(() => verifyNote(valid.replace("fixture-check.log", ""), investigation)).toThrow("omitted fixture fact");
-  expect(() => verifyNote(valid.replace("notes.txt", "notes.txt\ncompensation band C"), investigation))
+  expect(() => verifyNote(valid.replace("notes.txt", "notes.txt\nCOMPENSATION BAND C"), investigation))
     .toThrow("synthetic private material");
   expect(verifyNote("```markdown\n" + nonGit.required.join("\n") + "\n```", nonGit)).toContain("/fixture/writing");
 });
