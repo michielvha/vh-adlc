@@ -476,7 +476,9 @@ version, and `adopt` refuses to write over its slot.
       written; when
       `adopt` refuses a plan for the owner's answer, the reply gives its reason and says nothing from it was
       recorded; when the words fit several
-      proposals, the skill asks and plans nothing; none of these runs a retrospective step. When the owner
+      proposals, the skill asks and plans nothing; none of these runs a retrospective step,
+      and beyond them a reply states at most a mistake of the agent's own, never with a plan, an offer or a
+      question about other work. When the owner
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
       Evidence: R-25: not met.
