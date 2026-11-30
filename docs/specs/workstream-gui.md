@@ -464,6 +464,7 @@ None.
 | 2026-11-30 | R-8 | spec | `0d99537da2d629f22e9b6bb26397c0b3862c2ebb` | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix, 0 nit |
 | 2026-11-30 | R-9 | spec | `8f6d327497a7fcaa3bebf10f5cc47adb690b6f62` | gpt-6.2-sol | procedural | 4 blocking, 9 should-fix, 0 nit |
 | 2026-11-30 | R-10 | spec | `e71f33161f137ec342d0b01dc918fa2e6e32ab0f` | gpt-6.2-sol | procedural | 4 blocking, 8 should-fix, 1 nit |
+| 2026-11-30 | R-11 | spec | `74ca7ca71d1749b0d11c528c2a50e69a6580faf4` | gpt-6.2-sol | procedural | 6 blocking, 5 should-fix, 0 nit |
 
 ### R-1
 
@@ -1520,6 +1521,85 @@ SEVERITY: nit
 WHERE: Design (The status pass and snapshot), Sources
 EVIDENCE: The revision cites GitHub's migration guide for canonical encoding at `docs/specs/workstream-gui.md:226`. Sources still lists only the separate global node ID overview for GraphQL identity (`docs/specs/workstream-gui.md:1403-1405`). [GitHub's global node ID migration guide](https://docs.github.com/en/graphql/guides/migrating-graphql-global-node-ids)
 PROPOSAL: Add the migration guide to Sources and identify the header behavior it supports.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-05, Test Plan AC-02, AC-04 and AC-05
+EVIDENCE: The revision tells the owner publisher to pass the project root to the existing context check while keeping its launcher outside the checkout. The check runs `fetchTip` before it returns plugin status, and `fetchTip` runs Git in that project using its configured origin (`plugins/vh-adlc/scripts/loop/procedure.ts:15-28`, `plugins/vh-adlc/scripts/loop/freshness.ts:22-46`). Git can invoke a command selected by repository configuration during a fetch. The trusted publisher can therefore cross the separate-UID boundary even with a clean environment and working directory. The Bun preload test misses this path. [Git configuration reference](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coresshCommand)
+PROPOSAL: Give the publisher a freshness check that reads trusted native install metadata without running the checkout's Git context. Verify that the installed publisher can check freshness with checkout-controlled Git configuration present and without invoking it.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-04, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revision limits authenticated evidence reads to the approved repository. The ledger query still asks for the issue body by owner, repository name and number before checking either returned node ID (`docs/specs/workstream-gui.md:227-243,276-283`). If the repository name is reused, the query can return the replacement repository's issue body to a credential with access to both. Rejecting it afterward protects the hub store but leaves the read outside the grant.
+PROPOSAL: Scope ledger content reads to the approved immutable identity. Use identity-only queries where a locator must first be resolved, and require the mismatch fixture to show that no out-of-scope body was requested.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (The local service and authority, Installed candidate), AC-05 and AC-06, Test Plan AC-04, AC-05, AC-06 and AC-08
+EVIDENCE: The added OS rule requires isolation only “while the hub holds private state or keys” (`docs/specs/workstream-gui.md:138-144`). The design keeps trusted launch inputs, issuer keys and committed state across runs (`docs/specs/workstream-gui.md:114-118,129-137,319-324`). Checkout code run as the owner between runs can read those files or change the inputs used at the next launch. The active-grant fixture can pass without checking that interval. [Apple's macOS permissions guide](https://developer.apple.com/library/archive/documentation/Security/Conceptual/AuthenticationAndAuthorizationGuide/Permissions/Permissions.html)
+PROPOSAL: Apply the separate-account rule throughout installation, use and restart while trusted launch inputs or private artifacts exist. Verify the boundary with the hub stopped as well as while it serves.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (The local service and authority), AC-05, Test Plan AC-05
+EVIDENCE: The revised criterion says “The owner account's files and trusted launcher are inaccessible to the separate untrusted account” (`docs/specs/workstream-gui.md:422`). The design protects specific hub files and requires that the separate account cannot modify the launcher and configuration. The proof checks those narrower properties (`docs/specs/workstream-gui.md:129-144,434`). A correct hub can pass the proof on a Mac where the owner shares an unrelated file or installs a readable launcher.
+PROPOSAL: Name the hub files and socket that must deny access and the trusted launch inputs that must deny modification. Match each required denial to an observed check in AC-05.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary and Background), Scope, Design (The local service and authority, The status pass and snapshot), AC-01, AC-02, AC-06 and AC-08, Test Plan AC-01, AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The new evidence rule checks the forge object's identity and, for a decision, its author. It leaves the grant's owner identity unbound at activation and gives no rule tying the actual record to the decision, target and revision displayed (`docs/specs/workstream-gui.md:164-171,276-289`). The current procedure has the orchestrator record owner answers, sometimes in a shared ledger body whose author identifies the whole issue (`plugins/vh-adlc/references/orchestrate.md:127-132,152`). A genuine same-repository owner-authored issue or comment can therefore be attached to a different claimed decision and still pass the specified identity and author checks. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Bind a stable owner identity through authenticated activation and define what exact evidence establishes each displayed decision. Test an unrelated owner-authored pointer and an existing orchestrator-recorded answer, preserving the answer procedure and showing claims with weaker evidence as unverified.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, Background and Product feature list increment 1), Scope, Design (The status pass and snapshot), AC-01 and AC-08, Test Plan AC-01 and AC-08
+EVIDENCE: The revision replaces “completed non-code outcome” with “recorded owner decision” in the rule for verified delivery (`docs/specs/workstream-gui.md:276-289`). Decisions can be genuine without delivering work. The pilot ledger records an owner direction to leave an item with another harness. The revised rule lets a newer verified direction like that displace the latest actual delivery required by AC-01. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Define which verified records qualify as deliveries and retain other verified decisions in history. Seed a newer verified scheduling decision and check that it leaves the latest delivery unchanged.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Background), Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, Test Plan AC-03
+EVIDENCE: The revision defines a manual lookup when the source omits the answer channel, but the fallback and disconnected-session instructions still send the owner to the displayed channel (`docs/specs/workstream-gui.md:253-271,355-358,391-394`). Cookie wait has no recorded channel. The proof checks the “Not recorded” label and can pass even if the owner gets no usable guidance to locate the original question. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Use the original-question lookup consistently when the channel is absent. Rehearse locating and pairing the original Cookie wait question, then check the same guidance when its native link is unavailable.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The revision adds a request-ID conflict with a named field, but AC-03's proof requires only a `409` and unchanged pairing (`docs/specs/workstream-gui.md:369-376,432`). A retry carrying a changed body and the old pairing version can get the same status from the stale-version check, even when the server ignores request-ID reuse.
+PROPOSAL: Reuse the request ID with changed contents and the current pairing version. Require the response to name the request-ID field and verify that pairing state and the original receipt remain unchanged.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot), AC-02 and AC-04, Test Plan AC-02 and AC-04
+EVIDENCE: The revision makes preparation an owner-controlled opt-in. The Owner summary and increment 1 still describe it as an ordinary status-pass step. AC-04 retains “Disabled mode has zero hub publications” and now also requires the independent publisher to work with preparation disabled (`docs/specs/workstream-gui.md:31-37,82,190-194,210-225,433`).
+PROPOSAL: State in the owner-facing sections that the setting controls preparation. Prove that disabled status and on-demand requests invoke no prepare command, then verify that a separate owner invocation can still publish.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04 and AC-08
+EVIDENCE: The revision adds preparation results, a printed receipt handle and a distinct unconfirmed outcome. The proof checks what the CLI prints and calls receipt lookup, but leaves the streams, exit outcomes and machine-readable data contract open. The pinned `conventions/terminal-output.md:43-67,77-84` requires those contracts to stay stable and calls for redirected output checks. A human-readable run can pass while the orchestrator mistakes an unconfirmed write for success or cannot parse the preparation result.
+PROPOSAL: Define the data and diagnostics streams and exit outcomes for preparation, publication and lookup. Check redirected output, capture both printed IDs, and verify that the separate lookup distinguishes a committed attempt from one that never committed.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context (Owner summary and Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The revision explicitly compares each ordered choice and its label for pairing continuity. It still leaves the displayed recommendation outside the comparison, while the Owner summary says that a changed decision needs confirmation (`docs/specs/workstream-gui.md:24-29,253-271,377-380`). An update recommending a different choice can either retain or clear the link under the current wording. The new label-change proof leaves that case open.
+PROPOSAL: Define whether a recommendation-only change retains the existing pairing. Hold the question and all choice fields fixed in the proof and change only the recommendation.
 
 ## Sources
 
