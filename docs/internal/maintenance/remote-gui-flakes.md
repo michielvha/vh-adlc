@@ -229,6 +229,19 @@ Disposition. F-01: fixed; the verdict is decided before the capture. F-02: the r
 report are above. F-03: the test proves the guard's takeover and its denial; whether access is lost for a client that
 held it is #241.
 
+### R-3
+
+Target: `c75ba53c95c318cff96c95e2596ae47ae217b30b`. Operator run, as R-1, sandboxed, with the remote-gui job log of
+CI run 46332966775 as its evidence; the clone was clean at that commit afterwards.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Active: a renewed review of the final commit is needed after R-2.
+Locally complete at `c75ba53c`: R-3 has no findings, and the remote-gui job of CI run 46332966775 passed, which runs
+the required Go checks, the package test and the opt-in browser suites. This commit changes the record only. The
+failures on #188 and #163 stay open. Merge and publication wait for the owner.
