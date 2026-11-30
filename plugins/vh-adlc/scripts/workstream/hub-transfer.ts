@@ -133,6 +133,22 @@ function readBounded(fd: number, limit: number) {
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
+const preparationKeys = ["enabled", "ownerUid", "harnessUid", "workspaceId", "workstreamId", "source", "exchangeRoot"];
+
+function parsePreparation(raw: string, path: string): Preparation {
+  if (!path.endsWith(".yaml")) return JSON.parse(raw);
+  const entries = new Map<string, unknown>();
+  for (const line of raw.split(/\r?\n/)) {
+    if (/^\s*(?:#.*)?$/.test(line)) continue;
+    const key = line.match(/^([A-Za-z][A-Za-z0-9]*) *:/)?.[1];
+    if (!key || !preparationKeys.includes(key) || entries.has(key)) throw new Error("Invalid preparation record");
+    const entry = Bun.YAML.parse(line) as Record<string, unknown> | null;
+    if (!entry || !Object.hasOwn(entry, key)) throw new Error("Invalid preparation record");
+    entries.set(key, entry[key]);
+  }
+  return Object.fromEntries(entries) as Preparation;
+}
+
 export function readPreparation(path: string): Preparation | undefined {
   parts(path);
   // Inspect the opened config before trusting the UIDs it declares, then recheck its
@@ -144,15 +160,13 @@ export function readPreparation(path: string): Preparation | undefined {
     try {
       const stat = fstatSync(fd);
       if (!stat.isFile() || stat.nlink !== 1 || (stat.mode & 0o077) !== 0) throw new Error("Unsafe preparation record");
-      const record = JSON.parse(utf8.decode(readBounded(fd, 8192))) as Preparation;
+      const record = parsePreparation(utf8.decode(readBounded(fd, 8192)), path);
       if (!record || typeof record.enabled !== "boolean" || !Number.isSafeInteger(record.ownerUid) ||
           !Number.isSafeInteger(record.harnessUid) || record.ownerUid <= 0 || record.harnessUid <= 0 ||
           current !== record.ownerUid && current !== record.harnessUid || stat.uid !== record.ownerUid ||
           !["workspaceId", "workstreamId", "source", "exchangeRoot"].every((key) =>
             typeof record[key as keyof Preparation] === "string" && record[key as keyof Preparation]) ||
-          Object.keys(record).some((key) => ![
-            "enabled", "ownerUid", "harnessUid", "workspaceId", "workstreamId", "source", "exchangeRoot",
-          ].includes(key))) throw new Error("Invalid preparation record");
+          Object.keys(record).some((key) => !preparationKeys.includes(key))) throw new Error("Invalid preparation record");
       parts(record.exchangeRoot);
       inspectPrivate(fd, "file", record.ownerUid, record.harnessUid);
       const opened = fstatSync(directory);

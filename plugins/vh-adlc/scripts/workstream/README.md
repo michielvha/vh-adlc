@@ -105,19 +105,18 @@ If a report expires before wake, continue the chat in its native app.
 ### Prepare and publish a report
 
 Give the orchestrator the path to its owner-managed preparation record.
-Save this JSON shape with the two accounts' actual numeric UIDs and a physical
-exchange directory:
+For a new exchange, use a protected `.yaml` file with one field per line, the
+two accounts' actual numeric UIDs and a physical exchange directory. An
+existing exchange can keep its explicit protected JSON path.
 
-```json
-{
-  "enabled": true,
-  "ownerUid": 501,
-  "harnessUid": 502,
-  "workspaceId": "local",
-  "workstreamId": "mac",
-  "source": "Mac workstream",
-  "exchangeRoot": "/absolute/protected/exchange"
-}
+```yaml
+enabled: true
+ownerUid: 501
+harnessUid: 502
+workspaceId: local
+workstreamId: mac
+source: Mac workstream
+exchangeRoot: /absolute/protected/exchange
 ```
 
 Keep the record mode `0600`, owned by the trusted owner. Give the harness a
@@ -162,10 +161,8 @@ bytes. On an uncertain result, look up the IDs from the `attempt` record.
 ```
 
 A `not_found` receipt is an observation at lookup time. A pending attempt
-can still commit. After a successful publication, remove the selected
-checksum-verified bundle when you no longer need it. Disable preparation
-and check that the writer has exited before removing any abandoned
-`.pending-*` directory. Leave active bundles alone.
+can still commit. Leave completed bundles and staging from other invocations
+in the protected exchange.
 
 ### Pair a question
 

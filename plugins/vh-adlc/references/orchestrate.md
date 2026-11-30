@@ -137,12 +137,15 @@ Summarize the work and blockers from the ledger and the sub-sessions' reports. G
 Use the Mac dashboard's designated owner-provided preparation record. A missing or disabled
 record means skip this step. Run preparation after the usual status procedure and freshness check.
 Keep status and dated owner-answer recording independent of this step.
+Use the exact configured path. New exchanges use a protected YAML record. An existing exchange
+can continue using the protected JSON record at its explicit path.
 
 On a routine status pass or an explicit dashboard request, collect the observed facts and send the
 report on stdin to the installed workstream CLI as data. Use
 `hub prepare --config <owner-provided-record> --bundle`. Add `--requested` on an explicit
 dashboard request. Report its completed path and SHA-256 to the owner on request. Leave the routine
 pass quiet. The CLI rereads the opt-in before finalizing a bounded report in the named exchange root.
+Leave completed bundles and staging from other invocations in place.
 Follow the existing stale-orchestrator stop rule. Do not copy a bundle into the owner's state or
 publish on the owner's behalf.
 
