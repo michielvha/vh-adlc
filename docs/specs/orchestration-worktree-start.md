@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Being built on feat/orchestration-worktree-start; T1 to T3 open."
+status_description: "Built on feat/orchestration-worktree-start; waits for the Codex implementation review and Linux CI."
 issue: https://github.com/michielvha/vh-adlc/issues/239
 branch: feat/orchestration-worktree-start
 goal: "The orchestration reference tells every orchestrator to start each sub-session in its own worktree and to report a sub-session waiting on a permission prompt to the owner."
@@ -144,8 +144,10 @@ from main.
 
 AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay unused.
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
-- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
+      Evidence: `PATH="/opt/homebrew/opt/coreutils/libexec/gnubin:$PATH" bun test tests/vh-adlc/check.test.ts --timeout 60000` on feat/orchestration-worktree-start with T1 to T3 applied, macOS, 85 pass, 0 fail. Includes the merged sentence check, the exact-spelling check and the missing-S-65, `waitingfor` and `Git worktree add` cases. Limitations: macOS only; the full plugin-checker suite and Linux CI have not run.
+- [x] AC-04: Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+      Evidence: with `origin/main` fetched at `e7d66960`, both of its manifests read 0.43.0 and both manifests on the branch read 0.44.0: same major, minor plus one, patch 0. The manifest tests pass in the run above. `marketplace add <worktree path>` and the install command ran with an empty `CLAUDE_CONFIG_DIR` and an empty `CODEX_HOME`; each installed vh-adlc 0.44.0 from that path, and `cmp` found `references/orchestrate.md` identical to the branch in both. Limitations: macOS only; the install used the uncommitted T3 manifests.
 
 ## Test Plan
 
@@ -160,7 +162,8 @@ AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay un
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"` on the feature branch before T2, macOS: 9 pass, 4 fail. The sentence, rewording, merge and exact-spelling tests each report S-60 to S-63, S-65 and S-68 missing.
 - [x] T2 `plugins/vh-adlc/references/orchestrate.md` - the six sentences under `## The brief` and `## Status pass`; the T1 tests pass (AC-01)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"`, macOS: 13 pass, 0 fail. The whole file: 84 pass, 1 fail, "a package change comes with a version change", which T3 addresses.
-- [ ] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor above `origin/main`'s; `bun test tests/vh-adlc/check.test.ts` passes in full, and the evidence records the version comparison and an install through each catalog (AC-04)
+- [x] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor above `origin/main`'s; `bun test tests/vh-adlc/check.test.ts` passes in full, and the evidence records the version comparison and an install through each catalog (AC-04)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000`, macOS: 85 pass, 0 fail. Version comparison and the two catalog installs as AC-04 records. Also `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/triage/discovery.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000`: 27 pass, 0 fail. The full plugin-checker suite has not run locally; Linux CI runs it on the PR.
 
 ## Open Questions
 
