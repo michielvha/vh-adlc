@@ -634,6 +634,7 @@ None.
 | 2026-11-30 | R-22 | spec | `a6886b6f538ca377956f51431f9a48ac3bf754d3` | gpt-6.2-sol | procedural | 1 blocking, 18 should-fix, 3 nits |
 | 2026-11-30 | R-23 | spec | `3829b643b62cc2a4dee38dfade3f0473d8720274` | gpt-6.2-sol | procedural | 1 blocking, 13 should-fix, 2 nits |
 | 2026-11-30 | R-24 | spec | `c7367b4abb439a8658e09f404a9be3ef1d4296af` | gpt-6.2-sol | procedural | 2 blocking, 11 should-fix, 0 nits |
+| 2026-11-30 | R-25 | spec | `e8982b8344703d0138d39be8326f88f523f58a7e` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
 
 ### R-1
 
@@ -2971,6 +2972,78 @@ SEVERITY: should-fix
 WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing), Test Plan AC-04 and AC-05, Tasks T20, T21, T26 and T27
 EVIDENCE: The owner summary describes the earlier opt-in and restart procedure. This revision adds owner actions that affect a working installation. The owner must explicitly switch configuration paths when migrating or rolling back, approve disposal separately, and start a new store to enable evidence links from a legacy store without a repository binding.
 PROPOSAL: Add the migration, disposal approval and legacy store consequences to the owner summary in plain language.
+
+### R-25
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision directs the launcher to publish an immutable binding when none exists, before it invokes the payload. A populated legacy store already has a workspace, workstream and source in SQLite (`hub-store.ts:66-78,86-102`). If the first upgraded launch uses the wrong source, the launcher can save that source and the payload can then refuse it. A retry with the correct source fails the launcher check. The same creation rule permits modifying an incompatible store before the promised refusal.
+PROPOSAL: Validate the existing disk schema and saved identity under startup ordering before publishing a binding. Test that a wrong first launch leaves a populated legacy store unchanged and that a correct retry opens it with its original report and receipts.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and AC-05, Tasks T20 and T21
+EVIDENCE: Disposal is authorized for an exact completed path and digest, but the design leaves a gap between verifying the bundle and removing it (`docs/specs/workstream-gui.md:247-255`). The harness UID owns the writable exchange (`hub-transfer.ts:184-187,204-226`). Pausing preparation does not establish that the object removed still has the approved bytes. The proof can pass by changing a bundle before verification while leaving a change after verification unchecked.
+PROPOSAL: Specify how disposal keeps the verified selection fixed through removal or refuses if it cannot establish that guarantee. Change or replace the selection after verification in the proof and require the unapproved bundle to survive.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02, AC-04 and AC-05, Tasks T20 and T21
+EVIDENCE: The change made in response to R-24 F-01 says a caller retaining the outgoing path refuses finalization. The same section permits a caller that passed its last opt-in check to finish after the owner disables that record (`docs/specs/workstream-gui.md:207-216,227-237`). The migration proof can pause the writer before the final check and miss a bundle appearing from the outgoing path after the incoming record is enabled.
+PROPOSAL: State whether switching paths lets a preparation that already passed its final authorization finish. Match the proof to that rule by pausing a writer between its final check and rename. Keep the writer-idle check as a prerequisite for disposal.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Runtime, trust and installation, Browser and owner API), AC-05, Test Plan AC-05, Tasks T17, T26 and T27
+EVIDENCE: This revision atomically replaces the installed launcher, but a Bash process already running the preceding launcher can continue to execute it. The exported launcher reads the selected revision and invokes the payload without checking the new binding (`launch.sh:226-256`). The new concurrency proof pauses launches that already run the new binding code. It can pass while a launch begun before the update still reaches the older payload with mismatched options.
+PROPOSAL: Define how the first update handles startup processes running the preceding launcher. Rehearse a paused preceding launch across the documented update and verify that it cannot open the store with mismatched options.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Runtime, trust and installation, Browser and owner API, Dashboard and native links), AC-05, AC-06 and AC-08, Test Plan AC-05, AC-06 and AC-08, Tasks T24 and T25
+EVIDENCE: The changes responding to R-24 F-05 and F-06 specify `unsupported_api` before confirmation, 422 on `grantGeneration` for an omitted token, and a conflict for a retired token. AC-05 asks only for refusals in the first two cases. AC-06 does not require checking grant state immediately after each retired-token request. These checks can pass if the CLI prompts before refusing, if the hub names the wrong field, or if a stale request changes the grant before returning an error.
+PROPOSAL: Assert the exact responses, absence of the confirmation prompt where required, and unchanged grant state after each refusal, before the current-generation control. Explain in the owner summary that activating with the new CLI requires a hub that supplies the generation.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08, Tasks T22 and T23
+EVIDENCE: This revision defines typed input with `historyCoverage: "complete"` and one valid bound as partial history with no range. AC-01 checks only that a one-bound source omits the range. It can pass while the preparer leaves coverage as complete. The malformed-bound check in AC-02 does not distinguish an invalid single bound discarded during preparation from malformed bounds rejected at publication.
+PROPOSAL: Run typed preparation with only `start` and only `end`. Assert partial coverage and no range, then verify that a malformed bound is refused before it can be dropped.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list), Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing, Dashboard and native links), AC-01, AC-02, AC-05 and AC-08, Test Plan AC-01, AC-02, AC-05 and AC-08, Tasks T22, T23, T26 and T27
+EVIDENCE: This revision requires the hub to advertise support for `recordedPrecision: "day"` and the publisher to check that support. T23 names preparation, schema and dashboard files, while the metadata response and publisher negotiation are in `hub-store.ts:175-179` and `hub-publisher.ts:196-204,247-263`. AC-05 requires an old-hub refusal and a stored rollback fixture, so the proof can pass with a CLI that refuses day-precision reports against every hub.
+PROPOSAL: Define the metadata capability and assign its implementation and checks. Send the same prepared report through the installed publisher against both hubs. Require the old-hub refusal before any write request, and verify that the current hub accepts it and returns both stored fields after rollback and forward.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02, Tasks T24 and T25
+EVIDENCE: The revised offset proof sends equivalent `observedAt` values and checks the normalized read-back report. The read-back timestamp comes from the nested prepared report (`hub-store.ts:254-268`). The proof can pass if the commit handler ignores its request timestamp, dropping part of the attempt binding while still returning the expected normalized report.
+PROPOSAL: Keep the equivalent-offset control and add a commit request whose `observedAt` represents a different instant. Require refusal on `observedAt` with the report, revision and receipts unchanged.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing, Dashboard and native links), AC-03 and AC-08, Test Plan AC-03 and AC-08, Tasks T18 and T19
+EVIDENCE: This revision states that a question ID is never reused across publications. Preparation describes display IDs as report-local, and the Mac adapter restarts numbering at `question-1` for each report (`markdown-ledger.ts:174-178`). AC-03 requires fresh confirmation when report text or source IDs repeat, but that check can pass with the same question ID because the redirect also checks the publication revision (`docs/specs/workstream-gui.md:518-521`).
+PROPOSAL: Specify whether uniqueness applies to IDs stored in the report or to the full redirect identity. Exercise two publications with repeated source IDs and assert both the chosen identity contract and refusal of the retired route.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Owner summary), Test Plan AC-03 and installed dashboard verification, Task T17
+EVIDENCE: The new Zen note reports that the exact same reattached Claude session was connected, but gives no dated or redacted observation tying the browser result to the earlier session. The note correctly says the redirect and signed-in page were observed in separate runs, so it does not claim the required dashboard-to-session proof.
+PROPOSAL: Cite the dated rehearsal record with a redacted session match, or record only what the available observation establishes.
 
 ## Sources
 
