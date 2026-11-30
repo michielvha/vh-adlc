@@ -158,7 +158,8 @@ AC-02, AC-03, AC-05 and AC-06 named other criteria in earlier drafts and stay un
 
 - [x] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` merges this document after the archive rules, and a new check asserts each of its sentences in its section with exact spelling, with the cases the Test Plan names; `bun test tests/vh-adlc/check.test.ts -t "workstream orchestration reference"` fails because the reference lacks S-60 to S-63, S-65 and S-68 (AC-01)
       Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"` on the feature branch before T2, macOS: 9 pass, 4 fail. The sentence, rewording, merge and exact-spelling tests each report S-60 to S-63, S-65 and S-68 missing.
-- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the six sentences under `## The brief` and `## Status pass`; the T1 tests pass (AC-01)
+- [x] T2 `plugins/vh-adlc/references/orchestrate.md` - the six sentences under `## The brief` and `## Status pass`; the T1 tests pass (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000 -t "workstream orchestration reference"`, macOS: 13 pass, 0 fail. The whole file: 84 pass, 1 fail, "a package change comes with a version change", which T3 addresses.
 - [ ] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both manifests move to the next minor above `origin/main`'s; `bun test tests/vh-adlc/check.test.ts` passes in full, and the evidence records the version comparison and an install through each catalog (AC-04)
 
 ## Open Questions
