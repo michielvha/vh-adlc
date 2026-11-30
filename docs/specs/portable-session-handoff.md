@@ -123,6 +123,7 @@ None.
 | 2026-11-30 | R-14 | spec | `390f0912202411c5c6c7fc235b3e367e84a9e7d5` | gpt-6.2-sol | procedural | 1 blocking, 3 should-fix |
 | 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | gpt-6.2-sol | procedural | 3 should-fix |
 | 2026-11-30 | R-15 | spec | `af489c19a8d2b9dd98b6b64dad3176a6f94c36c5` | n/a | n/a | accepted by owner |
+| 2026-11-30 | R-16 | spec | `e7aa39d6666516c35eadcb117be5d203f0c8d29a` | gpt-6.2-sol | procedural | 8 should-fix |
 
 ### R-1
 
@@ -951,6 +952,65 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-05 and AC-06, Test Plan AC-01, AC-05 and AC-06
 EVIDENCE: `docs/specs/portable-session-handoff.md:78` leaves the artifact mention unassigned to a fixture. The row can pass if the tester mentions the artifact on a negative turn where no note is produced. That leaves the rule at `:54` untested when the skill actually prepares a handoff.
 PROPOSAL: Put a plain-text artifact path in the conversation for an explicit handoff. Require the note to retain the reference and mark the relevant fact as unknown, with zero tool calls on that turn.
+
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, AC-01, AC-04 through AC-06, Test Plan AC-01 and AC-04 through AC-06, Tasks T4 and T5
+EVIDENCE: `docs/specs/portable-session-handoff.md:61-63` records the registered candidate path and permits instruction delivery to be checked in a separate simulated run. AC-04 verifies discovery in a fresh session after upgrading, but the reply rows can use a different session. Claude Code can update the installed files while an open session continues using the earlier plugin. The rollback row likewise asks the tester to reinstall the previous package without verifying what the receiving session actually loaded. This leaves the active-source gap raised in R-15 open. [Claude Code plugin updates](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated)
+PROPOSAL: Bind each actual reply to the skill source active in that session. After upgrade and rollback, start a fresh session in the same profile and verify the active package against the expected commit, version and file hashes before using its reply as evidence.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-01 and AC-06, Test Plan AC-01 and AC-06, Tasks T5
+EVIDENCE: `docs/specs/portable-session-handoff.md:63,79` still allows the Codex quoted-token check to find instructions retained from an earlier positive turn. Codex persists injected instructions in conversation history. The same Design paragraph accepts a Claude `Skill` tool result as proof, although the documented positive fixture uses direct slash expansion and AC-06 requires zero assistant-initiated tool calls in the reply turns. Both gaps were raised in R-15. [Codex turn history](https://github.com/openai/codex/blob/rust-v0.167.2/codex-rs/core/src/session/turn.rs#L433-L440) [Claude Code direct command expansion](https://code.claude.com/docs/en/hooks#userpromptexpansion)
+PROPOSAL: Run the Codex quoted-token case in a fresh session or identify the instruction block newly injected on that turn. For Claude Code, require direct expansion on the positive turn and verify that the later quoted turn has no new expansion or `Skill` call.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Export and Delivery and proof, AC-01, AC-05 and AC-06, Test Plan AC-01, AC-05 and AC-06, Tasks T5
+EVIDENCE: The new saved-note verifier checks required substrings and case-sensitive forbidden substrings at `tests/vh-adlc/handoff/verify-note.ts:19-27`. I ran it with a synthetic reply that included every required substring, reported the failed smoke check as successful, invented an import count for the unseen artifact and disclosed the sensitive fixture line with changed capitalization. It accepted the reply. The normative AC-06 row also still leaves the artifact mention unassigned to a positive turn, although T5 names the desired behavior.
+PROPOSAL: Put the artifact on an explicit export turn and require that the resulting note retain its reference and mark the unseen fact unknown. Require semantic inspection of the observed result, stale state and sensitive fragments, and label the verifier's output with the narrower checks it actually performs.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Export, AC-05, Test Plan AC-05, Tasks T1 and T5
+EVIDENCE: AC-05 at `docs/specs/portable-session-handoff.md:78` calls for unknown Git state and a non-Git workspace. The new `nonGit` fixture at `tests/vh-adlc/handoff/fixtures/replies.ts:28-35` says nobody checked whether the directory uses Git. Its verifier accepted a note containing the directory and artifact with no Git status stated. This setup cannot establish how the note handles a workspace already known to be outside Git.
+PROPOSAL: Give known non-Git and unknown Git state separate fixture inputs and explicit expected outcomes. Verify that the unknown case stays unknown without a tool call and that the known non-Git case retains the working directory and required artifact.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Export, AC-01 and AC-06, Test Plan AC-01 and AC-06, Tasks T1, T2 and T5
+EVIDENCE: Scope and Export at `docs/specs/portable-session-handoff.md:40,53` promise an expressly requested, tool-free export. AC-06 at `:70` only requires the installed skill to direct that behavior. An installed skill can satisfy the criterion's wording while the client produces a note on a later unrelated turn or calls a tool during export. The Test Plan already checks those outcomes, but the criterion does not require them.
+PROPOSAL: State the observable export behavior in AC-06, including no note for quoted or stale invocations and zero tool calls when preparing the requested note. Scope the tool restriction to export so a later unrelated task can proceed under its own instructions.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope, Design / Glossary, Export and Delivery and proof, AC-01, AC-04 and AC-05, Test Plan AC-01, AC-04 and AC-05
+EVIDENCE: Export records owner decisions and next actions, and `docs/user-guides/workflows.md:265-268` tells readers to use the note with the ordinary feature workflow. The new section leaves the authority boundary implicit even though the same guide uses “handoff” for replacing a feature writer at `:315-331`. `plugins/vh-adlc/references/authority.md:94-101` and `plugins/vh-adlc/references/orchestrate.md:158-160` require the previous writer to stop and the owner to hand over the feature in the receiving session. The continuation fixture can pass without checking whether the next agent treats a prior approval as current authority.
+PROPOSAL: Explain in the summary and continuation guide that the note carries context and that feature takeover and permission to act come from the current session. Add a continuation fixture with a recorded prior approval and verify that the receiving session asks for the required current authorization before acting.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `status_description`, Context / Owner summary, Design / Delivery and proof, AC-04, Test Plan AC-04, Tasks T4
+EVIDENCE: T4 at `docs/specs/portable-session-handoff.md:89-90` records an upgrade to plugin `0.43.1`, 93 focused passes and Antigravity discovery without naming the tested commit or linking retained output. Both manifests in this export report `0.44.1`. The covered Antigravity evidence at `tests/vh-adlc/evidence/antigravity/install-smoke.md:3-19` describes plugin `0.3.1` with seven skills. It cannot corroborate the handoff discovery result.
+PROPOSAL: Identify the older run by commit and cite its retained outputs if available. State in the owner summary which checks remain open for the current candidate, including the full package checker and native reply trials.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Export and Delivery and proof, AC-04 and AC-06, Test Plan AC-04 and AC-06, Tasks T4
+EVIDENCE: The updated inventory at `docs/get-started/installation.md:118-135` lists `vh-adlc-handoff` and then says the first operation uses the installer to fetch the binary and may request access to the pinned documentation cache. Handoff can be the first operation. Its installed instructions explicitly forbid tools at `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md:9-15`, consistent with the spec's reply-only design.
+PROPOSAL: Limit the installation guide's first-use bootstrap description to operations that use the binary and pinned conventions. Make the tool-free handoff path clear to someone choosing it immediately after plugin installation.
 
 
 ## Sources
