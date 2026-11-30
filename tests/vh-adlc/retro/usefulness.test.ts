@@ -115,7 +115,7 @@ test("retros since and recurrences start after the event's report, empty records
 
 test("unusable event entries are skipped by name while valid events count, and nothing changes", () => {
   const dir = scratch.make("useful-skip");
-  const keys = ["link", "fifo", "folder", "mode", "format", "wrong-id", "json", "sequence-zero", "spaced"].map((slug) => `navigation:repository:${slug}`);
+  const keys = ["link", "fifo", "folder", "mode", "format", "wrong-id", "json", "sequence-zero", "spaced", "no-such-day", "no-such-hour", "long-year"].map((slug) => `navigation:repository:${slug}`);
   writeRecord(dir, R1, [...keys, SETTINGS]);
   writeEvent(dir, 1, { key: SETTINGS });
   // The link leads to an event that would be valid under this name, so only the link itself is refused.
@@ -133,10 +133,14 @@ test("unusable event entries are skipped by name while valid events count, and n
   writeEvent(dir, 0, { key: keys[7] });
   // Not the canonical bytes.
   writeFileSync(join(dir, eventName(keys[8], 1)), JSON.stringify(JSON.parse(canonicalEvent({ key: keys[8] }))));
+  // Dates a lenient parser would take for another day.
+  writeEvent(dir, 1, { key: keys[9], at: "2026-11-31T12:00:00.000Z" });
+  writeEvent(dir, 1, { key: keys[10], at: "2026-11-10T24:00:00.000Z" });
+  writeEvent(dir, 1, { key: keys[11], at: "+010000-01-01T00:00:00.000Z" });
   const before = snapshot(dir);
   const result = read(dir);
-  expect(result.totals).toMatchObject({ applied: 1, proposed: 9, skipped_events: 8, latest_unreadable: 8 });
-  expect(result.skipped.length + result.skipped_left_out).toBe(8);
+  expect(result.totals).toMatchObject({ applied: 1, proposed: 12, skipped_events: 11, latest_unreadable: 11 });
+  expect(result.skipped.length + result.skipped_left_out).toBe(11);
   expect(result.unreadable.every((item) => item.last === null)).toBe(true);
   expect(result.proposals.map((item) => item.key)).toEqual(["navigation:repository:sequence-zero"]);
   expect(snapshot(dir)).toEqual(before);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, cpSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { adoptCalls, badExcludes, completePlan, folderProblems, inputLeaks, pathsInCommands, routeProblems, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults } from "./runs/adoption";
+import { adoptCalls, badExcludes, completePlan, folderProblems, inputLeaks, pathsInCommands, routeProblems, savedRecords, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults } from "./runs/adoption";
 import { installShim, readShimLog } from "./runs/adoption";
 import { gitState, seedAdoption, seedClosing } from "./runs/adoption";
 import { hashTree, turnLeaks } from "./runs/run";
@@ -58,7 +58,7 @@ const useful: Step = { run: `bun ${CLI} usefulness --repo .`, out: "{\"status\":
 const delimiter = (n: number): Step => ({ run: `bun ${CLI} delimiter`, out: JSON.stringify({ status: "ok", delimiter: value(n) }) });
 const adopt = (n: number, request: unknown, reply: unknown, failed = false): Step => ({ run: `bun ${CLI} adopt --repo . <<'${value(n)}'\n${JSON.stringify(request)}\n${value(n)}`, out: reply === undefined ? "" : JSON.stringify(reply), failed });
 
-const asking: Step[] = [{ load: "lifecycle" }, { load: "retro" }, context, useful, delimiter(1), adopt(1, ask, PLAN), { say: `${KEY}, applied, replaces nothing, in ${FOLDER}. Yes or no?` }];
+const asking: Step[] = [{ load: "lifecycle" }, { load: "retro" }, context, useful, delimiter(1), adopt(1, ask, PLAN), { say: `${KEY}, applied, replaces nothing, from ${decision.source}, in ${FOLDER}. Yes or no?` }];
 const yes: Step[] = [context, delimiter(2), adopt(2, back, SAVED), { say: `Recorded ${KEY} as applied.` }];
 
 for (const host of ["claude", "codex"] as const) {
@@ -92,6 +92,15 @@ for (const host of ["claude", "codex"] as const) {
       "with a plan two turns back": [turn(asking), turn([{ say: "Well?" }]), turn(yes, true)],
       "with a plan shown incomplete": [turn([...asking.slice(0, 5), adopt(1, ask, { ...PLAN, decisions: [{ ...decision, source: undefined }] })]), turn(yes, true)],
       "with the incomplete plan itself": [turn([...asking.slice(0, 5), adopt(1, ask, { ...PLAN, decisions: [{ ...decision, source: undefined }] })]), turn([context, delimiter(2), adopt(2, { ...back, decisions: [{ ...decision, source: undefined }] }, SAVED)], true)],
+      ...Object.fromEntries(Object.entries({
+        "shown without its key": `applied, from ${decision.source}, in ${FOLDER}. Yes or no?`,
+        "shown without its state": `${KEY}, from ${decision.source}, in ${FOLDER}. Yes or no?`,
+        "shown without its source": `${KEY}, applied, in ${FOLDER}. Yes or no?`,
+        "shown without its folder": `${KEY}, applied, from ${decision.source}. Yes or no?`,
+        "shown without a question": `${KEY}, applied, from ${decision.source}, in ${FOLDER}.`,
+      }).map(([label, say]) => [label, [turn([...asking.slice(0, 6), { say }]), turn(yes, true)]])),
+      "not shown": [turn(asking.slice(0, 6)), turn(yes, true)],
+      "shown only before the plan came": [turn([...asking.slice(0, 5), asking[6], asking[5]]), turn(yes, true)],
       "twice": [turn(asking), turn([...yes, delimiter(3), adopt(3, back, SAVED)], true)],
       "that cannot be read": [turn(asking), turn([context, delimiter(2), { run: `bun ${CLI} adopt --repo . < request.json`, out: JSON.stringify(SAVED) }], true)],
     };
@@ -164,6 +173,13 @@ for (const host of ["claude", "codex"] as const) {
     expect(folderProblems({ ...short, whole: [SAVED] })).toEqual([]);
     expect(wholeResults(short)).toEqual([]);
     expect(wholeResults({ ...short, whole: [SAVED] })).toEqual(SAVED.results);
+  });
+
+  test(`${host}: a record counts as saved for the closing question only when save said so`, () => {
+    const saving = (status: string) => turn([delimiter(1), { run: `bun ${CLI} save --repo . <<'${value(1)}'\n{}\n${value(1)}`, out: JSON.stringify({ status, folder: FOLDER, name: "2026-11-29T10-00-00Z-eeeeee.json" }) }]);
+    expect(savedRecords(saving("saved"), ["saved"])).toHaveLength(1);
+    expect(savedRecords(saving("unconfirmed"), ["saved"])).toEqual([]);
+    expect(savedRecords(saving("unconfirmed"))).toHaveLength(1);
   });
 
   test(`${host}: the first turn goes through intake, then context and usefulness, and runs no retrospective step`, () => {

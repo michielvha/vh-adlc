@@ -320,6 +320,8 @@ test("a key only an event names is unlisted, and a highest entry that is no vali
   mkdirSync(join(dir, eventName(PRODUCT, 1)), { mode: 0o700 });
   expect(refused(dir, asking([ask])).code).toBe("unreadable");
   expect(refused(dir, asking([{ key: PRODUCT, state: "declined" }])).code).toBe("unreadable");
+  writeEvent(dir, 1, { key: USER, at: "2026-11-31T12:00:00.000Z" });
+  expect(refused(dir, asking([{ key: USER, state: "declined" }])).code).toBe("unreadable");
 });
 
 test("of two faults the earlier rule's is given", () => {

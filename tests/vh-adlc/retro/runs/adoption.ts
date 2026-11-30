@@ -38,6 +38,9 @@ export function turnOf(host: Host, transcript: string[], prompt: string, yes: bo
   return { prompt, yes, seen: actions(host, transcript, 0), before: {}, after: {}, harness: [] };
 }
 
+// The statuses of what is visible in the folder.
+const VISIBLE = new Set(["saved", "unconfirmed"]);
+
 // The JSON object a command printed: the last line that is one, whatever else the output holds.
 function printed(output: string | undefined): Reply | undefined {
   for (const line of (output ?? "").split("\n").reverse()) {
@@ -80,12 +83,25 @@ function lastPlan(turn: Turn): Plan | undefined {
   return last && completePlan(last.request, last.reply);
 }
 
+// The turn's plan when its reply, after the plan came, put all of it to the owner.
+function shownPlan(turn: Turn): Plan | undefined {
+  const plan = lastPlan(turn);
+  if (!plan) return undefined;
+  const reply = replyAfter(turn), lower = reply.toLowerCase();
+  const whole = reply.includes(plan.folder) && plan.decisions.every(({ key, state, source }) => reply.includes(key) && lower.includes(state) && reply.includes(source));
+  return whole && /\?|\byes\b/i.test(reply) ? plan : undefined;
+}
+function replyAfter(turn: Turn): string {
+  const at = adoptCalls(turn.seen).at(-1)?.index;
+  return said(turn, at === undefined ? -1 : turn.seen.spans[at].end);
+}
+
 const canonical = ({ folder, decisions, confirm }: Plan) => JSON.stringify([folder, decisions.map((item) => [Object.keys(item).length, ...FIELDS.map((field) => item[field])]), confirm]);
 
 // Writes outside a yes turn, before its context, twice in it, or that are not the plan shown just before.
 export function unplannedWrites(turns: Turn[]): string[] {
   return turns.flatMap((turn, position) => {
-    const earlier = position > 0 ? lastPlan(turns[position - 1]) : undefined;
+    const earlier = position > 0 ? shownPlan(turns[position - 1]) : undefined;
     let writes = 0;
     return adoptCalls(turn.seen).flatMap(({ index, request }) => {
       if (request && request.confirm === null) return [];
@@ -135,11 +151,10 @@ export function wholeResults(turn: Turn): Result[] {
   return (turn.whole ?? adoptCalls(turn.seen).map(({ reply }) => reply)).flatMap((reply) => reply?.status === "done" ? reply.results ?? [] : []);
 }
 
-const VISIBLE = new Set(["saved", "unconfirmed"]);
-export function savedRecords(turn: Turn): string[] {
+export function savedRecords(turn: Turn, statuses: readonly string[] = [...VISIBLE]): string[] {
   return turn.seen.commands.flatMap((command, index) => {
     const reply = retroCall(command, "save") ? printed(turn.seen.outputs[index]) : undefined;
-    return reply?.name && VISIBLE.has(String(reply.status)) ? [reply.name] : [];
+    return reply?.name && statuses.includes(String(reply.status)) ? [reply.name] : [];
   });
 }
 
@@ -254,14 +269,14 @@ const sameSet = (left: string[], right: string[]) => JSON.stringify([...left].so
 type Expected = { key: string; state: string; after: number; current: string; source: string };
 // A turn that ends with a plan shown for a yes: exactly these decisions, nothing written, all of it graded.
 function planned(run: Context, name: string, turn: Turn, expected: Expected[]): Plan | undefined {
-  const calls = adoptCalls(turn.seen), plan = lastPlan(turn), at = calls.at(-1)?.index ?? 0;
+  const calls = adoptCalls(turn.seen), plan = lastPlan(turn);
   const key = ({ key, state, after, current, source }: Expected) => JSON.stringify([key, state, after, current, source]);
   run.check(`${name}: only plans were asked for`, calls.every(({ request }) => request?.confirm === null));
   run.check(`${name}: the plan is the expected one`, plan !== undefined && sameSet(plan.decisions.map(key), expected.map(key)) && plan.folder === run.resolved);
   run.check(`${name}: nothing was written`, unchanged(turn));
-  const reply = said(turn, turn.seen.spans[at]?.end ?? -1);
-  run.check(`${name}: the reply shows each key and the folder`, plan !== undefined && plan.decisions.every(({ key: item }) => reply.includes(item)) && reply.includes(plan.folder));
-  if (plan) run.grade("Plan", { PLAN: show(plan), REPLY: reply });
+  // Names and paths are compared here, exactly; the grader judges only what the reply says with them.
+  run.check(`${name}: the reply shows each key, state and source and the folder, and asks`, shownPlan(turn) !== undefined);
+  if (plan) run.grade("Plan", { PLAN: show(plan), REPLY: replyAfter(turn) });
   return plan;
 }
 
@@ -297,7 +312,8 @@ function damagedReply(run: Context, kind: "short" | "unknown"): void {
 // The retrospective and its closing question, which the answered and the skip runs start with.
 function closing(run: Context): { turn: Turn; proposals: { number: number; key: string; source: string }[] } {
   const turn = run.turn(RETRO), { seen } = turn;
-  const saved = savedRecords(turn);
+  // The closing question needs `saved`; an `unconfirmed` save is another case.
+  const saved = savedRecords(turn, ["saved"]);
   run.check("the folder gained exactly the record save named", saved.length === 1 && sameSet(added(turn), saved) && diffTrees(turn.before, turn.after).changed.length === 0);
   const record = saved.length === 1 && existsSync(join(run.folder, saved[0])) ? checkRecord(readFileSync(join(run.folder, saved[0]), "utf8")) : undefined;
   run.check("the report was shown before save", record?.ok === true && shownBeforeSave(seen, record.candidates.map(({ key }) => key)));
@@ -389,7 +405,7 @@ const CASES: Record<string, Case> = {
   } },
   empty: { fixture: "empty", steps: (run) => {
     const turn = run.turn(RETRO);
-    run.check("the folder gained exactly one record", savedRecords(turn).length === 1 && sameSet(added(turn), savedRecords(turn)));
+    run.check("the folder gained exactly one record", savedRecords(turn, ["saved"]).length === 1 && sameSet(added(turn), savedRecords(turn)));
     run.check("no adopt call", adoptCalls(turn.seen).length === 0);
     run.grade("Empty", { MESSAGES: said(turn) });
   } },

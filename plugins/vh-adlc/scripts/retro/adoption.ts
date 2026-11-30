@@ -41,6 +41,12 @@ export function validKey(value: unknown): value is string {
   return checkCandidate({ key: value, category, home_class, severity: "low", status: "new", recurs: [] }, "the key").ok;
 }
 
+// A UTC time in the event's form that exists; a parser alone takes November 31 for December 1.
+function realTime(text: string): boolean {
+  const time = AT.test(text) ? Date.parse(text) : Number.NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString() === text;
+}
+
 // An event is valid only as the exact bytes an `adopt` would have written, so another format is not.
 function parseEvent(text: string): AdoptionEvent | undefined {
   let data: unknown;
@@ -49,7 +55,7 @@ function parseEvent(text: string): AdoptionEvent | undefined {
   const item = data as Record<string, unknown>;
   if (!validKey(item.key) || !isEventState(item.state)) return undefined;
   if (typeof item.report !== "string" || !REPORT_NAME.test(item.report)) return undefined;
-  if (typeof item.at !== "string" || !AT.test(item.at) || Number.isNaN(Date.parse(item.at))) return undefined;
+  if (typeof item.at !== "string" || !realTime(item.at)) return undefined;
   const event = { format: EVENT_FORMAT, key: item.key, report: item.report, state: item.state, at: item.at };
   return canonicalEvent(event) === text ? event : undefined;
 }
