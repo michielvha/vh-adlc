@@ -427,6 +427,7 @@ None.
 | 2026-11-30 | R-6 | spec | `23cc836db51baadbea84db14ef4c84458fd76365` | gpt-6.2-sol | procedural | 5 blocking, 5 should-fix, 1 nit |
 | 2026-11-30 | R-7 | spec | `ff118c694f8a5ed8f9e64cbb3719675b34b1dcfc` | gpt-6.2-sol | procedural | 4 blocking, 5 should-fix, 0 nit |
 | 2026-11-30 | R-8 | spec | `0d99537da2d629f22e9b6bb26397c0b3862c2ebb` | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix, 0 nit |
+| 2026-11-30 | R-9 | spec | `8f6d327497a7fcaa3bebf10f5cc47adb690b6f62` | gpt-6.2-sol | procedural | 4 blocking, 9 should-fix, 0 nit |
 
 ### R-1
 
@@ -1297,6 +1298,99 @@ SEVERITY: should-fix
 WHERE: Frontmatter goal, Context (Owner summary, Background, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03 and AC-08, Test Plan AC-02, AC-03 and AC-08, Open Questions
 EVIDENCE: The revision makes the owner find and open the native chat before pairing, then repeats that work after every publication even when the open decision is unchanged (`docs/specs/workstream-gui.md:23-27,224-228,311-322`). Finding the right chat was the friction in the Cookie wait example. The existing procedure calls for status passes before admissions and after worker reports, so a routine refresh can erase a useful link while the same decision still waits (`plugins/vh-adlc/references/orchestrate.md:108-110`). The tests can pass without showing a usable flow for that case.
 PROPOSAL: Ask the owner to choose between confirmation for every publication and retaining confirmation only while the exact decision and owner-verified destination remain unchanged. Rehearse an unchanged refresh followed by a changed decision so the owner can assess the repeat work and the confirmation boundary.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, Installed candidate), AC-02, AC-04, AC-05, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-05, AC-06 and AC-08
+EVIDENCE: The revision puts the active publisher capability in the harness launch environment while treating checkout code as untrusted (`docs/specs/workstream-gui.md:166-186`). An ordinary child shell on this Mac inherited a disposable fixture variable from its parent. The clean Bun startup and the rule for forge subprocesses leave other harness children, including checkout hooks and commands, free to inherit the credential. AC-04 starts its negative case with an already revoked capability, so it cannot detect this exposure.
+PROPOSAL: Keep the capability within the installed publisher’s trust boundary and define how the authorized harness invokes publication without exposing the credential to checkout code. Exercise an authorized launch with a benign checkout child and verify that the child cannot obtain the capability or access publisher metadata.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The new carry-forward rule compares action, target, options, reply channel and assignment details. The design and AC-03 name the decision’s target revision as a separate field (`docs/specs/workstream-gui.md:235-251,330-355,385`). A question with the same stable ID and wording can move from one commit to another while satisfying the listed comparisons. The new publication would offer a chat link for a decision the owner confirmed at a different commit.
+PROPOSAL: Bind carry-forward to the exact decision the owner confirmed, including the target revision and the recorded authorization and reply text for each choice. Change only the target revision in the test and require a new confirmation.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03 and AC-06
+EVIDENCE: The revision adds a new pairing ID to redirects, but the owner API still checks publication selectors when storing or disabling a pairing (`docs/specs/workstream-gui.md:266-275,330-355`). Within one publication, a delayed or retried confirmation can arrive after a disable or replacement and restore the previously revoked destination under a fresh pairing ID. The proof retries the old redirect after replacement and never exercises a delayed or replayed owner mutation.
+PROPOSAL: Bind each pairing mutation to the pairing state the owner saw and recheck it at commit in the same ordering as publication and revocation. Exercise delayed confirmation, lost-response retry and stale disable against a replacement in the same revision.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Design (The local service and authority, Installed candidate), AC-05 and AC-06, Test Plan AC-05
+EVIDENCE: The revised AC-05 row requires every fixture secret to be absent from “all other roles’ output.” The design requires the authenticated owner CLI to print the publisher capability on its controlling terminal (`docs/specs/workstream-gui.md:149-156,399`). The row also says “on-disk state” without distinguishing the authentication secrets from the TLS keys the design requires in protected storage (`docs/specs/workstream-gui.md:114-119,129-137`).
+PROPOSAL: Name the permitted channels for each secret and make the absence assertions against every other channel. Check that the protected TLS keys remain in their designated storage and that the publisher capability appears only on the authorized terminal during issuance and through its intended authentication path.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Background, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-02 and AC-03, Test Plan AC-02, AC-03 and AC-08, Open Questions
+EVIDENCE: The revision reduces repeat pairing only where a decision already has an unambiguous stable source ID. The Mac pilot’s Cookie wait entry has no such identifier, and the current Markdown reader hashes the title and detail, which can collide for two distinct questions (`plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:96-123`). The existing procedure runs routine status passes before admissions and after worker reports (`plugins/vh-adlc/references/orchestrate.md:108-119`). A synthetic stable-ID fixture can pass while every routine publication of the pilot decision still clears its link. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Ask the owner whether to accept per-publication pairing for the current Markdown format or adopt a durable decision identifier that the previous reader can tolerate. Demonstrate the chosen behavior with a fixture in the pilot’s actual format.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08, Sources
+EVIDENCE: The revision replaces the repository numeric ID with a GraphQL node ID and persists both node IDs for later reopening and rename checks (`docs/specs/workstream-gui.md:214-228,294-299`). GitHub documents two ID encodings for the same object and a header that selects the new encoding. The spec leaves activation, publication and reopening free to use different encodings, which can reject the same source as a different one. [GitHub’s GraphQL node ID migration guide](https://docs.github.com/en/graphql/guides/migrating-graphql-global-node-ids)
+PROPOSAL: Specify one canonical opaque ID representation across activation, publication, rename verification and reopening. Verify that an encoding change cannot make the same issue appear to belong to a different store.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Background), Scope, Design (The status pass and snapshot, Installed candidate), AC-02 and AC-08, Test Plan AC-02 and AC-08, Sources
+EVIDENCE: The revised query selects the body and both IDs, but the current Mac Markdown reader also requires `title` and `updatedAt` and uses the latter to interpret dated history (`plugins/vh-adlc/scripts/workstream/github.ts:34-38`, `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:153-169`). The spec leaves those inputs undefined for the new read. GitHub’s schema supports all the fields, but the citation beside the claimed #179 probe is a general guide. The local `gh api graphql` attempt stopped for lack of authentication, so I could verify the schema but could not reproduce the stated response. [GitHub GraphQL Issue fields](https://docs.github.com/en/graphql/reference/issues#issue)
+PROPOSAL: Select the metadata needed by the Markdown adapter from the same verified issue object, or define how the new reader handles the pilot without it. Cite the probe command and a redacted response summary, and use that shape in the publisher proof.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context (Owner summary, Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revision requires continuous presence and an unambiguous stable ID for carry-forward, and limits fallback IDs to one publication (`docs/specs/workstream-gui.md:235-254`). The proof checks two ID-less questions in one view and an uninterrupted refresh of a stable question. It can pass if a fallback pairing survives a refresh, or if a stable pairing reappears after the question was missing or ambiguous.
+PROPOSAL: Publish the next view after pairing a question without a stable ID and require it to be unpaired. For a stable ID, publish a gap or ambiguous view, then restore the original decision and require a new confirmation.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-06, Test Plan AC-02 and AC-04
+EVIDENCE: The revision introduces a standalone refresh that writes to the hub and lets the project procedure request it (`docs/specs/workstream-gui.md:187-211`). The existing status pass checks plugin freshness first, and the upgrade rule says a stale orchestrator writes nothing (`plugins/vh-adlc/references/orchestrate.md:108-114,166-178`). The standalone path can be implemented without that check, leaving a stale session able to publish with its still-active capability.
+PROPOSAL: Apply the existing freshness gate before either entry point can publish. Exercise an authorized harness that becomes stale after a candidate update and verify that it leaves the hub unchanged.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The status pass and snapshot, Finding a question and opening its chat), AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised AC-02 proof checks whether a fresh attempt can publish after a clock correction and whether a delayed attempt is rejected. It drops the explicit check that an in-progress report gets no extra eligible time in the browser or redirect route, and that a stale report stays stale after the clock moves back (`docs/specs/workstream-gui.md:282-290,303-319,396`). Publication ordering can pass while either link-authorization path still uses wall-clock time alone.
+PROPOSAL: Measure eligibility in the retained browser view and the redirect route after a correction between observation and commit. Move the wall clock back after the same report expires and require both paths to keep the link disabled.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-04, Test Plan AC-04
+EVIDENCE: AC-04 requires zero model calls, harness sends and GitHub writes from dashboard reads and unsupported operations. The revised proof checks “zero unauthorized sends or writes” and exercises the ordinary workflow with publication enabled and disabled without requiring the disabled run to produce no hub write (`docs/specs/workstream-gui.md:381-398`). It can pass with a model call or with publication enabled regardless of the owner’s launch choice.
+PROPOSAL: Count model calls, harness sends and forge writes explicitly during dashboard reads and unsupported requests. Require ordinary status and dated-answer recording to succeed in both launch modes, with zero hub publications in the disabled mode.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-06 and AC-08, Test Plan AC-05, AC-06 and AC-08
+EVIDENCE: The revision makes the capability grant-scoped, invalidates it on restart or withdrawal and conveys the replacement only at launch (`docs/specs/workstream-gui.md:149-177`). The restart summary omits relaunching the orchestrator. AC-08 puts authenticated prior receipt lookup before its activation step, even though the new capability is issued only after activation (`docs/specs/workstream-gui.md:48-51,277-283,401`).
+PROPOSAL: State that the owner activates the replacement grant and launches the publisher with its new capability before looking up a prior receipt or publishing again. Verify the old running harness is refused and the newly authorized launch can retrieve the receipt before it publishes a fresh view.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The status pass and snapshot, Finding a question and opening its chat), AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised AC-02 row replaces checks for duplicate IDs, future observation times and unsupported schemas with general “field errors.” These refusals remain required by the design (`docs/specs/workstream-gui.md:246-254,282-292,308-310`). An implementation could satisfy the row by returning a field error for a missing value while accepting ambiguous IDs, an invalid observation time or an unsupported version.
+PROPOSAL: Name each retained refusal and require the expected field error where applicable, with no revision advance or receipt for the rejected request.
 
 ## Sources
 
