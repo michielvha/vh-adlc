@@ -2,7 +2,7 @@
 status: draft
 status_description: "The first milestone keeps the private Mac dashboard and requires trusted HTTPS. The revised milestone awaits independent review."
 issue: null
-goal: "An owner opens a private Mac dashboard, sees the latest verified workstream status and choices, and can open the enrolled Claude chat to answer."
+goal: "An owner opens a private Mac dashboard, sees the latest verified workstream status and choices, and can open the Claude chat the owner verified for that publication."
 covers:
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
@@ -23,14 +23,15 @@ covers:
 The Workstream GUI is meant to bring decisions from different machines and coding harnesses
 into one place. The first milestone runs on your Mac. Open **Needs you** to see current
 questions, including ones that have no assigned session yet. Compare the options and the
-recommendation, then use **Open chat** to answer in the verified Claude session.
+recommendation. Once you verify the chat for a question in the displayed publication,
+use **Open chat** to answer there. A later publication needs a new pairing in this milestone.
 
-The orchestrator checks for the active hub grant before gathering facts. After the ordinary
-ledger edit, it runs the installed workstream CLI to publish the verified view. Both hub
-calls share a five-second wait budget. The dashboard adds no fields or writes to GitHub.
-Scheduling, handoffs and answer recording still use the existing procedure. If the API goes
-offline, the orchestrator can continue that procedure and the dashboard shows that its view
-is out of date.
+The orchestrator can run a read-only dashboard refresh with its existing status procedure.
+It uses the installed CLI to check the grant before gathering facts and to publish the
+verified view afterward. Both hub calls share a five-second wait budget. That refresh
+adds no GitHub writes. Scheduling, handoffs and answer recording use their existing
+authority and procedure independently. If the hub goes offline, the dashboard ages
+and the orchestrator can carry on.
 
 The dashboard has a fresh loopback HTTPS hostname and owner password for each run.
 The browser verifies the hostname against the certificate before sign-in. You establish
@@ -42,11 +43,10 @@ session from its Remote Control status panel. An unpaired question stays visible
 its answer channel. Reports expire after an owner-approved interval, which defaults
 to two hours.
 
-An ordinary restart keeps the published view and enrollment, including disabled
-pairings. Activate a new grant and publish a fresh report before chat links return.
-If the database must be replaced, the status pass can rebuild from the history still
-available in the ordinary ledger and its evidence sources. Missing history is labelled.
-Pair sessions again to open them from the dashboard.
+An ordinary restart keeps the published view and receipts. Activate a new grant,
+publish a fresh report and confirm its links before opening a chat. A replacement
+database rebuilds the view from surviving source evidence. Rebuilt history is
+labelled as limited to that evidence.
 
 The feature list below keeps the rest of the design visible. The next reviewable increments
 add devices and harnesses, in-dashboard replies, and finally the option to move the durable
@@ -77,15 +77,15 @@ the Mac milestone. Each later increment gets its own reviewed scope and proof be
 
 | Increment | Feature and end state |
 | --- | --- |
-| 1. Private Mac queue | The local status pass publishes progress, active work, blockers, outcomes, decision history and all current questions. The browser uses trusted HTTPS on loopback. Options have a recommendation when one was recorded. Verified Claude chat links let the owner answer any choice natively. |
+| 1. Private Mac queue | The local status pass publishes progress, active work, blockers, outcomes, decision history and all current questions. The browser uses trusted HTTPS on loopback. Options have a recommendation when one was recorded. The owner verifies a native Claude link for the current publication and can then answer any choice there. |
 | 2. Devices and harnesses | Keep the hub on the Mac and use authenticated HTTPS over the owner's private network. Enroll existing sessions by explicit device, harness and native identity. Device presence, freshness and revocation work independently. Verify real Claude Code and Codex on two machines and make room for other harness adapters. |
 | 3. Direct replies | The owner can choose any eligible option, see its exact text and destination, and confirm in the dashboard. Bind confirmation to the exact option, revision and native route. Show queued, confirmed, rejected and uncertain receipts. Prove that retargeting, retries and interrupted sends cannot redirect or repeat an answer. Native chat links remain available. |
 | 4. Durable private queue | Move an opted-in workstream's scheduling state, handoffs and private answer history to the hub. Preview historical import, keep unverified history distinct, and fence the old writer and sender at cutover. Prove backup, authorization and recovery before the hub becomes authoritative. GitHub remains the issue and PR tracker. |
 
 ## Scope
 
-- Serve one opted-in workstream to its owner over trusted HTTPS on Mac loopback. Display verified status, history and all current questions. Support a native session link for an explicitly paired Claude Code chat.
-- Add a versioned local publisher to the existing status pass. The published snapshot contains verified findings and clearly labelled historical claims. The existing ledger remains the source for coordination and dated answers. Private hub access adds no separate GitHub write authority.
+- Serve one opted-in workstream to its owner over trusted HTTPS on Mac loopback. Display verified status, history and all current questions. Support a native session link the owner verifies for the exact published question.
+- Add a versioned local publisher to the orchestrator's read-only dashboard refresh. The published snapshot contains verified findings and clearly labelled historical claims. The existing ledger remains the source for coordination and dated answers. Private hub access adds no separate GitHub write authority.
 - Not handled: remote access, other-device enrollment, Codex and additional harness adapters in this milestone. They depend on proving the local contract first.
 - Not handled: dashboard sends, reply reservations, migration and historical import. Owners answer in the native chat and can continue relying on the existing ledger during the first milestone.
 - Keep the planned verification local. CI/CD changes are deferred by the owner.
@@ -135,11 +135,14 @@ credential files and TLS private key. Require the private key to reside in the p
 directory. Fail closed before using private state or starting listeners if any check fails.
 The owner account and root are trusted.
 
-Before replacing any stale socket or handoff file, acquire an exclusive write transaction
-on a separate SQLite instance-lock database in the protected directory. Hold it while
-serving. A second process that cannot acquire it exits without touching live state.
-The OS releases the transaction lock on exit. Clients connect only to the socket in the
-protected grant directory and ignore retired browser addresses.
+Run only one hub per OS account for this milestone. Before opening any workstream
+store or replacing stale socket or handoff state, acquire an exclusive write
+transaction on the separate account-wide SQLite instance-lock database under the
+protected settings root. Hold it while serving. A second hub for any workstream exits
+before touching live state. The OS releases the lock on exit. The current hub database
+has the only live grant state, serialized with publish and link-authorization checks.
+There is no second grant registry. Clients use the protected socket and ignore retired
+browser addresses.
 
 Generate independent random per-run secrets of at least 128 bits for the browser, publisher
 and owner administration. The hub requires a foreground terminal on startup and presents
@@ -156,14 +159,17 @@ immutable bootstrap inputs. Changing them requires a new hub run and grant. The
 interval is part of the owner grant and defaults to two hours. Replacing the grant or
 stopping the hub clears eligibility to publish or open links from the previous grant.
 Reactivation requires a new verified report before links are available again.
-The Mac milestone supports one active publisher grant per OS account. The owner admin
-CLI activates that exact scope in the fixed protected settings directory under the OS
-account's real home. Activation, withdrawal and reading the selected binding are
-atomic in the local owner registry. Activation fails if a binding already exists.
-After an unclean exit, the owner may clear a stale binding only after confirming the
-old instance lock can be acquired. The helper opens the single selected binding before it reads
-the proposed source. A mismatch disables publication. It never searches other grants
-or defaults to a grant proposed by a repository or CLI argument.
+The owner configures one immutable invocation binding before startup in the
+protected settings directory. It names the canonical physical checkout root, the
+workspace, the workstream, the exact approved source and the selected socket directory.
+The installed launcher obtains the real invocation working directory from the OS
+before changing it. It accepts publication only from the bound worktree. It then
+compares the requested source and scope with the owner binding before reading the
+handoff token or requesting metadata. It never accepts scope or location overrides
+from the checkout, process arguments, environment or supplied report. A pass from
+another checkout cannot select this binding by proposing its source. The Mac owner's
+OS account is trusted when changing the local binding or deliberately invoking commands
+from its selected checkout.
 
 Launch credential-bearing commands through the installed launcher before entering Bun.
 Use the owner-selected absolute Bun binary, installed script and trusted working
@@ -191,40 +197,35 @@ out-of-scope selector returns 404. These checks cover retained and cached data.
 
 ### The status pass and snapshot
 
-When enabled, the status pass starts a publish attempt for its ordinary ledger before
-gathering the facts. The installed helper reads authenticated metadata over the socket.
-The metadata gives the configured source, expiry interval, store ID, current revision and
-active grant ID. Bind the attempt to that grant, store and revision before observing its facts.
-At grant activation, bind the canonical ledger locator to the GitHub origin, GitHub repository
-numeric ID and issue node ID. When reading the ordinary ledger, take both IDs from authenticated
-forge responses and match the grant before building the view. Bind those IDs to the snapshot
-envelope and the persisted store. A locator that now resolves to a different identity cannot
-publish. For a same-ID rename, stop the hub, verify the new locator returns the two
-recorded forge IDs, start the same store with the confirmed locator and activate a new
-owner grant. The boot comparison uses stable IDs, so it preserves the view, receipts
-and pairings. A different repository ID after a transfer requires a new store and
-owner grant. [GitHub issue response](https://docs.github.com/en/rest/issues/issues#get-an-issue) It verifies worker reports and forge status, performs the ordinary ledger edit and
-submits the view. The feature never adds metadata to that edit or issues its own
-GitHub write. The hub checks the workspace, workstream and canonical issue in the
-payload against the grant as well as checking the requested path and role. The
-orchestrator continues coordination and dated answer recording through the current rule.
-Limit time spent waiting on the hub to five seconds total per pass, including metadata
-and publishing. The ordinary pass continues regardless of publication. Report a
-confirmed refusal separately from an unconfirmed publication. A timeout or lost response
-can mean the hub has already committed. An older successful snapshot ages normally.
-On the next pass, read hub metadata and verify fresh source facts. Do not automatically
-replay a request from an earlier pass.
+The orchestration instructions add an opt-in read-only dashboard refresh route to
+the status pass. The route can run by itself and has no forge write step. Use the
+same read verification as a status pass and send its ordinary status summary if the
+hub is unavailable. The route does not call, require or change the separate ordinary
+ledger edit. Existing scheduling and dated answer recording continue under the
+existing procedure. The dashboard grant conveys no issue write permission.
 
-Use stable work-item, question and choice IDs. For session continuity, resolve the
-verified answer destination by its exact native Remote Control session ID, using the
-URL shown by that session's own status panel or supplied by that session through a
-verified host path. The hub derives the session key from that ID and matches an
-owner-approved binding in SQLite. The typed local snapshot may carry that ID, but
-neither the publisher nor the status pass adds it or any dashboard key to GitHub.
-If the pass cannot attest a native identity, publish the question without a verified
-route. A matching title, branch, worktree or local display descriptor is insufficient.
-The hub keeps the previous pairing for the same native ID through orchestrator
-handoff and rename. A different ID needs owner confirmation even if the labels match.
+The installed helper starts an attempt on the authenticated socket API. The hub
+returns metadata and creates an attempt ID bound to the active grant, store, current revision and a
+monotonic start time before the pass observes facts. At grant activation bind the
+ledger locator to the GitHub origin, repository numeric ID and issue node ID. Take
+both IDs from the actual source read and match the grant before building the view.
+Include them in the snapshot and persist them with the store. A locator that resolves
+to a different identity stops the refresh without writing the forge or publishing.
+For a same-ID rename, stop the hub, verify the new locator resolves to the recorded IDs,
+start the same store with the owner-confirmed locator and activate a new grant. The
+view and receipts survive. A different repository ID requires a new store and grant.
+[GitHub issue response](https://docs.github.com/en/rest/issues/issues#get-an-issue)
+
+Limit time waiting for hub metadata and publishing to five seconds total per pass.
+Distinguish a confirmed refusal from an unconfirmed publish after timeout or lost
+response. The latter may already have committed. On the next pass read metadata
+again and verify fresh facts. An older successful view ages normally.
+
+Use stable work-item, question and choice IDs when the source gives enough evidence.
+A session may be associated with a work item for display. Published data does not
+attest a native chat's identity or establish a usable native destination. An owner
+pairs a question with a native chat under the current publication through the admin
+API. The pairing cannot carry over to a later publication.
 
 A snapshot records current sessions and workstream questions, earlier decisions, and
 outcomes with evidence. Each question includes its target and revision when the source
@@ -232,23 +233,23 @@ names one, the action requested, what each option authorizes, its effects, the r
 and the recorded recommendation if any. Session assignment and exact option reply wording
 are optional. Show “Not recorded” for an absent target or answer channel. Omit the
 recommendation marker and exact reply text when absent. Keep each actual choice.
-Require unique question and session IDs in the view and unique choice IDs within a
-question. Refuse duplicate IDs. If the reported assignment cannot be verified against a
-unique session key, retain the question as unassigned.
+Require unique question and display session IDs in the view and unique choice IDs within
+a question. Refuse duplicate IDs. Retain an unresolved assignment as an unassigned question.
 Published report text cannot supply native links or change local pairings.
 
 A delivery is verified when the status pass confirms its merge, release, or
 completed non-code outcome using the relevant forge record or recorded owner decision.
 Collect evidence from the current ledger and its accessible referenced records.
 Save the outcome date and evidence pointer in the local view and retain earlier
-verified outcomes through routine view updates. A rebuild can show only facts it can
-verify again from existing records. Mark missing or unreadable history incomplete
-and show unverified claims as such. A later unchecked claim and a finished session
+verified outcomes through routine view updates. A rebuilt view is limited to facts verifiable from surviving records. Label history
+as limited after rebuilding and flag a specific gap when a surviving pointer is
+unreadable. Show unverified claims as such. A later unchecked claim and a finished session
 alone cannot become the latest verified delivery. Derive active work, blockers and
 next steps from verified session facts. This milestone adds no outcome record to GitHub.
 
 The versioned publish request carries the schema version, source identity, store ID,
-active grant ID, stable event ID, expected revision and validated view. Serialize the
+active grant ID, attempt ID, stable event ID, expected revision and validated view.
+The server retains attempt IDs in memory until their granted interval expires. Serialize the
 final scope, grant, store, event and revision checks, revision advance, view replacement
 and receipt insert in one SQLite write transaction. Grant withdrawal,
 activation and pairing disable serialize through that same state boundary. Authorize a
@@ -271,8 +272,8 @@ unsupported request schemas return 422 with the field name. Ill-formed JSON retu
 Use one UTC RFC 3339 formatter at millisecond precision in API responses, and accept
 RFC 3339 request offsets. Keep distinct observation time and receipt time.
 
-Ordinary restart preserves the view, pairings and disabled state, store ID, revision
-and receipts. A new empty store gets a new store ID, so delayed prior writes fail.
+Ordinary restart preserves the view, store ID, revision and receipts.
+Active links are scoped to the original grant and publication. A new empty store gets a new store ID, so delayed prior writes fail.
 If the database cannot be opened, report unavailable. Rebuild the view with a new empty
 store and a verified pass. It has no pairings until the owner pairs sessions again.
 Persist the source and scope IDs with the store. Reject startup if the operator points
@@ -285,14 +286,14 @@ Ignore results and failures from requests superseded by a newer refresh. The gra
 owner-controlled expiry interval determines how long a report can offer links. It
 defaults to two hours and can be shorter than the ordinary status cadence. Repo
 procedure cannot extend it. No reports while idle means the last view ages normally.
-Expire links at the verified observation time plus the granted interval. Reject
-observations later than the hub's receipt time. Rejecting future values and basing
-expiry on observation keeps a delayed report from gaining a fresh interval. At commit
-translate the remaining age into a monotonic deadline for the running hub and check it
-alongside wall-clock expiry. Once stale, the same report cannot regain eligibility.
-The server uses that rule for reads and redirects. The browser uses server state and
-monotonic elapsed time for a report it retains. A restart preserves old reports as stale
-until a new grant and publication. Publish the interval in the authorized
+Expire links at the earlier of the verified observation’s wall-clock deadline and the
+hub monotonic attempt start plus the granted interval. Reject a future observation and
+a new write with a mismatched or expired attempt. Compute eligible age from the server's
+attempt start, which predates the source read. A wall-clock change during verification
+cannot extend that age. Once stale, the same report cannot regain eligibility. The
+server uses that rule for reads and redirects. The browser uses returned age and
+monotonic elapsed time for a report it retains. A restart keeps old reports stale until
+a new grant and publication. Publish the interval in the authorized
 view. Show the time the orchestrator verified its
 facts separately from the last successful browser read. A failed read retains the last
 successful view in memory. Mark a report stale on expiry or grant withdrawal even if
@@ -305,20 +306,20 @@ the hub still responds.
 | Empty | The authorized store can be read and has no published report yet. |
 | Unavailable | The hub could not load the view and there is no retained report. |
 | Needs you | All unanswered questions in the displayed report, including ones without a paired session. Closed, historic and attention-only rows stay out. |
-| Open chat | A link to the exact Claude session paired to that question in the displayed report. It opens the native chat and does not indicate whether Claude is connected. |
+| Open chat | A link to the exact Claude session the owner paired to that question in the displayed report. It opens the native chat and does not indicate whether Claude is connected. |
 
-An owner selects the local snapshot's session whose exact native ID the pass verified
-and uses the installed admin CLI to pair it with its Claude Remote Control session. Copy the URL from the intended session's status
-panel. Derive the native ID from its `https://claude.ai/code/` path. The CLI rejects user
-information and unsupported hosts or paths. It discards query strings and fragments
-before showing the canonical URL, and asks the owner to open it and verify the intended
-session before confirming. If that canonical URL cannot open it, leave it unpaired.
-The owner API independently enforces the same HTTPS origin, supported session path,
-no credentials, query or fragment, and agreement with the supplied native ID. Only owner administration
-can add or disable a pairing.
-Persist the immutable key-to-native-ID association in the store and refuse attempts to
-replace it. To recover a retired native route, add the replacement as a new session and
-have the orchestrator retarget the question on its next pass.
+The owner opens the intended Claude session using the answer channel shown on
+the question and copies the Remote Control URL from that native session's status panel.
+In the local admin CLI select the exact current store, grant, revision and question ID.
+Show the question text and canonical destination for confirmation. The owner verifies
+that they refer to the same decision. The CLI parses the native ID from the HTTPS
+`claude.ai/code/` path, refuses user information and unsupported hosts or paths and
+drops queries and fragments before confirmation. If that canonical URL cannot open
+the intended chat, leave the question unpaired. The owner API enforces the same URL
+rules and checks all publication selectors before storing or disabling a pairing. It
+takes no candidate URL from session messages or published text. A new revision, a new
+grant or store, or a retired session needs a new owner confirmation. The later device
+milestone can add automatic pairing from independently verified harness identity.
 
 Render every report-controlled field as inert text, including session names, blockers,
 next steps, questions and historical entries. Only validated HTTPS issue and PR source
@@ -327,7 +328,7 @@ with no verified routing remain readable. **Open chat** navigates to an authenti
 same-origin route with the displayed store ID, grant ID, revision and question ID. The
 hub redirects only when all four values resolve to an open question in the stored view
 under the current grant, the report is within its expiry interval, and the owner-approved
-pairing is still active. Send no referrer to the provider. A changed view or revoked
+pairing for those exact four selectors is still active. Send no referrer to the provider. A changed view or revoked
 pairing brings up a refresh instruction without a redirect. This check covers updates
 already published to the hub. The displayed time
 tells the owner what the orchestrator has checked so far. If Claude reports a disconnected
@@ -338,7 +339,7 @@ reconnects or pairs the replacement. [Claude Code Remote Control](https://code.c
 
 The [Claude marketplace](../../.claude-plugin/marketplace.json) and
 [Codex marketplace](../../.agents/plugins/marketplace.json) source `plugins/vh-adlc`.
-The hub, CLI and assets ship together through that payload. Rehearse installing and updating
+The hub, trusted CLI launcher and assets ship together through that payload. Rehearse installing and updating
 a candidate from a local fixture of both marketplace sources, with Bun as the runtime.
 Verify from a directory that cannot see the source checkout. Keep the new seeded browser
 fixtures under `tests/vh-adlc/workstream/`. The
@@ -359,22 +360,22 @@ Reuse one interactive browser preview and close it during cleanup.
 - [ ] AC-01: The owner sees the latest verified delivery, active work, a specific blocker and next step, with earlier outcomes and decisions reachable at desktop and phone widths. **Needs you** includes every current question as defined in the glossary.
 - [ ] AC-02: The normal opted-in status pass publishes a scoped view to the private hub and refreshes an open dashboard. Replays and conflicts preserve the intended revision. Fresh, stale, empty and unavailable match the glossary.
 - [ ] AC-03: A question shows the action requested and recorded target, revision, effects, authorizations, recommendation, exact reply text and answer channel when present. Missing values follow the display rules. **Open chat** has the glossary meaning and opens only the exact paired native session under the latest published revision. Unpaired or unverified questions remain readable.
-- [ ] AC-04: Reading the dashboard or attempting an unsupported operation triggers no model call, harness send or GitHub write. The ordinary ledger workflow remains intact with and without the optional local publisher.
+- [ ] AC-04: Reading the dashboard or attempting an unsupported operation triggers no model call, harness send or GitHub write. The ordinary ledger workflow remains intact. The optional dashboard refresh itself performs no forge write, including on source identity changes.
 - [ ] AC-05: The Mac owner signs in only over trusted loopback HTTPS and only with the current run's browser password. The page and data cannot be embedded or read from a foreign origin even with that password. Credentials stay within their intended channels.
 - [ ] AC-06: Browser, publisher and owner administration credentials are bound to their roles and scope. Publication honors the owner's exact source and socket grant. Requests that cross a boundary fail before accessing or mutating data, including retained state and pairings.
-- [ ] AC-08: An ordinary service restart preserves the last committed view, receipt lookup and owner-approved pairings. The next verified status pass can rebuild an empty store. Rebuilding the view has no additional effect on the source ledger or native chats.
+- [ ] AC-08: An ordinary service restart preserves the last committed view and receipt lookup. Active links require fresh confirmation under a new grant and publication. The next verified status pass can rebuild an empty store. Rebuilding the view has no additional effect on the source ledger or native chats.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
 | AC-01 | Extend `tests/vh-adlc/workstream/browser-smoke.mjs` to launch the installed hub and publisher. Seed a verified outcome, later unchecked claim, completed session without delivery, active work, named blocker and next step. Verify each overview field and its history, then check the exact **Needs you** set with assigned, unenrolled, unassigned, closed and attention-only entries. Inspect populated, stale, empty and unavailable captures at 1440 × 900 and 390 × 844. Check keyboard focus, reading order, reachable controls, clipping and horizontal overflow. Use browser zoom controls in an isolated profile for a manual 200 percent check. Record effective viewport and verify the question text remains readable and its link operable. |
-| AC-02 | Ask a disposable orchestrator using the installed skill for `status` with an authorized ledger, verified work item and owner grant. Observe its usual ledger update and the page refresh. Publish a session update and retain outcomes. Lose a receipt before and after database commit, replace the installed helper, then verify the next pass publishes freshly observed facts. Replay exact bytes within one grant. Check the original and replay receipts are identical and only one revision exists. Race distinct events on one base revision, interrupt between the transactional view and receipt writes, delay an already observed pass, and try tied timestamps, duplicate question IDs, older dates and invalid schemas. Check field errors and UTC response times. Use the default and a shorter owner-granted expiry. Reject future observations, show delayed reports as expired, and step the wall clock backward after expiry. Verify both the browser and redirect stay stale. Change the repository cadence while the hub is reachable and verify it cannot extend expiry. Delay a previous refresh across a tab return and assert that its payload or failure cannot change the newer view. Verify first-load empty and unavailable, and retained stale and recovery. |
-| AC-03 | Use Chromium for the populated flow and Firefox for sign-in, native navigation and recovery. Assert the requested action, exact displayed target, revision, effects, authorization, recommendation, reply text and channel of a revision-specific question. Check every informal choice, the missing target and channel labels, and the absence of missing recommendation and reply text. Pair a disposable Claude session using the observed status-panel URL shape and open the canonical session. Try duplicate titles, mismatched native ID and URL, forged links and an unresolved assignment. Verify a same-native-session rename and takeover preserves the pairing. Give a replacement a different native ID with identical descriptors and verify it has no link until the owner pairs it. Verify a missing or unattested native ID has no link. Retarget while a tab is hidden and try the old link after publication. Pause a redirect before final authorization, disable the pairing through the admin CLI at the same revision and require no redirect on resume. Try a forbidden owner-API destination with an otherwise matching ID. Check the recorded channel when Claude disconnects with the report still fresh. |
-| AC-04 | Exercise hostile text in questions, sessions, blockers, next steps and history. Observe browser and server requests during refresh and an unsupported send. Verify inert rendering and zero unauthorized outbound requests. Run the ordinary pass without a grant, with a grant and with a hub stalled after accepting the connection. Assert that hub waits consume no more than five seconds and the ordinary ledger and answer procedure completes. In the lost response rehearsal distinguish a confirmed refusal from an unconfirmed commit, then verify the next pass uses a fresh observation. Put a benign preload in checkout Bun config, add environment overrides, and change the procedure locator to a different issue with its own configured grant. Verify the preload is inert and the helper never selects that grant. Change a forge locator between read and ordinary edit and verify no dashboard metadata is sent to either issue. |
-| AC-05 | Use Chromium and Firefox with certificate validation enabled. Sign in under the trusted fixture identity. Keep an authenticated tab open at shutdown and reuse the port with a plaintext listener, an untrusted TLS listener and a listener whose trusted certificate is valid for the loopback IP but has the wrong DNS name. Verify neither receives an HTTP request or credential, alters the stored view or opens a chat. Check a missing, expired and wrong-name certificate refuses hub startup without an HTTP fallback. Restart and separately retry the old browser password, publisher token and owner admin secret. Check successful owner administration with the new secret via its no-echo prompt. Present otherwise valid credentials while changing one of Host, Origin or Fetch Metadata per request and try embedding. Inspect no-store, noninteractive refusal, permissions and absence of credentials from browser API data, errors, URLs and logs. Try an unsafe parent, symlink or a nominally 0700 directory with an ACL granting another account search or read. Verify refusal before opening private files or connecting. Check owner-only SQLite and sidecar modes and ACLs in the normal case. |
-| AC-06 | Use two workstreams in one workspace and another workspace with colliding labels. Try all roles on wrong routes, scopes and pairings. Keep path, workspace, workstream and token correct. Reuse the allowed locator with a different forge-issued identity, try a repository transfer, then vary only the body scope IDs. Exercise the same-ID rename with explicit owner confirmation and verify the existing store opens only for the recorded forge IDs. Check no data leak or revision change. Check unauthorized requests against fresh and retained data. Pause a publish and redirect after initial checks and before final authorization. Then withdraw through the admin CLI. Resume both and verify no commit or redirect. Check that wrong roles cannot look up receipts. Reactivate with the owner CLI and require a new report. |
-| AC-08 | Restart on the same database. Verify rotated credentials, installed helper reconnection, prior receipt lookup and refusal of prior-grant writes. Restart with an active and a disabled pairing. Verify the retained report is stale, then activate a new grant and publish a fresh report to check only the active pairing opens. A second hub attempt must leave the active socket and handoff untouched. A disposable listener on the old browser port receives no publisher request. Refuse reopening for another source issue or scope, an old grant write or pairing remap. Kill a write before commit and retain the view. Follow an existing ledger outcome link, verify it, then replace the latest session report in an ordinary pass. Rebuild without the database and recover history still verifiable in existing records. Label missing evidence. Reject an old store write and keep questions readable before re-pairing. Replay an old link's path with the current origin, password and repeated revision and question ID to verify the old store and grant cannot redirect. Rehearse the old reader against the unchanged ledger shape and observe no feature GitHub writes or chat replies. |
+| AC-02 | Run the installed read-only dashboard refresh from the bound worktree against an authorized disposable ledger. Observe the page refresh and no forge write. Publish a session update and retain earlier outcomes. Lose a receipt before and after database commit. Replace the helper and verify the next pass observes fresh facts. Replay exact bytes and check same receipt, one revision. Race distinct events against one base, interrupt between transactional view and receipt writes, and delay an already observed pass. Reject duplicate IDs, tied or future dates and unsupported schema. Step the wall clock backward before commit and again after expiry. Verify the attempt's monotonic age controls browser state and redirects. Verify field errors and UTC timestamps, owner-granted expiry, delayed earlier fetches, empty and unavailable first reads, and stale and recovery. |
+| AC-03 | Use Chromium for the populated flow and Firefox for sign-in, navigation and recovery. Assert action, target, revision, effects, authorization, recommendation, reply text and channel for an exact revision question. Verify every informal option and omitted values. Pair the current question in the admin CLI using the disposable chat's actual Remote Control panel. Verify the opened chat. Try duplicate titles, unassigned questions, forged publisher URLs and a replacement worker that reports a real ID already paired elsewhere. Only the owner's explicit pairing adds a link. Publish a replacement view with identical display descriptors and verify the old link cannot open it. With an otherwise valid redirect vary only the store ID, then only the grant ID. Pause a redirect before final authorization, disable the pairing and verify no redirect. Try a prohibited owner-API destination with an agreeing native ID. Check the recorded channel when Claude disconnects. |
+| AC-04 | Render hostile text fixtures in questions, sessions, blockers, next steps and history. Observe browser and server traffic through refresh and an unsupported send. Verify inert rendering and zero unauthorized outbound requests. Run the read-only refresh without a grant, with a grant and with a hub stalled after accepting a connection. Verify the five-second total wait bound, status summary and distinct rejection and unconfirmed-commit reports. From worktree A with B the sole active grant, supply B's scope and source through procedure edits, arguments and environment files. Add a benign checkout Bun preload. Verify refusal before metadata or credential reads and no preload execution. Change the forge locator after the read starts and verify neither issue receives an edit and ordinary status reporting still returns. |
+| AC-05 | Use Chromium and Firefox with certificate validation enabled. Sign in on the trusted per-run hostname. Keep a tab open through shutdown and reuse its port with plaintext and untrusted TLS listeners and a listener with a trusted certificate for the IP but the wrong DNS name. Verify none receives an HTTP request or credential, alters the view or opens a chat. Start the actual hub again on the same port in the fixture. Compare printed origins and verify the old tab cannot authenticate, refresh or redirect against the new run. Check missing, expired or wrong-name certificate refusal and no HTTP fallback. Exercise rotation of each role secret separately, the no-echo admin prompt, independent Host, Origin and Fetch Metadata refusals, embedding, no-store and permissions. Try unsafe ancestors, symlinks and nominal 0700 with an ACL granting another account search. Verify no private file or socket access before refusal. |
+| AC-06 | Use distinct workspace and workstream fixtures with colliding labels. Try every role on wrong routes, scopes and pairings. Hold credentials, path and scope fixed while varying only the forge IDs for the same locator, then test a transfer and wrong body scope. Reopen the same store after a confirmed same-ID rename and inspect the retained view and receipt. Require new owner confirmation for links under the new grant. Check fresh and retained data and wrong-role receipt denial. Pause publish and redirect after initial checks. Abort withdrawal before commit, then repeat with withdrawal committed. Verify results reflect the single database ordering. Try a competing hub for another workstream during withdrawal and require lock refusal. Reactivate and require fresh publication. |
+| AC-08 | Restart on the same database. Verify rotated credentials, protected socket reconnection, prior receipt lookup and refusal of an old-grant write. Verify the retained view is stale and its previous link cannot open. Activate, publish again and pair explicitly. A competing hub leaves the live socket and handoff untouched. A listener on the retired browser port receives no publisher traffic. Refuse reopening for another source identity. Seed a named delivery and a dated decision whose evidence pointers survive an ordinary status edit. Verify them, replace a latest session report and rebuild without the database. Assert both named entries and a separate inaccessible pointer labelled unknown. Reject a delayed old-store write and keep questions readable before pairing. Rehearse the previous reader against an unchanged mixed-format ledger. Observe no dashboard forge write or chat send. |
 
 ## Tasks
 
