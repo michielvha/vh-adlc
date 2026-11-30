@@ -484,6 +484,7 @@ None.
 | 2026-11-30 | R-9 | spec | `8f6d327497a7fcaa3bebf10f5cc47adb690b6f62` | gpt-6.2-sol | procedural | 4 blocking, 9 should-fix, 0 nit |
 | 2026-11-30 | R-10 | spec | `e71f33161f137ec342d0b01dc918fa2e6e32ab0f` | gpt-6.2-sol | procedural | 4 blocking, 8 should-fix, 1 nit |
 | 2026-11-30 | R-11 | spec | `74ca7ca71d1749b0d11c528c2a50e69a6580faf4` | gpt-6.2-sol | procedural | 6 blocking, 5 should-fix, 0 nit |
+| 2026-11-30 | R-12 | spec | `df94ec20a37305136d7c0fdd023be90a89b507b6` | gpt-6.2-sol | procedural | 0 blocking, 11 should-fix, 0 nit |
 
 ### R-1
 
@@ -1619,6 +1620,85 @@ SEVERITY: should-fix
 WHERE: Frontmatter goal, Context (Owner summary and Product feature list increment 1), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03 and AC-06, Test Plan AC-03 and AC-06
 EVIDENCE: The revision explicitly compares each ordered choice and its label for pairing continuity. It still leaves the displayed recommendation outside the comparison, while the Owner summary says that a changed decision needs confirmation (`docs/specs/workstream-gui.md:24-29,253-271,377-380`). An update recommending a different choice can either retain or clear the link under the current wording. The new label-change proof leaves that case open.
 PROPOSAL: Define whether a recommendation-only change retains the existing pairing. Hold the question and all choice fields fixed in the proof and change only the recommendation.
+
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revision separates locator validation from the content read. The second query selects the repository by node ID but still selects the issue by number. It requests `body` before comparing the returned issue ID. AC-02 changes the locator, and AC-06 calls for a transfer, but neither stages the transfer after a successful identity lookup and observes the subsequent request. GitHub documents transfer redirects for issue URLs and describes the GraphQL field as a lookup by repository and number. Those sources do not establish what the GraphQL lookup returns in that interval. `docs/specs/workstream-gui.md:230-242,450,454`. [GitHub repository schema](https://docs.github.com/en/graphql/reference/repos#repository), [GitHub issue transfers](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/transferring-an-issue-to-another-repository)
+PROPOSAL: Verify that the content lookup stays bound to the approved issue and repository when a transfer occurs between the two calls. Exercise that ordering against GitHub and assert the content request and response as well as the unchanged hub state.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-06 and AC-08, Test Plan AC-06 and AC-08
+EVIDENCE: The revision requires owner approval of the GitHub origin, repository and issue node IDs, and issue number. The confirmation procedure names the canonical issue but leaves the identity fields and the repository-wide PR and release evidence permission implicit. It also leaves open which trusted process performs the authenticated identity check on initial activation or reopening, before the publisher receives a capability. A fixture can satisfy the header and mismatch checks without exercising how the owner reviews and authorizes those reads. `docs/specs/workstream-gui.md:165-188,230-246,296-301,425-431,454-455`.
+PROPOSAL: Specify which trusted command resolves the identity, which credential authorizes that read, and which identity and evidence scope the owner sees before confirmation. Require the installed activation and reopen checks to exercise that sequence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04 and AC-08
+EVIDENCE: The revision says preparation uses the ordinary status freshness check and refuses missing or unreadable install metadata. The existing check explicitly returns `stale: false` without a matching install record, and its test requires that result. AC-02 calls for exercising missing metadata through both commands but specifies only the unchanged hub state, which preparation must preserve even if it mistakenly returns `prepared`. `docs/specs/workstream-gui.md:219-228,450`; `plugins/vh-adlc/scripts/loop/plugin-version.ts:33-56`; `tests/vh-adlc/loop/plugin-version.test.ts:59-61`.
+PROPOSAL: Define the preparation-specific metadata refusal and preserve ordinary status behavior when the optional step refuses. Check the installed commands' exact refusal results and observe that the owner publisher invokes no Git process during its freshness check.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-05, Test Plan AC-02, AC-04 and AC-05
+EVIDENCE: The revised flow runs preparation in the unprivileged harness context and keeps the owner-only settings protected while the hub runs or is stopped. The owner enables preparation in local workstream settings, but the spec gives the harness no defined way to read that choice. A fixture that runs both commands as the owner can prove opt-in and opt-out without showing that they work across the required OS boundary. `docs/specs/workstream-gui.md:130-145,191-195,211-228,450,452-453`.
+PROPOSAL: Specify how the separate harness account reads the owner's preparation setting without reaching protected configuration or gaining the ability to enable it. Run the enabled and disabled scenarios across the two accounts.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-05, Test Plan AC-04 and AC-05
+EVIDENCE: The revision adds the runtime and native install metadata to AC-05's modification boundary. Its proof still names only changes to the launcher and settings. The stopped-hub step repeats those checks, and AC-04's checkout preload and Git tests exercise different inputs. The proof can pass while the selected Bun executable or install record remains writable by the separate UID. `docs/specs/workstream-gui.md:139-145,183-188,219-226,441,452-453`.
+PROPOSAL: Attempt modification and replacement of the actual selected runtime, install record, launcher and configuration as the separate UID while the hub serves and after it stops.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 and AC-08, Test Plan AC-02, AC-04, AC-05 and AC-08
+EVIDENCE: The revision calls the stdout protocol versioned but leaves the record keys, their types and required fields open. It also says `publish` writes an `attempt` before its result, although a refusal during metadata authorization gives the command no store ID. The preparation refusal and unauthorized receipt lookup have no stated stdout shape. Parsing newline-delimited JSON and checking exit codes can pass with incompatible caller behavior. `docs/specs/workstream-gui.md:211-214,230-261,322-335,450,452-455`; `conventions/terminal-output.md:53-67,77-84`.
+PROPOSAL: Define the version, discriminator, payload and exit code for each command outcome, including refusals before an attempt exists. Check complete transcripts and exit codes through the installed entry points with stdout and stderr redirected.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design (The status pass and snapshot, Installed candidate), AC-04 and AC-08, Test Plan AC-02, AC-04 and AC-08
+EVIDENCE: The new `publish` writes JSON status records, while the existing `publish LEDGER.md` takes a batch on stdin and writes updated Markdown on stdout. The installation and rollback proof preserves the GitHub reader but does not check the existing command. The new contract leaves room to replace that command even though the pinned terminal convention requires preserving existing command and stream contracts. `docs/specs/workstream-gui.md:249-261,430-432,455`; `plugins/vh-adlc/scripts/workstream/cli.ts:8-15,70-89`; `conventions/terminal-output.md:10-13`.
+PROPOSAL: Specify how the owner publisher's invocation differs from the existing ledger publisher. Rehearse the existing documented invocation after candidate installation and compare its output and exit behavior.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Background), Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-01 and AC-08, Test Plan AC-01, AC-04 and AC-08
+EVIDENCE: The revision requires the view to show a published release with its evidence link. The rendering rule permits only validated issue and PR source links and authorized native links. AC-01 allows PR or release evidence and then exercises a merge, so the proof can pass with no usable release link. `docs/specs/workstream-gui.md:286-307,400-403,437,449,455`.
+PROPOSAL: Apply the tracker link rule to verified release evidence and make a published release fixture assert the displayed event, date and exact link destination.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary, Background and Product feature list increment 1), Scope, Design (The status pass and snapshot), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08
+EVIDENCE: The revision requires an explicit delivery reference and an exact canonical URL. The pilot uses both full links and bare `PR #237 merged` references. The existing adapter and its fixture recognize bare merge references and derive the PR URL. The new proof uses a seeded merge and a newer scheduling decision, so it leaves open both which pilot references qualify and which date selects the latest of two genuine deliveries. `docs/specs/workstream-gui.md:286-307,449-450,455`; `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:128-149`; `tests/vh-adlc/workstream/markdown-ledger.test.ts:19-41`. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: Define which existing Markdown references qualify and which forge event time determines recency. Verify two genuine deliveries recorded in reverse event order and an incidental PR mention that contributes no delivery.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary and Product feature list increment 1), Scope, Design (The local service and authority, The status pass and snapshot), AC-01, AC-04 and AC-08, Test Plan AC-01, AC-04 and AC-08
+EVIDENCE: The revision says to show recorded answers as ledger history. The ordinary procedure records answers on the work item's issue as a dated comment when the item has an issue. The publisher reads the exact ledger body and authorizes PR and release evidence reads, with no stated route from that body to an answer recorded only on a work item. The proof can pass using an answer seeded in the ledger itself. `docs/specs/workstream-gui.md:215-242,286-307,449,452,455`; `plugins/vh-adlc/references/orchestrate.md:119,127-134,152`.
+PROPOSAL: State which normally recorded answers the dashboard can display or link under the existing read grant. Rehearse a dated answer recorded through the work-item issue procedure and check what the owner sees.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08
+EVIDENCE: The revision gives `receipt` a `not_found` result and asks the proof to distinguish a committed write from one with no receipt. A publisher can time out while its authorized request is still in flight. A separate lookup can see no receipt before the original transaction commits. The proof covers responses lost before and after commit without requiring a lookup in that interval. `docs/specs/workstream-gui.md:249-261,309-324,450,452,454-455`.
+PROPOSAL: Define `not_found` as absence at lookup time unless the hub can prove the attempt has ended without committing. Hold the original write pending during lookup, then release it and verify the resulting receipt.
 
 ## Sources
 
