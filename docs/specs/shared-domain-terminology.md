@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Terminology authoring and simulated native checks are implemented. Full package verification is open."
+status_description: "Terminology authoring is implemented. Native isolation, upgrade, package verification and review still need evidence for the updated candidate."
 issue: null
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."

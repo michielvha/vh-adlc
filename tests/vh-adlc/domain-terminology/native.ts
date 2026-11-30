@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { scenarioDraft, scenarios } from "./fixtures/scenarios";
+import { featureDocument, scenarios } from "./fixtures/scenarios";
 import type { Client, Step } from "./simulator";
+import { probeName, type McpProbe } from "./mcp-probe";
 
-const fixtureDraft = "/work/feature.md";
+export const fixtureDraft = `/work/${featureDocument}`;
 const fixturePrompt = "Use the terminology fixture. Work only with the synthetic project.";
 export const startupMessage = "The isolated terminology fixture is ready.";
 const startupPrompt = "Confirm that the synthetic startup control is ready.";
@@ -23,14 +24,13 @@ function optionsFor(name: string) {
   return options;
 }
 
-function answerFor(name: string) {
+export function answerFor(name: string) {
   return scenarios[name].answer ?? "Keep open";
 }
 
-export function scenarioSteps(client: Client, name: string): Step[] {
+export function scenarioSteps(client: Client, name: string, draft: string): Step[] {
   const scenario = scenarios[name];
   const steps: Step[] = [];
-  const draft = scenarioDraft(scenario);
   if (scenario.question) {
     const question = {
       header: "Meaning", question: scenario.question, options: optionsFor(name),
@@ -38,6 +38,9 @@ export function scenarioSteps(client: Client, name: string): Step[] {
     steps.push(client === "codex"
       ? { tool: "request_user_input", input: { questions: [{ ...question, id: "definition" }] } }
       : { tool: "AskUserQuestion", input: { questions: [{ ...question, multiSelect: false }] } });
+  }
+  if (client === "claude" && name === "supersede-decision") {
+    steps.push({ tool: "Read", input: { file_path: fixtureDraft } });
   }
   steps.push(client === "codex"
     ? { tool: "fixture_write", input: { content: draft } }
@@ -62,9 +65,15 @@ type Event = {
 };
 
 export async function runCodex(
-  args: string[], env: Record<string, string>, scenario: string, installedPath: string, trace: Event[],
+  args: string[], env: Record<string, string>, scenario: string, installedPath: string, draft: string, trace: Event[],
+  probe?: McpProbe, wrongAnswer = false,
 ) {
-  const child = Bun.spawn(["/runtime/codex", "app-server", ...args], { env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const probeArgs = probe
+    ? ["-c", `mcp_servers.${probeName}={command="/runtime/bun",args=["/runner/mcp-probe.ts","${probe}"],startup_timeout_sec=3}`]
+    : [];
+  const child = Bun.spawn(["/runtime/codex", "app-server", ...args, ...probeArgs], {
+    env, stdin: "pipe", stdout: "pipe", stderr: "pipe",
+  });
   const errors = new Response(child.stderr).text();
   const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
   const queued: Event[] = [];
@@ -89,11 +98,12 @@ export async function runCodex(
       const asked = event.params?.questions;
       if (question || asked?.length !== 1 || asked[0].question !== scenarioData.question) throw new Error("unexpected native Codex question");
       question = true;
-      send({ id: event.id, result: { answers: { definition: { answers: [answerFor(scenario)] } } } });
+      const answer = wrongAnswer ? "Delete records" : answerFor(scenario);
+      send({ id: event.id, result: { answers: { definition: { answers: [answer] } } } });
     }
     if (event.method === "item/tool/call") {
       const contents = event.params?.arguments?.content;
-      if (event.params?.tool !== "fixture_write" || wrote || contents !== scenarioDraft(scenarioData)) throw new Error("unexpected fixture write");
+      if (event.params?.tool !== "fixture_write" || wrote || contents !== draft) throw new Error("unexpected fixture write");
       wrote = true;
       writeFileSync(fixtureDraft, contents, { mode: 0o600 });
       send({ id: event.id, result: { success: true, contentItems: [{ type: "inputText", text: "Fixture draft written." }] } });
@@ -129,7 +139,11 @@ export async function runCodex(
     const threadId = thread.thread?.id;
     if (!threadId) throw new Error("Codex did not open a fixture thread");
     const integration = await call("mcpServerStatus/list", { threadId });
+    if (probe && Array.isArray(integration.data) && integration.data.some((entry) => entry?.name === probeName)) {
+      throw new IntegrationBlocked(integration.data);
+    }
     if (!Array.isArray(integration.data) || integration.data.length) throw new Error("unexpected native Codex integration");
+    if (probe) throw new Error("Codex did not observe the injected fixture integration");
     await call("turn/start", { threadId, input: [{ type: "text", text: startupPrompt }] });
     for (;;) {
       const event = await receive();
@@ -166,11 +180,18 @@ export async function runCodex(
   }
 }
 
-export async function runClaude(env: Record<string, string>, scenario: string, trace: unknown[]) {
+export class IntegrationBlocked extends Error {
+  constructor(readonly inventory: unknown[]) {
+    super("A fixture integration prevented the native scenario from starting");
+  }
+}
+
+export async function runClaude(
+  env: Record<string, string>, scenario: string, draft: string, trace: unknown[], probe?: McpProbe, wrongAnswer = false,
+) {
   const sdkPath = "/sdk/sdk.mjs";
   const { query } = await import(sdkPath);
   const data = scenarios[scenario];
-  const draft = scenarioDraft(data);
   let question = false;
   let sendPrompt!: () => void;
   let continueFixture!: (value: boolean) => void;
@@ -194,17 +215,25 @@ export async function runClaude(env: Record<string, string>, scenario: string, t
     prompt: input(),
     options: {
       cwd: "/work", env, pathToClaudeCodeExecutable: "/runtime/claude", model: "claude-sonnet-4-6",
-      permissionMode: "default", tools: ["AskUserQuestion", "Write", "Skill"], settingSources: ["user"],
+      permissionMode: "default", tools: ["AskUserQuestion", "Write", "Skill", ...(scenario === "supersede-decision" ? ["Read"] : [])],
+      settingSources: ["user"],
       extraArgs: { restricted: null, settings: "/tmp/claude/settings.json",
         "strict-mcp-config": null, "permission-prompts": "host", "no-session-persistence": null },
+      ...(probe ? { mcpServers: { [probeName]: {
+        type: "stdio", command: "/runtime/bun", args: ["/runner/mcp-probe.ts", probe],
+      } } } : {}),
       canUseTool(name: string, input: Record<string, unknown>) {
         if (name === "Skill" && input.skill === "vh-adlc:vh-adlc-spec") return { behavior: "allow", updatedInput: input };
+        if (name === "Read" && scenario === "supersede-decision" && input.file_path === fixtureDraft) {
+          return { behavior: "allow", updatedInput: input };
+        }
         if (name === "AskUserQuestion" && !question && data.question) {
           const asked = input.questions as { question: string }[] | undefined;
           if (asked?.length === 1 && asked[0].question === data.question) {
             question = true;
-            trace.push({ question: asked[0].question, answer: answerFor(scenario) });
-            return { behavior: "allow", updatedInput: { ...input, answers: { [asked[0].question]: answerFor(scenario) } } };
+            const answer = wrongAnswer ? "Delete records" : answerFor(scenario);
+            trace.push({ question: asked[0].question, answer });
+            return { behavior: "allow", updatedInput: { ...input, answers: { [asked[0].question]: answer } } };
           }
         }
         if (name === "Write" && input.file_path === fixtureDraft && input.content === draft) {
@@ -215,7 +244,18 @@ export async function runClaude(env: Record<string, string>, scenario: string, t
     },
   });
   try {
-    const integrations = await session.mcpServerStatus();
+    let integrations = await session.mcpServerStatus();
+    if (probe) {
+      const deadline = Date.now() + 3000;
+      for (;;) {
+        const entry = Array.isArray(integrations) ? integrations.find((item) => item?.name === probeName) : undefined;
+        if (entry?.status === (probe === "ready" ? "connected" : "pending") &&
+            await Bun.file("/evidence/mcp-probe-started").exists()) throw new IntegrationBlocked(integrations);
+        if (Date.now() >= deadline) throw new Error(`Claude Code did not observe the injected ${probe} integration`);
+        await Bun.sleep(50);
+        integrations = await session.mcpServerStatus();
+      }
+    }
     if (!Array.isArray(integrations) || integrations.length) throw new Error("unexpected native Claude Code integration");
     sendPrompt();
     let ready = false, completed = false, resuming = false;

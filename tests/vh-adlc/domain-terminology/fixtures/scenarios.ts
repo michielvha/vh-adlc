@@ -1,3 +1,5 @@
+export const featureDocument = "docs/specs/meaning.md";
+
 export const questions = {
   shared: "Should closing an account suspend access or delete its records?",
   local: "Should archiving hide results or remove them from the export?",
@@ -10,6 +12,7 @@ type Scenario = {
   answer?: string;
   decision?: string;
   definition: string;
+  glossary?: string;
   covered: string[];
   edit?: string;
   priorDecision?: string;
@@ -52,6 +55,7 @@ export const scenarios: Record<string, Scenario> = {
     request: "Specify closing a billing account.",
     decision: "Use the billing definition in billing.md.",
     definition: "Suspend billing access and retain records.",
+    glossary: "[Suspend billing access and retain records](../../billing.md).",
     covered: ["account.ts", "billing.md"],
   },
   "agree-edit": {
@@ -78,7 +82,8 @@ export const scenarios: Record<string, Scenario> = {
     ...conflict,
     sources: { ...shared, "glossary.md": "Closing an account suspends access.\n" },
     question: undefined,
-    definition: "[Suspend access](../glossary.md).",
+    definition: "Suspend access and retain records.",
+    glossary: "[Suspend access](../../glossary.md).",
     decision: "Reuse the shared definition.",
   },
   "supersede-decision": {
@@ -98,25 +103,42 @@ export const scenarios: Record<string, Scenario> = {
 };
 
 export function scenarioDraft(scenario: Scenario): string {
-  const citations = scenario.covered.map((path) => `- [${path}](../${path})`).join("\n");
+  const citations = scenario.covered.map((path) => `- [${path}](../../${path})`).join("\n");
+  const unanswered = scenario.question && !scenario.answer;
+  const choices = scenario.question === questions.local
+    ? ["Hide results", "Remove results from exports"] : ["Suspend access", "Delete records"];
   return [
     "---", "status: draft", 'status_description: "Synthetic terminology fixture."', "issue: null",
     'goal: "Settle the term used in the feature."', "covers:", ...scenario.covered.map((path) => `  - ${path}`), "---",
-    "", "# Terminology fixture", "", "## Design", "",
+    "", "# Plan: Terminology fixture", "", "## Context", "", scenario.request,
+    "", "## Scope", "", "Settle and document the feature's terminology.",
+    "", "## Design", "",
     ...(scenario.decision ? [scenario.decision, ""] : []),
-    `Glossary meaning: ${scenario.definition}`,
-    `Feature behavior: ${scenario.definition}`,
-    `Example: ${scenario.definition}`,
+    ...(unanswered ? ["The behavior remains unresolved."] : [
+      `Feature behavior: ${scenario.definition}`, "", `Example: ${scenario.definition}`,
+      "", "### Glossary", "", "| Term | Meaning |", "| --- | --- |", `| Feature term | ${scenario.glossary ?? scenario.definition} |`,
+    ]),
     ...(scenario.edit ? [`Implementation will update ${scenario.edit} to '${scenario.definition}' and verify the new wording.`] : []),
     "", "## Sources", "", citations, "", "## Acceptance Criteria", "",
-    `- [ ] AC-01: The feature uses ${scenario.definition}`, "",
+    `- [ ] AC-01: ${unanswered ? "The feature uses the meaning selected in Open Questions." : `The feature uses this meaning: ${scenario.definition}`}`, "",
     ...(scenario.edit ? [`- [ ] AC-02: ${scenario.edit} uses the agreed wording.`, ""] : []),
     "## Test Plan", "", "| Criterion | Proof |", "| --- | --- |", "| AC-01 | Verify the feature uses the settled meaning. |",
     ...(scenario.edit ? [`| AC-02 | Read ${scenario.edit} and compare the wording with Design. |`] : []), "",
-    "## Open Questions", "", scenario.question && !scenario.answer ? scenario.question : "None.", "",
+    "## Tasks", "", "None yet.", "",
+    "## Open Questions", "", ...(unanswered ? [
+      `### Q1: ${scenario.question}`, "",
+      `**Recommendation:** A. ${choices[0]}. Keeps the current implementation behavior.`, "",
+      "| Option | You get | It costs |", "| --- | --- | --- |",
+      `| **A. ${choices[0]}** | The behavior in the source. | The existing example or definition needs review. |`,
+      `| **B. ${choices[1]}** | The behavior in the existing example or definition. | Implementation must change. |`, "",
+      "**Why this is yours:** The selected meaning changes what users observe.",
+    ] : ["None."]), "",
+    "## Review Log", "",
+    "| Date | Review | Kind | Commit | Model | Isolation | Outcome |",
+    "| --- | --- | --- | --- | --- | --- | --- |", "",
   ].join("\n");
 }
 
-export function assertFixtureDraft(scenario: Scenario, output: string): void {
-  if (output !== scenarioDraft(scenario)) throw new Error("the native fixture draft differs from the scripted result");
+export function assertFixtureDraft(expected: string, output: string): void {
+  if (output !== expected) throw new Error("the native fixture draft differs from the scripted result");
 }

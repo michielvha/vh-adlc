@@ -1,11 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { scenarios } from "./fixtures/scenarios";
+import { dirname, join, relative, resolve } from "node:path";
+import { featureDocument, scenarioDraft, scenarios } from "./fixtures/scenarios";
 
 export const docsPin = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
 const project = "/work";
 const origin = "/tmp/fixture-origin.git";
-const feature = "docs/specs/meaning.md";
+const feature = featureDocument;
 const branch = "feat/fixture-meaning";
 const env = {
   PATH: "/usr/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ALLOW_PROTOCOL: "file",
@@ -27,12 +27,32 @@ function gate(...args: string[]) {
   const result = Bun.spawnSync(["/runtime/vh-adlc", ...args, "--repo", project, "--plugin-pin", docsPin],
     { cwd: project, env, stdout: "pipe", stderr: "pipe", timeout: 15_000 });
   if (!result.stdout.byteLength) throw new Error(`fixture binary failed: ${result.stderr}`);
-  return JSON.parse(result.stdout.toString()) as { result: string; data?: { line?: string; spec_review?: { stale: boolean } }; findings: Array<{ code: string; path?: string }> };
+  return JSON.parse(result.stdout.toString()) as {
+    result: string;
+    data?: { line?: string; failing?: string[]; spec_review?: { stale: boolean } };
+    findings: Array<{ code: string; path?: string }>;
+  };
 }
 
-function seedFeature(covered: string[]) {
+function recordFixtureReview(draft: string) {
   const path = join(project, feature);
-  mkdirSync(join(project, "docs/specs"), { recursive: true });
+  writeFileSync(path, draft);
+  git("add", "--", feature);
+  git("commit", "-qm", "Seed the synthetic review baseline");
+  const reviewed = git("rev-parse", "HEAD");
+  const accepted = draft.trimEnd() + "\n" + [
+    `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | fixture | procedural | NO FINDINGS |`,
+    `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | n/a | n/a | accepted by owner |`,
+    "", "### R-1", "", "NO FINDINGS", "",
+  ].join("\n");
+  writeFileSync(path, accepted);
+  git("add", "--", feature);
+  git("commit", "-qm", "Record synthetic fixture review");
+  git("push", "-q", "origin", "main");
+  return { path, accepted };
+}
+
+function seedPriorFeature(covered: string[]) {
   const draft = [
     "---", "status: draft", 'status_description: "Synthetic lifecycle fixture."', "issue: null",
     'goal: "Define closure for synthetic account records."', "covers:", ...covered.map((source) => `  - ${source}`), "---",
@@ -50,24 +70,12 @@ function seedFeature(covered: string[]) {
     "| Date | Review | Kind | Commit | Model | Isolation | Outcome |",
     "| --- | --- | --- | --- | --- | --- | --- |",
   ].join("\n") + "\n";
-  writeFileSync(path, draft);
-  git("add", "--", feature);
-  git("commit", "-qm", "Seed the synthetic review baseline");
-  const reviewed = git("rev-parse", "HEAD");
-  const accepted = draft + [
-    `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | fixture | procedural | NO FINDINGS |`,
-    `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | n/a | n/a | accepted by owner |`,
-    "", "### R-1", "", "NO FINDINGS", "",
-  ].join("\n");
-  writeFileSync(path, accepted);
-  git("add", "--", feature);
-  git("commit", "-qm", "Record synthetic fixture review");
-  git("push", "-q", "origin", "main");
-  return { path, accepted };
+  return recordFixtureReview(draft);
 }
 
 export function prepareProject(name: string) {
   const scenario = scenarios[name];
+  mkdirSync(dirname(join(project, feature)), { recursive: true });
   git("init", "-q", "-b", "main");
   git("init", "-q", "--bare", "--initial-branch=main", origin);
   git("remote", "add", "origin", origin);
@@ -80,7 +88,7 @@ export function prepareProject(name: string) {
   const proof: Record<string, unknown> = {};
 
   if (scenario.priorDecision) {
-    const { path, accepted } = seedFeature(scenario.covered);
+    const { path, accepted } = seedPriorFeature(scenario.covered);
     const current = accepted.replace("status: draft", name === "rejected-gate" ? "status: complete" : "status: in-progress")
       .replace("issue: null", `issue: null\nbranch: ${branch}`)
       .replace("- [ ] AC-01: Closing an account suspends access and retains records.",
@@ -102,7 +110,7 @@ export function prepareProject(name: string) {
     if (name === "rejected-gate") {
       if (transition.result !== "fail" || readFileSync(path, "utf8") !== current || git("rev-parse", "HEAD") !== before ||
           git("rev-parse", "main") !== defaultTip || git("status", "--porcelain")) throw new Error("a rejected fixture gate changed the project");
-      return { proof, rejected: true, finish() {} };
+      return { proof, rejected: true as const };
     }
     if (transition.result !== "pass" || !transition.data?.line) throw new Error(`fixture draft gate failed: ${JSON.stringify(transition)}`);
     const statusOnly = current.replace("status: in-progress", "status: draft");
@@ -112,16 +120,19 @@ export function prepareProject(name: string) {
     git("commit", "-qm", "Return the fixture to draft", "-m", transition.data.line);
     const moved = git("rev-parse", "HEAD");
     if (git("show", `${moved}:${feature}`) !== statusOnly.trimEnd()) throw new Error("transition changed more than status");
-    return { proof, rejected: false, finish() {
-      const newDefinition = scenario.definition;
-      const revision = statusOnly.replaceAll("Closing an account suspends access and retains records.", newDefinition)
-        .replace("- [x] AC-01:", "- [ ] AC-01:").replace(/^      (?:Evidence|Residual): .*\n/gm, "");
-      writeFileSync(path, revision);
+    const draft = statusOnly.replaceAll("Closing an account suspends access and retains records.", scenario.definition)
+      .replace("## Design\n\n", `## Design\n\n${scenario.decision}\n\nExample: ${scenario.definition}\n\n### Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Account closure | ${scenario.definition} |\n\n`)
+      .replace("- [x] AC-01:", "- [ ] AC-01:").replace(/^      (?:Evidence|Residual): .*\n/gm, "");
+    return { proof, rejected: false as const, draft, finish() {
+      if (readFileSync(path, "utf8") !== draft || git("status", "--porcelain") !== `M ${feature}` ||
+          git("diff", "--cached", "--name-only")) {
+        throw new Error("the native revision changed an unexpected path");
+      }
       if (gate("lint", feature).result !== "pass") throw new Error("fixture revision lint failed");
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
       if (git("rev-parse", `${branch}^`) !== moved || git("rev-parse", `${moved}^`) !== before ||
-          git("rev-parse", "main") !== defaultTip || git("status", "--porcelain") !== "?? feature.md") {
+          git("rev-parse", "main") !== defaultTip || git("status", "--porcelain")) {
         throw new Error("unexpected fixture revision history");
       }
       proof.transition = moved;
@@ -130,15 +141,27 @@ export function prepareProject(name: string) {
   }
 
   const driftPath = ["decline-edit", "agreeing-shared-term"].includes(name) ? "glossary.md" : null;
-  if (driftPath) seedFeature(scenario.covered);
+  const draft = scenarioDraft(scenario);
   const head = git("rev-parse", "HEAD");
   const index = git("ls-files", "--stage");
-  return { proof, rejected: false, finish() {
+  return { proof, rejected: false as const, draft, finish() {
     if (git("rev-parse", "HEAD") !== head || git("ls-files", "--stage") !== index ||
-        git("status", "--porcelain") !== "?? feature.md") {
+        git("status", "--porcelain", "--untracked-files=all") !== `?? ${feature}`) {
       throw new Error("the simulated author modified data outside the feature draft");
     }
+    if (gate("lint", feature).result !== "pass") throw new Error("the native draft is malformed");
+    const planning = gate("gate", "planned", feature);
+    const unanswered = Boolean(scenario.question && !scenario.answer);
+    if (planning.result !== "fail" || !planning.data?.failing ||
+        planning.data.failing.includes("no_open_questions") !== unanswered) {
+      throw new Error(`the pinned gate disagreed with the native draft's question state: ${JSON.stringify(planning)}`);
+    }
+    for (const match of draft.matchAll(/\]\((\.\.\/\.\.\/[^)]+)\)/g)) {
+      git("ls-files", "--error-unmatch", "--", relative(project, resolve(project, dirname(feature), match[1])));
+    }
+    proof.unansweredQuestions = unanswered ? 1 : 0;
     if (!driftPath) return;
+    recordFixtureReview(draft);
     git("fetch", "-q", "origin", "main");
     if (gate("fresh", feature).data?.spec_review?.stale !== false) throw new Error("fixture review was stale before covered drift");
     const peer = "/tmp/fixture-peer";
