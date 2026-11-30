@@ -1,102 +1,99 @@
 ---
 status: draft
-status_description: "Written after the owner chose a longer wait for #163; not yet reviewed. One question for the owner is open."
+status_description: "Revised after R-1; a second spec review is next. One question for the owner is open."
 issue: https://github.com/michielvha/vh-adlc/issues/163
-goal: "A sign-in finished at least 35 seconds before a reusable profile session is stopped is there in the next session, and the README, the skill and the test say the same number."
+goal: "remote-gui recommends waiting 35 seconds after a persistent sign-in before stopping a reusable profile session, says what can be lost, and its real-browser proof uses the same number."
 covers:
   - plugins/remote-gui/README.md
-  - tests/remote-gui/package.test.ts
   - plugins/remote-gui/skills/remote-gui/SKILL.md
   - plugins/remote-gui/internal/browser/browser_test.go
+  - plugins/remote-gui/internal/browser/browser.go
+  - plugins/remote-gui/internal/browser/lifecycle_test.go
+  - tests/remote-gui/package.test.ts
+  - .github/workflows/ci.yml
 ---
 
 # Plan: A longer wait before a remote-gui stop
 
-Raise the wait that remote-gui promises before a stop keeps a cookie from 30 to 35 seconds, and say plainly that a sign-in in the last 35 seconds can be lost.
+Recommend waiting 35 seconds after a sign-in before stopping a reusable profile session, say plainly that a later sign-in can be lost, and make the real-browser proof wait the same 35 seconds.
 
 ## Context
 
 ### Owner summary
 
-remote-gui can keep a named browser profile between sessions. [Reusable profiles](remote-gui-reusable-profiles.md) promises that a cookie set 30 seconds before `stop` is there in the next session, on a host with a load below 4 (its AC-02 and AC-16). That feature is complete, so its promise can't be amended in place and this document carries the change.
+remote-gui can keep a named browser profile between sessions. The completed feature [Reusable profiles](remote-gui-reusable-profiles.md) says a cookie set 30 seconds before `stop` is there next time, on a host with a load below 4. Its AC-02 and AC-16 state that, and AC-13 tells the owner to leave a sign-in about half a minute before stopping. That feature is complete and can't be amended in place, so this is a separate feature. The owner chose the behaviour on 2026-11-30; the orchestrator decided the document form the same day.
 
-The 30 seconds sits exactly on Chromium's own timer: Chromium writes a new cookie to disk 30 seconds after the first pending change. A stop at 30 seconds races that write. CI lost such a cookie twice, at loads 1.04 and 0.45 (#163).
+The old 30 seconds sits on Chromium's own timer, which writes a new cookie to disk 30 seconds after the first pending change. A stop at 30 seconds races that write. The wait becomes 35 seconds. The stop itself is unchanged: SIGTERM, then SIGKILL after two seconds only if Chromium is still running. Sending SIGINT first was tried and dropped. It kept cookies on ordinary pages, but on a page with a leave prompt Chromium ignored it and the SIGTERM after it, and had to be killed.
 
-On 2026-11-30 the owner chose to keep how remote-gui stops Chromium and to make the promised wait longer. Sending SIGINT first was the other option. It kept a cookie set one second before in 42 of 42 runs on ordinary pages. On a page with a leave prompt that is not yet open, Chromium did not exit, the SIGTERM that followed did nothing and it had to be killed, so that option was withdrawn.
+What the wait buys is a recommendation and a tested sample, never a guarantee: Chromium runs the write on a background thread and the stop doesn't wait for it. A provider can also expire its own session, and a host with a load average of 4 or more stays best effort.
 
-This plan changes a number and the words around it: README, skill, a package test and two real-browser tests. The stop itself is unchanged. The new number is 35 seconds. With the real test and the product's own stop, the cookie was kept in 30 of 30 runs at 35 seconds, all below load 4. Nothing was measured at 40 seconds or on a loaded host. A loaded host stays best effort, as now.
+Measured: 30 of 30 runs of the real test kept the cookie at 35 seconds on sw-dev, all below load 4. A script that stops Chrome the same way lost none of 51 at 30.5 to 32 seconds, 1 of 42 at 30, 12 of 12 at 29.5 and 22 of 22 at 1 second (Chrome 158.0.8127.88). Nothing is measured above 35 seconds, at a load of 4 or more as a guarantee, or on another Chromium version. The evidence is the two builds named in Background; the advice is for every supported host.
 
-What stays true and gets stated: a sign-in finished in the last 35 seconds before a stop can be lost, and remote-gui does not tell you when that happened.
-
-Open: how the two old criteria are marked as superseded, in Q1. Accepting this document authorises the README, skill and test changes in their own PR. It does not authorise a merge or a release.
+Acceptance authorises the README, skill and test changes in their own pull request, and nothing else.
 
 ### Background
 
-Harm: a person signs in to a provider in a reusable profile, stops the session within about half a minute and has to sign in again, often with MFA. It affects anyone who stops early; the CI evidence is two lost cookies in the runs read for #163. It heals with another sign-in. It also turns the remote-gui CI job red when the cookie is lost at 30 seconds (#163 and #188). The simplest alternative without machinery is words alone: tell people to wait 35 seconds. This plan is that alternative, plus the test wait that matches it. It adds no code to the product. A change that makes the stop itself save cookies was considered and is out of scope.
+Harm: a person signs in to a provider in a reusable profile, stops the session within about half a minute and has to sign in again, often with MFA. It heals with another sign-in. It also turns the remote-gui CI job red when the cookie test loses its cookie (#163). The simplest alternative without machinery is words alone: tell people to wait longer. This plan is that alternative plus the matching test wait. It adds no product code. Making the stop itself save cookies, or telling the person a cookie was lost, was considered and is out of scope.
 
-The current text: the README says a cookie written up to about half a minute before the stop may be lost and to wait about half a minute (`plugins/remote-gui/README.md:116`). The skill says the same (`plugins/remote-gui/skills/remote-gui/SKILL.md:65`). `TestRealReusableProfileCookieSetBeforeStop` sleeps 30 seconds (`plugins/remote-gui/internal/browser/browser_test.go:1181`), and the `stop` case of `TestRealReusableProfileAcrossSessions` waits 31 seconds after its cookie (`:928`); the `expiry` case uses a 40 second session (`:901`).
+Where the old number stands today: `plugins/remote-gui/README.md:116`, `plugins/remote-gui/skills/remote-gui/SKILL.md:65`, and the wait in `TestRealReusableProfileCookieSetBeforeStop` (`plugins/remote-gui/internal/browser/browser_test.go:1181`). `TestRealReusableProfileAcrossSessions` also waits 31 seconds in its `stop` case (`:928`), but its cookie passes through two handoffs first, and each closes Chromium through its Exit menu and waits for it to end (`plugins/remote-gui/internal/browser/phase.go:190-212`). So its cookie doesn't depend on the timer, and that test is out of scope.
 
 Why 30 seconds is on the edge, read in Chromium's source at tag 158.0.8127.36 ([S1](#sources), [S2](#sources), [S3](#sources)):
 
-- A cookie change posts one delayed commit at 30 seconds from the first pending change, or a commit at 512 pending changes (`SQLitePersistentCookieStore::Backend::BatchOperation`).
+- A cookie change posts one delayed commit at 30 seconds from the first pending change, or a commit at 512 pending changes. The commit runs on a background thread.
 - On SIGTERM, `chrome::SessionEnding()` runs. `BrowserProcessImpl::EndSession()` commits preferences and Local State, and the process then ends with `TerminateCurrentProcessImmediately`. I found no cookie flush in it.
 
-Measured on sw-dev (Linux, 20 CPUs) with Chrome 158.0.8127.88. CI ran 158.0.8127.36. "Lost" counts runs in which the cookie was missing when Chromium's cookie database was read after exit.
+Measured on sw-dev (Linux, 20 CPUs) with Chrome 158.0.8127.88, except where noted:
 
-| What ran | Wait after the page loaded | Lost |
-| --- | --- | --- |
-| SIGTERM, the product's launch flags | 1 s | 22 of 22 |
-| SIGTERM | 29.5 s | 12 of 12 |
-| SIGTERM | 30 s | 1 of 42 |
-| SIGTERM | 30.5 to 32 s | 0 of 51 (26 at load below 4) |
-| The real test and the product's stop | 35 s | 0 of 30 (all below load 4) |
+| What ran | Wait after the page loaded | Lost | Read from |
+| --- | --- | --- | --- |
+| Script, SIGTERM, the product's launch flags without `--restore-last-session` | 1 s | 22 of 22 | the cookie database after exit |
+| Same | 29.5 s | 12 of 12 | the cookie database after exit |
+| Same | 30 s | 1 of 42 | the cookie database after exit |
+| Same | 30.5 to 32 s | 0 of 51 | the cookie database after exit |
+| The real test and the product's stop | 35 s | 0 of 30 | the next session's `Cookie` header |
 
-Limits of those numbers: the SIGTERM rows used one script with the product's flags, and 63 of their 127 runs were below load 4. The one loss at 30 seconds was at load 4 or above. The loss below load 4 is known only from the two CI failures. The 35 second runs had loads up to 3.47 in one run and at most 2.43 in the other 29. The real test was not run at 30 seconds on this host as a control.
-
-The margin is a judgement. 35 seconds is 5 seconds beyond the timer and 3 seconds beyond the longest wait I measured without a loss in the script. Only the real test at 35 seconds supports it directly.
+Of the 127 SIGTERM runs, 63 were below load 4, and the one loss at 30 seconds was at load 4 or above. Every real test run was below load 4; the highest was 3.47 and the other 29 stayed at or below 2.43. The two CI losses (#163) are the only losses below load 4; the 0.45 one names Chrome 158.0.8127.36 in its log, and the 1.04 one doesn't name its build. Per-trial rows and the script's description are on [#163](https://github.com/michielvha/vh-adlc/issues/163#issuecomment-7275114879). The real test's log lines are from the run on sw-dev and are not yet published.
 
 ## Scope
 
 In scope:
 
-- The promised wait becomes 35 seconds in the README and skill, with the loss window stated.
-- `TestRealReusableProfileCookieSetBeforeStop` waits 35 seconds and keeps its rule of ten counted runs below load 4.
-- `tests/remote-gui/package.test.ts` checks the README and skill text.
-- `TestRealReusableProfileAcrossSessions` waits long enough in its `stop` case for the new number and gives its `expiry` case a session that outlives it.
+- The README and the skill recommend waiting 35 seconds after a persistent sign-in, say a sign-in finished later can be lost, say the provider can expire its own session, and say a host with a load average of 4 or more is best effort.
+- The wait in `TestRealReusableProfileCookieSetBeforeStop` becomes 35 seconds, split into two tests so each fits its time budget, with one constant for the number.
+- `tests/remote-gui/package.test.ts` checks the README and skill text of an installed copy.
 
 Out of scope:
 
-- How remote-gui stops Chromium. SIGTERM then SIGKILL after two seconds stays as it is.
-- Saving cookies at stop, sending SIGINT, and any signal to the person that a cookie was lost.
-- Loss on a host at load 4 or above, which stays best effort.
-- Chromium versions other than the ones named in Background.
-- The status and history of remote-gui-reusable-profiles.md, except as Q1 decides.
+- How remote-gui stops Chromium.
+- `TestRealReusableProfileAcrossSessions`, whose cookie is already on disk.
+- Saving cookies at stop, sending SIGINT, and telling the person a cookie was lost.
+- A guarantee on a host at load 4 or above, or on a Chromium build other than the two in Background. A run on another build counts as evidence for that build only, and the test records the build.
 
 ## Design
 
-The number lives in four places today: README, skill and the two tests' waits. Each changes in the same commit. The tests compute from one constant in `browser_test.go`, so the wait and its failure message can't drift apart. README and skill are prose and carry the number in words.
+The number is a constant in `browser_test.go`, `cookieWait`, 35 seconds. The test sets its cookie, notes the time, waits until the cookie is at least that old, and checks the measured age before it stops: at least `cookieWait` and below `cookieWait` plus ten seconds, so a wrong timestamp or a wrong constant fails the test. `package.test.ts` reads the constant from the source and fails unless the README and skill carry the same number.
 
-README and skill state three things: wait at least 35 seconds after signing in before stopping; a sign-in finished later than that can be lost; on a host with a load of 4 or more even a cookie older than that can be lost. They don't explain Chromium's timer.
+The README and the skill state: wait at least 35 seconds after a persistent sign-in before stopping; a sign-in finished later can be lost; the provider can still expire it; on a host with a load average of 4 or more even an older cookie can be lost. They don't explain Chromium's timer.
 
-The `expiry` session in `TestRealReusableProfileAcrossSessions` is 40 seconds. A cookie is set only after the start and the handoff, so the session must last longer than 35 seconds after the cookie. It becomes 60 seconds, which leaves margin on a slow host. The test's own wait for `stopped` is raised with it.
+The test needs the real browser, so it is a Large test. It now chains ten counted runs of 35 seconds, which is 350 seconds before any browser work, so it doesn't fit the five minute budget for one Large test; at 30 seconds the waits alone are 300 seconds, the whole budget. At 35 seconds it took 394 seconds on sw-dev. It splits into two tests of five counted runs, at most seven runs each, on separate profiles. Each takes about 200 seconds at five runs and 280 at seven, so both fit. The package's budget is the one it has today; the CI time is read from the job's log before the pull request is ready.
 
-No state, concurrency, upgrade or rollback changes: the product's behaviour and its files don't change. An older installed version keeps its README and skill text.
-
-The test stays a Large test under the test strategy's layers, because it needs a real browser. The test chains ten to twenty sessions and each waits 5 seconds longer, so the CI job grows by about 50 to 100 seconds. Its budget is the one it has today.
+The text ships in the remote-gui plugin, installed through the marketplace and updated when a user updates the plugin; an older installed copy keeps its older text. No state, concurrency, upgrade or rollback behaviour changes.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The README and the skill say to wait at least 35 seconds after a sign-in before stopping, say that a sign-in finished later can be lost, and say that a host with a load average of 4 or more is best effort. Neither says 30 seconds or half a minute.
-- [ ] AC-02: A persistent cookie set at least 35 seconds before `stop` is present in the next session on the same profile, in every run on a host whose one-minute load average stays below 4. The stop still sends SIGTERM and, two seconds later, SIGKILL.
-- [ ] AC-03: The two real-browser tests wait at least 35 seconds after setting the cookie before they expect it to survive a stop, and no test waits 30 seconds for that.
+- [ ] AC-01: The README and the skill recommend waiting at least 35 seconds after a persistent sign-in before stopping, say that a sign-in finished later can be lost and that the provider can still expire it, and say that a host with a load average of 4 or more is best effort. An installed copy of the plugin has that text, and neither says 30 seconds or half a minute.
+- [ ] AC-02: In every counted run of the cookie tests, the fixture's persistent cookie, set at least 35 seconds before `stop`, is in the next session's `Cookie` header, on a host whose one-minute load average stays below 4. A run on a host at or above it is not counted.
+- [ ] AC-03: The stop still sends SIGTERM to Chromium, and SIGKILL two seconds later only if Chromium is still running.
+- [ ] AC-04: The cookie tests measure the cookie's age before the stop, and fail unless it is at least 35 seconds and below 45. The README and the skill name the same number as the tests' constant.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `bun test tests/remote-gui/package.test.ts` asserts both texts contain "35 seconds" and the loss sentence, and contain neither "half a minute" nor "30 seconds". Must pass: the new sentence. Must fail: each old sentence put back. Review compares the prose with the Design. |
-| AC-02 | `TestRealReusableProfileCookieSetBeforeStop` with `REMOTE_GUI_BROWSER_E2E=1`, sampling the load as today, ten counted runs below load 4 on the CI job and on sw-dev. A unit check of the stop order is unchanged and stays in `lifecycle_test.go`. |
-| AC-03 | The two tests read the wait from one constant of at least 35 seconds; review of the diff, and both tests run in CI. |
+| AC-01 | `bun test tests/remote-gui/package.test.ts` on an installed copy of the plugin. Must pass: the new wait sentence, the loss sentence and the load sentence together. Must fail: the old "about half a minute" sentence; "wait about 35 seconds before signing in"; "35 seconds" present with the load caveat dropped; the load caveat with "below 4". |
+| AC-02 | The two real-browser cookie tests with `REMOTE_GUI_BROWSER_E2E=1`, sampling the load as today, in both tests five counted runs below load 4, run on sw-dev and in the CI job. `Targeted`: `go test -race -count=1 -run CookieSetBeforeStop ./internal/browser`. If the CI job stops in an earlier step, the CI proof is pending and the sw-dev run stands alone. The test logs the browser's version. |
+| AC-03 | Stand-in test `TestReusableStopSendsNoKeyAndTerminatesThenKills` in `lifecycle_test.go`, with the real time between signals asserted as it is today, and the existing real-browser tests. |
+| AC-04 | The age check in the test, a failing case with the constant set to 30 seconds, and the source read in `package.test.ts`. |
 
 ## Tasks
 
@@ -104,16 +101,16 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: How should the old feature show that its AC-02 and AC-16 no longer state the promise?
+### Q1: How should the old feature show that parts of AC-02, AC-13 and AC-16 no longer state the promise?
 
-**Recommendation:** A. A line in the old document's Context that names this document, because the standard marks whole features superseded and has no per-criterion mark.
+**Recommendation:** A. One line in the old document's Context that names this document and the parts it changes, because the standard marks whole features superseded and has no per-criterion mark.
 
 | Option | You get | It costs |
 | --- | --- | --- |
-| **A. A pointer in the old Context** | A reader of the old document finds the new number; its criteria stay as the history they are. | The old criteria still read as met with 30 seconds, next to the pointer. |
-| **B. Mark the whole old document superseded** | One clear replacement. | The old feature is still the source for everything except this number, so a reader would lose it as the current plan. |
+| **A. A pointer in the old Context** | A reader of the old document finds the wait text of AC-02, AC-13 and AC-16 replaced; the rest stays as it is. | The old criteria still read as met with 30 seconds, next to the pointer. |
+| **B. Only a link from this document to the old one** | No edit to the completed document. | A reader of the old document doesn't learn the number changed. |
 
-**Why this is yours:** it decides how a completed feature's promise is read later, and only the owner sets `superseded`.
+**Why this is yours:** it decides how a completed feature's promise is read later.
 
 ## Review Log
 
@@ -212,4 +209,4 @@ PROPOSAL: Name the marketplace plugin and its delivery path. Apply the README an
 - [S1: sqlite_persistent_cookie_store.cc at 158.0.8127.36](https://raw.githubusercontent.com/chromium/chromium/158.0.8127.36/net/extras/sqlite/sqlite_persistent_cookie_store.cc): the 30 second commit interval and the delayed commit posted from the first pending change.
 - [S2: browser_process_impl.cc at 158.0.8127.36](https://raw.githubusercontent.com/chromium/chromium/158.0.8127.36/chrome/browser/browser_process_impl.cc): what `EndSession` commits.
 - [S3: application_lifetime_desktop.cc at 158.0.8127.36](https://raw.githubusercontent.com/chromium/chromium/158.0.8127.36/chrome/browser/lifetime/application_lifetime_desktop.cc): `SessionEnding` and the immediate termination after it.
-- [#163](https://github.com/michielvha/vh-adlc/issues/163): the two CI losses and the owner's decisions.
+- [#163](https://github.com/michielvha/vh-adlc/issues/163): the two CI losses, the owner's decisions and the per-trial rows.
