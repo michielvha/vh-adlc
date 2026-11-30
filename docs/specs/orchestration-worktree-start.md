@@ -190,6 +190,7 @@ None.
 | 2026-11-30 | R-7 | spec | `eb792a6f` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 2 nit |
 | 2026-11-30 | R-8 | spec | `275ce635` | gpt-6.2-sol | procedural | 1 blocking, 5 should-fix, 2 nit |
 | 2026-11-30 | R-9 | spec | `0e174295` | gpt-6.2-sol | procedural | 3 blocking, 4 should-fix, 0 nit; convergence trigger fired, waiting for the owner |
+| 2026-11-30 | R-10 | spec | `cec64a25` | gpt-6.2-sol | procedural | 1 blocking, 0 should-fix, 1 nit |
 
 ### R-1
 
@@ -852,6 +853,22 @@ SEVERITY: should-fix
 WHERE: Context / Background, Scope / Worktree provisioning, Design / Worktree provisioning field and Test changes, Acceptance Criteria / AC-01, Test Plan / AC-01
 EVIDENCE: The revised AC-01 proof accepts the expanded field alone and rejects the old field alone or paired with the expanded field. A check that requires the expanded line and forbids the old line passes all three cases while accepting two copies of the expanded definition. Design requires exactly one definition under `## Project procedure section`.
 PROPOSAL: Add a failing case with two copies of the expanded definition. Express the exactly-once requirement in AC-01 so the proof and criterion agree.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / ignored-files limit, Context / Owner summary and Background, Design / S-60 and Upgrade, rollback and delivery
+EVIDENCE: The revision after R-9 removes S-70 and says, "Not handled: git-ignored files lost when the host cleans up a worktree it created, because the owner moved that to #245 (R-7 F-02)." A host-created background worktree remains a valid S-60 start. After the worker exits, Claude Code can sweep a worktree whose only remaining work is a Git-ignored file. If that file is the sole copy of a capture another open item needs, the sweep can destroy it even when the orchestrator leaves the session unarchived. [Claude Code worktree cleanup](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees) [Issue #245](https://github.com/michielvha/vh-adlc/issues/245)
+PROPOSAL: Ask the owner to choose between using an authorized worktree outside the host sweep for work that can produce irreplaceable files and making #245 a prerequisite for rolling out the host-created path.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Design / Test changes, Test Plan / AC-01
+EVIDENCE: The revision after R-9 retains three must-fail examples in the AC-01 row and gives no explicit must-pass example for the case-sensitive matcher. The pinned feature-document convention requires both in a row that judges free text with a pattern.
+PROPOSAL: Name the unmodified reference with all six sentences in their assigned sections as the must-pass example, and give the expected result for both checks.
 
 ## Sources
 
