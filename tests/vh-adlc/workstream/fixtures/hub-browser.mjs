@@ -79,6 +79,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await status("Fresh").waitFor();
       assert.equal(await page.locator("img").count(), 0);
       assert.match(await page.locator("#built-outcomes").innerText(), /First delivered patch/);
+      assert.equal(await page.locator("#built-outcomes time").getAttribute("datetime"), "2026-11-26");
       assert.match(await page.locator("#unlinked-decisions").innerText(), /Schedule decision/);
       assert.match(await page.locator("#read-status").innerText(), /Last read/);
       assert.match(await page.locator("#history-coverage").innerText(), /2026-11-25T01:00:00.000Z.*2026-11-27T23:10:00.000Z/);
@@ -276,6 +277,8 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await restarted.goto(hub.url.href);
       await restarted.locator("#read-status").getByText("Stale", { exact: true }).waitFor();
       await restarted.getByRole("heading", { name: "Cookie wait" }).waitFor();
+      assert.equal(await restarted.locator("#built-outcomes time").getAttribute("datetime"), "2026-11-26");
+      assert.match(await restarted.locator("#history-coverage").innerText(), /2026-11-25T01:00:00.000Z.*2026-11-27T23:10:00.000Z/);
       assert.equal(await restarted.getByRole("link", { name: "Open chat" }).count(), 0);
       await restarted.screenshot({ path: join(captures, `${engine}-restarted.png`), fullPage: true });
       console.log(`${engine} ${viewport.width}×${viewport.height}: private hub journey passed`);

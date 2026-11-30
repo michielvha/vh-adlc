@@ -115,3 +115,33 @@ test("invalid schemas, duplicate IDs and invalid history bounds refuse without l
     expect(result.stderr.toString()).not.toContain("raw-private-fixture");
   }
 });
+
+test("Mac Reports retain the day of recorded merges and order deliveries that share a day", () => {
+  const section = `## Reports
+- 2026-11-27: The owner merged PR #201.
+- 2026-11-27: The owner merged PR #200.
+- 2026-11-27: Schedule a review of the note ‘the owner merged PR #202’.
+- 2026-11-27: Unchecked claim: owner merged PR #203.
+`;
+  const document = markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n");
+  const parsed = prepared(document, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", "https://github.com/michielvha/vh-adlc/issues/179", "--observed-at", observedAt]);
+  expect(parsed.deliveries).toMatchObject([
+    { id: "pr-200", recordedAt: "2026-11-27T00:00:00.000Z", recordedPrecision: "day",
+      source: "https://github.com/michielvha/vh-adlc/pull/200" },
+    { id: "pr-201", recordedAt: "2026-11-27T00:00:00.000Z", recordedPrecision: "day",
+      source: "https://github.com/michielvha/vh-adlc/pull/201" },
+  ]);
+});
+
+test("typed preparation classifies an explicitly bounded source as partial workstream history", () => {
+  const full = { ...reportInput(), historyCoverage: "complete" };
+  const ranged = prepared(full);
+  expect(ranged).toMatchObject({
+    historyCoverage: "partial",
+    historyRange: { start: "2026-11-28T10:15:00.000Z", end: "2026-11-29T07:30:00.000Z" },
+  });
+  const onlyStart = prepared({ ...full, historyRange: { start: full.historyRange.start } });
+  expect(onlyStart.historyCoverage).toBe("partial");
+  expect(onlyStart.historyRange).toBeUndefined();
+});

@@ -141,7 +141,8 @@ export async function publish(call, age = 120_000) {
           { id: "park", label: "Park", detail: "Keep the issue open", reply: "cookie: park" }] },
       { id: "unknown", sessionId: null, title: "Unassigned question", reason: '<img src="https://example.invalid/bad">', options: [] },
     ],
-    deliveries: [{ id: "d", title: "First delivered patch", recordedAt: "2026-11-26T18:00:00.000Z", source: repository + "/pull/1" }],
+    deliveries: [{ id: "d", title: "First delivered patch", recordedAt: "2026-11-26T00:00:00.000Z",
+      recordedPrecision: "day", source: repository + "/pull/1" }],
     decisions: [{ id: "s", title: "Schedule decision", recordedAt: "2026-11-27T21:00:00.000Z", source: "https://example.invalid/ignore" }],
   };
   const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
