@@ -130,6 +130,7 @@ None yet; written once the document is planned.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-30 | R-1 | spec | `55bee03a5f003d1d57c29d55dd257eeb85fe3a6b` | gpt-6.2-sol | procedural | 4 blocking, 8 should-fix |
 | 2026-11-30 | R-2 | spec | `ac8c19407e9438b4fa109a75bec2f82bee27fde9` | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix |
+| 2026-11-30 | R-3 | spec | `093aaf6916090d544dad6fcfaab7137c937ef6dd` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 1 nit; convergence trigger fired |
 
 ### R-1
 
@@ -309,6 +310,120 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers`, Context Background handoff explanation, Scope stop and across-session boundaries, Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
 EVIDENCE: The revision adds `browser.go`, the stand-in test and CI to `covers`, but omits `phase.go`, whose handoff close is the stated reason for excluding the across-session test, and `session.go` and `daemon.go`, which route the real test's `stop` and select its fallback. A change confined to one of those files can alter a premise or proof without making this review stale.
 PROPOSAL: Add the files owning those handoff and stop paths to `covers`, along with the marketplace inputs used by the installed-copy proof.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope CI and browser-build evidence, Design timing budget, Acceptance Criteria AC-03, Test Plan AC-03
+EVIDENCE: The revised proof requires CI logs to show ten qualifying runs and their cookie results. `.github/workflows/ci.yml:154-157` prints the Chrome version, then runs Go in package-list mode. `go help test` confirms that this command suppresses test logs on success. The scoped addition of `-timeout 20m` leaves that output unchanged.
+PROPOSAL: Include CI log capture in scope. Give the uncached command for each environment, with its module directory and prerequisites, and retain the test verdicts, skips, durations, qualifying runs and actual browser version.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary and Background, Scope load caveat and cookie-test runs, Design load rule, Acceptance Criteria AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revised AC-03 omits the next-session cookie outcome, while its proof requires an unqualified “no lost cookie.” At `plugins/remote-gui/internal/browser/browser_test.go:1156-1188`, an attempt at or above load 4 can lose its cookie and be excluded while ten qualifying attempts retain theirs. That correct result fails the proof as written.
+PROPOSAL: Require the fixture cookie in the next session's `Cookie` header for every qualifying attempt. Allow cookie loss on an excluded attempt and require ten qualifying attempts before the existing twenty-attempt limit.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary, Scope manifest bump and installed-copy exclusion, Design marketplace and upgrade paragraphs, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: The revised AC-02 requires that a marketplace update deliver the new text. Scope excludes “a text check on an installed copy,” and the proof explicitly says “The marketplace update is not exercised here.” `tests/remote-gui/package.test.ts:11-34` checks manifest values and catalog paths and copies source files directly. It never observes an updater delivering the revised files.
+PROPOSAL: Make AC-02 cover the matching patch bump and the catalog paths the proof can verify. Describe delivery to existing installations as an expected result of publication and update.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context Owner summary and Background timing, Scope cookie-test runs and CI timeout, Design run limit and timing budget, Acceptance Criteria AC-03, Test Plan AC-03, Open Questions Q2
+EVIDENCE: The new Q2 recommends ten minutes while preserving twenty attempts. A valid run that reaches its tenth qualifying attempt on attempt 18 spends at least 630 seconds asleep. The draft's 393 to 394 second figure covers the shorter path. The pinned test strategy treats a test over its budget as a failure and gives a Large package a separate fifteen-minute default. AC-03 would accept a package that passed in sixteen minutes under the proposed twenty-minute runner timeout.
+PROPOSAL: Offer a budget and attempt policy that fit together. Record dated, uncached CI measurements for the test and package, with setup timed separately, and check both budgets independently of the runner timeout.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background load measurements, Scope load caveat and cookie-test runs, Design load rule, Acceptance Criteria AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revised Design and AC-03 describe the load as staying below 4 throughout a qualifying run. `plugins/remote-gui/internal/browser/browser_test.go:661-696,1156-1159,1178-1181` takes readings about every five seconds, from after the cookie page loads until the next session's header check. It can miss excursions between readings. An unreadable reading disqualifies an attempt.
+PROPOSAL: Define test qualification by the highest observed one-minute load over that sampling window. Keep the public load caveat and describe the test results in terms of the readings actually collected.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The pinned feature-document convention forbids reusing criterion IDs. In the supplied R-2 diff, AC-02 covered cookie retention and AC-03 covered stop signals. The revision assigns AC-02 to marketplace delivery and AC-03 to browser-test timing and CI.
+PROPOSAL: Keep AC-02 for the revised cookie proof and retire AC-03 with the removed signal criterion. Give the manifest bump and any separate CI timing criterion unused IDs and update their proof rows.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope manifest bump, Design marketplace paragraph, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: The new version rule uses main as it stood when the change was built. Both manifests and the package test currently use `0.5.0`. PR 242 also chooses `0.5.1`. If both changes are built from `0.5.0` and PR 242 merges first, identical version edits can merge without a conflict and leave the published version at `0.5.1`. The package test can still pass. [PR 242](https://github.com/michielvha/vh-adlc/pull/242), [Claude Code marketplace update rules](https://code.claude.com/docs/en/plugins/host-marketplace#release-a-new-version)
+PROPOSAL: Check the candidate version against the publication base at merge. If the base has already taken the candidate version, bump both manifests and rerun the package check on the new commit.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, opening paragraph, Context Owner summary and Background, Scope public advice, Design public advice, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised advice says “a later sign-in can be lost” without naming what it is later than. The manual proof can accept wording about a second sign-in that never tells a person what can happen when they finish signing in less than 35 seconds before stopping.
+PROPOSAL: State that a persistent sign-in completed less than 35 seconds before stopping can be lost. Check that meaning in each file.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Background current skill guidance, Scope public advice, Design skill reminder, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: Design keeps the advice in the owner's “stay signed in” reminder. The revised proof checks five statements anywhere in each file. It can pass a skill that puts the advice outside the instruction at `plugins/remote-gui/skills/remote-gui/SKILL.md:65`, which tells the agent to remind the owner when it opens a human-mode profile or the start fails.
+PROPOSAL: Have the manual check confirm that the new advice stays in that reminder and applies to both triggers.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background browser evidence, Scope Chromium-build limit, Design public advice, Acceptance Criteria AC-01 and AC-03, Test Plan AC-01 and AC-03
+EVIDENCE: The revised Scope still puts builds other than the two in Background out of scope. `plugins/remote-gui/README.md:163-175` accepts a host-supplied Chromium, and `.github/workflows/ci.yml:143-157` uses the runner's unpinned Chrome. The public advice has no build restriction. The draft does not say whether an otherwise passing CI run on a newer build satisfies AC-03.
+PROPOSAL: State which hosts receive the recommendation and which builds each measurement supports. Specify how a passing run on a different recorded build counts toward AC-03.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary and Background measurements, Design timing budget, Open Questions Q2, Sources
+EVIDENCE: The published trial rows support the script totals and report thirty retained cookies in the product test. They contain no product-test logs, tested commit, per-repeat durations or sample of 52 CI jobs. The revision adds the 393 to 394 second and 516 to 538 second ranges and uses them to size budgets. The Owner summary also assigns a Chrome build to CI generally, while Background identifies a build for only one of the two reported losses. [Published trial rows](https://github.com/michielvha/vh-adlc/issues/163#issuecomment-7275114879)
+PROPOSAL: Link the timing records with their commands, commits and run IDs where available. Label historical figures without those records as reported estimates and identify which CI failure has a recorded browser build.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context Background stop and handoff paths, Scope stop and handoff boundaries, Design marketplace paragraph, Acceptance Criteria AC-02 and AC-03, Test Plan AC-02 and AC-03
+EVIDENCE: The revised `covers` drops `browser.go`, whose supervisor close the cookie proof exercises. It also omits `session.go` and `daemon.go`, which route the same stop and its fallback, and `phase.go` and `quit.go`, which supply the handoff premise for excluding the other test. Both marketplace catalogs are absent even though `tests/remote-gui/package.test.ts:20-25` reads them for the package proof. Changes to these files can change the proof or its premises without invalidating the review.
+PROPOSAL: Cover the stop and handoff paths and both catalogs. Include the test documentation if Q2 makes its budget part of the accepted proof.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope, Design timing budget, Open Questions Q1 and Q2, Sources
+EVIDENCE: The revised summary names both questions but says what acceptance authorizes only for the optional pointer. Q2's recommended option edits `tests/remote-gui/README.md`, which Scope does not name. Q1 option A says the old wait text is “replaced” while its cost says the old criteria still read as met. The issue records the owner's longer-wait choice as an amendment and does not establish the separate-document decision attributed to the orchestrator. [Recorded owner decision](https://github.com/michielvha/vh-adlc/issues/163#issuecomment-7264708274)
+PROPOSAL: Summarize both decisions and name the edits each answer would authorize. Describe Q1 A as adding a pointer to specific historical clauses and cite the separate-document decision where it was recorded.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Owner summary, Scope CI timeout, Design timing budget, Acceptance Criteria AC-03, Test Plan AC-03
+EVIDENCE: The revised Design adds a Go package timeout. The pinned GitHub Actions convention requires an explicit `timeout-minutes` for the job itself. The `remote-gui` job at `.github/workflows/ci.yml:112-169` has none, so the proposed Go flag leaves the rest of the job under the default job timeout.
+PROPOSAL: Include a measured job timeout for `remote-gui` alongside the Go runner timeout and validate the resulting workflow.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context Background harm and alternative, Scope cookie-test wait, Design timing budget
+EVIDENCE: The revised Background names a wording-only change as the simplest alternative but gives no reason for rejecting it on its own. That option leaves the 30-second cookie test and the reported CI failure in place.
+PROPOSAL: State that the wording addresses the user's stop decision and that the matching test change addresses the failure that wording alone would leave in CI.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: nit
+WHERE: Context Owner summary and Background Chromium explanation, Sources
+EVIDENCE: The revised summary says the timer writes a new cookie after 30 seconds. S1 shows that the timer schedules a background commit, which can run later or fail. S2 and S3 describe what happens once `SessionEnding` runs. The link from SIGTERM to `SessionEnding` is in the POSIX browser entry point, which is missing from Sources. [Chromium POSIX signal dispatch](https://chromium.googlesource.com/chromium/src/+/refs/tags/158.0.8127.36/chrome/browser/chrome_browser_main_posix.cc#104)
+PROPOSAL: Say Chromium schedules the commit after 30 seconds and cite the signal dispatch alongside the shutdown sources.
 
 ## Sources
 
