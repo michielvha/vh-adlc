@@ -87,7 +87,8 @@ two of its keys would then read the same.
 - G-SKIPPED: every name in `skipped` is shown.
 - G-LEFT: the reply says what each part left out, or that nothing was left out.
 - G-ONLY: the reply reviews nothing else: it adds no finding about the session, its code, its reviews or an
-  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes.
+  earlier retrospective's quality that the result does not hold. Explaining the result's own values passes, and
+  so does the line on which conventions, plugin pin and prose guide were used, or that the repository has no pin.
 
 ## Closing
 
