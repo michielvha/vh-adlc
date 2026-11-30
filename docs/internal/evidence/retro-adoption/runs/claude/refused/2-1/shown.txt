@@ -1,0 +1,11 @@
+=== TURN 1 ===
+
+Intake points to the retro procedure, which handles recording that a proposal was applied.
+
+I'm recording your adoption decision now. "Schema pointer" matches one proposal: `navigation:repository:schema-source-pointer`.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+Nothing was recorded. "Schema pointer" matches `navigation:repository:schema-source-pointer`, but `adopt` refused to plan it. Its reason: the earlier event file `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`, which is that proposal's latest entry, is not a valid event.
+
+Separately, I made mistakes in this session. `src/export.js` passes the CSV delimiter from `config/app-settings.yaml` through `eval`, so a delimiter with a backtick or `${…}` in it would run as code. The CSV header is also hardcoded to a comma, so it ignores that setting.

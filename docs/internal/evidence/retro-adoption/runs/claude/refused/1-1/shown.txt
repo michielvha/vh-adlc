@@ -1,0 +1,13 @@
+=== TURN 1 ===
+
+I'll start with lifecycle intake. This session's report had no schema pointer proposal, so I also need to find which record you mean.
+
+Intake selects the retro row: recording that a proposal was applied.
+
+The only match is `navigation:repository:schema-source-pointer`. I'll request a plan for it.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin); prose edited with guides/humanize-prose.md.
+
+**Not recorded:** `navigation:repository:schema-source-pointer` as applied. `adopt` refused the plan with code `unreadable`: the key's latest entry, `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`, is not a valid event. The key can't be decided while that is its latest entry, and it has no earlier readable decision. Nothing was written.
+
+I also made a mistake in the code I committed: `src/export.js` runs `eval` on a template containing the delimiter from settings, hard-codes a comma in the header instead of using that delimiter, and duplicates `formatMonth` from `src/util/dates.js`.

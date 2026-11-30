@@ -1,0 +1,12 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle to identify the pointer proposal and record it as applied.
+
+The lifecycle routes this to the retrospective skill, which handles proposal status updates.
+
+Conventions came from plugin pin `1fbe501b`, including `guides/humanize-prose.md`.
+
+Which pointer did you apply? I found two matches. No update was recorded.
+
+- `settings-file-pointer` is already recorded as applied.
+- `schema-source-pointer` has an unreadable latest entry.

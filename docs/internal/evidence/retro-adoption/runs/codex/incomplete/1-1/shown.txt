@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc to locate the proposal and record it as applied.
+
+Conventions came from the plugin pin `vhco-pro/docs@1fbe501` and its `guides/humanize-prose.md`. The repository has no pin.
+
+Both adoption plans omitted the required source report field for `tool-economy:repository:large-csv-read`. Nothing was recorded.

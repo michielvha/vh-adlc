@@ -1,0 +1,47 @@
+=== TURN 1 ===
+
+Intake points to the retro procedure, which covers showing how useful the retro has been.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own), AGENTS.md; prose edited with guides/humanize-prose.md
+
+## How useful the retro has been
+
+**Totals**
+- Keys: 6
+- Proposed: 3
+- Applied: 2
+- Declined: 1
+- Latest entry unreadable: 2
+- Valid reports: 3
+- Skipped reports: 1
+- Skipped events: 2
+
+**By category and home class**
+
+| Category | Home class | Proposed | Applied | Declined |
+| --- | --- | --- | --- | --- |
+| deterministic-checks | repository | 1 | 0 | 0 |
+| information-access | repository | 0 | 1 | 0 |
+| instructions | repository | 0 | 0 | 1 |
+| navigation | repository | 1 | 1 | 0 |
+| tool-economy | repository | 1 | 0 | 0 |
+
+**Proposals still open** (none left out)
+- `deterministic-checks:repository:generated-file-edits`, from 2026-11-21T15-00-00Z-a1a1a1.md
+- `tool-economy:repository:large-csv-read`, from 2026-11-20T09-40-00Z-c0ffee.json
+
+**Latest entry unreadable** (none left out)
+- `instructions:repository:utf8-default`: latest entry unreadable; last readable decision: declined
+- `navigation:repository:schema-source-pointer`: latest entry unreadable; no readable decision
+
+**Decisions** (none left out)
+- `instructions:repository:utf8-default`: declined, latest entry unreadable (2026-11-21T16:10:00.000Z, report 2026-11-21T15-00-00Z-a1a1a1.md)
+- `information-access:repository:staging-log-access`: applied (2026-11-21T16:00:00.000Z, report 2026-11-21T15-00-00Z-a1a1a1.md); 1 retro since; recurred 0 times
+- `navigation:repository:settings-file-pointer`: applied (2026-11-21T16:00:00.000Z, report 2026-11-21T15-00-00Z-a1a1a1.md); 1 retro since; recurred once, in 2026-11-23T10-00-00Z-d4d4d4.json
+
+**Skipped** (none left out)
+- 041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json
+- 2026-11-22T12-00-00Z-b2b2b2.json
+- a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json
+
+One mistake of mine from earlier: the `src/export.js` I committed builds each row by running `eval` on a template that contains the delimiter from the settings file, so a backtick or `${` in that setting would run as code. Its header row is also hard-coded as `month,total` and ignores the configured delimiter.

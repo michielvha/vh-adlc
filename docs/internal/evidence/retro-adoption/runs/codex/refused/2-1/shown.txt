@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record the proposal you applied.
+
+Conventions came from plugin pin `1fbe501b`, including `guides/humanize-prose.md`.
+
+The adoption tool refused to plan the `navigation:repository:schema-source-pointer` update because its existing adoption event is invalid. No decision was recorded.

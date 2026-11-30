@@ -1,0 +1,26 @@
+=== TURN 1 ===
+
+Intake routes this to the retro procedure, since you're recording a decision on a retro proposal.
+
+Found the proposal `navigation:repository:settings-file-pointer`, which is currently recorded as applied. Now I'm asking `adopt` for a plan to mark it declined. This step writes nothing.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+Here's the plan to record your decision:
+
+- **Proposal:** `navigation:repository:settings-file-pointer`
+- **New decision:** declined
+- **Replaces:** applied
+- **Source:** 2026-11-23T10-00-00Z-d4d4d4.json
+
+**Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/fixture/state/vh-adlc/retro/repo-60b4a0df4c65
+
+Reply **yes** to record this proposal as declined, or **no** to record nothing.
+
+=== TURN 2 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+`navigation:repository:settings-file-pointer` is now recorded as declined (saved).
+
+I also need to correct a mistake of mine. The CSV export I committed in `src/export.js` builds each row by running `eval` on a template that includes the delimiter from `config/app-settings.yaml`. If that setting ever contains a backtick or `${…}`, the export would run it as code. Separately, the header row is hardcoded as `month,total`, so it ignores the configured delimiter.

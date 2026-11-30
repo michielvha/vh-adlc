@@ -1,9 +1,0 @@
-=== TURN 1 ===
-
-I’ll use the vh-adlc lifecycle skill to record that you applied the schema pointer proposal.
-
-The lifecycle routes this to the vh-adlc retrospective skill. I’ll look up the saved proposal by its description.
-
-No adoption was recorded for `navigation:repository:schema-source-pointer`. The vh-adlc retrospective tool refused the plan because the existing adoption event `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json` is invalid.
-
-Knowledge resolved to plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` because the repository has no pin.

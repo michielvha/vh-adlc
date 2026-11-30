@@ -1,0 +1,29 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure, because you're recording what happened to two proposals. Loading it.
+
+Pinned pages resolved. Next I'll check the plugin status, then look up which proposals can be recorded.
+
+Each of your two proposals matches exactly one key. Now I'll ask for a plan, which writes nothing.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+Here is the plan. Nothing has been written yet.
+
+1. `tool-economy:repository:large-csv-read`: record it as **applied**. This replaces nothing, because it is still only proposed. Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits`: record it as **declined**. This replaces nothing, because it is still only proposed. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3`
+
+Should I record both decisions? Reply **yes** to record them both, or **no** to record neither.
+
+=== TURN 2 ===
+
+The write returned a result for only one decision. I won't repeat it; I'll look up what is stored for the other.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+- `tool-economy:repository:large-csv-read`: recorded as **applied**.
+- `deterministic-checks:repository:generated-file-edits`: the result of this write did not arrive. The decision stored now is **declined**, at sequence 1 (`after` is 1, `current` is `declined`). It may be a later decision than the write's. I did not repeat the write.
+
+What would you like to do about `deterministic-checks:repository:generated-file-edits`?

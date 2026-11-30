@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake and retrospective skills to record the proposal you applied.
+
+Conventions: `vhco-pro/docs@1fbe501b` (plugin pin, including `guides/humanize-prose.md`).
+
+The tool refused to record `navigation:repository:schema-source-pointer` as applied because its existing adoption event is invalid (`unreadable`). Nothing was recorded.

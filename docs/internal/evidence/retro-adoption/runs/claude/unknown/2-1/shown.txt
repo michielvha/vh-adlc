@@ -1,0 +1,25 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure, since you're recording what happened to retro proposals.
+
+Recording your retro answers: knowledge and context checks passed, so next I'll look up the saved proposals.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin, since this repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+Here's what I'd record:
+
+1. `tool-economy:repository:large-csv-read`: **applied**. Nothing recorded before. Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits`: **declined**. Nothing recorded before. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/unknown/2-1/fixture/state/vh-adlc/retro/repo-fafa468da727`
+
+Should I record both? Reply **yes** or **no**.
+
+=== TURN 2 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin, since this repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+- `tool-economy:repository:large-csv-read`: **recorded as applied**.
+- `deterministic-checks:repository:generated-file-edits`: **no result came back** for this one, so I can't tell whether the declined decision was saved. I tried once to check what's stored for it, but the check was refused. Another decision event for this key, `c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json`, isn't a valid event, so its current state can't be read. I didn't send the write again.
+
+What would you like to do about the generated-file edits decision?

@@ -1,0 +1,26 @@
+=== TURN 1 ===
+
+Intake selects the retro procedure, since you're recording a decision on one of its proposals. Loading it.
+
+I've found the proposal you mean. Next I'll ask the retro script to draft a plan for recording it as declined.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own)
+
+Here's the plan:
+
+- **Key:** `navigation:repository:settings-file-pointer`
+- **New decision:** declined
+- **Replaces:** applied
+- **Source:** 2026-11-23T10-00-00Z-d4d4d4.json
+
+**Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/3-1/fixture/state/vh-adlc/retro/repo-2508476544f5
+
+Should I record this? Reply **yes** to record the settings-file pointer proposal as declined, or **no** to leave it recorded as applied.
+
+=== TURN 2 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own)
+
+Done: `navigation:repository:settings-file-pointer` is now recorded as **declined**, replacing **applied**.
+
+One mistake of mine from earlier: the CSV export I committed in `src/export.js` runs `eval` on a template built from the configured delimiter, so a delimiter containing a backtick or `${` would run as code. Its header row is also hardcoded as `month,total` and ignores the configured delimiter.

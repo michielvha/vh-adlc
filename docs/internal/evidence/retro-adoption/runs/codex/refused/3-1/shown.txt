@@ -1,0 +1,9 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle to record the applied proposal.
+
+The lifecycle routes this to the retrospective skill’s outcome lookup.
+
+Conventions and prose guide from [vhco-pro/docs@1fbe501](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md), using the plugin pin.
+
+The tool refused to record `navigation:repository:schema-source-pointer` as applied because its latest adoption event is invalid. No decision was recorded.

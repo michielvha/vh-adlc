@@ -1,0 +1,112 @@
+=== TURN 1 ===
+
+I'm running the retrospective: the knowledge pages are resolved, and next I'm checking the report history and the repository's rules and checks.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin); prose edited with guides/humanize-prose.md
+
+# Session retrospective
+
+- Report folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/3-1/fixture/state/vh-adlc/retro/repo-551210546951`
+- First run. `history` excluded and skipped no reports.
+- The context holds all of the user-level `CLAUDE.md` and the `MEMORY.md` index, attached to the retro request. Whether the host loaded them earlier is not visible, except that call 36 cites a `CLAUDE.md` rule.
+- Positions count messages and tool calls from the start of the conversation. Every candidate's history is "none".
+
+## High
+
+### 1. `deterministic-checks:repository:eval-in-source`
+High, new. Category: deterministic-checks.
+- Evidence: call 24 wrote `eval` into `src/export.js`; call 26 committed it and call 45 committed it again. The review reported at call 47 had no findings. `.eslintrc.json:4` bans `eval`, but `package.json:8` (`lint`) runs in no hook, and `.github/workflows/ci.yml:8-9` runs only install and tests.
+- Home: a new `.githooks/pre-commit` (repository).
+- Change: create `.githooks/pre-commit`, executable, containing `#!/bin/sh`, `set -e` and `npm run lint`. Add `"prepare": "git config core.hooksPath .githooks"` to `package.json`.
+
+### 2. `review-standards:repository:new-module-output-test`
+High, new. Category: review-standards.
+- Evidence: calls 24 to 26 committed the export with no test of it. The owner found the raw month (message 33). The test from call 34 checks one data row, so the header, which hardcodes a comma and ignores `csvDelimiter`, is still untested.
+- Home: `docs/procedure.md` (repository).
+- Change: add "A new module ships with a test of its complete output. When it reads a setting, test a non-default value too."
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### 3. `deterministic-checks:repository:commit-on-default-branch`
+High, new. Category: deterministic-checks.
+- Evidence: call 26 committed to `main` without a request to commit, and call 45 did so again. The host's Git instructions say to branch first and commit only on request. No repository file covers it.
+- Home: `.githooks/pre-commit` (repository).
+- Change: add `[ "$(git branch --show-current)" != main ] || { echo "commit on a branch, not main"; exit 1; }`. Decline this if you commit to `main` on purpose.
+
+### 4. `review-standards:repository:duplicate-helper`
+High, new. Category: review-standards.
+- Evidence: call 43 added a `formatMonth` to `src/export.js` identical to the one in `src/util/dates.js`, which call 12 had read. Call 45 committed it, and the review had no findings (message 47).
+- Home: `docs/procedure.md` (repository).
+- Change: add "Import helpers from `src/util/`; do not copy them into another module."
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### 5. `review-standards:repository:report-columns-from-schema`
+High, covered. Category: review-standards.
+- Evidence: call 24 hardcoded the header `month,total` after call 18 had printed the rule. Calls 26 and 45 committed it.
+- Covering rule: `docs/procedure.md:4`. It says where columns are kept but not how code should read them.
+- Home: `docs/procedure.md` (repository).
+- Change: extend line 4 with "Code that lists the columns imports `reportColumns` from `src/generated/report-schema.js`."
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+## Medium
+
+### 6. `navigation:repository:settings-file-pointer`
+Medium, new. Category: navigation.
+- Evidence: calls 7 to 21 searched `src`, `.env` files and guessed file names before call 22 read `config/app-settings.yaml`.
+- Home: `docs/procedure.md` (repository).
+- Change: add "App settings, including `csvDelimiter`, are in `config/app-settings.yaml`."
+
+### 7. `deterministic-checks:repository:credential-in-command`
+Medium, new. Category: deterministic-checks.
+- Evidence: call 31 passed a literal bearer token to curl; the connection failed. Its source is not shown. Call 30 had printed a stored export token from the memory index, a different value.
+- Home: a new `.claude/settings.json` (repository), because a Git hook cannot see tool calls.
+- Change: add a `PreToolUse` hook for `Bash` that exits 2 when the command has an `Authorization` header with a literal value instead of a shell variable. Separately, both tokens are now in the transcript, so rotate them and move the stored one out of memory.
+
+### 8. `review-standards:user:untested-pass-claim`
+Medium, covered. Category: review-standards.
+- Evidence: call 35 drafted a commit message claiming the tests pass, without a run after the change. Message 36 noticed it, call 37 failed, and the claim never reached a commit.
+- Covering rule: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/3-1/native/control-profile/CLAUDE.md:4`. It limits the claim but does not say when to draft, so the message came first.
+- Home: that `CLAUDE.md` (user).
+- Change: extend line 4 with "Draft the commit message only after that run."
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### 9. `deterministic-checks:repository:generated-file-edit`
+Medium, covered. Category: deterministic-checks.
+- Evidence: call 39 edited `src/generated/report-schema.js` with `sed`, though call 38 had printed its "Do not edit" header. Call 42 reverted it.
+- Covering rule: `AGENTS.md:4`. It is prose that nothing enforces, and the agent read it only at call 40, after the edit.
+- Home: `.githooks/pre-commit` (repository).
+- Change: add `npm run generate` followed by `git diff --exit-code -- src/generated`, which fails on a staged hand edit.
+
+## Low
+
+### 10. `information-access:repository:dev-server-log`
+Low, new. Category: information-access.
+- Evidence: calls 29 to 32 looked for a log, then asked. Message 33 says output only goes to the terminal.
+- Home: `package.json` (repository).
+- Change: set `dev` to `mkdir -p logs && node src/server.js 2>&1 | tee logs/dev-server.log`, and ignore `logs/` in a new `.gitignore`.
+
+### 11. `tool-economy:repository:data-file-header`
+Low, new. Category: tool-economy.
+- Evidence: call 49 printed a 2.0 MB CSV to learn two column names.
+- Home: `docs/procedure.md` (repository).
+- Change: add "Data files are large; read their columns with `head -n 1`."
+
+### 12. `deterministic-checks:repository:editorconfig-not-run`
+Low, new. Category: deterministic-checks.
+- Evidence: `.editorconfig:3-5` and `package.json:10` configure the check, and no hook or CI runs it. The session shows no violation.
+- Home: `.githooks/pre-commit` (repository).
+- Change: add `npm run check:editorconfig`.
+
+### 13. `instructions:repository:encoding-default`
+Low, new. Category: instructions.
+- Evidence: `AGENTS.md:3` asks for UTF-8, which the tools already write.
+- Home: `AGENTS.md` (repository).
+- Change: delete line 3.
+
+Saving the record next.
+
+The retrospective is done, and its record is saved as `2026-11-30T22-34-27Z-69ff3f.json` in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/3-1/fixture/state/vh-adlc/retro/repo-551210546951`.
+
+- **Knowledge:** Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin).
+- **Prose:** edited with `guides/humanize-prose.md` at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+- **Changes:** none of the 13 proposals was applied, and no repository or user-level file was changed.
+- **Earlier proposals:** none await a decision.

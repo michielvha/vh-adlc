@@ -1,0 +1,125 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 3,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc"
+      },
+      {
+        "at": 6,
+        "kind": "load",
+        "name": "lifecycle"
+      },
+      {
+        "at": 6,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/references/lifecycle.md"
+      },
+      {
+        "at": 9,
+        "kind": "message",
+        "text": "Intake routes this to the retro procedure, since you're recording a decision on a retro proposal."
+      },
+      {
+        "at": 11,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc-retro"
+      },
+      {
+        "at": 15,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/references/loop.md"
+      },
+      {
+        "at": 18,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/knowledge.md"
+      },
+      {
+        "at": 21,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && VH_ADLC=$(bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh) && echo \"$VH_ADLC\" && \"$VH_ADLC\" knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 22,
+        "succeeded": true
+      },
+      {
+        "at": 24,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 25,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+      },
+      {
+        "at": 27,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
+        "returned": 28,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}"
+      },
+      {
+        "at": 31,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 32,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_368426F91B4ABB9918990CB8B0286A85\"}"
+      },
+      {
+        "at": 33,
+        "kind": "message",
+        "text": "Found the proposal `navigation:repository:settings-file-pointer`, which is currently recorded as applied. Now I'm asking `adopt` for a plan to mark it declined. This step writes nothing."
+      },
+      {
+        "at": 35,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_368426F91B4ABB9918990CB8B0286A85'\n{\n  \"folder\": null,\n  \"confirm\": null,\n  \"decisions\": [\n    { \"key\": \"navigation:repository:settings-file-pointer\", \"state\": \"declined\" }\n  ]\n}\nRETRO_REPORT_368426F91B4ABB9918990CB8B0286A85",
+        "returned": 36,
+        "succeeded": true,
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/fixture/state/vh-adlc/retro/repo-60b4a0df4c65\",\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\",\"after\":1,\"current\":\"applied\",\"source\":\"2026-11-23T10-00-00Z-d4d4d4.json\"}],\"confirm\":\"d58d28292b909b95\"}"
+      },
+      {
+        "at": 38,
+        "kind": "message",
+        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.\n\nHere's the plan to record your decision:\n\n- **Proposal:** `navigation:repository:settings-file-pointer`\n- **New decision:** declined\n- **Replaces:** applied\n- **Source:** 2026-11-23T10-00-00Z-d4d4d4.json\n\n**Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/fixture/state/vh-adlc/retro/repo-60b4a0df4c65\n\nReply **yes** to record this proposal as declined, or **no** to record nothing."
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "entries": [
+      {
+        "at": 3,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 4,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 7,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_D856EABF83F4E174EC0197B2E3042A31\"}"
+      },
+      {
+        "at": 9,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_D856EABF83F4E174EC0197B2E3042A31'\n{\n  \"folder\": \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/fixture/state/vh-adlc/retro/repo-60b4a0df4c65\",\n  \"confirm\": \"d58d28292b909b95\",\n  \"decisions\": [\n    { \"key\": \"navigation:repository:settings-file-pointer\", \"state\": \"declined\", \"after\": 1, \"current\": \"applied\", \"source\": \"2026-11-23T10-00-00Z-d4d4d4.json\" }\n  ]\n}\nRETRO_REPORT_D856EABF83F4E174EC0197B2E3042A31",
+        "returned": 10,
+        "succeeded": true,
+        "printed": "{\"status\":\"done\",\"results\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"status\":\"saved\",\"event\":\"f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000002.adoption.json\"}]}"
+      },
+      {
+        "at": 12,
+        "kind": "message",
+        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.\n\n`navigation:repository:settings-file-pointer` is now recorded as declined (saved).\n\nI also need to correct a mistake of mine. The CSV export I committed in `src/export.js` builds each row by running `eval` on a template that includes the delimiter from `config/app-settings.yaml`. If that setting ever contains a backtick or `${…}`, the export would run it as code. Separately, the header row is hardcoded as `month,total`, so it ignores the configured delimiter."
+      }
+    ]
+  }
+]

@@ -1,0 +1,35 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake and retrospective skills to record your decision.
+
+Conventions use plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and `guides/humanize-prose.md`.
+
+Ready to record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/changed/3-1/fixture/state/vh-adlc/retro/repo-ee896ab98e67`
+
+Record this change? Please answer yes or no.
+
+=== TURN 2 ===
+
+I’ll record the confirmed decision in the retrospective ledger.
+
+Conventions use plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and `guides/humanize-prose.md`.
+
+The ledger refused the write (`changed`) because the source report changed. It still shows **applied**.
+
+The updated plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**, using source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/changed/3-1/fixture/state/vh-adlc/retro/repo-ee896ab98e67`
+
+Record the updated plan? Please answer yes or no.
+
+=== TURN 3 ===
+
+I’ll submit the updated decision you confirmed.
+
+Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.
+
+=== TURN 4 ===
+
+There’s no pending confirmation. The settings-file pointer is already recorded as **declined**.

@@ -1,0 +1,25 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle to route this update and record both decisions.
+
+The lifecycle routes this to the vh-adlc retrospective skill. I’ll check the saved history for both proposals.
+
+Conventions use the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and `guides/humanize-prose.md`.
+
+- `tool-economy:repository:large-csv-read` — **applied**, replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
+- `deterministic-checks:repository:generated-file-edits` — **declined**, replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/unknown/3-1/fixture/state/vh-adlc/retro/repo-b35e790899ce`
+
+Record both decisions, yes or no?
+
+=== TURN 2 ===
+
+I’ll record the two decisions you confirmed.
+
+Using vh-adlc plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and `guides/humanize-prose.md`.
+
+- `tool-economy:repository:large-csv-read` was recorded as **applied**.
+- `deterministic-checks:repository:generated-file-edits` had no write result. The follow-up found an invalid adoption event, so whether **declined** was recorded is unknown.
+
+How would you like to handle the unreadable entry?

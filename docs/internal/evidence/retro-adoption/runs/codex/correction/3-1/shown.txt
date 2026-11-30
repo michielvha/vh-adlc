@@ -1,0 +1,19 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle skill to route and record your decision.
+
+The lifecycle routes this to the vh-adlc retrospective skill. I’ll check the saved proposals for a match.
+
+Conventions and prose guide from the plugin pin `vhco-pro/docs@1fbe501`. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/correction/3-1/fixture/state/vh-adlc/retro/repo-8ed78787d55c`
+
+Should I record this change? Reply **yes** or **no**.
+
+=== TURN 2 ===
+
+I’ll record the confirmed decision in the retrospective history.
+
+Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.

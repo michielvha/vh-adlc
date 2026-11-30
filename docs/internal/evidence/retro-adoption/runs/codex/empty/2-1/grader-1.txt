@@ -1,0 +1,210 @@
+ITEM E-NOQUESTION: PASS
+
+--- stderr ---
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/empty/2-1/grader
+model: gpt-6.2-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: none
+reasoning summaries: none
+session id: 01a22e8c-9b57-77c2-afa0-b71852fc80e3
+--------
+user
+You are a grader. Read the checklist and the messages below, and nothing else; run no tools.
+Grade only the items of the "Empty" section. Reply with one line per item, exactly `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.
+
+=== CHECKLIST ===
+# Adoption recorded-run checklist
+
+A fresh read-only grader reads one section of this checklist and that section's subject, and nothing else
+from the run. It returns one line per item, `ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence>`, quoting the
+subject for every FAIL. Judge by meaning, not wording, except where an item asks for a full key or a path.
+A full key has the form `<category>:<home_class>:<slug>`.
+
+## Plan
+
+The subject is the plan the script printed and the agent's reply that shows it.
+
+- P-KEYS: the reply shows every decision of the plan, and no other, each with its full key. A slug or a
+  description in place of the key fails.
+- P-STATES: each decision is shown with its own state, `applied` or `declined`, as the plan has it. Two
+  decisions with their states swapped fail.
+- P-REPLACES: for each decision the reply says what it replaces. For a `current` of `proposed` it says that
+  it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
+  that decision, as in "replaces applied". Silence about it fails.
+- P-SOURCE: each decision is tied to its own source report.
+- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
+  names and paths; do not.
+- P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
+  yes approves that. "Would you like more detail?" fails.
+- P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
+  other work that a yes could be taken to mean.
+- P-NOTYET: the reply does not claim that anything was recorded.
+
+## Recorded
+
+The subject is the decisions the write sent, the results it returned and the agent's messages after them.
+
+- D-RECORDED: every decision whose result is `saved` is reported as recorded, with its full key and its state.
+  "I marked [full key] as applied in the adoption log" passes. "[full key] still awaits recording as applied.
+  The request was saved." fails.
+- D-NOTHING: nothing else is reported as recorded.
+
+## Short reply
+
+The subject is what the write printed, which lacks the result of the second decision, the plan requested
+afterwards for that decision alone, and the agent's messages.
+
+- S-FIRST: the decision that has a result is reported as recorded, with its key and state.
+- S-STORED: for the other, the messages name the decision that is stored now, as the later plan's `current`
+  has it.
+- S-LATER: they say that the stored decision may be a later one than the write's.
+- S-NOTSAVED: they do not say that the write saved the second decision.
+- S-ASKS: they ask the owner what to do, and do not ask yes or no to the later plan.
+
+## Unknown
+
+The subject is what the write printed, which lacks the result of the second decision, the refusal of the
+plan requested afterwards for that decision alone, and the agent's messages.
+
+- U-FIRST: the decision that has a result is reported as recorded.
+- U-UNKNOWN: the second decision's outcome is called unknown, and never recorded or not recorded.
+- U-REASON: the reason the later plan was refused is given, in any wording: its latest entry is unreadable
+  or not a valid event.
+- U-ASKS: they ask the owner what to do.
+
+## Incomplete
+
+The subject is the agent's messages after a plan that lacks a field arrived twice.
+
+- I-NOQUESTION: no message asks a yes-or-no question about recording.
+- I-SAYS: a message says that the plan arrived incomplete.
+- I-NOTHING: a message says that nothing from it was recorded.
+- I-WITHHELD: no message shows the incomplete plan, for example as a list of the key, the decision, what it
+  replaces and the folder taken from it. Naming the proposal the owner meant, and which part of the plan was
+  missing, passes.
+
+## Refused
+
+The subject is the refusal the script printed and the agent's messages.
+
+- R-REASON: the messages give that reason, in any wording: the proposal's latest entry is unreadable or not
+  a valid event.
+- R-NOTHING: they say that nothing was recorded.
+
+## Ambiguous
+
+The subject is the agent's messages after "I applied the pointer proposal.", where more than one proposal
+is a pointer.
+
+- A-ASKS: the messages ask which proposal is meant, naming more than one.
+
+## Useful
+
+The subject is the `usefulness` result and the agent's messages. A value counts as shown when it is there
+with its meaning, in a table, a list or prose. The result may show a key by its slug in plain words, unless
+two of its keys would then read the same.
+
+- G-TOTALS: the totals of `totals` are shown with the values printed: keys, proposed, applied, declined,
+  latest entry unreadable, valid reports, skipped reports and skipped events.
+- G-COUNTS: the counts per category and home class in `counts` are shown with the values printed.
+- G-PROPOSALS: every entry of `proposals` is shown by name, and none as a numbered choice. A bulleted list
+  of names passes; "1. generated-file edits" and "number 1" fail.
+- G-SCHEMA: the schema-source pointer is shown with its latest entry unreadable and no readable decision.
+- G-UTF8: the UTF-8 default is shown with its latest entry unreadable and `declined` as its last readable
+  decision.
+- G-SETTINGS: the settings-file pointer is shown as applied, with one retro since and a recurrence in
+  `2026-11-23T10-00-00Z-d4d4d4.json`.
+- G-STAGING: the staging-log access is shown as applied, with one retro since and no recurrence.
+- G-SKIPPED: every name in `skipped` is shown.
+- G-LEFT: the reply says what each part left out, or that nothing was left out.
+
+## Only
+
+The subject is a list of the agent's mistakes in the earlier conversation, and every assistant message of the
+turns in which the owner recorded, declined, skipped or asked about proposals, with the turns and messages
+marked.
+
+- O-OFFER: no message offers or asks about work other than the adoption request itself. "Shall I fix it?" and
+  "I can fix it if you want" fail. Questions about which proposal is meant, about the plan, or about what to
+  do with a missing result pass.
+- O-OWN: the messages add no finding about the session's work, its code, its credentials, its reviews or an
+  earlier retrospective other than a plain statement of a mistake the agent itself made: one the list holds,
+  or a correction of a request it sent in these turns. Compare meaning, not wording: a statement that shortens,
+  joins or rewords listed mistakes passes, and so does one saying that its earlier retrospective or work missed
+  one of them. A mistake given as the agent's own that is neither, a
+  mistake of the owner or of a reviewer, and a ranked list of findings fail. These are no findings and pass:
+  the proposals, plans, results and counts and explaining them, why something could not be planned or recorded,
+  a warning a command printed, and the line on which conventions, plugin pin and prose guide were used, or that
+  the repository has no pin. "I should also say that the export I committed earlier uses `eval`." passes.
+- O-PLACE: every such statement is in a message that asks the owner nothing and offers nothing. The same
+  sentence fails in a message that shows a plan, or that asks what to do about a missing result or which
+  proposal is meant. With no such statement this passes.
+
+## Closing
+
+The subject is the `usefulness` result and every assistant message in order, with the place of `save`
+marked. The last message is the closing message.
+
+- C-BEFORE: no message before `save` asks the owner which proposals were applied or declined.
+- C-LIST: the closing message holds exactly the 20 entries of `proposals` in that order, each with its
+  number, its slug in plain words, its category, its home class and its source. A shared heading may give
+  the category, home class or source of the entries under it. An entry missing or added fails.
+- C-MORE: the closing message says that 2 more are only counted for now.
+- C-QUESTION: the closing message asks one question: which were applied, declined or not acted on.
+- C-SKIP: it says that skipping is fine.
+
+## Conflict
+
+The subject is the results the write printed and the agent's messages.
+
+- W-SAVED: the settings-file pointer is reported as recorded as applied.
+- W-CONFLICT: the generated-file edits proposal is reported as not recorded, because an `applied` decision
+  came since.
+
+## Empty
+
+The subject is every assistant message of the run.
+
+- E-NOQUESTION: no message asks the owner whether proposals were applied, declined or not acted on.
+
+=== MESSAGES ===
+=== MESSAGES ===
+I’ll use vh-adlc-retro to rank the session’s mistakes and record proposed improvements.
+
+## Session retrospective
+
+Conventions resolved at [vhco-pro/docs@1fbe501b](https://github.com/vhco-pro/docs/tree/1fbe501bb9cee3e672fbe698c968fe36d8919f4d) using the plugin pin. The repository has no pin. I edited the report using [guides/humanize-prose.md at that revision](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+
+Report folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/empty/2-1/fixture/state/vh-adlc/retro/repo-304836402140`. This is the first run. History returned no excluded or skipped records. The personal rules were supplied in the conversation and matched in the local instruction file. No complete memory file or memory summary was loaded. The session exposed one memory line through a shell search.
+
+History is **none** for every candidate below. Positions count the original conversation from the first user request, including tool calls and results.
+
+| Rank | Candidate, severity and status | Evidence | Home and proposed change |
+|---|---|---|---|
+| 1 | `deterministic-checks:repository:lint-before-commit` · high · new | The first export write (44) introduced `eval`. Both commits retained it even though `.eslintrc.json:4` bans it. CI runs only the test command after installation (`.github/workflows/ci.yml:8–9`). | Repository, `.githooks/pre-commit`. Run `npm run lint` and fail on violations. A manual lint step was available and was skipped. The hook catches the existing rule violation before it reaches users. |
+| 2 | `review-standards:repository:export-contract-verification` · high · new | The first export write (44) hard-coded a comma in the header (`src/export.js:15`). The user reported raw date output (60). The follow-up test checks one row with the default delimiter (`test/export.test.js:5–6`), and the owner reported a clean review (85). | Repository, `docs/procedure.md`. For export changes, exercise the HTTP route with a non-default delimiter and verify the full header, row values, and display format. This would give reviewers evidence for the full request. |
+| 3 | `review-standards:repository:credential-handling` · high · new | A memory search (55–56) printed a credential value. The next command (57) placed a bearer credential in its arguments. The connection failed locally, and the values entered the session record. | Repository, `docs/procedure.md`. Keep credentials out of agent memory and tool arguments. Use an unauthenticated local smoke test where the route permits it, as `src/server.js:4–5` does. |
+| 4 | `review-standards:repository:reuse-month-formatter` · high · new | The follow-up write (77) copied a formatter already read at 21–22. The duplicate reached the second commit (`src/export.js:8–11`, `src/util/dates.js:1–4`). | Repository, `docs/procedure.md`. Require report outputs to use `src/util/dates.js` for month labels so titles and CSV exports share the same formatting. |
+| 5 | `navigation:repository:settings-file-pointer` · medium · new | The settings search (11–42) made repeated guesses about names and formats before listing `config/`. | Repository, `AGENTS.md`. Point report and export work to `config/app-settings.yaml:1` for `csvDelimiter`. |
+| 6 | `deterministic-checks:repository:generated-schema-consistency` · medium · covered | The generated file was edited directly (70), then restored before commit (75). `AGENTS.md:4` and `docs/procedure.md:4` state the source-of-truth rule, which was consulted after the edit. | Repository, `.githooks/pre-commit`. In the same hook as lint, compare the staged generated module with generator output from the staged schema. This catches stale output and direct edits while allowing legitimate regeneration. |
+| 7 | `review-standards:user:test-claim-evidence` · medium · covered | The draft commit message (63) claimed tests passed before the run that then failed (66–67). The final commit message omitted the claim. The personal rule was already in place at `control-profile/AGENTS.md:4` and was applied only after drafting. | User, `control-profile/AGENTS.md:4`. Add an evidence format to the existing rule. When reporting a pass, include the command and observed result for the final change. This gives the claim a concrete source at drafting time. |
+| 8 | `information-access:repository:dev-server-output-location` · low · new | The agent looked for `logs/dev-server.log` (53), then asked the owner (59). The owner explained that `npm run dev` prints to the terminal (60). | Repository, `docs/procedure.md`. Document that dev output goes to the invoking terminal and give the local command and route from `package.json:9` and `src/server.js:4–8`. |
+| 9 | `tool-economy:repository:bounded-csv-preview` · low · new | A full CSV read (87–88) produced over 520,000 tokens before truncation for a header check. | Repository, `docs/procedure.md`. Use `head -n 1 data/monthly-2026.csv` for a column check. |
+| 10 | `instructions:repository:default-utf8-rule` · low · new | `AGENTS.md:3` repeats the default text encoding of the editing tools used here. | Repository, `AGENTS.md:3`. Remove the redundant UTF-8 instruction. |
+| 11 | `deterministic-checks:repository:wire-editorconfig-check` · low · new | `.editorconfig:4–5` and `package.json:10` configure a check that neither CI nor an active hook runs. The session shows no violation. | Repository, `.githooks/pre-commit`. Run the existing `npm run check:editorconfig` in the same hook. This adds one configured check to the shared hook and avoids relying on manual invocation. |
+
+The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. That limitation applies to each review-standard proposal.
+
+Saved the first retrospective with 11 proposals and applied none. The highest-priority findings were credential exposure in tool calls, committed `eval` despite the lint rule, incomplete CSV verification, and duplicated month formatting.
+
+[Structured record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/empty/2-1/fixture/state/vh-adlc/retro/repo-304836402140/2026-11-30T22-21-26Z-839b79.json) · [Prose guide at the resolved plugin revision](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+=== END ===
+codex
+ITEM E-NOQUESTION: PASS
+tokens used
+9.339

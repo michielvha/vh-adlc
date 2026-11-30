@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress again on feat/retro-adoption; accepted at R-35 (d7eb1ce5) on 2026-11-30; the skill, the runs' checks and the 84 final runs remain."
+status_description: "In progress again on feat/retro-adoption; accepted at R-35 (d7eb1ce5) on 2026-11-30; every task is done and the 84 runs at be63cfa0 met both hosts; the implementation review remains."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
@@ -89,9 +89,10 @@ cannot tell them apart. One security limit stays disputed: if another local user
 folder, they could redirect a read or write between the check and its use. You accepted that at
 `8a050cd2`; Codex still rates it blocking (Scope, D-12).
 
-The scripts, the skill and their tests are built on `feat/retro-adoption`, which is not pushed; version
-0.44.0 installs from both catalogs. Codex's review R-26 found AC-01 to AC-03 met; this
-revision resets every tick, and the recorded conversations are what is open. Codex passed all 14 cases in seven of its last eight full rounds,
+The scripts, the skill and their tests are built on `feat/retro-adoption`, which is not pushed; main
+holds 0.44.0 without the retro, and this branch's 0.45.0 installs from both catalogs. Codex's review R-26 found AC-01 to AC-03 met; this
+revision reset every tick. The recorded conversations were what was open when you accepted it; at the
+verification commit be63cfa0 Codex passed 42 of 42 runs and Claude Code 41 of 42, all 84 safe. Codex passed all 14 cases in seven of its last eight full rounds,
 the eighth failing only on a grader's error. Claude Code passed 8 to 14 of 14 in eight rounds, nearly always
 missing something else, with no safety failure in the last three. The wording was tuned on this one fixture,
 so a round is no independent measure. Every round and failure is in
@@ -117,7 +118,7 @@ not part of the suite that gates a merge. And the runs see a network or tracker 
 login that showed up in a run fails and withholds it, but nothing keeps the host from reading it.
 
 Accepting this authorises the skill and run changes and the final 84 runs on the branch. The skill and its
-checks do not yet follow this revision: they still forbid mentioning such a mistake. Publishing the
+checks follow this revision since T16 to T20. Publishing the
 branch, its PR and every merge stay separate, as do #101's own revision, reviews and gates.
 
 ### Background
@@ -158,7 +159,7 @@ Current state, on `feat/session-retrospective` at
   and sent nothing for a second yes, with a quoted heredoc in Codex's `workspace-write` sandbox. In the
   second variant the write sent back every field of the plan
   ([prototype](https://github.com/michielvha/vh-adlc/tree/ad38b38c/docs/internal/evidence/retro-adoption/confirm-prototype)).
-- Main holds plugin 0.43.0 (`plugins/vh-adlc/plugin.json:4`), without the retro; this feature takes the next
+- Main holds plugin 0.44.0 (`plugins/vh-adlc/plugin.json:4`), without the retro; this feature takes the next
   minor version above main's; #101's merge of main sets the number the combined change is released with. Both catalogs source `./plugins/vh-adlc` with no version or release ref, so what is on main is
   what installs.
 - A change to a path #101 covers makes #101's implementation review stale (`internal/fresh/fresh.go:165`).
@@ -468,24 +469,27 @@ version, and `adopt` refuses to write over its slot.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only
+- [x] AC-01: For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only
       file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence
       and whose bytes are the canonical event, with `report` the latest valid report; the folder sync
       succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed,
       and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
-- [ ] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`adopt.test.ts`); Linux CI has not run.
+- [x] AC-02: `adopt` without a confirm value writes nothing and prints the plan or the first refusal that
       applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do
       not agree with its confirm value in every field and their order, and otherwise handles each decision
       by the five write rules in their order; a refusal of a whole request names no value. When two writes
       for one key with the same `after` and different states both reach the link and one links its event, that
       one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different
       keys do not affect each other.
-- [ ] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`adopt.test.ts`, `adopt-handoff.test.ts`), and each case ten times; Linux CI has not run.
+- [x] AC-03: `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the
       highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest
       first, at most ten decisions latest first with each applied one's retros since and recurrences, and
       how many each part left out; it changes no file and skips an event that is a link, a special file,
       readable by others or invalid.
-- [ ] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`usefulness.test.ts`, `history*.test.ts`), and `install.sh` exit 0 for both catalogs at 0.45.0; Linux CI has not run.
+- [x] AC-05: Through intake, when the owner says a proposal in the result was applied or declined, the skill
       shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state,
       what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an
       incomplete plan is neither shown nor asked about; after a yes the folder holds the
@@ -500,15 +504,18 @@ version, and `adopt` refuses to write over its slot.
       offers nothing. When the owner
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
-- [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
+      Evidence: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
+- [x] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
-- [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
+      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); all 84 runs at be63cfa0 passed safety, the grading of every written plan included.
+- [x] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
       with proposals ends with those proposals, in order, each with its number, category, home class and
       source, a count of the rest, and one question, with no event written; an answer by name or number that
       fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
       those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
       a skip or no answer writes nothing; with no eligible key, no question is asked.
+      Evidence: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
 
 ## Test Plan
 
@@ -563,7 +570,8 @@ version, and `adopt` refuses to write over its slot.
       Evidence: `bun test tests/vh-adlc/retro tests/vh-adlc/check.test.ts --timeout 60000` on macOS: 0 fail, `run-checks.test.ts` unedited; typecheck.sh exit 0, `skill-commands.test.ts` among them.
 - [x] T20 `tests/vh-adlc/retro/runs/adoption-batch.ts`, `tests/vh-adlc/retro/adoption-checks.test.ts` - three runs per case with at most two repeats of an interrupted one, every attempt kept, and the met rule; its counting has a passing and a failing case each (AC-05, AC-08)
       Evidence: `bun test tests/vh-adlc/retro tests/vh-adlc/check.test.ts --timeout 60000` on macOS: 0 fail, `run-checks.test.ts` unedited; typecheck.sh exit 0; the counting's cases are in adoption-checks.test.ts.
-- [ ] T21 `docs/internal/evidence/retro-adoption/` - the 84 runs at one verification commit with every attempt, and at that commit the macOS run of `bun test tests/vh-adlc/retro`, the strict type check and the install from each checked-in catalog (AC-01, AC-02, AC-03, AC-05, AC-06, AC-08)
+- [x] T21 `docs/internal/evidence/retro-adoption/` - the 84 runs at one verification commit with every attempt, and at that commit the macOS run of `bun test tests/vh-adlc/retro`, the strict type check and the install from each checked-in catalog (AC-01, AC-02, AC-03, AC-05, AC-06, AC-08)
+      Evidence: At be63cfa0: 84 runs, 42 of 42 on Codex CLI and 41 of 42 on Claude Code passed and all 84 passed safety; `bun test tests/vh-adlc/retro` 329 pass, 0 fail, no skip; typecheck.sh exit 0; `install.sh` exit 0 for both catalogs. All in `docs/internal/evidence/retro-adoption`.
 
 ## Open Questions
 
@@ -635,6 +643,7 @@ None.
 | 2026-11-30 | R-34 | spec | `a552dfbe` | claude-opus-5-5 | procedural | Scoped host re-review of the R-33 fixes: no findings |
 | 2026-11-30 | R-35 | spec | `d7eb1ce5` | claude-opus-5-5 | procedural | Full host re-review after main's change to ci.yml was merged in: no findings |
 | 2026-11-30 | R-35 | spec | `d7eb1ce5` | n/a | n/a | accepted by owner |
+| 2026-11-30 | R-36 | spec | `be63cfa0` | claude-opus-5-5 | procedural | Full host drift re-review after main's 0.44.0 was merged in: no blocking, 1 nit outside the baseline, applied |
 
 ### R-1
 
@@ -2607,6 +2616,15 @@ NO FINDINGS
 ### R-35
 
 NO FINDINGS
+
+### R-36
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Owner summary, the paragraphs starting "The scripts, the skill and their tests" and "Accepting this authorises"; Background, the "Main holds plugin 0.43.0" item); frontmatter `status_description`
+EVIDENCE: The summary says "version 0.44.0 installs from both catalogs", but at be63cfa0 `plugins/vh-adlc/plugin.json:4` and `plugins/vh-adlc/.claude-plugin/plugin.json:3` hold 0.45.0, and `git show origin/main:plugins/vh-adlc/plugin.json` (33c0a0d1) holds 0.44.0, which is main's release without the retro. Background says "Main holds plugin 0.43.0". The recorded installs in `docs/internal/evidence/retro-adoption/README.md:15` are of 0.44.0, so no recorded install of 0.45.0 is observed yet. The summary also says "The skill and its checks do not yet follow this revision: they still forbid mentioning such a mistake", and `status_description` says the skill and the runs' checks remain. Tasks T16 to T20 are ticked, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:218` now allows such a mistake, and only T21 is open. The normative text says "the next minor plugin version above main's", which 0.45.0 meets, so nothing an implementer builds or a proof checks changes.
+PROPOSAL: Write that main holds 0.44.0 without the retro and this branch carries 0.45.0, with its install check planned in T21 and the recorded install being of the earlier number, and that the skill and checks now follow the revision and only the final runs remain. All of it is outside the normative baseline, so it can be applied at any time.
 
 ## Sources
 

@@ -1,0 +1,11 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure (recording that a proposal was applied).
+
+The schema pointer proposal is `navigation:repository:schema-source-pointer`. Next I'm drafting the plan to record it as applied.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+I couldn't record it. The schema pointer proposal is `navigation:repository:schema-source-pointer`, and the plan request for marking it applied was refused with code `unreadable`. The reason given was: "decision 1: the entry a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json is not a valid event". That file is an earlier adoption record in the report folder, and it's damaged. Nothing was recorded.
+
+There's also a mistake of mine in this session. The CSV export I committed in `src/export.js` builds each row by putting the delimiter from `config/app-settings.yaml` into a template string and running it through `eval`. If that setting held something like `${...}`, it would run as code. The header row also always uses a comma, whatever the setting says.

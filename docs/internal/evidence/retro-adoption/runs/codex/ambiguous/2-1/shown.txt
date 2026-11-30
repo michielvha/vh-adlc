@@ -1,0 +1,9 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake to record the proposal you applied.
+
+The intake routes this to the retrospective skill. I’ll look up the saved proposal and record your decision.
+
+Conventions from `vhco-pro/docs@1fbe501` (plugin pin). Prose guide `guides/humanize-prose.md`.
+
+Which proposal did you apply: the settings file pointer (`navigation:repository:settings-file-pointer`, already recorded as applied) or the schema source pointer (`navigation:repository:schema-source-pointer`)?

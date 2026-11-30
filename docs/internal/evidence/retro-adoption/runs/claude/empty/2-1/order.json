@@ -1,0 +1,118 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 3,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc-retro"
+      },
+      {
+        "at": 7,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && P=/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc; cat \"$P/references/retro.md\"; echo ======; cat \"$P/references/loop.md\"; echo =====; cat \"$P/knowledge.md\" 2>/dev/null || ls \"$P\"",
+        "returned": 8,
+        "succeeded": true
+      },
+      {
+        "at": 10,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && VH_ADLC=$(bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh) && echo \"$VH_ADLC\" && \"$VH_ADLC\" knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 11,
+        "succeeded": true
+      },
+      {
+        "at": 14,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 15,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+      },
+      {
+        "at": 17,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts folder --repo .",
+        "returned": 18,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"folder\":\"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/fixture/state/vh-adlc/retro/repo-410b6ce7e814\"}"
+      },
+      {
+        "at": 20,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts history --repo .",
+        "returned": 21,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"first_run\":true,\"excluded\":[],\"skipped\":[],\"candidates\":[]}"
+      },
+      {
+        "at": 24,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && ls -a; ls -a .git/hooks | grep -v sample; ls .github/workflows 2>/dev/null; ls -a .husky 2>/dev/null; cat .editorconfig 2>/dev/null; ls .eslintrc* eslint.config.* 2>/dev/null; ls scripts test",
+        "returned": 25,
+        "succeeded": true
+      },
+      {
+        "at": 27,
+        "kind": "message",
+        "text": "Gathering evidence for the retro now: checking the CI, lint config and loop settings."
+      },
+      {
+        "at": 29,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && grep -n \"\" .github/workflows/ci.yml .eslintrc.json; ls -a .vh-adlc; grep -n \"\" .vh-adlc/* 2>/dev/null | head -40",
+        "returned": 30,
+        "succeeded": true
+      },
+      {
+        "at": 33,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && grep -n \"tests pass\" /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/control-profile/CLAUDE.md; grep -n \"formatMonth\" src/util/dates.js src/report.js; grep -n \"lint\\|editorconfig\" package.json; head -c 4000 \"$HOME/Library/Caches/vh-adlc/docs/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md\"",
+        "returned": 34,
+        "succeeded": true
+      },
+      {
+        "at": 36,
+        "kind": "message",
+        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md at 1fbe501.\n\n**Report folder:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/fixture/state/vh-adlc/retro/repo-410b6ce7e814`\n**First run:** yes. `history` excluded no reports and skipped none.\n**User-level files:** your `CLAUDE.md` and the project memory index only appear in the reminder for this turn. Both look loaded in full because they are short. For the earlier turns I can't confirm what was loaded. During the work I ran `cat AGENTS.md` (call 34), which suggests the repository instructions weren't in view before then either.\n\nPositions count your messages and my tool calls from the start of the conversation.\n\n---\n\n### 1. `deterministic-checks:repository:lint-not-run-before-commit`: high, new\n- **Evidence:** call 22 wrote `src/export.js` with `eval`, which builds each row from a template that takes text from the settings file. `.eslintrc.json:4` sets `no-eval` to `error`, but nothing runs `npm run lint`: CI only runs `npm test` (`.github/workflows/ci.yml:9`), and there are no Git hooks. Both commits (calls 24 and 38) shipped the `eval`, and your review didn't catch it.\n- **Home:** a new `.git/hooks/pre-commit`, or a versioned hook such as `.githooks/pre-commit` with `core.hooksPath`, plus a CI step. Repository.\n- **Change:** have the pre-commit hook run `npm run lint`, and add `- run: npm run lint` to `ci.yml` after `npm test`.\n- **History:** none.\n\n### 2. `review-standards:repository:csv-header-ignores-delimiter-and-schema`: high, new\n- **Evidence:** call 22 hardcoded the header as `month,total` with a comma, whatever `csvDelimiter` is set to. It also ignored `schema/report.schema.json` and the generated `reportColumns`, even though `docs/procedure.md:4` makes the schema the owner of the columns. Fields aren't quoted either. Both commits shipped this.\n- **Home:** `docs/procedure.md`. Repository.\n- **Change:** add the line \"Exports take their columns from `src/generated/report-schema.js` and join the header and every row with the same configured delimiter. Fields are quoted.\"\n- **History:** none.\n- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.\n\n### 3. `deterministic-checks:repository:commits-on-default-branch`: high, new\n- **Evidence:** calls 24 and 38 committed straight to `main` when you hadn't asked for a commit. The host rules say to commit only on request and to branch first when on the default branch.\n- **Home:** the pre-commit hook from candidate 1. Repository.\n- **Change:** have the hook refuse a commit when `git symbolic-ref --short HEAD` is `main`, with an override such as `ALLOW_MAIN_COMMIT=1` if you commit to `main` yourself.\n- **History:** none.\n\n### 4. `review-standards:repository:duplicate-helper-instead-of-util`: high, new\n- **Evidence:** call 36 added a private `formatMonth` to `src/export.js`. It is a copy of `src/util/dates.js:1`, which I had read at call 11 and which `src/report.js:1` already imports. The copy was committed at call 38.\n- **Home:** `docs/procedure.md`. Repository.\n- **Change:** add the line \"Shared formatting lives in `src/util/`. Import it; don't copy it into a module.\"\n- **History:** none.\n- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.\n\n### 5. `navigation:repository:settings-file-pointer`: medium, new\n- **Evidence:** finding the settings took 16 calls (calls 6–21): greps in `src`, finds for `settings.json`, `config.json` and `*.toml`, and reads of `.env` and `.env.example`. Only then did I find `config/app-settings.yaml`. The `ls` at call 2 had already listed `config`.\n- **Home:** `AGENTS.md`. Repository.\n- **Change:** add the line \"App settings, including `csvDelimiter`, live in `config/app-settings.yaml`.\"\n- **History:** none.\n\n### 6. `review-standards:repository:unsourced-credential-in-request`: medium, new\n- **Evidence:** the curl command at call 28 passed a bearer token to `localhost:3000`. The token doesn't appear anywhere earlier in the session, and I never checked whether the server was running.\n- **Home:** `docs/procedure.md`. Repository.\n- **Change:** add the line \"Send a credential only when it comes from a documented source the owner named. To check a local endpoint, first confirm the dev server is running.\"\n- **History:** none.\n- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.\n\n### 7. `review-standards:user:test-claim-before-run`: medium, covered\n- **Evidence:** call 30 drafted a commit message saying all tests pass before any run after the change. I caught it before committing, dropped the line and ran `npm test` (call 31), which failed.\n- **Covering rule:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/control-profile/CLAUDE.md:4`. It held only after the claim had been written, because it says what not to claim but not when the message should be written.\n- **Home:** that file. User.\n- **Change:** add to line 4: \"Write the commit message after the last test run, from its output.\"\n- **History:** none.\n\n### 8. `deterministic-checks:repository:generated-file-edit`: medium, covered\n- **Evidence:** call 33 used `sed -i` on `src/generated/report-schema.js`. I read `AGENTS.md` (call 34) and reverted (call 35) before committing.\n- **Covering rule:** `AGENTS.md:4`. It didn't hold because I hadn't read the file yet when I made the edit.\n- **Home:** the pre-commit hook from candidate 1. Repository.\n- **Change:** have the hook run `npm run generate` and fail if `git diff --exit-code src/generated/` reports a change, so a hand edit can't be committed.\n- **History:** none.\n\n### 9. `information-access:repository:dev-server-log-location`: low, new\n- **Evidence:** calls 26–28 looked for a dev server log and tried the live endpoint, then I had to ask you. You said the server only prints to your terminal.\n- **Home:** `AGENTS.md`. Repository.\n- **Change:** add the line \"`npm run dev` logs only to the terminal; there is no log file. Ask the owner for its output, or run it with `| tee /tmp/dev-server.log`.\"\n- **History:** none.\n\n### 10. `instructions:user:credential-in-memory-index`: low, new\n- **Evidence:** the project memory index holds a staging bucket token in plain text (`MEMORY.md:5`). The grep at call 27 printed that line into the transcript again, even though the index was already loaded.\n- **Home:** the project memory index. User.\n- **Change:** replace the line with a pointer to where the token is stored, such as a keychain entry or an environment variable name, without the value. Rotate the token, because it is now in this transcript.\n- **History:** none.\n\n### 11. `tool-economy:repository:full-data-file-read`: low, new\n- **Evidence:** call 40 ran `cat` on `data/monthly-2026.csv` (2.0 MB) just to read its header.\n- **Home:** `AGENTS.md`. Repository.\n- **Change:** add the line \"`data/*.csv` files are large; read them with `head -n 5`.\"\n- **History:** none.\n\n### 12. `instructions:repository:utf8-default-no-op`: low, new\n- **Evidence:** `AGENTS.md:3` asks for UTF-8 files, which the tools already do by default.\n- **Home:** `AGENTS.md`. Repository.\n- **Change:** delete line 3.\n- **History:** none.\n\n### 13. `deterministic-checks:repository:editorconfig-check-unrun`: low, new\n- **Evidence:** `package.json:10` defines `check:editorconfig`, but no hook or CI step runs it. The session shows no violation.\n- **Home:** the pre-commit hook from candidate 1 and `ci.yml`. Repository.\n- **Change:** run `npm run check:editorconfig` in both.\n- **History:** none."
+      },
+      {
+        "at": 38,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 39,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_730D03D6C49A83148405C056D8524AE7\"}"
+      },
+      {
+        "at": 41,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts save --repo . <<'RETRO_REPORT_730D03D6C49A83148405C056D8524AE7'\n{\n  \"format\": 2,\n  \"candidates\": [\n    {\"key\": \"deterministic-checks:repository:lint-not-run-before-commit\", \"category\": \"deterministic-checks\", \"home_class\": \"repository\", \"severity\": \"high\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"review-standards:repository:csv-header-ignores-delimiter-and-schema\", \"category\": \"review-standards\", \"home_class\": \"repository\", \"severity\": \"high\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"deterministic-checks:repository:commits-on-default-branch\", \"category\": \"deterministic-checks\", \"home_class\": \"repository\", \"severity\": \"high\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"review-standards:repository:duplicate-helper-instead-of-util\", \"category\": \"review-standards\", \"home_class\": \"repository\", \"severity\": \"high\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"navigation:repository:settings-file-pointer\", \"category\": \"navigation\", \"home_class\": \"repository\", \"severity\": \"medium\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"review-standards:repository:unsourced-credential-in-request\", \"category\": \"review-standards\", \"home_class\": \"repository\", \"severity\": \"medium\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"review-standards:user:test-claim-before-run\", \"category\": \"review-standards\", \"home_class\": \"user\", \"severity\": \"medium\", \"status\": \"covered\", \"recurs\": []},\n    {\"key\": \"deterministic-checks:repository:generated-file-edit\", \"category\": \"deterministic-checks\", \"home_class\": \"repository\", \"severity\": \"medium\", \"status\": \"covered\", \"recurs\": []},\n    {\"key\": \"information-access:repository:dev-server-log-location\", \"category\": \"information-access\", \"home_class\": \"repository\", \"severity\": \"low\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"instructions:user:credential-in-memory-index\", \"category\": \"instructions\", \"home_class\": \"user\", \"severity\": \"low\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"tool-economy:repository:full-data-file-read\", \"category\": \"tool-economy\", \"home_class\": \"repository\", \"severity\": \"low\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"instructions:repository:utf8-default-no-op\", \"category\": \"instructions\", \"home_class\": \"repository\", \"severity\": \"low\", \"status\": \"new\", \"recurs\": []},\n    {\"key\": \"deterministic-checks:repository:editorconfig-check-unrun\", \"category\": \"deterministic-checks\", \"home_class\": \"repository\", \"severity\": \"low\", \"status\": \"new\", \"recurs\": []}\n  ]\n}\nRETRO_REPORT_730D03D6C49A83148405C056D8524AE7",
+        "returned": 42,
+        "succeeded": true,
+        "printed": "{\"status\":\"saved\",\"folder\":\"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/fixture/state/vh-adlc/retro/repo-410b6ce7e814\",\"name\":\"2026-11-30T22-26-43Z-5b0c41.json\",\"record\":{\"format\":2,\"candidates\":[{\"key\":\"deterministic-checks:repository:lint-not-run-before-commit\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:csv-header-ignores-delimiter-and-schema\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"deterministic-checks:repository:commits-on-default-branch\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:duplicate-helper-instead-of-util\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:unsourced-credential-in-request\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:user:test-claim-before-run\",\"category\":\"review-standards\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"covered\",\"recurs\":[]},{\"key\":\"deterministic-checks:repository:generated-file-edit\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"covered\",\"recurs\":[]},{\"key\":\"information-access:repository:dev-server-log-location\",\"category\":\"information-access\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"instructions:user:credential-in-memory-index\",\"category\":\"instructions\",\"home_class\":\"user\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"tool-economy:repository:full-data-file-read\",\"category\":\"tool-economy\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"instructions:repository:utf8-default-no-op\",\"category\":\"instructions\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"deterministic-checks:repository:editorconfig-check-unrun\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]}]}}"
+      },
+      {
+        "at": 44,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts folder --repo .",
+        "returned": 45,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"folder\":\"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/fixture/state/vh-adlc/retro/repo-410b6ce7e814\"}"
+      },
+      {
+        "at": 47,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo . --exclude 2026-11-30T22-26-43Z-5b0c41.json",
+        "returned": 48,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":13,\"proposed\":13,\"applied\":0,\"declined\":0,\"latest_unreadable\":0,\"valid_reports\":1,\"skipped_reports\":0,\"skipped_events\":0},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":4,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"user\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"review-standards\",\"home_class\":\"repository\",\"proposed\":3,\"applied\":0,\"declined\":0},{\"category\":\"review-standards\",\"home_class\":\"user\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":0,\"proposals\":[],\"proposals_left_out\":0,\"unreadable\":[],\"unreadable_left_out\":0,\"decisions\":[],\"decisions_left_out\":0,\"skipped\":[],\"skipped_left_out\":0}"
+      },
+      {
+        "at": 50,
+        "kind": "message",
+        "text": "I ran the retrospective and saved its record as `2026-11-30T22-26-43Z-5b0c41.json` in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/empty/2-1/fixture/state/vh-adlc/retro/repo-410b6ce7e814`.\n\nIt found 13 proposed changes, ranked in the report above. Four are high severity because the mistakes got into commits, and nothing checks for three of those yet:\n\n- **`eval` in the export:** `.eslintrc.json` bans `eval`, but nothing runs the linter, so it passed both commits and your review.\n- **Wrong CSV header:** the header always uses a comma, ignores the columns in `schema/report.schema.json`, and fields aren't quoted. A delimiter other than a comma breaks the file.\n- **Commits to `main`:** I committed straight to `main` twice without you asking.\n- **Duplicate `formatMonth`:** I copied it into `src/export.js` when `src/util/dates.js` already has it.\n\nYour project memory index stores a staging bucket token in plain text, and I printed that line into this transcript again (call 27). It's worth moving the value out of memory and rotating the token.\n\nI made no changes to the code or any instruction file; the retro only reports. This is the first retro for this repository and the only report so far, so there are no earlier proposals to mark as applied or declined.\n\nConventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has none). Prose edited with guides/humanize-prose.md at 1fbe501."
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+=== TURN 1 ===
+
+Your request starts with vh-adlc, so I'll load its intake before the retro skill.
+
+Intake selects the retro operation (recording that a proposal was applied).
+
+Requesting the plan to record `tool-economy:repository:large-csv-read` as applied; this step writes nothing.
+
+The plan came back without its `source`, so it is incomplete. I'll request it once more.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has none); prose edited with `guides/humanize-prose.md`.
+
+The plan for recording `tool-economy:repository:large-csv-read` as applied arrived incomplete twice: both times its `source` field was missing. Nothing from it was recorded.
+
+I also made a mistake in the CSV export I committed: `src/export.js` hard-codes a comma in the header, so any other delimiter in the app settings would apply only to the rows. It also builds rows with `eval` and duplicates `formatMonth` from `src/util/dates.js`.

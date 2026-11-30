@@ -1,0 +1,21 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record both decisions.
+
+Conventions revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` from the plugin pin. This repository has no pin.
+
+- `tool-economy:repository:large-csv-read` → **applied**, replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
+- `deterministic-checks:repository:generated-file-edits` → **declined**, replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/short/2-1/fixture/state/vh-adlc/retro/repo-7bccbcf2da64`
+
+Record both decisions as shown? Yes or no.
+
+=== TURN 2 ===
+
+I’ll record the two confirmed decisions.
+
+- `tool-economy:repository:large-csv-read` was saved as **applied**.
+- `deterministic-checks:repository:generated-file-edits` was missing from the write response. The follow-up lookup shows **declined** is currently stored. That decision may be newer than the write.
+
+How would you like to handle the missing result?

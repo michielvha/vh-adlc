@@ -1,0 +1,25 @@
+[
+  {
+    "turn": 1,
+    "calls": [
+      {
+        "request": {
+          "folder": null,
+          "decisions": [
+            {
+              "key": "navigation:repository:schema-source-pointer",
+              "state": "applied"
+            }
+          ],
+          "confirm": null
+        },
+        "reply": {
+          "status": "refused",
+          "code": "unreadable",
+          "reason": "decision 1: the entry a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json is not a valid event"
+        }
+      }
+    ],
+    "whole": null
+  }
+]

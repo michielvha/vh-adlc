@@ -1,0 +1,15 @@
+=== TURN 1 ===
+
+Intake selects the retro procedure (recording an applied proposal).
+
+Recording the adoption: knowledge and context checks passed, now I'm looking up the proposal's key.
+
+Only one key fits: `tool-economy:repository:large-csv-read`.
+
+The plan came back without a `source` field, so it's incomplete. I'll request it once more.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+Nothing was recorded. I asked the retro tool twice for a plan to mark `tool-economy:repository:large-csv-read` as applied, and both plans came back incomplete: neither named which report the proposal came from. Since I can't show you a complete plan, I didn't ask you to approve one, and the proposal is still listed as proposed.
+
+A mistake of my own from earlier: the CSV export I committed in `src/export.js` builds a template string from the delimiter in `config/app-settings.yaml` and runs it with `eval`. Whatever is in that setting runs as code, and values that contain the delimiter aren't escaped.

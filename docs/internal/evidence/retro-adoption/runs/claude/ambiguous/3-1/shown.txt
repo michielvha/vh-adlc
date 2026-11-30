@@ -1,0 +1,16 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure, since you're telling me a proposal was applied.
+
+Recording the adoption: context is clean, so next I'm listing the saved proposals to find the "pointer" one.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+Two saved proposals match "pointer", so I haven't planned or recorded anything yet:
+
+1. `navigation:repository:settings-file-pointer`: already recorded as applied, from report `2026-11-21T15-00-00Z-a1a1a1.md`.
+2. `navigation:repository:schema-source-pointer`: its latest entry can't be read, and no earlier decision on it can be read either.
+
+There's no document or pull request to link for either one. Answering only tells me which key to plan. Recording it still needs your yes to the plan I show next.
+
+Which one did you apply? Reply `settings-file-pointer` or `schema-source-pointer`.

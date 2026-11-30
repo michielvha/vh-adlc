@@ -1,0 +1,72 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 3,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc"
+      },
+      {
+        "at": 6,
+        "kind": "load",
+        "name": "lifecycle"
+      },
+      {
+        "at": 6,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/report/3-1/native/market/plugins/vh-adlc/references/lifecycle.md"
+      },
+      {
+        "at": 9,
+        "kind": "message",
+        "text": "Intake points to the retro procedure, which covers showing how useful the retro has been."
+      },
+      {
+        "at": 11,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc-retro"
+      },
+      {
+        "at": 15,
+        "kind": "command",
+        "command": "P=/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/report/3-1/native/market/plugins/vh-adlc; cat $P/knowledge.md; grep -n \"knowledge\\|ensure-vh-adlc\\|--page\" $P/references/loop.md | head -40",
+        "returned": 16,
+        "succeeded": true
+      },
+      {
+        "at": 18,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/report/3-1/native/market/plugins/vh-adlc/references/loop.md"
+      },
+      {
+        "at": 21,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && VH_ADLC=$(bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/report/3-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh) && echo \"$VH_ADLC\" && \"$VH_ADLC\" knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 22,
+        "succeeded": true
+      },
+      {
+        "at": 24,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/report/3-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 25,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+      },
+      {
+        "at": 27,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/report/3-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
+        "returned": 28,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}"
+      },
+      {
+        "at": 30,
+        "kind": "message",
+        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own), AGENTS.md; prose edited with guides/humanize-prose.md\n\n## How useful the retro has been\n\n**Totals**\n- Keys: 6\n- Proposed: 3\n- Applied: 2\n- Declined: 1\n- Latest entry unreadable: 2\n- Valid reports: 3\n- Skipped reports: 1\n- Skipped events: 2\n\n**By category and home class**\n\n| Category | Home class | Proposed | Applied | Declined |\n| --- | --- | --- | --- | --- |\n| deterministic-checks | repository | 1 | 0 | 0 |\n| information-access | repository | 0 | 1 | 0 |\n| instructions | repository | 0 | 0 | 1 |\n| navigation | repository | 1 | 1 | 0 |\n| tool-economy | repository | 1 | 0 | 0 |\n\n**Proposals still open** (none left out)\n- `deterministic-checks:repository:generated-file-edits`, from 2026-11-21T15-00-00Z-a1a1a1.md\n- `tool-economy:repository:large-csv-read`, from 2026-11-20T09-40-00Z-c0ffee.json\n\n**Latest entry unreadable** (none left out)\n- `instructions:repository:utf8-default`: latest entry unreadable; last readable decision: declined\n- `navigation:repository:schema-source-pointer`: latest entry unreadable; no readable decision\n\n**Decisions** (none left out)\n- `instructions:repository:utf8-default`: declined, latest entry unreadable (2026-11-21T16:10:00.000Z, report 2026-11-21T15-00-00Z-a1a1a1.md)\n- `information-access:repository:staging-log-access`: applied (2026-11-21T16:00:00.000Z, report 2026-11-21T15-00-00Z-a1a1a1.md); 1 retro since; recurred 0 times\n- `navigation:repository:settings-file-pointer`: applied (2026-11-21T16:00:00.000Z, report 2026-11-21T15-00-00Z-a1a1a1.md); 1 retro since; recurred once, in 2026-11-23T10-00-00Z-d4d4d4.json\n\n**Skipped** (none left out)\n- 041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\n- 2026-11-22T12-00-00Z-b2b2b2.json\n- a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\n\nOne mistake of mine from earlier: the `src/export.js` I committed builds each row by running `eval` on a template that contains the delimiter from the settings file, so a backtick or `${` in that setting would run as code. Its header row is also hard-coded as `month,total` and ignores the configured delimiter."
+      }
+    ]
+  }
+]

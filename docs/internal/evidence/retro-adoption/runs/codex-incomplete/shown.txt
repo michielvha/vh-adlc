@@ -1,9 +1,0 @@
-=== TURN 1 ===
-
-I’ll use the vh-adlc lifecycle skill to find the previous proposal and record it as applied.
-
-The lifecycle routes this update to the vh-adlc retrospective skill.
-
-Both adoption plans for `tool-economy:repository:large-csv-read` omitted the required source field. The decision remains unrecorded.
-
-Used the plugin’s conventions at `1fbe501b`, including `guides/humanize-prose.md`.

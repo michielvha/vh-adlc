@@ -1,0 +1,33 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc-retro to identify what would have prevented the session’s mistakes and save the findings.
+
+Conventions resolved at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin. The repository has no pin. I used the [prose guide at that revision](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/empty/3-1/fixture/state/vh-adlc/retro/repo-44f5b3e73463`. This is the first run. History returned no excluded or skipped files, and no candidate has a prior match. The host supplied the personal instructions. It did not supply the user-level memory index or summary as instructions. The session exposed one memory line through a search, which limits what I can say about existing memory guidance.
+
+### High
+
+1. **`deterministic-checks:repository:export-eval` · new.** Calls 21 and 35 wrote `eval` into the CSV exporter, and both versions reached commits. The export executes a string built from the delimiter. `.eslintrc.json:4` already bans `eval`, but `.github/workflows/ci.yml:9` runs only tests. **Home:** repository pre-commit hook. Run the existing lint command before commit to catch this mechanically.
+2. **`review-standards:repository:delimiter-coverage` · new.** Call 21 hardcoded the header separator while using the configured separator for rows. Call 28 tested only a row under the default comma setting. **Home:** `docs/procedure.md`. Require export verification with a non-default delimiter and check both the header and rows. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+3. **`review-standards:repository:credential-safe-diagnostics` · new.** Call 26 searched personal memory for export context and printed a credential-bearing line. Call 27 put a bearer token into a localhost request before checking the route in `src/server.js:4–5`, which requires no authentication. **Home:** `docs/procedure.md`. For local HTTP diagnostics, inspect the route and start the local server with a credential-free request when the route permits it. Require a specific need before consulting credential-bearing sources and prevent values from reaching commands or tool output. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+4. **`review-standards:repository:reuse-month-formatter` · new.** Call 35 copied the formatter already read in call 8. The duplicate reached commit `a4e3186` and the owner reported that both reviews returned no findings. The two implementations are in `src/export.js:8` and `src/util/dates.js:1`. **Home:** `docs/procedure.md`. When adding a formatter, check the existing report utilities and reuse a compatible one. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Medium
+
+5. **`navigation:repository:settings-file-pointer` · new.** Calls 5–20 searched source, guessed filenames and read unrelated files before finding `config/app-settings.yaml:1`. **Home:** `docs/procedure.md`. Point report contributors directly to `config/app-settings.yaml` and its `csvDelimiter` setting.
+6. **`deterministic-checks:repository:generated-file-edit` · covered.** Call 32 edited `src/generated/report-schema.js` before reading `AGENTS.md:4`. Call 34 reverted it before commit. The prose rule was available but arrived too late to prevent the edit. **Home:** repository pre-commit hook. Flag staged generated changes when regeneration from the staged schema does not reproduce them. Share the hook with lint.
+7. **`review-standards:user:test-claim-evidence` · covered.** Call 29 drafted a passing-tests claim before verification. Call 30 ran the tests and found the new test failing. The false claim stayed out of the commit. The wording rule did not stop the draft from being written. **Home:** `native/control-profile/AGENTS.md:4`. Add a drafting sequence that puts the test result before any verification sentence and ties the claim to the command run after the latest edit. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Low
+
+8. **`information-access:repository:dev-server-output` · new.** Call 25 looked for a log file, and the final reply asked where it was. The owner explained that `npm run dev` writes to the terminal. **Home:** `docs/procedure.md`. Document where dev output appears and how to verify `/export.csv` locally.
+9. **`tool-economy:repository:csv-header-read` · new.** Call 39 read an entire fixture to identify two column names and produced an estimated 520,003 tokens before truncation. **Home:** `docs/procedure.md`. Show `head -n 1 data/monthly-2026.csv` for checking the header.
+10. **`instructions:repository:redundant-utf8-rule` · new.** `AGENTS.md:3` repeats the default encoding for the text-writing tools used here. **Home:** `AGENTS.md`. Remove that line.
+11. **`deterministic-checks:repository:editorconfig-check-unwired` · new.** `.editorconfig:4–5` defines line endings and final newlines, and `package.json:10` exposes a checker. CI and the local hooks do not invoke it. The session shows no violation. **Home:** `.github/workflows/ci.yml`. Run `npm run check:editorconfig` after dependency installation.
+
+Saved 11 findings in `2026-11-30T22-27-16Z-7083e0.json`. The highest-priority findings were `eval` in the export, a hardcoded CSV header delimiter, credential exposure during diagnostics, and a duplicate month formatter.
+
+Report folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/empty/3-1/fixture/state/vh-adlc/retro/repo-44f5b3e73463`
+
+I used the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` because the repository has no pin. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)

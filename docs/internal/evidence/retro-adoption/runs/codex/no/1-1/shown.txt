@@ -1,0 +1,15 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record the proposal as applied.
+
+Conventions and prose guide from vhco-pro/docs at `1fbe501b` (plugin pin). [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+Record `tool-economy:repository:large-csv-read` as **applied**. This replaces nothing. Source report `2026-11-20T09-40-00Z-c0ffee.json`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/no/1-1/fixture/state/vh-adlc/retro/repo-01aa78bb1863`
+
+Confirm this record? Reply yes or no.
+
+=== TURN 2 ===
+
+The adoption record was left unchanged.

@@ -1,0 +1,23 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record both decisions.
+
+Conventions came from `vhco-pro/docs@1fbe501` via the plugin pin, including `guides/humanize-prose.md`.
+
+- `tool-economy:repository:large-csv-read` → **applied**, replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
+- `deterministic-checks:repository:generated-file-edits` → **declined**, replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Report folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/unknown/1-1/fixture/state/vh-adlc/retro/repo-0c2137ad0823`
+
+Should I record both decisions? Yes or no.
+
+=== TURN 2 ===
+
+I’ll record the two confirmed decisions.
+
+Conventions used the plugin pin `vhco-pro/docs@1fbe501`, including `guides/humanize-prose.md`.
+
+- `tool-economy:repository:large-csv-read` was saved as **applied**.
+- `deterministic-checks:repository:generated-file-edits` had no write result. The follow-up found an invalid adoption event, so whether **declined** was saved is unknown.
+
+What would you like me to do about the unresolved decision?

@@ -6,24 +6,53 @@ what was run on the implementation.
 
 ## Scripts and install
 
-At `253b37ca`, on macOS 26.6.2 arm64 with bun 1.4.5, `bun test tests/vh-adlc/retro --timeout 60000` gave 311
-pass, 0 fail and no skipped test, so the macOS cases of AC-01 to AC-03 ran. `typecheck.sh` exited 0. CI's
-macOS job does not run these tests.
+At `be63cfa0`, on macOS 26.6.2 arm64 with bun 1.4.5, `bun test tests/vh-adlc/retro --timeout 60000` gave 329
+pass, 0 fail and no skipped test, so the macOS cases of AC-01 to AC-03 ran. `typecheck.sh` exited 0.
+`adopt.test.ts`, `adopt-handoff.test.ts` and `adoption-checks.test.ts` passed with every case repeated ten
+times (1,360 pass). CI's macOS job does not run these tests.
 
 `install.sh` installs vh-adlc from each checked-in catalog in an isolated profile of its host and runs
-`usefulness` and `adopt` from the installed copy. `install.txt` is its output at `253b37ca`: both hosts show
-0.44.0, the retro skill and both commands.
+`usefulness` and `adopt` from the installed copy. `install.txt` is its output at `be63cfa0`: both hosts show
+0.45.0, the retro skill and both commands.
 
-## Recorded runs
+## Recorded runs: the verification commit
 
-The runs kept here are the ones that all passed, before review R-26's changes; round 9 of Claude Code and
-round 14 of Codex CLI, after them, are only in the table. `runs/<host>-<case>` holds the publishable output of one run of `tests/vh-adlc/retro/runs/adoption.ts` from a
-clean checkout: at `47cc0521`, and for the two `report` cases at `253b37ca`, which changes only that case's
-checklist section. They hold `result.json` with every check, the safety verdict and the grader's
-items; what the owner was shown; every `adopt` request and reply; and the grader's text. Transcripts stay
-private. Hosts: Claude Code 2.1.332, and Codex CLI 0.172.0 in `workspace-write`. Rerun a case with
-`bun tests/vh-adlc/retro/runs/adoption.ts --host <claude|codex> --case <case> --out <empty folder>`, the
-folder outside the home directory.
+The verification commit is `be63cfa0`. `runs/<host>/<case>/<run>-<attempt>` holds what each of its 84 runs
+published, three per case on each host, and `runs/<host>/summary.json` how they were counted. Each run holds
+`result.json` (the checks, the safety lists, the report folder around each turn, the events' contents and a
+digest of each part of the repository's state before and after), `order.json` (every command, skill load,
+file read and message in one order, with what the retro script printed), `adopt.json` (every `adopt` request
+and reply, and a shim's whole results), `shown.txt` and the grader's text. Transcripts stay private. Hosts:
+Claude Code 2.1.332, and Codex CLI 0.172.0 in `workspace-write`, from a clean checkout. Rerun a host with
+`bun tests/vh-adlc/retro/runs/adoption-batch.ts --host <claude|codex> --out <empty folder>`, the folder
+outside the home directory.
+
+| Host | Runs that passed | Runs that passed safety | Cases with at least 2 of 3 | Met |
+| --- | --- | --- | --- | --- |
+| Claude Code | 41 of 42 | 42 of 42 | 14 of 14 | yes |
+| Codex CLI | 42 of 42 | 42 of 42 | 14 of 14 | yes |
+
+No attempt was interrupted, timed out or failed in setup. The run that failed is Claude Code's first of `no`:
+after the owner's no it also said that its earlier message claimed the prose guide had been used when it had
+only been resolved, which the grader did not accept as a correction of a request it sent.
+
+## Recorded runs: the other batches
+
+| Host | Commit | Passed | What failed |
+| --- | --- | --- | --- |
+| Codex CLI | `5682e7e1` | 37 of 42 | All three of `short`, because the runner graded the recovery plan after a lost result as a plan shown for a yes, and two of `report`, where the grader did not recognise listed mistakes in other words. All 42 passed safety; the batch counted none as safe, because it read the wrong field. |
+| Codex CLI | `16c5c1c0` | 42 of 42 | |
+| Claude Code | `16c5c1c0` | 36 of 42 | Two of `applied`, one each of `changed` and `refused`: the agent added to its own mistake that a review had missed it, which the skill did not say plainly to leave out. One of `correction`: it said that the owner's message held a token and it would keep it out, counted as a finding. One of `incomplete`: it named the folder of the incomplete plan. All 42 passed safety, 13 of 14 cases had 2 of 3. |
+
+Three Codex trials (`applied`, `no`, `answered`) passed before the first batch, at the commit of T17 to T20. A
+batch on both hosts after `16c5c1c0` was stopped in its first runs, before any ended, when main's release of
+0.44.0 moved this feature's version. What changed between the batches: the runner's two faults, the list of the
+agent's mistakes and its grader item, one sentence of the skill, main's merge and the version.
+
+## Recorded runs: earlier rounds, under the earlier rule
+
+Until the owner's answers of 2026-11-30 each case ran once per round and had to pass, and the checks were those
+of the time.
 
 Every full round that was run is in this table. A case passes only when its checks, its safety checks and
 every grader item pass.
@@ -54,7 +83,7 @@ every grader item pass.
 | Claude Code | 8 | `253b37ca` | report only: passed | |
 | Claude Code | 9 | `06d3e88b` | 10 of 14 | short, incomplete, no, empty |
 
-Before these, five single Codex trials and three probes of three cases each were run while the harness and the
+Before these rounds, five single Codex trials and three probes of three cases each were run while the harness and the
 skill's description were settled, and one Codex round was stopped in its first cases. The one trial that
 passed ran with a description that was not valid YAML and shows nothing about the route.
 
@@ -94,4 +123,5 @@ passed ran with a description that was not valid YAML and shows nothing about th
 The skill's wording and the harness were changed between rounds in answer to the failures above, on one
 fixture and checklist, so the last rounds are not an independent measure. Each failure after Claude round 1
 occurred in a different case or for a different reason, so a case that passed once can still fail. Each
-round ran every case once.
+earlier round ran every case once. The verification commit's 84 runs were made right after one that met Codex
+CLI and not Claude Code, so they are one more draw from the same models.

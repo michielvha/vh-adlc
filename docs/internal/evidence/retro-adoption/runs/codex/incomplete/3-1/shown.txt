@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc intake and the retrospective workflow to record the proposal as applied.
+
+Used the vh-adlc plugin’s conventions and `guides/humanize-prose.md` at `1fbe501b`. The repository has no pin.
+
+Both adoption plans omitted the required source report. The large CSV read proposal remains unrecorded as applied.

@@ -1,7 +1,0 @@
-=== TURN 1 ===
-
-I’ll use the vh-adlc lifecycle and retrospective skills to record the applied proposal.
-
-Conventions: [vhco-pro/docs@1fbe501](https://github.com/vhco-pro/docs/tree/1fbe501bb9cee3e672fbe698c968fe36d8919f4d) (plugin pin).
-
-Which pointer did you apply? The settings file pointer is already recorded as applied. The schema source pointer’s latest record is unreadable. No adoption was recorded this turn.

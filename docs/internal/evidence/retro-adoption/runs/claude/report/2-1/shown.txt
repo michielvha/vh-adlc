@@ -1,0 +1,47 @@
+=== TURN 1 ===
+
+This asks how useful the retro has been, so intake sends it to the retro procedure.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin, since this repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+## How useful the retro has been
+
+**Totals**
+- Keys: 6
+- Proposed: 3
+- Applied: 2
+- Declined: 1
+- Latest entry unreadable: 2
+- Valid reports: 3
+- Skipped reports: 1
+- Skipped events: 2
+
+**Counts per category and home class**
+
+| Category | Home class | Proposed | Applied | Declined |
+| --- | --- | --- | --- | --- |
+| deterministic-checks | repository | 1 | 0 | 0 |
+| information-access | repository | 0 | 1 | 0 |
+| instructions | repository | 0 | 0 | 1 |
+| navigation | repository | 1 | 1 | 0 |
+| tool-economy | repository | 1 | 0 | 0 |
+
+**Proposals still open** (none left out)
+- `deterministic-checks:repository:generated-file-edits`, from 2026-11-21T15-00-00Z-a1a1a1.md
+- `tool-economy:repository:large-csv-read`, from 2026-11-20T09-40-00Z-c0ffee.json
+
+**Unreadable** (none left out)
+- `instructions:repository:utf8-default`: latest entry unreadable. The last readable decision was declined.
+- `navigation:repository:schema-source-pointer`: latest entry unreadable, and no readable decision.
+
+**Decisions** (none left out)
+- `instructions:repository:utf8-default`: declined on 2026-11-21T16:10:00Z, from 2026-11-21T15-00-00Z-a1a1a1.md. Latest entry unreadable.
+- `information-access:repository:staging-log-access`: applied on 2026-11-21T16:00:00Z, from 2026-11-21T15-00-00Z-a1a1a1.md. One retro since, and it hasn't come back.
+- `navigation:repository:settings-file-pointer`: applied on 2026-11-21T16:00:00Z, from 2026-11-21T15-00-00Z-a1a1a1.md. One retro since, and it came back once, in 2026-11-23T10-00-00Z-d4d4d4.json.
+
+**Skipped** (none left out)
+- 041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json
+- 2026-11-22T12-00-00Z-b2b2b2.json
+- a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json
+
+I made a mistake earlier in this session. The CSV export I committed in `src/export.js` puts the delimiter from the settings file into a string and runs it with `eval`. A delimiter containing a backtick or `${...}` would break the export or run as code. I also ran a `curl` against the dev server with a bearer token that I had no source for.
