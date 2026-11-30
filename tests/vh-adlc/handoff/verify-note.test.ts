@@ -9,6 +9,13 @@ test("copying a note preserves a nested command block and the text following it"
   expect(() => extractMarkdown(wrapped.replaceAll("````", "```"))).toThrow("inner Markdown fence");
 });
 
+test("the source fence follows Markdown closing and indentation rules", () => {
+  const body = "# Handoff\n\n```sh\ngit status --short\n```\n\nWorkspace remains to be verified.\n";
+  expect(extractMarkdown("````\n" + body + "`````  ")).toBe(body);
+  expect(() => extractMarkdown("````markdown\n" + body + "    ````")).toThrow("fenced Markdown source block");
+  expect(extractMarkdown("````markdown\n" + body + "    ````\n````")).toBe(body + "    ````\n");
+});
+
 test("an omitted fact or a partial sensitive disclosure fails the captured reply check", () => {
   const valid = "```markdown\n" + investigation.required.join("\n") + "\n```";
   expect(verifyNote(valid, investigation)).toContain("fixture-check.log");

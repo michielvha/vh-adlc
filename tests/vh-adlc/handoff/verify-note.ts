@@ -3,17 +3,18 @@ import { parseArgs } from "node:util";
 import { investigation, nonGit, unknownGit } from "./fixtures/replies";
 
 export function extractMarkdown(reply: string): string {
-  const lines = reply.trim().split(/\r?\n/);
-  const delimiter = /^(`{3,}|~{3,})(?:markdown|md)\s*$/i.exec(lines[0])?.[1];
-  if (!delimiter || lines.at(-1)?.trim() !== delimiter) throw new Error("expected one fenced Markdown source block");
+  const lines = reply.replace(/^(?:[ \t]*\r?\n)+|(?:\r?\n[ \t]*)+$/g, "").split(/\r?\n/);
+  const opening = /^( {0,3})(\x60{3,}|~{3,})[ \t]*(?:markdown|md)?[ \t]*$/i.exec(lines[0]);
+  if (!opening) throw new Error("expected one fenced Markdown source block");
+  const [, indent, delimiter] = opening;
+  const closesBlock = (line: string) => {
+    const fence = /^ {0,3}(\x60{3,}|~{3,})[ \t]*$/.exec(line)?.[1];
+    return fence?.startsWith(delimiter) === true;
+  };
+  if (lines.length < 2 || !closesBlock(lines.at(-1)!)) throw new Error("expected one fenced Markdown source block");
   const body = lines.slice(1, -1);
-  for (const line of body) {
-    const fence = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence && fence[0] === delimiter[0] && fence.length >= delimiter.length) {
-      throw new Error("inner Markdown fence can close the source block");
-    }
-  }
-  return body.join("\n") + "\n";
+  if (body.some(closesBlock)) throw new Error("inner Markdown fence can close the source block");
+  return body.map((line) => line.replace(/^ */, (spaces) => spaces.slice(indent.length))).join("\n") + "\n";
 }
 
 export function verifyNote(reply: string, fixture: typeof investigation | typeof nonGit | typeof unknownGit): string {
