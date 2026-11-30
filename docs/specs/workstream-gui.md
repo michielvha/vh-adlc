@@ -25,7 +25,8 @@ into one place. The first milestone runs on your Mac. Open **Needs you** to see 
 questions, including ones that have no assigned session yet. Compare the options and the
 recommendation. Once you verify the chat for a question in the displayed publication,
 use **Open chat** to answer there. An unchanged, identifiable decision keeps its confirmed link through routine refreshes.
-A changed or ambiguous decision needs confirmation.
+A changed or ambiguous decision needs confirmation. Questions in the current Mac Markdown format
+that have no stable ID need another link confirmation after each publication.
 
 The orchestrator uses the installed CLI to prepare a read-only refresh after status
 work or on request. For this first milestone, you run the publisher from your own
@@ -37,8 +38,8 @@ and the orchestrator can carry on.
 
 The dashboard has a fresh loopback HTTPS hostname and owner password for each run.
 The browser verifies the hostname against the certificate before sign-in. You establish
-trust in the hub's dedicated issuer once. The hub keeps its keys in owner-only storage. The
-publisher uses its own credential and a protected local socket. You grant publication for
+trust in the hub's dedicated issuer once. The hub keeps its keys in owner-only storage. Run untrusted checkout code under a
+separate non-administrator OS account if it shares this Mac. The publisher uses its own credential and a protected local socket. You grant publication for
 one exact issue and workstream and can withdraw that grant. Stopping the hub also
 withdraws it. A separate administrator credential controls enrollment. You pair a Claude
 session from its Remote Control status panel. An unpaired question stays visible with
@@ -46,8 +47,7 @@ its answer channel. Reports expire after an owner-approved interval, which defau
 to two hours.
 
 An ordinary restart keeps the published view and receipts. Activate a new grant, use its new publisher credential,
-publish a fresh report and confirm its links before opening a chat. A replacement
-database rebuilds the view from surviving source evidence. Rebuilt history is
+publish a fresh report and confirm its links before opening a chat. On a replacement database, the owner publisher rebuilds the view from surviving source evidence. Rebuilt history is
 labelled as limited to that evidence.
 
 The feature list below keeps the rest of the design visible. The next reviewable increments
@@ -135,7 +135,13 @@ another account. Set a restrictive umask before creating files. Check ownership 
 effective access for the state and lock databases, journals and sidecars, socket,
 protected settings and TLS private key. Require the private key to reside in the protected
 directory. Fail closed before using private state or starting listeners if any check fails.
-The owner account and root are trusted.
+The Mac owner's account is the OS trust boundary. The hub, browser and publisher
+run there. Untrusted checkout code must run under a separate non-administrator UID
+while the hub holds private state or keys. Test that UID's denial of directory
+traversal, database and key reads, socket access and modification of the trusted
+launcher and configuration. Processes in the trusted owner account and root can
+already act as the owner. Provision any test account explicitly. The plugin does
+not create accounts or change OS trust settings.
 
 Run only one hub per OS account for this milestone. Before opening any workstream
 store or replacing stale socket state, acquire an exclusive write
@@ -170,8 +176,8 @@ variable, a file, a report, or a harness launch. There is no publisher token
 discovery endpoint or stored secret file. A repository-controlled child, ordinary
 harness command or preparation CLI receives no credential. The hub checks that the
 capability matches the active grant and scope before returning metadata or accepting
-a publication. The Mac account, its terminal and the explicitly started publisher
-are trusted. Repository inputs, published text and draft data are untrusted.
+a publication. The owner account, its terminal and the explicitly started publisher are trusted.
+Treat checkout inputs, published text and draft data as untrusted.
 
 Launch the publisher and admin from the installed launcher with an owner-selected
 absolute Bun binary, installed code, trusted working directory outside the checkout
@@ -181,8 +187,9 @@ never invokes checkout code or puts the capability into any child environment.
 A forge query uses read-only authority and receives no hub secret. [Bun runtime
 configuration](https://bun.com/docs/runtime/bunfig#preload)
 
-Repository project procedure can request the optional publisher. The process scope,
-credential location, and active grant come only from the local owner authority.
+The owner enables preparation in the local workstream settings. A project procedure
+can request it but cannot enable it. Scope, grant and credentials come from the local
+owner authority.
 Update the orchestration and authority references to name this bounded write.
 Existing issue write authority and the dated answer procedure continue.
 
@@ -200,14 +207,20 @@ out-of-scope selector returns 404. These checks cover retained and cached data.
 
 ### The status pass and snapshot
 
-An opted-in `status` pass or an explicit dashboard refresh request may call the
-installed prepare command. It reports the selected issue and observed status to
-the orchestrator, without access to the hub or any forge write. Independently run
+An opted-in `status` pass or explicit dashboard refresh request calls the installed
+prepare command with read-only status facts and the configured ledger locator.
+It returns the locator, report time, active count and pending question summary so
+the owner can decide whether to refresh. Opt-out skips preparation. This command
+has no hub access or forge write. Independently run
 the installed publisher from the owner's terminal to refresh the dashboard. It
 reads the grant's exact source and builds the snapshot from verified evidence. It
 does not accept a prepared report as proof of source identity or record contents.
-Use the existing orchestrator freshness gate before running either entry point.
-A stale producer cannot prepare or publish. Existing scheduling, status and dated
+Apply the existing freshness gate before either entry point. Resolve the host and
+project-specific plugin installation from the approved native installation metadata
+and configured absolute project root. The publisher passes that root for the context
+check without running in the checkout. Compare the running plugin version to the
+matching trusted host install record. A stale version, missing project binding, or
+missing or unreadable install record refuses preparation or publication. Existing scheduling, status and dated
 answer recording continue with their current authority in either mode. The hub
 grant conveys no issue write permission.
 
@@ -230,17 +243,21 @@ start the same store with the owner-confirmed locator and activate a new grant. 
 view and receipts survive. A different repository ID requires a new store and grant.
 [GitHub issue response](https://docs.github.com/en/rest/issues/issues#get-an-issue)
 
-Limit time waiting for hub metadata and publishing to five seconds total per pass.
-Distinguish a confirmed refusal from an unconfirmed publish after timeout or lost
-response. The latter may already have committed. On the next pass read metadata
-again and verify fresh facts. An older successful view ages normally.
+Limit time waiting for hub metadata and publishing to five seconds total per run.
+Print the nonsecret store and event IDs before sending a write. Report confirmed
+refusal separately from an unconfirmed publish. An unconfirmed write may have
+committed. The owner can use the IDs with the installed receipt lookup in a later
+authorized invocation. An independent publish starts a new attempt and verifies
+fresh facts. An older successful view ages normally.
 
 Use stable work-item, question and choice IDs when the source gives enough evidence.
 A session may be associated with a work item for display. Published data does not
 attest a native chat's identity or establish a usable native destination. The owner
 pairs a question through the admin API. A pairing may carry forward only for a source
 record with an unambiguous stable question ID, present in every intervening view, and
-identical recorded action, target, target revision, reply channel, assignment and all option effects, authorizations and exact reply text. Treat presence and absence as distinct.
+identical recorded action, target, target revision, reply channel and assignment.
+Require each ordered choice's identity, label, effects, authorization and reply
+text to match. Treat presence and absence as distinct.
 A local pairing never changes its approved native URL. A changed, missing or ambiguous
 question clears its active pairing. Assign unique per-publication IDs to questions
 without stable source identity, even for identical text. They remain individually
@@ -256,9 +273,14 @@ Require unique question and display session IDs in the view and unique choice ID
 a question. Refuse duplicate IDs. Retain an unresolved assignment as an unassigned question.
 Published report text cannot supply native links or change local pairings.
 
-A delivery is verified when the status pass confirms its merge, release, or
-completed non-code outcome using the relevant forge record or recorded owner decision.
-Collect evidence from the current ledger and its accessible referenced records.
+A delivery is verified when the owner publisher confirms a merge, release or
+recorded owner decision. The grant allows read-only evidence inside the approved
+GitHub repository. Parse references as identifiers. Accept only an exact canonical
+URL for a PR, release, issue or comment in that repository. Resolve it through fixed
+read-only GraphQL queries under the approved repository node. Verify the returned
+identity and, for an owner decision, its author against the owner identity in the
+grant. A different repository or host, malformed reference or unknown type gets no
+authenticated read. Show it as unverified.
 Save the outcome date and evidence pointer in the local view and retain earlier
 verified outcomes through routine view updates. A rebuilt view is limited to facts verifiable from surviving records. Label history
 as limited after rebuilding and flag a specific gap when a surviving pointer is
@@ -316,7 +338,7 @@ cannot extend that age. Once stale, the same report cannot regain eligibility. T
 server uses that rule for reads and redirects. The browser uses returned age and
 monotonic elapsed time for a report it retains. A restart keeps old reports stale until
 a new grant and publication. Publish the interval in the authorized
-view. Show the time the orchestrator verified its
+view. Show the time the owner publisher verified its
 facts separately from the last successful browser read. A failed read retains the last
 successful view in memory. Mark a report stale on expiry or grant withdrawal even if
 the hub still responds.
@@ -330,8 +352,10 @@ the hub still responds.
 | Needs you | All unanswered questions in the displayed report, including ones without a paired session. Closed, historic and attention-only rows stay out. |
 | Open chat | A link to the exact Claude session the owner paired to that question in the displayed report. It opens the native chat and does not indicate whether Claude is connected. |
 
-The owner opens the intended Claude session using the answer channel shown on
-the question and copies the Remote Control URL from that native session's status panel.
+The owner opens the intended Claude session using the recorded answer channel and
+copies the Remote Control URL from that session's status panel. When the source omits
+the channel, show “Not recorded.” The owner verifies the original question in the
+orchestrator or worker chat before pairing. Leave the channel unrecorded in the GUI.
 In the local admin CLI select the exact current store, grant, revision and question ID.
 Show the stored question and its identifying context as escaped terminal text. Escape
 control characters, line separators and bidirectional formatting before printing.
@@ -347,6 +371,9 @@ and an idempotency request ID. Compare and advance that version in the same
 transaction as grant, publication and pairing checks. A stale confirmation or
 disable fails with 409. An exact retry returns the original receipt before any
 new mutation, even after a later disable. The retry cannot change the active pairing.
+Bind the request ID in its grant and question scope to the canonical mutation body.
+Reuse with changed contents returns 409 on the request ID and has no effect.
+Receipt reads require the same scoped administrator authority.
 The API takes no candidate URL from messages or published text. Each new confirmation
 creates a new pairing ID. A replacement pairing never reuses its predecessor's ID.
 A new grant or store, changed decision or retired session requires owner confirmation. The later device
@@ -362,7 +389,7 @@ and active pairing under the current grant, and the report is within its expiry 
 A superseded link cannot open a later pairing even at the same revision. Send no referrer to the provider. A changed view or revoked
 pairing brings up a refresh instruction without a redirect. This check covers updates
 already published to the hub. The displayed time
-tells the owner what the orchestrator has checked so far. If Claude reports a disconnected
+tells the owner what the owner publisher has checked so far. If Claude reports a disconnected
 session, return to the dashboard and use the recorded answer channel until the owner
 reconnects or pairs the replacement. [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control)
 
@@ -392,21 +419,21 @@ Reuse one interactive browser preview and close it during cleanup.
 - [ ] AC-02: The opted-in orchestrator prepares a refresh without hub credentials. The owner's installed publisher verifies the selected ledger and refreshes the private dashboard. Replays and conflicts preserve the intended revision. Fresh, stale, empty and unavailable match the glossary.
 - [ ] AC-03: A question shows the action requested and recorded target, revision, effects, authorizations, recommendation, exact reply text and answer channel when present. Missing values follow the display rules. **Open chat** has the glossary meaning and opens only the exact paired native session under the latest published revision. Unpaired or unverified questions remain readable.
 - [ ] AC-04: Reading the dashboard or attempting an unsupported operation triggers no model call, harness send or GitHub write. The ordinary ledger workflow remains intact. The optional dashboard refresh itself performs no forge write, including on source identity changes.
-- [ ] AC-05: The Mac owner signs in only over trusted loopback HTTPS and only with the current run's browser password. The page and data cannot be embedded or read from a foreign origin even with that password. Credentials stay within their intended channels.
+- [ ] AC-05: The owner account's files and trusted launcher are inaccessible to the separate untrusted account. The Mac owner signs in only over trusted loopback HTTPS and only with the current run's browser password. The page and data cannot be embedded or read from a foreign origin even with that password. Credentials stay within their intended channels.
 - [ ] AC-06: Browser, publisher and owner administration credentials are bound to their roles and scope. Publication honors the owner's exact source and socket grant. Requests that cross a boundary fail before accessing or mutating data, including retained state and pairings.
-- [ ] AC-08: An ordinary service restart preserves the last committed view and receipt lookup. Active links require fresh confirmation under a new grant and publication. The next verified status pass can rebuild an empty store. Rebuilding the view has no additional effect on the source ledger or native chats.
+- [ ] AC-08: An ordinary service restart preserves the last committed view and receipt lookup. Active links require fresh confirmation under a new grant and publication. The owner publisher can rebuild an empty store. Preparation alone leaves it empty. Rebuilding the view has no additional effect on the source ledger or native chats.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Extend `tests/vh-adlc/workstream/browser-smoke.mjs` to launch the installed hub and publisher. Seed a verified outcome, later unchecked claim, completed session without delivery, active work, named blocker and next step. Verify each overview field and its history, then check the exact **Needs you** set with assigned, unenrolled, unassigned, closed and attention-only entries. Inspect populated, stale, empty and unavailable captures at 1440 × 900 and 390 × 844. Check keyboard focus, reading order, reachable controls, clipping and horizontal overflow. Use browser zoom controls in an isolated profile for a manual 200 percent check. Record effective viewport and verify the question text remains readable and its link operable. |
-| AC-02 | Ask a disposable orchestrator for an on-demand preparation and normal status pass, then run the trusted owner publisher and observe the page refresh. Confirm preparation alone never changes the hub. Inspect a real or disposable canonical GraphQL read for IDs, title, timestamp and body. Reject missing metadata, partial errors, stale producer, duplicate IDs, future timestamp and unsupported schema with no receipt or revision advance. Preserve outcomes through a later session update. Lose a response before and after commit, then verify the next run observes fresh facts. After attempt expiry replay committed bytes and compare receipts, then reject an uncommitted expired request. Race events at one base revision and interrupt between view and receipt statements. Correct the wall clock before commit and after the report expires. Neither a retained browser view nor the redirect may gain eligible time. Accept a genuine fresh observation after correction and refuse a delayed old attempt. Check UTC and field errors, owner expiry, ordered refreshes, empty, unavailable, stale and recovery. |
-| AC-03 | Use Chromium and Firefox for the defined flows. Check question action, target revision, effects, authorization, reply text, recommendation and absent values. Pair a disposable Claude chat via its Remote Control panel and confirm the opened session. Test forged publisher URLs and a worker-supplied ID. Pair one of two identical questions without a source ID. Both remain visible, the other stays unpaired, and a new publication clears the fallback pairing. Rehearse the current Mac Markdown question shape. For a stable ID confirm unchanged continuity, then change only the target revision and require confirmation. Repeat with a missing or ambiguous intervening view. Pair the same question again and vary only one redirect selector at a time. In one revision pause authorization, disable and replace the pairing. Check a delayed confirmation and stale disable cannot mutate it, an exact lost-response retry returns its original receipt without reenabling it, and only the replacement link opens. Try a forbidden owner-API URL, hostile terminal text in a pseudo-terminal and a disconnected native session. Verify the visible destination and fixed prompt stay intact. |
-| AC-04 | Render hostile report text through browser reads and unsupported operations. Count zero model calls, harness sends and forge writes. Exercise ordinary status and dated answer records with preparation on and off. Disabled mode has zero hub publications. Exercise both entry points with stale plugin context and verify the store stays unchanged. During the owner publish, delay successful metadata until most of the five seconds is used, then stall the write. Verify the shared deadline and distinct refusal and uncertain signals. Run preparation with a benign checkout child, Bun preload and environment override while the owner's grant is active. Verify the child has no capability and cannot access metadata. Verify installed owner publisher starts without running the preload. Change the issue locator during verification and confirm no issue receives a refresh write. |
-| AC-05 | Use Chromium and Firefox with TLS verification enabled. Sign in on the trusted run hostname. Reuse the same port with plaintext, untrusted TLS and trusted TLS for the wrong DNS name, then restart the real hub there. Require no requests reaching an unrelated listener and different hub origins across starts. Exercise invalid certificate refusal, independent Host, Origin and Fetch Metadata failures, embedding, no-store and each role's rotation. Check the browser password only in owner terminal issuance and trusted HTTPS auth, the admin secret only in the terminal and admin socket authorization, and the publisher capability only in the authorized terminal and installed publisher's socket auth. Assert absence elsewhere, including URLs, unrelated responses, checkout child environments and logs. Confirm TLS keys only in their protected files and owner-only access on databases, sidecars and state directories. Refuse unsafe ancestors, symlinks and a 0700 directory with an access-granting ACL. |
-| AC-06 | Use scope fixtures with colliding labels. Try all roles on wrong routes, scopes and pairings. Hold credentials, path and scope fixed while varying only forge IDs for the same locator. Test transfer, wrong body scope and an explicitly confirmed same-ID rename using canonical encoding. Inspect retained view and receipt and require new link confirmation for a new grant. Check unauthorized receipt calls and fresh and retained data. Pause publish and redirect before final authorization. Interrupt withdrawal before commit, then repeat after commit. Verify outcomes reflect one database ordering. Try starting a competing hub and require lock refusal. Reactivate using a new credential and require fresh publication. |
-| AC-08 | Restart on the same database. Verify the old publisher is refused even from its original terminal. Activate the replacement grant and run the installed owner publisher with its new capability. Retrieve the original scoped receipt before publishing again. Verify retained history is stale and no old link opens. Publish and confirm a current link. A competing hub leaves socket and store untouched. A listener on the retired browser port gets no publisher traffic. Refuse reopening with a different forge identity. Verify a named delivery and dated decision whose pointers survive an ordinary status edit. Rebuild from surviving sources, find both and label a separate inaccessible pointer unknown. Reject a delayed old-store write. Rehearse the previous reader against the same mixed-format source and observe no extra forge write or native reply. |
+| AC-01 | Extend `tests/vh-adlc/workstream/browser-smoke.mjs` to launch the installed hub and publisher. Seed a verified outcome, later unchecked claim, completed session without delivery, active work, named blocker and next step. Verify each overview field and its history, then check the exact **Needs you** set with assigned, unenrolled, unassigned, closed and attention-only entries. Inspect populated, stale, empty and unavailable captures at 1440 × 900 and 390 × 844. Check keyboard focus, reading order, reachable controls, clipping and horizontal overflow. Use browser zoom controls in an isolated profile for a manual 200 percent check. Record effective viewport and verify the question text remains readable and its link operable. Include scoped PR or release evidence and an owner decision, plus an off-repository pointer. Verify only authorized evidence is counted. |
+| AC-02 | Ask a disposable orchestrator for an on-demand preparation and normal status pass, then run the trusted owner publisher and observe the page refresh. Confirm preparation alone never changes the hub. Inspect a real or disposable canonical GraphQL read for IDs, title, timestamp and body. Reject missing metadata, partial errors, stale producer, duplicate IDs, future timestamp and unsupported schema with no receipt or revision advance. Preserve outcomes through a later session update. Lose a response before and after commit, then verify the next run observes fresh facts. After attempt expiry replay committed bytes and compare receipts, then reject an uncommitted expired request. Race events at one base revision and interrupt between view and receipt statements. Correct the wall clock before commit and after the report expires. Neither a retained browser view nor the redirect may gain eligible time. Accept a genuine fresh observation after correction and refuse a delayed old attempt. Check UTC and field errors, owner expiry, ordered refreshes, empty, unavailable, stale and recovery. Verify each preparation result, opt-out and the owner publish result separately. Exercise project-specific install updates and missing metadata through both installed commands. Capture the printed event handle on a lost response and perform receipt lookup from a separate authorized command. |
+| AC-03 | Use Chromium and Firefox for the defined flows. Check question action, target revision, effects, authorization, reply text, recommendation and absent values. Pair a disposable Claude chat via its Remote Control panel and confirm the opened session. Test forged publisher URLs and a worker-supplied ID. Pair one of two identical questions without a source ID. Both remain visible, the other stays unpaired, and a new publication clears the fallback pairing. Rehearse the current Mac Markdown question shape. For a stable ID confirm unchanged continuity, then change only the target revision and require confirmation. Repeat with a missing or ambiguous intervening view. Pair the same question again and vary only one redirect selector at a time. In one revision pause authorization, disable and replace the pairing. Check a delayed confirmation and stale disable cannot mutate it, an exact lost-response retry returns its original receipt without reenabling it, and only the replacement link opens. Try a forbidden owner-API URL, hostile terminal text in a pseudo-terminal and a disconnected native session. Verify the visible destination and fixed prompt stay intact. Change only the label of a choice without supporting details and require new confirmation. Show “Not recorded” for the Cookie wait channel if the source omitted it. Reuse an owner mutation ID with a different body and require 409 with the existing pairing intact. |
+| AC-04 | Render hostile report text through browser reads and unsupported operations. Count zero model calls, harness sends and forge writes. Exercise ordinary status and dated answer records with preparation on and off. Disabled mode has zero hub publications. Exercise both entry points with stale plugin context and verify the store stays unchanged. During the owner publish, delay successful metadata until most of the five seconds is used, then stall the write. Verify the shared deadline and distinct refusal and uncertain signals. Run preparation with a benign checkout child, Bun preload and environment override while the owner's grant is active. Verify the child has no capability and cannot access metadata. Verify installed owner publisher starts without running the preload. Change the issue locator during verification and confirm no issue receives a refresh write. Check what the CLI prints for status and on-demand preparation. With preparation disabled, verify both skip it and ordinary answers and the independent publisher still work. Exercise unauthorized pointers including another repository, a foreign host and a misleading path. Require zero authenticated reads for those pointers. |
+| AC-05 | Use Chromium and Firefox with TLS verification enabled. Sign in on the trusted run hostname. Reuse the same port with plaintext, untrusted TLS and trusted TLS for the wrong DNS name, then restart the real hub there. Require no requests reaching an unrelated listener and different hub origins across starts. Exercise invalid certificate refusal, independent Host, Origin and Fetch Metadata failures, embedding, no-store and each role's rotation. Check the browser password only in owner terminal issuance and trusted HTTPS auth, the admin secret only in the terminal and admin socket authorization, and the publisher capability only in the authorized terminal and installed publisher's socket auth. Assert absence elsewhere, including URLs, unrelated responses, checkout child environments and logs. Confirm TLS keys only in their protected files and owner-only access on databases, sidecars and state directories. Refuse unsafe ancestors, symlinks and a 0700 directory with an access-granting ACL. Run a checkout fixture as the separate non-admin OS user with the grant active. Require the OS to refuse private file and key reads, socket access and changes to trusted launcher and settings. Exercise no-echo at publisher and admin PTYs and reject redirected streams as credential channels. |
+| AC-06 | Use scope fixtures with colliding labels. Try all roles on wrong routes, scopes and pairings. Hold credentials, path and scope fixed while varying only forge IDs for the same locator. Test transfer, wrong body scope and an explicitly confirmed same-ID rename using canonical encoding. Inspect retained view and receipt and require new link confirmation for a new grant. Check unauthorized receipt calls and fresh and retained data. Pause publish and redirect before final authorization. Interrupt withdrawal before commit, then repeat after commit. Verify outcomes reflect one database ordering. Try starting a competing hub and require lock refusal. Reactivate using a new credential and require fresh publication. Verify the canonical node-ID header at activation, publication, rename and reopen against a fixture that returns alternate IDs without it. Refuse attempt lookup from a different role or scope. |
+| AC-08 | Restart on the same database. Verify the old publisher is refused even from its original terminal. Activate the replacement grant and run the installed owner publisher with its new capability. Retrieve the original scoped receipt before publishing again. Verify retained history is stale and no old link opens. Publish and confirm a current link. A competing hub leaves socket and store untouched. A listener on the retired browser port gets no publisher traffic. Refuse reopening with a different forge identity. Verify a named delivery and dated decision whose pointers survive an ordinary status edit. Rebuild from surviving sources, find both and label a separate inaccessible pointer unknown. Reject a delayed old-store write. Rehearse the previous reader against the same mixed-format source and observe no extra forge write or native reply. In the replacement database, run preparation and verify the store remains empty. Rebuild only through the installed owner publisher and verify it uses no unauthorized evidence reads. |
 
 ## Tasks
 
@@ -1495,6 +1522,8 @@ EVIDENCE: The revision cites GitHub's migration guide for canonical encoding at 
 PROPOSAL: Add the migration guide to Sources and identify the header behavior it supports.
 
 ## Sources
+
+- [GitHub node ID migration](https://docs.github.com/en/graphql/guides/migrating-graphql-global-node-ids) defines the canonical encoding header used for source identity checks.
 
 - [GitHub global node IDs](https://docs.github.com/en/graphql/guides/using-global-node-ids) describes GraphQL object identity used by the authenticated read.
 
