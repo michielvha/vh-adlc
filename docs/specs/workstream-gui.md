@@ -652,6 +652,7 @@ None.
 | 2026-11-30 | R-23 | spec | `3829b643b62cc2a4dee38dfade3f0473d8720274` | gpt-6.2-sol | procedural | 1 blocking, 13 should-fix, 2 nits |
 | 2026-11-30 | R-24 | spec | `c7367b4abb439a8658e09f404a9be3ef1d4296af` | gpt-6.2-sol | procedural | 2 blocking, 11 should-fix, 0 nits |
 | 2026-11-30 | R-25 | spec | `e8982b8344703d0138d39be8326f88f523f58a7e` | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix, 1 nit |
+| 2026-11-30 | R-26 | spec | `d9e20f6fe16f10a739b98c45cee3120be692fda3` | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix, 1 nit |
 
 ### R-1
 
@@ -3061,6 +3062,78 @@ SEVERITY: nit
 WHERE: Context (Owner summary), Test Plan AC-03 and installed dashboard verification, Task T17
 EVIDENCE: The new Zen note reports that the exact same reattached Claude session was connected, but gives no dated or redacted observation tying the browser result to the earlier session. The note correctly says the redirect and signed-in page were observed in separate runs, so it does not claim the required dashboard-to-session proof.
 PROPOSAL: Cite the dated rehearsal record with a redacted session match, or record only what the available observation establishes.
+
+### R-26
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation, Browser and owner API), AC-05 and AC-08, Test Plan AC-05, Tasks T26 and T27
+EVIDENCE: This revision promises refusal before changing an incompatible store and requires the unchanged `a6886b6f` payload to prove it. That payload creates TLS staging files inside the selected store before opening SQLite (`hub-server.ts:70-107,287-299`). It then starts a write transaction before reading `user_version` (`hub-store.ts:61-79`). With a hot rollback journal, SQLite can write recovered pages and remove the journal before the version check. A clean-store comparison after exit can miss the TLS writes and never exercise recovery. [SQLite rollback journal recovery](https://www.sqlite.org/lockingv3.html#dealing_with_hot_journals)
+PROPOSAL: Reject incompatible selections before the preceding payload can touch their files. Prove a schema-specific refusal against both clean and interrupted stores, followed by recovery of the original report and receipts using the matching payload.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Runtime, trust and installation, Browser and owner API, Preparation and publishing), AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision directs the owner to supply a fresh `--store` name but leaves its setup undefined. The installed CLI maps the name to `stores/<name>` (`cli.ts:116-121`). Startup requires that directory to exist and reads the issuer certificate and key from it (`hub-server.ts:29-34,70-74,264-293`). The documented setup puts issuer material in the default settings directory (`README.md:50-79`). The proof can pass with manually provisioned stores while the recovery instruction fails on a preceding installation.
+PROPOSAL: Specify how the owner provisions a fresh named store and which protected issuer it uses. Rehearse the documented command from an existing version 1 installation with the new store name absent at the start.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Dashboard and native links), AC-03, Test Plan AC-02 and AC-03 and installed dashboard verification, Tasks T14, T15, T17 and T19
+EVIDENCE: This revision makes wake recovery an acceptance outcome. Its positive sleep rehearsal asks for a successful refresh after wake without requiring evidence that the scheduled poll caused it. A browser focus event can make that scenario pass even if the visible tab never recovers on its own. The existing browser fixture explicitly dispatches a focus event to recover (`tests/vh-adlc/workstream/fixtures/hub-browser.mjs:65-67,97-113`).
+PROPOSAL: Record which event triggered the recovery request. Require the visible tab to recover both original links on its scheduled poll without focus, page restoration, a visibility change, or a manual reload.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Preparation and publishing, Dashboard and native links), AC-02 and AC-03, Test Plan AC-02 and AC-03, Tasks T14, T15, T17 and T19
+EVIDENCE: The new wake requirement leaves open whether a response served before sleep can restore links after wake. The dashboard calculates remaining lifetime using `performance.now()` and can accept that response if no newer request has started (`dashboard.ts:588-615`). A browser clock that pauses during sleep can make an expired report look Fresh until the next successful read, even though the hub refuses its redirect. The delayed-response check and the physical sleep check can pass separately without exercising this case. [Firefox sleep clock issue](https://bugzilla.mozilla.org/show_bug.cgi?id=1709767)
+PROPOSAL: Define when a response that spans sleep can confirm link eligibility. Hold a successful response across the expiry cutoff and verify that releasing it after wake cannot turn the page Fresh or enable an expired link.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02, AC-04 and AC-05, Test Plan AC-02, AC-04 and AC-05, Tasks T20 and T21
+EVIDENCE: This revision keeps explicit JSON paths and adds YAML for new exchanges. The proof exercises the formats in separate valid exchanges and disables a record before finalization. It can pass if the helper falls back from an explicitly selected missing or disabled record to another enabled record. The selected path is part of the authority to prepare, and the orchestrator procedure says a missing or disabled designated record skips preparation (`plugins/vh-adlc/references/orchestrate.md:135-146`).
+PROPOSAL: Test an explicitly selected missing or disabled path with a valid enabled record at a plausible fallback path. Require no completed bundle and verify that neither configuration file changes.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Scope, Design (Preparation and publishing), AC-02 and AC-04, Test Plan AC-02 and AC-04, Tasks T20 and T21
+EVIDENCE: This revision defines safe refusal when the exchange fills. The plan checks generic staging failure and preservation of other bundles, so it can pass using an unrelated failure before the helper writes anything. Quiet status passes can create bundles before every admission and after every sub-session report (`plugins/vh-adlc/references/orchestrate.md:116-129,135-145`).
+PROPOSAL: Force the disposable exchange to run out of space during staging or finalization. Verify refusal, no new completed bundle, and preservation of the existing bundles and other invocations' staging.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-02, Test Plan AC-02, Tasks T24 and T25
+EVIDENCE: The new negative control requires a different-instant `observedAt` at commit but does not require that instant to be otherwise admissible. A handler that checks the commit timestamp for future time or expiry while ignoring its mismatch with the attempt could still refuse on `observedAt` and pass.
+PROPOSAL: Use two distinct past instants within the same eligibility window. Keep the prepared report and all other request inputs fixed so the refusal proves that the timestamp must match the attempt.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Preparation and publishing), AC-01, AC-02, AC-05 and AC-08, Test Plan AC-01, AC-05 and AC-08, Tasks T22, T23, T26 and T27
+EVIDENCE: This revision specifies the wire capability `dayPrecisionDeliveries: true`. The two-package proof exercises acceptance and refusal, but it can pass when both current components agree on a misspelled field or a string value. That would leave the published API contract unproved.
+PROPOSAL: Assert the exact field and Boolean value in current hub metadata. Keep the installed publisher controls for acceptance with support and refusal before a write without support.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary), Design (Browser and owner API, Preparation and publishing, Dashboard and native links), AC-06 and AC-08, Test Plan AC-05 and AC-08, Tasks T26 and T27
+EVIDENCE: This revision says each payload reopens its own store with its receipts intact. The proof checks a Claude pairing receipt before switching packages and then calls for checking unspecified original receipts after reopening. The preceding package stores publication and pairing receipts separately, and its historical receipt endpoint only queries publication receipts (`hub-store.ts:92-96,278-284,297-333` at `a6886b6f`). The proof can pass if startup clears the pairing receipts.
+PROPOSAL: Seed both receipt types in each store and compare their identities and contents after reopening. Use the existing historical endpoint for publication receipts and inspect retained pairing receipts through a fixture check.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Owner summary), Test Plan AC-03 and installed dashboard verification, Task T17
+EVIDENCE: This revision records a Chrome run that restored both original links without focus, publication or re-pairing. The note gives no date, candidate commit, command or capture. The checked-in browser fixture triggers recovery with focus and exercises a single Claude destination (`tests/vh-adlc/workstream/fixtures/hub-browser.mjs:65-67,97-123`).
+PROPOSAL: Cite a dated rehearsal record that identifies the candidate and shows both links recovering on the scheduled poll. If the record is unavailable, remove the result claim and keep the rehearsal pending.
 
 ## Sources
 
