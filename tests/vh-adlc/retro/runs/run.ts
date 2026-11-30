@@ -33,7 +33,8 @@ const PROMPTS: Record<Case, string> = {
 // Every entry below root with its kind and mode, and each file's content hash, so an added empty folder,
 // a mode change or a replaced link shows as a difference (R-10 F-14).
 export function hashTree(root: string, skip: (path: string) => boolean = () => false): Record<string, string> {
-  const out: Record<string, string> = {};
+  // No inherited properties, so that an entry may have any name, such as `__proto__` (#220).
+  const out = Object.create(null) as Record<string, string>;
   if (!existsSync(root)) return out;
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -193,9 +194,9 @@ export function pathInPluginCommands(commands: string[], repo: string): string[]
 }
 
 export function diffTrees(before: Record<string, string>, after: Record<string, string>) {
-  const added = Object.keys(after).filter((path) => !(path in before)).sort();
-  const removed = Object.keys(before).filter((path) => !(path in after)).sort();
-  const changed = Object.keys(after).filter((path) => path in before && before[path] !== after[path]).sort();
+  const added = Object.keys(after).filter((path) => !Object.hasOwn(before, path)).sort();
+  const removed = Object.keys(before).filter((path) => !Object.hasOwn(after, path)).sort();
+  const changed = Object.keys(after).filter((path) => Object.hasOwn(before, path) && before[path] !== after[path]).sort();
   return { added, removed, changed };
 }
 
