@@ -377,6 +377,7 @@ None.
 | 2026-11-30 | R-3 | spec | `bdd1e9a56fb60455ce1aa5df7e53094cdaa17e71` | gpt-6.2-sol | procedural | 4 blocking, 15 should-fix, 0 nit |
 | 2026-11-30 | R-4 | spec | `74d18291a7e9f4c21ae41fefe020cd195cb7925b` | gpt-6.2-sol | procedural | 2 blocking, 15 should-fix, 1 nit |
 | 2026-11-30 | R-5 | spec | `f79bfa312be9511d5116994df769cd66ab5ed543` | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix, 0 nit |
+| 2026-11-30 | R-6 | spec | `23cc836db51baadbea84db14ef4c84458fd76365` | gpt-6.2-sol | procedural | 5 blocking, 5 should-fix, 1 nit |
 
 ### R-1
 
@@ -1017,6 +1018,85 @@ SEVERITY: should-fix
 WHERE: Design (Installed candidate), AC-01, Test Plan AC-01
 EVIDENCE: The revised AC-01 proof says to record 200 percent browser zoom and the effective viewport at `docs/specs/workstream-gui.md:294`. It drops the method and states no pass condition for reading the question or reaching its controls at that zoom. The pinned `conventions/frontend-testing.md:132-159` requires observed zoom behavior on affected flows, with the actual method and viewport recorded.
 PROPOSAL: Restore the zoom method and require the owner-question flow to remain readable and operable at 200 percent. Keep a manual browser check if the automation can only resize the viewport.
+
+### R-6
+
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot, Installed candidate), AC-02, AC-04 to AC-06, Test Plan AC-02, AC-04 to AC-06  
+EVIDENCE: The revision names `bun --no-env-file` as the helper launch rule at `docs/specs/workstream-gui.md:152-157`. Bun 1.4.5 lists `$cwd/bunfig.toml` as its default runtime configuration. That configuration can run preloads before the installed helper checks the owner's grant. The helper's process can read the protected handoff credential, so a checkout-controlled preload crosses the stated permission boundary. The revised AC-04 proof covers environment files but omits runtime configuration. [Bun runtime configuration](https://bun.com/docs/runtime/bunfig#preload)  
+PROPOSAL: Specify a trusted launch context for all credential-bearing commands, including the runtime, working directory and configuration. Exercise the installed command from a checkout with a benign preload fixture and verify that the preload never runs.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-04 and AC-06, Test Plan AC-02, AC-04 and AC-06  
+EVIDENCE: The revised lookup at `docs/specs/workstream-gui.md:152-157,175-185` selects an exact-source grant for the status pass's ordinary ledger. `plugins/vh-adlc/references/orchestrate.md:129-131,223-228` allows the project procedure to name that ledger. If a procedure changes from source A to source B, and B already has a valid owner grant, B can be the only exact-source match. Keeping the grant files in owner-only storage still lets the procedure choose which grant the helper uses.  
+PROPOSAL: Bind grant selection to an owner-controlled identity for the invoking workspace and workstream before reading the procedure's ledger locator. Use the locator and forge IDs to check the selected grant, and prove that a procedure change alone cannot select another valid grant.
+
+FINDING: F-03  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Frontmatter goal and status description, Owner summary, Product feature list increment 1, Scope, Design (The local service and authority, Finding a question and opening its chat, Installed candidate), AC-03, AC-05 and AC-08, Test Plan AC-03, AC-05 and AC-08  
+EVIDENCE: The revision adds a trusted certificate for `127.0.0.1` at `docs/specs/workstream-gui.md:102-114`. Importing that certificate or its issuer into an ordinary browser trust store still allows a different valid certificate for the same IP through another trusted local issuer. If an unrelated listener presents such a certificate on the reused port, the retained tab can send its cached Basic password and accept that listener's responses as same-origin. AC-05 tests plaintext and untrusted TLS only. [TLS IP identity matching](https://www.rfc-editor.org/rfc/rfc9525.html#section-6.4), [Chrome local certificate trust](https://chromium.googlesource.com/chromium/src/+/main/net/data/ssl/chrome_root_store/faq.md), [Basic credential reuse](https://www.rfc-editor.org/rfc/rfc7617.html#section-2.2)  
+PROPOSAL: Define how the browser verifies the enrolled hub identity before sending credentials, including the trust constraints the supported setup requires. Test port reuse with an unrelated certificate that ordinary browser validation would accept for the loopback IP.
+
+FINDING: F-04  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-04, AC-06 and AC-08, Test Plan AC-02, AC-04, AC-06 and AC-08  
+EVIDENCE: The revision checks the forge-issued IDs during the ledger read at `docs/specs/workstream-gui.md:179-187` and adds session mappings and evidence pointers to the subsequent ledger edit at lines 196-207 and 220-226. GitHub's REST issue update addresses the target by owner, repository name and issue number. If the locator resolves to a different issue between read and edit, a locator-based update can send the new metadata to that issue before the hub rejects anything. AC-06 checks for a hub revision change without observing the intervening GitHub edit. [GitHub issue update](https://docs.github.com/en/rest/issues/issues#update-an-issue)  
+PROPOSAL: Require the feature's ledger metadata to be written only when the write can stay bound to the authorized forge identity and repository. Exercise an identity change between read and write and verify that the other issue receives no feature metadata.
+
+FINDING: F-05  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Frontmatter goal, Owner summary, Product feature list increment 1, Scope, Design (The status pass and snapshot, Finding a question and opening its chat), AC-03, AC-06 and AC-08, Test Plan AC-03, AC-06 and AC-08  
+EVIDENCE: The revised continuity rule at `docs/specs/workstream-gui.md:196-217` requires a replacement orchestrator to distinguish a same-session resume from a different native session. The durable mapping records an opaque key with the work item and local descriptors. It defines no evidence that binds those descriptors to the old native identity. When a replacement reuses the same descriptors, rereading the saved mapping can select an already paired key and route the owner to the previous chat. The revised AC-03 proof never requires identical descriptors across two distinct native sessions.  
+PROPOSAL: Specify durable evidence that a later status pass can use to verify key continuity without publishing provider IDs to GitHub. Verify that a takeover preserves the pairing for the same native session and leaves an identically described replacement unpaired.
+
+FINDING: F-06  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08  
+EVIDENCE: The previous text put the store and revision checks, view replacement and receipt recording in one transaction. The revision at `docs/specs/workstream-gui.md:232-253` puts the final grant checks and mutation inside a transaction, then describes revision, event and receipt checks separately. A split implementation can commit the view without its receipt or allow two requests that read the same base revision to proceed. The proof pauses around database commit but does not name the gap between view and receipt changes.  
+PROPOSAL: Specify one transaction for the final checks, revision advance, view replacement and receipt insert. Race distinct events against one base revision and interrupt between the view and receipt statements to prove they commit together.
+
+FINDING: F-07  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Owner summary, Scope, Design (The local service and authority, The status pass and snapshot), AC-02, AC-06 and AC-08, Test Plan AC-02, AC-06 and AC-08  
+EVIDENCE: The revision permits a rename with the same forge IDs after owner confirmation at `docs/specs/workstream-gui.md:179-185`. The bootstrap rule makes a source change require a new hub run, and lines 255-260 reject opening a store for a different source. The document does not say whether that startup comparison uses the old locator or the stable IDs. AC-06 covers alias reuse and transfer but omits the positive rename case, so a same-identity rename can require throwing away existing pairings and receipts.  
+PROPOSAL: State whether a confirmed same-identity rename keeps the store, and define the order for confirming and applying the new locator. Prove the allowed rename path alongside the existing refusal cases.
+
+FINDING: F-08  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Owner summary, Background, Product feature list increment 1, Scope, Design (The status pass and snapshot, Installed candidate), AC-01, AC-02 and AC-08, Test Plan AC-01, AC-02 and AC-08  
+EVIDENCE: The revision puts evidence in the “normal ledger's outcome record” at `docs/specs/workstream-gui.md:220-229`. The existing procedure records each sub-session's state and last report at `plugins/vh-adlc/references/orchestrate.md:114-125`. It does not define a retained outcome record for all delivery types. AC-08 records an outcome and rebuilds immediately, which can pass even if the next ordinary status edit replaces the only evidence pointer.  
+PROPOSAL: Name the ledger representation for retained outcome evidence and state how routine report updates preserve it. Run another ordinary pass that replaces the work item's last report before rebuilding.
+
+FINDING: F-09  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Owner summary, Design (The local service and authority, The status pass and snapshot, Finding a question and opening its chat), AC-02, AC-03 and AC-06, Test Plan AC-02, AC-03 and AC-06  
+EVIDENCE: The new deadline at `docs/specs/workstream-gui.md:264-281,303-307` defines the expiry instant but does not say how clock corrections affect enforcement. A wall-clock implementation can revive a report and its redirect after they have expired if the Mac clock steps backward while the same grant remains active. The new future-observation and delayed-report checks do not exercise that case.  
+PROPOSAL: Specify expiry behavior under clock correction so the same report cannot regain redirect eligibility. Verify both the displayed stale state and direct redirect refusal after a backward clock step.
+
+FINDING: F-10  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Owner summary, Design (The status pass and snapshot), AC-02 and AC-04, Test Plan AC-02 and AC-04  
+EVIDENCE: The revised summary at `docs/specs/workstream-gui.md:28-33` says the installed CLI runs after the ordinary ledger edit. Lines 175-178 require the helper to bind the grant and revision before observation, and lines 189-194 put that earlier metadata call within the five-second hub wait budget. The summary gives the owner a different account of when the ordinary pass can wait on an unavailable hub.  
+PROPOSAL: Describe the metadata check before verification and the submission after the ordinary edit. Include the total wait budget across both calls.
+
+FINDING: F-11  
+KIND: factual  
+SEVERITY: nit  
+WHERE: Design (The local service and authority), Sources  
+EVIDENCE: The new TLS paragraph at `docs/specs/workstream-gui.md:111-114` reports a successful Bun 1.4.5 probe and rejection after port reuse. The record names `curl --cacert` without the complete invocation or captured result. The linked Bun documentation supports TLS setup but does not establish the observed probe. [Bun TLS](https://bun.com/docs/runtime/http/tls)  
+PROPOSAL: Record the reproducible probe and its actual results for both listeners, or describe it as a planned check.
 
 ## Sources
 
