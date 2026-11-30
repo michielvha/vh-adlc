@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Native CLI proof uses a simulated provider. Owner accepted the spec. Implementation tasks are ready."
+status: in-progress
+status_description: "Implementing the terminology authoring step and native simulated-provider checks."
 issue: null
+branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
   - .agents/plugins/marketplace.json
