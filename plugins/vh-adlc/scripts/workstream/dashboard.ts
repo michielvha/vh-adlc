@@ -413,7 +413,13 @@ for (const button of filters) {
 type PrivateView = ReturnType<HubStore["view"]>;
 type BrowserState = PrivateView["state"] | "unavailable";
 type BrowserConfig = { scope: string; repository?: string };
-const forgeMention = /\[([^\[\]]+)\]\(([^\s)]+)\)|(https?:\/\/[^\s<>"'\x60]+)|(?<![\w/#-])(?:(PR|pull request|issue)\s*)?#([1-9]\d*)\b|\b(?:(commit|revision|sha)\s+)?([0-9a-f]{7,40})\b/gi;
+const forgeMention = new RegExp([
+  String.raw`\[(?<label>[^\[\]]+)\]\((?<href>[^\s)]+)\)`,
+  String.raw`(?<url>https?://[^\s<>"'\x60]+)`,
+  String.raw`(?<![\w/#-])(?:(?<kind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#)(?<number>[1-9]\d*)\b`,
+  String.raw`\b(?<directive>merge|accept|close)\s+(?<directiveNumber>[1-9]\d*)(?=\s+at\s+\x60?[0-9a-f]{7,40}\b)`,
+  String.raw`\b(?:(?<commit>commit|revision|sha)\s+)?(?<sha>[0-9a-f]{7,40})\b`,
+].join("|"), "gi");
 
 function privateDashboard(config: BrowserConfig) {
   const deliveryTime = new Intl.DateTimeFormat(undefined, {
@@ -453,7 +459,9 @@ function privateDashboard(config: BrowserConfig) {
     let start = 0;
     for (const match of value.matchAll(forgeMention)) {
       const { index } = match;
-      const [full, label, href, url, prefix, id, commit, sha] = match;
+      const [full] = match;
+      const { label, href, url, kind, number, directive, directiveNumber, commit, sha } = match.groups!;
+      const id = Number(number ?? directiveNumber);
       markup += text(value.slice(start, index));
       start = index + full.length;
       if (href || url) {
@@ -461,11 +469,12 @@ function privateDashboard(config: BrowserConfig) {
         const target = repositoryLink(repository, address);
         markup += target ? link(label ?? address, target.href, referenceAt(repository, target.href)) +
           (url ? text(url.slice(address.length)) : "") : text(label ?? full);
-      } else if (repository && id && Number.isSafeInteger(Number(id))) {
-        const number = Number(id);
-        const kind = prefix ? (prefix.toLowerCase() === "issue" ? "issue" : "pull-request") : references.get(number)?.kind;
-        const href = referenceUrl(repository, kind ?? "issue", number);
-        markup += link(full, href, kind ? { kind, number } : undefined);
+      } else if (repository && Number.isSafeInteger(id)) {
+        const known = references.get(id);
+        const targetKind = kind ? (kind.toLowerCase() === "issue" ? "issue" : "pull-request") :
+          directive?.toLowerCase() === "merge" ? "pull-request" : known?.kind ?? "issue";
+        const target = referenceUrl(repository, targetKind, id);
+        markup += link(full, target, kind || known || directive ? { kind: targetKind, number: id } : undefined);
       } else if (repository && sha && (revision || commit || (/[0-9]/.test(sha) && /[a-f]/i.test(sha)))) {
         markup += link(full, repository + "/commit/" + sha);
       } else {

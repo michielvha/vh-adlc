@@ -190,7 +190,8 @@ h3 { font-size: 1.0625rem; font-weight: 680; line-height: 1.34; text-wrap: prett
 .reference-icon.open { color: var(--done); }
 .reference-icon.merged { color: #c6a4fa; }
 .reference-icon.closed { color: var(--blocked); }
-.forge-link { overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: .15em; }
+.forge-link { color: var(--accent); overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: .15em; }
+.forge-link:hover { color: var(--text); }
 .forge-link .reference-icon { display: inline-block; vertical-align: -.12em; margin-inline-end: .25em; }
 .forge-link .reference-icon.neutral { color: var(--quiet); }
 .session-activity { display: block; color: var(--muted); margin-top: .17rem; font-size: .9375rem; overflow-wrap: anywhere; }

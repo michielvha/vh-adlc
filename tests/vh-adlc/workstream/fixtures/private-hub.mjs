@@ -148,7 +148,8 @@ export async function publish(call, age = 120_000, overrides = {}) {
     deliveries: [{ id: "d", title: "First delivered patch", recordedAt: "2026-11-26T00:00:00.000Z",
       detail: "Includes PR #163 and commit 9d51f135, alongside #40. https://example.invalid/#99",
       recordedPrecision: "day", source: repository + "/pull/1" }],
-    decisions: [{ id: "s", title: "Schedule decision", recordedAt: "2026-11-27T21:00:00.000Z", source: "https://example.invalid/ignore" }],
+    decisions: [{ id: "s", title: "Schedule decision", detail: '"merge 163 at 9d51f135"',
+      recordedAt: "2026-11-27T21:00:00.000Z", source: "https://example.invalid/ignore" }],
     ...overrides,
   };
   const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
