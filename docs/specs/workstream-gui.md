@@ -71,9 +71,10 @@ readable and the native conversations remain in their respective apps.
 
 The first milestone is the Mac dashboard. The feature list also covers automatic status
 publication, device and harness enrollment, direct replies, and moving the durable queue off
-GitHub. The installed candidate at `ffa443b2` passed 171 local checks and
-both browser journeys before the follow-up for plain Markdown and owner copy.
-The owner verified transfer and access boundaries with separate Mac UIDs at
+GitHub. The installed Mac candidate at `7fc0b5ae` passed 79 dashboard tests
+and the trusted Chromium desktop and Firefox phone journeys. A disposable
+Mac preview published the real ledger and 69 checked GitHub states through
+the verified owner copy. The owner verified transfer and access boundaries with separate Mac UIDs at
 `66f89da4`. Signed-in Claude and the selected Codex desktop chat remain open for
 direct confirmation.
 The owner left the physical sleep check open.
@@ -813,7 +814,9 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 
       Evidence: `d3ac98ec` passed 78 installed dashboard checks and both browser journeys. The reader refused mixed and unnamed destinations, and the checksum retry left the final path untouched when both source files changed before copying.
 
-- [ ] T33 `plugins/vh-adlc/scripts/workstream/{ledger,markdown-ledger,dashboard}.ts`, `tests/vh-adlc/workstream/{reader.test.ts,hub-report.test.ts,fixtures/hub-browser.mjs,verify.ts}` - Compare exact legacy chat labels, preserve explicit GitHub target scope, and check the installed Mac dashboard again (AC-03, AC-09).
+- [x] T33 `plugins/vh-adlc/scripts/workstream/{ledger,markdown-ledger,dashboard}.ts`, `tests/vh-adlc/workstream/{reader.test.ts,hub-report.test.ts,fixtures/hub-browser.mjs,verify.ts}` - Compare exact legacy chat labels, preserve explicit GitHub target scope, and check the installed Mac dashboard again (AC-03, AC-09).
+
+      Evidence: `7fc0b5ae` passed all 79 installed dashboard tests and both browser journeys. The exact-label regression refused a lookalike without calling the sender. The dashboard rendered the foreign target as text and the recorded Source state as an icon. A signalled type check correctly made the verifier fail. The disposable preview checked the owner copy against its selected digest before publishing the latest real-ledger snapshot.
 
 ## Open Questions
 
