@@ -235,11 +235,14 @@ test("Mac Reports qualify delivery claims against the PR they describe", () => {
 - 2026-11-29: The owner merged PR #204 and PR #205. PR #205 remains open.
 - 2026-11-29: The owner merged PR #206. PR #206 remains open after the dry run.
 - 2026-11-29: The owner merged PR #207. This was only a simulation.
+- 2026-11-29: PR #214 was merged. Delivered PR #215 to the workstream.
+- 2026-11-29: Review this note: "We drafted an example. The owner merged PR #216."
+- 2026-11-29: PR #217 remains open. PR #217 was merged.
 `;
   const { deliveries } = prepared(markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n"),
     ["--markdown", "--workspace", "local", "--workstream", "mac",
       "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
-  expect(deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-202", "pr-204", "pr-200"]);
+  expect(deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-202", "pr-204", "pr-214", "pr-215", "pr-217", "pr-200"]);
 });
 
 test("Mac Markdown attaches each recorded reply to its own choice", () => {
@@ -256,6 +259,24 @@ test("Mac Markdown attaches each recorded reply to its own choice", () => {
     reason: "Choose the next action.", channel: "Worker", options: [
       { label: "Keep", detail: "Keep the test.", recommended: true, reply: "keep  the test" },
       { label: "Park", detail: "Keep the issue open.", reply: "park  the work" },
+    ],
+  });
+});
+
+test("Mac Markdown attaches exact replies to lettered choices in the same channel", () => {
+  const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?** Choose the next action.",
+    '  A: Keep the test. Reply in "Worker": "keep  the test".',
+    "  B: Keep the issue open.",
+    '    Reply in "Worker": "park  the work".',
+    "  Recommendation: A.",
+  ].join("\n"));
+  const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(questions[2]).toMatchObject({
+    channel: "Worker", options: [
+      { label: "A", detail: "Keep the test.", recommended: true, reply: "keep  the test" },
+      { label: "B", detail: "Keep the issue open.", reply: "park  the work" },
     ],
   });
 });

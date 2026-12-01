@@ -15,14 +15,14 @@ function prepareMarkdown() {
 - **Cookie wait (#163).**
   Target: PR #163 at 9d51f135.
   Choose a path for the wait.
-  - **Keep:** Keep the test. **Reply in "Worker":** "cookie:  keep".
-  - **Park:** Park the work.
+  A: Keep the test. **Reply in "Worker":** "cookie:  keep".
+  B: Park the work.
     **Reply in "Worker":** "cookie:  park".
-  **Recommendation:** Keep.
+  **Recommendation:** A.
 
 ## Reports
 - 2026-11-25: [PR #201](https://github.com/example/dashboard-fixture/pull/201#event-42) was merged into main after the checks passed. PR #207 remains open.
-- 2026-11-26: Delivered PR #202 to the workstream.
+- 2026-11-26: PR #204 was merged. Delivered PR #202 to the workstream.
 - 2026-11-27: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
 `;
   const scripts = process.env.WORKSTREAM_INSTALLED_SCRIPTS ?? join(import.meta.dir, "../../../../plugins/vh-adlc/scripts/workstream");
@@ -290,14 +290,15 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await deliveryEvidence.waitFor({ state: "detached" });
       assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
       assert.deepEqual(await page.locator("#built-outcomes a").evaluateAll((links) => links.map((link) => link.href)),
-        [repository + "/pull/202", repository + "/pull/201#event-42"]);
-      assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(), ["PR #202 delivered", "PR #201 merged"]);
+        [repository + "/pull/202", repository + "/pull/204", repository + "/pull/201#event-42"]);
+      assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(),
+        ["PR #202 delivered", "PR #204 merged", "PR #201 merged"]);
       const recordedQuestion = page.locator('[data-hub-question="cookie"]');
       assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Worker"]);
-      assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["Keep", "Park"]);
+      assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["A", "B"]);
       assert.deepEqual(await recordedQuestion.locator("code").evaluateAll((replies) => replies.map((reply) => reply.innerText)),
         ["cookie:  keep", "cookie:  park"]);
-      assert.match(await recordedQuestion.locator(".recommended-option").innerText(), /^Keep\s+Recommended\b/);
+      assert.match(await recordedQuestion.locator(".recommended-option").innerText(), /^A\s+Recommended\b/);
 
       const expiring = await publish(call, 4_000);
       await refresh();

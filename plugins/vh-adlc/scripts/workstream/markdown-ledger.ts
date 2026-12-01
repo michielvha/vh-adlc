@@ -164,20 +164,41 @@ const unconfirmedMerge = new RegExp(
     String.raw`\b|` + exampleEvent + String.raw` only\b)`,
   "i",
 );
+const reportPunctuation = /"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'[^']*'|\((?:[^()]|\([^()]*\))*\)|([.!?;](?=\s|$)|, (?:but|while) )/gi;
 
 function recordedPullRequests(detail: string, localReport: boolean) {
   if (localReport) {
-    const clauses = detail.split(/[.!?;](?:\s+|$)|, (?:but|while) /i);
-    const qualifications = clauses.filter((clause) => unconfirmedMerge.test(clause)).map((clause) =>
-      [...clause.matchAll(/#(\d+)/g)].map((match) => match[1]));
-    const eligible = (number: string) => !qualifications.some((numbers) => !numbers.length || numbers.includes(number));
-    const list = reportedMergeList.exec(detail)?.[1];
-    if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]).filter(eligible)
-      .map((number) => ({ number, event: "merged" }));
-    const merge = reportedMerge.exec(clauses[0])?.[1];
-    if (merge && eligible(merge)) return [{ number: merge, event: "merged" }];
-    const delivery = reportedDelivery.exec(clauses[0])?.[1];
-    return delivery && eligible(delivery) ? [{ number: delivery, event: "delivered" }] : [];
+    // Punctuation inside a quote or a parenthetical note cannot start a claim.
+    let start = 0;
+    const clauses: string[] = [];
+    for (const match of detail.matchAll(reportPunctuation)) {
+      if (!match[1]) continue;
+      clauses.push(detail.slice(start, match.index).trim());
+      start = match.index + match[0].length;
+    }
+    clauses.push(detail.slice(start).trim());
+
+    const events = new Map<string, string>();
+    let previous: string[] = [];
+    for (const clause of clauses) {
+      const references = [...clause.matchAll(/#(\d+)/g)].map((match) => match[1]);
+      if (unconfirmedMerge.test(clause)) {
+        for (const number of references.length ? references : previous) events.delete(number);
+        if (references.length) previous = references;
+        continue;
+      }
+
+      const list = reportedMergeList.exec(clause)?.[1];
+      const merge = reportedMerge.exec(clause)?.[1];
+      const delivery = reportedDelivery.exec(clause)?.[1];
+      const merges = list ? [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]) : merge ? [merge] : [];
+      for (const number of merges) if (!events.has(number)) events.set(number, "merged");
+      if (delivery && !events.has(delivery)) events.set(delivery, "delivered");
+      if (merges.length) previous = merges;
+      else if (delivery) previous = [delivery];
+      else if (references.length) previous = references;
+    }
+    return [...events].map(([number, event]) => ({ number, event }));
   }
   const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
   const number = merged?.[1] ?? merged?.[2];
