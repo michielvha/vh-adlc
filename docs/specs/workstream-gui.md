@@ -865,6 +865,11 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 - [x] T39 `plugins/vh-adlc/scripts/workstream/{markdown-ledger,dashboard}.ts` - Preserve the delivery and exact choice channel, apply the correction and render the explicit revision link (AC-01, AC-03, AC-09).
       Evidence: At `ff382a39`, all 82 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. The focused case retained an independent delivery after retracting its merge. The browser linked a backticked revision and left an unmarked all-letter word as text.
 
+- [x] T40 `tests/vh-adlc/workstream/hub-report.test.ts` - Reproduce all three R-44 parser findings (AC-01, AC-03, AC-09).
+      Evidence: The preparer reproduced two retained merges after later correction clauses, a missing quoted reply and a false local merge from foreign PR evidence. The corrected test also verifies the exact reply in the legacy reader.
+- [x] T41 `plugins/vh-adlc/scripts/workstream/{decision-choices,markdown-ledger}.ts` - Apply scoped retractions across clauses, preserve quoted reply bytes and bind PR evidence to its destination (AC-01, AC-03, AC-09).
+      Evidence: At `1b127010`, all 85 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. Both Markdown readers kept the exact replies and their channels. The preparer retained independent delivery and ignored the foreign merge.
+
 ## Open Questions
 
 None.
