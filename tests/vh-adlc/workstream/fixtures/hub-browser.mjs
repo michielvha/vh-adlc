@@ -3,7 +3,36 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
-import { browserProfile, makeFixture, owner, publish, scope, wrongCertificates } from "./private-hub.mjs";
+import { binding, browserProfile, makeFixture, owner, publish, repository, scope, wrongCertificates } from "./private-hub.mjs";
+
+function prepareMarkdown() {
+  const markdown = `## Sub-sessions
+| Feature | Worktree (Mac) | Branch | Local session | State | Next step |
+| --- | --- | --- | --- | --- | --- |
+| #163 Cookie wait | feature | prototype/cookie | cookie | working | wait |
+
+## Open decisions
+- **Cookie wait (#163).**
+  Target: PR #163 at 9d51f135.
+  Choose a path for the wait.
+  - **A:** Keep the test.
+  - **B:** Park the work.
+  Recommendation: A.
+  Reply in "Worker": "cookie:  keep".
+
+## Reports
+- 2026-11-25: PR #201 was merged into main after the checks passed.
+- 2026-11-26: Delivered PR #202 to the workstream.
+- 2026-11-27: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
+`;
+  const scripts = process.env.WORKSTREAM_INSTALLED_SCRIPTS ?? join(import.meta.dir, "../../../../plugins/vh-adlc/scripts/workstream");
+  const result = Bun.spawnSync([process.execPath, join(scripts, "cli.ts"), "hub", "prepare", "--markdown",
+    "--workspace", binding.workspaceId, "--workstream", binding.workstreamId, "--source", binding.source,
+    "--ledger-url", repository + "/issues/179", "--observed-at", new Date().toISOString()],
+  { stdin: new Blob([markdown]), stdout: "pipe", stderr: "pipe" });
+  assert.equal(result.exitCode, 0, result.stderr.toString());
+  return JSON.parse(result.stdout.toString()).report;
+}
 
 export async function hubBrowserJourney({ chromium, firefox }, captures) {
   await mkdir(captures, { recursive: true });
@@ -94,7 +123,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.getByText("Recommended", { exact: true }).waitFor();
       assert.match(await page.locator('[data-hub-question="cookie"]').innerText(),
         /Narrow keeps the longer wait documented while leaving the test in place/);
-      assert.equal(await page.getByText("cookie: park", { exact: true }).count(), 1);
+      assert.equal(await page.locator('[data-hub-question="cookie"] .choice-row').nth(1).locator("code").innerText(), "cookie:  park");
       await snapshot("needs-you");
       assert.equal(native.length, 0);
 
@@ -252,12 +281,20 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await status("Fresh").waitFor();
       assert.equal(await page.getByRole("link", { name: "Open chat" }).count(), 0);
 
-      const deliveryEvidence = page.locator("#built-outcomes a");
+      const deliveryEvidence = page.locator('#built-outcomes a[href$="/pull/1"]');
       await deliveryEvidence.focus();
-      await publish(call, 120_000, { deliveries: [] });
+      const markdown = prepareMarkdown();
+      await publish(call, 120_000, { deliveries: markdown.deliveries,
+        questions: [{ ...markdown.questions[0], id: "cookie", sessionId: "worker" }] });
       await refresh();
       await deliveryEvidence.waitFor({ state: "detached" });
       assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
+      assert.deepEqual(await page.locator("#built-outcomes a").evaluateAll((links) => links.map((link) => link.href)),
+        [repository + "/pull/202", repository + "/pull/201"]);
+      const recordedQuestion = page.locator('[data-hub-question="cookie"]');
+      assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Worker"]);
+      assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["A", "B"]);
+      assert.equal(await recordedQuestion.locator("code").innerText(), "cookie:  keep");
 
       const expiring = await publish(call, 4_000);
       await refresh();

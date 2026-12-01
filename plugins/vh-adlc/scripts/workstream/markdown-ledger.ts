@@ -6,13 +6,13 @@ export type MarkdownLedger = { body: string; title: string; updatedAt: string };
 
 const inlineLink = /!?\[([^\]]+)\]\(([^\s)]+)\)/g;
 
-function plain(value: string) {
+function plain(value: string, limit = 500) {
   const text = value.replace(inlineLink, "$1")
     .replace(/\\([|*_])/g, "$1")
     .replace(/\*\*|\x60/g, "")
     .replace(/[\s\x00-\x1f\x7f]+/g, " ")
     .trim();
-  return text.length <= 500 ? text : text.slice(0, 499).trimEnd() + "…";
+  return text.length <= limit ? text : text.slice(0, limit - 1).trimEnd() + "…";
 }
 
 function key(value: string) {
@@ -93,32 +93,39 @@ function workItems(lines: string[], localReport = false) {
   });
 }
 
-function decisionBullets(lines: string[]) {
+function listItems(lines: string[]) {
   const items: string[] = [];
   let continuationIndent = Infinity;
   for (const line of lines) {
     if (!line.trim()) continue;
     const indent = line.length - line.trimStart().length;
     if (indent >= continuationIndent) {
-      items[items.length - 1] += " " + line.trim();
+      items[items.length - 1] += "\n" + line.trim();
       continue;
     }
     const bullet = /^[-*] (.+)$/.exec(line.trimStart());
     continuationIndent = bullet ? indent + 2 : Infinity;
     if (bullet) items.push(bullet[1]);
   }
-  return items.map((item) => {
-    const bold = /^\*\*(.+?)\*\*\s*(.*)$/.exec(item);
-    return { title: bold?.[1] ?? item, detail: bold?.[2] ?? "" };
-  });
+  return items;
 }
 
 function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
-  return decisionBullets(lines).map(({ title, detail }) => {
-    const source = [title, detail].filter(Boolean).join(" ");
-    const destination = /\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60):\s*/i.exec(detail);
+  return listItems(lines).map((source) => {
+    const bold = /^\*\*([^\n]+?)\*\*\s*/.exec(source);
+    const title = bold?.[1] ?? source;
+    const detail = bold ? source.slice(bold[0].length) : source;
+    const targetLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Target(?:\*\*)?:(?:\*\*)?[ \t]*(.+?)(?:[.!;](?=\s|$)|(?=\n|$))/i.exec(detail);
+    const targetText = targetLine ? plain(targetLine[1]) : "";
+    const revisionLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Revision(?:\*\*)?:(?:\*\*)?[ \t]*(?:\x60([^\x60\n]+)\x60|([A-Za-z0-9_/-]+))/i.exec(detail);
+    const pinnedTarget = /^(.*?) at ([a-f0-9]{7,40})$/i.exec(targetText);
+    const revision = plain(revisionLine?.[1] ?? revisionLine?.[2] ?? pinnedTarget?.[2] ?? "");
+    let questionText = detail;
+    if (targetLine) questionText = questionText.replace(targetLine[0], "\n");
+    if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
+    const destination = /\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60):\s*/i.exec(questionText);
     const channel = destination?.[1] ?? destination?.[2] ?? destination?.[3];
-    const parsed = decisionChoices(destination ? detail.replace(destination[0], "Reply: ") : detail || title);
+    const parsed = decisionChoices(destination ? questionText.replace(destination[0], "Reply: ") : questionText);
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
     const link = href ? URL.parse(href) : null;
     const issueNumbers = new Set([...title.matchAll(/#(\d+)/g)].map((match) => match[1]));
@@ -128,7 +135,8 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
       sessionId: matches.length === 1 ? matches[0].session.id : null,
       title: plain(title),
       reason: plain(parsed.context) || "See the open decision in the ledger.",
-      target: "Mac workstream",
+      target: (pinnedTarget?.[1] ?? targetText) || null,
+      ...(revision ? { targetRevision: revision } : {}),
       channel: channel ? plain(channel) : null,
       options: parsed.choices.map((choice) => ({ ...choice, label: plain(choice.label), detail: plain(choice.detail) })),
       ...(parsed.recommendation ? { recommendation: plain(parsed.recommendation) } : {}),
@@ -138,7 +146,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
 }
 
 // A leading merge assertion may carry PR notes or group several completed PRs.
-const mergeAnnotation = String.raw`(?: \((?!(?:(?:only|in|for) )*(?:(?:an?|the) )?(?:example|sample|hypothetical|simulation|dry run)\b)[^()]+\))?`;
+const mergeAnnotation = String.raw`(?: \([^()]+\))?`;
 const mergeReference = String.raw`(?:PR )?#\d+` + mergeAnnotation;
 const reportedMergeList = new RegExp(
   String.raw`^(?:the )?(?:owner|orchestrator) merged (` + mergeReference +
@@ -146,13 +154,17 @@ const reportedMergeList = new RegExp(
     String.raw`(?=$|\.(?: |$)|; |, accepted | and accepted | on its [^,.]+ reviews and green CI(?:[,.]|$))`,
   "i",
 );
-const reportedMerge = new RegExp(String.raw`^PR #(\d+) (?:was )?merged` + mergeAnnotation + String.raw`\.?$`, "i");
+const mergeDestination = String.raw`(?: into [\w./-]+(?: after (?:the )?checks passed)?)?`;
+const reportedMerge = new RegExp(String.raw`^PR #(\d+) (?:was )?merged` + mergeDestination + mergeAnnotation + String.raw`\.?$`, "i");
+const reportedDelivery = /^Delivered (?:PR )?#(\d+)(?: to (?:the )?workstream)?\.?$/i;
+const unconfirmedMerge = /\b(?:correction\s*:|(?:in |for )(?:(?:an?|the) )?(?:example|sample|hypothetical|simulation|rehearsal|dry[- ]run)\b|(?:example|sample|simulation|rehearsal|dry[- ]run) only\b|(?:still|remains) open\b)/i;
 
 function mergedPullRequests(detail: string, localReport: boolean) {
   if (localReport) {
+    if (unconfirmedMerge.test(detail)) return [];
     const list = reportedMergeList.exec(detail)?.[1];
     if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]);
-    const number = reportedMerge.exec(detail)?.[1];
+    const number = reportedMerge.exec(detail)?.[1] ?? reportedDelivery.exec(detail)?.[1];
     return number ? [number] : [];
   }
   const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
@@ -165,7 +177,9 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
   const repoUrl = ledgerUrl.replace(/\/issues\/\d+$/, "");
   const mergeNumbers = new Set<string>();
   for (const [section, kind] of [["owner decisions", "decision"], ["reports", "built"]] as const) {
-    for (const raw of entries.get(section) ?? []) {
+    const lines = entries.get(section) ?? [];
+    const records = localReport ? listItems(lines).map((item) => "- " + item.replaceAll("\n", " ")) : lines;
+    for (const raw of records) {
       const note = /^\s*[-*] (\d{4}-\d{2}-\d{2})(?:,[^:]*?)?:\s*(.+)$/.exec(raw);
       if (!note) continue;
       const date = new Date(note[1] + "T00:00:00.000Z");
@@ -175,7 +189,7 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
         if (localReport) continue;
       }
-      for (const number of mergedPullRequests(detail, localReport)) {
+      for (const number of mergedPullRequests(localReport ? plain(note[2], Infinity) : detail, localReport)) {
         if (mergeNumbers.has(number)) continue;
         const source = `${repoUrl}/pull/${number}`;
         if (localReport && [...note[2].matchAll(inlineLink)].some(([, label, href]) =>
@@ -207,7 +221,7 @@ export function prepareMarkdownReport(body: string, context: {
   const { entries, subSessions, decisions } = workstreamSections(body);
   const items = workItems(subSessions, true);
   const questions = ownerQuestions(decisions, items).map((question, index) => ({
-    ...question, id: "question-" + (index + 1), target: null,
+    ...question, id: "question-" + (index + 1),
     options: question.options.map((option, choice) => ({ ...option, id: "choice-" + (choice + 1) })),
   }));
   const cutoff = new Date(observedAt).toISOString();
@@ -232,7 +246,9 @@ export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string,
     publishedAt,
     workstream: { id: workstreamId, title: "Mac workstream", description: plain(ledger.title) },
     sessions: items.map(({ session }) => session),
-    asks: ownerQuestions(decisions, items).map((question) => ({ ...question, channel: question.channel ?? "Orchestrator chat" })),
+    asks: ownerQuestions(decisions, items).map((question) => ({
+      ...question, target: question.target ?? "Mac workstream", channel: question.channel ?? "Orchestrator chat",
+    })),
     outcomes: recorded(entries, publishedAt, url),
   }, { allowMissingReply: true });
 }

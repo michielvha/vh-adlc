@@ -132,23 +132,6 @@ When the owner asks for `status`, refresh the ledger and reply in the orchestrat
 
 Summarize the work and blockers from the ledger and the sub-sessions' reports. Give the owner enough context to act from the orchestrator chat. Use the same question format as in Communication and stops for the full snapshot.
 
-### Dashboard report preparation
-
-Use the Mac dashboard's designated owner-provided preparation record. A missing or disabled
-record means skip this step. Run preparation after the usual status procedure and freshness check.
-Keep status and dated owner-answer recording independent of this step.
-Use the exact configured path. New exchanges use a protected YAML record. An existing exchange
-can continue using the protected JSON record at its explicit path.
-
-On a routine status pass or an explicit dashboard request, collect the observed facts and send the
-report on stdin to the installed workstream CLI as data. Use
-`hub prepare --config <owner-provided-record> --bundle`. Add `--requested` on an explicit
-dashboard request. Report its completed path and SHA-256 to the owner on request. Leave the routine
-pass quiet. The CLI rereads the opt-in before finalizing a bounded report in the named exchange root.
-Leave completed bundles and staging from other invocations in place.
-Follow the existing stale-orchestrator stop rule. Do not copy a bundle into the owner's state or
-publish on the owner's behalf.
-
 Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
 
 Without a ledger location in the project procedure, ask the owner where the ledger lives before the first batch.
@@ -169,6 +152,23 @@ Each status pass reports to the owner every session the host shows waiting on a 
 A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 When the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own.
+
+### Dashboard report preparation
+
+Use the Mac dashboard's designated owner-provided preparation record. A missing or disabled
+record means skip this step. Run preparation after the usual status procedure and freshness check.
+Keep status and dated owner-answer recording independent of this step.
+Use the exact configured path. New exchanges use a protected YAML record. An existing exchange
+can continue using the protected JSON record at its explicit path.
+
+On a routine status pass or an explicit dashboard request, collect the observed facts and send the
+report on stdin to the installed workstream CLI as data. Use
+`hub prepare --config <owner-provided-record> --bundle`. Add `--requested` on an explicit
+dashboard request. Report its completed path and SHA-256 to the owner on request. Leave the routine
+pass quiet. The CLI rereads the opt-in before finalizing a bounded report in the named exchange root.
+Leave completed bundles and staging from other invocations in place.
+Follow the existing stale-orchestrator stop rule. Do not copy a bundle into the owner's state or
+publish on the owner's behalf.
 
 ## Communication and stops
 

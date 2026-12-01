@@ -1,6 +1,6 @@
 type Choice = { label: string; detail: string; recommended?: boolean; reply?: string };
 
-const namedChoice = /(?:^|(?<=[.!?;])\s+)([A-Z]|Narrow|Keep going|Replace|Park|Others):\s*/g;
+const choiceMark = /(?:^|\n|(?<=[.!?;]) +)(?:(?:[-*]|\d+[.)]) \*\*([^*\n]+)\*\*[ \t]*:?[ \t]*|([A-Z]|Narrow|Keep going|Replace|Park|Others):\s*)/g;
 
 function alternatives(text: string) {
   const items: string[] = [];
@@ -28,16 +28,17 @@ export function decisionChoices(detail: string) {
   const reply = /\bReply:\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)/i.exec(detail);
   const exact = reply?.[1] ?? reply?.[2] ?? reply?.[3];
   const beforeReply = reply ? detail.slice(0, reply.index).trimEnd() : detail;
-  const recommendation = /\bRecommendation:\s*(.+)$/i.exec(beforeReply);
+  const recommendation = /\bRecommendation:\s*(.+)$/is.exec(beforeReply);
   const recommended = recommendation?.[1].trim().replace(/\.$/, "");
   const body = recommendation ? beforeReply.slice(0, recommendation.index).trimEnd() : beforeReply;
-  const marks = [...body.matchAll(namedChoice)];
+  const marks = [...body.matchAll(choiceMark)];
   const choices: Choice[] = [];
 
   for (const [index, mark] of marks.entries()) {
     const value = body.slice(mark.index + mark[0].length, marks[index + 1]?.index).trim();
-    if (mark[1] !== "Others") {
-      if (value) choices.push({ label: mark[1], detail: value });
+    const label = mark[1]?.trim().replace(/[:.]$/, "") ?? mark[2];
+    if (mark[1] || label !== "Others") {
+      if (label && value) choices.push({ label, detail: value });
       continue;
     }
     for (const other of alternatives(value)) {

@@ -168,7 +168,7 @@ test("typed preparation classifies an explicitly bounded source as partial works
 
 test("wrapped Mac decisions retain their choices, recommendation, reply and channel", () => {
   const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
-    "**Which next step?** We need a decision. A: Keep the test.",
+    "**Which next step?** We need a decision. A: Keep the test",
     "  B: Park the work.",
     "  Recommendation: A.",
     '  Reply in "Worker": `keep  the test`.',
@@ -178,11 +178,46 @@ test("wrapped Mac decisions retain their choices, recommendation, reply and chan
     "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
   expect(questions.slice(2)).toMatchObject([
     { title: "Which next step?", reason: "We need a decision.", channel: "Worker", options: [
-      { label: "A", detail: "Keep the test.", recommended: true, reply: "keep  the test" },
+      { label: "A", detail: "Keep the test", recommended: true, reply: "keep  the test" },
       { label: "B", detail: "Park the work." },
     ] },
     { title: "Separate question.", channel: null, options: [] },
   ]);
+});
+
+test("Mac Markdown retains explicit targets and nested choice details", () => {
+  const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?**",
+    "  Target: PR #163 at `9d51f135`.",
+    "  We need a decision.",
+    "  - **A:** Keep the test.",
+    "    This covers the slow retry.",
+    "  - **Park**: Keep the issue open.",
+    "  Recommendation: A.",
+    '  Reply in "Worker": `keep  the test`.',
+  ].join("\n"));
+  const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(questions[2]).toMatchObject({
+    target: "PR #163", targetRevision: "9d51f135", reason: "We need a decision.", channel: "Worker", options: [
+      { label: "A", detail: "Keep the test. This covers the slow retry.", recommended: true, reply: "keep  the test" },
+      { label: "Park", detail: "Keep the issue open." },
+    ],
+  });
+});
+
+test("Mac Reports accept explicit deliveries and decline corrected or qualified merge claims", () => {
+  const section = `## Reports
+- 2026-11-27: PR #201 was merged into main after the checks passed.
+- 2026-11-28: Delivered PR #202 to the workstream.
+- 2026-11-29: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
+- 2026-11-29: The owner merged PR #204.
+  Update: this was a rehearsal only and PR #204 is still open.
+`;
+  const document = markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n");
+  const { deliveries } = prepared(document, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-202", "pr-201"]);
 });
 
 test("invalid history bounds identify the field without echoing report contents", () => {

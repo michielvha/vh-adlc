@@ -156,8 +156,7 @@ export class HubStore {
     return this.#run(access, "admin", action);
   }
 
-  #advanceClock(state: State) {
-    const now = this.#clock();
+  #advanceClock(state: State, now = this.#clock()) {
     if (state.grant) {
       state.grant.clock = advanceEffectiveClock(state.grant.clock, now);
       this.#save(state);
@@ -250,8 +249,7 @@ export class HubStore {
     const input = parseHubRequest(raw);
     return this.#mutate(access, input, (state): PublicationReceipt => {
       const grant = this.#active(state, input);
-      // Retain a forward wall-clock step even if it is corrected during validation.
-      this.#advanceClock(state);
+      const entered = this.#clock();
       const eventId = id(input, "eventId");
       const digest = hash(raw);
       const previous = this.#db.query<{ digest: string; value: string }, [string, string]>(
@@ -259,6 +257,7 @@ export class HubStore {
       ).get(grant.id, eventId);
       if (previous) {
         if (previous.digest !== digest) conflict("eventId");
+        this.#advanceClock(state, entered);
         return JSON.parse(previous.value);
       }
       if (input.baseRevision !== state.revision) conflict("baseRevision");
@@ -267,7 +266,6 @@ export class HubStore {
         "SELECT grant_id, revision, observed, deadline FROM attempts WHERE id = ?",
       ).get(attemptId);
       if (!attempt || attempt.grant_id !== grant.id || attempt.revision !== state.revision) conflict("attemptId");
-      this.#db.run("DELETE FROM attempts WHERE id = ?", [attemptId]);
       if (typeof input.prepared !== "string" || Buffer.byteLength(input.prepared) > maxHubReportBytes) {
         throw new HubFault(422, "invalid_report", "report");
       }
@@ -280,6 +278,9 @@ export class HubStore {
       if (report.workspaceId !== this.#binding.workspaceId) throw new HubFault(422, "scope_mismatch", "workspaceId");
       if (report.workstreamId !== this.#binding.workstreamId) throw new HubFault(422, "scope_mismatch", "workstreamId");
       if (report.source !== this.#binding.source) throw new HubFault(422, "scope_mismatch", "source");
+      this.#db.run("DELETE FROM attempts WHERE id = ?", [attemptId]);
+      // Retain a forward wall-clock step even if it was corrected during validation.
+      this.#advanceClock(state, entered);
       const observed = Date.parse(report.observedAt);
       if (observed !== attempt.observed || utc(input, "observedAt") !== observed) conflict("observedAt");
       const now = this.#advanceClock(state);

@@ -6,8 +6,8 @@
 // the checker runs the full v1 selection.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
@@ -737,8 +737,7 @@ describe("workstream orchestration reference", () => {
   });
 
   test("the adopter scan fails on a file holding each term", () => {
-    const dir = join(ROOT, "tests", "vh-adlc", ".tmp-adopter-scan");
-    mkdirSync(dir, { recursive: true });
+    const dir = mkdtempSync(join(tmpdir(), "vh-adlc-adopter-scan-"));
     try {
       for (const term of ADOPTER_TERMS) {
         const file = join(dir, "fixture.md");
@@ -822,8 +821,18 @@ describe("coordination operations", () => {
 
 test("dashboard preparation is opt-in and follows the ordinary status pass", () => {
   const procedure = read(ORCHESTRATE);
-  const preparation = procedure.slice(procedure.indexOf("### Dashboard report preparation"));
-  expect(procedure.indexOf("### Dashboard report preparation")).toBeGreaterThan(procedure.indexOf("## Status pass"));
+  const start = procedure.indexOf("## Status pass");
+  const split = procedure.indexOf("### Dashboard report preparation");
+  const end = procedure.indexOf("## Communication and stops");
+  expect(split).toBeGreaterThan(start);
+  expect(end).toBeGreaterThan(split);
+  const status = procedure.slice(start, split);
+  const preparation = procedure.slice(split, end);
+  for (const mandatory of ["For every recorded blocker", "tell each dependent session", "waiting on a permission prompt",
+    "pending proportionality question"]) {
+    expect(status).toContain(mandatory);
+    expect(preparation).not.toContain(mandatory);
+  }
   expect(preparation).toContain("after the usual status procedure and freshness check");
   expect(preparation).toContain("dated owner-answer");
   expect(preparation).toContain("missing or disabled");

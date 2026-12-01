@@ -160,6 +160,24 @@ test("wrong-store requests leave an active store byte-for-byte unchanged", () =>
   expect(readFileSync(path).equals(before)).toBe(true);
 }));
 
+test("a prepared report outside the binding leaves the clock and attempt byte-exact", () => fixture(({ hub, activate, issue, path, clock }) => {
+  const grant = activate();
+  const request = issue(grant, "event");
+  const before = readFileSync(path);
+  clock.wallMs += 1_000;
+  clock.continuousMs += 1_000;
+  for (const field of ["workspaceId", "workstreamId", "source"] as const) {
+    const prepared = JSON.parse(request.prepared);
+    prepared.report[field] = "different";
+    fault(() => hub.publish(admin, JSON.stringify({ ...request, prepared: JSON.stringify(prepared) })),
+      422, "scope_mismatch", field);
+    expect(readFileSync(path).equals(before)).toBe(true);
+  }
+  const receipt = hub.publish(admin, JSON.stringify(request));
+  expect(receipt.revision).toBe(1);
+  expect(hub.receipt(admin, request)).toEqual(receipt);
+}));
+
 test("startup rejects a populated preceding store or foreign database without altering bytes", () => {
   const directory = mkdtempSync(join(tmpdir(), "vh-dashboard-previous-store-"));
   try {

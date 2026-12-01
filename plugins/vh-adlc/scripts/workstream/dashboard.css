@@ -302,7 +302,7 @@ h3 { font-size: 1.0625rem; font-weight: 680; line-height: 1.34; text-wrap: prett
   align-items: center;
   gap: .6rem;
 }
-.reply code { color: var(--accent); overflow-wrap: anywhere; min-width: 0; }
+.reply code { color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .copy { border: 1px solid #6985b3; color: var(--text); background: #203656; white-space: nowrap; }
 .copy:hover { background: #294a74; }
 .copy-note { min-height: 1.4rem; margin-top: .35rem; color: var(--muted); font-size: .875rem; }

@@ -139,7 +139,7 @@ export async function publish(call, age = 120_000, overrides = {}) {
         target: "PR #163", targetRevision: "9d51f135", channel: "Orchestrator chat",
         recommendation: "Narrow keeps the longer wait documented while leaving the test in place.",
         options: [{ id: "narrow", label: "Narrow", detail: "Document 35 seconds", authorization: "Update docs", recommended: true, reply: "cookie: narrow" },
-          { id: "park", label: "Park", detail: "Keep the issue open", reply: "cookie: park" }] },
+          { id: "park", label: "Park", detail: "Keep the issue open", reply: "cookie:  park" }] },
       { id: "unknown", sessionId: null, title: "Unassigned question", reason: '<img src="https://example.invalid/bad">', options: [] },
     ],
     deliveries: [{ id: "d", title: "First delivered patch", recordedAt: "2026-11-26T00:00:00.000Z",
