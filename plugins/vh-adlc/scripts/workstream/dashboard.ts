@@ -554,7 +554,8 @@ function privateDashboard(config: BrowserConfig) {
       <dl class="question-facts">
         <div><dt>Target</dt><dd>${forgeText(question.target ?? "Not recorded")}</dd></div>
         <div><dt>Revision</dt><dd>${forgeText(question.targetRevision ?? "Not recorded", true)}</dd></div>
-        <div><dt>Answer channel</dt><dd>${text(question.channel ?? "Not recorded")}</dd></div>
+        <div><dt>Answer channel</dt><dd>${text(question.channel ??
+          (question.options.some(({ replyChannel }) => replyChannel) ? "Per choice" : "Not recorded"))}</dd></div>
       </dl>
       ${question.recommendation
         ? `<p><strong>Recommendation</strong> ${forgeText(question.recommendation)}</p>` : ""}
@@ -564,7 +565,9 @@ function privateDashboard(config: BrowserConfig) {
             ${option.recommended ? '<span class="recommendation-label">Recommended</span>' : ""}</div>
             ${option.detail ? `<p>${forgeText(option.detail)}</p>` : ""}
             ${option.authorization ? `<p class="option-authority">Allows ${forgeText(option.authorization)}</p>` : ""}</div>
-          ${option.reply ? `<div class="choice-action reply"><code>${text(option.reply)}</code></div>` : ""}
+          ${option.reply ? `<div class="choice-action reply">
+            ${option.replyChannel ? `<span class="choice-channel">Reply in ${text(option.replyChannel)}</span>` : ""}
+            <code>${text(option.reply)}</code></div>` : ""}
         </li>`).join("")}</ul>` : ""}
       <p class="native-guidance" data-native-guidance>Find the original question in native chat.</p>
     </article>`).join("") : '<p class="empty">No unanswered questions.</p>';

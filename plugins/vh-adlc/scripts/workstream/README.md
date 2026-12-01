@@ -158,7 +158,12 @@ To carry verified GitHub states with a Markdown ledger, send one JSON object wit
 `repository`, `markdown` and `references` instead of a typed report. The repository
 must match the ledger URL. Each reference has a positive `number`, a `kind`
 of `issue` or `pull-request`, and the observed `state`. Use `unknown` when a
-check failed. The command uses the supplied observations without contacting GitHub.
+known item's check failed and an empty array when no items were checked. The
+command uses the supplied observations without contacting GitHub. Start the hub
+with `--repository` set to the same canonical repository URL. The publisher
+refuses a prepared observation report if that destination is different or unset.
+If exact choice replies in the ledger name different channels, the dashboard
+shows each channel beside its reply.
 
 ```sh
 bun "$workstream_cli" hub prepare --config "$prepare_record" --bundle \

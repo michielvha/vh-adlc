@@ -256,9 +256,13 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     }
     if (staged?.report.deliveries.some(({ recordedPrecision }) => recordedPrecision === "day") &&
         meta.dayPrecisionDeliveries !== true) throw new Refused("unsupported_api");
-    if (staged && meta.queueFacts !== true && (staged.report.references !== undefined ||
-        staged.report.sessions.some(({ archived, reference }) => archived !== undefined || reference?.state === "unknown"))) {
+    if (staged && meta.queueFacts !== true && (staged.report.references !== undefined || staged.report.referenceRepository !== undefined ||
+        staged.report.sessions.some(({ archived, reference }) => archived !== undefined || reference?.state === "unknown") ||
+        staged.report.questions.some(({ options }) => options.some(({ replyChannel }) => replyChannel !== undefined)))) {
       throw new Refused("unsupported_api");
+    }
+    if (staged?.report.referenceRepository !== undefined && staged.report.referenceRepository !== meta.repository) {
+      throw new Refused("scope_mismatch");
     }
     const grantId = requiredId(meta, "grantId", "conflict");
     const grant = { ...identity, grantId };

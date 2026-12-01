@@ -194,6 +194,8 @@ h3 { font-size: 1.0625rem; font-weight: 680; line-height: 1.34; text-wrap: prett
 .forge-link:hover { color: var(--text); }
 .forge-link .reference-icon { display: inline-block; vertical-align: -.12em; margin-inline-end: .25em; }
 .forge-link .reference-icon.neutral { color: var(--quiet); }
+.choice-channel { color: var(--muted); font-size: .82rem; }
+.hub-question .choice-action.reply { flex-wrap: wrap; }
 .session-activity { display: block; color: var(--muted); margin-top: .17rem; font-size: .9375rem; overflow-wrap: anywhere; }
 .session-decision-preview {
   display: block;

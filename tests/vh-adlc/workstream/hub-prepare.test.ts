@@ -115,6 +115,36 @@ macTest("opt-in publishes only complete bundles and the owner can verify a priva
   } finally { f.remove(); }
 });
 
+macTest("routine and requested Markdown bundles retain the repository with empty or unknown observations", () => {
+  const f = fixture();
+  try {
+    const repository = "https://github.com/example/work";
+    const args = ["prepare", "--config", f.config, "--bundle", "--markdown-observations",
+      "--workspace", "local", "--workstream", "mac", "--source", "Mac",
+      "--ledger-url", repository + "/issues/10", "--observed-at", report.observedAt];
+    const markdown = `## Sub-sessions
+| Feature | State | Next step |
+| --- | --- | --- |
+
+## Open decisions
+`;
+    const routine = f.run(args, { repository, markdown, references: [] });
+    expect(routine.exitCode, routine.stderr.toString()).toBe(0);
+    expect(routine.stderr.toString()).toBe("");
+    expect(JSON.parse(routine.stdout.toString()).report).toMatchObject({
+      referenceRepository: repository, references: [],
+    });
+
+    const references = [{ kind: "issue", number: 12, state: "unknown" }];
+    const requested = f.run([...args, "--requested"], { repository, markdown, references });
+    expect(requested.exitCode, requested.stderr.toString()).toBe(0);
+    expect(requested.stderr.toString()).toMatch(/report-.*\nSHA-256: [a-f0-9]{64}/);
+    expect(JSON.parse(requested.stdout.toString()).report).toMatchObject({
+      referenceRepository: repository, references,
+    });
+  } finally { f.remove(); }
+});
+
 macTest("disabled, mismatched and oversized preparation never finalizes output", () => {
   const f = fixture();
   try {

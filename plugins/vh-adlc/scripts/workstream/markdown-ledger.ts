@@ -137,7 +137,8 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
     const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
     const channels = [...new Set([...questionText.matchAll(destination)].map((match) => plain(match[1] ?? match[2] ?? match[3])))];
-    const parsed = decisionChoices(questionText.replace(destination, "Reply: "));
+    const parsed = decisionChoices(questionText);
+    const channel = channels.length === 1 ? channels[0] : null;
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
     const link = href ? URL.parse(href) : null;
     const issueNumbers = new Set([...title.matchAll(/#(\d+)/g)].map((match) => match[1]));
@@ -149,8 +150,11 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
       reason: display(parsed.context) || "See the open decision in the ledger.",
       target: (pinnedTarget?.[1] ?? targetText) || null,
       ...(revision ? { targetRevision: revision } : {}),
-      channel: channels.length === 1 ? channels[0] : null,
-      options: parsed.choices.map((choice) => ({ ...choice, label: display(choice.label), detail: display(choice.detail) })),
+      channel,
+      options: parsed.choices.map(({ replyChannel, ...choice }) => ({
+        ...choice, label: display(choice.label), detail: display(choice.detail),
+        ...(repository && replyChannel && plain(replyChannel) !== channel ? { replyChannel: plain(replyChannel) } : {}),
+      })),
       ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
     };
@@ -321,7 +325,7 @@ export function prepareObservedMarkdownReport(input: unknown, context: MarkdownR
   return prepareMarkdownReport(input.markdown, context, forgeReferences(input.references));
 }
 
-export function prepareMarkdownReport(body: string, context: MarkdownReportContext, observations: ForgeReference[] = []) {
+export function prepareMarkdownReport(body: string, context: MarkdownReportContext, observations?: ForgeReference[]) {
   const { workspaceId, workstreamId, source, observedAt, ledgerUrl } = context;
   const { entries, subSessions, decisions } = workstreamSections(body);
   const repository = ledgerRepository(ledgerUrl);
@@ -333,7 +337,7 @@ export function prepareMarkdownReport(body: string, context: MarkdownReportConte
   const cutoff = new Date(observedAt).toISOString();
   const history = recorded(entries, cutoff, ledgerUrl, true);
   const references = observedReferences(repository, subSessions, history);
-  for (const reference of observations) references.set(reference.number, reference);
+  for (const reference of observations ?? []) references.set(reference.number, reference);
   const sessions = items.map(({ session, issues }) => {
     const reference = references.get(Number([...issues][0]));
     return { ...session, ...(archivedActivity(plain(session.activity)) ? { archived: true } : {}),
@@ -341,7 +345,8 @@ export function prepareMarkdownReport(body: string, context: MarkdownReportConte
   });
   return validateHubReport({
     schemaVersion: 1, workspaceId, workstreamId, source, observedAt,
-    historyCoverage: "unknown", references: [...references.values()], sessions, questions,
+    historyCoverage: "unknown", ...(observations ? { referenceRepository: repository } : {}),
+    references: [...references.values()], sessions, questions,
     deliveries: history.flatMap(({ kind, ...record }) => kind === "built" ? [{ ...record, recordedPrecision: "day" }] : []),
     decisions: history.flatMap(({ kind, ...record }) => kind === "decision" ? [record] : []),
   });

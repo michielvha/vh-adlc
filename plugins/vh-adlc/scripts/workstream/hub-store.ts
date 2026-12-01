@@ -278,6 +278,9 @@ export class HubStore {
       if (report.workspaceId !== this.#binding.workspaceId) throw new HubFault(422, "scope_mismatch", "workspaceId");
       if (report.workstreamId !== this.#binding.workstreamId) throw new HubFault(422, "scope_mismatch", "workstreamId");
       if (report.source !== this.#binding.source) throw new HubFault(422, "scope_mismatch", "source");
+      if (report.referenceRepository !== undefined && report.referenceRepository !== this.#binding.repository) {
+        throw new HubFault(422, "scope_mismatch", "referenceRepository");
+      }
       this.#db.run("DELETE FROM attempts WHERE id = ?", [attemptId]);
       // Retain a forward wall-clock step even if it was corrected during validation.
       this.#advanceClock(state, entered);

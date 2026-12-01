@@ -11,17 +11,17 @@ const browser = { ...binding, role: "browser" } as const;
 const start = Date.parse("2026-11-30T12:00:00.000Z");
 const age = 2 * 60 * 60_000;
 
-function fixture(run: (value: ReturnType<typeof setup>) => void) {
+function fixture(run: (value: ReturnType<typeof setup>) => void, repository?: string) {
   const temp = mkdtempSync(join(tmpdir(), "vh-dashboard-store-"));
-  const value = setup(join(temp, "dashboard.sqlite"));
+  const value = setup(join(temp, "dashboard.sqlite"), repository);
   try { run(value); }
   finally { value.close(); rmSync(temp, { recursive: true, force: true }); }
 }
 
-function setup(path: string) {
+function setup(path: string, repository?: string) {
   const clock = { wallMs: start, continuousMs: 1_000 };
   let afterSample: (() => void) | undefined;
-  const open = () => new HubStore(path, binding, () => {
+  const open = () => new HubStore(path, { ...binding, ...(repository ? { repository } : {}) }, () => {
     const sample = { ...clock };
     const callback = afterSample;
     afterSample = undefined;
@@ -166,9 +166,9 @@ test("a prepared report outside the binding leaves the clock and attempt byte-ex
   const before = readFileSync(path);
   clock.wallMs += 1_000;
   clock.continuousMs += 1_000;
-  for (const field of ["workspaceId", "workstreamId", "source"] as const) {
+  for (const field of ["workspaceId", "workstreamId", "source", "referenceRepository"] as const) {
     const prepared = JSON.parse(request.prepared);
-    prepared.report[field] = "different";
+    prepared.report[field] = field === "referenceRepository" ? "https://github.com/example/other" : "different";
     fault(() => hub.publish(admin, JSON.stringify({ ...request, prepared: JSON.stringify(prepared) })),
       422, "scope_mismatch", field);
     expect(readFileSync(path).equals(before)).toBe(true);
@@ -177,6 +177,26 @@ test("a prepared report outside the binding leaves the clock and attempt byte-ex
   expect(receipt.revision).toBe(1);
   expect(hub.receipt(admin, request)).toEqual(receipt);
 }));
+
+test("repository binding refuses colliding item numbers and leaves the attempt usable", () => {
+  const repository = "https://github.com/example/work";
+  fixture(({ hub, activate, issue, path }) => {
+    const grant = activate();
+    const request = issue(grant, "event");
+    const prepared = JSON.parse(request.prepared);
+    prepared.report.references = [{ kind: "issue", number: 12, state: "closed" }];
+    const commit = (referenceRepository: string) => hub.publish(admin, JSON.stringify({
+      ...request, prepared: JSON.stringify({ ...prepared, report: { ...prepared.report, referenceRepository } }),
+    }));
+    const before = readFileSync(path);
+    fault(() => commit("https://github.com/example/other"), 422, "scope_mismatch", "referenceRepository");
+    expect(readFileSync(path).equals(before)).toBe(true);
+    expect(hub.receipt(admin, request)).toBeNull();
+    const receipt = commit(repository);
+    expect(hub.receipt(admin, request)).toEqual(receipt);
+    expect(hub.view(browser).report?.references).toEqual(prepared.report.references);
+  }, repository);
+});
 
 test("startup rejects a populated preceding store or foreign database without altering bytes", () => {
   const directory = mkdtempSync(join(tmpdir(), "vh-dashboard-previous-store-"));

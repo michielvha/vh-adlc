@@ -90,6 +90,7 @@ test("the observed Markdown input prefers verified states and rejects invalid re
     references: [{ kind: "pull-request", number: 163, state: "open" }, { kind: "issue", number: 239, state: "closed" }],
   };
   const report = prepared(source, args);
+  expect(report.referenceRepository).toBe(source.repository);
   expect(report.sessions.map((session: { reference: unknown }) => session.reference)).toEqual(source.references);
   expect(report.references).toEqual(expect.arrayContaining(source.references));
   for (const invalid of [
@@ -104,6 +105,30 @@ test("the observed Markdown input prefers verified states and rejects invalid re
     expect(result.stdout.toString() + result.stderr.toString()).not.toContain("private-fixture");
   }
   expect(run(source, [...args, "--markdown"]).exitCode).toBe(2);
+});
+
+test("a typed report refuses contradictory states for the same GitHub item", () => {
+  const session = { id: "worker", name: "Worker", activity: "Working", state: "active",
+    blockers: [], next: "Verify", owner: "None", host: "Mac", harness: "Codex", checkedAt: null };
+  const result = run({ ...reportInput(), references: [{ kind: "issue", number: 12, state: "closed" }],
+    sessions: [{ ...session, reference: { kind: "issue", number: 12, state: "open" } }] });
+  expect(result.exitCode).toBe(2);
+});
+
+test("different reply channels stay attached to the exact Markdown choices", () => {
+  const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?** Choose the next action.",
+    '  A: Keep the test. Reply in "Worker": "keep  the test".',
+    '  B: Park the work. Reply in "Orchestrator": "park  the work".',
+  ].join("\n"));
+  const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(questions[2]).toMatchObject({
+    channel: null, options: [
+      { label: "A", reply: "keep  the test", replyChannel: "Worker" },
+      { label: "B", reply: "park  the work", replyChannel: "Orchestrator" },
+    ],
+  });
 });
 
 test("preparation preserves typed question details and normalizes history to UTC", () => {

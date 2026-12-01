@@ -17,7 +17,7 @@ function prepareMarkdown() {
   Choose a path for the wait.
   A: Keep the test. **Reply in "Worker":** "cookie:  keep".
   B: Park the work.
-    **Reply in "Worker":** "cookie:  park".
+    **Reply in "Orchestrator":** "cookie:  park".
   **Recommendation:** A.
 
 ## Reports
@@ -300,7 +300,8 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const deliveryEvidence = page.locator('#built-outcomes a[href$="/pull/1"]');
       await deliveryEvidence.focus();
       const markdown = prepareMarkdown();
-      await publish(call, 120_000, { deliveries: markdown.deliveries, references: markdown.references, sessions: markdown.sessions,
+      await publish(call, 120_000, { deliveries: markdown.deliveries, references: markdown.references,
+        referenceRepository: markdown.referenceRepository, sessions: markdown.sessions,
         questions: [{ ...markdown.questions[0], id: "cookie" }] });
       await refresh();
       await deliveryEvidence.waitFor({ state: "detached" });
@@ -310,12 +311,13 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(),
         ["PR #202 delivered", "PR #204 merged", "PR #201 merged"]);
       const recordedQuestion = page.locator('[data-hub-question="cookie"]');
-      assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Worker"]);
+      assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Per choice"]);
       assert.equal(await recordedQuestion.getByRole("link", { name: /Open pull request.*PR #163/ }).getAttribute("href"),
         repository + "/pull/163");
       assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["A", "B"]);
       assert.deepEqual(await recordedQuestion.locator("code").evaluateAll((replies) => replies.map((reply) => reply.innerText)),
         ["cookie:  keep", "cookie:  park"]);
+      assert.deepEqual(await recordedQuestion.locator(".choice-channel").allTextContents(), ["Reply in Worker", "Reply in Orchestrator"]);
       assert.match(await recordedQuestion.locator(".recommended-option").innerText(), /^A\s+Recommended\b/);
       assert.equal(await page.locator(".session").count(), 0);
       await page.getByRole("button", { name: "Needs you" }).click();

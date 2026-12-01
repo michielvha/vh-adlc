@@ -1,7 +1,7 @@
-type Choice = { label: string; detail: string; recommended?: boolean; reply?: string };
+type Choice = { label: string; detail: string; recommended?: boolean; reply?: string; replyChannel?: string };
 
 const choiceMark = /(?:^|\n|(?<=[.!?;]) +)(?:(?:[-*]|\d+[.)]) \*\*([^*\n]+)\*\*[ \t]*:?|([A-Z]|Narrow|Keep going|Replace|Park|Others):)/g;
-const replyField = /(?:\*\*)?\bReply(?:\*\*)?:(?:\*\*)?\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)(?:\*\*)?\.?(?=[\s,;!?]|$)/gi;
+const replyField = /(?:\*\*)?\bReply(?:[ \t]+in[ \t]+(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60))?(?:\*\*)?:(?:\*\*)?\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)(?:\*\*)?\.?(?=[\s,;!?]|$)/gi;
 const recommendationMark = /(?:\*\*)?\bRecommendation(?:\*\*)?:(?:\*\*)?/gi;
 
 function alternatives(text: string) {
@@ -28,8 +28,10 @@ function sentence(value: string) {
 
 export function decisionChoices(detail: string) {
   const replies = [...detail.matchAll(replyField)].map((match) => ({
-    start: match.index, exact: match[1] ?? match[2] ?? match[3],
+    start: match.index, exact: match[4] ?? match[5] ?? match[6], channel: match[1] ?? match[2] ?? match[3],
   }));
+  const replyDetails = ({ exact, channel }: (typeof replies)[number]) =>
+    ({ reply: exact, ...(channel ? { replyChannel: channel } : {}) });
   const body = detail.replace(replyField, (reply) => " ".repeat(reply.length));
   const marks = [
     ...[...detail.matchAll(choiceMark)].map((match) => ({ match, recommendation: false })),
@@ -64,7 +66,7 @@ export function decisionChoices(detail: string) {
         }
       }
       if (reply) assigned.add(reply.start);
-      if (label && (value || reply)) choices.push({ label, detail: value, ...(reply ? { reply: reply.exact } : {}) });
+      if (label && (value || reply)) choices.push({ label, detail: value, ...(reply ? replyDetails(reply) : {}) });
       continue;
     }
     for (const other of alternatives(value)) {
@@ -82,10 +84,10 @@ export function decisionChoices(detail: string) {
     choices.push(selected);
   }
   if (selected) selected.recommended = true;
-  const exact = replies.find((reply) => !assigned.has(reply.start) && reply.exact.length <= 500)?.exact;
-  if (exact && !choices.some(({ reply }) => reply === exact)) {
-    if (selected && !selected.reply) selected.reply = exact;
-    else choices.push({ label: "Reply recorded in the ledger", detail: "", reply: exact });
+  const separate = replies.find((reply) => !assigned.has(reply.start) && reply.exact.length <= 500);
+  if (separate && !choices.some(({ reply }) => reply === separate.exact)) {
+    if (selected && !selected.reply) Object.assign(selected, replyDetails(separate));
+    else choices.push({ label: "Reply recorded in the ledger", detail: "", ...replyDetails(separate) });
   }
 
   return {

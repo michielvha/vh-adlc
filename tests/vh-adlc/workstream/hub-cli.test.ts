@@ -117,20 +117,50 @@ const macTest = process.platform === "darwin" ? test : test.skip;
 
 macTest("publish checks support for queue facts before preview or attempt and keeps compatible reports working", async () => {
   const body = JSON.parse(prepared);
-  const newReport = JSON.stringify({ ...body, report: { ...body.report, references: [
-    { kind: "issue", number: 179, state: "open" },
-  ] } }) + "\n";
+  const repository = "https://github.com/example/work";
+  const session = { id: "worker", name: "Worker", activity: "Working", state: "active",
+    blockers: [], next: "Verify", owner: "None", host: "Mac", harness: "Codex", checkedAt: null };
+  const newReports = [
+    { references: [] },
+    { sessions: [{ ...session, archived: false }] },
+    { sessions: [{ ...session, reference: { kind: "issue", number: 179, state: "unknown" } }] },
+    { referenceRepository: repository },
+    { questions: [{ ...body.report.questions[0], options: [{ id: "keep", label: "Keep", detail: "", reply: "keep", replyChannel: "Worker" }] }] },
+  ].map((facts) => JSON.stringify({ ...body, report: { ...body.report, ...facts } }) + "\n");
   await fixture(async ({ tty, requests }) => {
-    const result = await tty("publish", [], "yes", 5000, newReport);
-    expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "unsupported_api" }]);
-    expect(result.terminal).not.toContain("Publish this exact report?");
-    expect(requests.map(({ action }) => action)).toEqual(["meta"]);
+    for (const newReport of newReports) {
+      const result = await tty("publish", [], "yes", 5000, newReport);
+      expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "unsupported_api" }]);
+      expect(result.terminal).not.toContain("Publish this exact report?");
+    }
+    expect(requests.map(({ action }) => action)).toEqual(newReports.map(() => "meta"));
     expect((await tty("publish")).exitCode).toBe(0);
   });
   await fixture(async ({ tty, requests }) => {
-    expect((await tty("publish", [], "yes", 5000, newReport)).exitCode).toBe(0);
-    expect(requests.find(({ action }) => action === "publish")?.input.prepared).toBe(newReport);
-  }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1, queueFacts: true }) : undefined);
+    for (const newReport of newReports) expect((await tty("publish", [], "yes", 5000, newReport)).exitCode).toBe(0);
+    expect(requests.filter(({ action }) => action === "publish").map(({ input }) => input.prepared)).toEqual(newReports);
+  }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids,
+    revision: 1, queueFacts: true, repository }) : undefined);
+});
+
+macTest("publish rejects foreign and unconfigured reference repositories before an attempt", async () => {
+  const repository = "https://github.com/example/work";
+  const foreign = JSON.parse(prepared);
+  foreign.report.referenceRepository = repository;
+  for (const destination of [undefined, "https://github.com/example/other", repository]) {
+    await fixture(async ({ tty, requests }) => {
+      const result = await tty("publish", [], "yes", 5000, JSON.stringify(foreign) + "\n");
+      if (destination === repository) {
+        expect(result.exitCode).toBe(0);
+        expect(requests.map(({ action }) => action)).toEqual(["meta", "attempt", "publish"]);
+      } else {
+        expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "scope_mismatch" }]);
+        expect(result.terminal).not.toContain("Publish this exact report?");
+        expect(requests.map(({ action }) => action)).toEqual(["meta"]);
+      }
+    }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids,
+      revision: 1, queueFacts: true, repository: destination }) : undefined);
+  }
 });
 
 macTest("activation refuses an older hub before confirmation and sends the current generation when supported", async () => {

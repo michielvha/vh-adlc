@@ -101,15 +101,17 @@ function hubQuestion(input: unknown, sessions: ReadonlySet<string>) {
   const sessionId = row.sessionId === null ? null : identifier(row.sessionId, "Question session ID");
   if (!Array.isArray(row.options)) throw new Error("Question options must be a list");
   const options = row.options.map((input) => {
-    const option = requireFields(input, ["id", "label", "detail"], "Option", ["authorization", "reply", "recommended"]);
+    const option = requireFields(input, ["id", "label", "detail"], "Option", ["authorization", "reply", "recommended", "replyChannel"]);
     if (option.recommended !== undefined && typeof option.recommended !== "boolean") {
       throw new Error("Option recommendation must be a boolean");
     }
+    if (option.replyChannel !== undefined && option.reply === undefined) throw new Error("An option channel requires an exact reply");
     return {
       id: identifier(option.id, "Option"), label: line(option.label, "Option label"),
       detail: option.detail === "" ? "" : line(option.detail, "Option effect"),
       ...(option.authorization === undefined ? {} : { authorization: line(option.authorization, "Option authorization") }),
       ...(option.reply === undefined ? {} : { reply: line(option.reply, "Exact reply") }),
+      ...(option.replyChannel === undefined ? {} : { replyChannel: line(option.replyChannel, "Option reply channel") }),
       ...(option.recommended === undefined ? {} : { recommended: option.recommended }),
     };
   });
@@ -183,7 +185,8 @@ export function prepareHubReport(input: unknown) {
 
 export function validateHubReport(input: unknown) {
   const row = requireFields(input, ["schemaVersion", "workspaceId", "workstreamId", "source", "observedAt",
-    "historyCoverage", "sessions", "questions", "deliveries", "decisions"], "Workstream report", ["historyRange", "references"]);
+    "historyCoverage", "sessions", "questions", "deliveries", "decisions"], "Workstream report",
+    ["historyRange", "references", "referenceRepository"]);
   version(row);
   const observedAt = reportInstant(row.observedAt, "Observation time");
   const sessions = sessionList(row.sessions, observedAt);
@@ -202,11 +205,26 @@ export function validateHubReport(input: unknown) {
     historyRange = { start, end };
   }
   const references = row.references === undefined ? undefined : forgeReferences(row.references);
+  const repository = row.referenceRepository;
+  if (repository !== undefined && (typeof repository !== "string" ||
+      !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))) {
+    throw new Error("Invalid reference repository");
+  }
+  const byNumber = new Map(references?.map((reference) => [reference.number, reference]));
+  for (const { reference } of sessions) {
+    if (!reference) continue;
+    const other = byNumber.get(reference.number);
+    if (other && (other.kind !== reference.kind || other.state !== reference.state)) {
+      throw new Error("Contradictory GitHub reference");
+    }
+    byNumber.set(reference.number, reference);
+  }
   return {
     schemaVersion: 1 as const,
     workspaceId: identifier(row.workspaceId, "Workspace"), workstreamId: identifier(row.workstreamId, "Workstream"),
     source: line(row.source, "Source"), observedAt, historyCoverage: coverage,
-    ...(historyRange ? { historyRange } : {}), ...(references ? { references } : {}), sessions, questions,
+    ...(historyRange ? { historyRange } : {}), ...(references ? { references } : {}),
+    ...(repository !== undefined ? { referenceRepository: repository } : {}), sessions, questions,
     deliveries: reportOutcomes(row.deliveries, observedAt, true),
     decisions: reportOutcomes(row.decisions, observedAt, false),
   };
