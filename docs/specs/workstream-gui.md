@@ -788,6 +788,7 @@ None.
 | 2026-12-01 | R-34 | implementation | `ba1e6d261820ebdf78751d9afc2617293ba8932c` | gpt-6.2-sol | procedural | 3 met, 2 not met, 2 not verified |
 | 2026-12-01 | R-35 | implementation | `5878dcb6c8ed524d81e9f037ffc67c5f9eb393d3` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
 | 2026-12-01 | R-36 | implementation | `14cf9ebb3c839dcefea98630d54c3aaa02831e68` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
+| 2026-12-01 | R-37 | spec | `ffa443b273bd4e72288db3626578a1f3725c23e2` | gpt-6.2-sol | procedural | 1 blocking, 11 should-fix, 1 nit |
 
 ### R-1
 
@@ -3800,6 +3801,99 @@ SEVERITY: should-fix
 WHERE: AC-03, Design > Preparation and publishing, Design > Dashboard and native links, Test Plan > AC-03, `plugins/vh-adlc/scripts/workstream/decision-choices.ts:52-63,79-84`
 EVIDENCE: A Markdown question gave choices `A:` and `B:`, each with an exact reply in the same recorded answer channel. The installed dashboard displayed `release:  keep` under A and no reply under B. The per-choice parser skips lettered options and the fallback preserves only the first unassigned reply.
 PROPOSAL: Attach exact replies to their enclosing lettered choices while preserving support for a separate question-level reply. Verify both reply strings in the prepared report and rendered dashboard.
+
+### R-37
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Scope, Design > Preparation and publishing, Design > Dashboard and native links, AC-09, Test Plan > AC-09, Tasks > T29 and T30
+EVIDENCE: The design promises same-repository links and checks the destination repository only when `referenceRepository` is present. The plain Markdown path builds numbered references from the ledger repository, then omits `referenceRepository`. The publisher and hub accept that report under the existing rules, and the dashboard builds links for those numbers using the destination repository. A report from one repository can therefore show its states beside another repository's items. The AC-09 mismatch proof leaves plain Markdown and older report shapes outside that comparison. `markdown-ledger.ts:328-351`, `hub-publisher.ts:259-271`, `hub-store.ts:279-284`, `dashboard.ts:456-479`.
+PROPOSAL: Bind newly prepared Markdown reference facts to their source repository in both modes. Define which links and states an older report can display when its source repository is unknown, and test a colliding item number through preparation, publication and rendering.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing, Design > Dashboard and native links > Per choice, AC-03, Test Plan > AC-03 and AC-09, Tasks > T30
+EVIDENCE: The choice-channel revision defines a common channel and a per-choice channel. It leaves the display and fallback undefined when a typed report provides both, or when only some exact replies have a channel. Validation accepts both fields together, and the dashboard shows the common channel as its header whenever present. The Markdown adapter also promotes a channel named on only one choice to the question level when it finds no other named channel. The current two-channel fixture would pass in both cases. `ledger.ts:99-129`, `markdown-ledger.ts:138-156`, `dashboard.ts:554-570`, `hub-report.test.ts:118-132`.
+PROPOSAL: Define the effective channel for each exact reply, when a channel is genuinely common, and the label for a reply with no recorded destination. Check mixed overrides, one named and one unassigned reply, and two replies that share a channel.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing, Design > Dashboard and native links, AC-03, Test Plan > AC-03
+EVIDENCE: The report contract requires recorded actions and what each choice authorizes. The orchestrator's procedure also calls for that distinction. The Markdown adapter populates a title, reason, target and choices, but `decisionChoices` has no authorization field. The AC-03 row exercises Markdown choice text and reply channels without requiring a separately recorded authorization to survive as part of the correct choice. `orchestrate.md:190-194`, `markdown-ledger.ts:124-160`, `decision-choices.ts:1-5,46-70`, `ledger.ts:104-115`.
+PROPOSAL: Specify how the Mac ledger carries a decision's action and each choice's authorization. Verify that both survive preparation and appear beside the correct question or choice in the installed dashboard.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing, Design > Dashboard and native links, AC-09, Test Plan > AC-09, Tasks > T28 and T29
+EVIDENCE: The AC-09 revision checks a bare number with a supplied kind and a merge directive with a revision. It leaves a bare number without a known kind undefined. The dashboard currently links that number as an issue. It also lets a prose kind override a supplied kind and then drops the supplied state from the icon. The typed consistency rule only checks structured references, so both rendering choices can pass the current proof. `ledger.ts:208-221`, `dashboard.ts:450-479`.
+PROPOSAL: Define when prose identifies a work item, how a supplied kind affects a conflicting mention, and when a bare number stays text. Check the exact destination and accessible state for each case.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing, Design > Dashboard and native links > All, Finished and Archived, AC-01 and AC-09, Test Plan > AC-01 and AC-09, Tasks > T28 and T29
+EVIDENCE: The archive revision excludes archived sessions from ordinary counts and allows explicit `archived: false` alongside the older text fallback. The proof checks row membership and current questions. It leaves the metric values and precedence between an explicit false flag and archived-looking text untested. The browser fixture checks the rows under All, Finished and Archived without comparing the ordinary counts. `docs/specs/workstream-gui.md:352-354,550-563,653,660`, `hub-browser.mjs:121-140`.
+PROPOSAL: State that the explicit flag governs when present. Verify ordinary counts and filter membership with an archived row, a row using the text fallback, and an explicit false flag on archived-looking text.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing, Design > Dashboard and native links, AC-01 and AC-03, Test Plan > AC-01 and AC-03, Tasks > T14, T15 and T19
+EVIDENCE: The design makes display IDs local to a report and sends focus to the queue heading when a new publication removes the focused control. The Markdown adapter assigns session IDs by row position. On a replacement publication the dashboard restores a queue summary's focus using that ID, which can now identify a different session if the first row was removed or reordered. The proof exercises a removed question and a history link, leaving this queue path unchecked. `markdown-ledger.ts:92-94`, `dashboard.ts:603-624,627-662`, `hub-browser.mjs:302-310`.
+PROPOSAL: Define focus recovery for session controls across a replacement publication. Verify that a different session reusing the old report-local ID does not inherit focus.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing, AC-02 and AC-04, Test Plan > AC-02 and AC-04, Tasks > T6 and T7
+EVIDENCE: The design says the completed private copy is verified before it becomes available to the publisher. The copy helper verifies the source bytes, then opens and writes the final destination directly. If the copy process is interrupted during that write, the destination can remain incomplete and a retry using that path is refused because it already exists. The interruption proofs stop preparation around its exchange rename, leaving the owner-side copy interruption unchecked. `hub-transfer.ts:250-289`, `README.md:181-187`.
+PROPOSAL: Define which owner-side file is safe to use after an interrupted copy and how to retry. Verify that an interruption leaves no publishable partial copy and preserves the selected exchange bundle.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Browser and owner API, AC-06, Test Plan > AC-05 and AC-06, Tasks > T16, T17 and T25
+EVIDENCE: The compatibility contract lets the current CLI withdraw the exact grant the owner confirmed on a preceding hub. AC-05 requires a successful withdrawal, and AC-06 covers an activation race. Neither row requires the preceding hub to replace the grant while the withdrawal confirmation is pending. The current CLI test covers a synthetic metadata replacement, while the preceding-hub procedure can pass without checking this race on the installed predecessor. `docs/specs/workstream-gui.md:231-238,657-658`, `hub-cli.test.ts:217-237`.
+PROPOSAL: Hold the current CLI at the withdrawal prompt, replace the grant on the preceding hub, then confirm. Require a conflict and verify that the replacement grant stays active.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Dashboard and native links, AC-02 and AC-03, Test Plan > AC-02 and AC-03, Tasks > T18 and T19
+EVIDENCE: AC-02 compares Last read while both clocks are frozen but does not require the frozen UTC value to differ from the retained timestamp. A handler can stamp the frozen value before discarding the superseded response and still pass. The newer-response-first instructions check text, label and links but omit Last read. The browser fixture already uses distinct times for two success cases, so the proof can specify that discriminator directly. `docs/specs/workstream-gui.md:515-523,536-537,654-655`, `hub-browser.mjs:197-246`.
+PROPOSAL: Require the UTC value at delivery of each superseded result to differ from the retained Last read value. Compare the retained timestamp after both successes and failures, including when the newer read completes first.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter > covers, Test Plan > installed dashboard verification, Tasks > T5, T16 and T17
+EVIDENCE: The aggregate verifier reports the candidate SHA but runs the prototype test and `tests/vh-adlc/check.test.ts` from the working tree. It checks Git status only for the package paths and `tests/vh-adlc/workstream`. A changed copy of either other test can influence the result attributed to the commit. The `covers` list also omits the prototype test and its local imports and fixtures, which the verifier uses for the legacy behavior check. `verify.ts:18-20,29-36,53-62`, `docs/internal/prototypes/workstream-page/ledger.test.mjs:1-9`.
+PROPOSAL: Run all proof inputs from the selected snapshot, or check every proof input for working-tree changes before reporting the commit. Include the prototype proof inputs in `covers` if they remain part of the aggregate check.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > installed dashboard verification, Tasks > T17
+EVIDENCE: The documented aggregate setup lists TypeScript and Playwright paths. Its required plugin checker also needs Go on PATH and network access under `AGENTS.md`, and its marketplace assertion requires a readable `origin/main` ref. A committed checkout with the dependencies in the dashboard setup can fail before the browser journeys because the baseline ref is missing. `README.md:239-261`, `verify.ts:53-61`, `tests/vh-adlc/check.test.ts:205-214`.
+PROPOSAL: Document the aggregate command's Git baseline, Go and network prerequisites, or give the dashboard proof a self-contained verification path and name the separate plugin check.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > installed dashboard verification, Tasks > T17, T19, T28, T29 and T30
+EVIDENCE: The summary says the installed candidate passed local desktop and phone checks and that the owner verified the account boundary. The separate-account record names `66f89da4`, the queue browser proof names `0c24ba9e`, and T30 introduces the repository-binding and distinct-channel changes without an installed verification record at the reviewed commit. The summary describes the new behavior beside those results without identifying which candidate each result covers. `docs/specs/workstream-gui.md:24-30,63-68,695-707,728-733`.
+PROPOSAL: Name the revision covered by each earlier rehearsal and state which installed checks remain for the repository-binding and reply-channel changes before acceptance.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Design > Preparation and publishing > command records, Design > Dashboard and native links > mutation recovery, Tasks > T13
+EVIDENCE: The command-record text says the commands are `prepare`, `publish` and `receipt`. The same design relies on `copy`, `activate`, `withdraw`, `pair`, `unpair` and `status`, including an `unconfirmed` record for owner mutations. These commands also emit versioned records in the export. `docs/specs/workstream-gui.md:467-475,618-625`, `cli.ts:91-107`, `hub-publisher.ts:218-220,239-251,276-280,323-353`.
+PROPOSAL: Label the table as the preparation and publication record contract. Document or link the owner administration and copy records where their procedures use them.
 
 ## Sources
 
