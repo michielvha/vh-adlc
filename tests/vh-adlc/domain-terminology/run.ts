@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { startSimulator, type Client, type Step } from "./simulator";
 import { answerFor, fixtureDraft, IntegrationBlocked, runClaude, runCodex, scenarioSteps, scenariosWithNativeTools, startupMessage } from "./native";
 import type { McpProbe } from "./mcp-probe";
-import { assertFixtureDraft, scenarios } from "./fixtures/scenarios";
+import { scenarios, verifyDraft } from "./fixtures/scenarios";
 import { docsPin, prepareProject } from "./fixture-git";
 import { instructionRules, missingRules, removeRule, terminologyInstructions, type InstructionRule } from "./instruction-rules";
 
@@ -353,7 +353,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         if (await Bun.file(join("/work", path)).text() !== value) throw new Error(`the fixture changed ${path}`);
       }
       const draft = await Bun.file(fixtureDraft).text();
-      assertFixtureDraft(lifecycle.draft, draft);
+      verifyDraft(scenarios[scenario], draft);
       lifecycle.finish();
       writeFileSync("/evidence/draft.md", draft, { mode: 0o600 });
       writeReceipt("/evidence/result.json", { client, scenario: requestedScenario, simulated: true, draft: "passed", outsideNetwork: "denied",

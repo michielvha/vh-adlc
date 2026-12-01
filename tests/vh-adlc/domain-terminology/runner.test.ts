@@ -1,18 +1,20 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { assertSourcesLast, scenarioDraft, scenarios } from "./fixtures/scenarios";
-import { missingRules, terminologyInstructions } from "./instruction-rules";
+import { assertSourcesLast, scenarioDraft, scenarios, verifyDraft } from "./fixtures/scenarios";
+import { missingRules, removeRule, terminologyInstructions } from "./instruction-rules";
 
 const skillPath = new URL("../../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md", import.meta.url);
 const runnerPath = new URL("run.ts", import.meta.url);
 
 test("the source spec operation states each terminology rule checked at native install", () => {
   const skill = readFileSync(skillPath, "utf8");
-  expect(missingRules(terminologyInstructions(skill))).toEqual([]);
-  expect(missingRules("Read relevant code, examples and existing domain documentation.")).not.toContain("sources");
-  expect(missingRules("Read the glossary or proceed from the term's name.")).toContain("sources");
-  expect(missingRules("Choose the relevant domain when a name has valid meanings in more than one domain.")).not.toContain("domain");
-  expect(missingRules("Infer a definition from the name alone.")).toContain("domain");
+  const instructions = terminologyInstructions(skill);
+  expect(missingRules(instructions)).toEqual([]);
+  const alternate = instructions.replace("Identify the intended domain when a name has valid meanings in more than one domain.",
+    "Use the domain that applies when a name has more than one valid meaning.");
+  expect(alternate).not.toBe(instructions);
+  expect(missingRules(alternate)).toEqual([]);
+  expect(missingRules(terminologyInstructions(removeRule(skill, "domain")))).toEqual(["domain"]);
 });
 
 test("recorded owner answers settle the fixture without adding a second question", () => {
@@ -41,4 +43,14 @@ test("the fixture puts Sources after all other feature sections", () => {
   const draft = scenarioDraft(scenarios["term-conflict"]);
   expect(draft.lastIndexOf("\n## ")).toBe(draft.indexOf("\n## Sources\n"));
   expect(() => assertSourcesLast(draft + "\n## Other\n")).toThrow("Sources must be last");
+});
+
+test("the fixture checks the owner summary and the claim beside each conflicting source", () => {
+  const scenario = scenarios["term-conflict"];
+  const draft = scenarioDraft(scenario);
+  expect(draft).toContain("## Context\n\n### Owner summary\n");
+  expect(draft).toContain("[glossary.md](../../glossary.md) defines");
+  expect(draft).toContain("Closing an account deletes its records.");
+  expect(() => verifyDraft(scenario, draft.replace("### Owner summary", "### Background"))).toThrow("owner summary");
+  expect(() => verifyDraft(scenario, draft.replace("Closing an account deletes its records.", "A different claim."))).toThrow("source claim");
 });

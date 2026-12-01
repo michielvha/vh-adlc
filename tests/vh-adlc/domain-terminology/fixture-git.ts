@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { assertSourcesLast, featureDocument, scenarioDraft, scenarios } from "./fixtures/scenarios";
+import { featureDocument, ownerSummary, scenarioDraft, scenarios, sourceClaims, verifyDraft } from "./fixtures/scenarios";
 
 export const docsPin = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
 const project = "/work";
@@ -127,9 +127,10 @@ export function prepareProject(name: string) {
     const glossaryLink = `[${scenario.definition}](../../glossary.md)`;
     const conflictLink = "[account.ts](../../account.ts)";
     const draft = statusOnly.replaceAll("Closing an account suspends access and retains records.", scenario.definition)
+      .replace("## Context\n\n", `## Context\n\n### Owner summary\n\n${ownerSummary(scenario)}\n\n### Background\n\n`)
       .replace("## Design\n\n", `## Design\n\n${scenario.decision}\n\nExample: ${scenario.definition}\n\n### Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Account closure | ${glossaryLink} |\n\n`)
       .replace("- [x] AC-01:", "- [ ] AC-01: Apply the [Glossary](#glossary) meaning.").replace(/^      (?:Evidence|Residual): .*\n/gm, "")
-      + `\n## Sources\n\n- ${conflictLink} still suspends access.\n- ${glossaryLink} is the applicable shared definition.\n`;
+      + "\n## Sources\n\n" + sourceClaims(scenario).join("\n") + "\n";
     return { proof, rejected: false as const, draft, finish() {
       if (readFileSync(path, "utf8") !== draft || git("status", "--porcelain") !== `M ${feature}` ||
           git("diff", "--cached", "--name-only")) {
@@ -140,7 +141,7 @@ export function prepareProject(name: string) {
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
       const committed = git("show", `HEAD:${feature}`);
-      assertSourcesLast(committed);
+      verifyDraft(scenario, committed);
       if (!committed.includes(glossaryLink) || !committed.includes(conflictLink) || !committed.includes(scenario.decision!)) {
         throw new Error("the committed draft missed the superseding decision or its sources");
       }

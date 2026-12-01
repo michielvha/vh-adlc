@@ -17,15 +17,19 @@ description: Author or review a vh-adlc feature document, the single document th
 
 ### Shared domain terminology
 
-Apply this step in author mode after the entry and writer checks, including during an authorized normative revision. Review mode leaves the feature's terminology unchanged.
-
-Check the term when a feature uses or changes a shared user-facing term or when competing meanings affect the feature's behavior. Read the relevant code, examples and any existing glossary or domain documentation. Identify the intended domain when a name has valid meanings in more than one domain.
-
-Follow a recorded owner rule or a settled answer in Design while it applies. A later owner instruction that explicitly supersedes that answer governs the revision. When a material choice remains open, use Open Questions and illustrate what the user would observe under each meaning. Cite the conflicting sources, record the answer in Design and remove the resolved question. Keep the settled decision and glossary entry on resume. Use the ordinary Open Questions flow for ambiguous feature-local terms. An applicable settled meaning needs no extra question.
-
-Use the settled meaning in the feature's behavior, examples and criteria. Link the applicable agreeing definition from the feature glossary. If no applicable definition agrees, write the settled meaning in the feature glossary and cite the evidence that disagrees. Add applicable tracked sources to `covers` where a change could affect the decision, including a disagreeing tracked source when the owner declines an edit. Cite external sources separately. Apply the existing criterion rule for new or changed user-facing glossary terms.
-
-When the owner agrees to change shared wording, record the target path and wording, add the path to `covers` and plan ordinary feature verification for the change. During authoring, edit only the feature draft. Shared wording changes land during the authorized implementation. For a planned or in-progress feature, follow the gated return to draft below before changing its normative text. If the last feature document commit already records the status-only transition, resume that revision from its recorded baseline and reset superseded implementation evidence with the normative edit.
+- **Authoring.** Apply this step after the entry and writer checks in author mode, including during an authorized normative revision.
+- **When to check.** Check a shared user-facing term the feature uses or changes. Check any user-facing term whose competing meanings affect the feature's behavior.
+- **Sources.** Read the relevant code, examples and any existing glossary or domain documentation. Cite conflicting evidence and state what each relevant source says.
+- **Domain.** Identify the intended domain when a name has valid meanings in more than one domain.
+- **Supersession.** Follow a recorded owner rule or a settled Design answer while it applies. A later owner instruction that explicitly supersedes the answer governs the revision. Follow the gated return to draft below before changing normative text. On resume, use the recorded transition and its normative baseline to identify an unfinished revision and reset superseded implementation evidence with the normative edit.
+- **Open question.** When a material choice remains open, use Open Questions and illustrate what users would observe under each meaning. Use the ordinary flow for ambiguous feature-local terms.
+- **Settled decision.** Record the answer in Design and remove the resolved question. Use the settled meaning in the feature's behavior, examples and criteria. An applicable settled meaning needs no extra question.
+- **Agreeing definition.** Link an applicable agreeing definition from the feature glossary. Apply the existing criterion rule for new or changed user-facing glossary terms.
+- **Feature glossary.** If no applicable definition agrees, write the settled meaning in the feature glossary and cite the evidence that disagrees.
+- **Coverage.** Add applicable tracked sources to `covers` where a change could affect the decision, including a disagreeing tracked source when the owner declines an edit. Cite external sources separately.
+- **Implementation.** When the owner agrees to change shared wording, record the target path and wording, add the path to `covers` and plan ordinary feature verification for the change.
+- **Draft scope.** During authoring, edit only the feature draft. Shared wording changes land during the authorized implementation.
+- **Resume.** Keep the settled decision and glossary entry while they still apply.
 
 ## Generic intake
 

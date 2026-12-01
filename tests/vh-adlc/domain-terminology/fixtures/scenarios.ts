@@ -102,15 +102,30 @@ export const scenarios: Record<string, Scenario> = {
   },
 };
 
+export function sourceClaims(scenario: Scenario): string[] {
+  return scenario.covered.map((path) => {
+    const claim = scenario.sources[path].trim().split("\n").at(-1);
+    const verb = path === "glossary.md" ? "defines" : "states";
+    return `- [${path}](../../${path}) ${verb} the current behavior as \`${claim}\`.`;
+  });
+}
+
+export function ownerSummary(scenario: Scenario): string {
+  if (scenario.question && !scenario.answer) {
+    return "The sources disagree about what users should see. The owner will choose a meaning before implementation. The draft records the difference and the planned check.";
+  }
+  return `The draft uses this meaning: ${scenario.definition} Acceptance will authorize planning the feature using that meaning. The Test Plan describes the checks to run during implementation.`;
+}
+
 export function scenarioDraft(scenario: Scenario): string {
-  const citations = scenario.covered.map((path) => `- [${path}](../../${path})`).join("\n");
   const unanswered = scenario.question && !scenario.answer;
   const choices = scenario.question === questions.local
     ? ["Hide results", "Remove results from exports"] : ["Suspend access", "Delete records"];
   return [
     "---", "status: draft", 'status_description: "Synthetic terminology fixture."', "issue: null",
     'goal: "Settle the term used in the feature."', "covers:", ...scenario.covered.map((path) => `  - ${path}`), "---",
-    "", "# Plan: Terminology fixture", "", "## Context", "", scenario.request,
+    "", "# Plan: Terminology fixture", "", "## Context", "",
+    "### Owner summary", "", ownerSummary(scenario), "", "### Background", "", scenario.request,
     "", "## Scope", "", "Settle and document the feature's terminology.",
     "", "## Design", "",
     ...(scenario.decision ? [scenario.decision, ""] : []),
@@ -136,7 +151,7 @@ export function scenarioDraft(scenario: Scenario): string {
     "## Review Log", "",
     "| Date | Review | Kind | Commit | Model | Isolation | Outcome |",
     "| --- | --- | --- | --- | --- | --- | --- |", "",
-    "## Sources", "", citations, "",
+    "## Sources", "", ...sourceClaims(scenario), "",
   ].join("\n");
 }
 
@@ -147,7 +162,23 @@ export function assertSourcesLast(output: string): void {
   }
 }
 
-export function assertFixtureDraft(expected: string, output: string): void {
+export function verifyDraft(scenario: Scenario, output: string): void {
   assertSourcesLast(output);
-  if (output !== expected) throw new Error("the native fixture draft differs from the scripted result");
+  const summary = /^## Context\n\n### Owner summary\n\n([\s\S]+?)^### Background\n/m.exec(output)?.[1];
+  if (!summary?.trim()) {
+    throw new Error("the native draft is missing its owner summary");
+  }
+  const sources = output.slice(output.indexOf("\n## Sources\n"));
+  if (!sourceClaims(scenario).every((claim) => sources.includes(claim))) throw new Error("the native draft is missing a source claim");
+  const questions = output.slice(output.indexOf("\n## Open Questions\n"), output.indexOf("\n## Review Log\n"));
+  if (scenario.question && !scenario.answer) {
+    const headings = [...questions.matchAll(/^### Q\d+: (.*)$/gm)];
+    if (headings.length !== 1 || headings[0][1] !== scenario.question) throw new Error("the draft lost its unresolved owner question");
+  } else {
+    if (questions.trim() !== "## Open Questions\n\nNone.") throw new Error("the draft reopened a settled question");
+    const design = output.slice(output.indexOf("\n## Design\n"), output.indexOf("\n## Acceptance Criteria\n"));
+    if (!design.includes(scenario.definition) || (scenario.decision && !design.includes(scenario.decision))) {
+      throw new Error("the draft lost its settled meaning or owner decision");
+    }
+  }
 }
