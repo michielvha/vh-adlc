@@ -702,7 +702,8 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
       Evidence: The installation, server and store suites passed 18 tests and strict TypeScript passed. Each version reopened its original receipt, the current hub used the selected store's own issuer, and the inactive files stayed byte-identical in the recovery fixtures.
 
 
-- [ ] T28 `plugins/vh-adlc/scripts/workstream`, `tests/vh-adlc/workstream` - Link PR, issue and commit references in queue text and history. Show GitHub status icons from recorded facts. Hide archived sessions from the ordinary queue and show them under **Archived** (AC-01).
+- [x] T28 `plugins/vh-adlc/scripts/workstream`, `tests/vh-adlc/workstream` - Link PR, issue and commit references in queue text and history. Show GitHub status icons from recorded facts. Hide archived sessions from the ordinary queue and show them under **Archived** (AC-01).
+      Evidence: The installed Mac verifier at `6928a0ce` passed 163 tests and the trusted Chromium desktop and Firefox phone journeys. The Mac ledger preview showed 12 ordinary sessions and five archived sessions. It used 69 observed GitHub states and linked PR #181, the merge directive for PR #249 and commit `28d38c1e`.
 
 ## Open Questions
 
