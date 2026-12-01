@@ -119,7 +119,7 @@ test("invalid schemas, duplicate IDs and invalid history bounds refuse without l
 test("Mac Reports retain the day of recorded merges and order deliveries that share a day", () => {
   const section = `## Reports
 - 2026-11-27: The owner merged PR #201.
-- 2026-11-27: The owner merged PR #200.
+- 2026-11-27: the owner merged PR #200 (proportional-review follow-up verdicts).
 - 2026-11-27: Schedule a review of the note ‘the owner merged PR #202’.
 - 2026-11-27: Unchecked claim: owner merged PR #203.
 - 2026-11-27: PR #204 merged in the example, but remains open in this workstream.
@@ -132,6 +132,25 @@ test("Mac Reports retain the day of recorded merges and order deliveries that sh
       source: "https://github.com/michielvha/vh-adlc/pull/200" },
     { id: "pr-201", recordedAt: "2026-11-27T00:00:00.000Z", recordedPrecision: "day",
       source: "https://github.com/michielvha/vh-adlc/pull/201" },
+  ]);
+});
+
+test("Mac Reports retain annotated and grouped live merge statements", () => {
+  const section = `## Reports
+- 2026-11-27: the owner merged #182 on its Claude reviews and green CI, to unblock a Mac run.
+- 2026-11-28: the owner merged #202 (Codex reviews on macOS) and #203 (#172 record).
+- 2026-11-28: the owner merged #181, #192 and #189 ("merge all"); #190 held on a version conflict.
+- 2026-11-28: the owner merged #190 (remote-gui red, #188) and accepted #101.
+- 2026-11-28: the owner merged #213, accepted #101, and said ship #207.
+- 2026-11-28: the owner merged [PR #216](https://github.com/example/work/pull/216) and [PR #217](https://github.com/example/work/issues/217).
+- 2026-11-28: PR #204 merged (in the example only).
+- 2026-11-28: PR #205 merged in the example, but remains open in this workstream.
+`;
+  const document = markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n");
+  const { deliveries } = prepared(document, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(deliveries.map(({ id }: { id: string }) => id)).toEqual([
+    "pr-181", "pr-189", "pr-190", "pr-192", "pr-202", "pr-203", "pr-213", "pr-216", "pr-182",
   ]);
 });
 

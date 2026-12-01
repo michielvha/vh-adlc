@@ -4,7 +4,7 @@ import { validateHubReport, validateSnapshot, type Outcome, type SessionState } 
 
 export type MarkdownLedger = { body: string; title: string; updatedAt: string };
 
-const inlineLink = /!?\[([^\]]+)\]\([^\s)]+\)/g;
+const inlineLink = /!?\[([^\]]+)\]\(([^\s)]+)\)/g;
 
 function plain(value: string) {
   const text = value.replace(inlineLink, "$1")
@@ -137,6 +137,29 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
   });
 }
 
+// A leading merge assertion may carry PR notes or group several completed PRs.
+const mergeAnnotation = String.raw`(?: \((?!(?:(?:only|in|for) )*(?:(?:an?|the) )?(?:example|sample|hypothetical|simulation|dry run)\b)[^()]+\))?`;
+const mergeReference = String.raw`(?:PR )?#\d+` + mergeAnnotation;
+const reportedMergeList = new RegExp(
+  String.raw`^(?:the )?(?:owner|orchestrator) merged (` + mergeReference +
+    String.raw`(?:(?:, and |, | and )` + mergeReference + String.raw`)*)` +
+    String.raw`(?=$|\.(?: |$)|; |, accepted | and accepted | on its [^,.]+ reviews and green CI(?:[,.]|$))`,
+  "i",
+);
+const reportedMerge = new RegExp(String.raw`^PR #(\d+) (?:was )?merged` + mergeAnnotation + String.raw`\.?$`, "i");
+
+function mergedPullRequests(detail: string, localReport: boolean) {
+  if (localReport) {
+    const list = reportedMergeList.exec(detail)?.[1];
+    if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]);
+    const number = reportedMerge.exec(detail)?.[1];
+    return number ? [number] : [];
+  }
+  const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
+  const number = merged?.[1] ?? merged?.[2];
+  return number ? [number] : [];
+}
+
 function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string, localReport = false) {
   const outcomes: Outcome[] = [];
   const repoUrl = ledgerUrl.replace(/\/issues\/\d+$/, "");
@@ -152,17 +175,15 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
         if (localReport) continue;
       }
-      const merged = (localReport
-        ? /^(?:PR #(\d+) (?:was )?merged|(?:the )?(?:owner|orchestrator) merged (?:PR )?#(\d+))\.?$/i
-        : /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i).exec(detail);
-      const number = merged?.[1] ?? merged?.[2];
-      if (!number || mergeNumbers.has(number)) continue;
-      const source = `${repoUrl}/pull/${number}`;
-      if (localReport && [...note[2].matchAll(inlineLink)].some(([, label, href]) =>
-        label.includes("#" + number) && href !== source)) continue;
-      mergeNumbers.add(number);
-      outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " merged", detail, recordedAt: date.toISOString(),
-        source });
+      for (const number of mergedPullRequests(detail, localReport)) {
+        if (mergeNumbers.has(number)) continue;
+        const source = `${repoUrl}/pull/${number}`;
+        if (localReport && [...note[2].matchAll(inlineLink)].some(([, label, href]) =>
+          [...label.matchAll(/#(\d+)/g)].some((match) => match[1] === number) && href !== source)) continue;
+        mergeNumbers.add(number);
+        outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " merged", detail, recordedAt: date.toISOString(),
+          source });
+      }
     }
   }
   return [...new Map(outcomes.map((outcome) => [outcome.id, outcome])).values()];
