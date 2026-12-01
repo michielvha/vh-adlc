@@ -119,8 +119,13 @@ git_source() {
 }
 
 scratch=
+staged_version=
 locked=0
 cleanup() {
+  if [[ -n $staged_version && -d $staged_version ]]; then
+    /bin/chmod -R u+rwX "$staged_version"
+    /bin/rm -rf "$staged_version"
+  fi
   if [[ -n $scratch && -e $scratch ]]; then
     /bin/chmod -R u+rwX "$scratch"
     /bin/rm -rf "$scratch"
@@ -220,8 +225,12 @@ case ${1:-} in
       /usr/bin/cmp -s "$info/runtime" "$selected/.verification/runtime" ||
         fail "This revision is already installed with another Bun runtime."
     else
-      /bin/chmod 500 "$scratch/payload"
-      /bin/mv "$scratch/payload" "$selected"
+      stage_path="$root/versions/${scratch##*/}"
+      [[ ! -e $stage_path && ! -L $stage_path ]] || fail "An unrelated installation stage already exists."
+      /bin/mv "$scratch/payload" "$stage_path"
+      staged_version="$stage_path"
+      /bin/chmod 500 "$staged_version"
+      /bin/mv "$staged_version" "$selected"
     fi
     if [[ ! -e $root/launch.sh && ! -L $root/launch.sh ]]; then
       /usr/bin/install -m 500 "$selected/scripts/workstream/launch.sh" "$root/launch.sh"

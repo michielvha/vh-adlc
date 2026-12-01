@@ -132,7 +132,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.match(await delivery.innerText(), /#999999/);
       const explicitIssue = delivery.getByRole("link", { name: /Explicit issue/ });
       assert.equal(await explicitIssue.getAttribute("href"), repository + "/issues/163");
-      assert.match(await explicitIssue.locator(".reference-icon").getAttribute("aria-label"), /unknown/i);
+      assert.match(await explicitIssue.locator(".reference-icon").getAttribute("aria-label"), /not recorded/i);
       assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /merge 164/ }).getAttribute("href"),
         repository + "/pull/164");
       await snapshot("populated");
