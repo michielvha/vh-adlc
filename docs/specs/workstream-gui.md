@@ -26,6 +26,8 @@ Read each question’s choices, recorded recommendation and answer channel toget
 **Open chat** takes you there. Each publication needs its own pairing, including when a decision looks
 unchanged. A later adapter can carry links across reports once it verifies the
 decision and native session independently.
+The queue links PRs, issues and commits to the configured repository and shows the
+GitHub states reported by the orchestrator. Open **Archived** to see archived sessions.
 
 Preparation starts disabled. Installing the owner opt-in authorizes the orchestrator
 to create report bundles only in the named exchange root. It uses the workstream CLI
@@ -40,6 +42,8 @@ its dedicated HTTPS issuer and prepare a new report from the ledger.
 The publisher validates and previews that exact report
 and asks for confirmation before writing it to the private hub. It uses no GitHub credential.
 The report shows what the orchestrator last observed. The hub does not make its own forge claims.
+When the orchestrator has already checked GitHub during a status pass, it can send
+the Markdown ledger and those observations together for preparation.
 Scheduling, handoffs and recorded answers still use the ordinary workstream procedure.
 
 The browser uses trusted HTTPS on loopback with a new hostname on each hub start. After you
@@ -58,9 +62,10 @@ readable and the native conversations remain in their respective apps.
 
 The first milestone is the Mac dashboard. The feature list also covers automatic status
 publication, device and harness enrollment, direct replies, and moving the durable queue off
-GitHub. The Claude-based candidate passed automated browser and package checks. Same-Mac
-Codex handoff, signed-in Claude browser navigation, account isolation and physical
-sleep remain part of the Mac milestone.
+GitHub. The installed candidate passed local desktop and phone browser checks. The
+owner verified transfer and access boundaries with separate Mac UIDs. Signed-in
+Claude and the selected Codex desktop chat remain open for direct confirmation.
+The owner left the physical sleep check open.
 
 ### Background
 
@@ -340,6 +345,28 @@ a day-precision report. Otherwise it refuses before a write request. The current
 hub advertises support and persists both fields. The previous installation can
 continue to display its own reports in its own store. The current dashboard
 retains day precision when the owner returns to the current store.
+
+A version 1 report may carry one repository reference per GitHub number in
+`references`. Each reference gives its number, kind and observed state. Issues
+support open, closed and unknown states. Pull requests also support draft and
+merged. A session may carry its primary work item in `reference` and declare
+`archived: true` or `false`. A retained report without that flag can show an
+archived session when its recorded state text explicitly says it was archived.
+The publisher requires `queueFacts: true` in hub metadata before preview or
+attempt issuance for a report with `references`, an explicit archive flag or
+an unknown primary reference state. Reports using the earlier shape remain
+readable. A matched current hub and publisher can publish the new fields.
+
+The orchestrator may use `hub prepare --markdown-observations` with the same
+binding and time options as `--markdown`. Send a single JSON object with
+`repository`, `markdown` and `references` on stdin. The repository must match the
+canonical ledger URL's repository. The command validates all observations
+before staging a bundle and refuses malformed, duplicate or wrong-repository
+facts. Observations from the current status pass take precedence over states
+inferred from ledger text for the same number. Preparation reads the supplied
+input and never makes a GitHub request. The existing opt-in, byte-limit and
+owner-confirmed publication rules apply in both Markdown modes.
+
 Decisions have their own ID, date and recorded source when available. Create a
 delivery only from a completed delivery recorded in status facts. The Mac
 Reports adapter recognizes dated merge and delivery statements where the PR
@@ -500,6 +527,12 @@ Render all report-controlled fields as inert text.
 Only validated HTTPS GitHub links in the configured repository and authorized
 same-origin native link routes are active. A rendered link causes no request
 until the owner opens it.
+Link same-repository PR and issue references and commit hashes in the queue
+summary, session details, questions and history. Show the reported GitHub state
+beside issue and PR links when known. A known reference with missing state uses
+a neutral icon with an accessible label. Keep archived rows out of **All**,
+**Finished** and the ordinary session counts. Show them under **Archived**.
+Keep current owner questions visible when their original session is archived.
 
 | Label | Meaning |
 | --- | --- |
@@ -583,47 +616,14 @@ use the recorded answer channel or find the original question in native chat.
 ## Acceptance Criteria
 
 - [ ] AC-01: The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned not met.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned not met.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not met.
 - [ ] AC-02: Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not verified.
 - [ ] AC-03: Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned not met.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned not met.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not met.
 - [ ] AC-04: Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned not verified.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not verified.
 - [ ] AC-05: Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned not verified.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not verified.
 - [ ] AC-06: Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned met.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned met.
 - [ ] AC-08: Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
-      Evidence: Independent implementation review R-32 at `9bf03f2c` returned met.
-      Evidence: Independent implementation review R-33 at `eee113ce` returned met.
-      Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
-      Evidence: Independent implementation review R-35 at `5878dcb6` returned met.
-      Evidence: Independent implementation review R-36 at `14cf9ebb` returned met.
+
+- [ ] AC-09: The dashboard links GitHub work items and commits, shows observed issue and PR states, and keeps archived sessions accessible under **Archived**. The orchestrator can prepare these facts with the Mac ledger using the protected report exchange.
 
 ## Test Plan
 
@@ -636,6 +636,7 @@ use the recorded answer channel or find the original question in native chat.
 | AC-05 | Use Chromium and Firefox with certificate validation enabled. Compare genuine hub hostnames across two naturally assigned ports. Separately keep the original URL and reuse that retired port with plaintext, unrelated TLS and trusted TLS for the IP but wrong DNS identity. Require zero HTTP requests reaching the replacements. Test independent Host, Origin and cross-site checks, embedding refusal, rotation and no plaintext fallback. Verify PTY prompts, no echo and refusal without a controlling terminal. Check fixture secrets' allowed channels. Under a separate non-admin UID test live and stopped-state file, key, socket, executable payload, runtime and configuration protections, unsafe ancestry, symlinks and ACLs. From the separate UID attempt to substitute the source of the installed marketplace payload during an update. Verify owner-controlled revision and path selection and compare executable files before and after the denied attempt. Interrupt a trusted package update and start the launcher while selection changes. Verify it runs one complete verified revision or refuses startup. Inspect the exchange directory and completed report from an unrelated non-admin UID and require denial of directory traversal and data access. Check correct owner access and reject symlink or unexpected file type. Activate a package update with the preceding hub already serving. Verify the current CLI can withdraw the exact active grant by ID while the preceding hub serves its original assets. Verify matched pairing separately. Allow the preceding hub's existing authenticated metadata discovery. Verify the incompatible client sends no mutation after discovery. Separately replace the socket after successful discovery and before submission. Require the replacement to reject the first run's credentials before state access and compare its state and receipts. Require the current CLI's activate command to emit unsupported_api before a confirmation prompt or write when metadata lacks grantGeneration. Verify its active grant is unchanged after refusal, then use the current CLI to withdraw that exact grant from the same preceding hub. Require 422 on grantGeneration for an otherwise valid activation request to the current hub that omits the field, and check the active grant is unchanged. Check Claude operations compatible with the receiving version. Use current credentials and otherwise valid scope, grant and mutation state. For each mutation endpoint send an otherwise authorized request with schemaVersion absent, then unsupported, then 1. Require 422 with unsupported_api and field schemaVersion and no new state or receipt on both refusals. Observe the matching-version positive control. Review browser captures for state labels, disabled-link affordances and contrast. Use the preceding Claude-only dashboard package at a6886b6f as a disposable compatibility fixture and keep its version 1 store. With the new name and issuer absent, provision them by following the owner setup instructions and start the current payload. Read a publication receipt using the preceding CLI against the current hub, then verify its pairing request without the new protocol is refused. Rehearse Claude pairing and unpairing with each version matched to its own CLI and hub. Open the replacement link in the current hub and confirm the prior link stays disabled. Submit the same day-precision report with the current publisher against both hubs. Require refusal before any write request on the preceding hub and acceptance by the current hub. Assert that current hub metadata sends dayPrecisionDeliveries as the Boolean true and query the current report for both stored fields. Seed both publication and pairing receipts in each version's store. Use the same short store name with each verified package and a distinct trusted issuer in each directory. Check each served leaf against its own issuer and observe filesystem access for reads, writes and staging against the inactive directory. Leave its populated database and hot rollback journal in place and verify byte equality after launch. Also start a valid named current hub with a populated preceding unnamed store, its hot journal and an abandoned certificate staging directory in the shared settings root. Trace reads and mutations for the protected preceding store paths. Require zero reads, writes or recovery of the preceding dashboard database, sidecars, issuer and certificate staging. Compare those protected paths and bytes after launch. Reads of the selected verified payload and normal access to the shared lock and socket are allowed. Then omit the name and try invalid names on the current CLI. Require refusal without accessing the preceding store files. Reopen each package with its own store and verify normal journal recovery, retained history and original receipt identities and contents. Compare publication receipts through the endpoint and pairing receipts in the fixture database. Confirm the day-precision fields survive reopening the current store. Try omitted, matching and mismatched repository options on current-store restart and across a competing initialization. Require the current payload to keep the winning binding. On an interrupted current store with an active grant, vary each binding field independently at startup. Allow SQLite recovery for the selected store. Use a control that performs only SQLite recovery and compare its store ID, report revision, grant, grant generation, report, both receipt types and binding with the result of refused startup. Verify socket state is unchanged and no listener started. A matching reopen must still return the receipt at its original selectors. Install a protected YAML settings file for a separate exchange and refuse unknown and duplicate keys. Exercise the existing protected JSON path on its original exchange. Select a missing path and then a disabled path while a neighboring valid record is enabled. Require no completed bundles and verify the config files are unchanged. When a record is disabled before final authorization, require refusal. In a separate run disable it after final authorization but before rename. The approved bundle can finish and the next invocation must refuse. Require the exact CLI unsupported_api refusal after successful discovery when the hub lacks the required capability. Verify fixture-only marketplace sources stay separate from the protected upstream source selected by the owner. |
 | AC-06 | Use colliding labels in distinct workspace and workstream fixtures. Try wrong roles and scopes for view, publish, receipts, pairing, activation and withdrawal. Verify no change to the active grant or link eligibility. Require pre-access refusal for incorrect identity and scope even with valid credentials. Pause publish and redirect before either acquires the final ordering guard, complete withdrawal, resume and require no commit, receipt or redirect. Separately let each request win the guard and select its result, then hold delivery after it releases the guard. Complete withdrawal while held, release and compare the original committed receipt or authorized redirect. Require a later request under the retired grant to produce neither receipt nor navigation. A competing hub fails before touching the live store or socket. Activate the first grant in a blank store using current administrator authority. Repeat after a restart without an active grant and verify that activation works while publication and pairing without a current grant fail. Drop responses after committed activation, withdrawal, pairing and unpairing. Recover through authenticated reads with no repeated mutation. Pause a first activation, read its old generation, complete a replacement activation against that generation, then resume the first and require conflict with no grant change. Present an old generation after withdrawal and after restart with valid current credentials. Require the same refusal and compare the current generation and grant immediately after each request. Then show activation succeeds with the current generation. Require an old-grant publish refusal with unchanged report and receipts, and require the old route response to have no redirect destination. |
 | AC-08 | Check stale history and redirect refusal after expiry. Verify a fresh report and working link immediately before a separate restart. Reopen with a new credential while the report is still within its former age limit. Verify stale retained history and the original receipt. Request the original route with all original selectors at the newly authenticated origin and observe no native navigation. Repeat after activating the new grant and before any new report. Confirm retained stale text and disabled links. Under the already activated new grant, prepare and publish again, then pair explicitly. Rebuild in a new store after checking that preparation alone leaves it empty. Recover the dated delivery and decision included in the replacement report, label a history gap and reject a delayed old-store write. Verify the existing reader still works against the mixed-format ledger. Query the original receipt under the current administrator credentials. On restart, check the old route response has no destination both before and after new-grant activation. Check report and prior receipts stay unchanged after an old-grant write refusal. |
+| AC-09 | Use the installed Markdown preparer with actual-shaped ledger text and same-repository observations. Verify a live observation replaces a different recorded state for an item and supplies the kind of an otherwise bare number. Refuse mismatched repository, duplicate references and invalid states before staging. Test plain Markdown and older report shapes. Publish a new report to a current hub. Require a publisher to refuse one before preview or attempt when hub metadata lacks the capability. Check GitHub links and accessible status icons in Chromium and Firefox, including a bare PR number in a revision-bound merge directive, a commit hash and an external link that stays inert. Check that All and Finished omit archived sessions, Archived shows them, and Needs you still shows a current question from an archived session. |
 
 Run the [installed dashboard verification procedure](../../plugins/vh-adlc/scripts/workstream/README.md#verify-the-installed-private-dashboard)
 from a committed candidate with its declared dependency paths, Playwright entry
@@ -652,6 +653,7 @@ checkout imports. Use protected test paths, disposable PTYs and browser-trusted 
 certificates with normal TLS validation. Keep one interactive preview open at a time.
 The Mac account boundary and native chat rehearsal require authorized disposable
 fixtures. Neither changes the owner's ordinary browser trust or live workstream.
+
 
 ## Tasks
 
@@ -704,6 +706,7 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 
 - [x] T28 `plugins/vh-adlc/scripts/workstream`, `tests/vh-adlc/workstream` - Link PR, issue and commit references in queue text and history. Show GitHub status icons from recorded facts. Hide archived sessions from the ordinary queue and show them under **Archived** (AC-01).
       Evidence: The installed Mac verifier at `6928a0ce` passed 163 tests and the trusted Chromium desktop and Firefox phone journeys. The Mac ledger preview showed 12 ordinary sessions and five archived sessions. It used 69 observed GitHub states and linked PR #181, the merge directive for PR #249 and commit `28d38c1e`.
+- [ ] T29 `plugins/vh-adlc/scripts/workstream`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/workstream` - Feed verified GitHub observations and the Mac ledger through the supported protected preparation route. Check the publication capability and verify the resulting dashboard (AC-09).
 
 ## Open Questions
 
