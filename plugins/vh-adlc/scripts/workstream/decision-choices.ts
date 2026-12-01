@@ -27,8 +27,12 @@ function sentence(value: string) {
   return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
 
+export function ledgerReplyFields(detail: string) {
+  return [...detail.matchAll(replyField)];
+}
+
 export function decisionChoices(detail: string) {
-  const replies = [...detail.matchAll(replyField)].map((match) => ({
+  const replies = ledgerReplyFields(detail).map((match) => ({
     start: match.index, exact: match[4] ?? match[5] ?? match[6], channel: match[1] ?? match[2] ?? match[3],
   }));
   const replyDetails = ({ exact, channel }: (typeof replies)[number]) =>

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { decisionChoices } from "./decision-choices";
+import { decisionChoices, ledgerReplyFields } from "./decision-choices";
 import { referenceAt, repositoryLink } from "./forge";
 import { archivedActivity, forgeReferences, validateHubReport, validateSnapshot, type ForgeReference, type Outcome, type SessionState } from "./ledger";
 
@@ -127,14 +127,20 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     const bold = /^\*\*([^\n]+?)\*\*\s*/.exec(source);
     const title = bold?.[1] ?? source;
     const detail = bold ? source.slice(bold[0].length) : source;
-    const targetLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Target(?:\*\*)?:(?:\*\*)?[ \t]*(.+?)(?:[.!;](?=\s|$)|(?=\n|$))/i.exec(detail);
+    const replies = ledgerReplyFields(detail);
+    const outsideReply = ({ index, 0: field }: RegExpExecArray) => replies.every((reply) =>
+      index + field.length <= reply.index || index >= reply.index + reply[0].length);
+    const targetLine = [...detail.matchAll(/(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Target(?:\*\*)?:(?:\*\*)?[ \t]*(.+?)(?:[.!;](?=\s|$)|(?=\n|$))/gi)]
+      .find(outsideReply);
     const targetText = targetLine ? display(targetLine[1]) : "";
-    const revisionLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Revision(?:\*\*)?:(?:\*\*)?[ \t]*(?:\x60([^\x60\n]+)\x60|([A-Za-z0-9_/-]+))/i.exec(detail);
+    const revisionLine = [...detail.matchAll(/(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Revision(?:\*\*)?:(?:\*\*)?[ \t]*(?:\x60([^\x60\n]+)\x60|([A-Za-z0-9_/-]+))/gi)]
+      .find(outsideReply);
     const pinnedTarget = /^(.*?) at (\x60?)([a-f0-9]{7,40})\2$/i.exec(targetText);
     const revision = plain(revisionLine?.[1] ?? revisionLine?.[2] ?? pinnedTarget?.[3] ?? "");
     let questionText = detail;
-    if (targetLine) questionText = questionText.replace(targetLine[0], "\n");
-    if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
+    for (const field of [targetLine, revisionLine].filter((match) => match !== undefined).sort((a, b) => b.index - a.index)) {
+      questionText = questionText.slice(0, field.index) + "\n" + questionText.slice(field.index + field[0].length);
+    }
     const destination = /(?:\*\*)?\bReply[ \t]+in[ \t]+(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
     const validChannel = (name: string) => name.trim() && name.length <= 500 && !/[\x00-\x1f\x7f]/.test(name);
     const channels = [...new Set([...questionText.matchAll(destination)].map((match) => match[1] ?? match[2] ?? match[3]))]
@@ -202,12 +208,13 @@ function recordedPullRequests(detail: string, localReport: boolean) {
     const clauses: string[] = [];
     for (const match of detail.matchAll(reportPunctuation)) {
       if (!match[1]) continue;
-      clauses.push(detail.slice(start, match.index).trim());
+      if (match[1] !== "?") clauses.push(detail.slice(start, match.index).trim());
       start = match.index + match[0].length;
     }
     clauses.push(detail.slice(start).trim());
 
     const events = new Map<string, Set<string>>();
+    const retractions = new Set<string>();
     let previous: string[] = [];
     for (const clause of clauses) {
       const references = [...clause.matchAll(/#(\d+)/g)].map((match) => match[1]);
@@ -215,6 +222,7 @@ function recordedPullRequests(detail: string, localReport: boolean) {
       if (retraction || unconfirmedMerge.test(clause)) {
         const targets = retraction ? [retraction[1] ?? retraction[2] ?? retraction[3]] : references.length ? references : previous;
         for (const number of targets) {
+          if (retraction) retractions.add(number);
           if (retraction || stillOpen.test(clause)) events.get(number)?.delete("merged");
           else events.delete(number);
         }
@@ -233,27 +241,34 @@ function recordedPullRequests(detail: string, localReport: boolean) {
         const existing = events.get(number) ?? new Set<string>();
         existing.add(event);
         events.set(number, existing);
+        if (event === "merged") retractions.delete(number);
       }
       if (merges.length) previous = merges;
       else if (delivery) previous = [delivery];
       else if (references.length) previous = references;
     }
-    return [...events].flatMap(([number, kinds]) => [...kinds].map((event) => ({ number, event })));
+    return {
+      claims: [...events].flatMap(([number, kinds]) => [...kinds].map((event) => ({ number, event }))),
+      retractions,
+    };
   }
   const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
   const number = merged?.[1] ?? merged?.[2];
-  return number ? [{ number, event: "merged" }] : [];
+  return { claims: number ? [{ number, event: "merged" }] : [], retractions: [] };
 }
 
 function pullEvidence(markdown: string, canonical: string, number: string) {
   const pr = new URL(canonical);
-  const links = [...markdown.matchAll(inlineLink)].filter(([, label]) =>
-    [...label.matchAll(/#(\d+)/g)].some((match) => match[1] === number));
-  for (const [, , href] of links) {
+  let source: string | undefined;
+  for (const [, label, href] of markdown.matchAll(inlineLink)) {
     const url = URL.parse(href);
+    const destinationNumber = url?.hostname === "github.com"
+      ? /^\/[^/]+\/[^/]+\/pull\/(\d+)(?:\/|$)/.exec(url.pathname)?.[1] : undefined;
+    if (destinationNumber !== number && ![...label.matchAll(/#(\d+)/g)].some((match) => match[1] === number)) continue;
     if (!url || url.origin !== pr.origin || url.pathname !== pr.pathname || url.username || url.password) return null;
+    source ??= href;
   }
-  return links[0]?.[2] ?? canonical;
+  return source ?? canonical;
 }
 
 function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string, localReport = false) {
@@ -276,13 +291,13 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
       }
       const recordedAt = date.toISOString();
       const assertion = localReport ? plain(note[2], Infinity) : detail;
-      const retraction = localReport ? retractedMerge.exec(assertion) : null;
-      const retractedNumber = retraction?.[1] ?? retraction?.[2] ?? retraction?.[3];
-      if (retractedNumber && pullEvidence(note[2], `${repoUrl}/pull/${retractedNumber}`, retractedNumber) &&
-          recordedAt > (retractions.get(retractedNumber) ?? "")) {
-        retractions.set(retractedNumber, recordedAt);
+      const { claims, retractions: corrected } = recordedPullRequests(assertion, localReport);
+      for (const number of corrected) {
+        if (pullEvidence(note[2], `${repoUrl}/pull/${number}`, number) && recordedAt > (retractions.get(number) ?? "")) {
+          retractions.set(number, recordedAt);
+        }
       }
-      for (const { number, event } of recordedPullRequests(assertion, localReport)) {
+      for (const { number, event } of claims) {
         const canonical = `${repoUrl}/pull/${number}`;
         const source = localReport ? pullEvidence(note[2], canonical, number) : canonical;
         if (!source) continue;

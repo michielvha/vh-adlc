@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
+import { readMarkdownLedger } from "../../../plugins/vh-adlc/scripts/workstream/markdown-ledger";
 
 const cli = fileURLToPath(new URL("../../../plugins/vh-adlc/scripts/workstream/cli.ts", import.meta.url));
 const ledgerUrl = "https://github.com/example/work/issues/179";
@@ -273,6 +274,29 @@ test("Mac Markdown retains explicit targets and nested choice details", () => {
   });
 });
 
+test("reply text resembling question metadata keeps its exact bytes and destination in both readers", () => {
+  const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?** We need a decision.",
+    '  A: Keep it. Reply in "Worker A": "Proceed. Target: docs  only.".',
+    '  B: Park it. Reply in "Worker B": “Wait. Revision: deadbeef.”.',
+  ].join("\n"));
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const expected = { channel: null, options: [
+    { replyChannel: "Worker A", reply: "Proceed. Target: docs  only." },
+    { replyChannel: "Worker B", reply: "Wait. Revision: deadbeef." },
+  ] };
+  const report = prepared(body, args);
+  expect(report.questions[2]).toMatchObject({ ...expected, target: null });
+  expect(report.questions[2].targetRevision).toBeUndefined();
+  const legacyBody = body.replace(/^- \*\*Cookie wait [^\n]+\n/m, "");
+  const legacy = readMarkdownLedger({ title: "Mac status", body: legacyBody, updatedAt: observedAt }, "mac", ledgerUrl);
+  expect(legacy.asks.find(({ title }) => title === "Which next step?"))
+    .toMatchObject({ ...expected, target: "Mac workstream" });
+  const targeted = body.replace('We need a decision.\n', 'We need a decision.\n  Target: PR #163.\n');
+  expect(prepared(targeted, args).questions[2]).toMatchObject({ ...expected, target: "PR #163" });
+});
+
 test("Mac Reports accept explicit deliveries and decline corrected or qualified merge claims", () => {
   const section = `## Reports
 - 2026-11-27: PR #201 was merged into main after the checks passed.
@@ -462,6 +486,37 @@ test("a dated open correction restores a separately recorded delivery without pr
   ]);
   expect(report.references).toContainEqual({ kind: "pull-request", number: 41, state: "open" });
   expect(report.sessions[0].next).toBe("Compare the build at \x60deadbeef\x60");
+});
+
+test("every dated correction clause applies only to its own earlier merge", () => {
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const reports = [
+    "- 2026-11-25: PR #41 delivered.",
+    "- 2026-11-26: The owner merged PR #41, PR #42 and PR #43.",
+    "- 2026-11-28: Checks reran. Correction: PR #41 remains open. Correction: PR #42 remains open. Correction: PR #43 remains open?",
+  ];
+  const doc = markdown.replace(/## Reports[\s\S]*?## Owner decisions/,
+    "## Reports\n" + reports.join("\n") + "\n\n## Owner decisions")
+    .replace("working | wait", "PR #41 remains open. PR #42 remains open. | wait");
+  const report = prepared(doc, args);
+  expect(report.deliveries.map(({ title }: { title: string }) => title)).toEqual([
+    "PR #43 merged", "PR #41 delivered",
+  ]);
+  expect(report.references).toEqual(expect.arrayContaining([41, 42].map((number) =>
+    ({ kind: "pull-request", number, state: "open" }))));
+});
+
+test("PR evidence with a generic label still binds the claimed PR to its actual repository", () => {
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const doc = markdown.replace("PR #20 merged.",
+    "PR #42 merged ([source](https://github.com/example/other/pull/42)). " +
+    "PR #43 merged ([source](https://github.com/example/work/pull/43#event-9)).");
+  const report = prepared(doc, args);
+  expect(report.deliveries).not.toContainEqual(expect.objectContaining({ id: "pr-42" }));
+  expect(report.references).not.toContainEqual({ kind: "pull-request", number: 42, state: "merged" });
+  expect(report.deliveries).toContainEqual(expect.objectContaining({ id: "pr-43", source: "https://github.com/example/work/pull/43#event-9" }));
 });
 
 test("qualified State assertions use their same-repository Markdown destination", () => {
