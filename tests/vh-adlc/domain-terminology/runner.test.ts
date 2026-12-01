@@ -64,6 +64,7 @@ test("the fixture checks the owner summary and the claim beside each conflicting
   expect(() => verifyDraft(settled, scenarioDraft(settled).replace("## Open Questions\n\n", "## Open Questions\n\n\n"))).not.toThrow();
   const settledDraft = scenarioDraft(settled);
   expect(() => verifyDraft(settled, settledDraft.replace("## Open Questions\n", "## Open Questions \n"))).not.toThrow();
+  expect(() => verifyDraft(settled, settledDraft.replace("\nNone.\n\n## Review Log", "\nNone.\n\n> ### Q9: Example heading\n\n## Review Log"))).not.toThrow();
   expect(verifyDraft(settled, settledDraft)).not.toContain("docs/specs/meaning.md");
   expect(verifyDraft(settled, settledDraft.replace("./meaning.md#glossary", "#glossary"))).not.toContain("docs/specs/meaning.md");
   expect(() => verifyDraft(settled, settledDraft.replace("./meaning.md#glossary", "./meaning.md#missing"))).toThrow("missing heading");
