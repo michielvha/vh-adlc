@@ -586,30 +586,37 @@ use the recorded answer channel or find the original question in native chat.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not met.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned not met.
 - [ ] AC-02: Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
 - [ ] AC-03: Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not met.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned not met.
 - [ ] AC-04: Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not verified.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
 - [ ] AC-05: Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not verified.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
 - [ ] AC-06: Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned met.
 - [ ] AC-08: Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
+      Evidence: Independent implementation review R-35 at `5878dcb6` returned met.
 
 ## Test Plan
 
@@ -740,6 +747,7 @@ None.
 | 2026-12-01 | R-32 | implementation | `9bf03f2cfcedc989c2022fb864f77d5a93a62094` | gpt-6.2-sol | procedural | 1 met, 4 not met, 2 not verified |
 | 2026-12-01 | R-33 | implementation | `eee113cedd074e30746c1c88edd3aa31b35685c0` | gpt-6.2-sol | procedural | 1 met, 3 not met, 3 not verified |
 | 2026-12-01 | R-34 | implementation | `ba1e6d261820ebdf78751d9afc2617293ba8932c` | gpt-6.2-sol | procedural | 3 met, 2 not met, 2 not verified |
+| 2026-12-01 | R-35 | implementation | `5878dcb6c8ed524d81e9f037ffc67c5f9eb393d3` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
 
 ### R-1
 
@@ -3664,6 +3672,50 @@ SEVERITY: should-fix
 WHERE: Test Plan > Installed dashboard verification procedure, `plugins/vh-adlc/scripts/workstream/README.md:213`, `tests/vh-adlc/workstream/fixtures/hub-browser.mjs:66`
 EVIDENCE: The documented clean Playwright 1.65.1 setup built both packages and passed 159 tests, then Chromium failed its first HTTPS navigation with `ERR_CERT_AUTHORITY_INVALID`. The Chromium journey passed against the same candidate and fixture trust after `WORKSTREAM_CHROMIUM` selected the full Chrome for Testing executable.
 PROPOSAL: Have the verifier select the full Chromium executable used by the profile trust fixture. Verify that the documented setup reaches the browser journey with certificate validation enabled.
+
+### R-35
+
+CRITERION: AC-01 The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
+VERDICT: not met
+EVIDENCE: At `5878dcb6`, the installed Chromium desktop and Firefox phone journeys passed their queue and history checks. In a separate `hub prepare --markdown` run, a dated report recorded that PR #200 merged and PR #201 remained open. Preparation omitted PR #200, and the installed dashboard showed the older PR #199 as the latest delivery. The 200 percent browser zoom check remains unverified.
+
+CRITERION: AC-02 Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
+VERDICT: not verified
+EVIDENCE: At `5878dcb6`, the installed CLI prepared routine and requested bundles with the hub stopped. The private copy matched the prepared bytes and SHA-256. A real owner PTY declined one publication, then approved the exact bytes in a separate invocation. The installed hub returned the receipt and the authenticated dashboard showed the report. The store and browser suites passed replay, conflict and simulated expiry checks. Transfer across separate UIDs and physical sleep across the report cutoff remain unverified.
+
+CRITERION: AC-03 Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
+VERDICT: not met
+EVIDENCE: At `5878dcb6`, `hub prepare --markdown` received a question with Keep and Park choices, each with a recorded reply. The installed dashboard showed Keep and a generic reply row. Park, its reply and the recommendation were absent. The browser fixtures passed scheduled link recovery and retired-route refusal. Signed-in Claude navigation, the actual Codex desktop handoff and physical sleep remain unverified.
+
+CRITERION: AC-04 Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
+VERDICT: not verified
+EVIDENCE: At `5878dcb6`, the installed browser journeys recorded zero unexpected page requests. The preceding and current `publish <ledger>` and `read <ledger>` commands exited 0 with byte-identical output. The procedure and its checker place preparation after the ordinary status work. A full status and dated-answer pass with preparation enabled and disabled, and network monitoring across all relevant processes, remain unverified.
+
+CRITERION: AC-05 Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
+VERDICT: not verified
+EVIDENCE: At `5878dcb6`, `bun tests/vh-adlc/workstream/verify.ts` passed 159 tests and the Chromium desktop and Firefox phone journeys with certificate validation enabled. Neither browser sent HTTP requests to the three replacement listeners on the retired port. The first Firefox launch failed at sandbox initialization. The passing rerun disabled Firefox child sandboxing in the disposable fixture. Live and stopped-state checks from a separate non-admin UID remain unverified.
+
+CRITERION: AC-06 Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
+VERDICT: met
+EVIDENCE: At `5878dcb6`, the server and store suites observed wrong-role and wrong-scope refusals, unchanged state on binding refusals, and rejection of retired-grant publication and pairing. In a separate installed fixture, owner PTYs activated and withdrew a grant over the Unix socket. The original publication receipt remained available to the administrator after withdrawal.
+
+CRITERION: AC-08 Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
+VERDICT: met
+EVIDENCE: The installed `5878dcb6` and `a6886b6f` payloads used the same short store name and each reopened its original publication and pairing receipts. The preceding database stayed byte-identical while inactive. After restart the current dashboard retained the report as Stale, and the old route returned 409 before and after new-grant activation. A separate empty store rejected the prior submission and rebuilt its dated history and decisions through owner-confirmed publication.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01, Design > Preparation and publishing, Test Plan > AC-01, `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:161-172`
+EVIDENCE: The fixture entry “The owner merged PR #200. PR #201 remains open.” produced no delivery for PR #200. The qualification check applies “remains open” to the entire entry, so the dashboard displayed PR #199 as the latest delivery.
+PROPOSAL: Apply corrections and qualifications to the delivery they describe. Add a preparation check that retains a recorded merge when the same entry separately names another open PR.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-03, Design > Preparation and publishing, Design > Dashboard and native links, Test Plan > AC-03, `plugins/vh-adlc/scripts/workstream/decision-choices.ts:27-32`
+EVIDENCE: A Markdown question with nested Keep and Park choices and a reply on each choice produced Keep and “Reply recorded in the ledger” in the installed dashboard. The parser stops at the first reply and discards the following choice, its reply and the recommendation.
+PROPOSAL: Parse the choice boundaries before extracting replies. Preserve each reply with its choice, and verify that both choices and the recommendation survive preparation and rendering.
 
 ## Sources
 
