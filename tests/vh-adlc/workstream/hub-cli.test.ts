@@ -65,7 +65,7 @@ type Behavior = (action: string, input: Record<string, unknown>, socket: string)
 
 async function fixture(use: (f: {
   socket: string;
-  tty: (command: string, args?: string[], answer?: string, budgetMs?: number) => Promise<{
+  tty: (command: string, args?: string[], answer?: string, budgetMs?: number, input?: string) => Promise<{
     terminal: string; stdout: string; stderr: string; exitCode: number;
     records: Record<string, unknown>[]; leaked: boolean;
   }>;
@@ -95,11 +95,11 @@ async function fixture(use: (f: {
     }
   } });
   try {
-    await use({ socket, requests, tty: async (command, args = [], answer = "yes", budgetMs = 5_000) => {
+    await use({ socket, requests, tty: async (command, args = [], answer = "yes", budgetMs = 5_000, input = prepared) => {
       const code = `import { runOwner } from ${JSON.stringify(publisher)};
         await runOwner(Bun.argv[1], Bun.argv.slice(2), { socket: ${JSON.stringify(socket)}, budgetMs: ${budgetMs} });`;
       const child = Bun.spawn(["/usr/bin/python3", "-c", pty, process.execPath, "-e", code, command, ...scope, ...args], {
-        stdin: new Blob([JSON.stringify({ input: command === "publish" ? prepared : "", secret, answer })]),
+        stdin: new Blob([JSON.stringify({ input: command === "publish" ? input : "", secret, answer })]),
         stdout: "pipe", stderr: "pipe",
       });
       const [stdout, stderr, status] = await Promise.all([
@@ -114,6 +114,24 @@ async function fixture(use: (f: {
 }
 
 const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("publish checks support for queue facts before preview or attempt and keeps compatible reports working", async () => {
+  const body = JSON.parse(prepared);
+  const newReport = JSON.stringify({ ...body, report: { ...body.report, references: [
+    { kind: "issue", number: 179, state: "open" },
+  ] } }) + "\n";
+  await fixture(async ({ tty, requests }) => {
+    const result = await tty("publish", [], "yes", 5000, newReport);
+    expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "unsupported_api" }]);
+    expect(result.terminal).not.toContain("Publish this exact report?");
+    expect(requests.map(({ action }) => action)).toEqual(["meta"]);
+    expect((await tty("publish")).exitCode).toBe(0);
+  });
+  await fixture(async ({ tty, requests }) => {
+    expect((await tty("publish", [], "yes", 5000, newReport)).exitCode).toBe(0);
+    expect(requests.find(({ action }) => action === "publish")?.input.prepared).toBe(newReport);
+  }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids, revision: 1, queueFacts: true }) : undefined);
+});
 
 macTest("activation refuses an older hub before confirmation and sends the current generation when supported", async () => {
   await fixture(async ({ tty, requests }) => {

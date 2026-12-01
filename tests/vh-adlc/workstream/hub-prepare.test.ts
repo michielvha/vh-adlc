@@ -130,6 +130,33 @@ macTest("disabled, mismatched and oversized preparation never finalizes output",
   } finally { f.remove(); }
 });
 
+macTest("observed Markdown goes through the protected exchange and invalid facts stage nothing", () => {
+  const f = fixture();
+  try {
+    const repository = "https://github.com/example/work";
+    const args = ["prepare", "--config", f.config, "--bundle", "--markdown-observations",
+      "--workspace", "local", "--workstream", "mac", "--source", "Mac",
+      "--ledger-url", repository + "/issues/179", "--observed-at", report.observedAt];
+    const input = {
+      repository, references: [{ kind: "pull-request", number: 12, state: "open" }],
+      markdown: "## Sub-sessions\n| Feature | State | Next step |\n| --- | --- | --- |\n| #12 | Draft PR #12 | Review |\n\n## Open decisions\n",
+    };
+    expect(f.run(args, { ...input, repository: "https://github.com/example/other" }).exitCode).toBe(2);
+    expect(readdirSync(f.exchangeRoot)).toEqual([]);
+    f.save({ enabled: false });
+    expect(JSON.parse(f.run(args, "invalid").stdout.toString())).toMatchObject({ status: "skipped" });
+    f.save();
+    const result = f.run([...args, "--requested"], input);
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(JSON.parse(result.stdout.toString()).report.references).toEqual(input.references);
+    const [bundle] = readdirSync(f.exchangeRoot);
+    expect(bundle).toMatch(/^report-/);
+    const destination = join(f.dir, "owner-copy.jsonl");
+    expect(f.run(["copy", "--config", f.config, "--bundle", join(f.exchangeRoot, bundle), "--to", destination]).exitCode).toBe(0);
+    expect(readFileSync(destination, "utf8")).toBe(result.stdout.toString());
+  } finally { f.remove(); }
+});
+
 macTest("an explicit missing or disabled opt-in never falls back to another enabled path", () => {
   const f = fixture();
   try {

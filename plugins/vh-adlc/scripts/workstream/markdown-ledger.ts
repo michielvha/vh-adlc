@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { decisionChoices } from "./decision-choices";
 import { referenceAt, repositoryLink } from "./forge";
-import { archivedActivity, validateHubReport, validateSnapshot, type ForgeReference, type Outcome, type SessionState } from "./ledger";
+import { archivedActivity, forgeReferences, validateHubReport, validateSnapshot, type ForgeReference, type Outcome, type SessionState } from "./ledger";
 
 export type MarkdownLedger = { body: string; title: string; updatedAt: string };
 
@@ -302,15 +302,29 @@ function observedReferences(repository: string, lines: string[], history: Outcom
   return references;
 }
 
-export function prepareMarkdownReport(body: string, context: {
+type MarkdownReportContext = {
   workspaceId: string; workstreamId: string; source: string; observedAt: string; ledgerUrl: string;
-}) {
-  const { workspaceId, workstreamId, source, observedAt, ledgerUrl } = context;
-  if (!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/[1-9]\d*$/.test(ledgerUrl)) {
-    throw new Error("Use a canonical GitHub issue URL");
+};
+
+function ledgerRepository(ledgerUrl: string) {
+  const match = /^(https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/issues\/[1-9]\d*$/.exec(ledgerUrl);
+  if (!match) throw new Error("Use a canonical GitHub issue URL");
+  return match[1];
+}
+
+export function prepareObservedMarkdownReport(input: unknown, context: MarkdownReportContext) {
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      Object.keys(input).length !== 3 || !("markdown" in input) || typeof input.markdown !== "string" ||
+      !("repository" in input) || input.repository !== ledgerRepository(context.ledgerUrl) || !("references" in input)) {
+    throw new Error("Supply Markdown and observations from the ledger's repository");
   }
+  return prepareMarkdownReport(input.markdown, context, forgeReferences(input.references));
+}
+
+export function prepareMarkdownReport(body: string, context: MarkdownReportContext, observations: ForgeReference[] = []) {
+  const { workspaceId, workstreamId, source, observedAt, ledgerUrl } = context;
   const { entries, subSessions, decisions } = workstreamSections(body);
-  const repository = ledgerUrl.replace(/\/issues\/\d+$/, "");
+  const repository = ledgerRepository(ledgerUrl);
   const items = workItems(subSessions, repository);
   const questions = ownerQuestions(decisions, items, repository).map((question, index) => ({
     ...question, id: "question-" + (index + 1),
@@ -319,6 +333,7 @@ export function prepareMarkdownReport(body: string, context: {
   const cutoff = new Date(observedAt).toISOString();
   const history = recorded(entries, cutoff, ledgerUrl, true);
   const references = observedReferences(repository, subSessions, history);
+  for (const reference of observations) references.set(reference.number, reference);
   const sessions = items.map(({ session, issues }) => {
     const reference = references.get(Number([...issues][0]));
     return { ...session, ...(archivedActivity(plain(session.activity)) ? { archived: true } : {}),

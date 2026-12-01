@@ -154,6 +154,18 @@ or read its bundles.
 
 After its normal status pass, the orchestrator runs `hub prepare --config
 FILE --bundle` from its installed plugin with observed report data on stdin.
+To carry verified GitHub states with a Markdown ledger, send one JSON object with
+`repository`, `markdown` and `references` instead of a typed report. The repository
+must match the ledger URL. Each reference has a positive `number`, a `kind`
+of `issue` or `pull-request`, and the observed `state`. Use `unknown` when a
+check failed. The command uses the supplied observations without contacting GitHub.
+
+```sh
+bun "$workstream_cli" hub prepare --config "$prepare_record" --bundle \
+  --markdown-observations --workspace local --workstream mac --source 'Mac workstream' \
+  --ledger-url "$ledger_url" --observed-at "$observed_at" < "$observed_markdown_json"
+```
+
 An explicit dashboard request adds `--requested` and returns the completed
 path and SHA-256. A routine pass is quiet. Look under the exchange root for
 `report-*` directories containing `report.jsonl` and `report.sha256`. The

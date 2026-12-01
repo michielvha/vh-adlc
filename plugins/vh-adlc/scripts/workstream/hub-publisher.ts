@@ -256,6 +256,10 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     }
     if (staged?.report.deliveries.some(({ recordedPrecision }) => recordedPrecision === "day") &&
         meta.dayPrecisionDeliveries !== true) throw new Refused("unsupported_api");
+    if (staged && meta.queueFacts !== true && (staged.report.references !== undefined ||
+        staged.report.sessions.some(({ archived, reference }) => archived !== undefined || reference?.state === "unknown"))) {
+      throw new Refused("unsupported_api");
+    }
     const grantId = requiredId(meta, "grantId", "conflict");
     const grant = { ...identity, grantId };
 

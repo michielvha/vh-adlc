@@ -6,7 +6,7 @@ import { isOwnerCommand, runOwner } from "./hub-publisher";
 import { defaultSettingsDir, namedStoreDir, requireInstalledDashboard, startHub } from "./hub-server";
 import { copyReport, finalizeReport, readPreparation } from "./hub-transfer";
 import { HistoryRangeError, initializeLedger, maxHubReportBytes, prepareHubReport, publishLedger, readSnapshot } from "./ledger";
-import { prepareMarkdownReport } from "./markdown-ledger";
+import { prepareMarkdownReport, prepareObservedMarkdownReport } from "./markdown-ledger";
 import { startReader, type WorkstreamSource } from "./reader";
 import { claudeChat, claudeChatLink, replyDelivery } from "./replies";
 
@@ -15,7 +15,7 @@ const usage = `Usage:
   bun cli.ts serve --workstream ID (--file LEDGER.md | --github OWNER/REPO#ISSUE) [--workspace ID] [--markdown-ledger]
     [--claude-chat URL] [--chat-label NAME] [--chat-link NAME=URL ...]
   bun cli.ts init|publish|read LEDGER.md
-  bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
+  bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown|--markdown-observations --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
   bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE
   bun cli.ts hub serve --workspace ID --workstream ID --source LABEL --store NAME [--repository URL]
   bun cli.ts hub activate|withdraw|publish --workspace ID --workstream ID [--age-ms MS]
@@ -45,7 +45,8 @@ async function prepare(args: string[]) {
     const { values } = parseArgs({
       args, options: {
         config: { type: "string" }, bundle: { type: "boolean" }, requested: { type: "boolean" },
-        markdown: { type: "boolean" }, workspace: { type: "string" }, workstream: { type: "string" },
+        markdown: { type: "boolean" }, "markdown-observations": { type: "boolean" },
+        workspace: { type: "string" }, workstream: { type: "string" },
         source: { type: "string" }, "ledger-url": { type: "string" }, "observed-at": { type: "string" },
       },
     });
@@ -57,13 +58,19 @@ async function prepare(args: string[]) {
     if (values.config && (!settings || !settings.enabled)) return skip();
     const input = await reportInput();
     const { workspace, workstream, source, "ledger-url": ledgerUrl, "observed-at": observedAt } = values;
-    if (values.markdown && (!workspace || !workstream || !source || !ledgerUrl || !observedAt)) {
-      throw new Error("Mac Markdown requires workspace, workstream, source, ledger URL and observation time");
+    const observed = values["markdown-observations"];
+    if (observed && values.markdown) throw new Error("Choose one Markdown input format");
+    let report;
+    if (values.markdown || observed) {
+      if (!workspace || !workstream || !source || !ledgerUrl || !observedAt) {
+        throw new Error("Mac Markdown requires workspace, workstream, source, ledger URL and observation time");
+      }
+      const context = { workspaceId: workspace, workstreamId: workstream, source, ledgerUrl, observedAt };
+      report = observed ? prepareObservedMarkdownReport(JSON.parse(input), context) : prepareMarkdownReport(input, context);
+    } else {
+      if ([workspace, workstream, source, ledgerUrl, observedAt].some(Boolean)) throw new Error("Typed reports supply their binding in stdin");
+      report = prepareHubReport(JSON.parse(input));
     }
-    if (!values.markdown && [workspace, workstream, source, ledgerUrl, observedAt].some(Boolean)) throw new Error("Typed reports supply their binding in stdin");
-    const report = values.markdown && workspace && workstream && source && ledgerUrl && observedAt
-      ? prepareMarkdownReport(input, { workspaceId: workspace, workstreamId: workstream, source, ledgerUrl, observedAt })
-      : prepareHubReport(JSON.parse(input));
     const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
     if (Buffer.byteLength(prepared) > maxHubReportBytes) throw new Error("Prepared report exceeds 1 MiB");
     if (settings && values.config) {

@@ -227,7 +227,7 @@ function forgeReference(input: unknown): ForgeReference {
   throw new Error("Invalid GitHub reference");
 }
 
-function forgeReferences(input: unknown) {
+export function forgeReferences(input: unknown) {
   if (!Array.isArray(input)) throw new Error("GitHub references must be a list");
   const references = input.map(forgeReference);
   if (new Set(references.map(({ number }) => number)).size !== references.length) {

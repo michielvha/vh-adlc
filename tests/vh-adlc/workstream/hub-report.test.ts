@@ -82,6 +82,30 @@ test("Mac Markdown keeps archived sessions separate and carries GitHub evidence 
   ]));
 });
 
+test("the observed Markdown input prefers verified states and rejects invalid repository facts", () => {
+  const args = ["--markdown-observations", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const source = {
+    repository: "https://github.com/example/work", markdown: markdown.replace("working | wait", "working | Draft PR #163"),
+    references: [{ kind: "pull-request", number: 163, state: "open" }, { kind: "issue", number: 239, state: "closed" }],
+  };
+  const report = prepared(source, args);
+  expect(report.sessions.map((session: { reference: unknown }) => session.reference)).toEqual(source.references);
+  expect(report.references).toEqual(expect.arrayContaining(source.references));
+  for (const invalid of [
+    { ...source, repository: "https://github.com/example/other" },
+    { ...source, references: [...source.references, source.references[0]] },
+    { ...source, references: [{ kind: "issue", number: 163, state: "draft" }] },
+    { ...source, token: "private-fixture" },
+  ]) {
+    const result = run(invalid, args);
+    expect(result.exitCode).toBe(2);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ status: "refused", reason: "invalid_report" });
+    expect(result.stdout.toString() + result.stderr.toString()).not.toContain("private-fixture");
+  }
+  expect(run(source, [...args, "--markdown"]).exitCode).toBe(2);
+});
+
 test("preparation preserves typed question details and normalizes history to UTC", () => {
   const result = prepared(reportInput());
   expect(result).toMatchObject({
