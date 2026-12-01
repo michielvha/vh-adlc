@@ -1,6 +1,8 @@
 type Choice = { label: string; detail: string; recommended?: boolean; reply?: string };
 
-const choiceMark = /(?:^|\n|(?<=[.!?;]) +)(?:(?:[-*]|\d+[.)]) \*\*([^*\n]+)\*\*[ \t]*:?[ \t]*|([A-Z]|Narrow|Keep going|Replace|Park|Others):\s*)/g;
+const choiceMark = /(?:^|\n|(?<=[.!?;]) +)(?:(?:[-*]|\d+[.)]) \*\*([^*\n]+)\*\*[ \t]*:?|([A-Z]|Narrow|Keep going|Replace|Park|Others):)/g;
+const replyField = /(?:\*\*)?\bReply(?:\*\*)?:(?:\*\*)?\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)(?:\*\*)?\.?(?=[\s,;!?]|$)/gi;
+const recommendationMark = /(?:\*\*)?\bRecommendation(?:\*\*)?:(?:\*\*)?/gi;
 
 function alternatives(text: string) {
   const items: string[] = [];
@@ -25,20 +27,39 @@ function sentence(value: string) {
 }
 
 export function decisionChoices(detail: string) {
-  const reply = /(?:\*\*)?\bReply(?:\*\*)?:(?:\*\*)?\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)/i.exec(detail);
-  const exact = reply?.[1] ?? reply?.[2] ?? reply?.[3];
-  const beforeReply = reply ? detail.slice(0, reply.index).trimEnd() : detail;
-  const recommendation = /(?:\*\*)?\bRecommendation(?:\*\*)?:(?:\*\*)?\s*(.+)$/is.exec(beforeReply);
-  const recommended = recommendation?.[1].trim().replace(/\.$/, "");
-  const body = recommendation ? beforeReply.slice(0, recommendation.index).trimEnd() : beforeReply;
-  const marks = [...body.matchAll(choiceMark)];
+  const replies = [...detail.matchAll(replyField)].map((match) => ({
+    start: match.index, exact: match[1] ?? match[2] ?? match[3],
+  }));
+  const body = detail.replace(replyField, (reply) => " ".repeat(reply.length));
+  const marks = [
+    ...[...detail.matchAll(choiceMark)].map((match) => ({ match, recommendation: false })),
+    ...[...detail.matchAll(recommendationMark)].map((match) => ({ match, recommendation: true })),
+  ].filter(({ match }) => body.slice(match.index, match.index + match[0].length).trim())
+    .sort((a, b) => a.match.index - b.match.index);
   const choices: Choice[] = [];
+  const assigned = new Set<number>();
+  let nextReply = 0;
+  let recommended: string | undefined;
 
-  for (const [index, mark] of marks.entries()) {
-    const value = body.slice(mark.index + mark[0].length, marks[index + 1]?.index).trim();
+  for (const [index, { match: mark, recommendation }] of marks.entries()) {
+    const start = mark.index + mark[0].length;
+    const end = marks[index + 1]?.match.index ?? body.length;
+    const value = body.slice(start, end).trim();
+    if (recommendation) {
+      recommended = value.replace(/\.$/, "") || undefined;
+      continue;
+    }
     const label = mark[1]?.trim().replace(/[:.]$/, "") ?? mark[2];
     if (mark[1] || label !== "Others") {
-      if (label && value) choices.push({ label, detail: value });
+      let reply: (typeof replies)[number] | undefined;
+      while (nextReply < replies.length && replies[nextReply].start < end) {
+        const item = replies[nextReply++];
+        if (!mark[1] || reply || item.start < start || item.exact.length > 500) continue;
+        const lineStart = detail.lastIndexOf("\n", item.start) + 1;
+        if (lineStart <= start || /^[ \t]/.test(detail.slice(lineStart, item.start))) reply = item;
+      }
+      if (reply) assigned.add(reply.start);
+      if (label && (value || reply)) choices.push({ label, detail: value, ...(reply ? { reply: reply.exact } : {}) });
       continue;
     }
     for (const other of alternatives(value)) {
@@ -56,13 +77,14 @@ export function decisionChoices(detail: string) {
     choices.push(selected);
   }
   if (selected) selected.recommended = true;
-  if (exact && exact.length <= 500) {
-    if (selected) selected.reply = exact;
+  const exact = replies.find((reply) => !assigned.has(reply.start) && reply.exact.length <= 500)?.exact;
+  if (exact && !choices.some(({ reply }) => reply === exact)) {
+    if (selected && !selected.reply) selected.reply = exact;
     else choices.push({ label: "Reply recorded in the ledger", detail: "", reply: exact });
   }
 
   return {
-    context: (marks.length ? body.slice(0, marks[0].index) : body).trim(),
+    context: body.slice(0, marks[0]?.match.index).trim(),
     choices,
     ...(recommended && !selected ? { recommendation: recommended } : {}),
   };

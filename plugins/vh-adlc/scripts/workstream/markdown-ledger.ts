@@ -100,7 +100,7 @@ function listItems(lines: string[]) {
     if (!line.trim()) continue;
     const indent = line.length - line.trimStart().length;
     if (indent >= continuationIndent) {
-      items[items.length - 1] += "\n" + line.trim();
+      items[items.length - 1] += "\n" + line.slice(continuationIndent).trimEnd();
       continue;
     }
     const bullet = /^[-*] (.+)$/.exec(line.trimStart());
@@ -123,9 +123,9 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
     let questionText = detail;
     if (targetLine) questionText = questionText.replace(targetLine[0], "\n");
     if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
-    const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/i.exec(questionText);
-    const channel = destination?.[1] ?? destination?.[2] ?? destination?.[3];
-    const parsed = decisionChoices(destination ? questionText.replace(destination[0], "Reply: ") : questionText);
+    const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
+    const channels = [...new Set([...questionText.matchAll(destination)].map((match) => plain(match[1] ?? match[2] ?? match[3])))];
+    const parsed = decisionChoices(questionText.replace(destination, "Reply: "));
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
     const link = href ? URL.parse(href) : null;
     const issueNumbers = new Set([...title.matchAll(/#(\d+)/g)].map((match) => match[1]));
@@ -137,7 +137,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
       reason: plain(parsed.context) || "See the open decision in the ledger.",
       target: (pinnedTarget?.[1] ?? targetText) || null,
       ...(revision ? { targetRevision: revision } : {}),
-      channel: channel ? plain(channel) : null,
+      channel: channels.length === 1 ? channels[0] : null,
       options: parsed.choices.map((choice) => ({ ...choice, label: plain(choice.label), detail: plain(choice.detail) })),
       ...(parsed.recommendation ? { recommendation: plain(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
@@ -167,13 +167,17 @@ const unconfirmedMerge = new RegExp(
 
 function recordedPullRequests(detail: string, localReport: boolean) {
   if (localReport) {
-    if (unconfirmedMerge.test(detail)) return [];
+    const clauses = detail.split(/[.!?;](?:\s+|$)|, (?:but|while) /i);
+    const qualifications = clauses.filter((clause) => unconfirmedMerge.test(clause)).map((clause) =>
+      [...clause.matchAll(/#(\d+)/g)].map((match) => match[1]));
+    const eligible = (number: string) => !qualifications.some((numbers) => !numbers.length || numbers.includes(number));
     const list = reportedMergeList.exec(detail)?.[1];
-    if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => ({ number: match[1], event: "merged" }));
-    const merge = reportedMerge.exec(detail)?.[1];
-    if (merge) return [{ number: merge, event: "merged" }];
-    const delivery = reportedDelivery.exec(detail)?.[1];
-    return delivery ? [{ number: delivery, event: "delivered" }] : [];
+    if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]).filter(eligible)
+      .map((number) => ({ number, event: "merged" }));
+    const merge = reportedMerge.exec(clauses[0])?.[1];
+    if (merge && eligible(merge)) return [{ number: merge, event: "merged" }];
+    const delivery = reportedDelivery.exec(clauses[0])?.[1];
+    return delivery && eligible(delivery) ? [{ number: delivery, event: "delivered" }] : [];
   }
   const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
   const number = merged?.[1] ?? merged?.[2];

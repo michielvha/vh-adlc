@@ -228,6 +228,38 @@ test("Mac Reports accept explicit deliveries and decline corrected or qualified 
   ]);
 });
 
+test("Mac Reports qualify delivery claims against the PR they describe", () => {
+  const section = `## Reports
+- 2026-11-28: The owner merged PR #200. PR #201 remains open.
+- 2026-11-29: PR #202 was merged into main. PR #203 remains open.
+- 2026-11-29: The owner merged PR #204 and PR #205. PR #205 remains open.
+- 2026-11-29: The owner merged PR #206. PR #206 remains open after the dry run.
+- 2026-11-29: The owner merged PR #207. This was only a simulation.
+`;
+  const { deliveries } = prepared(markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n"),
+    ["--markdown", "--workspace", "local", "--workstream", "mac",
+      "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-202", "pr-204", "pr-200"]);
+});
+
+test("Mac Markdown attaches each recorded reply to its own choice", () => {
+  const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?** Choose the next action.",
+    '  - **Keep:** Keep the test. Reply: "keep  the test".',
+    "  - **Park:** Keep the issue open.",
+    '    **Reply in "Worker":** `park  the work`.',
+    "  **Recommendation:** Keep.",
+  ].join("\n"));
+  const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(questions[2]).toMatchObject({
+    reason: "Choose the next action.", channel: "Worker", options: [
+      { label: "Keep", detail: "Keep the test.", recommended: true, reply: "keep  the test" },
+      { label: "Park", detail: "Keep the issue open.", reply: "park  the work" },
+    ],
+  });
+});
+
 test("invalid history bounds identify the field without echoing report contents", () => {
   const input = reportInput();
   for (const data of [

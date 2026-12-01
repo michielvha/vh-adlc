@@ -15,13 +15,13 @@ function prepareMarkdown() {
 - **Cookie wait (#163).**
   Target: PR #163 at 9d51f135.
   Choose a path for the wait.
-  - **A:** Keep the test.
-  - **B:** Park the work.
-  **Recommendation:** A.
-  **Reply in "Worker":** "cookie:  keep".
+  - **Keep:** Keep the test. **Reply in "Worker":** "cookie:  keep".
+  - **Park:** Park the work.
+    **Reply in "Worker":** "cookie:  park".
+  **Recommendation:** Keep.
 
 ## Reports
-- 2026-11-25: [PR #201](https://github.com/example/dashboard-fixture/pull/201#event-42) was merged into main after the checks passed.
+- 2026-11-25: [PR #201](https://github.com/example/dashboard-fixture/pull/201#event-42) was merged into main after the checks passed. PR #207 remains open.
 - 2026-11-26: Delivered PR #202 to the workstream.
 - 2026-11-27: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
 `;
@@ -294,8 +294,10 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(), ["PR #202 delivered", "PR #201 merged"]);
       const recordedQuestion = page.locator('[data-hub-question="cookie"]');
       assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Worker"]);
-      assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["A", "B"]);
-      assert.equal(await recordedQuestion.locator("code").innerText(), "cookie:  keep");
+      assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["Keep", "Park"]);
+      assert.deepEqual(await recordedQuestion.locator("code").evaluateAll((replies) => replies.map((reply) => reply.innerText)),
+        ["cookie:  keep", "cookie:  park"]);
+      assert.match(await recordedQuestion.locator(".recommended-option").innerText(), /^Keep\s+Recommended\b/);
 
       const expiring = await publish(call, 4_000);
       await refresh();
