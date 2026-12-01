@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -280,6 +281,31 @@ macTest("an interrupted owner copy leaves the final path free for the same selec
     expect(readFileSync(destination)).toEqual(bytes);
     expect(f.run(args).exitCode).toBe(2);
     expect(readFileSync(destination)).toEqual(bytes);
+  } finally { f.remove(); }
+});
+
+macTest("owner copy checks the digest selected before both bundle files changed", () => {
+  const f = fixture();
+  try {
+    expect(f.run(["prepare", "--config", f.config, "--bundle"], report).exitCode).toBe(0);
+    const [name] = readdirSync(f.exchangeRoot);
+    const bundle = join(f.exchangeRoot, name);
+    const reportPath = join(bundle, "report.jsonl");
+    const checksumPath = join(bundle, "report.sha256");
+    const selected = readFileSync(checksumPath, "utf8").trim();
+    const destination = join(f.dir, "private.jsonl");
+    const modified = readFileSync(reportPath, "utf8").replace("09:30:00", "09:31:00");
+    const updated = createHash("sha256").update(modified).digest("hex");
+    expect(updated).not.toBe(selected);
+    writeFileSync(reportPath, modified);
+    writeFileSync(checksumPath, updated + "\n");
+    const copy = ["copy", "--config", f.config, "--bundle", bundle, "--to", destination, "--sha256"];
+    const refused = f.run([...copy, selected]);
+    expect(refused.exitCode).toBe(2);
+    expect(JSON.parse(refused.stdout.toString())).toMatchObject({ status: "refused", reason: "invalid_bundle" });
+    expect(() => readFileSync(destination)).toThrow();
+    expect(f.run([...copy, updated]).exitCode).toBe(0);
+    expect(readFileSync(destination, "utf8")).toBe(modified);
   } finally { f.remove(); }
 });
 

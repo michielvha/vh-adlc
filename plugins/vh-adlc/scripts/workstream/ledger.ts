@@ -30,8 +30,8 @@ export type Outcome = {
   source?: string;
 };
 
-export function replyMatchesChat(channel: string, label: string): boolean {
-  return channel === "Orchestrator chat" || channel.toLowerCase() === label.toLowerCase();
+export function replyMatchesChat(channel: string | null, label: string, exact = false): boolean {
+  return channel !== null && ((!exact && channel === "Orchestrator chat") || channel.toLowerCase() === label.toLowerCase());
 }
 
 export function isSessionState(value: unknown): value is SessionState {
@@ -360,7 +360,9 @@ function askList(value: unknown, allowMissingReply = false) {
     if (!Array.isArray(ask.options) || (!allowMissingReply && !ask.options.length)) throw new Error("A pending question needs reply options");
     const options = ask.options.map((input) => {
       const required = allowMissingReply ? ["label", "detail"] : ["label", "detail", "reply"];
-      const option = requireFields(input, required, "Reply option", ["reply", "recommended"]);
+      const optional = allowMissingReply ? ["reply", "recommended", "authorization", "replyChannel"] : ["recommended"];
+      const option = requireFields(input, required, "Reply option", optional);
+      if (option.replyChannel !== undefined && option.reply === undefined) throw new Error("An option channel requires an exact reply");
       if (option.recommended !== undefined && typeof option.recommended !== "boolean") {
         throw new Error("Invalid recommendation flag");
       }
@@ -368,6 +370,8 @@ function askList(value: unknown, allowMissingReply = false) {
         label: line(option.label, "Option label"),
         detail: allowMissingReply && option.detail === "" ? "" : line(option.detail, "Option effect"),
         ...(option.reply === undefined ? {} : { reply: line(option.reply, "Exact reply") }),
+        ...(option.replyChannel === undefined ? {} : { replyChannel: line(option.replyChannel, "Option reply channel") }),
+        ...(option.authorization === undefined ? {} : { authorization: line(option.authorization, "Option authorization") }),
         ...(option.recommended === undefined ? {} : { recommended: option.recommended }),
       };
     });
@@ -384,7 +388,7 @@ function askList(value: unknown, allowMissingReply = false) {
       title: line(ask.title, "Pending question title"),
       reason: line(ask.reason, "Pending question reason"),
       target: line(ask.target, "Decision target"),
-      channel: line(ask.channel, "Reply channel"),
+      channel: allowMissingReply && ask.channel === null ? null : line(ask.channel, "Reply channel"),
       options,
       ...(ask.recommendation === undefined ? {} : { recommendation: line(ask.recommendation, "Recommendation") }),
       ...(source ? { source: source.href } : {}),

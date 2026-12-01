@@ -106,11 +106,12 @@ and restart. A hub run needs a restart before its leaf expires.
 [Firefox certificate authority setup](https://support.mozilla.org/en-US/kb/setting-certificate-authorities-firefox)
 
 ```sh
-"$dashboard" exec hub serve --workspace local --workstream mac --source 'Mac workstream' --store "$store_name"
+repository="https://github.com/OWNER/REPOSITORY"
+"$dashboard" exec hub serve --workspace local --workstream mac --source 'Mac workstream' --store "$store_name" --repository "$repository"
 ```
 
-Add `--repository https://github.com/OWNER/REPOSITORY` at first launch to enable
-matching evidence links. Use the same repository choice on restart. Open the
+Use the repository from the Mac ledger URL at first launch and on restart.
+A store started without a repository needs a new store name for Markdown publication. Open the
 printed HTTPS URL and sign in as `owner` with that
 run's browser password. Keep the administrator secret for the owner terminal.
 It goes into the hidden prompt for each owner command. Stop the hub with
@@ -164,8 +165,14 @@ with `--repository` set to the same canonical repository URL for either Markdown
 The publisher refuses a newly prepared Markdown report if that destination differs or is unset.
 Earlier reports with no recorded repository can still link full matching GitHub URLs.
 If exact choice replies in the ledger name different channels, the dashboard
-shows each channel beside its reply. Put `Authorization: <what this allows>`
-in the relevant choice before its optional exact reply.
+shows each channel beside its reply. On its own indented line before the
+optional reply, put `Authorization: <what this allows>` with the relevant choice.
+
+```markdown
+A: Update the guide.
+   Authorization: Change README and the workflow guide.
+   Reply in "Worker": "update the guide"
+```
 
 ```sh
 bun "$workstream_cli" hub prepare --config "$prepare_record" --bundle \
@@ -181,13 +188,14 @@ Mac Markdown adapter also accepts `--markdown --workspace ID --workstream ID
 text on stdin. The adapter does not fetch the ledger.
 
 Use a mode-`0700` input directory in private owner storage. Select one completed
-bundle and confirm its path and checksum. Give `--to` a new private file path.
+bundle and confirm its path and checksum. Keep that digest in `bundle_sha256`.
+Give `--to` a new private file path and pass the retained digest to `--sha256`.
 An interruption before the final path appears leaves it available for retry.
 If it already exists after an interruption, compare its checksum with the
 selected bundle before publishing. The copy command never replaces it.
 
 ```sh
-"$dashboard" exec hub copy --config "$prepare_record" --bundle "$bundle" --to "$private_report"
+"$dashboard" exec hub copy --config "$prepare_record" --bundle "$bundle" --to "$private_report" --sha256 "$bundle_sha256"
 "$dashboard" exec hub activate --workspace local --workstream mac
 "$dashboard" exec hub publish --workspace local --workstream mac < "$private_report"
 ```
@@ -238,7 +246,7 @@ stale question remains readable with the recorded answer channel and its
 choices. [Claude Remote Control](https://code.claude.com/docs/en/remote-control)
 
 Transfer and administration records are JSON lines with schema version 1.
-`copy` reports `copied` with its SHA-256 or `refused`. The owner commands
+`copy` reports `copied` with its SHA-256 or `refused` with `invalid_bundle` and exit 2. The owner commands
 report `activated`, `withdrawn`, `paired`, `unpaired` or `current` on success
 and `refused` with a reason when the operation is denied.
 

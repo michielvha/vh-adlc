@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initializeLedger, publishLedger } from "../../../plugins/vh-adlc/scripts/workstream/ledger.ts";
-import { startReader } from "../../../plugins/vh-adlc/scripts/workstream/reader.ts";
 
 const [packageEntry, captures, mode] = Bun.argv.slice(2);
 if (!packageEntry || !captures) throw new Error("Pass a playwright-core entry point and capture directory");
@@ -13,6 +11,8 @@ if (mode === "--hub") {
   await hubBrowserJourney({ chromium, firefox }, captures);
   process.exit(0);
 }
+const { initializeLedger, publishLedger } = await import("../../../plugins/vh-adlc/scripts/workstream/ledger.ts");
+const { startReader } = await import("../../../plugins/vh-adlc/scripts/workstream/reader.ts");
 const fixture = new URL("../../../docs/internal/prototypes/workstream-page/fixtures/", import.meta.url);
 const legacy = await Bun.file(new URL("ledger.md", fixture)).text();
 const initial = await Bun.file(new URL("initial.json", fixture)).json();

@@ -220,8 +220,8 @@ case ${1:-} in
       /usr/bin/cmp -s "$info/runtime" "$selected/.verification/runtime" ||
         fail "This revision is already installed with another Bun runtime."
     else
+      /bin/chmod 500 "$scratch/payload"
       /bin/mv "$scratch/payload" "$selected"
-      /bin/chmod 500 "$selected"
     fi
     if [[ ! -e $root/launch.sh && ! -L $root/launch.sh ]]; then
       /usr/bin/install -m 500 "$selected/scripts/workstream/launch.sh" "$root/launch.sh"

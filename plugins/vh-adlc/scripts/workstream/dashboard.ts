@@ -145,8 +145,8 @@ function renderAsks(asks: Question[], title = "Owner questions") {
       return `<article class="ask"><h4>${text(ask.title)}</h4><p>${stateLabel}</p><p>${text(ask.target)}</p></article>`;
     }
     const chat = view?.replyTo;
-    const canSend = chat && replyMatchesChat(ask.channel, chat.label);
-    const destination = canSend ? chat : view?.chatLinks?.find(({ label }) => label.toLowerCase() === ask.channel.toLowerCase());
+    const canSend = chat && replyMatchesChat(ask.channel, chat.label, view?.format === "github-markdown");
+    const destination = canSend ? chat : view?.chatLinks?.find(({ label }) => replyMatchesChat(ask.channel, label, true));
     const openChat = destination?.url ? `<a class="ask-chat-link" href="${text(destination.url)}" target="_blank" rel="noreferrer"
       aria-label="Open chat: ${text(destination.label)}"><span>Open chat</span><span class="ask-chat-name">${text(destination.label)}</span></a>` : "";
     const source = ask.source?.startsWith("https://")
@@ -160,7 +160,8 @@ function renderAsks(asks: Question[], title = "Owner questions") {
         </div>
         ${openChat}
       </div>
-      ${(chat || view?.chatLinks?.length) && !destination ? `<p class="no-exact-reply">Reply in ${text(ask.channel)}. This chat is not connected.</p>` : ""}
+      ${(chat || view?.chatLinks?.length) && !destination ? `<p class="no-exact-reply">${ask.channel
+        ? "Reply in " + text(ask.channel) + ". This chat is not connected." : "Use the recorded reply channels in native chat."}</p>` : ""}
       ${ask.recommendation ? `<p><strong>Ledger recommendation</strong> ${text(ask.recommendation)}</p>` : ""}
       ${ask.options.length ? `<ul class="ask-options">${ask.options.map((option, index) => `
         <li class="choice-row${option.recommended ? " recommended-option" : ""}">
@@ -170,13 +171,15 @@ function renderAsks(asks: Question[], title = "Owner questions") {
               ${option.recommended ? '<span class="recommendation-label">Recommended</span>' : ""}
             </div>
             ${option.detail ? `<p>${text(option.detail)}</p>` : ""}
+            ${option.authorization ? `<p class="option-authority">Allows ${text(option.authorization)}</p>` : ""}
           </div>
           <div class="choice-action">${option.reply ? `
             <div class="reply">
+              ${option.replyChannel ? `<span class="choice-channel">Reply in ${text(option.replyChannel)}</span>` : ""}
               <code>${text(option.reply)}</code>
               ${canSend ? `<button type="button" class="copy send-reply" data-ask="${text(ask.id)}" data-option="${index}"
                 aria-label="Send reply for ${text(option.label)}" ${view?.state !== "current" ? "disabled" : ""}>Send reply</button>`
-                : destination || chat ? "" : `<button type="button" class="copy" aria-label="Copy reply for ${text(option.label)}">Copy reply</button>`}
+                : destination || (chat && ask.channel) ? "" : `<button type="button" class="copy" aria-label="Copy reply for ${text(option.label)}">Copy reply</button>`}
             </div>
             <div class="copy-note" role="status"></div>` : destination ? "" : '<span class="no-exact-reply">No exact reply recorded</span>'}
           </div>
@@ -355,7 +358,7 @@ function prepareReply(event: MouseEvent) {
   const ask = openQuestions(stream).find(({ id }) => id === button.dataset.ask);
   const option = Number(button.dataset.option);
   const choice = ask?.options[option];
-  if (!ask || !choice?.reply || !replyMatchesChat(ask.channel, chat.label)) return;
+  if (!ask || !choice?.reply || !replyMatchesChat(ask.channel, chat.label, view?.format === "github-markdown")) return;
   toSend = { askId: ask.id, revision: stream.revision, option };
   destination.textContent = chat.label;
   destination.href = chat.url;

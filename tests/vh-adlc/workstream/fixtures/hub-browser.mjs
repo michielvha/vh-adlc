@@ -126,12 +126,15 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.equal(await delivery.getByRole("link", { name: /Closed issue.*#40/ }).getAttribute("href"), repository + "/issues/40");
       assert.equal(await delivery.getByRole("link", { name: /9d51f135/ }).getAttribute("href"), repository + "/commit/9d51f135");
       assert.equal(await delivery.locator('a[href*="example.invalid"]').count(), 0);
-      assert.equal(await delivery.locator('a[href$="/issues/163"], a[href$="/issues/999999"]').count(), 0);
+      assert.equal(await delivery.locator('a[href$="/issues/999999"]').count(), 0);
       assert.equal(await delivery.getByRole("link", { name: /Draft pull request.*issue #163/i }).getAttribute("href"),
         repository + "/pull/163");
       assert.match(await delivery.innerText(), /#999999/);
-      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /merge 163/ }).getAttribute("href"),
-        repository + "/pull/163");
+      const explicitIssue = delivery.getByRole("link", { name: /Explicit issue/ });
+      assert.equal(await explicitIssue.getAttribute("href"), repository + "/issues/163");
+      assert.match(await explicitIssue.locator(".reference-icon").getAttribute("aria-label"), /unknown/i);
+      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /merge 164/ }).getAttribute("href"),
+        repository + "/pull/164");
       await snapshot("populated");
       await page.getByRole("button", { name: "Finished", exact: true }).click();
       assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Finished worker"]);

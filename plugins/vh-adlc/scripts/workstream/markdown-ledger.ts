@@ -140,7 +140,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     const parsed = decisionChoices(questionText);
     const replyChoices = parsed.choices.filter(({ reply }) => reply);
     const channel = channels.length === 1 &&
-      (!repository || replyChoices.every(({ replyChannel }) => replyChannel && plain(replyChannel) === channels[0]))
+      replyChoices.every(({ replyChannel }) => replyChannel && plain(replyChannel) === channels[0])
       ? channels[0] : null;
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
     const link = href ? URL.parse(href) : null;
@@ -157,7 +157,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
       options: parsed.choices.map(({ authorization, replyChannel, ...choice }) => ({
         ...choice, label: display(choice.label), detail: display(choice.detail),
         ...(authorization && display(authorization) ? { authorization: display(authorization) } : {}),
-        ...(repository && replyChannel && plain(replyChannel) !== channel ? { replyChannel: plain(replyChannel) } : {}),
+        ...(replyChannel && plain(replyChannel) !== channel ? { replyChannel: plain(replyChannel) } : {}),
       })),
       ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
@@ -239,7 +239,7 @@ function pullEvidence(markdown: string, canonical: string, number: string) {
 function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string, localReport = false) {
   const outcomes: Outcome[] = [];
   const repoUrl = ledgerUrl.replace(/\/issues\/\d+$/, "");
-  const mergeNumbers = new Set<string>();
+  const completed = new Map<string, Outcome>();
   for (const [section, kind] of [["owner decisions", "decision"], ["reports", "built"]] as const) {
     const lines = entries.get(section) ?? [];
     const records = localReport ? listItems(lines).map((item) => "- " + item.replaceAll("\n", " ")) : lines;
@@ -254,17 +254,21 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         if (localReport) continue;
       }
       for (const { number, event } of recordedPullRequests(localReport ? plain(note[2], Infinity) : detail, localReport)) {
-        if (mergeNumbers.has(number)) continue;
+        const previous = completed.get(number);
+        if (previous && !localReport) continue;
         const canonical = `${repoUrl}/pull/${number}`;
         const source = localReport ? pullEvidence(note[2], canonical, number) : canonical;
         if (!source) continue;
-        mergeNumbers.add(number);
-        outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " " + event, detail, recordedAt: date.toISOString(),
-          source });
+        const candidate = { id: "pr-" + number, kind: "built" as const, title: "PR #" + number + " " + event,
+          detail, recordedAt: date.toISOString(), source };
+        const compare = previous && (candidate.recordedAt.localeCompare(previous.recordedAt) ||
+          Number(event === "merged") - Number(previous.title.endsWith(" merged")) ||
+          candidate.source.localeCompare(previous.source ?? "") || candidate.detail.localeCompare(previous.detail));
+        if (compare === undefined || compare > 0) completed.set(number, candidate);
       }
     }
   }
-  return [...new Map(outcomes.map((outcome) => [outcome.id, outcome])).values()];
+  return [...new Map([...outcomes, ...completed.values()].map((outcome) => [outcome.id, outcome])).values()];
 }
 
 function workstreamSections(body: string) {
@@ -275,7 +279,7 @@ function workstreamSections(body: string) {
   return { entries, subSessions, decisions };
 }
 
-function observedReferences(repository: string, lines: string[], history: Outcome[]) {
+function observedReferences(repository: string, lines: string[], activities: string[], history: Outcome[]) {
   const references = new Map<number, ForgeReference>();
   const fields = lines.filter((line) => /^\s*\|.*\|\s*$/.test(line)).slice(2).flatMap(cells);
   for (const field of fields) {
@@ -283,9 +287,15 @@ function observedReferences(repository: string, lines: string[], history: Outcom
       const reference = referenceAt(repository, href);
       if (reference) references.set(reference.number, { ...reference, state: "unknown" });
     }
-  }
-  for (const field of fields) {
     const detail = plain(field.replace(inlineLink, (_full, label, href) => repositoryLink(repository, href) ? label : ""), Infinity);
+    for (const [, label, id] of detail.matchAll(/\b(PR|pull request|issue) #([1-9]\d*)\b/gi)) {
+      const number = Number(id);
+      if (Number.isSafeInteger(number) && !references.has(number)) {
+        references.set(number, { kind: label.toLowerCase() === "issue" ? "issue" : "pull-request", number, state: "unknown" });
+      }
+    }
+  }
+  for (const detail of activities) {
     for (const [, id] of detail.matchAll(/\bdraft (?:PR|pull request) #([1-9]\d*)\b/gi)) {
       const number = Number(id);
       if (Number.isSafeInteger(number)) references.set(number, { kind: "pull-request", number, state: "draft" });
@@ -340,7 +350,7 @@ export function prepareMarkdownReport(body: string, context: MarkdownReportConte
   }));
   const cutoff = new Date(observedAt).toISOString();
   const history = recorded(entries, cutoff, ledgerUrl, true);
-  const references = observedReferences(repository, subSessions, history);
+  const references = observedReferences(repository, subSessions, items.map(({ session }) => session.activity), history);
   for (const reference of observations ?? []) references.set(reference.number, reference);
   const sessions = items.map(({ session, issues }) => {
     const reference = references.get(Number([...issues][0]));
@@ -368,8 +378,9 @@ export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string,
     publishedAt,
     workstream: { id: workstreamId, title: "Mac workstream", description: plain(ledger.title) },
     sessions: items.map(({ session }) => session),
-    asks: ownerQuestions(decisions, items).map((question) => ({
-      ...question, target: question.target ?? "Mac workstream", channel: question.channel ?? "Orchestrator chat",
+    asks: ownerQuestions(decisions, items).map(({ targetRevision, ...question }) => ({
+      ...question, target: question.target && targetRevision
+        ? `${question.target} at ${targetRevision}` : question.target ?? "Mac workstream",
     })),
     outcomes: recorded(entries, publishedAt, url),
   }, { allowMissingReply: true });

@@ -16,7 +16,7 @@ const usage = `Usage:
     [--claude-chat URL] [--chat-label NAME] [--chat-link NAME=URL ...]
   bun cli.ts init|publish|read LEDGER.md
   bun cli.ts hub prepare [--config FILE --bundle [--requested]] [--markdown|--markdown-observations --workspace ID --workstream ID --source LABEL --ledger-url URL --observed-at TIME]
-  bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE
+  bun cli.ts hub copy --config FILE --bundle DIRECTORY --to FILE [--sha256 DIGEST]
   bun cli.ts hub serve --workspace ID --workstream ID --source LABEL --store NAME [--repository URL]
   bun cli.ts hub activate|withdraw|publish --workspace ID --workstream ID [--age-ms MS]
   bun cli.ts hub receipt --workspace ID --workstream ID --store ID --grant ID --event ID
@@ -91,14 +91,14 @@ async function prepare(args: string[]) {
 function copy(args: string[]) {
   try {
     const { values } = parseArgs({
-      args, options: { config: { type: "string" }, bundle: { type: "string" }, to: { type: "string" } },
+      args, options: { config: { type: "string" }, bundle: { type: "string" }, to: { type: "string" }, sha256: { type: "string" } },
     });
     const { config, bundle, to } = values;
     if (!config || !bundle || !to) throw new Error("Copy requires config, bundle and destination");
     const settings = readPreparation(config);
     if (!settings) throw new Error("Missing preparation settings");
     if (settings.ownerUid !== settings.harnessUid) requireInstalledDashboard();
-    const digest = copyReport(settings, bundle, to);
+    const digest = copyReport(settings, bundle, to, values.sha256);
     console.log(JSON.stringify({ schemaVersion: 1, command: "copy", status: "copied", sha256: digest }));
   } catch {
     console.error("Could not verify and copy the report bundle.");

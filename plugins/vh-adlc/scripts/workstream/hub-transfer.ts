@@ -269,12 +269,13 @@ function verifyBundle(root: number, name: string, settings: Preparation) {
   } finally { closeSync(bundle); }
 }
 
-export function copyReport(settings: Preparation, bundle: string, destination: string) {
+export function copyReport(settings: Preparation, bundle: string, destination: string, expectedDigest?: string) {
   parts(bundle);
   parts(destination);
   if (process.getuid!() !== settings.ownerUid || dirname(bundle) !== settings.exchangeRoot ||
       !/^report-[a-f0-9-]{36}$/.test(basename(bundle))) throw new Error("Expected a complete bundle in the exchange");
   const { report, digest } = inExchange(settings, (fd) => verifyBundle(fd, basename(bundle), settings));
+  if (expectedDigest !== undefined && expectedDigest !== digest) throw new Error("Bundle differs from the selected checksum");
   fromDirectory(dirname(destination), [settings.ownerUid], (parent) => {
     inspectPrivate(parent, "directory", settings.ownerUid, settings.ownerUid);
     const staged = join(dirname(destination), ".pending-copy-" + randomUUID());

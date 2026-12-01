@@ -18,6 +18,8 @@ const source = join(temp, "marketplace");
 const packagePaths = [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json", "plugins/vh-adlc"];
 const workstream = "plugins/vh-adlc/scripts/workstream";
 const tests = "tests/vh-adlc/workstream";
+const readerFixtures = ["initial.json", "clear-startup-probe.json", "ledger.md"]
+  .map((file) => "docs/internal/prototypes/workstream-page/fixtures/" + file);
 
 function run(argv: string[], options: { cwd?: string; capture?: boolean; input?: Uint8Array; extraEnv?: Record<string, string> } = {}) {
   const result = Bun.spawnSync(argv, { cwd: options.cwd ?? repo, stdin: options.input ? new Blob([Buffer.from(options.input)]) : "ignore",
@@ -29,7 +31,7 @@ function run(argv: string[], options: { cwd?: string; capture?: boolean; input?:
 try {
   const git = (...args: string[]) => run(["/usr/bin/git", ...args], { capture: true });
   const sha = git("rev-parse", "--verify", "HEAD").toString().trim();
-  if (git("status", "--porcelain", "--", ...packagePaths, tests).length) {
+  if (git("status", "--porcelain", "--", ...packagePaths, tests, ...readerFixtures).length) {
     throw new Error("Commit the selected package and verification files before verifying the installed snapshot");
   }
   mkdirSync(source, { mode: 0o700 });

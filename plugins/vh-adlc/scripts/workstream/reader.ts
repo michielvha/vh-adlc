@@ -152,7 +152,7 @@ export async function startReader(source: WorkstreamSource) {
     const ask = snapshot.asks?.find(({ id, status }) => id === input.askId && (status === undefined || status === "open"));
     const reply = ask?.options[input.option]?.reply;
     if (!ask || !reply) return response("This choice has no exact reply in the current ledger.", "text/plain", 422);
-    if (!replyMatchesChat(ask.channel, replies.label)) {
+    if (!replyMatchesChat(ask.channel, replies.label, latest.format === "github-markdown")) {
       return response("This question names a different chat.", "text/plain", 409);
     }
 

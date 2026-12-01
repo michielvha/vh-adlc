@@ -169,7 +169,7 @@ For a Markdown ledger, use `--markdown-observations` with the ledger binding and
 send the ledger text and same-repository reference facts together as JSON. Record
 an unknown state when a known item's check failed and send an empty array
 when no items were checked. In an open decision, put `Authorization: <what this allows>`
-with the choice it applies to, before its optional exact reply.
+on its own indented line with the choice, before its optional exact reply.
 [Dashboard report input](../scripts/workstream/README.md#prepare-and-publish-a-report)
 Report its completed path and SHA-256 to the owner on request. Leave the routine
 pass quiet. The CLI rereads the opt-in before finalizing a bounded report in the named exchange root.
