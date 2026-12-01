@@ -587,36 +587,43 @@ use the recorded answer channel or find the original question in native chat.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not met.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned not met.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not met.
 - [ ] AC-02: Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not verified.
 - [ ] AC-03: Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not met.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned not met.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not met.
 - [ ] AC-04: Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not verified.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not verified.
 - [ ] AC-05: Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned not verified.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned not verified.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned not verified.
 - [ ] AC-06: Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned met.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned met.
 - [ ] AC-08: Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned met.
       Evidence: Independent implementation review R-33 at `eee113ce` returned met.
       Evidence: Independent implementation review R-34 at `ba1e6d26` returned met.
       Evidence: Independent implementation review R-35 at `5878dcb6` returned met.
+      Evidence: Independent implementation review R-36 at `14cf9ebb` returned met.
 
 ## Test Plan
 
@@ -668,6 +675,7 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
       Evidence: At `eee113ce` the local installed-package verifier passed 156 tests, strict TypeScript, both marketplace installs, both bundles, and the trusted Chromium desktop and Firefox phone journeys. A read-only preparation from the live Mac ledger returned 17 sessions, no open decisions and nine recorded deliveries, including PR #200 dated 2026-11-27. Physical sleep remains open at the owner's request.
       Evidence: At `ba1e6d26` the local installed-package verifier passed 159 tests, strict TypeScript, both marketplace installs, both bundles, and the trusted Chromium desktop and Firefox phone journeys. The package checks also passed with writes to the checkout blocked. A read-only preparation from the live Mac ledger returned 17 sessions, no open decisions and nine recorded deliveries, including PR #200 dated 2026-11-27. Physical sleep remains open at the owner's request.
       Evidence: At `e8721b34` all 159 tests and both browser journeys passed using the full pinned Playwright Chromium and Firefox builds with certificate validation enabled and both executable overrides unset. Chromium Page zoom at 200 percent gave a 720 CSS pixel viewport and a 720 CSS pixel document width, with keyboard focus on Needs you. The live Mac ledger preparation still returned 17 sessions and nine deliveries.
+      Evidence: At `14cf9ebb` all 161 tests and both trusted browser journeys passed. The installed dashboard retained the dated delivery when another PR remained open. Each recorded choice retained its exact reply and the recommended choice stayed marked.
 
 - [x] T18 `tests/vh-adlc/workstream/hub-{store,server,cli}.test.ts`, `tests/vh-adlc/workstream/fixtures/hub-browser.mjs`, `tests/vh-adlc/workstream/fixtures/private-hub.mjs` - Add failing cases for both providers, matched pairing and unpairing, stale confirmations, scheduled link recovery, held Fresh responses and safe app handoff (AC-02, AC-03, AC-05, AC-06, AC-08).
       Evidence: The focused store, server and owner CLI suite failed five new cases on the missing Codex path and pairing protocol. A held Chrome response also marked an expired report Fresh before the wake fix.
@@ -748,6 +756,7 @@ None.
 | 2026-12-01 | R-33 | implementation | `eee113cedd074e30746c1c88edd3aa31b35685c0` | gpt-6.2-sol | procedural | 1 met, 3 not met, 3 not verified |
 | 2026-12-01 | R-34 | implementation | `ba1e6d261820ebdf78751d9afc2617293ba8932c` | gpt-6.2-sol | procedural | 3 met, 2 not met, 2 not verified |
 | 2026-12-01 | R-35 | implementation | `5878dcb6c8ed524d81e9f037ffc67c5f9eb393d3` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
+| 2026-12-01 | R-36 | implementation | `14cf9ebb3c839dcefea98630d54c3aaa02831e68` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
 
 ### R-1
 
@@ -3716,6 +3725,50 @@ SEVERITY: should-fix
 WHERE: AC-03, Design > Preparation and publishing, Design > Dashboard and native links, Test Plan > AC-03, `plugins/vh-adlc/scripts/workstream/decision-choices.ts:27-32`
 EVIDENCE: A Markdown question with nested Keep and Park choices and a reply on each choice produced Keep and “Reply recorded in the ledger” in the installed dashboard. The parser stops at the first reply and discards the following choice, its reply and the recommendation.
 PROPOSAL: Parse the choice boundaries before extracting replies. Preserve each reply with its choice, and verify that both choices and the recommendation survive preparation and rendering.
+
+### R-36
+
+CRITERION: AC-01 The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
+VERDICT: not met
+EVIDENCE: At `14cf9ebb`, the installed Chromium desktop and Firefox phone journeys passed their queue and history checks. In a separate fixture, `hub prepare --markdown` received a dated entry recording both a merge and a delivery. The installed Chromium dashboard showed the merge and omitted the delivery. The 200 percent browser zoom rehearsal remains unverified.
+
+CRITERION: AC-02 Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
+VERDICT: not verified
+EVIDENCE: At `14cf9ebb`, the installed CLI prepared routine and requested bundles before the hub started. The private copy matched the prepared bytes. A real owner PTY declined one publication, then approved the exact report in a separate invocation, and the dashboard showed it. The store and browser suites passed replay, conflict and expiry checks. Transfer across separate UIDs and physical sleep across the report cutoff remain unverified.
+
+CRITERION: AC-03 Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
+VERDICT: not met
+EVIDENCE: At `14cf9ebb`, the installed Chromium dashboard showed both lettered choices from a prepared Markdown question. Choice A retained its exact reply and choice B lost its recorded reply. The browser fixtures passed scheduled link recovery and retired-route refusal. Signed-in Claude navigation, the actual Codex desktop handoff and physical sleep remain unverified.
+
+CRITERION: AC-04 Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
+VERDICT: not verified
+EVIDENCE: At `14cf9ebb`, the installed browser journeys recorded zero unexpected page requests. The current and preceding packages produced byte-identical `publish <ledger>` and `read <ledger>` output and all four commands exited 0. The suite exercised disabled and rejected preparation. A full status and dated-answer pass with preparation enabled and disabled, and network monitoring across the hub, preparer and publisher, remain unverified.
+
+CRITERION: AC-05 Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
+VERDICT: not verified
+EVIDENCE: At `14cf9ebb`, the installed verifier passed 161 tests and both browser journeys with TLS validation enabled. Neither browser sent an HTTP request to the three replacement listeners on the retired port. Firefox first failed at sandbox initialization and passed with child sandboxing disabled in the disposable fixture. Live and stopped-state checks from a separate non-admin UID remain unverified.
+
+CRITERION: AC-06 Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
+VERDICT: met
+EVIDENCE: At `14cf9ebb`, the server and store suites passed role and scope refusals, byte-identical state on binding refusals, and rejection of retired-grant publication and pairing. In a separate installed fixture, owner PTYs activated and withdrew a grant over the real Unix socket. Publication and pairing were refused without an active grant. The administrator retrieved the original publication receipt after withdrawal.
+
+CRITERION: AC-08 Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
+VERDICT: met
+EVIDENCE: The installed `14cf9ebb` and `a6886b6f` packages each reopened their own same-named store with both receipt types intact. A working current link returned 409 without a destination after restart and again after grant activation. The authenticated view retained the report as Stale. A separate empty store rejected a prior-store submission and rebuilt from a newly prepared report confirmed in an owner PTY.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-01, Design > Preparation and publishing, Test Plan > AC-01, `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:168-180`
+EVIDENCE: A dated Reports item read “PR #514 was merged. Delivered PR #515 to the workstream.” The installed dashboard showed `PR #514 merged` and had no delivery for PR #515. The standalone event checks examine only the first clause.
+PROPOSAL: Recognize each explicitly recorded event in a dated item and apply qualifications to the event they describe. Add a check that both entries reach delivery history.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-03, Design > Preparation and publishing, Design > Dashboard and native links, Test Plan > AC-03, `plugins/vh-adlc/scripts/workstream/decision-choices.ts:52-63,79-84`
+EVIDENCE: A Markdown question gave choices `A:` and `B:`, each with an exact reply in the same recorded answer channel. The installed dashboard displayed `release:  keep` under A and no reply under B. The per-choice parser skips lettered options and the fallback preserves only the first unassigned reply.
+PROPOSAL: Attach exact replies to their enclosing lettered choices while preserving support for a separate question-level reply. Verify both reply strings in the prepared report and rendered dashboard.
 
 ## Sources
 
