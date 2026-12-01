@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { advanceEffectiveClock, type ClockSample, type HubClock } from "./hub-clock";
 import { parsePrepared } from "./hub-transfer";
-import { maxHubReportBytes, reportInstant, type HubReport } from "./ledger";
+import { HistoryRangeError, maxHubReportBytes, reportInstant, type HubReport } from "./ledger";
 import { isNativeChatProvider, nativeChatProviders, nativeChatUrl, pairingProtocol } from "./native-chat";
 
 export type HubBinding = Pick<HubReport, "workspaceId" | "workstreamId" | "source"> & { repository?: string };
@@ -133,17 +133,12 @@ export class HubStore {
     }
   }
 
-  #run<T>(access: HubAccess, role: HubAccess["role"], action: (state: State, now: ClockSample) => T): T {
+  #run<T>(access: HubAccess, role: HubAccess["role"], action: (state: State) => T): T {
     this.#authorize(access, role);
     const result = this.#db.transaction(() => {
       const state = this.#state();
-      const now = this.#clock();
-      if (state.grant) {
-        state.grant.clock = advanceEffectiveClock(state.grant.clock, now);
-        this.#save(state);
-      }
       try {
-        return { value: action(state, now) };
+        return { value: action(state) };
       } catch (error) {
         // Recorded elapsed time must survive ordinary refusals. Unexpected failures
         // still roll back the entire transaction, including any data or receipt.
@@ -155,10 +150,19 @@ export class HubStore {
     return result.value;
   }
 
-  #mutate<T>(access: HubAccess, input: Input, action: (state: State, now: ClockSample) => T): T {
+  #mutate<T>(access: HubAccess, input: Input, action: (state: State) => T): T {
     this.#authorize(access, "admin");
     version(input);
     return this.#run(access, "admin", action);
+  }
+
+  #advanceClock(state: State) {
+    const now = this.#clock();
+    if (state.grant) {
+      state.grant.clock = advanceEffectiveClock(state.grant.clock, now);
+      this.#save(state);
+    }
+    return now;
   }
 
   #store(state: State, input: Input) {
@@ -185,24 +189,27 @@ export class HubStore {
   }
 
   metadata(access: HubAccess) {
-    return this.#run(access, "admin", (state) => ({
-      schemaVersion: 1 as const, ...this.#binding, storeId: state.storeId,
-      pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true, grantGeneration: state.grantGeneration,
-      grantId: state.grant?.id ?? null, maxAgeMs: state.grant?.maxAgeMs ?? null, revision: state.revision,
-    }));
+    return this.#run(access, "admin", (state) => {
+      this.#advanceClock(state);
+      return {
+        schemaVersion: 1 as const, ...this.#binding, storeId: state.storeId,
+        pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true, grantGeneration: state.grantGeneration,
+        grantId: state.grant?.id ?? null, maxAgeMs: state.grant?.maxAgeMs ?? null, revision: state.revision,
+      };
+    });
   }
 
   activate(access: HubAccess, input: Input) {
-    return this.#mutate(access, input, (state, now) => {
-      const generation = id(input, "grantGeneration");
+    return this.#mutate(access, input, (state) => {
       if (input.storeId !== undefined) this.#store(state, input);
+      const generation = id(input, "grantGeneration");
       if (generation !== state.grantGeneration) conflict("grantGeneration");
       const maxAgeMs = input.maxAgeMs === undefined ? defaultMaxAgeMs : input.maxAgeMs;
       if (typeof maxAgeMs !== "number" || !Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0 || maxAgeMs > maxAgeLimit) {
         throw new HubFault(422, "invalid_report", "maxAgeMs");
       }
       const grantId = randomUUID();
-      state.grant = { id: grantId, maxAgeMs, clock: now };
+      state.grant = { id: grantId, maxAgeMs, clock: this.#clock() };
       state.grantGeneration = randomUUID();
       this.#save(state);
       this.#db.run("DELETE FROM attempts");
@@ -224,8 +231,9 @@ export class HubStore {
   }
 
   issueAttempt(access: HubAccess, input: Input) {
-    return this.#mutate(access, input, (state, now) => {
+    return this.#mutate(access, input, (state) => {
       const grant = this.#active(state, input);
+      const now = this.#advanceClock(state);
       if (input.baseRevision !== state.revision) conflict("baseRevision");
       const observed = utc(input, "observedAt");
       const remaining = this.#usable(state, grant, observed, now);
@@ -240,8 +248,10 @@ export class HubStore {
   publish(access: HubAccess, raw: string) {
     this.#authorize(access, "admin");
     const input = parseHubRequest(raw);
-    return this.#mutate(access, input, (state, now): PublicationReceipt => {
+    return this.#mutate(access, input, (state): PublicationReceipt => {
       const grant = this.#active(state, input);
+      // Retain a forward wall-clock step even if it is corrected during validation.
+      this.#advanceClock(state);
       const eventId = id(input, "eventId");
       const digest = hash(raw);
       const previous = this.#db.query<{ digest: string; value: string }, [string, string]>(
@@ -264,7 +274,7 @@ export class HubStore {
       let report: HubReport;
       try { report = parsePrepared(input.prepared); }
       catch (error) {
-        const field = error instanceof Error && error.message.includes("historyRange") ? "historyRange" : "report";
+        const field = error instanceof HistoryRangeError ? "historyRange" : "report";
         throw new HubFault(422, "invalid_report", field);
       }
       if (report.workspaceId !== this.#binding.workspaceId) throw new HubFault(422, "scope_mismatch", "workspaceId");
@@ -272,6 +282,7 @@ export class HubStore {
       if (report.source !== this.#binding.source) throw new HubFault(422, "scope_mismatch", "source");
       const observed = Date.parse(report.observedAt);
       if (observed !== attempt.observed || utc(input, "observedAt") !== observed) conflict("observedAt");
+      const now = this.#advanceClock(state);
       this.#usable(state, grant, observed, now);
       if (now.continuousMs >= attempt.deadline) throw new HubFault(422, "expired_report", "observedAt");
       state.publication = { grantId: grant.id, report };
@@ -288,6 +299,7 @@ export class HubStore {
   receipt(access: HubAccess, input: Input) {
     return this.#run(access, "admin", (state): PublicationReceipt | null => {
       this.#store(state, input);
+      this.#advanceClock(state);
       const row = this.#db.query<{ value: string }, [string, string]>(
         "SELECT value FROM publication_receipts WHERE grant_id = ? AND event_id = ?",
       ).get(id(input, "grantId"), id(input, "eventId"));
@@ -310,6 +322,7 @@ export class HubStore {
     if (input.pairingProtocol !== pairingProtocol) throw new HubFault(422, "unsupported_api", "pairingProtocol");
     return this.#run(access, "admin", (state): PairingReceipt => {
       const grant = this.#active(state, input);
+      this.#advanceClock(state);
       const requestId = id(input, "requestId");
       const digest = hash(operation + "\n" + raw);
       const prior = this.#db.query<{ digest: string; value: string }, [string, string]>(
@@ -351,6 +364,7 @@ export class HubStore {
   inspectQuestion(access: HubAccess, input: Input) {
     return this.#run(access, "admin", (state) => {
       const grant = this.#active(state, input);
+      this.#advanceClock(state);
       if (input.revision !== state.revision || state.publication?.grantId !== grant.id) conflict("revision");
       if (!this.#remainingView(state)) throw new HubFault(422, "expired_report", "observedAt");
       const questionId = id(input, "questionId");
@@ -363,6 +377,7 @@ export class HubStore {
 
   view(access: HubAccess) {
     return this.#run(access, "browser", (state) => {
+      this.#advanceClock(state);
       const report = state.publication?.report ?? null;
       const remainingMs = this.#remainingView(state);
       const pairings = remainingMs ? this.#db.query<{ questionId: string; pairingId: string }, []>(
@@ -378,8 +393,9 @@ export class HubStore {
 
   redirect(access: HubAccess, input: Input) {
     return this.#run(access, "browser", (state) => {
-      if (input.storeId !== state.storeId || !state.grant || input.grantId !== state.grant.id ||
-          input.revision !== state.revision || !this.#remainingView(state) ||
+      if (input.storeId !== state.storeId || !state.grant || input.grantId !== state.grant.id) return null;
+      this.#advanceClock(state);
+      if (input.revision !== state.revision || !this.#remainingView(state) ||
           typeof input.questionId !== "string" || !state.publication?.report.questions.some(({ id }) => id === input.questionId)) {
         return null;
       }

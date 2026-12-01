@@ -20,7 +20,14 @@ function fixture(run: (value: ReturnType<typeof setup>) => void) {
 
 function setup(path: string) {
   const clock = { wallMs: start, continuousMs: 1_000 };
-  const open = () => new HubStore(path, binding, () => ({ ...clock }));
+  let afterSample: (() => void) | undefined;
+  const open = () => new HubStore(path, binding, () => {
+    const sample = { ...clock };
+    const callback = afterSample;
+    afterSample = undefined;
+    callback?.();
+    return sample;
+  });
   let hub = open();
   const activate = (maxAgeMs = age) => {
     const { storeId, grantGeneration } = hub.metadata(admin);
@@ -40,6 +47,7 @@ function setup(path: string) {
   };
   return {
     path, clock, activate, issue, prepared, get hub() { return hub; },
+    afterNextSample: (callback: () => void) => { afterSample = callback; },
     close: () => hub.close(),
     restart: () => { hub.close(); hub = open(); },
   };
@@ -111,6 +119,45 @@ test("restart retires links and preserves same-store receipts but never accepts 
     fault(() => other.receipt(admin, request), 409, "scope_mismatch", "storeId");
     expect(other.view(browser).state).toBe("empty");
   } finally { other.close(); }
+}));
+
+test("publish resamples both clocks before commit and leaves no receipt for a refused attempt", () => {
+  for (const step of [
+    { wallMs: 999, continuousMs: 1_000, reason: "expired_report" },
+    { wallMs: -1, continuousMs: 1, reason: "invalid_report" },
+  ]) fixture(({ hub, activate, issue, afterNextSample, clock }) => {
+    const grant = activate(1_000);
+    const request = issue(grant, "late");
+    afterNextSample(() => { clock.wallMs += step.wallMs; clock.continuousMs += step.continuousMs; });
+    fault(() => hub.publish(admin, JSON.stringify(request)), 422, step.reason, "observedAt");
+    expect(hub.receipt(admin, request)).toBeNull();
+    expect(hub.view(browser)).toMatchObject({ revision: 0, report: null });
+  });
+});
+
+test("wrong-store requests leave an active store byte-for-byte unchanged", () => fixture(({ hub, activate, issue, path, clock }) => {
+  const grant = activate();
+  const request = issue(grant, "event");
+  hub.publish(admin, JSON.stringify(request));
+  const { grantGeneration } = hub.metadata(admin);
+  const wrong = { ...request, storeId: "other-store", grantGeneration, pairingProtocol: 2 };
+  const before = readFileSync(path);
+  clock.wallMs += 1_000;
+  clock.continuousMs += 1_000;
+  for (const refuse of [
+    () => hub.receipt(admin, wrong),
+    () => hub.activate(admin, wrong),
+    () => hub.withdraw(admin, wrong),
+    () => hub.issueAttempt(admin, wrong),
+    () => hub.publish(admin, JSON.stringify(wrong)),
+    () => hub.pair(admin, "remove", wrong),
+    () => hub.inspectQuestion(admin, wrong),
+  ]) {
+    fault(refuse, 409, "scope_mismatch", "storeId");
+    expect(readFileSync(path).equals(before)).toBe(true);
+  }
+  expect(hub.redirect(browser, wrong)).toBeNull();
+  expect(readFileSync(path).equals(before)).toBe(true);
 }));
 
 test("startup rejects a populated preceding store or foreign database without altering bytes", () => {

@@ -92,6 +92,8 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.deepEqual(await page.locator("[data-hub-question] h3").allTextContents(), ["Cookie wait", "Unassigned question"]);
       assert.equal(await page.locator(".session:visible").count(), 0);
       await page.getByText("Recommended", { exact: true }).waitFor();
+      assert.match(await page.locator('[data-hub-question="cookie"]').innerText(),
+        /Narrow keeps the longer wait documented while leaving the test in place/);
       assert.equal(await page.getByText("cookie: park", { exact: true }).count(), 1);
       await snapshot("needs-you");
       assert.equal(native.length, 0);
@@ -249,6 +251,13 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.goto(hub.url.href);
       await status("Fresh").waitFor();
       assert.equal(await page.getByRole("link", { name: "Open chat" }).count(), 0);
+
+      const deliveryEvidence = page.locator("#built-outcomes a");
+      await deliveryEvidence.focus();
+      await publish(call, 120_000, { deliveries: [] });
+      await refresh();
+      await deliveryEvidence.waitFor({ state: "detached" });
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
 
       const expiring = await publish(call, 4_000);
       await refresh();

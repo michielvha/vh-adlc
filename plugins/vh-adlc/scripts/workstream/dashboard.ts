@@ -471,9 +471,6 @@ function privateDashboard(config: BrowserConfig) {
   }
 
   function renderQuestions(report: HubReport) {
-    if (questions.contains(document.activeElement) && document.activeElement?.matches("[data-native-chat]")) {
-      focusQueueHeading();
-    }
     questions.hidden = filter !== "all" && filter !== "attention";
     const list = element("workstream-question-list");
     const names = new Map(report.sessions.map(({ id, name }) => [id, name]));
@@ -491,7 +488,7 @@ function privateDashboard(config: BrowserConfig) {
         <div><dt>Revision</dt><dd>${text(question.targetRevision ?? "Not recorded")}</dd></div>
         <div><dt>Answer channel</dt><dd>${text(question.channel ?? "Not recorded")}</dd></div>
       </dl>
-      ${question.recommendation && !question.options.some(({ recommended }) => recommended)
+      ${question.recommendation
         ? `<p><strong>Recommendation</strong> ${text(question.recommendation)}</p>` : ""}
       ${question.options.length ? `<ul class="ask-options">${question.options.map((option) => `
         <li class="choice-row${option.recommended ? " recommended-option" : ""}">
@@ -554,6 +551,7 @@ function privateDashboard(config: BrowserConfig) {
   }
 
   function renderReport(report: HubReport) {
+    const focused = document.activeElement;
     const active = report.sessions.filter(({ state }) => state === "active");
     const blocked = report.sessions.find(({ state }) => state === "blocked");
     const lead = blocked ?? active[0];
@@ -577,6 +575,7 @@ function privateDashboard(config: BrowserConfig) {
     metrics(report);
     renderQuestions(report);
     renderQueue(report);
+    if (focused && !focused.isConnected && document.activeElement === document.body) focusQueueHeading();
   }
 
   function renderStatus() {

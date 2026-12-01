@@ -153,14 +153,27 @@ function reportOutcomes(input: unknown, observedAt: string, deliveries: boolean)
   });
 }
 
+export class HistoryRangeError extends Error {
+  constructor() { super("Invalid historyRange"); }
+}
+
+function historyBounds(value: unknown) {
+  try {
+    const range = requireFields(value, [], "historyRange", ["start", "end"]);
+    const start = "start" in range ? reportInstant(range.start, "historyRange start") : undefined;
+    const end = "end" in range ? reportInstant(range.end, "historyRange end") : undefined;
+    if ((!start && !end) || (start && end && start > end)) throw new HistoryRangeError();
+    return { start, end };
+  } catch {
+    throw new HistoryRangeError();
+  }
+}
+
 export function prepareHubReport(input: unknown) {
   if (input && typeof input === "object" && "historyCoverage" in input &&
       input.historyCoverage === "complete" && Object.hasOwn(input, "historyRange")) {
     const { historyRange, ...report } = input as Record<string, unknown>;
-    const range = requireFields(historyRange, [], "historyRange", ["start", "end"]);
-    const start = "start" in range ? reportInstant(range.start, "historyRange start") : undefined;
-    const end = "end" in range ? reportInstant(range.end, "historyRange end") : undefined;
-    if (!start && !end) throw new Error("historyRange requires a declared bound");
+    const { start, end } = historyBounds(historyRange);
     return validateHubReport({
       ...report, historyCoverage: "partial", ...(start && end ? { historyRange: { start, end } } : {}),
     });
@@ -184,10 +197,8 @@ export function validateHubReport(input: unknown) {
   }
   let historyRange: { start: string; end: string } | undefined;
   if (Object.hasOwn(row, "historyRange")) {
-    const range = requireFields(row.historyRange, ["start", "end"], "historyRange");
-    const start = reportInstant(range.start, "historyRange start");
-    const end = reportInstant(range.end, "historyRange end");
-    if (start > end || coverage !== "partial") throw new Error("Invalid historyRange");
+    const { start, end } = historyBounds(row.historyRange);
+    if (!start || !end || coverage !== "partial") throw new HistoryRangeError();
     historyRange = { start, end };
   }
   return {

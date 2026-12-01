@@ -121,7 +121,7 @@ export function owner(hub) {
   };
 }
 
-export async function publish(call, age = 120_000) {
+export async function publish(call, age = 120_000, overrides = {}) {
   const metadata = await call("meta");
   const { storeId, grantId } = await call("activate", { storeId: metadata.storeId, grantGeneration: metadata.grantGeneration, maxAgeMs: age });
   const { revision: baseRevision } = await call("meta");
@@ -137,6 +137,7 @@ export async function publish(call, age = 120_000) {
     questions: [
       { id: "cookie", sessionId: "worker", title: "Cookie wait", reason: "Choose how to proceed",
         target: "PR #163", targetRevision: "9d51f135", channel: "Orchestrator chat",
+        recommendation: "Narrow keeps the longer wait documented while leaving the test in place.",
         options: [{ id: "narrow", label: "Narrow", detail: "Document 35 seconds", authorization: "Update docs", recommended: true, reply: "cookie: narrow" },
           { id: "park", label: "Park", detail: "Keep the issue open", reply: "cookie: park" }] },
       { id: "unknown", sessionId: null, title: "Unassigned question", reason: '<img src="https://example.invalid/bad">', options: [] },
@@ -144,6 +145,7 @@ export async function publish(call, age = 120_000) {
     deliveries: [{ id: "d", title: "First delivered patch", recordedAt: "2026-11-26T00:00:00.000Z",
       recordedPrecision: "day", source: repository + "/pull/1" }],
     decisions: [{ id: "s", title: "Schedule decision", recordedAt: "2026-11-27T21:00:00.000Z", source: "https://example.invalid/ignore" }],
+    ...overrides,
   };
   const prepared = JSON.stringify({ schemaVersion: 1, command: "prepare", status: "prepared", report }) + "\n";
   const { revision } = await call("publish", { ...selectors, attemptId, prepared, eventId: crypto.randomUUID() });

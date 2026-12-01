@@ -94,10 +94,22 @@ function workItems(lines: string[], localReport = false) {
 }
 
 function decisionBullets(lines: string[]) {
-  return lines.flatMap((line) => {
-    const match = /^\s*[-*] (\*\*(.+?)\*\*\s*(.*)|(.+))$/.exec(line);
-    if (!match) return [];
-    return [{ title: match[2] ?? match[4], detail: match[3] ?? "" }];
+  const items: string[] = [];
+  let continuationIndent = Infinity;
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent >= continuationIndent) {
+      items[items.length - 1] += " " + line.trim();
+      continue;
+    }
+    const bullet = /^[-*] (.+)$/.exec(line.trimStart());
+    continuationIndent = bullet ? indent + 2 : Infinity;
+    if (bullet) items.push(bullet[1]);
+  }
+  return items.map((item) => {
+    const bold = /^\*\*(.+?)\*\*\s*(.*)$/.exec(item);
+    return { title: bold?.[1] ?? item, detail: bold?.[2] ?? "" };
   });
 }
 
@@ -141,7 +153,7 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         if (localReport) continue;
       }
       const merged = (localReport
-        ? /^(?:PR #(\d+) (?:was )?merged|(?:the )?(?:owner|orchestrator) merged (?:PR )?#(\d+))(?=[.!,;:\s]|$)/i
+        ? /^(?:PR #(\d+) (?:was )?merged|(?:the )?(?:owner|orchestrator) merged (?:PR )?#(\d+))\.?$/i
         : /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i).exec(detail);
       const number = merged?.[1] ?? merged?.[2];
       if (!number || mergeNumbers.has(number)) continue;

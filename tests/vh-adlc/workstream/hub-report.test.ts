@@ -122,6 +122,7 @@ test("Mac Reports retain the day of recorded merges and order deliveries that sh
 - 2026-11-27: The owner merged PR #200.
 - 2026-11-27: Schedule a review of the note ‘the owner merged PR #202’.
 - 2026-11-27: Unchecked claim: owner merged PR #203.
+- 2026-11-27: PR #204 merged in the example, but remains open in this workstream.
 `;
   const document = markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n");
   const parsed = prepared(document, ["--markdown", "--workspace", "local", "--workstream", "mac",
@@ -144,4 +145,36 @@ test("typed preparation classifies an explicitly bounded source as partial works
   const onlyStart = prepared({ ...full, historyRange: { start: full.historyRange.start } });
   expect(onlyStart.historyCoverage).toBe("partial");
   expect(onlyStart.historyRange).toBeUndefined();
+});
+
+test("wrapped Mac decisions retain their choices, recommendation, reply and channel", () => {
+  const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?** We need a decision. A: Keep the test.",
+    "  B: Park the work.",
+    "  Recommendation: A.",
+    '  Reply in "Worker": `keep  the test`.',
+    "- **Separate question.** Ask the owner.",
+  ].join("\n"));
+  const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(questions.slice(2)).toMatchObject([
+    { title: "Which next step?", reason: "We need a decision.", channel: "Worker", options: [
+      { label: "A", detail: "Keep the test.", recommended: true, reply: "keep  the test" },
+      { label: "B", detail: "Park the work." },
+    ] },
+    { title: "Separate question.", channel: null, options: [] },
+  ]);
+});
+
+test("invalid history bounds identify the field without echoing report contents", () => {
+  const input = reportInput();
+  for (const data of [
+    { ...input, historyCoverage: "complete", historyRange: { start: "private-fixture-value" } },
+    { ...input, historyRange: { start: observedAt, end: input.historyRange.end } },
+  ]) {
+    const result = run(data);
+    expect(result.exitCode).toBe(2);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ reason: "invalid_report", field: "historyRange" });
+    expect(result.stdout.toString() + result.stderr.toString()).not.toContain("private-fixture-value");
+  }
 });
