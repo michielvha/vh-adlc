@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: draft
 status_description: "The simulated native trials ran in both clients. Independent review found SDK isolation and draft fixture gaps that block readiness."
 issue: null
 branch: feat/shared-domain-terminology
