@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revising the Mac dashboard criteria to cover the shipped queue controls and GitHub observations."
+status: planned
+status_description: "Owner accepted the revised Mac milestone at 1978ad9e after independent spec review R-40."
 branch: prototype/workstream-page
 issue: null
 goal: "An owner opens a private Mac dashboard, sees the orchestrator's current workstream report and choices, and can open the local Codex chat or Claude chat the owner verified for a decision."
@@ -878,6 +878,7 @@ None.
 | 2026-12-01 | R-38 | spec | `283b136937b253be63a9fb41ca62b043f1df2ec0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
 | 2026-12-01 | R-39 | spec | `14433391bfb3ed0ee9730026d1f4478ad7e647d4` | gpt-6.2-sol | procedural | 3 blocking, 11 should-fix, 0 nit |
 | 2026-12-01 | R-40 | spec | `1978ad9e8aed1de6e0bf51a30237eac99b8cdfb6` | gpt-6.2-sol | procedural | 0 blocking, 12 should-fix, 1 nit |
+| 2026-12-01 | R-40 | spec | `1978ad9e8aed1de6e0bf51a30237eac99b8cdfb6` | n/a | n/a | accepted by owner |
 
 ### R-1
 
