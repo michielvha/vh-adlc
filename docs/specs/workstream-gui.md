@@ -702,6 +702,8 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
       Evidence: The installation, server and store suites passed 18 tests and strict TypeScript passed. Each version reopened its original receipt, the current hub used the selected store's own issuer, and the inactive files stayed byte-identical in the recovery fixtures.
 
 
+- [ ] T28 `plugins/vh-adlc/scripts/workstream`, `tests/vh-adlc/workstream` - Link PR, issue and commit references in queue text and history. Show GitHub status icons from recorded facts. Hide archived sessions from the ordinary queue and show them under **Archived** (AC-01).
+
 ## Open Questions
 
 None.

@@ -133,7 +133,10 @@ export async function publish(call, age = 120_000, overrides = {}) {
     owner: "Choose an option", host: "Mac", harness: "Claude Code" };
   const report = { schemaVersion: 1, ...binding, observedAt, historyCoverage: "partial",
     historyRange: { start: "2026-11-25T01:00:00.000Z", end: "2026-11-27T23:10:00.000Z" },
-    sessions: [session, { ...session, id: "attention", name: "No question recorded", state: "attention", blockers: [] }],
+    sessions: [session, { ...session, id: "attention", name: "No question recorded", state: "attention", blockers: [] },
+      { ...session, id: "archived", name: "Archived worker #40", state: "done", archived: true, blockers: [] },
+      { ...session, id: "finished", name: "Finished worker", state: "done", blockers: [] }],
+    references: [{ kind: "pull-request", number: 163, state: "draft" }, { kind: "issue", number: 40, state: "closed" }],
     questions: [
       { id: "cookie", sessionId: "worker", title: "Cookie wait", reason: "Choose how to proceed",
         target: "PR #163", targetRevision: "9d51f135", channel: "Orchestrator chat",
@@ -143,6 +146,7 @@ export async function publish(call, age = 120_000, overrides = {}) {
       { id: "unknown", sessionId: null, title: "Unassigned question", reason: '<img src="https://example.invalid/bad">', options: [] },
     ],
     deliveries: [{ id: "d", title: "First delivered patch", recordedAt: "2026-11-26T00:00:00.000Z",
+      detail: "Includes PR #163 and commit 9d51f135, alongside #40. https://example.invalid/#99",
       recordedPrecision: "day", source: repository + "/pull/1" }],
     decisions: [{ id: "s", title: "Schedule decision", recordedAt: "2026-11-27T21:00:00.000Z", source: "https://example.invalid/ignore" }],
     ...overrides,

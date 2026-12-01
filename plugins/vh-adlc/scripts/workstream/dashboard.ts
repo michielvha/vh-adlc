@@ -1,6 +1,7 @@
 import type { HubStore } from "./hub-store";
 import type { HubReport } from "./ledger";
-import { isSessionState, replyMatchesChat, sessionStates, type Outcome, type Question, type Session, type SessionState, type Snapshot } from "./ledger";
+import { referenceAt, referenceUrl, repositoryLink } from "./forge";
+import { archivedActivity, isSessionState, replyMatchesChat, sessionStates, type ForgeReference, type Outcome, type Question, type Session, type SessionState, type Snapshot } from "./ledger";
 import type { DashboardView } from "./reader";
 
 const escapeCharacters: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -11,12 +12,14 @@ const referenceIcons = {
   issue: {
     open: { icon: "issue-open", color: "open", label: "Open issue" },
     closed: { icon: "issue-closed", color: "merged", label: "Closed issue" },
+    unknown: { icon: "issue-open", color: "neutral", label: "Issue status not recorded" },
   },
   "pull-request": {
     open: { icon: "pr-open", color: "open", label: "Open pull request" },
     merged: { icon: "pr-merged", color: "merged", label: "Merged pull request" },
     closed: { icon: "pr-closed", color: "closed", label: "Closed pull request" },
     draft: { icon: "pr-draft", color: "neutral", label: "Draft pull request" },
+    unknown: { icon: "pr-open", color: "neutral", label: "Pull request status not recorded" },
   },
 };
 
@@ -24,13 +27,17 @@ function icon(symbol: string, outline = false) {
   return `<svg class="inline-icon${outline ? " outline" : ""}" aria-hidden="true"><use href="#icon-${symbol}"></use></svg>`;
 }
 
-function renderReference(session: Session) {
-  const reference = session.reference;
-  if (!reference) return view?.format === "github-markdown" ? "" : `<span class="issue">${text(idLabel(session.id))}</span>`;
+function referenceIcon(reference: ForgeReference) {
   const state = reference.kind === "issue"
     ? referenceIcons.issue[reference.state]
     : referenceIcons["pull-request"][reference.state];
-  return `<span class="issue issue-reference"><span class="reference-icon ${state.color}" role="img" aria-label="${state.label}" title="${state.label}">${icon(state.icon)}</span>#${text(reference.number)}</span>`;
+  return `<span class="reference-icon ${state.color}" role="img" aria-label="${state.label}" title="${state.label}">${icon(state.icon)}</span>`;
+}
+
+function renderReference(session: Session) {
+  const reference = session.reference;
+  if (!reference) return view?.format === "github-markdown" ? "" : `<span class="issue">${text(idLabel(session.id))}</span>`;
+  return `<span class="issue issue-reference">${referenceIcon(reference)}#${text(reference.number)}</span>`;
 }
 
 function renderSessionMeta(session: Session) {
@@ -406,6 +413,7 @@ for (const button of filters) {
 type PrivateView = ReturnType<HubStore["view"]>;
 type BrowserState = PrivateView["state"] | "unavailable";
 type BrowserConfig = { scope: string; repository?: string };
+const forgeMention = /\[([^\[\]]+)\]\(([^\s)]+)\)|(https?:\/\/[^\s<>"'\x60]+)|(?<![\w/#-])(?:(PR|pull request|issue)\s*)?#([1-9]\d*)\b|\b(?:(commit|revision|sha)\s+)?([0-9a-f]{7,40})\b/gi;
 
 function privateDashboard(config: BrowserConfig) {
   const deliveryTime = new Intl.DateTimeFormat(undefined, {
@@ -419,7 +427,10 @@ function privateDashboard(config: BrowserConfig) {
   let staleTimer: number | undefined;
   let freshness: { remainingMs: number; elapsedStart: number; wallStart: number } | undefined;
   let linksConfirmed = false;
-  let filter: "all" | SessionState = "all";
+  let filter: "all" | "archived" | SessionState = "all";
+  let references = new Map<number, ForgeReference>();
+  const archiveFilter = filters.find((button) => button.dataset.filter === "archived");
+  if (archiveFilter) archiveFilter.hidden = false;
   const questions = element("workstream-questions");
   const sessions = element("sessions-title").closest("section")!;
   const titleBar = sessions.querySelector(".panel-title")!;
@@ -430,9 +441,56 @@ function privateDashboard(config: BrowserConfig) {
   element("sessions-title").textContent = "Workstream queue";
   filters[0]?.parentElement?.setAttribute("aria-label", "Filter workstream queue");
 
+  function link(label: string, href: string, reference?: Pick<ForgeReference, "kind" | "number">) {
+    const known = reference && references.get(reference.number);
+    const status = reference && (known?.kind === reference.kind ? known : { ...reference, state: "unknown" as const });
+    return `<a class="forge-link" href="${text(href)}" target="_blank" rel="noreferrer">${status ? referenceIcon(status) : ""}${text(label)}</a>`;
+  }
+
+  function forgeText(value: string, revision = false) {
+    const repository = config.repository;
+    let markup = "";
+    let start = 0;
+    for (const match of value.matchAll(forgeMention)) {
+      const { index } = match;
+      const [full, label, href, url, prefix, id, commit, sha] = match;
+      markup += text(value.slice(start, index));
+      start = index + full.length;
+      if (href || url) {
+        const address = href || url.replace(/[.,;:!?)}\]]+$/, "");
+        const target = repositoryLink(repository, address);
+        markup += target ? link(label ?? address, target.href, referenceAt(repository, target.href)) +
+          (url ? text(url.slice(address.length)) : "") : text(label ?? full);
+      } else if (repository && id && Number.isSafeInteger(Number(id))) {
+        const number = Number(id);
+        const kind = prefix ? (prefix.toLowerCase() === "issue" ? "issue" : "pull-request") : references.get(number)?.kind;
+        const href = referenceUrl(repository, kind ?? "issue", number);
+        markup += link(full, href, kind ? { kind, number } : undefined);
+      } else if (repository && sha && (revision || commit || (/[0-9]/.test(sha) && /[a-f]/i.test(sha)))) {
+        markup += link(full, repository + "/commit/" + sha);
+      } else {
+        markup += text(full);
+      }
+    }
+    return markup + text(value.slice(start));
+  }
+
+  function sessionName(session: Session) {
+    const name = forgeText(session.name);
+    if (!session.reference || !config.repository) return name;
+    const { kind, number } = session.reference;
+    const href = referenceUrl(config.repository, kind, number);
+    return new RegExp(`#${number}\\b`).test(session.name) || name.includes(`href="${href}"`) || name.includes(`href="${href}#`)
+      ? name : link("#" + number, href, { kind, number }) + " " + name;
+  }
+
+  function isArchived(session: Session) {
+    return session.archived ?? archivedActivity(session.activity);
+  }
+
   function evidence(url?: string) {
-    if (!url || !config.repository || !url.startsWith(config.repository + "/")) return "";
-    return `<a href="${text(url)}" target="_blank" rel="noreferrer">Source</a>`;
+    const target = url && repositoryLink(config.repository, url);
+    return target ? link("Source", target.href) : "";
   }
 
   function history(items: HubReport["decisions"], primary = false) {
@@ -442,7 +500,7 @@ function privateDashboard(config: BrowserConfig) {
       const datetime = byDay ? recordedAt.slice(0, 10) : recordedAt;
       const label = (byDay ? ledgerDate : deliveryTime).format(new Date(recordedAt));
       return `<li>
-        <strong>${text(title)}</strong>${detail ? `<p>${text(detail)}</p>` : ""}
+        <strong>${forgeText(title)}</strong>${detail ? `<p>${forgeText(detail)}</p>` : ""}
         <div class="outcome-meta"><time datetime="${text(datetime)}">${text(label)}</time>${evidence(source)}</div>
       </li>`;
     });
@@ -453,10 +511,11 @@ function privateDashboard(config: BrowserConfig) {
   }
 
   function metrics(report: HubReport) {
+    const sessions = report.sessions.filter((session) => !isArchived(session));
     const rows = [
-      { css: "", symbol: "list-todo", label: "Sessions", count: report.sessions.length },
-      { css: "active", symbol: "circle-play", label: "In progress", count: report.sessions.filter(({ state }) => state === "active").length },
-      { css: "blocked", symbol: "circle-minus", label: "Blocked", count: report.sessions.filter(({ state }) => state === "blocked").length },
+      { css: "", symbol: "list-todo", label: "Sessions", count: sessions.length },
+      { css: "active", symbol: "circle-play", label: "In progress", count: sessions.filter(({ state }) => state === "active").length },
+      { css: "blocked", symbol: "circle-minus", label: "Blocked", count: sessions.filter(({ state }) => state === "blocked").length },
       { css: "attention", symbol: "message-circle-question-mark", label: "Needs you", count: report.questions.length },
     ];
     element("overview").innerHTML = rows.map(({ css, symbol, label, count }) =>
@@ -477,25 +536,25 @@ function privateDashboard(config: BrowserConfig) {
     list.innerHTML = report.questions.length ? report.questions.map((question) => `<article class="ask hub-question" data-hub-question="${text(question.id)}">
       <div class="ask-heading">
         <div>
-          <p class="question-session">${text((question.sessionId && names.get(question.sessionId)) || "No session assigned")}</p>
-          <h3>${text(question.title)}</h3>
-          <p>${text(question.reason)} ${evidence(question.source)}</p>
+          <p class="question-session">${forgeText((question.sessionId && names.get(question.sessionId)) || "No session assigned")}</p>
+          <h3>${forgeText(question.title)}</h3>
+          <p>${forgeText(question.reason)} ${evidence(question.source)}</p>
         </div>
         <a class="ask-chat-link" data-native-chat hidden>Open chat</a>
       </div>
       <dl class="question-facts">
-        <div><dt>Target</dt><dd>${text(question.target ?? "Not recorded")}</dd></div>
-        <div><dt>Revision</dt><dd>${text(question.targetRevision ?? "Not recorded")}</dd></div>
+        <div><dt>Target</dt><dd>${forgeText(question.target ?? "Not recorded")}</dd></div>
+        <div><dt>Revision</dt><dd>${forgeText(question.targetRevision ?? "Not recorded", true)}</dd></div>
         <div><dt>Answer channel</dt><dd>${text(question.channel ?? "Not recorded")}</dd></div>
       </dl>
       ${question.recommendation
-        ? `<p><strong>Recommendation</strong> ${text(question.recommendation)}</p>` : ""}
+        ? `<p><strong>Recommendation</strong> ${forgeText(question.recommendation)}</p>` : ""}
       ${question.options.length ? `<ul class="ask-options">${question.options.map((option) => `
         <li class="choice-row${option.recommended ? " recommended-option" : ""}">
-          <div class="choice-summary"><div class="choice-heading"><strong>${text(option.label)}</strong>
+          <div class="choice-summary"><div class="choice-heading"><strong>${forgeText(option.label)}</strong>
             ${option.recommended ? '<span class="recommendation-label">Recommended</span>' : ""}</div>
-            ${option.detail ? `<p>${text(option.detail)}</p>` : ""}
-            ${option.authorization ? `<p class="option-authority">Allows ${text(option.authorization)}</p>` : ""}</div>
+            ${option.detail ? `<p>${forgeText(option.detail)}</p>` : ""}
+            ${option.authorization ? `<p class="option-authority">Allows ${forgeText(option.authorization)}</p>` : ""}</div>
           ${option.reply ? `<div class="choice-action reply"><code>${text(option.reply)}</code></div>` : ""}
         </li>`).join("")}</ul>` : ""}
       <p class="native-guidance" data-native-guidance>Find the original question in native chat.</p>
@@ -532,19 +591,22 @@ function privateDashboard(config: BrowserConfig) {
   function renderQueue(report: HubReport) {
     const expanded = new Set([...sessionsList.querySelectorAll<HTMLDetailsElement>("details[open]")].map((row) => row.dataset.session));
     const focused = document.activeElement?.closest<HTMLDetailsElement>("details[data-session]")?.dataset.session;
-    const visible = filter === "attention" ? [] : report.sessions.filter(({ state }) => filter === "all" || filter === state);
+    const visible = filter === "attention" ? [] : report.sessions.filter((session) =>
+      filter === "archived" ? isArchived(session) : !isArchived(session) && (filter === "all" || filter === session.state));
     sessionsList.hidden = filter === "attention";
     const empty = element("sessions-empty");
     empty.hidden = filter === "attention" || Boolean(visible.length);
-    empty.textContent = report.sessions.length ? "No sessions match this filter." : "No sessions have been reported.";
+    empty.textContent = filter === "archived" ? "No archived sessions." :
+      report.sessions.length ? "No sessions match this filter." : "No sessions have been reported.";
     sessionsList.innerHTML = visible.map((session) => `<li><details class="session" data-session="${text(session.id)}" ${expanded.has(session.id) ? "open" : ""}>
-      <summary><span><span class="session-name"><strong>${text(session.name)}</strong></span>
-      <span class="session-activity">${text(session.activity)}</span></span>
-      <span class="status ${session.state}">${session.state === "attention" ? "Waiting" : sessionStates[session.state]}</span></summary>
+      <summary><span><span class="session-name"><strong>${sessionName(session)}</strong></span>
+      <span class="session-activity">${forgeText(session.activity)}</span></span>
+      <span class="status ${isArchived(session) ? "done" : session.state}">${isArchived(session) ? "Archived" :
+        session.state === "attention" ? "Waiting" : sessionStates[session.state]}</span></summary>
       <div class="session-detail"><dl class="facts">
-      <div class="fact"><dt>Waiting on</dt><dd>${session.blockers.map((item) => `<span>${text(blockerLabel(item))}</span>`).join("") || "None reported"}</dd></div>
-      <div class="fact"><dt>Next step</dt><dd>${text(session.next)}</dd></div>
-      <div class="fact"><dt>From you</dt><dd>${text(session.owner)}</dd></div></dl>${renderSessionMeta(session)}</div>
+      <div class="fact"><dt>Waiting on</dt><dd>${session.blockers.map((item) => `<span>${forgeText(blockerLabel(item))}</span>`).join("") || "None reported"}</dd></div>
+      <div class="fact"><dt>Next step</dt><dd>${forgeText(session.next)}</dd></div>
+      <div class="fact"><dt>From you</dt><dd>${forgeText(session.owner)}</dd></div></dl>${renderSessionMeta(session)}</div>
     </details></li>`).join("");
     if (focused) [...sessionsList.querySelectorAll<HTMLDetailsElement>("details")].find((row) => row.dataset.session === focused)
       ?.querySelector("summary")?.focus({ preventScroll: true });
@@ -552,18 +614,28 @@ function privateDashboard(config: BrowserConfig) {
 
   function renderReport(report: HubReport) {
     const focused = document.activeElement;
-    const active = report.sessions.filter(({ state }) => state === "active");
-    const blocked = report.sessions.find(({ state }) => state === "blocked");
+    references = new Map(report.references?.map((reference) => [reference.number, reference]));
+    for (const { reference } of report.sessions) {
+      if (reference && !references.has(reference.number)) references.set(reference.number, reference);
+    }
+    for (const { title, source } of report.deliveries) {
+      const reference = referenceAt(config.repository, source ?? "");
+      if (reference?.kind === "pull-request" && title.endsWith(" merged") && !references.has(reference.number)) {
+        references.set(reference.number, { ...reference, state: "merged" });
+      }
+    }
+    const active = report.sessions.filter((session) => !isArchived(session) && session.state === "active");
+    const blocked = report.sessions.find((session) => !isArchived(session) && session.state === "blocked");
     const lead = blocked ?? active[0];
     element("workstream-title").textContent = report.source;
     const observed = element("snapshot-date");
     observed.hidden = false;
     observed.innerHTML = `Observed <time datetime="${text(report.observedAt)}">${text(report.observedAt)}</time>`;
     element("workstream-description").textContent = "Reported by the orchestrator";
-    element("progress-copy").textContent = lead?.activity ?? "No active work is reported.";
-    element("progress-active").textContent = active.map(({ name }) => name).join(" · ") || "No active sessions.";
-    element("progress-blockers").textContent = blocked?.blockers.map(blockerLabel).join(" · ") || "No reported blockers.";
-    element("progress-next").textContent = lead?.next ?? "No next step is recorded.";
+    element("progress-copy").innerHTML = forgeText(lead?.activity ?? "No active work is reported.");
+    element("progress-active").innerHTML = active.map(sessionName).join(" · ") || "No active sessions.";
+    element("progress-blockers").innerHTML = forgeText(blocked?.blockers.map(blockerLabel).join(" · ") || "No reported blockers.");
+    element("progress-next").innerHTML = forgeText(lead?.next ?? "No next step is recorded.");
     element("built-outcomes").innerHTML = history(report.deliveries, true);
     element("unlinked-outcomes").innerHTML = history(report.decisions);
     element("unlinked-decisions").hidden = filter !== "all";
@@ -651,7 +723,7 @@ function privateDashboard(config: BrowserConfig) {
 
   for (const button of filters) button.addEventListener("click", () => {
     const selected = button.dataset.filter;
-    if (selected !== "all" && !isSessionState(selected)) return;
+    if (selected !== "all" && selected !== "archived" && !isSessionState(selected)) return;
     filter = selected;
     for (const choice of filters) choice.setAttribute("aria-pressed", String(choice === button));
     element("unlinked-decisions").hidden = filter !== "all";

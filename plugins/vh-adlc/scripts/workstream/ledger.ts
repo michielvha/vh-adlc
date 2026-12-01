@@ -183,7 +183,7 @@ export function prepareHubReport(input: unknown) {
 
 export function validateHubReport(input: unknown) {
   const row = requireFields(input, ["schemaVersion", "workspaceId", "workstreamId", "source", "observedAt",
-    "historyCoverage", "sessions", "questions", "deliveries", "decisions"], "Workstream report", ["historyRange"]);
+    "historyCoverage", "sessions", "questions", "deliveries", "decisions"], "Workstream report", ["historyRange", "references"]);
   version(row);
   const observedAt = reportInstant(row.observedAt, "Observation time");
   const sessions = sessionList(row.sessions, observedAt);
@@ -201,38 +201,53 @@ export function validateHubReport(input: unknown) {
     if (!start || !end || coverage !== "partial") throw new HistoryRangeError();
     historyRange = { start, end };
   }
+  const references = row.references === undefined ? undefined : forgeReferences(row.references);
   return {
     schemaVersion: 1 as const,
     workspaceId: identifier(row.workspaceId, "Workspace"), workstreamId: identifier(row.workstreamId, "Workstream"),
     source: line(row.source, "Source"), observedAt, historyCoverage: coverage,
-    ...(historyRange ? { historyRange } : {}), sessions, questions,
+    ...(historyRange ? { historyRange } : {}), ...(references ? { references } : {}), sessions, questions,
     deliveries: reportOutcomes(row.deliveries, observedAt, true),
     decisions: reportOutcomes(row.decisions, observedAt, false),
   };
 }
 
 export type ForgeReference =
-  | { kind: "issue"; number: number; state: "open" | "closed" }
-  | { kind: "pull-request"; number: number; state: "open" | "draft" | "closed" | "merged" };
+  | { kind: "issue"; number: number; state: "open" | "closed" | "unknown" }
+  | { kind: "pull-request"; number: number; state: "open" | "draft" | "closed" | "merged" | "unknown" };
 
 function forgeReference(input: unknown): ForgeReference {
   const { kind, number, state } = requireFields(input, ["kind", "number", "state"], "GitHub reference");
   if (typeof number === "number" && Number.isSafeInteger(number) && number > 0) {
-    if (kind === "issue" && (state === "open" || state === "closed")) return { kind, number, state };
-    if (kind === "pull-request" && (state === "open" || state === "closed" || state === "draft" || state === "merged")) {
+    if (kind === "issue" && (state === "open" || state === "closed" || state === "unknown")) return { kind, number, state };
+    if (kind === "pull-request" && (state === "open" || state === "closed" || state === "draft" || state === "merged" || state === "unknown")) {
       return { kind, number, state };
     }
   }
   throw new Error("Invalid GitHub reference");
 }
 
+function forgeReferences(input: unknown) {
+  if (!Array.isArray(input)) throw new Error("GitHub references must be a list");
+  const references = input.map(forgeReference);
+  if (new Set(references.map(({ number }) => number)).size !== references.length) {
+    throw new Error("Duplicate GitHub reference");
+  }
+  return references;
+}
+
+export function archivedActivity(activity: string) {
+  return /^(?:(?:done|finished|merged|delivered)[,; ]+)?(?:stopped and )?archived\b/i.test(activity);
+}
+
 function sessionRecord(input: unknown) {
   const row = requireFields(input,
-    ["id", "name", "state", "activity", "blockers", "next", "owner", "host", "harness", "checkedAt"], "Session", ["reference"]);
+    ["id", "name", "state", "activity", "blockers", "next", "owner", "host", "harness", "checkedAt"], "Session", ["reference", "archived"]);
   if (!isSessionState(row.state)) {
     throw new Error("Unsupported session state");
   }
   if (!Array.isArray(row.blockers)) throw new Error("Blockers must be a list");
+  if (row.archived !== undefined && typeof row.archived !== "boolean") throw new Error("Invalid archived session flag");
   if (row.state === "blocked" && row.blockers.length === 0) {
     throw new Error("A blocked session must name its blockers");
   }
@@ -255,6 +270,7 @@ function sessionRecord(input: unknown) {
     harness: line(row.harness, "Harness"),
     checkedAt: row.checkedAt === null ? null : instant(row.checkedAt, "Session check"),
     ...(Object.hasOwn(row, "reference") ? { reference: forgeReference(row.reference) } : {}),
+    ...(row.archived !== undefined ? { archived: row.archived } : {}),
   };
 }
 

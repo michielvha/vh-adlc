@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { decisionChoices } from "./decision-choices";
-import { validateHubReport, validateSnapshot, type Outcome, type SessionState } from "./ledger";
+import { referenceAt, repositoryLink } from "./forge";
+import { archivedActivity, validateHubReport, validateSnapshot, type ForgeReference, type Outcome, type SessionState } from "./ledger";
 
 export type MarkdownLedger = { body: string; title: string; updatedAt: string };
 
 const inlineLink = /!?\[([^\]]+)\]\(([^\s)]+)\)/g;
 
-function plain(value: string, limit = 500) {
-  const text = value.replace(inlineLink, "$1")
+function plain(value: string, limit = 500, repository?: string) {
+  const text = value.replace(inlineLink, (full, label) => repository ? full : label)
     .replace(/\\([|*_])/g, "$1")
     .replace(/\*\*|\x60/g, "")
     .replace(/[\s\x00-\x1f\x7f]+/g, " ")
@@ -58,7 +59,7 @@ function sessionState(description: string): SessionState {
   return "unknown";
 }
 
-function workItems(lines: string[], localReport = false) {
+function workItems(lines: string[], repository?: string) {
   const table = lines.filter((line) => /^\s*\|.*\|\s*$/.test(line)).map(cells);
   const headers = table[0]?.map((cell) => plain(cell).toLowerCase()) ?? [];
   const feature = headers.findIndex((column) => ["feature", "work item", "work"].includes(column));
@@ -73,18 +74,28 @@ function workItems(lines: string[], localReport = false) {
       && feature === 0 && state === 4 && next === 5
       && headers[1] === "worktree (mac)" && headers[2] === "branch" && headers[3] === "local session";
     if (row.length !== headers.length && !short) throw new Error("Workstream sub-session row has the wrong columns");
-    const name = plain(row[feature]);
+    const name = plain(row[feature], 500, repository);
     if (!name) throw new Error("Workstream sub-session row has no feature");
-    const activity = plain(row[short ? 2 : state]) || "State not recorded";
-    const phase = sessionState(activity);
-    const issues = new Set([...row[feature].matchAll(/(?:#|\/issues\/)(\d+)/g)].map((match) => match[1]));
+    const rawActivity = row[short ? 2 : state];
+    const activity = plain(rawActivity, 500, repository) || "State not recorded";
+    const phase = sessionState(plain(rawActivity));
+    const featureText = repository
+      ? row[feature].replace(inlineLink, (_full, label, href) => repositoryLink(repository, href) ? label : "")
+      : row[feature];
+    const issues = new Set([...featureText.matchAll(/(?:#|\/issues\/)(\d+)/g)].map((match) => match[1]));
+    if (repository) {
+      for (const [, , href] of row[feature].matchAll(inlineLink)) {
+        const reference = referenceAt(repository, href);
+        if (reference) issues.add(String(reference.number));
+      }
+    }
     return { issues, session: {
-      id: localReport ? "work-" + (index + 1) : "work-" + key(name),
+      id: repository ? "work-" + (index + 1) : "work-" + key(name),
       name,
       state: phase,
       activity,
       blockers: phase === "blocked" ? [{ id: "ledger", label: activity }] : [],
-      next: plain(row[short ? 3 : next]) || "No next step recorded",
+      next: plain(row[short ? 3 : next], 500, repository) || "No next step recorded",
       owner: "See the open decisions in the ledger",
       host: "Host not recorded",
       harness: /\bcodex exec\b/i.test(row[short ? 1 : headers.indexOf("local session")] ?? "") ? "Codex" : "Harness not recorded",
@@ -110,7 +121,8 @@ function listItems(lines: string[]) {
   return items;
 }
 
-function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
+function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, repository?: string) {
+  const display = (value: string) => plain(value, 500, repository);
   return listItems(lines).map((source) => {
     const bold = /^\*\*([^\n]+?)\*\*\s*/.exec(source);
     const title = bold?.[1] ?? source;
@@ -133,13 +145,13 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
     return {
       id: "ask-" + key(source),
       sessionId: matches.length === 1 ? matches[0].session.id : null,
-      title: plain(title),
-      reason: plain(parsed.context) || "See the open decision in the ledger.",
+      title: display(title),
+      reason: display(parsed.context) || "See the open decision in the ledger.",
       target: (pinnedTarget?.[1] ?? targetText) || null,
       ...(revision ? { targetRevision: revision } : {}),
       channel: channels.length === 1 ? channels[0] : null,
-      options: parsed.choices.map((choice) => ({ ...choice, label: plain(choice.label), detail: plain(choice.detail) })),
-      ...(parsed.recommendation ? { recommendation: plain(parsed.recommendation) } : {}),
+      options: parsed.choices.map((choice) => ({ ...choice, label: display(choice.label), detail: display(choice.detail) })),
+      ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
     };
   });
@@ -228,7 +240,7 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
       if (!note) continue;
       const date = new Date(note[1] + "T00:00:00.000Z");
       if (!Number.isFinite(+date) || !date.toISOString().startsWith(note[1]) || date.toISOString() > publishedAt) continue;
-      const detail = plain(note[2]);
+      const detail = plain(note[2], 500, localReport ? repoUrl : undefined);
       if (kind === "decision") {
         outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
         if (localReport) continue;
@@ -255,6 +267,41 @@ function workstreamSections(body: string) {
   return { entries, subSessions, decisions };
 }
 
+function observedReferences(repository: string, lines: string[], history: Outcome[]) {
+  const references = new Map<number, ForgeReference>();
+  const fields = lines.filter((line) => /^\s*\|.*\|\s*$/.test(line)).slice(2).flatMap(cells);
+  for (const field of fields) {
+    for (const [, , href] of field.matchAll(inlineLink)) {
+      const reference = referenceAt(repository, href);
+      if (reference) references.set(reference.number, { ...reference, state: "unknown" });
+    }
+  }
+  for (const field of fields) {
+    const detail = plain(field.replace(inlineLink, (_full, label, href) => repositoryLink(repository, href) ? label : ""), Infinity);
+    for (const [, id] of detail.matchAll(/\bdraft (?:PR|pull request) #([1-9]\d*)\b/gi)) {
+      const number = Number(id);
+      if (Number.isSafeInteger(number)) references.set(number, { kind: "pull-request", number, state: "draft" });
+    }
+    for (const [, prefix, id, label] of detail.matchAll(/(?:(PR|pull request|issue) )?#([1-9]\d*) (?:(?:is|was|stays?|remains?) )?(open|closed|merged|draft)\b(?!\s+(?:if|when|later)\b)/gi)) {
+      const number = Number(id);
+      if (!Number.isSafeInteger(number)) continue;
+      const state = label.toLowerCase();
+      const kind = prefix ? (prefix.toLowerCase() === "issue" ? "issue" : "pull-request") : references.get(number)?.kind;
+      if (kind === "issue" && (state === "open" || state === "closed")) references.set(number, { kind, number, state });
+      if (kind === "pull-request" && (state === "open" || state === "closed" || state === "merged" || state === "draft")) {
+        references.set(number, { kind, number, state });
+      }
+    }
+  }
+  for (const { source, title } of history) {
+    const reference = referenceAt(repository, source ?? "");
+    if (reference?.kind === "pull-request" && title.endsWith(" merged")) {
+      references.set(reference.number, { ...reference, state: "merged" });
+    }
+  }
+  return references;
+}
+
 export function prepareMarkdownReport(body: string, context: {
   workspaceId: string; workstreamId: string; source: string; observedAt: string; ledgerUrl: string;
 }) {
@@ -263,16 +310,23 @@ export function prepareMarkdownReport(body: string, context: {
     throw new Error("Use a canonical GitHub issue URL");
   }
   const { entries, subSessions, decisions } = workstreamSections(body);
-  const items = workItems(subSessions, true);
-  const questions = ownerQuestions(decisions, items).map((question, index) => ({
+  const repository = ledgerUrl.replace(/\/issues\/\d+$/, "");
+  const items = workItems(subSessions, repository);
+  const questions = ownerQuestions(decisions, items, repository).map((question, index) => ({
     ...question, id: "question-" + (index + 1),
     options: question.options.map((option, choice) => ({ ...option, id: "choice-" + (choice + 1) })),
   }));
   const cutoff = new Date(observedAt).toISOString();
   const history = recorded(entries, cutoff, ledgerUrl, true);
+  const references = observedReferences(repository, subSessions, history);
+  const sessions = items.map(({ session, issues }) => {
+    const reference = references.get(Number([...issues][0]));
+    return { ...session, ...(archivedActivity(plain(session.activity)) ? { archived: true } : {}),
+      ...(reference ? { reference } : {}) };
+  });
   return validateHubReport({
     schemaVersion: 1, workspaceId, workstreamId, source, observedAt,
-    historyCoverage: "unknown", sessions: items.map(({ session }) => session), questions,
+    historyCoverage: "unknown", references: [...references.values()], sessions, questions,
     deliveries: history.flatMap(({ kind, ...record }) => kind === "built" ? [{ ...record, recordedPrecision: "day" }] : []),
     decisions: history.flatMap(({ kind, ...record }) => kind === "decision" ? [record] : []),
   });

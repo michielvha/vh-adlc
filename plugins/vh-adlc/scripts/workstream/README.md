@@ -7,6 +7,17 @@ the available choices and flags any recorded recommendation. Use **Open chat**
 to reach the Claude session you paired with that decision and answer there. The
 ordinary workstream ledger still holds coordination and dated owner answers.
 
+Choose **Archived** to see archived sessions. **All** and **Finished** show
+sessions that are still in the queue, including finished sessions awaiting
+close-out. A report can set `archived: true` on a session. The Markdown adapter
+also recognizes archived states recorded in the Mac ledger.
+
+With a repository configured, work-item and commit references link to GitHub.
+Status icons show the open, closed, draft or merged state recorded in the
+report. A typed report can carry repository-wide reference facts in
+`references` and a session's primary work item in `reference`. Unverified
+states are labelled as unrecorded.
+
 ### Install from a selected marketplace commit
 
 Run the hub, publisher, and browser in your trusted Mac account. Run checkout

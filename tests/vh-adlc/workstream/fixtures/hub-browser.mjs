@@ -114,7 +114,19 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.match(await page.locator("#read-status").innerText(), /Last read/);
       assert.match(await page.locator("#history-coverage").innerText(), /2026-11-25T01:00:00.000Z.*2026-11-27T23:10:00.000Z/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.equal(await page.locator('[data-session="archived"]').count(), 0);
+      assert.equal(await page.locator('[data-session="finished"]').count(), 1);
+      const delivery = page.locator("#built-outcomes");
+      assert.equal(await delivery.getByRole("link", { name: /Draft pull request.*PR #163/ }).getAttribute("href"), repository + "/pull/163");
+      assert.equal(await delivery.getByRole("link", { name: /Closed issue.*#40/ }).getAttribute("href"), repository + "/issues/40");
+      assert.equal(await delivery.getByRole("link", { name: /9d51f135/ }).getAttribute("href"), repository + "/commit/9d51f135");
+      assert.equal(await delivery.locator('a[href*="example.invalid"]').count(), 0);
       await snapshot("populated");
+      await page.getByRole("button", { name: "Finished", exact: true }).click();
+      assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Finished worker"]);
+      await page.getByRole("button", { name: "Archived", exact: true }).click();
+      assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Archived worker #40"]);
+      await snapshot("archived");
       const filter = page.getByRole("button", { name: "Needs you" });
       await filter.focus();
       await page.keyboard.press("Enter");
@@ -289,7 +301,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await refresh();
       await deliveryEvidence.waitFor({ state: "detached" });
       assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
-      assert.deepEqual(await page.locator("#built-outcomes a").evaluateAll((links) => links.map((link) => link.href)),
+      assert.deepEqual(await page.locator("#built-outcomes .outcome-meta a").evaluateAll((links) => links.map((link) => link.href)),
         [repository + "/pull/202", repository + "/pull/204", repository + "/pull/201#event-42"]);
       assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(),
         ["PR #202 delivered", "PR #204 merged", "PR #201 merged"]);

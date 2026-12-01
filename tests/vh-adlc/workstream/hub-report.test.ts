@@ -65,6 +65,23 @@ function reportInput() {
   };
 }
 
+test("Mac Markdown keeps archived sessions separate and carries GitHub evidence into the report", () => {
+  const body = markdown.replace(
+    "| #239 Worker | codex exec | done | inspect history |",
+    "| [Worker](https://github.com/example/work/issues/239) | codex exec | done, stopped and archived 2026-11-29 | #239 closed. Draft PR #205 at `28d38c1e` |",
+  );
+  const report = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(report.sessions[1]).toMatchObject({
+    archived: true, state: "done", reference: { kind: "issue", number: 239, state: "closed" },
+  });
+  expect(report.sessions[0].archived).toBeUndefined();
+  expect(report.references).toEqual(expect.arrayContaining([
+    { kind: "pull-request", number: 205, state: "draft" },
+    { kind: "pull-request", number: 24, state: "merged" },
+  ]));
+});
+
 test("preparation preserves typed question details and normalizes history to UTC", () => {
   const result = prepared(reportInput());
   expect(result).toMatchObject({
