@@ -220,3 +220,32 @@ and no approval requests. The reviewer returned `ready` for `f43bbfd5` with
 `pending` because it could not start the macOS boundary.
 
 [Codex rules reference](https://learn.chatgpt.com/docs/agent-configuration/rules)
+
+## Implementation review
+
+Install a separate copy of the reviewer launcher as
+`<common Git directory>/vh-adlc-dashboard-implementation-review` with mode
+`700`. Change the accepted command from `spec-review` to
+`implementation-review` in the argument check and its error message. Change
+the dispatcher argument from `--kind spec` to `--kind implementation`.
+Keep the same worktree, document, commit, policy, plugin and binary checks.
+The dispatcher starts the implementation reviewer in its private clone
+under vh-adlc's macOS Seatbelt profile.
+
+Approve that exact launcher separately. Save its rule in
+`~/.codex/rules/vh-adlc-dashboard-implementation-review.rules`, replacing the
+example path with the actual launcher path.
+
+```python
+prefix_rule(
+    pattern=["/Users/your-account/code/vh-adlc/.git/vh-adlc-dashboard-implementation-review", "implementation-review"],
+    decision="allow",
+    justification="Run only the pinned dashboard implementation reviewer with vh-adlc's macOS Seatbelt profile",
+)
+```
+
+In a fresh Auto session, run the literal absolute launcher command with
+`implementation-review <full commit SHA>`. Verify that the result names the
+target commit and attested model. Record the returned criterion records
+verbatim and verify them with `vh-adlc review check`. Keep open rehearsals and
+criteria visible in the spec.
