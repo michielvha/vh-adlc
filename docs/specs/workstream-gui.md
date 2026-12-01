@@ -584,18 +584,25 @@ use the recorded answer channel or find the original question in native chat.
 
 - [ ] AC-01: The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
 - [ ] AC-02: Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
 - [ ] AC-03: Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
 - [ ] AC-04: Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
 - [ ] AC-05: Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned not verified.
 - [ ] AC-06: Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned not met.
 - [ ] AC-08: Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
       Evidence: Independent implementation review R-32 at `9bf03f2c` returned met.
+      Evidence: Independent implementation review R-33 at `eee113ce` returned met.
 
 ## Test Plan
 
@@ -644,6 +651,7 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 - [x] T16 `tests/vh-adlc/workstream/verify.ts`, `tests/vh-adlc/workstream/hub-install.test.ts` - Add the local aggregate verifier and failing installed-fixture cases for package provenance, isolated accounts, version switching, interrupted updates, rollback and supported client compatibility (AC-04, AC-05, AC-06, AC-08). The two installation tests failed because the launcher was absent before implementation.
 - [ ] T17 `plugins/vh-adlc/scripts/workstream/launch.sh`, `plugins/vh-adlc/scripts/workstream/README.md`, `tests/vh-adlc/workstream/verify.ts` - Finish the trusted launcher and local verification instructions. The aggregate command checks the installed marketplace fixtures, type and language checks, package build, tests and browser journeys. Record the separate authorized Mac sleep, account boundary and Claude link rehearsals and inspect the browser captures (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-08). At `2f4b9e94`, `bun tests/vh-adlc/workstream/verify.ts` passed 129 tests, both marketplace installs, both builds, and Chromium desktop and Firefox phone journeys with certificate validation enabled. Both browsers sent zero HTTP requests to the three replacement listeners on the retired port. Inspected populated, empty, stale, recovered, and restarted captures. In disposable Chromium at 200 percent zoom the measured viewport and content width were both 720 CSS pixels and the keyboard-focused question filter and choices were visible. At `a6886b6f` the local aggregate passed 130 tests and both browsers. An installed fixture clicked through to the exact live disposable Claude URL and refused the old link with 409 after unpairing. The dashboard redirect stopped at Claude sign-in in the disposable browser. A separate signed-in Zen run showed a disposable Claude session connected. The owner asked to leave physical sleep open and continue the other checks. Full native handoff confirmation remains open.
       Evidence: At eb0ba90e, the local installed-package verifier passed 149 tests, strict TypeScript, both marketplace installs and bundles, and the Chromium desktop and Firefox phone journeys. The desktop and phone captures show reachable controls and readable choices. The first separate-account rehearsal reached preparation and reproduced a refusal. Local regression checks reproduced the directory open and Darwin ACL-name mismatches, then passed with the documented search-only grant. At `66f89da4`, the owner reran the separate-account rehearsal. The result confirmed a distinct harness UID, exact byte copies for routine and explicitly requested reports, denied access for an unrelated UID, denied access to private hub state and the socket both while serving and after shutdown, and denied writes to trusted inputs. The 151-test installed-package verifier and both browser journeys passed at the same commit.
+      Evidence: At `eee113ce` the local installed-package verifier passed 156 tests, strict TypeScript, both marketplace installs, both bundles, and the trusted Chromium desktop and Firefox phone journeys. A read-only preparation from the live Mac ledger returned 17 sessions, no open decisions and nine recorded deliveries, including PR #200 dated 2026-11-27. Physical sleep remains open at the owner's request.
 
 - [x] T18 `tests/vh-adlc/workstream/hub-{store,server,cli}.test.ts`, `tests/vh-adlc/workstream/fixtures/hub-browser.mjs`, `tests/vh-adlc/workstream/fixtures/private-hub.mjs` - Add failing cases for both providers, matched pairing and unpairing, stale confirmations, scheduled link recovery, held Fresh responses and safe app handoff (AC-02, AC-03, AC-05, AC-06, AC-08).
       Evidence: The focused store, server and owner CLI suite failed five new cases on the missing Codex path and pairing protocol. A held Chrome response also marked an expired report Fresh before the wake fix.
@@ -653,6 +661,7 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
       Evidence: The preparation suite failed on valid and disabled YAML records before YAML support. The injected ENOSPC case preserved the existing completed bundle and another invocation's staging.
 - [x] T21 `plugins/vh-adlc/scripts/workstream/cli.ts`, `plugins/vh-adlc/scripts/workstream/hub-transfer.ts`, `plugins/vh-adlc/scripts/workstream/README.md`, `plugins/vh-adlc/references/orchestrate.md` and `plugins/vh-adlc/references/authority.md` - Implement the verified exchange and retention rules. T20 passes and the explicit protected JSON path still works (AC-02, AC-04, AC-05).
       Evidence: The preparation and plugin checks passed 93 tests. Protected YAML and existing explicit JSON paths behaved as intended, with no fallback from disabled settings and no deletion of completed bundles. The separate-account rehearsal remains in T17.
+      Evidence: At `eee113ce` a disposable ledger produced byte-identical status and dated-answer records with preparation enabled and disabled. The disabled path made no prepare invocation. The enabled copy matched the prepared bytes. A separate owner-confirmed publication committed with IP egress blocked and the original receipt was available over the Unix socket.
 - [x] T22 `tests/vh-adlc/workstream/hub-report.test.ts` and `tests/vh-adlc/workstream/browser-smoke.mjs` - Add failing date precision, tied ordering and partial-history rebuild cases (AC-01, AC-08).
       Evidence: The report suite failed on dated Mac Markdown merges and on a bounded typed source before the format changes. The browser fixture checks day-only rendering and the retained incomplete-history bounds before and after reopening.
 - [x] T23 `plugins/vh-adlc/scripts/workstream/cli.ts`, `plugins/vh-adlc/scripts/workstream/ledger.ts`, `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts`, `plugins/vh-adlc/scripts/workstream/dashboard.ts`, `plugins/vh-adlc/scripts/workstream/hub-store.ts` and `plugins/vh-adlc/scripts/workstream/hub-publisher.ts` - Represent and display recorded precision and exact history bounds. Advertise the day-precision capability and check it before sending a write. T22 passes (AC-01, AC-08).
@@ -719,6 +728,7 @@ None.
 | 2026-12-01 | R-31 | spec | `37c33dc7f8825bd7593adc825c30b54fbf5499fa` | gpt-6.2-sol | procedural | 0 blocking, 2 should-fix, 1 nit |
 | 2026-12-01 | R-31 | spec | `37c33dc7f8825bd7593adc825c30b54fbf5499fa` | n/a | n/a | accepted by owner |
 | 2026-12-01 | R-32 | implementation | `9bf03f2cfcedc989c2022fb864f77d5a93a62094` | gpt-6.2-sol | procedural | 1 met, 4 not met, 2 not verified |
+| 2026-12-01 | R-33 | implementation | `eee113cedd074e30746c1c88edd3aa31b35685c0` | gpt-6.2-sol | procedural | 1 met, 3 not met, 3 not verified |
 
 ### R-1
 
@@ -3506,6 +3516,78 @@ SEVERITY: should-fix
 WHERE: Design, Browser and owner API. Design, Preparation and publishing. AC-06.
 EVIDENCE: `plugins/vh-adlc/scripts/workstream/hub-store.ts:136` persists the grant clock before `receipt()` checks the store ID at line 290. A wrong-store receipt lookup returned 409 but changed the persisted clock. The grant ID, publication and revision were unchanged.
 PROPOSAL: Check the store selector before advancing the grant clock for requests that name a store. Verify that a wrong-store refusal leaves persisted state unchanged.
+
+### R-33
+
+CRITERION: AC-01 The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
+VERDICT: not met
+EVIDENCE: The installed verifier for `eee113ce` passed the Chromium desktop and Firefox phone journeys, including exact Needs you membership. In a separate Mac Markdown fixture, the installed Chromium dashboard omitted two recorded deliveries and showed a dry-run merge as the latest delivery.
+
+CRITERION: AC-02 Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
+VERDICT: not verified
+EVIDENCE: The installed verifier for `eee113ce` passed the preparation, replay, conflict, and controlled-clock expiry checks. A separate disposable hub committed the exact report approved through the owner CLI in a PTY and returned it over HTTPS. The separate-UID transfers from routine and requested status passes and the physical sleep across a report cutoff remain unverified.
+
+CRITERION: AC-03 Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
+VERDICT: not met
+EVIDENCE: In the installed Chromium fixture at `eee113ce`, a prepared Markdown question displayed Not recorded for its explicit target and revision. A second question lost both structured choices from its Markdown sublist. The browser also collapsed two spaces in an exact reply. The automated journeys passed scheduled recovery and retired-link refusal. Signed-in Claude navigation, the actual Codex desktop handoff, and physical sleep and wake remain unverified.
+
+CRITERION: AC-04 Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
+VERDICT: not verified
+EVIDENCE: At `eee113ce`, the browser journeys passed their outbound-request assertions and the preparation suite passed its disabled and staging checks. The current and preceding installed `publish <ledger>` commands produced byte-identical Markdown and readback. Full process-level outbound monitoring and ordinary status and dated-answer recording with preparation enabled and disabled remain unverified.
+
+CRITERION: AC-05 Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
+VERDICT: not verified
+EVIDENCE: The `eee113ce` verifier passed both marketplace installs, path and credential checks, and retired-port trials with TLS validation enabled. Firefox needed a content-sandbox override in its disposable profile. I did not observe the separate non-admin account checks while the hub was serving or stopped.
+
+CRITERION: AC-06 Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
+VERDICT: not met
+EVIDENCE: The store and server tests at `eee113ce` passed the route, role, grant, receipt, and wrong-store checks. Source inspection at `plugins/vh-adlc/scripts/workstream/hub-store.ts:136-149,248-282` found that a publish request with a mismatched report workspace or workstream can persist the grant clock and consume its attempt before the scope refusal. The transaction commits those changes when it returns the refusal.
+
+CRITERION: AC-08 Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
+VERDICT: met
+EVIDENCE: Installed payloads from `eee113ce` and `a6886b6f` reopened separate same-name stores with both receipt types intact. Old routes returned 409 without a destination before and after new grant activation. A newly approved publication and explicit pairing restored an eligible route. A separate new store stayed empty through preparation, refused prior-store selectors, and recovered a dated delivery and decision after PTY-confirmed publication. The store suite also passed prior-store write refusal with byte equality.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-01.
+EVIDENCE: `hub prepare --markdown` and the installed Chromium dashboard omitted “PR #201 was merged into main after the checks passed” and “Delivered PR #202 to the workstream.” They accepted “The owner merged PR #203; correction: it was merged only in the dry run and remains open” and showed it as the latest delivery. The matcher at `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:140-156` accepts some leading clauses without checking the rest of the statement.
+PROPOSAL: Recognize recorded merge and delivery forms and inspect the whole entry for corrections or qualifications before creating a delivery. Test the positive and negative forms through preparation and dashboard rendering.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-03.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:96-135,207-211` flattens nested list items and sets every prepared Markdown question's target to null. In the installed dashboard, an explicit `Target: PR #163 at 9d51f135` produced Not recorded for Target and Revision. A second question with `A` and `B` as bold sublist labels produced only a fallback reply row.
+PROPOSAL: Preserve explicitly recorded targets and revisions and parse Markdown choice sublists before flattening display text.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. Design, Dashboard and native links. AC-03.
+EVIDENCE: In installed Chromium, the reply node held `cookie: keep  current` in `textContent` and displayed `cookie: keep current` in `innerText`. Its computed `white-space` was `normal`. See `plugins/vh-adlc/scripts/workstream/dashboard.ts:499` and `plugins/vh-adlc/scripts/workstream/dashboard.css:305`.
+PROPOSAL: Preserve the reply's recorded whitespace in the display while keeping long replies able to wrap. Check rendered text as well as the stored value.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Browser and owner API. Design, Preparation and publishing. AC-06.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/hub-store.ts:254,270,280-282` advances the persisted grant clock and deletes the attempt before checking the report binding. Lines 136-149 commit those changes when the request returns `scope_mismatch`. The wrong-store byte-equality test covers a different selector.
+PROPOSAL: Check the prepared report's binding before consuming the attempt or persisting grant state on a scope refusal. Check that the clock, attempt, report, and receipts remain unchanged on each binding mismatch.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-04.
+EVIDENCE: The heading at `plugins/vh-adlc/references/orchestrate.md:135` places mandatory blocker reads, dependent-session notification, and permission-prompt reporting under the optional Dashboard report preparation step through line 171. The check at `tests/vh-adlc/check.test.ts:823-832` searches from that heading to the end of the file and accepts this placement.
+PROPOSAL: Move the preparation subsection after the complete ordinary status procedure. Bound the structure check to the subsection and verify that the mandatory status steps remain outside it.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, installed dashboard verification procedure.
+EVIDENCE: The documented verifier stopped before the browser journeys in the review clone because `tests/vh-adlc/check.test.ts:739-749` tried to create `.tmp-adopter-scan` inside the checkout and received `EPERM`. The same commit passed all 156 tests and both browser journeys in a writable scratch clone with the original `origin/main` ref. The review clone's index checksum, refs, and clean status matched their initial values.
+PROPOSAL: Create the adopter-scan fixture in an OS temporary directory so the documented verifier can run from a read-only review checkout.
 
 ## Sources
 
