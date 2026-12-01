@@ -826,6 +826,11 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 
       Evidence: `7fc0b5ae` passed all 79 installed dashboard tests and both browser journeys. The exact-label regression refused a lookalike without calling the sender. The dashboard rendered the foreign target as text and the recorded Source state as an icon. A signalled type check correctly made the verifier fail. The disposable preview checked the owner copy against its selected digest before publishing the latest real-ledger snapshot. In a disposable installer rehearsal from a sealed, interrupted staging state, the previous package remained selected. Retrying selected the sealed revision, left the abandoned stage intact and allowed rollback. After R-40, `b6096e62` passed all 79 tests and both browser journeys. A separate read-only Chromium check showed the recorded channel, indented authorization and exact replies. The browser test kept a foreign PR and its revision as text.
 
+- [x] T34 `tests/vh-adlc/workstream/{hub-report.test.ts,fixtures/hub-browser.mjs,fixtures/private-hub.mjs}` - Reproduce the dated false merge, missing status on a linked State assertion, and missing commit link in a merge directive (AC-01, AC-09).
+      Evidence: The focused preparer tests failed on the retained merge and the unknown linked state. Chromium reproduced the missing link for the all-letter revision `deadbeef`.
+- [x] T35 `plugins/vh-adlc/scripts/workstream/{markdown-ledger,dashboard}.ts` - Apply the explicit dated correction and preserve exact issue, pull request and revision links (AC-01, AC-09).
+      Evidence: The focused regressions passed. At `4b3c2753`, all 81 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. Native and physical sleep rehearsals remain open.
+
 ## Open Questions
 
 None.
