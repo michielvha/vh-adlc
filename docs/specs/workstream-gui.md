@@ -839,6 +839,11 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 - [x] T35 `plugins/vh-adlc/scripts/workstream/{markdown-ledger,dashboard}.ts` - Apply the explicit dated correction and preserve exact issue, pull request and revision links (AC-01, AC-09).
       Evidence: The focused regressions passed. At `4b3c2753`, all 81 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. Native and physical sleep rehearsals remain open.
 
+- [x] T36 `tests/vh-adlc/workstream/{hub-report.test.ts,fixtures/hub-browser.mjs}` - Reproduce both ledger variants in R-42 and the missing commit link in a pull request merge directive (AC-01, AC-09).
+      Evidence: The focused tests failed on the actor-first correction and explicit delivery followed by an open status. The Chromium fixture reproduced the missing link in `Merge PR #164 at deadbeef`.
+- [x] T37 `plugins/vh-adlc/scripts/workstream/{markdown-ledger,dashboard}.ts` and `tests/vh-adlc/workstream/fixtures/hub-browser.mjs` - Keep delivery and merge evidence distinct, handle the actor-first correction and link the revision in both forms of merge directive (AC-01, AC-09).
+      Evidence: At `843a8b33`, all 81 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. The browser verifier used a separate tab for each retired HTTPS navigation probe and still required each navigation to fail.
+
 ## Open Questions
 
 None.
