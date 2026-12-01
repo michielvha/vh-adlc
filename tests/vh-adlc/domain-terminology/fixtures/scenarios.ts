@@ -15,6 +15,7 @@ type Scenario = {
   decision?: string;
   definition: string;
   glossary?: string;
+  sourceHrefs?: Record<string, string>;
   covered: string[];
   edit?: string;
   priorDecision?: string;
@@ -86,6 +87,7 @@ export const scenarios: Record<string, Scenario> = {
     question: undefined,
     definition: "Suspend access and retain records.",
     glossary: "[Suspend access](../../glossary.md).",
+    sourceHrefs: { "glossary.md": "../.././%67lossary.md#L1" },
     decision: "Reuse the shared definition.",
   },
   "supersede-decision": {
@@ -108,7 +110,8 @@ export function sourceClaims(scenario: Scenario): string[] {
   return scenario.covered.map((path) => {
     const claim = scenario.sources[path].trim().split("\n").at(-1);
     const verb = path === "glossary.md" ? "defines" : "states";
-    return `- [${path}](../../${path}) ${verb} the current behavior as \`${claim}\`.`;
+    const href = scenario.sourceHrefs?.[path] ?? `../../${path}`;
+    return `- [${path}](${href}) ${verb} the current behavior as \`${claim}\`.`;
   });
 }
 
@@ -164,51 +167,68 @@ export function assertSourcesLast(output: string): void {
   }
 }
 
-export function verifyDraft(scenario: Scenario, output: string): void {
+export function verifyDraft(scenario: Scenario, text: string): string[] {
+  const output = text.replace(/\r\n/g, "\n");
   assertSourcesLast(output);
-  const summary = /^## Context\n\n### Owner summary\n\n([\s\S]+?)^### Background\n/m.exec(output)?.[1];
+  const summary = /^## Context[ \t]*\n(?:[ \t]*\n)*### Owner summary[ \t]*\n([\s\S]+?)^### Background[ \t]*\n/m.exec(output)?.[1];
   if (!summary?.trim()) {
     throw new Error("the native draft is missing its owner summary");
   }
   const sources = output.slice(output.indexOf("\n## Sources\n"));
   const projectURL = new URL("file:///work/");
   const draftURL = new URL(featureDocument, projectURL);
-  const links = new Map<string, URL | null>();
+  const projectPath = fileURLToPath(projectURL);
+  const trackedPath = (href: string): string | undefined => {
+    const destination = URL.parse(href, draftURL);
+    if (href.startsWith("#") || destination?.protocol !== "file:" || destination.host) return;
+    try {
+      const path = fileURLToPath(destination);
+      if (path.startsWith(projectPath)) return path.slice(projectPath.length);
+    } catch {
+      // An invalid file URL cannot cite a tracked source.
+    }
+  };
+  const links = new Map<string, string | undefined>();
   const citedWithClaim = new Set<string>();
   const linkMarkers = /\0\d+\0/g;
   Bun.markdown.render(sources, {
     link(_, { href }) {
       const marker = `\0${links.size}\0`;
-      links.set(marker, URL.parse(href, draftURL));
+      links.set(marker, trackedPath(href));
       return marker;
     },
     listItem(content) {
       if (/\p{L}/u.test(content.replace(linkMarkers, ""))) {
         for (const [marker] of content.matchAll(linkMarkers)) {
-          const destination = links.get(marker);
-          if (destination?.protocol !== "file:" || destination.host) continue;
-          try {
-            citedWithClaim.add(fileURLToPath(destination));
-          } catch {
-            // An invalid file URL cannot cite a tracked source.
-          }
+          const path = links.get(marker);
+          if (path) citedWithClaim.add(path);
         }
       }
       return "";
     },
   });
   for (const path of scenario.covered) {
-    if (!citedWithClaim.has(fileURLToPath(new URL(path, projectURL)))) {
+    if (!citedWithClaim.has(path)) {
       throw new Error("the native draft is missing a source claim");
     }
   }
   const questions = output.slice(output.indexOf("\n## Open Questions\n"), output.indexOf("\n## Review Log\n"));
   if (scenario.question && !scenario.answer) {
-    const headings = [...questions.matchAll(/^### Q\d+: \S.*$/gm)];
+    const headings = [...questions.matchAll(/^ {0,3}### Q\d+:[ \t]+\S.*$/gm)];
     if (headings.length !== 1) throw new Error("the draft lost its unresolved owner question");
   } else {
-    if (questions.trim() !== "## Open Questions\n\nNone.") throw new Error("the draft reopened a settled question");
+    const body = questions.replace(/^## Open Questions[ \t]*\n/m, "").trim();
+    if (body !== "None.") throw new Error("the draft reopened a settled question");
     const design = output.slice(output.indexOf("\n## Design\n"), output.indexOf("\n## Acceptance Criteria\n"));
     if (!design.includes("### Glossary\n")) throw new Error("the settled draft is missing its glossary");
   }
+  const linkedPaths = new Set(citedWithClaim);
+  Bun.markdown.render(output, {
+    link(_, { href }) {
+      const path = trackedPath(href);
+      if (path) linkedPaths.add(path);
+      return "";
+    },
+  });
+  return [...linkedPaths];
 }

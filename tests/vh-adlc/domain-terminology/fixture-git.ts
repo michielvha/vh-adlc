@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { featureDocument, ownerSummary, scenarioDraft, scenarios, sourceClaims, verifyDraft } from "./fixtures/scenarios";
 
 export const docsPin = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
@@ -131,7 +131,7 @@ export function prepareProject(name: string) {
       .replace("## Design\n\n", `## Design\n\n${scenario.decision}\n\nExample: ${scenario.definition}\n\n### Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Account closure | ${glossaryLink} |\n\n`)
       .replace("- [x] AC-01:", "- [ ] AC-01: Apply the [Glossary](#glossary) meaning.").replace(/^      (?:Evidence|Residual): .*\n/gm, "")
       + "\n## Sources\n\n" + sourceClaims(scenario).join("\n") + "\n";
-    return { proof, rejected: false as const, draft, finish() {
+    return { proof, rejected: false as const, draft, finish(_sourcePaths: string[]) {
       if (readFileSync(path, "utf8") !== draft || git("status", "--porcelain") !== `M ${feature}` ||
           git("diff", "--cached", "--name-only")) {
         throw new Error("the native revision changed an unexpected path");
@@ -141,11 +141,11 @@ export function prepareProject(name: string) {
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
       const committed = git("show", `HEAD:${feature}`);
-      verifyDraft(scenario, committed);
+      const sourcePaths = verifyDraft(scenario, committed);
       if (!committed.includes(glossaryLink) || !committed.includes(conflictLink) || !committed.includes(scenario.decision!)) {
         throw new Error("the committed draft missed the superseding decision or its sources");
       }
-      git("ls-files", "--error-unmatch", "--", "account.ts", "glossary.md");
+      git("ls-files", "--error-unmatch", "--", ...sourcePaths);
       if (git("rev-parse", `${branch}^`) !== moved || git("rev-parse", `${moved}^`) !== before ||
           git("rev-parse", "main") !== defaultTip || git("status", "--porcelain")) {
         throw new Error("unexpected fixture revision history");
@@ -159,7 +159,7 @@ export function prepareProject(name: string) {
   const draft = scenarioDraft(scenario);
   const head = git("rev-parse", "HEAD");
   const index = git("ls-files", "--stage");
-  return { proof, rejected: false as const, draft, finish() {
+  return { proof, rejected: false as const, draft, finish(sourcePaths: string[]) {
     if (git("rev-parse", "HEAD") !== head || git("ls-files", "--stage") !== index ||
         git("status", "--porcelain", "--untracked-files=all") !== `?? ${feature}`) {
       throw new Error("the simulated author modified data outside the feature draft");
@@ -173,9 +173,7 @@ export function prepareProject(name: string) {
         planning.data.failing.includes("no_open_questions") !== unanswered) {
       throw new Error(`the pinned gate disagreed with the native draft's question state: ${JSON.stringify(planning)}`);
     }
-    for (const match of draft.matchAll(/\]\((\.\.\/\.\.\/[^)]+)\)/g)) {
-      git("ls-files", "--error-unmatch", "--", relative(project, resolve(project, dirname(feature), match[1])));
-    }
+    git("ls-files", "--error-unmatch", "--", ...sourcePaths);
     proof.unansweredQuestions = unanswered ? 1 : 0;
     if (!driftPath) return;
     recordFixtureReview(draft);

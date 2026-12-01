@@ -353,8 +353,8 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         if (await Bun.file(join("/work", path)).text() !== value) throw new Error(`the fixture changed ${path}`);
       }
       const draft = await Bun.file(fixtureDraft).text();
-      verifyDraft(scenarios[scenario], draft);
-      lifecycle.finish();
+      const sourcePaths = verifyDraft(scenarios[scenario], draft);
+      lifecycle.finish(sourcePaths);
       writeFileSync("/evidence/draft.md", draft, { mode: 0o600 });
       writeReceipt("/evidence/result.json", { client, scenario: requestedScenario, simulated: true, draft: "passed", outsideNetwork: "denied",
         candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE, installedPath: installed.path, version: installed.version, skillObserved,
