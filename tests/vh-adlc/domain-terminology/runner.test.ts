@@ -53,8 +53,10 @@ test("the fixture checks the owner summary and the claim beside each conflicting
   expect(draft).toContain("Closing an account deletes its records.");
   expect(() => verifyDraft(scenario, draft.replace("### Owner summary", "### Background"))).toThrow("owner summary");
   const original = "[glossary.md](../../glossary.md) defines the current behavior as \`Closing an account deletes its records.\`.";
-  const paraphrase = "[glossary.md](../../glossary.md) says account closure deletes the records.";
+  const paraphrase = "[Shared glossary](../../glossary.md) says account closure deletes the records.";
   expect(draft).toContain(original);
   expect(() => verifyDraft(scenario, draft.replace(original, paraphrase))).not.toThrow();
+  expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace(" says ", "\n  says ")))).not.toThrow();
+  expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace("../../glossary.md", "../../example.md")))).toThrow("source claim");
   expect(() => verifyDraft(scenario, draft.replace(original, "[glossary.md](../../glossary.md)"))).toThrow("source claim");
 });
