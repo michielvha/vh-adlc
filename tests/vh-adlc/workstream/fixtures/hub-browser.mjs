@@ -139,6 +139,8 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.match(await explicitIssue.locator(".reference-icon").getAttribute("aria-label"), /not recorded/i);
       assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /merge 164/ }).getAttribute("href"),
         repository + "/pull/164");
+      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: "deadbeef" }).getAttribute("href"),
+        repository + "/commit/deadbeef");
       await snapshot("populated");
       await page.getByRole("button", { name: "Finished", exact: true }).click();
       assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Finished worker"]);

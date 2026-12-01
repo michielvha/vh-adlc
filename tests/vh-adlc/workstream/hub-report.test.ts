@@ -409,6 +409,37 @@ test("the explicit target repository survives preparation and a merge beats a de
   }
 });
 
+test("later dated corrections retract the earlier merge and retain unrelated deliveries", () => {
+  const repository = "https://github.com/example/work";
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const reports = [
+    "- 2026-11-25: The owner merged PR #201 and PR #202.",
+    "- 2026-11-26: Correction: PR #201 was merged only in the dry run and remains open.",
+    "- 2026-11-27: PR #203 merged.",
+  ];
+  const body = markdown.replace(/## Reports[\s\S]*?## Owner decisions/, "## Reports\n" + reports.join("\n") + "\n\n## Owner decisions")
+    .replace("working | wait", "PR #201 is open. | wait");
+  for (const entries of [reports, reports.toReversed()]) {
+    const report = prepared(body.replace(reports.join("\n"), entries.join("\n")), args);
+    expect(report.deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-203", "pr-202"]);
+    expect(report.references).toContainEqual({ kind: "pull-request", number: 201, state: "open" });
+  }
+  const recovered = prepared(body.replace("PR #203 merged.", "PR #201 merged."), args);
+  expect(recovered.deliveries[0]).toMatchObject({ title: "PR #201 merged", source: repository + "/pull/201" });
+});
+
+test("qualified State assertions use their same-repository Markdown destination", () => {
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const body = markdown.replace("working | wait",
+    "[PR #163](https://github.com/example/work/pull/163) is open. PR #164 is open. " +
+    "PR #165 is open. [PR #165](https://github.com/example/other/pull/165) is closed. | wait");
+  const report = prepared(body, args);
+  expect(report.references).toEqual(expect.arrayContaining([163, 164, 165].map((number) =>
+    ({ kind: "pull-request", number, state: "open" }))));
+});
+
 test("invalid history bounds identify the field without echoing report contents", () => {
   const input = reportInput();
   for (const data of [

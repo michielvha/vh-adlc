@@ -185,6 +185,11 @@ const unconfirmedMerge = new RegExp(
     String.raw`\b|` + exampleEvent + String.raw` only\b)`,
   "i",
 );
+const retractedMerge = new RegExp(
+  String.raw`^(?:Correction:\s*)?(?:PR|pull request) #(\d+) (?:was )?(?:(?:never|not) merged\b|merged (?:only|just) (?:in|for) (?:(?:an?|the) )?` +
+    exampleEvent + String.raw`\b)`,
+  "i",
+);
 const reportPunctuation = /"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'[^']*'|\((?:[^()]|\([^()]*\))*\)|([.!?;](?=\s|$)|, (?:but|while) )/gi;
 
 function recordedPullRequests(detail: string, localReport: boolean) {
@@ -240,7 +245,8 @@ function pullEvidence(markdown: string, canonical: string, number: string) {
 function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string, localReport = false) {
   const outcomes: Outcome[] = [];
   const repoUrl = ledgerUrl.replace(/\/issues\/\d+$/, "");
-  const completed = new Map<string, Outcome>();
+  const completions: { number: string; event: string; outcome: Outcome }[] = [];
+  const retractions = new Map<string, string>();
   for (const [section, kind] of [["owner decisions", "decision"], ["reports", "built"]] as const) {
     const lines = entries.get(section) ?? [];
     const records = localReport ? listItems(lines).map((item) => "- " + item.replaceAll("\n", " ")) : lines;
@@ -254,19 +260,33 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
         if (localReport) continue;
       }
-      for (const { number, event } of recordedPullRequests(localReport ? plain(note[2], Infinity) : detail, localReport)) {
-        const previous = completed.get(number);
-        if (previous && !localReport) continue;
+      const recordedAt = date.toISOString();
+      const assertion = localReport ? plain(note[2], Infinity) : detail;
+      const retractedNumber = localReport ? retractedMerge.exec(assertion)?.[1] : undefined;
+      if (retractedNumber && pullEvidence(note[2], `${repoUrl}/pull/${retractedNumber}`, retractedNumber) &&
+          recordedAt > (retractions.get(retractedNumber) ?? "")) {
+        retractions.set(retractedNumber, recordedAt);
+      }
+      for (const { number, event } of recordedPullRequests(assertion, localReport)) {
         const canonical = `${repoUrl}/pull/${number}`;
         const source = localReport ? pullEvidence(note[2], canonical, number) : canonical;
         if (!source) continue;
-        const candidate = { id: "pr-" + number, kind: "built" as const, title: "PR #" + number + " " + event,
-          detail, recordedAt: date.toISOString(), source };
-        const compare = previous && (candidate.recordedAt.localeCompare(previous.recordedAt) ||
-          Number(event === "merged") - Number(previous.title.endsWith(" merged")) ||
-          candidate.source.localeCompare(previous.source ?? "") || candidate.detail.localeCompare(previous.detail));
-        if (compare === undefined || compare > 0) completed.set(number, candidate);
+        completions.push({ number, event, outcome: { id: "pr-" + number, kind: "built",
+          title: "PR #" + number + " " + event, detail, recordedAt, source } });
       }
+    }
+  }
+  const completed = new Map<string, Outcome>();
+  for (const { number, event, outcome } of completions) {
+    if (event === "merged" && (retractions.get(number) ?? "") >= outcome.recordedAt) continue;
+    const previous = completed.get(number);
+    if (!previous) {
+      completed.set(number, outcome);
+    } else if (localReport) {
+      const compare = outcome.recordedAt.localeCompare(previous.recordedAt) ||
+        Number(event === "merged") - Number(previous.title.endsWith(" merged")) ||
+        (outcome.source ?? "").localeCompare(previous.source ?? "") || outcome.detail.localeCompare(previous.detail);
+      if (compare > 0) completed.set(number, outcome);
     }
   }
   return [...new Map([...outcomes, ...completed.values()].map((outcome) => [outcome.id, outcome])).values()];
@@ -296,7 +316,11 @@ function observedReferences(repository: string, lines: string[], activities: str
       }
     }
   }
-  const stateAssertions = activities.flatMap((activity) => activity.split(/(?<=[.!?;]) +/))
+  const stateAssertions = activities.map((activity) => activity.replace(inlineLink, (_full, _label, href) => {
+    const reference = referenceAt(repository, href);
+    if (!reference) return "[unverified link]";
+    return (reference.kind === "issue" ? "issue #" : "PR #") + reference.number;
+  })).flatMap((activity) => activity.split(/(?<=[.!?;]) +/))
     .filter((clause) => !clause.endsWith("?") && !/\b(?:if|unless|when)\b/i.test(clause))
     .flatMap((clause) => clause.split(/(?<=,) +/));
   for (const detail of stateAssertions) {

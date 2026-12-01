@@ -421,7 +421,7 @@ const forgeMention = new RegExp([
   String.raw`\[(?<label>[^\[\]]+)\]\((?<href>[^\s)]+)\)`,
   String.raw`(?<url>https?://[^\s<>"'\x60]+)`,
   String.raw`(?<![\w/#-])(?:(?<kind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#)(?<number>[1-9]\d*)\b`,
-  String.raw`\b(?<directive>merge|accept|close)\s+(?<directiveNumber>[1-9]\d*)(?=\s+at\s+\x60?[0-9a-f]{7,40}\b)`,
+  String.raw`\b(?<directive>merge|accept|close)\s+(?<directiveNumber>[1-9]\d*)(?<directiveSeparator>\s+at\s+\x60?)(?<directiveRevision>[0-9a-f]{7,40})\b`,
   String.raw`\b(?:(?<commit>commit|revision|sha)\s+)?(?<sha>[0-9a-f]{7,40})\b`,
 ].join("|"), "gi");
 
@@ -465,7 +465,8 @@ function privateDashboard(config: BrowserConfig) {
     for (const match of value.matchAll(forgeMention)) {
       const { index } = match;
       const [full] = match;
-      const { label, href, url, kind, number, directive, directiveNumber, commit, sha } = match.groups!;
+      const { label, href, url, kind, number, directive, directiveNumber,
+        directiveSeparator, directiveRevision, commit, sha } = match.groups!;
       const id = Number(number ?? directiveNumber);
       markup += text(value.slice(start, index));
       start = index + full.length;
@@ -478,7 +479,11 @@ function privateDashboard(config: BrowserConfig) {
         const known = references.get(id);
         const targetKind = known?.kind ?? (kind ? (kind.toLowerCase() === "issue" ? "issue" : "pull-request") :
           directive?.toLowerCase() === "merge" ? "pull-request" : undefined);
-        markup += targetKind ? link(full, referenceUrl(repository, targetKind, id), { kind: targetKind, number: id }) : text(full);
+        const targetText = directiveRevision ? full.slice(0, -(directiveSeparator.length + directiveRevision.length)) : full;
+        markup += targetKind ? link(targetText, referenceUrl(repository, targetKind, id), { kind: targetKind, number: id }) : text(targetText);
+        if (directiveRevision) {
+          markup += text(directiveSeparator) + link(directiveRevision, repository + "/commit/" + directiveRevision);
+        }
       } else if (repository && sha && (revision || commit || (/[0-9]/.test(sha) && /[a-f]/i.test(sha)))) {
         markup += link(full, repository + "/commit/" + sha);
       } else {
