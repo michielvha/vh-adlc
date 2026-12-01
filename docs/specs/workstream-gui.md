@@ -583,12 +583,19 @@ use the recorded answer channel or find the original question in native chat.
 ## Acceptance Criteria
 
 - [ ] AC-01: The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
 - [ ] AC-02: Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
 - [ ] AC-03: Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
 - [ ] AC-04: Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
 - [ ] AC-05: Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not verified.
 - [ ] AC-06: Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned not met.
 - [ ] AC-08: Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
+      Evidence: Independent implementation review R-32 at `9bf03f2c` returned met.
 
 ## Test Plan
 
@@ -711,6 +718,7 @@ None.
 | 2026-12-01 | R-30 | spec | `1320e7245991e18200b9db837e7d5b3a16288aea` | gpt-6.2-sol | procedural | 1 blocking, 4 should-fix, 0 nits |
 | 2026-12-01 | R-31 | spec | `37c33dc7f8825bd7593adc825c30b54fbf5499fa` | gpt-6.2-sol | procedural | 0 blocking, 2 should-fix, 1 nit |
 | 2026-12-01 | R-31 | spec | `37c33dc7f8825bd7593adc825c30b54fbf5499fa` | n/a | n/a | accepted by owner |
+| 2026-12-01 | R-32 | implementation | `9bf03f2cfcedc989c2022fb864f77d5a93a62094` | gpt-6.2-sol | procedural | 1 met, 4 not met, 2 not verified |
 
 ### R-1
 
@@ -3419,6 +3427,85 @@ SEVERITY: nit
 WHERE: Design (Browser and owner API), Test Plan AC-05
 EVIDENCE: AC-05 already checks that the current CLI can withdraw the exact active grant while the preceding hub serves its original assets. This revision adds a second withdrawal of the active grant after the activation refusal without saying that the fixture seeds a new grant between checks.
 PROPOSAL: Use one sequence with the preceding hub serving its original assets. Verify that activation refuses and leaves the grant active, then withdraw that grant with the current CLI.
+
+### R-32
+
+CRITERION: AC-01 The dashboard shows the orchestrator's progress, active work, blocker and next step, recorded deliveries and decision history. **Needs you** includes every current question as defined in the glossary, at desktop and phone widths.
+VERDICT: not met
+EVIDENCE: `bun tests/vh-adlc/workstream/verify.ts` at `9bf03f2c` passed the Chromium desktop and Firefox phone journeys. Firefox needed a content-sandbox override in its disposable profile. Chrome's 200 percent Page zoom setting produced a 720 CSS pixel viewport and document width, with keyboard focus on Needs you. A separate Mac Markdown preparation probe turned an example-only merge into a delivery. In the installed Chromium fixture, removing a focused evidence link moved focus to the page body.
+
+CRITERION: AC-02 Opted-in preparation emits a typed report without hub access. Owner-confirmed local publication updates the private dashboard. Replays, conflicts and expiry preserve the intended report and state labels.
+VERDICT: not met
+EVIDENCE: The installed verifier at `9bf03f2c` passed the preparation, publication replay and clock fixtures. A separate store probe advanced both clocks across the attempt deadline during report validation. Publication advanced the revision and wrote a receipt, and the next read was immediately Stale. Physical sleep across the report cutoff remains unverified.
+
+CRITERION: AC-03 Every question shows its recorded action, choices and answer details. **Open chat** uses only the exact current owner-approved pairing and opens the intended Claude Remote Control session or local Codex desktop chat. A successful wake refresh with a positive browser budget restores eligible links for that same report. Changed or ambiguous decisions and failed verification leave the question readable.
+VERDICT: not met
+EVIDENCE: `hub prepare --markdown` at `9bf03f2c` dropped a wrapped choice, recommendation, reply and answer channel. In Chromium, a typed question's recorded recommendation was present in the view response and absent from the card. The automated fixtures passed scheduled link recovery, exact redirect and retired-link refusal checks. Signed-in Claude navigation, the actual Codex desktop handoff and physical sleep and wake remain unverified.
+
+CRITERION: AC-04 Dashboard reads, preparation, rejected inputs and owner publication create no forge write, model call or harness send. The ordinary orchestration procedure continues with or without preparation.
+VERDICT: not verified
+EVIDENCE: The installed verifier at `9bf03f2c` passed the browser outbound-request assertions, opt-in and staging tests, and orchestration instruction checks. The current and preceding installed `publish <ledger>` commands exited 0 with byte-identical Markdown, which the preceding reader accepted. Full outbound monitoring and the ordinary status and dated-answer rehearsal with preparation enabled and disabled remain unverified.
+
+CRITERION: AC-05 Browser sign-in uses trusted per-run HTTPS and current credentials. The separate untrusted account cannot reach private state, keys or the socket or modify trusted executable inputs and configuration, whether the hub is serving or stopped.
+VERDICT: not verified
+EVIDENCE: The installed verifier at `9bf03f2c` passed both marketplace installs, the credential and path checks, and the retired-port trials with TLS validation enabled. Firefox needed a content-sandbox override in its disposable profile. Live and stopped-state access checks from a separate non-admin account remain unverified in this review.
+
+CRITERION: AC-06 Browser and administration authority stay scoped to the configured workstream. No request crossing a scope or role boundary reads or changes its state. An admin can look up an earlier receipt in the same store. Current administrator authorization permits activation and withdrawal. Publication and pairing mutations require the current active grant.
+VERDICT: not met
+EVIDENCE: The server and store tests at `9bf03f2c` passed role, workstream, grant and receipt checks. A separate Unix-socket probe using current admin credentials and a different store ID returned 409 `scope_mismatch` and persisted a newer grant clock in the current store.
+
+CRITERION: AC-08 Restart preserves the report and receipts while requiring a fresh grant and report for live links. A new store starts empty, rejects prior-store submissions and can rebuild from a newly prepared owner-approved report. Each installed payload can reopen its own compatible store with its receipts intact.
+VERDICT: met
+EVIDENCE: Installed fixtures for `9bf03f2c` and `a6886b6f` reopened separate same-name stores with both receipt types intact. With fresh credentials, the current payload retained stale history and the original receipt. The old route returned 409 without a destination before and after new grant activation. Fresh publication and explicit pairing restored live links. A replacement store stayed empty through preparation and prior-store refusal, then recovered a dated delivery and decision with unknown history coverage after publication.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-01.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:143` matched the leading clause in “PR #200 merged in the example, but remains open in this workstream.” `hub prepare --markdown` emitted a dated delivery for PR #200 and generated a link to it.
+PROPOSAL: Require the Reports entry to assert a completed delivery in the workstream. Add the example-only entry and a genuine dated merge as opposing cases.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-03.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/markdown-ledger.ts:96` reads each decision bullet from one physical line. A Markdown decision with choice A on its first line and choice B, its recommendation and its answer channel on an indented continuation emitted only choice A and a null channel.
+PROPOSAL: Parse the full decision list item before extracting its choices and answer details.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-03.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/dashboard.ts:494` suppresses the recorded recommendation text whenever a choice is marked recommended. In an installed Chromium fixture, the view response retained the recommendation's rationale and the card showed only the Recommended badge.
+PROPOSAL: Render the recorded recommendation text alongside the choice badge when the report supplies both.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Dashboard and native links. AC-01.
+EVIDENCE: In the installed Chromium fixture, a replacement report removed the focused delivery Source link and left `document.activeElement` on `BODY`. `plugins/vh-adlc/scripts/workstream/dashboard.ts:569` rebuilds the delivery list without checking focus.
+PROPOSAL: Move focus to the Workstream queue heading when a report replacement removes a focused evidence link or other report control.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. Test Plan, AC-01 and AC-02.
+EVIDENCE: `hub prepare` with one malformed `historyRange.start` bound exited 2 with `refused` and `invalid_report`. Neither output stream named `historyRange`. `plugins/vh-adlc/scripts/workstream/cli.ts:76` discards the validation field.
+PROPOSAL: Report `historyRange` on refusal for an invalid bound while keeping report contents out of the diagnostic.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Preparation and publishing. AC-02.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/hub-store.ts:140` samples the clocks before parsing and validating the prepared report. A controlled-clock probe crossed the deadline during that validation and still obtained a committed receipt at revision 1. The next view was immediately Stale.
+PROPOSAL: Recheck observation time and attempt expiry inside the ordering guard after validation and before writing the report and receipt. Preserve exact receipt replay.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Browser and owner API. Design, Preparation and publishing. AC-06.
+EVIDENCE: `plugins/vh-adlc/scripts/workstream/hub-store.ts:136` persists the grant clock before `receipt()` checks the store ID at line 290. A wrong-store receipt lookup returned 409 but changed the persisted clock. The grant ID, publication and revision were unchanged.
+PROPOSAL: Check the store selector before advancing the grant clock for requests that name a store. Verify that a wrong-store refusal leaves persisted state unchanged.
 
 ## Sources
 
