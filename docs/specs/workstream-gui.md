@@ -706,7 +706,8 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 
 - [x] T28 `plugins/vh-adlc/scripts/workstream`, `tests/vh-adlc/workstream` - Link PR, issue and commit references in queue text and history. Show GitHub status icons from recorded facts. Hide archived sessions from the ordinary queue and show them under **Archived** (AC-01).
       Evidence: The installed Mac verifier at `6928a0ce` passed 163 tests and the trusted Chromium desktop and Firefox phone journeys. The Mac ledger preview showed 12 ordinary sessions and five archived sessions. It used 69 observed GitHub states and linked PR #181, the merge directive for PR #249 and commit `28d38c1e`.
-- [ ] T29 `plugins/vh-adlc/scripts/workstream`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/workstream` - Feed verified GitHub observations and the Mac ledger through the supported protected preparation route. Check the publication capability and verify the resulting dashboard (AC-09).
+- [x] T29 `plugins/vh-adlc/scripts/workstream`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/workstream` - Feed verified GitHub observations and the Mac ledger through the supported protected preparation route. Check the publication capability and verify the resulting dashboard (AC-09).
+      Evidence: At `0c24ba9e`, all 166 tests and the installed Chromium desktop and Firefox phone journeys passed. Both browsers displayed the supplied observation where the ledger gave a different state. **Needs you** kept the current question from an archived session. A disposable Mac rehearsal carried the real ledger and 69 GitHub observations through the protected exchange, verified the owner copy byte-for-byte, and published it over the owner Unix socket after confirmation in a test terminal.
 
 ## Open Questions
 
