@@ -363,6 +363,11 @@ test("Markdown keeps an answer channel local to its choice and preserves choice 
     { label: "B", reply: "park  the work" },
   ]);
   expect(question.options[1].replyChannel).toBeUndefined();
+  const wrapped = withOverrides.replace(" Authorization: Update docs. ", "\n    Authorization: Update docs.\n    ");
+  expect(prepared(wrapped, args).questions[2].options[0].authorization).toBe("Update docs");
+  const overlong = wrapped.replace("Update docs.", "Add material. " + "x".repeat(500) + " Never publish the reference.");
+  expect(run(overlong, args).exitCode).toBe(2);
+
   const common = prepared(withOverrides.replace('Reply: "park', 'Reply in "Worker": "park'), args).questions[2];
   expect(common.channel).toBe("Worker");
   expect(common.options.map((option: { replyChannel?: string }) => option.replyChannel)).toEqual([undefined, undefined]);
@@ -374,12 +379,14 @@ test("next-step status questions stay unknown and the latest completed PR event 
     "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
   const reports = ["- 2026-11-27: PR #41 delivered.", "- 2026-11-28: PR #41 merged."];
   for (const records of [reports, reports.toReversed()]) {
-    const source = markdown.replace("working | wait", "Check whether PR #42 is open. PR #54 is open? | Check whether PR #53 is closed");
+    const source = markdown.replace("working | wait", "Check whether PR #42 is open. PR #54 is open? PR #55 is open, correct? Draft PR #56 if ready | Check whether PR #53 is closed");
     const envelope = { repository, markdown: source.replace("- 2026-11-28: PR #20 merged.", records.join("\n")), references: [] };
     const unknown = prepared(envelope, args);
     expect(unknown.references).toContainEqual({ kind: "pull-request", number: 42, state: "unknown" });
     expect(unknown.references).toContainEqual({ kind: "pull-request", number: 53, state: "unknown" });
     expect(unknown.references).toContainEqual({ kind: "pull-request", number: 54, state: "unknown" });
+    expect(unknown.references).toContainEqual({ kind: "pull-request", number: 55, state: "unknown" });
+    expect(unknown.references).toContainEqual({ kind: "pull-request", number: 56, state: "unknown" });
     expect(unknown.deliveries.filter(({ id }: { id: string }) => id === "pr-41")).toMatchObject([
       { title: "PR #41 merged", recordedAt: "2026-11-28T00:00:00.000Z", source: repository + "/pull/41" },
     ]);

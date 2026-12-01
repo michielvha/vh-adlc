@@ -157,7 +157,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
       channel,
       options: parsed.choices.map(({ authorization, replyChannel, ...choice }) => ({
         ...choice, label: display(choice.label), detail: display(choice.detail),
-        ...(authorization && display(authorization) ? { authorization: display(authorization) } : {}),
+        ...(authorization ? { authorization: plain(authorization, Infinity, repository) } : {}),
         ...(replyChannel && channels.includes(replyChannel) && replyChannel !== channel ? { replyChannel } : {}),
       })),
       ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
@@ -296,8 +296,10 @@ function observedReferences(repository: string, lines: string[], activities: str
       }
     }
   }
-  for (const detail of activities.flatMap((activity) => activity.split(/(?<=[.!?;,]) +/))) {
-    if (detail.endsWith("?")) continue;
+  const stateAssertions = activities.flatMap((activity) => activity.split(/(?<=[.!?;]) +/))
+    .filter((clause) => !clause.endsWith("?") && !/\b(?:if|unless|when)\b/i.test(clause))
+    .flatMap((clause) => clause.split(/(?<=,) +/));
+  for (const detail of stateAssertions) {
     for (const [, id] of detail.matchAll(/^draft (?:PR|pull request) #([1-9]\d*)\b/gi)) {
       const number = Number(id);
       if (Number.isSafeInteger(number)) references.set(number, { kind: "pull-request", number, state: "draft" });

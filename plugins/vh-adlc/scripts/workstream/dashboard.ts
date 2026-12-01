@@ -160,8 +160,9 @@ function renderAsks(asks: Question[], title = "Owner questions") {
         </div>
         ${openChat}
       </div>
-      ${(chat || view?.chatLinks?.length) && !destination ? `<p class="no-exact-reply">${ask.channel
-        ? "Reply in " + text(ask.channel) + ". This chat is not connected." : "Use the recorded reply channels in native chat."}</p>` : ""}
+      ${!destination && ask.channel ? `<p class="no-exact-reply">Reply in ${text(ask.channel)}</p>` : ""}
+      ${!ask.channel && (chat || view?.chatLinks?.length)
+        ? '<p class="no-exact-reply">Find the decision in native chat.</p>' : ""}
       ${ask.recommendation ? `<p><strong>Ledger recommendation</strong> ${text(ask.recommendation)}</p>` : ""}
       ${ask.options.length ? `<ul class="ask-options">${ask.options.map((option, index) => `
         <li class="choice-row${option.recommended ? " recommended-option" : ""}">
@@ -547,6 +548,10 @@ function privateDashboard(config: BrowserConfig) {
     const names = new Map(report.sessions.map(({ id, name }) => [id, name]));
     list.innerHTML = report.questions.length ? report.questions.map((question) => {
       const perChoice = question.options.some(({ replyChannel }) => replyChannel !== undefined && replyChannel !== question.channel);
+      const foreignTarget = [...(question.target ?? "").matchAll(forgeMention)].some(({ groups }) => {
+        const address = groups?.href ?? groups?.url;
+        return address !== undefined && !repositoryLink(config.repository, address);
+      });
       return `<article class="ask hub-question" data-hub-question="${text(question.id)}">
       <div class="ask-heading">
         <div>
@@ -558,7 +563,8 @@ function privateDashboard(config: BrowserConfig) {
       </div>
       <dl class="question-facts">
         <div><dt>Target</dt><dd>${forgeText(question.target ?? "Not recorded")}</dd></div>
-        <div><dt>Revision</dt><dd>${forgeText(question.targetRevision ?? "Not recorded", true)}</dd></div>
+        <div><dt>Revision</dt><dd>${foreignTarget
+          ? text(question.targetRevision ?? "Not recorded") : forgeText(question.targetRevision ?? "Not recorded", true)}</dd></div>
         <div><dt>Answer channel</dt><dd>${text(perChoice ? "Per choice" : question.channel ?? "Not recorded")}</dd></div>
       </dl>
       ${question.recommendation

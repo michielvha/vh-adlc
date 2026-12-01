@@ -15,11 +15,13 @@ function prepareMarkdown() {
 - **Cookie wait (#163).**
   Target: PR #163 at 9d51f135.
   Choose a path for the wait.
-  A: Keep the test. Authorization: Update docs. **Reply in "Worker":** "cookie:  keep".
+  A: Keep the test.
+    Authorization: Update docs.
+    **Reply in "Worker":** "cookie:  keep".
   B: Park the work.
     **Reply in "Orchestrator":** "cookie:  park".
   **Recommendation:** A.
-- **Foreign target.** Target: [PR #163](https://github.com/example/other/pull/163).
+- **Foreign target.** Target: [PR #163](https://github.com/example/other/pull/163) at deadbeef.
 - **Evidence only.** Review [the evidence](https://github.com/example/dashboard-fixture/pull/313).
 
 ## Reports
@@ -329,6 +331,9 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const foreignTarget = page.locator('[data-hub-question="question-2"] .question-facts dd').first();
       assert.equal(await foreignTarget.innerText(), "PR #163");
       assert.equal(await foreignTarget.locator("a").count(), 0);
+      const foreignRevision = page.locator('[data-hub-question="question-2"] .question-facts dd').nth(1);
+      assert.equal(await foreignRevision.innerText(), "deadbeef");
+      assert.equal(await foreignRevision.locator("a").count(), 0);
       const sourceOnly = page.locator('[data-hub-question="question-3"]').getByRole("link", { name: /Source/ });
       assert.equal(await sourceOnly.getAttribute("href"), repository + "/pull/313");
       assert.equal(await sourceOnly.locator(".reference-icon").getAttribute("aria-label"), "Open pull request");
