@@ -877,6 +877,7 @@ None.
 | 2026-12-01 | R-37 | spec | `ffa443b273bd4e72288db3626578a1f3725c23e2` | gpt-6.2-sol | procedural | 1 blocking, 11 should-fix, 1 nit |
 | 2026-12-01 | R-38 | spec | `283b136937b253be63a9fb41ca62b043f1df2ec0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
 | 2026-12-01 | R-39 | spec | `14433391bfb3ed0ee9730026d1f4478ad7e647d4` | gpt-6.2-sol | procedural | 3 blocking, 11 should-fix, 0 nit |
+| 2026-12-01 | R-40 | spec | `1978ad9e8aed1de6e0bf51a30237eac99b8cdfb6` | gpt-6.2-sol | procedural | 0 blocking, 12 should-fix, 1 nit |
 
 ### R-1
 
@@ -4175,6 +4176,99 @@ SEVERITY: should-fix
 WHERE: Tasks > T32, Test Plan > AC-02, AC-03, AC-05 and AC-09
 EVIDENCE: T32 puts the reader, transfer, installer and proof changes into one unchecked task. It gives no preceding failing-test task for the new channel, selected-digest or install behavior, and its done condition names no concrete check. The pinned feature-document convention requires a check for each task and orders the failing test before the change.
 PROPOSAL: Split the unchecked work by behavior. Name the failing test before each change and the command or observation that closes the implementation task.
+
+### R-40
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > choice authorization, AC-03, Test Plan > AC-03, Tasks > T31 and T33, workstream README > Prepare and publish a report, orchestration reference > Dashboard report preparation
+EVIDENCE: I prepared the README’s documented choice with `Authorization:` on its own indented line. Both readers put the authorization in generic choice detail and omitted the `authorization` field. The inline form populated the field. The parser at `decision-choices.ts:5,70-74` does not accept indentation after the newline, and `hub-report.test.ts:351-364` uses the inline form. A longer inline authorization also lost its final restriction to the 500-character truncation in `markdown-ledger.ts:10-16,158-160`.
+PROPOSAL: Support the documented indentation and define how preparation handles an authorization that exceeds the field limit. Verify the README example and a permission restriction at the end of a long choice.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope > existing reader, Design > Preparation and publishing > legacy Markdown reader, AC-03, Test Plan > AC-03, Tasks > T32 and T33, workstream README > Read the live Mac workstream and Open a chat or send a reply
+EVIDENCE: I opened the legacy reader in Chromium with two exact replies in `Specific worker chat` and no configured chat. The snapshot contained the channel, but the question showed only the choices, replies and copy buttons. `dashboard.ts:147-181` displays the common channel only in paths that depend on a configured chat. The sender tests can pass while a read-only user has to look up where to answer.
+PROPOSAL: Display the recorded common channel independently of chat configuration. Add a browser check that verifies the channel and exact replies in read-only mode.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > decision targets and repository binding, Design > Dashboard and native links > question and GitHub links, AC-03 and AC-09, Test Plan > AC-03 and AC-09, Tasks > T28 through T33
+EVIDENCE: The change after R-39 preserves an explicit foreign PR in the target field, but `markdown-ledger.ts:130-155` separates its revision from the target and `dashboard.ts:560-561` renders that revision independently. I published a question targeting foreign PR 42 at `abc1234`. Chromium left the PR text inert but linked `abc1234` to the configured repository. The browser fixture at `fixtures/hub-browser.mjs:329-331` checks only the target cell.
+PROPOSAL: Keep the repository binding with both parts of a revision-specific target. Verify that a foreign target and its revision stay readable as text, and keep a same-repository positive control.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > GitHub reference inference, Design > Dashboard and native links > GitHub state icons, AC-09, Test Plan > AC-09, Tasks > T28 through T33
+EVIDENCE: The change after R-39 handles `Check whether PR #42 is open` and `PR #42 is open?`. Without a supplied observation, I prepared `PR #42 is open, correct?` and got `open`. I prepared `Draft PR #42 if the branch is ready` and got `draft`. The comma split and draft prefix match in `markdown-ledger.ts:299-305` treat a question or proposed action as a recorded state.
+PROPOSAL: Define and check affirmative State forms without treating a question or condition as an observation. Verify that both cases remain unknown and that a supplied observation still takes precedence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > recorded deliveries and GitHub reference inference, Design > Dashboard and native links > history and GitHub states, AC-01 and AC-09, Test Plan > AC-01 and AC-09, Tasks > T22, T23 and T28 through T33
+EVIDENCE: I prepared a dated merge report followed by a later dated correction saying the PR was never merged and is still open. Preparation retained the delivery and labelled the PR merged, overriding a State cell that said it was open. Putting the same correction in the original entry removed the delivery. `markdown-ledger.ts:202-222,240-272,316-320` discards corrections at the entry boundary.
+PROPOSAL: Define how an explicit later correction affects the recorded delivery and inferred state. Exercise the correction in a separate dated entry and keep a supplied-observation control.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope > local verification, Design > Runtime, trust and installation, Design > Browser and owner API > trusted HTTPS and first setup, Design > Preparation and publishing > installed publisher, AC-02 and AC-05, Test Plan > AC-02, AC-05 and installed dashboard verification, Tasks > T14 through T17, workstream README > Configure trusted HTTPS and start the hub and Verify the installed private dashboard
+EVIDENCE: `verify.ts:50-66` invokes the installed launcher with `exec --help`. The fixture launcher refuses `hub serve`, so `fixtures/private-hub.mjs:33-49,113-159` imports `startHub` and publishes through the socket API. The browser fixture supplies a proxy and a Firefox DNS preference. In a scratch copy of the export, all 79 workstream tests and the Chromium fixture journey passed. Firefox stopped during sandbox initialization. A separate Chromium probe reached the fixture without DNS overrides. Neither path exercised the documented launcher, printed URL and owner-confirmed publisher together.
+PROPOSAL: Give T17 a first-start rehearsal that provisions a fresh disposable store from the owner instructions, starts the installed command in a terminal and opens its printed URL with ordinary DNS and certificate validation. Publish through the installed owner CLI and verify the open page updates.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Browser and owner API > trusted HTTPS, Design > Dashboard and native links > failed refresh and wake recovery, AC-03 and AC-05, Test Plan > AC-03 and installed dashboard verification, Tasks > T17 and T19, workstream README > Configure trusted HTTPS and start the hub and Verify the installed private dashboard
+EVIDENCE: The revision after R-39 adds a TLS cutoff scenario to AC-03. The browser fixture at `fixtures/hub-browser.mjs:368-405` expires a report and tests replacement listeners after shutdown. The README’s sleep procedures vary report age. Neither establishes what the open page does when a fresh TLS connection fails because the serving leaf expired while the report remains eligible.
+PROPOSAL: Give the cutoff scenario a runnable procedure that starts with a working pairing, expires the leaf while the report still has time left and forces a new connection. Check retained text and disabled links together.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter > covers, Design > Runtime, trust and installation, AC-05 and AC-08, Test Plan > AC-05 and installed dashboard verification, Tasks > T16 and T17
+EVIDENCE: `launch.sh:197-212` validates and extracts the full `plugins/vh-adlc` payload, and `verify.ts:18,35-41` checks and archives the same tree. `covers` still lists selected descendants. A change to an uncovered payload entry can cause both marketplace installs to refuse without making the review stale.
+PROPOSAL: Cover the full payload the installer validates, or consistently narrow the payload boundary in the installer, verifier and document.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing > hub validation and refusal responses, AC-02, Test Plan > AC-02, Tasks > T8, T9, T24 and T25
+EVIDENCE: Design promises 422 with the invalid field. I submitted a report with duplicate question IDs through the store’s publish entry point and got 422 with `field: "report"`. `hub-store.ts:273-277` maps every nested validation error except `historyRange` to `report`. The duplicate-ID proof requires refusal but does not check whether the response identifies the field.
+PROPOSAL: Identify the invalid field for nested report errors and assert it for a representative duplicate ID. Keep the existing syntax and body-shape checks.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing > command records and refusal reasons, AC-02, Test Plan > AC-02, Tasks > T6 and T32, workstream README > Prepare and publish a report and transfer records
+EVIDENCE: `docs/specs/workstream-gui.md:538-539` requires `invalid_bundle` for failed copy checks. Lines 556-557 still say invalid input or file checks use `invalid_report`. `cli.ts:91-106` and the selected-digest proof use `invalid_bundle`.
+PROPOSAL: Scope `invalid_report` to the commands that emit it and keep `invalid_bundle` as the copy refusal.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Acceptance Criteria > AC-03 and AC-09, Review Log > R-31 acceptance and R-36 criteria
+EVIDENCE: The summary describes the current behavior and names earlier verification commits. It does not explain the material changes since the last accepted scope. The recorded R-36 criteria omit AC-09 and use the earlier AC-03 wording without choice-level channels. The draft adds repository-bound queue facts, archive controls and new legacy send rules.
+PROPOSAL: Name the changes that need renewed acceptance and connect each to its verification or remaining check.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Background and Product feature list, Scope, Design > Browser and owner API > grant lifecycle, Design > Preparation and publishing > publication recovery, Design > Dashboard and native links > pairing, Open Questions
+EVIDENCE: The Background records one delayed decision and no measured frequency or duration. The recovery paragraph explains how a receipt avoids replacing a report after an uncertain response. An owner-selected local report with atomic replacement, a visible digest of the installed report and pairings bound to that digest would still give the owner a private inbox and verified chat links. The document gives no pilot example that requires the separate grant, attempt and receipt protocol.
+PROPOSAL: Ask whether the first milestone needs that protocol. Keep it if the owner names a recovery case the simpler local design cannot cover.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Background
+EVIDENCE: Lines 84-88 repeat that the owner had to find the native chat and enter a reply. The repository fixture records the four choices and the exact Narrow reply, but the linked live ledger no longer shows the Cookie wait example. [Mac workstream ledger](https://github.com/michielvha/vh-adlc/issues/179)
+PROPOSAL: State the manual recovery once. Attribute the delay to the owner’s pilot report and cite the fixture for the recorded choices.
 
 ## Sources
 
