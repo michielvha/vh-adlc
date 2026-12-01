@@ -852,6 +852,11 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 - [x] T37 `plugins/vh-adlc/scripts/workstream/{markdown-ledger,dashboard}.ts` and `tests/vh-adlc/workstream/fixtures/hub-browser.mjs` - Keep delivery and merge evidence distinct, handle the actor-first correction and link the revision in both forms of merge directive (AC-01, AC-09).
       Evidence: At `843a8b33`, all 81 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. The browser verifier used a separate tab for each retired HTTPS navigation probe and still required each navigation to fail.
 
+- [x] T38 `tests/vh-adlc/workstream/{hub-report.test.ts,fixtures/hub-browser.mjs,fixtures/private-hub.mjs}` - Reproduce the missing PR-first delivery, dated open correction, choice channel and backticked revision from R-43 (AC-01, AC-03, AC-09).
+      Evidence: The preparer reproduced the missing delivery and dropped destination. The Chromium fixture failed with no link for the backticked revision in Next step.
+- [x] T39 `plugins/vh-adlc/scripts/workstream/{markdown-ledger,dashboard}.ts` - Preserve the delivery and exact choice channel, apply the correction and render the explicit revision link (AC-01, AC-03, AC-09).
+      Evidence: At `ff382a39`, all 82 installed Mac dashboard tests and the Chromium desktop and Firefox phone journeys passed. The focused case retained an independent delivery after retracting its merge. The browser linked a backticked revision and left an unmarked all-letter word as text.
+
 ## Open Questions
 
 None.
