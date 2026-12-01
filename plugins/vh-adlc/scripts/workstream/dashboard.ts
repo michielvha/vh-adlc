@@ -421,7 +421,8 @@ const forgeMention = new RegExp([
   String.raw`\[(?<label>[^\[\]]+)\]\((?<href>[^\s)]+)\)`,
   String.raw`(?<url>https?://[^\s<>"'\x60]+)`,
   String.raw`(?<![\w/#-])(?:(?<kind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#)(?<number>[1-9]\d*)\b`,
-  String.raw`\b(?<directive>merge|accept|close)\s+(?:(?<directiveKind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#?)(?<directiveNumber>[1-9]\d*)(?<directiveSeparator>\s+at\s+\x60?)(?<directiveRevision>[0-9a-f]{7,40})\b`,
+  String.raw`\b(?<directive>merge|accept|close)\s+(?:(?<directiveKind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#?)(?<directiveNumber>[1-9]\d*)(?<directiveSeparator>\s+at\s+)(?<directiveQuote>\x60?)(?<directiveRevision>[0-9a-f]{7,40})\b\k<directiveQuote>`,
+  String.raw`(?<!\x60)\x60(?<codeRevision>[0-9a-f]{7,40})\x60(?!\x60)`,
   String.raw`\b(?:(?<commit>commit|revision|sha)\s+)?(?<sha>[0-9a-f]{7,40})\b`,
 ].join("|"), "gi");
 
@@ -466,25 +467,29 @@ function privateDashboard(config: BrowserConfig) {
       const { index } = match;
       const [full] = match;
       const { label, href, url, kind, number, directive, directiveKind, directiveNumber,
-        directiveSeparator, directiveRevision, commit, sha } = match.groups!;
+        directiveSeparator, directiveQuote, directiveRevision, codeRevision, commit, sha } = match.groups!;
       const id = Number(number ?? directiveNumber);
       markup += text(value.slice(start, index));
       start = index + full.length;
       if (href || url) {
         const address = href || url.replace(/[.,;:!?)}\]]+$/, "");
         const target = repositoryLink(config.repository, address);
-        markup += target ? link(label ?? address, target.href, referenceAt(config.repository, target.href)) +
+        const labelText = label?.replace(/^\x60([0-9a-f]{7,40})\x60$/i, "$1");
+        markup += target ? link(labelText ?? address, target.href, referenceAt(config.repository, target.href)) +
           (url ? text(url.slice(address.length)) : "") : text(label ?? full);
       } else if (repository && Number.isSafeInteger(id)) {
         const known = references.get(id);
         const qualifiedKind = kind ?? directiveKind;
         const targetKind = known?.kind ?? (qualifiedKind ? (qualifiedKind.toLowerCase() === "issue" ? "issue" : "pull-request") :
           directive?.toLowerCase() === "merge" ? "pull-request" : undefined);
-        const targetText = directiveRevision ? full.slice(0, -(directiveSeparator.length + directiveRevision.length)) : full;
+        const targetText = directiveRevision
+          ? full.slice(0, -(directiveSeparator.length + directiveRevision.length + directiveQuote.length * 2)) : full;
         markup += targetKind ? link(targetText, referenceUrl(repository, targetKind, id), { kind: targetKind, number: id }) : text(targetText);
         if (directiveRevision) {
           markup += text(directiveSeparator) + link(directiveRevision, repository + "/commit/" + directiveRevision);
         }
+      } else if (repository && codeRevision) {
+        markup += link(codeRevision, repository + "/commit/" + codeRevision);
       } else if (repository && sha && (revision || commit || (/[0-9]/.test(sha) && /[a-f]/i.test(sha)))) {
         markup += link(full, repository + "/commit/" + sha);
       } else {

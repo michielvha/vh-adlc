@@ -129,7 +129,7 @@ export async function publish(call, age = 120_000, overrides = {}) {
   const selectors = { storeId, grantId, baseRevision, observedAt };
   const { attemptId } = await call("attempt", selectors);
   const session = { id: "worker", name: "Mac dashboard worker", state: "blocked", activity: "Waiting for a choice",
-    checkedAt: observedAt, blockers: [{ id: "163", label: "Cookie wait" }], next: "Verify timeout fixture",
+    checkedAt: observedAt, blockers: [{ id: "163", label: "Cookie wait" }], next: "Compare the build at \x60cafebabe\x60. Leave deadline and deadbeef as text.",
     owner: "Choose an option", host: "Mac", harness: "Claude Code" };
   const report = { schemaVersion: 1, ...binding, observedAt, historyCoverage: "partial",
     historyRange: { start: "2026-11-25T01:00:00.000Z", end: "2026-11-27T23:10:00.000Z" },

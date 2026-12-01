@@ -368,6 +368,14 @@ test("Markdown keeps an answer channel local to its choice and preserves choice 
   const overlong = wrapped.replace("Update docs.", "Add material. " + "x".repeat(500) + " Never publish the reference.");
   expect(run(overlong, args).exitCode).toBe(2);
 
+  const split = prepared(withOverrides.replace('Reply in "Worker": "keep', 'Reply  in "Worker A": "keep')
+    .replace('Reply: "park', 'Reply in "Worker B": "park'), args).questions[2];
+  expect(split.options).toMatchObject([
+    { replyChannel: "Worker A", reply: "keep  the test" },
+    { replyChannel: "Worker B", reply: "park  the work" },
+  ]);
+  expect(split.channel).toBeNull();
+
   const common = prepared(withOverrides.replace('Reply: "park', 'Reply in "Worker": "park'), args).questions[2];
   expect(common.channel).toBe("Worker");
   expect(common.options.map((option: { replyChannel?: string }) => option.replyChannel)).toEqual([undefined, undefined]);
@@ -434,6 +442,26 @@ test("later dated corrections retract the earlier merge and retain unrelated del
 
   const recovered = prepared(body.replace("PR #203 merged.", "PR #201 merged."), args);
   expect(recovered.deliveries[0]).toMatchObject({ title: "PR #201 merged", source: repository + "/pull/201" });
+});
+
+test("a dated open correction restores a separately recorded delivery without preserving the merge", () => {
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const reports = [
+    "- 2026-11-25: PR #41 delivered.",
+    "- 2026-11-26: PR #41 merged.",
+    "- 2026-11-27: Correction: PR #41 remains open.",
+    "- 2026-11-28: PR #42 was delivered to the workstream.",
+  ];
+  const body = markdown.replace(/## Reports[\s\S]*?## Owner decisions/,
+    "## Reports\n" + reports.join("\n") + "\n\n## Owner decisions")
+    .replace("working | wait", "PR #41 remains open. | Compare the build at \x60deadbeef\x60");
+  const report = prepared(body, args);
+  expect(report.deliveries.map(({ title }: { title: string }) => title)).toEqual([
+    "PR #42 delivered", "PR #41 delivered",
+  ]);
+  expect(report.references).toContainEqual({ kind: "pull-request", number: 41, state: "open" });
+  expect(report.sessions[0].next).toBe("Compare the build at \x60deadbeef\x60");
 });
 
 test("qualified State assertions use their same-repository Markdown destination", () => {

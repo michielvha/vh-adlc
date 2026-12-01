@@ -125,6 +125,10 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.equal(await page.locator('[data-session="archived"], [data-session="legacy-archive"]').count(), 0);
       assert.deepEqual(await page.locator("#overview .metric dd").allTextContents(), ["3", "0", "1", "2"]);
       assert.equal(await page.locator('[data-session="finished"]').count(), 1);
+      const next = page.locator('[data-session="worker"] .fact').filter({ hasText: "Next step" });
+      assert.deepEqual(await next.locator("a").evaluateAll((anchors) => anchors.map(({ href, textContent }) => [href, textContent])),
+        [[repository + "/commit/cafebabe", "cafebabe"]]);
+      assert.match(await next.textContent(), /deadline and deadbeef as text/);
       const delivery = page.locator("#built-outcomes");
       assert.equal(await delivery.getByRole("link", { name: /Draft pull request.*PR #163/ }).getAttribute("href"), repository + "/pull/163");
       assert.equal(await delivery.getByRole("link", { name: /Closed issue.*#40/ }).getAttribute("href"), repository + "/issues/40");

@@ -10,7 +10,7 @@ const inlineLink = /!?\[([^\]]+)\]\(([^\s)]+)\)/g;
 function plain(value: string, limit = 500, repository?: string) {
   const text = value.replace(inlineLink, (full, label) => repository ? full : label)
     .replace(/\\([|*_])/g, "$1")
-    .replace(/\*\*|\x60/g, "")
+    .replace(/\*\*|(\x60[0-9a-f]{7,40}\x60)|\x60/gi, (_markup, revision) => repository && revision ? revision : "")
     .replace(/[\s\x00-\x1f\x7f]+/g, " ")
     .trim();
   return text.length <= limit ? text : text.slice(0, limit - 1).trimEnd() + "…";
@@ -130,14 +130,15 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     const targetLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Target(?:\*\*)?:(?:\*\*)?[ \t]*(.+?)(?:[.!;](?=\s|$)|(?=\n|$))/i.exec(detail);
     const targetText = targetLine ? display(targetLine[1]) : "";
     const revisionLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Revision(?:\*\*)?:(?:\*\*)?[ \t]*(?:\x60([^\x60\n]+)\x60|([A-Za-z0-9_/-]+))/i.exec(detail);
-    const pinnedTarget = /^(.*?) at ([a-f0-9]{7,40})$/i.exec(targetText);
-    const revision = plain(revisionLine?.[1] ?? revisionLine?.[2] ?? pinnedTarget?.[2] ?? "");
+    const pinnedTarget = /^(.*?) at (\x60?)([a-f0-9]{7,40})\2$/i.exec(targetText);
+    const revision = plain(revisionLine?.[1] ?? revisionLine?.[2] ?? pinnedTarget?.[3] ?? "");
     let questionText = detail;
     if (targetLine) questionText = questionText.replace(targetLine[0], "\n");
     if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
-    const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
+    const destination = /(?:\*\*)?\bReply[ \t]+in[ \t]+(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
+    const validChannel = (name: string) => name.trim() && name.length <= 500 && !/[\x00-\x1f\x7f]/.test(name);
     const channels = [...new Set([...questionText.matchAll(destination)].map((match) => match[1] ?? match[2] ?? match[3]))]
-      .filter((name) => name.trim() && name.length <= 500 && !/[\x00-\x1f\x7f]/.test(name));
+      .filter(validChannel);
     const parsed = decisionChoices(questionText);
     const replyChoices = parsed.choices.filter(({ reply }) => reply);
     const channel = channels.length === 1 &&
@@ -158,7 +159,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
       options: parsed.choices.map(({ authorization, replyChannel, ...choice }) => ({
         ...choice, label: display(choice.label), detail: display(choice.detail),
         ...(authorization ? { authorization: plain(authorization, Infinity, repository) } : {}),
-        ...(replyChannel && channels.includes(replyChannel) && replyChannel !== channel ? { replyChannel } : {}),
+        ...(replyChannel && validChannel(replyChannel) && replyChannel !== channel ? { replyChannel } : {}),
       })),
       ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
@@ -177,7 +178,7 @@ const reportedMergeList = new RegExp(
   "i",
 );
 const reportedMerge = new RegExp(String.raw`^PR #(\d+) (?:was )?merged` + mergeDestination + mergeAnnotation + String.raw`\.?$`, "i");
-const reportedDelivery = /^Delivered (?:PR )?#(\d+)(?: to (?:the )?workstream)?\.?$/i;
+const reportedDelivery = /^(?:Delivered (?:(?:PR|pull request) )?#(\d+)|(?:PR|pull request) #(\d+) (?:was )?delivered)(?: to (?:the )?workstream)?\.?$/i;
 const exampleEvent = String.raw`(?:example|sample|hypothetical|simulation|rehearsal|dry[- ]run)`;
 const unconfirmedMerge = new RegExp(
   String.raw`\b(?:correction\s*:|(?:still|remains) open\b|` +
@@ -187,7 +188,8 @@ const unconfirmedMerge = new RegExp(
 );
 const retractedMerge = new RegExp(
   String.raw`^(?:Correction:\s*)?(?:(?:PR|pull request) #(\d+) (?:was )?(?:(?:never|not) merged\b|merged (?:only|just) (?:in|for) (?:(?:an?|the) )?` +
-    exampleEvent + String.raw`\b)|(?:the )?(?:owner|orchestrator) (?:did not|never) merge (?:PR )?#(\d+)\b)`,
+    exampleEvent + String.raw`\b)|(?:the )?(?:owner|orchestrator) (?:did not|never) merge (?:PR )?#(\d+)\b)` +
+    String.raw`|^Correction:\s*(?:PR|pull request) #(\d+) (?:still|remains) open(?=$|[.;](?: |$))`,
   "i",
 );
 const stillOpen = /\b(?:still|remains) open\b/i;
@@ -211,7 +213,7 @@ function recordedPullRequests(detail: string, localReport: boolean) {
       const references = [...clause.matchAll(/#(\d+)/g)].map((match) => match[1]);
       const retraction = retractedMerge.exec(clause);
       if (retraction || unconfirmedMerge.test(clause)) {
-        const targets = retraction ? [retraction[1] ?? retraction[2]] : references.length ? references : previous;
+        const targets = retraction ? [retraction[1] ?? retraction[2] ?? retraction[3]] : references.length ? references : previous;
         for (const number of targets) {
           if (retraction || stillOpen.test(clause)) events.get(number)?.delete("merged");
           else events.delete(number);
@@ -222,7 +224,8 @@ function recordedPullRequests(detail: string, localReport: boolean) {
 
       const list = reportedMergeList.exec(clause)?.[1];
       const merge = reportedMerge.exec(clause)?.[1];
-      const delivery = reportedDelivery.exec(clause)?.[1];
+      const reported = reportedDelivery.exec(clause);
+      const delivery = reported?.[1] ?? reported?.[2];
       const merges = list ? [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]) : merge ? [merge] : [];
       const claims = merges.map((number) => ({ number, event: "merged" }));
       if (delivery) claims.push({ number: delivery, event: "delivered" });
@@ -274,7 +277,7 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
       const recordedAt = date.toISOString();
       const assertion = localReport ? plain(note[2], Infinity) : detail;
       const retraction = localReport ? retractedMerge.exec(assertion) : null;
-      const retractedNumber = retraction?.[1] ?? retraction?.[2];
+      const retractedNumber = retraction?.[1] ?? retraction?.[2] ?? retraction?.[3];
       if (retractedNumber && pullEvidence(note[2], `${repoUrl}/pull/${retractedNumber}`, retractedNumber) &&
           recordedAt > (retractions.get(retractedNumber) ?? "")) {
         retractions.set(retractedNumber, recordedAt);
