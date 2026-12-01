@@ -156,20 +156,41 @@ macTest("publish checks support for queue facts before preview or attempt and ke
     revision: 1, queueFacts: true, queueFactsVersion: 2, repository }) : undefined);
 });
 
-macTest("publish rejects foreign and unconfigured reference repositories before an attempt", async () => {
+macTest("publish checks the source repository of both Markdown modes before preview or attempt", async () => {
   const repository = "https://github.com/example/work";
-  const foreign = JSON.parse(prepared);
-  foreign.report.referenceRepository = repository;
+  const markdown = `## Sub-sessions
+| Feature | State | Next step |
+| --- | --- | --- |
+| #12 | working | Review draft PR #12 |
+
+## Open decisions
+`;
+  const references = [{ kind: "pull-request", number: 12, state: "open" }];
+  const reports = [["--markdown", markdown], ["--markdown-observations", JSON.stringify({ repository, markdown, references })]]
+    .map(([mode, input]) => {
+      const result = Bun.spawnSync([process.execPath, cli, "hub", "prepare", mode, ...scope,
+        "--source", source.source, "--ledger-url", repository + "/issues/179", "--observed-at", observedAt],
+      { stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+      expect(result.exitCode, result.stderr.toString()).toBe(0);
+      expect(JSON.parse(result.stdout.toString()).report).toMatchObject({
+        referenceRepository: repository, references: [{ kind: "pull-request", number: 12 }],
+      });
+      return result.stdout.toString();
+    });
   for (const destination of [undefined, "https://github.com/example/other", repository]) {
     await fixture(async ({ tty, requests }) => {
-      const result = await tty("publish", [], "yes", 5000, JSON.stringify(foreign) + "\n");
-      if (destination === repository) {
-        expect(result.exitCode).toBe(0);
-        expect(requests.map(({ action }) => action)).toEqual(["meta", "attempt", "publish"]);
-      } else {
-        expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "scope_mismatch" }]);
-        expect(result.terminal).not.toContain("Publish this exact report?");
-        expect(requests.map(({ action }) => action)).toEqual(["meta"]);
+      for (const report of reports) {
+        const previousRequests = requests.length;
+        const result = await tty("publish", [], "yes", 5000, report);
+        const actions = requests.slice(previousRequests).map(({ action }) => action);
+        if (destination === repository) {
+          expect(result.exitCode).toBe(0);
+          expect(actions).toEqual(["meta", "attempt", "publish"]);
+        } else {
+          expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "scope_mismatch" }]);
+          expect(result.terminal).not.toContain("Publish this exact report?");
+          expect(actions).toEqual(["meta"]);
+        }
       }
     }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids,
       revision: 1, queueFacts: true, queueFactsVersion: 2, repository: destination }) : undefined);

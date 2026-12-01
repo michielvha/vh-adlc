@@ -245,6 +245,44 @@ macTest("a full exchange preserves completed bundles and removes only its own in
   } finally { f.remove(); }
 });
 
+macTest("an interrupted owner copy leaves the final path free for the same selected bundle", () => {
+  const f = fixture();
+  try {
+    expect(f.run(["prepare", "--config", f.config, "--bundle"], report).exitCode).toBe(0);
+    const [name] = readdirSync(f.exchangeRoot);
+    const bundle = join(f.exchangeRoot, name);
+    const bytes = readFileSync(join(bundle, "report.jsonl"));
+    const destination = join(f.dir, "private.jsonl");
+    const fault = join(f.dir, "interrupt-copy.ts");
+    writeFileSync(fault, `
+      import { mock } from "bun:test";
+      import * as fs from "node:fs";
+      const original = { ...fs };
+      mock.module("node:fs", () => ({
+        ...original,
+        writeFileSync(fd, bytes, ...args) {
+          if (typeof fd === "number") {
+            original.writeFileSync(fd, bytes.subarray(0, 12));
+            process.kill(process.pid, "SIGKILL");
+          }
+          return original.writeFileSync(fd, bytes, ...args);
+        },
+      }));
+    `, { mode: 0o600 });
+    const args = ["copy", "--config", f.config, "--bundle", bundle, "--to", destination];
+    const interrupted = Bun.spawnSync([process.execPath, "--preload", fault, cli, "hub", ...args], {
+      stdout: "pipe", stderr: "pipe",
+    });
+    expect(interrupted.signalCode).toBe("SIGKILL");
+    expect(() => readFileSync(destination)).toThrow();
+    expect(readFileSync(join(bundle, "report.jsonl"))).toEqual(bytes);
+    expect(f.run(args).exitCode).toBe(0);
+    expect(readFileSync(destination)).toEqual(bytes);
+    expect(f.run(args).exitCode).toBe(2);
+    expect(readFileSync(destination)).toEqual(bytes);
+  } finally { f.remove(); }
+});
+
 macTest("owner copy refuses changed bytes, a symlink checksum and an incomplete bundle", () => {
   const f = fixture();
   try {

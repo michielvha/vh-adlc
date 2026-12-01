@@ -72,6 +72,7 @@ test("Mac Markdown keeps archived sessions separate and carries GitHub evidence 
   );
   const report = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
     "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+  expect(report.referenceRepository).toBe("https://github.com/example/work");
   expect(report.sessions[1]).toMatchObject({
     archived: true, state: "done", reference: { kind: "issue", number: 239, state: "closed" },
   });
@@ -322,9 +323,9 @@ test("Mac Markdown attaches each recorded reply to its own choice", () => {
   const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
     "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
   expect(questions[2]).toMatchObject({
-    reason: "Choose the next action.", channel: "Worker", options: [
+    reason: "Choose the next action.", channel: null, options: [
       { label: "Keep", detail: "Keep the test.", recommended: true, reply: "keep  the test" },
-      { label: "Park", detail: "Keep the issue open.", reply: "park  the work" },
+      { label: "Park", detail: "Keep the issue open.", reply: "park  the work", replyChannel: "Worker" },
     ],
   });
 });
@@ -345,6 +346,26 @@ test("Mac Markdown attaches exact replies to lettered choices in the same channe
       { label: "B", detail: "Keep the issue open.", reply: "park  the work" },
     ],
   });
+});
+
+test("Markdown keeps an answer channel local to its choice and preserves choice authorization", () => {
+  const withOverrides = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
+    "**Which next step?** Choose the next action.",
+    '  A: Keep the test. Authorization: Update docs. Reply in "Worker": "keep  the test".',
+    '  B: Park the work. Reply: "park  the work".',
+  ].join("\n"));
+  const args = ["--markdown", "--workspace", "local", "--workstream", "mac",
+    "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
+  const question = prepared(withOverrides, args).questions[2];
+  expect(question.channel).toBeNull();
+  expect(question.options).toMatchObject([
+    { label: "A", detail: "Keep the test.", authorization: "Update docs", replyChannel: "Worker", reply: "keep  the test" },
+    { label: "B", reply: "park  the work" },
+  ]);
+  expect(question.options[1].replyChannel).toBeUndefined();
+  const common = prepared(withOverrides.replace('Reply: "park', 'Reply in "Worker": "park'), args).questions[2];
+  expect(common.channel).toBe("Worker");
+  expect(common.options.map((option: { replyChannel?: string }) => option.replyChannel)).toEqual([undefined, undefined]);
 });
 
 test("invalid history bounds identify the field without echoing report contents", () => {

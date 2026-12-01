@@ -15,7 +15,7 @@ function prepareMarkdown() {
 - **Cookie wait (#163).**
   Target: PR #163 at 9d51f135.
   Choose a path for the wait.
-  A: Keep the test. **Reply in "Worker":** "cookie:  keep".
+  A: Keep the test. Authorization: Update docs. **Reply in "Worker":** "cookie:  keep".
   B: Park the work.
     **Reply in "Orchestrator":** "cookie:  park".
   **Recommendation:** A.
@@ -118,20 +118,25 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       assert.match(await page.locator("#read-status").innerText(), /Last read/);
       assert.match(await page.locator("#history-coverage").innerText(), /2026-11-25T01:00:00.000Z.*2026-11-27T23:10:00.000Z/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      assert.equal(await page.locator('[data-session="archived"]').count(), 0);
+      assert.equal(await page.locator('[data-session="archived"], [data-session="legacy-archive"]').count(), 0);
+      assert.deepEqual(await page.locator("#overview .metric dd").allTextContents(), ["3", "0", "1", "2"]);
       assert.equal(await page.locator('[data-session="finished"]').count(), 1);
       const delivery = page.locator("#built-outcomes");
       assert.equal(await delivery.getByRole("link", { name: /Draft pull request.*PR #163/ }).getAttribute("href"), repository + "/pull/163");
       assert.equal(await delivery.getByRole("link", { name: /Closed issue.*#40/ }).getAttribute("href"), repository + "/issues/40");
       assert.equal(await delivery.getByRole("link", { name: /9d51f135/ }).getAttribute("href"), repository + "/commit/9d51f135");
       assert.equal(await delivery.locator('a[href*="example.invalid"]').count(), 0);
+      assert.equal(await delivery.locator('a[href$="/issues/163"], a[href$="/issues/999999"]').count(), 0);
+      assert.equal(await delivery.getByRole("link", { name: /Draft pull request.*issue #163/i }).getAttribute("href"),
+        repository + "/pull/163");
+      assert.match(await delivery.innerText(), /#999999/);
       assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /merge 163/ }).getAttribute("href"),
         repository + "/pull/163");
       await snapshot("populated");
       await page.getByRole("button", { name: "Finished", exact: true }).click();
       assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Finished worker"]);
       await page.getByRole("button", { name: "Archived", exact: true }).click();
-      assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Archived worker #40"]);
+      assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Archived worker #40", "Older archived worker"]);
       await snapshot("archived");
       const filter = page.getByRole("button", { name: "Needs you" });
       await filter.focus();
@@ -238,12 +243,15 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await page.waitForFunction(() => window.heldView.reads.length >= 7);
       await page.evaluate(() => window.heldView.reads[6].release());
       await links.waitFor();
+      const lastSuccessfulRead = await lastRead();
+      await page.waitForFunction(previous => Date.now() > Date.parse(previous), lastSuccessfulRead);
       await page.evaluate(async () => {
         window.heldView.reads[5].fail(new Error("Late diagnostic failure"));
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       assert.deepEqual(await destinations(), replacedDestinations);
       assert.equal(await status("Fresh").count(), 1);
+      assert.equal(await lastRead(), lastSuccessfulRead);
       await page.evaluate(() => {
         const { remainingMs } = window.heldView.reads[6].body;
         Date.now = () => window.heldView.wallClock() + remainingMs + 1000;
@@ -321,9 +329,29 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
         ["cookie:  keep", "cookie:  park"]);
       assert.deepEqual(await recordedQuestion.locator(".choice-channel").allTextContents(), ["Reply in Worker", "Reply in Orchestrator"]);
       assert.match(await recordedQuestion.locator(".recommended-option").innerText(), /^A\s+Recommended\b/);
+      assert.equal(await recordedQuestion.locator(".option-authority").innerText(), "Allows Update docs");
       assert.equal(await page.locator(".session").count(), 0);
       await page.getByRole("button", { name: "Needs you" }).click();
       await recordedQuestion.waitFor({ state: "visible" });
+
+      await page.getByRole("button", { name: "Archived", exact: true }).click();
+      const sessionSummary = page.locator(".session summary").first();
+      await sessionSummary.focus();
+      const previousSession = markdown.sessions[0];
+      await publish(call, 120_000, {
+        referenceRepository: undefined, references: markdown.references,
+        sessions: [{ ...previousSession, name: "Different session #163", state: "done", archived: true }],
+        questions: [{ ...markdown.questions[0], id: "cookie", channel: "Fallback",
+          options: markdown.questions[0].options.map((option, index) => ({...option, replyChannel: index === 1 ? undefined : "Worker"})) }],
+      });
+      await refresh();
+      await page.getByText("Different session #163", { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
+      assert.equal(await sessionSummary.locator("a").count(), 0);
+      assert.equal(await page.locator('#built-outcomes a[href$="/pull/1"]').count(), 1);
+      assert.equal(await page.locator('#built-outcomes a[href$="/pull/163"], #built-outcomes a[href*="/commit/"]').count(), 0);
+      await page.getByRole("button", { name: "Needs you" }).click();
+      assert.deepEqual(await recordedQuestion.locator(".choice-channel").allTextContents(), ["Reply in Worker", "Reply in Fallback"]);
 
       const expiring = await publish(call, 4_000);
       await refresh();

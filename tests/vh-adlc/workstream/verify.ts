@@ -56,7 +56,7 @@ try {
   run(["/bin/bash", "-n", join(selected, "launch.sh")]);
   run([runtime, "build", join(selected, "cli.ts"), "--target=bun", "--outfile", join(temp, "cli-bundle.js")]);
   run([runtime, "build", join(selected, "dashboard.ts"), "--target=browser", "--outfile", join(temp, "dashboard-bundle.js")]);
-  run([runtime, "test", tests, "docs/internal/prototypes/workstream-page/ledger.test.mjs", "tests/vh-adlc/check.test.ts"]);
+  run([runtime, "test", tests]);
   run([runtime, join(repo, tests, "browser-smoke.mjs"), playwright, captures, "--hub"],
     { extraEnv: { WORKSTREAM_INSTALLED_SCRIPTS: selected } });
   console.log("Verified private Mac dashboard package from " + sha);

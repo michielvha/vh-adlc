@@ -205,7 +205,9 @@ absolute launcher command in a separate tool call with default tool permissions.
 
 All three commands should exit zero without an approval request in the fresh session.
 Keep the literal launcher invocation free of redirection and shell wrappers so Codex can
-match the rule. For a regular review, store the records against the exact commit and run
+match the rule. Keep the owning worktree's HEAD, index, refs and files fixed
+until the dispatcher finishes. Run verification in a separate clone during
+the review. For a regular review, store the records against the exact commit and run
 `vh-adlc review check`. A launch-only verification leaves the Review Log alone.
 [Review protocol](../../../plugins/vh-adlc/references/review-protocol.md)
 

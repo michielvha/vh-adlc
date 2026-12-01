@@ -1,7 +1,8 @@
-type Choice = { label: string; detail: string; recommended?: boolean; reply?: string; replyChannel?: string };
+type Choice = { label: string; detail: string; recommended?: boolean; authorization?: string; reply?: string; replyChannel?: string };
 
 const choiceMark = /(?:^|\n|(?<=[.!?;]) +)(?:(?:[-*]|\d+[.)]) \*\*([^*\n]+)\*\*[ \t]*:?|([A-Z]|Narrow|Keep going|Replace|Park|Others):)/g;
 const replyField = /(?:\*\*)?\bReply(?:[ \t]+in[ \t]+(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60))?(?:\*\*)?:(?:\*\*)?\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)(?:\*\*)?\.?(?=[\s,;!?]|$)/gi;
+const authorizationField = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Authorization(?:\*\*)?:(?:\*\*)?[ \t]*(.+?)\.?[ \t]*$/i;
 const recommendationMark = /(?:\*\*)?\bRecommendation(?:\*\*)?:(?:\*\*)?/gi;
 
 function alternatives(text: string) {
@@ -66,7 +67,12 @@ export function decisionChoices(detail: string) {
         }
       }
       if (reply) assigned.add(reply.start);
-      if (label && (value || reply)) choices.push({ label, detail: value, ...(reply ? replyDetails(reply) : {}) });
+      const authorization = authorizationField.exec(value);
+      if (label && (value || reply)) choices.push({
+        label, detail: authorization ? value.slice(0, authorization.index).trim() : value,
+        ...(authorization ? { authorization: authorization[1].trim() } : {}),
+        ...(reply ? replyDetails(reply) : {}),
+      });
       continue;
     }
     for (const other of alternatives(value)) {

@@ -435,6 +435,7 @@ function privateDashboard(config: BrowserConfig) {
   let linksConfirmed = false;
   let filter: "all" | "archived" | SessionState = "all";
   let references = new Map<number, ForgeReference>();
+  let referenceRepository: string | undefined;
   const archiveFilter = filters.find((button) => button.dataset.filter === "archived");
   if (archiveFilter) archiveFilter.hidden = false;
   const questions = element("workstream-questions");
@@ -454,7 +455,7 @@ function privateDashboard(config: BrowserConfig) {
   }
 
   function forgeText(value: string, revision = false) {
-    const repository = config.repository;
+    const repository = referenceRepository;
     let markup = "";
     let start = 0;
     for (const match of value.matchAll(forgeMention)) {
@@ -466,15 +467,14 @@ function privateDashboard(config: BrowserConfig) {
       start = index + full.length;
       if (href || url) {
         const address = href || url.replace(/[.,;:!?)}\]]+$/, "");
-        const target = repositoryLink(repository, address);
-        markup += target ? link(label ?? address, target.href, referenceAt(repository, target.href)) +
+        const target = repositoryLink(config.repository, address);
+        markup += target ? link(label ?? address, target.href, referenceAt(config.repository, target.href)) +
           (url ? text(url.slice(address.length)) : "") : text(label ?? full);
       } else if (repository && Number.isSafeInteger(id)) {
         const known = references.get(id);
-        const targetKind = kind ? (kind.toLowerCase() === "issue" ? "issue" : "pull-request") :
-          directive?.toLowerCase() === "merge" ? "pull-request" : known?.kind ?? "issue";
-        const target = referenceUrl(repository, targetKind, id);
-        markup += link(full, target, kind || known || directive ? { kind: targetKind, number: id } : undefined);
+        const targetKind = known?.kind ?? (kind ? (kind.toLowerCase() === "issue" ? "issue" : "pull-request") :
+          directive?.toLowerCase() === "merge" ? "pull-request" : undefined);
+        markup += targetKind ? link(full, referenceUrl(repository, targetKind, id), { kind: targetKind, number: id }) : text(full);
       } else if (repository && sha && (revision || commit || (/[0-9]/.test(sha) && /[a-f]/i.test(sha)))) {
         markup += link(full, repository + "/commit/" + sha);
       } else {
@@ -486,9 +486,9 @@ function privateDashboard(config: BrowserConfig) {
 
   function sessionName(session: Session) {
     const name = forgeText(session.name);
-    if (!session.reference || !config.repository) return name;
+    if (!session.reference || !referenceRepository) return name;
     const { kind, number } = session.reference;
-    const href = referenceUrl(config.repository, kind, number);
+    const href = referenceUrl(referenceRepository, kind, number);
     return new RegExp(`#${number}\\b`).test(session.name) || name.includes(`href="${href}"`) || name.includes(`href="${href}#`)
       ? name : link("#" + number, href, { kind, number }) + " " + name;
   }
@@ -542,7 +542,9 @@ function privateDashboard(config: BrowserConfig) {
     questions.hidden = filter !== "all" && filter !== "attention";
     const list = element("workstream-question-list");
     const names = new Map(report.sessions.map(({ id, name }) => [id, name]));
-    list.innerHTML = report.questions.length ? report.questions.map((question) => `<article class="ask hub-question" data-hub-question="${text(question.id)}">
+    list.innerHTML = report.questions.length ? report.questions.map((question) => {
+      const perChoice = question.options.some(({ replyChannel }) => replyChannel !== undefined && replyChannel !== question.channel);
+      return `<article class="ask hub-question" data-hub-question="${text(question.id)}">
       <div class="ask-heading">
         <div>
           <p class="question-session">${forgeText((question.sessionId && names.get(question.sessionId)) || "No session assigned")}</p>
@@ -554,8 +556,7 @@ function privateDashboard(config: BrowserConfig) {
       <dl class="question-facts">
         <div><dt>Target</dt><dd>${forgeText(question.target ?? "Not recorded")}</dd></div>
         <div><dt>Revision</dt><dd>${forgeText(question.targetRevision ?? "Not recorded", true)}</dd></div>
-        <div><dt>Answer channel</dt><dd>${text(question.channel ??
-          (question.options.some(({ replyChannel }) => replyChannel) ? "Per choice" : "Not recorded"))}</dd></div>
+        <div><dt>Answer channel</dt><dd>${text(perChoice ? "Per choice" : question.channel ?? "Not recorded")}</dd></div>
       </dl>
       ${question.recommendation
         ? `<p><strong>Recommendation</strong> ${forgeText(question.recommendation)}</p>` : ""}
@@ -566,11 +567,13 @@ function privateDashboard(config: BrowserConfig) {
             ${option.detail ? `<p>${forgeText(option.detail)}</p>` : ""}
             ${option.authorization ? `<p class="option-authority">Allows ${forgeText(option.authorization)}</p>` : ""}</div>
           ${option.reply ? `<div class="choice-action reply">
-            ${option.replyChannel ? `<span class="choice-channel">Reply in ${text(option.replyChannel)}</span>` : ""}
+            ${perChoice ? `<span class="choice-channel">${option.replyChannel || question.channel
+              ? "Reply in " + text(option.replyChannel ?? question.channel ?? "") : "Answer channel not recorded"}</span>` : ""}
             <code>${text(option.reply)}</code></div>` : ""}
         </li>`).join("")}</ul>` : ""}
       <p class="native-guidance" data-native-guidance>Find the original question in native chat.</p>
-    </article>`).join("") : '<p class="empty">No unanswered questions.</p>';
+    </article>`;
+    }).join("") : '<p class="empty">No unanswered questions.</p>';
     updateLinks();
   }
 
@@ -600,9 +603,10 @@ function privateDashboard(config: BrowserConfig) {
     }
   }
 
-  function renderQueue(report: HubReport) {
-    const expanded = new Set([...sessionsList.querySelectorAll<HTMLDetailsElement>("details[open]")].map((row) => row.dataset.session));
-    const focused = document.activeElement?.closest<HTMLDetailsElement>("details[data-session]")?.dataset.session;
+  function renderQueue(report: HubReport, keepRowState = true) {
+    const expanded = new Set(keepRowState
+      ? [...sessionsList.querySelectorAll<HTMLDetailsElement>("details[open]")].map((row) => row.dataset.session) : []);
+    const focused = keepRowState ? document.activeElement?.closest<HTMLDetailsElement>("details[data-session]")?.dataset.session : undefined;
     const visible = filter === "attention" ? [] : report.sessions.filter((session) =>
       filter === "archived" ? isArchived(session) : !isArchived(session) && (filter === "all" || filter === session.state));
     sessionsList.hidden = filter === "attention";
@@ -626,14 +630,17 @@ function privateDashboard(config: BrowserConfig) {
 
   function renderReport(report: HubReport) {
     const focused = document.activeElement;
-    references = new Map(report.references?.map((reference) => [reference.number, reference]));
-    for (const { reference } of report.sessions) {
-      if (reference && !references.has(reference.number)) references.set(reference.number, reference);
-    }
-    for (const { title, source } of report.deliveries) {
-      const reference = referenceAt(config.repository, source ?? "");
-      if (reference?.kind === "pull-request" && title.endsWith(" merged") && !references.has(reference.number)) {
-        references.set(reference.number, { ...reference, state: "merged" });
+    referenceRepository = report.referenceRepository === config.repository ? report.referenceRepository : undefined;
+    references = new Map(referenceRepository ? report.references?.map((reference) => [reference.number, reference]) : undefined);
+    if (referenceRepository) {
+      for (const { reference } of report.sessions) {
+        if (reference && !references.has(reference.number)) references.set(reference.number, reference);
+      }
+      for (const { title, source } of report.deliveries) {
+        const reference = referenceAt(config.repository, source ?? "");
+        if (reference?.kind === "pull-request" && title.endsWith(" merged") && !references.has(reference.number)) {
+          references.set(reference.number, { ...reference, state: "merged" });
+        }
       }
     }
     const active = report.sessions.filter((session) => !isArchived(session) && session.state === "active");
@@ -658,7 +665,7 @@ function privateDashboard(config: BrowserConfig) {
       report.historyCoverage === "unknown" ? "Incomplete history · Coverage unknown" : "Incomplete history";
     metrics(report);
     renderQuestions(report);
-    renderQueue(report);
+    renderQueue(report, false);
     if (focused && !focused.isConnected && document.activeElement === document.body) focusQueueHeading();
   }
 

@@ -1,6 +1,6 @@
 import { CString, dlopen, read as ffiRead } from "bun:ffi";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize } from "node:path";
 import { maxHubReportBytes, validateHubReport, type HubReport } from "./ledger";
 
@@ -277,14 +277,17 @@ export function copyReport(settings: Preparation, bundle: string, destination: s
   const { report, digest } = inExchange(settings, (fd) => verifyBundle(fd, basename(bundle), settings));
   fromDirectory(dirname(destination), [settings.ownerUid], (parent) => {
     inspectPrivate(parent, "directory", settings.ownerUid, settings.ownerUid);
-    const fd = openSync(destination, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+    const staged = join(dirname(destination), ".pending-copy-" + randomUUID());
+    const fd = openSync(staged, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
     try {
       inspectPrivate(fd, "file", settings.ownerUid, settings.ownerUid);
       writeFileSync(fd, report);
-    } catch (error) {
-      rmSync(destination);
-      throw error;
-    } finally { closeSync(fd); }
+      fsyncSync(fd);
+      linkSync(staged, destination);
+    } finally {
+      closeSync(fd);
+      rmSync(staged);
+    }
   });
   return digest;
 }

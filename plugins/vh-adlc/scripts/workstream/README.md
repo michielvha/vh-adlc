@@ -160,10 +160,12 @@ must match the ledger URL. Each reference has a positive `number`, a `kind`
 of `issue` or `pull-request`, and the observed `state`. Use `unknown` when a
 known item's check failed and an empty array when no items were checked. The
 command uses the supplied observations without contacting GitHub. Start the hub
-with `--repository` set to the same canonical repository URL. The publisher
-refuses a prepared observation report if that destination is different or unset.
+with `--repository` set to the same canonical repository URL for either Markdown mode.
+The publisher refuses a newly prepared Markdown report if that destination differs or is unset.
+Earlier reports with no recorded repository can still link full matching GitHub URLs.
 If exact choice replies in the ledger name different channels, the dashboard
-shows each channel beside its reply.
+shows each channel beside its reply. Put `Authorization: <what this allows>`
+in the relevant choice before its optional exact reply.
 
 ```sh
 bun "$workstream_cli" hub prepare --config "$prepare_record" --bundle \
@@ -180,6 +182,9 @@ text on stdin. The adapter does not fetch the ledger.
 
 Use a mode-`0700` input directory in private owner storage. Select one completed
 bundle and confirm its path and checksum. Give `--to` a new private file path.
+An interruption before the final path appears leaves it available for retry.
+If it already exists after an interruption, compare its checksum with the
+selected bundle before publishing. The copy command never replaces it.
 
 ```sh
 "$dashboard" exec hub copy --config "$prepare_record" --bundle "$bundle" --to "$private_report"
@@ -231,6 +236,11 @@ to disable that link or `hub withdraw --workspace local --workstream mac` to
 end the grant. After a new publication, confirm each destination again. A
 stale question remains readable with the recorded answer channel and its
 choices. [Claude Remote Control](https://code.claude.com/docs/en/remote-control)
+
+Transfer and administration records are JSON lines with schema version 1.
+`copy` reports `copied` with its SHA-256 or `refused`. The owner commands
+report `activated`, `withdrawn`, `paired`, `unpaired` or `current` on success
+and `refused` with a reason when the operation is denied.
 
 If an administration command reports `unconfirmed`, run `hub status` with the
 same workspace and workstream before confirming another change. Add

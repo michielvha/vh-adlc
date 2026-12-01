@@ -138,7 +138,10 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
     const channels = [...new Set([...questionText.matchAll(destination)].map((match) => plain(match[1] ?? match[2] ?? match[3])))];
     const parsed = decisionChoices(questionText);
-    const channel = channels.length === 1 ? channels[0] : null;
+    const replyChoices = parsed.choices.filter(({ reply }) => reply);
+    const channel = channels.length === 1 &&
+      (!repository || replyChoices.every(({ replyChannel }) => replyChannel && plain(replyChannel) === channels[0]))
+      ? channels[0] : null;
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
     const link = href ? URL.parse(href) : null;
     const issueNumbers = new Set([...title.matchAll(/#(\d+)/g)].map((match) => match[1]));
@@ -151,8 +154,9 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
       target: (pinnedTarget?.[1] ?? targetText) || null,
       ...(revision ? { targetRevision: revision } : {}),
       channel,
-      options: parsed.choices.map(({ replyChannel, ...choice }) => ({
+      options: parsed.choices.map(({ authorization, replyChannel, ...choice }) => ({
         ...choice, label: display(choice.label), detail: display(choice.detail),
+        ...(authorization && display(authorization) ? { authorization: display(authorization) } : {}),
         ...(repository && replyChannel && plain(replyChannel) !== channel ? { replyChannel: plain(replyChannel) } : {}),
       })),
       ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
@@ -345,7 +349,7 @@ export function prepareMarkdownReport(body: string, context: MarkdownReportConte
   });
   return validateHubReport({
     schemaVersion: 1, workspaceId, workstreamId, source, observedAt,
-    historyCoverage: "unknown", ...(observations ? { referenceRepository: repository } : {}),
+    historyCoverage: "unknown", referenceRepository: repository,
     references: [...references.values()], sessions, questions,
     deliveries: history.flatMap(({ kind, ...record }) => kind === "built" ? [{ ...record, recordedPrecision: "day" }] : []),
     decisions: history.flatMap(({ kind, ...record }) => kind === "decision" ? [record] : []),
