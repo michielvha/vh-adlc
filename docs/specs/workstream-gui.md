@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Owner accepted the revised Mac milestone at 1978ad9e after independent spec review R-40."
+status: in-progress
+status_description: "The revised Mac milestone is accepted and implemented. Independent implementation review and the remaining native rehearsals are open."
 branch: prototype/workstream-page
 issue: null
 goal: "An owner opens a private Mac dashboard, sees the orchestrator's current workstream report and choices, and can open the local Codex chat or Claude chat the owner verified for a decision."
