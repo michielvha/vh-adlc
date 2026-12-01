@@ -2,7 +2,7 @@ export const instructionRules = {
   authoring: /apply this step in author mode.*entry and writer checks/i,
   sharedTerm: /shared user-facing term.*competing meanings/i,
   sources: /read (?:the )?relevant code, examples.*domain documentation/i,
-  domain: /identify the intended domain/i,
+  domain: /(?:identify|choose|select|determine) the (?:intended|relevant|applicable|correct) domain/i,
   supersession: /later owner instruction.*explicitly supersedes/i,
   openQuestion: /material choice.*Open Questions/i,
   settledAnswer: /record the answer in Design.*remove the resolved question/i,

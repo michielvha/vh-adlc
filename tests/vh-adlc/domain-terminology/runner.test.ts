@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { scenarioDraft, scenarios } from "./fixtures/scenarios";
+import { assertSourcesLast, scenarioDraft, scenarios } from "./fixtures/scenarios";
 import { missingRules, terminologyInstructions } from "./instruction-rules";
 
 const skillPath = new URL("../../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md", import.meta.url);
@@ -11,6 +11,8 @@ test("the source spec operation states each terminology rule checked at native i
   expect(missingRules(terminologyInstructions(skill))).toEqual([]);
   expect(missingRules("Read relevant code, examples and existing domain documentation.")).not.toContain("sources");
   expect(missingRules("Read the glossary or proceed from the term's name.")).toContain("sources");
+  expect(missingRules("Choose the relevant domain when a name has valid meanings in more than one domain.")).not.toContain("domain");
+  expect(missingRules("Infer a definition from the name alone.")).toContain("domain");
 });
 
 test("recorded owner answers settle the fixture without adding a second question", () => {
@@ -33,4 +35,10 @@ test("the fixture emits a gate-readable question and resolvable glossary links",
   expect(scenarioDraft(scenarios["agreeing-shared-term"])).toContain("](../../glossary.md)");
   expect(scenarioDraft(scenarios["distinct-domains"])).toContain("](../../billing.md)");
   expect(scenarioDraft(scenarios["decline-edit"])).not.toContain("### Q1:");
+});
+
+test("the fixture puts Sources after all other feature sections", () => {
+  const draft = scenarioDraft(scenarios["term-conflict"]);
+  expect(draft.lastIndexOf("\n## ")).toBe(draft.indexOf("\n## Sources\n"));
+  expect(() => assertSourcesLast(draft + "\n## Other\n")).toThrow("Sources must be last");
 });

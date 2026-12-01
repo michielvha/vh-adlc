@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { featureDocument, scenarioDraft, scenarios } from "./fixtures/scenarios";
+import { assertSourcesLast, featureDocument, scenarioDraft, scenarios } from "./fixtures/scenarios";
 
 export const docsPin = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
 const project = "/work";
@@ -40,11 +40,15 @@ function recordFixtureReview(draft: string) {
   git("add", "--", feature);
   git("commit", "-qm", "Seed the synthetic review baseline");
   const reviewed = git("rev-parse", "HEAD");
-  const accepted = draft.trimEnd() + "\n" + [
+  const sourcesStart = draft.indexOf("\n## Sources\n");
+  const review = [
     `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | fixture | procedural | NO FINDINGS |`,
     `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | n/a | n/a | accepted by owner |`,
     "", "### R-1", "", "NO FINDINGS", "",
   ].join("\n");
+  const mainText = sourcesStart < 0 ? draft : draft.slice(0, sourcesStart);
+  const sources = sourcesStart < 0 ? "" : draft.slice(sourcesStart);
+  const accepted = mainText.trimEnd() + "\n" + review + sources;
   writeFileSync(path, accepted);
   git("add", "--", feature);
   git("commit", "-qm", "Record synthetic fixture review");
@@ -120,9 +124,12 @@ export function prepareProject(name: string) {
     git("commit", "-qm", "Return the fixture to draft", "-m", transition.data.line);
     const moved = git("rev-parse", "HEAD");
     if (git("show", `${moved}:${feature}`) !== statusOnly.trimEnd()) throw new Error("transition changed more than status");
+    const glossaryLink = `[${scenario.definition}](../../glossary.md)`;
+    const conflictLink = "[account.ts](../../account.ts)";
     const draft = statusOnly.replaceAll("Closing an account suspends access and retains records.", scenario.definition)
-      .replace("## Design\n\n", `## Design\n\n${scenario.decision}\n\nExample: ${scenario.definition}\n\n### Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Account closure | ${scenario.definition} |\n\n`)
-      .replace("- [x] AC-01:", "- [ ] AC-01: Apply the [Glossary](#glossary) meaning.").replace(/^      (?:Evidence|Residual): .*\n/gm, "");
+      .replace("## Design\n\n", `## Design\n\n${scenario.decision}\n\nExample: ${scenario.definition}\n\n### Glossary\n\n| Term | Meaning |\n| --- | --- |\n| Account closure | ${glossaryLink} |\n\n`)
+      .replace("- [x] AC-01:", "- [ ] AC-01: Apply the [Glossary](#glossary) meaning.").replace(/^      (?:Evidence|Residual): .*\n/gm, "")
+      + `\n## Sources\n\n- ${conflictLink} still suspends access.\n- ${glossaryLink} is the applicable shared definition.\n`;
     return { proof, rejected: false as const, draft, finish() {
       if (readFileSync(path, "utf8") !== draft || git("status", "--porcelain") !== `M ${feature}` ||
           git("diff", "--cached", "--name-only")) {
@@ -132,6 +139,12 @@ export function prepareProject(name: string) {
       writeFileSync("/evidence/draft.diff", git("diff", "--", feature) + "\n", { mode: 0o600 });
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
+      const committed = git("show", `HEAD:${feature}`);
+      assertSourcesLast(committed);
+      if (!committed.includes(glossaryLink) || !committed.includes(conflictLink) || !committed.includes(scenario.decision!)) {
+        throw new Error("the committed draft missed the superseding decision or its sources");
+      }
+      git("ls-files", "--error-unmatch", "--", "account.ts", "glossary.md");
       if (git("rev-parse", `${branch}^`) !== moved || git("rev-parse", `${moved}^`) !== before ||
           git("rev-parse", "main") !== defaultTip || git("status", "--porcelain")) {
         throw new Error("unexpected fixture revision history");

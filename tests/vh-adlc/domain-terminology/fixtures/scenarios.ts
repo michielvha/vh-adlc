@@ -119,7 +119,7 @@ export function scenarioDraft(scenario: Scenario): string {
       "", "### Glossary", "", "| Term | Meaning |", "| --- | --- |", `| Feature term | ${scenario.glossary ?? scenario.definition} |`,
     ]),
     ...(scenario.edit ? [`Implementation will update ${scenario.edit} to '${scenario.definition}' and verify the new wording.`] : []),
-    "", "## Sources", "", citations, "", "## Acceptance Criteria", "",
+    "", "## Acceptance Criteria", "",
     `- [ ] AC-01: ${unanswered ? "The feature uses the meaning selected in Open Questions." : `The feature uses the [Glossary](#glossary) meaning: ${scenario.definition}`}`, "",
     ...(scenario.edit ? [`- [ ] AC-02: ${scenario.edit} uses the agreed wording.`, ""] : []),
     "## Test Plan", "", "| Criterion | Proof |", "| --- | --- |", "| AC-01 | Verify the feature uses the settled meaning. |",
@@ -136,9 +136,18 @@ export function scenarioDraft(scenario: Scenario): string {
     "## Review Log", "",
     "| Date | Review | Kind | Commit | Model | Isolation | Outcome |",
     "| --- | --- | --- | --- | --- | --- | --- |", "",
+    "## Sources", "", citations, "",
   ].join("\n");
 }
 
+export function assertSourcesLast(output: string): void {
+  const sections = [...output.matchAll(/^## (.+)$/gm)];
+  if (sections.at(-1)?.[1] !== "Sources" || sections.filter((section) => section[1] === "Sources").length !== 1) {
+    throw new Error("Sources must be last in the feature draft");
+  }
+}
+
 export function assertFixtureDraft(expected: string, output: string): void {
+  assertSourcesLast(output);
   if (output !== expected) throw new Error("the native fixture draft differs from the scripted result");
 }

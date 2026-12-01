@@ -141,7 +141,7 @@ async function outside(client: Client, scenario: string, output: string, control
   if (process.platform !== "linux") throw new Error("the isolated native fixture requires Linux and Bubblewrap");
   if (scenario !== "startup" && !scenariosWithNativeTools.includes(scenario)) throw new Error(`unsupported native scenario: ${scenario}`);
   const sdk = client === "claude"
-    ? dirname(realpathSync(claudeSDK ?? Bun.resolveSync("@anthropic-ai/claude-agent-sdk", import.meta.dir)))
+    ? realpathSync(claudeSDK ?? Bun.resolveSync("@anthropic-ai/claude-agent-sdk", import.meta.dir))
     : null;
   mkdirSync(output, { recursive: true, mode: 0o700 });
   const run = mkdtempSync(join(realpathSync(output), "terminology-"));
@@ -153,6 +153,9 @@ async function outside(client: Client, scenario: string, output: string, control
   const commit = runFixed(["git", "rev-parse", "HEAD"], repo).toString().trim();
   const snapshot = join(run, "snapshot");
   const runnerRelative = "tests/vh-adlc/domain-terminology";
+  if (runFixed(["git", "status", "--porcelain", "--untracked-files=all", "--", runnerRelative], repo).toString().trim()) {
+    throw new Error("commit the fixture runner before recording candidate evidence");
+  }
   mkdirSync(snapshot, { mode: 0o700 });
   const archive = runFixed(["git", "archive", commit, runnerRelative], repo);
   runFixed(["tar", "-xf", "-"], snapshot, modelGitEnv, archive);
@@ -182,7 +185,7 @@ async function outside(client: Client, scenario: string, output: string, control
       "--dir", "/etc", "--ro-bind", passwd, "/etc/passwd", "--dir", "/runtime",
       "--ro-bind", realpathSync(process.execPath), "/runtime/bun",
       "--ro-bind", executable(client), `/runtime/${client}`, "--ro-bind", join(snapshot, runnerRelative), "/runner",
-      ...(sdk ? ["--ro-bind", sdk, "/sdk"] : []),
+      ...(sdk ? ["--dir", "/sdk", "--ro-bind", sdk, "/sdk/sdk.mjs"] : []),
       "--ro-bind", catalog, "/catalog",
       ...(controls.upgradeFrom ? ["--ro-bind", previous, "/previous"] : []),
       "--ro-bind", realpathSync(binary), "/runtime/vh-adlc",
