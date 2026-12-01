@@ -291,7 +291,7 @@ test("reply text resembling question metadata keeps its exact bytes and destinat
   expect(report.questions[2].targetRevision).toBeUndefined();
   const legacyBody = body.replace(/^- \*\*Cookie wait [^\n]+\n/m, "");
   const legacy = readMarkdownLedger({ title: "Mac status", body: legacyBody, updatedAt: observedAt }, "mac", ledgerUrl);
-  expect(legacy.asks.find(({ title }) => title === "Which next step?"))
+  expect(legacy.asks?.find(({ title }) => title === "Which next step?"))
     .toMatchObject({ ...expected, target: "Mac workstream" });
   const targeted = body.replace('We need a decision.\n', 'We need a decision.\n  Target: PR #163.\n');
   expect(prepared(targeted, args).questions[2]).toMatchObject({ ...expected, target: "PR #163" });
