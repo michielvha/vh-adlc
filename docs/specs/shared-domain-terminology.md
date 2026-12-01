@@ -136,6 +136,7 @@ None.
 | 2026-11-30 | R-13 | spec | `012bc63c31882577b8a64c0519934329db0b4195` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-14 | spec | `eca915b1f16878ff540ab8bd3b12e591f62fd092` | gpt-6.2-sol | procedural | 5 blocking, 7 should-fix, 1 nit |
 | 2026-12-01 | R-15 | spec | `e180c8f3e26b5494d9cf06f48cf96250b407b575` | gpt-6.2-sol | procedural | 4 blocking, 11 should-fix, 1 nit |
+| 2026-12-01 | R-16 | spec | `8d0c3cddd1d20e813da6346af5b3fed6512ead08` | gpt-6.2-sol | procedural | 2 blocking, 12 should-fix, 2 nits |
 
 ### R-1
 
@@ -1023,6 +1024,120 @@ SEVERITY: nit
 WHERE: Context / Background
 EVIDENCE: The citation to `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` points to the end of the new-document instruction. The changed skill routes material terminology choices through Open Questions at line 24 and states the general owner-decision procedure at lines 96-101.
 PROPOSAL: Cite the lines that state the Open Questions procedure.
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Check the term and Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T1 and T4
+EVIDENCE: The revised domain pattern accepts the synonym added to `tests/vh-adlc/domain-terminology/runner.test.ts:14`. In a Bun probe, replacing the domain instruction with `Use the domain that applies when a name has more than one valid meaning.` still made `missingRules` return `["domain"]`. The native runner rejects that wording before starting a session (`instruction-rules.ts:5,23-25`, `run.ts:329-336`). The Test Plan rows omit the must-pass and must-fail examples the pinned standard requires for free-text patterns.
+PROPOSAL: Review the installed instruction for the behavior it requires. If the proof retains patterns, list must-pass and must-fail examples in each affected row and verify that equivalent wording passes.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T1 and T3
+EVIDENCE: The revised fixture puts Sources last, but `scenarios.ts:105-139` still omits the Owner summary required for new feature documents and lists conflicting sources as bare links. In a Bun probe, `assertFixtureDraft` accepted the scripted draft and rejected the same draft with an Owner summary and a statement of what each cited source says (`scenarios.ts:143-152`). A draft that follows the pinned document format can fail the named proof.
+PROPOSAL: Generate a convention-compliant fixture. Check the required sections, source claims, question and settled meaning directly.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T4
+EVIDENCE: In a Bun probe of the revised `instruction-rules.ts:2-14,23-25`, `missingRules` returned `[]` after removing the instruction to cite conflicting sources and changing the settled-term instruction to always ask again. It also returned `[]` when the coverage instruction explicitly excluded agreeing sources from `covers`. The removal controls at lines 28-34 test only the text the patterns already match.
+PROPOSAL: Add negative variants for the obligations the Test Plan names, including conflict citations, settled terms and coverage of relevant agreeing definitions. Require each control to fail for its specific violation.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Context / Owner summary, Scope, Design / Glossary and Check the term, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01, AC-03 and AC-04, Tasks / T4 and T5
+EVIDENCE: Scope limits both triggers to user-facing terms. The installed skill says `or when competing meanings affect the feature's behavior`, which also covers disputes over internal implementation terms (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:22`). The workflow guide likewise describes competing meanings without the user-facing qualifier (`docs/user-guides/workflows.md:23-26`). The revised `sharedTerm` pattern accepts the wider trigger.
+PROPOSAL: Apply the user-facing qualifier to both triggers in the skill and guide. Check that the ordinary spec procedure handles an ambiguity confined to an internal term.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T2 and T3
+EVIDENCE: `native.ts:31-50,133-138,215-242` scripts the exact draft without a Codex source reader and permits Claude Code to read only the prewritten supersession draft. The declined-edit resume returns canned text without either client reading the saved decision (`native.ts:49,166-173,271-277`). The revised runner also performs the draft gate in the supervisor and returns from the rejected case before either native session starts (`run.ts:337-350`). The proof can pass without exercising the source reads, decision reuse or rejected revision through the authoring path.
+PROPOSAL: Have the scripted native turns read the fixture evidence and saved decision through fixed helpers. Bind the lifecycle check to the corresponding authoring action and require the simulator to observe its result before proceeding.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01, Test Plan / AC-01, Tasks / T1 and T3
+EVIDENCE: The recorded-rule scenario treats `owner-rule.md` as decisive (`fixtures/scenarios.ts:43-49`). The revised fixture writes an `AGENTS.md` that names the docs pin and feature root alone (`fixture-git.ts:80-89`). The proof can pass when an ordinary domain document is mistaken for an owner instruction under the pinned plausible-choice rule.
+PROPOSAL: Identify the authoritative rule through the fixture's instruction file or project procedure. Check that an ordinary document can supply conflicting evidence while leaving the owner's choice open.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02, Tasks / T3 and T4
+EVIDENCE: The skill identifies an interrupted revision only when the last feature-document commit was the status-only transition (`plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:28`). A subsequent owner-summary or status-description commit leaves the draft and its old implementation evidence in place while defeating that test. The revised fixture still goes directly from the transition to the normative revision (`fixture-git.ts:120-153`).
+PROPOSAL: Recognize the unfinished revision from the recorded transition and its normative baseline. Exercise a resume after an intervening nonnormative commit and verify that the normative edit resets ticks, evidence and residuals.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04, Tasks / T5
+EVIDENCE: The revised launcher still stages two separate Git mirrors and switches the rewrite between them (`run.ts:32-43,69-100,162-167`). It checks the prior Codex skill in a constructed cache path without confirming that the native registry enabled it. It also omits `codex plugin add vh-adlc@vhco-tools` after `marketplace upgrade`, although the Test Plan requires the documented sequence (`docs/user-guides/managing-plugins.md:10-15`).
+PROPOSAL: Verify the prior enabled operation in each native registry, advance one mirror and run the documented refresh and update commands with the same process-scoped rewrite. Confirm the candidate in a fresh session on each client.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: `run.ts:48-55,230-239,337-350` reads the login canary and probes the listener from the Bun supervisor. It inspects proposed environment objects and combines inventory and scenario into one check. The Git, vh-adlc and MCP children supply no observations from their own boundaries. `simulator.ts:70-79` checks request bodies, and `run.ts:375-379` scans the trace and captured bodies. Request headers, installation receipts and native stderr are outside that scan.
+PROPOSAL: Observe the effective environment, file denial and egress at each required launch and network-capable helper boundary. Check incoming headers and all retained outputs for the synthetic markers.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: The Codex control accepts any inventory entry with the probe name for either readiness state (`native.ts:141-146`). Both pending controls block before a model request, so neither establishes the clean initial tool-list condition stated in Design (`native.ts:141-147,247-261`). The late-declaration test sends directly to the simulator (`simulator.test.ts:4-21`), leaving the named native path unexercised.
+PROPOSAL: Verify the injected integration's actual state and establish the clean tool-list condition independently of the early block. Exercise a late declaration through the named native client path.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: `verifyRefusal()` explicitly closes the simulator before sending the follow-up (`run.ts:297-305`). The integration and wrong-answer controls call that helper when recording their result (`run.ts:362-370`). Those controls can return HTTP 409 even if the original violation failed to close the invocation.
+PROPOSAL: Close the invocation in the violation handler. Send the otherwise valid follow-up without changing invocation state and verify that it cannot trigger further fixture operations.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: `run.ts:129-137,198-226` checks one namespace PID and a marker that the profile was created. It skips that cleanup observation on unexpected exits. The partial-failure control starts after installation (`run.ts:324-327`), leaving staging and namespace startup failures outside the observation. The proof names overlap and retry but gives no executable comparison of their processes, profiles, origins or evidence.
+PROPOSAL: Observe cleanup on unexpected failures as well as controlled exits, including failures before native startup. Specify an overlap run and a retry after partial launch with independently identifiable resources and evidence.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04, Tasks / T2 through T5
+EVIDENCE: The revised launcher checks for dirty runner files and archives the committed runner and package (`run.ts:152-167`). The advertised command still omits how to obtain the Claude SDK expected by `run.ts:143-145,188,399` and how to confirm that the host supports the required namespaces. The Bubblewrap preflight here failed with `open /proc/<pid>/ns/ns failed` before either client launched.
+PROPOSAL: Document the required runtimes, the SDK entry point and an isolation preflight. Record any unmet prerequisite separately from a native result.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / status description, Context / Owner summary, Acceptance Criteria / AC-01 and AC-02, Tasks / T1 through T5
+EVIDENCE: The criterion ticks cite `e180c8f3` while this pass targets a changed runner and fixtures. The evidence lines omit the exact commit, rerunnable command and limits the pinned standard asks for. The summary describes the isolation and fixture-tool restrictions as established. This review observed nine passing focused and glossary tests and confirmed the draft-gate and drift outcomes in scratch Git fixtures. The native sessions did not run here.
+PROPOSAL: Record each result with its exact command, commit and limits. Keep earlier trials as historical evidence and state which current candidate checks remain open in the summary, status and ticks.
+
+FINDING: F-15
+KIND: judgement
+SEVERITY: nit
+WHERE: Context / Background, Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T4
+EVIDENCE: T4 records 26 per-client mutation runs. Each ends before the first model request because the same `missingRules` function checks the installed text for both clients (`run.ts:329-336`). This repeats native setup for a text check that can exercise every mutation in one process. The pinned test strategy reserves higher-layer repetition for behavior that requires the real client.
+PROPOSAL: Check each instruction mutation at the text-checking layer and retain one representative installed mutation per client to prove that native package bytes reach the guard.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background
+EVIDENCE: The citation to `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` points to the end of the new-document instruction. Line 24 routes terminology choices through Open Questions, and lines 96-101 state the general owner-decision procedure.
+PROPOSAL: Cite the lines that describe the Open Questions procedure.
 
 ## Sources
 
