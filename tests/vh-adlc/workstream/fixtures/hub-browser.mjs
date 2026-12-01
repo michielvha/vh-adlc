@@ -397,10 +397,14 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
         let requests = 0;
         const replacement = Bun.serve({ hostname: "127.0.0.1", port: Number(retired.port), ...(tls ? { tls } : {}),
           fetch: () => { requests += 1; return Response.json({ accepted: true }); } });
+        const probe = await context.newPage();
         try {
-          await assert.rejects(page.goto(retired.href, { timeout: 4_000 }), /ERR_|SSL|SEC_ERROR|PR_END_OF_FILE/i);
+          await assert.rejects(probe.goto(retired.href, { timeout: 4_000 }), /ERR_|SSL|SEC_ERROR|PR_END_OF_FILE/i);
           assert.equal(requests, 0);
-        } finally { await replacement.stop(true); }
+        } finally {
+          await probe.close();
+          await replacement.stop(true);
+        }
       }
       await context.close();
       context = undefined;
