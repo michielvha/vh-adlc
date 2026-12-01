@@ -816,7 +816,7 @@ fixtures. Neither changes the owner's ordinary browser trust or live workstream.
 
 - [x] T33 `plugins/vh-adlc/scripts/workstream/{ledger,markdown-ledger,dashboard}.ts`, `tests/vh-adlc/workstream/{reader.test.ts,hub-report.test.ts,fixtures/hub-browser.mjs,verify.ts}` - Compare exact legacy chat labels, preserve explicit GitHub target scope, and check the installed Mac dashboard again (AC-03, AC-09).
 
-      Evidence: `7fc0b5ae` passed all 79 installed dashboard tests and both browser journeys. The exact-label regression refused a lookalike without calling the sender. The dashboard rendered the foreign target as text and the recorded Source state as an icon. A signalled type check correctly made the verifier fail. The disposable preview checked the owner copy against its selected digest before publishing the latest real-ledger snapshot.
+      Evidence: `7fc0b5ae` passed all 79 installed dashboard tests and both browser journeys. The exact-label regression refused a lookalike without calling the sender. The dashboard rendered the foreign target as text and the recorded Source state as an icon. A signalled type check correctly made the verifier fail. The disposable preview checked the owner copy against its selected digest before publishing the latest real-ledger snapshot. In a disposable installer rehearsal from a sealed, interrupted staging state, the previous package remained selected. Retrying selected the sealed revision, left the abandoned stage intact and allowed rollback. After R-40, `b6096e62` passed all 79 tests and both browser journeys. A separate read-only Chromium check showed the recorded channel, indented authorization and exact replies. The browser test kept a foreign PR and its revision as text.
 
 ## Open Questions
 
