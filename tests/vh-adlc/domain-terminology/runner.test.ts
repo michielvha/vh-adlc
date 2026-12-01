@@ -42,6 +42,9 @@ test("the fixture emits a gate-readable question and resolvable glossary links",
 test("the fixture puts Sources after all other feature sections", () => {
   const draft = scenarioDraft(scenarios["term-conflict"]);
   expect(draft.lastIndexOf("\n## ")).toBe(draft.indexOf("\n## Sources\n"));
+  const quoted = draft.replace("### Background\n\n", "### Background\n\n> ## Sources\n\n");
+  expect(() => assertSourcesLast(quoted)).not.toThrow();
+  expect(() => verifyDraft(scenarios["term-conflict"], quoted)).not.toThrow();
   expect(() => assertSourcesLast(draft + "\n## Other\n")).toThrow("Sources must be last");
 });
 

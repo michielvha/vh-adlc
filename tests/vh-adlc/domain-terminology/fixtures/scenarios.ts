@@ -133,6 +133,7 @@ export function scenarioDraft(scenario: Scenario): string {
     'goal: "Settle the term used in the feature."', "covers:", ...scenario.covered.map((path) => `  - ${path}`), "---",
     "", "# Plan: Terminology fixture", "", "## Context", "",
     "### Owner summary", "", ownerSummary(scenario), "", "### Background", "", scenario.request,
+    ...(scenario.sourceHrefs ? ["", "> ## Sources", "", "The quoted heading is an example."] : []),
     "", "## Scope", "", "Settle and document the feature's terminology.",
     "", "## Design", "",
     ...(scenario.decision ? [scenario.decision, ""] : []),
@@ -163,13 +164,14 @@ export function scenarioDraft(scenario: Scenario): string {
 }
 
 export function assertSourcesLast(output: string): void {
-  const sections: string[] = [];
-  Bun.markdown.render(output, {
+  const outline = Bun.markdown.render(output, {
     heading(content, { level }) {
-      if (level === 2) sections.push(content.trim());
-      return "";
+      return level === 2 ? `\0${content.trim()}\0` : "";
     },
+    blockquote: () => "",
+    listItem: () => "",
   });
+  const sections = [...outline.matchAll(/\0([^\0]+)\0/g)].map((match) => match[1]);
   if (sections.at(-1) !== "Sources" || sections.filter((section) => section === "Sources").length !== 1) {
     throw new Error("Sources must be last in the feature draft");
   }
