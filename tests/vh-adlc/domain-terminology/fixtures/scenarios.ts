@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 export const featureDocument = "docs/specs/meaning.md";
 
 export const questions = {
@@ -169,24 +171,34 @@ export function verifyDraft(scenario: Scenario, output: string): void {
     throw new Error("the native draft is missing its owner summary");
   }
   const sources = output.slice(output.indexOf("\n## Sources\n"));
-  const links = new Map<string, string>();
+  const projectURL = new URL("file:///work/");
+  const draftURL = new URL(featureDocument, projectURL);
+  const links = new Map<string, URL | null>();
   const citedWithClaim = new Set<string>();
   const linkMarkers = /\0\d+\0/g;
   Bun.markdown.render(sources, {
     link(_, { href }) {
       const marker = `\0${links.size}\0`;
-      links.set(marker, href);
+      links.set(marker, URL.parse(href, draftURL));
       return marker;
     },
     listItem(content) {
       if (/\p{L}/u.test(content.replace(linkMarkers, ""))) {
-        for (const [marker] of content.matchAll(linkMarkers)) citedWithClaim.add(links.get(marker)!);
+        for (const [marker] of content.matchAll(linkMarkers)) {
+          const destination = links.get(marker);
+          if (destination?.protocol !== "file:" || destination.host) continue;
+          try {
+            citedWithClaim.add(fileURLToPath(destination));
+          } catch {
+            // An invalid file URL cannot cite a tracked source.
+          }
+        }
       }
       return "";
     },
   });
   for (const path of scenario.covered) {
-    if (!citedWithClaim.has(`../../${path}`)) {
+    if (!citedWithClaim.has(fileURLToPath(new URL(path, projectURL)))) {
       throw new Error("the native draft is missing a source claim");
     }
   }
