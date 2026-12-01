@@ -137,10 +137,14 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const explicitIssue = delivery.getByRole("link", { name: /Explicit issue/ });
       assert.equal(await explicitIssue.getAttribute("href"), repository + "/issues/163");
       assert.match(await explicitIssue.locator(".reference-icon").getAttribute("aria-label"), /not recorded/i);
-      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /merge 164/ }).getAttribute("href"),
+      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /PR #164/ }).getAttribute("href"),
         repository + "/pull/164");
       assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: "deadbeef" }).getAttribute("href"),
         repository + "/commit/deadbeef");
+      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: /Merge 165/ }).getAttribute("href"),
+        repository + "/pull/165");
+      assert.equal(await page.locator("#unlinked-decisions").getByRole("link", { name: "abcdefa" }).getAttribute("href"),
+        repository + "/commit/abcdefa");
       await snapshot("populated");
       await page.getByRole("button", { name: "Finished", exact: true }).click();
       assert.deepEqual(await page.locator(".session-name strong").allTextContents(), ["Finished worker"]);

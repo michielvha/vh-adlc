@@ -186,10 +186,11 @@ const unconfirmedMerge = new RegExp(
   "i",
 );
 const retractedMerge = new RegExp(
-  String.raw`^(?:Correction:\s*)?(?:PR|pull request) #(\d+) (?:was )?(?:(?:never|not) merged\b|merged (?:only|just) (?:in|for) (?:(?:an?|the) )?` +
-    exampleEvent + String.raw`\b)`,
+  String.raw`^(?:Correction:\s*)?(?:(?:PR|pull request) #(\d+) (?:was )?(?:(?:never|not) merged\b|merged (?:only|just) (?:in|for) (?:(?:an?|the) )?` +
+    exampleEvent + String.raw`\b)|(?:the )?(?:owner|orchestrator) (?:did not|never) merge (?:PR )?#(\d+)\b)`,
   "i",
 );
+const stillOpen = /\b(?:still|remains) open\b/i;
 const reportPunctuation = /"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)'[^']*'|\((?:[^()]|\([^()]*\))*\)|([.!?;](?=\s|$)|, (?:but|while) )/gi;
 
 function recordedPullRequests(detail: string, localReport: boolean) {
@@ -204,12 +205,17 @@ function recordedPullRequests(detail: string, localReport: boolean) {
     }
     clauses.push(detail.slice(start).trim());
 
-    const events = new Map<string, string>();
+    const events = new Map<string, Set<string>>();
     let previous: string[] = [];
     for (const clause of clauses) {
       const references = [...clause.matchAll(/#(\d+)/g)].map((match) => match[1]);
-      if (unconfirmedMerge.test(clause)) {
-        for (const number of references.length ? references : previous) events.delete(number);
+      const retraction = retractedMerge.exec(clause);
+      if (retraction || unconfirmedMerge.test(clause)) {
+        const targets = retraction ? [retraction[1] ?? retraction[2]] : references.length ? references : previous;
+        for (const number of targets) {
+          if (retraction || stillOpen.test(clause)) events.get(number)?.delete("merged");
+          else events.delete(number);
+        }
         if (references.length) previous = references;
         continue;
       }
@@ -218,13 +224,18 @@ function recordedPullRequests(detail: string, localReport: boolean) {
       const merge = reportedMerge.exec(clause)?.[1];
       const delivery = reportedDelivery.exec(clause)?.[1];
       const merges = list ? [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]) : merge ? [merge] : [];
-      for (const number of merges) events.set(number, "merged");
-      if (delivery && !events.has(delivery)) events.set(delivery, "delivered");
+      const claims = merges.map((number) => ({ number, event: "merged" }));
+      if (delivery) claims.push({ number: delivery, event: "delivered" });
+      for (const { number, event } of claims) {
+        const existing = events.get(number) ?? new Set<string>();
+        existing.add(event);
+        events.set(number, existing);
+      }
       if (merges.length) previous = merges;
       else if (delivery) previous = [delivery];
       else if (references.length) previous = references;
     }
-    return [...events].map(([number, event]) => ({ number, event }));
+    return [...events].flatMap(([number, kinds]) => [...kinds].map((event) => ({ number, event })));
   }
   const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
   const number = merged?.[1] ?? merged?.[2];
@@ -262,7 +273,8 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
       }
       const recordedAt = date.toISOString();
       const assertion = localReport ? plain(note[2], Infinity) : detail;
-      const retractedNumber = localReport ? retractedMerge.exec(assertion)?.[1] : undefined;
+      const retraction = localReport ? retractedMerge.exec(assertion) : null;
+      const retractedNumber = retraction?.[1] ?? retraction?.[2];
       if (retractedNumber && pullEvidence(note[2], `${repoUrl}/pull/${retractedNumber}`, retractedNumber) &&
           recordedAt > (retractions.get(retractedNumber) ?? "")) {
         retractions.set(retractedNumber, recordedAt);

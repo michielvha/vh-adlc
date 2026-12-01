@@ -421,7 +421,7 @@ const forgeMention = new RegExp([
   String.raw`\[(?<label>[^\[\]]+)\]\((?<href>[^\s)]+)\)`,
   String.raw`(?<url>https?://[^\s<>"'\x60]+)`,
   String.raw`(?<![\w/#-])(?:(?<kind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#)(?<number>[1-9]\d*)\b`,
-  String.raw`\b(?<directive>merge|accept|close)\s+(?<directiveNumber>[1-9]\d*)(?<directiveSeparator>\s+at\s+\x60?)(?<directiveRevision>[0-9a-f]{7,40})\b`,
+  String.raw`\b(?<directive>merge|accept|close)\s+(?:(?<directiveKind>PR|pull request|issue)(?:\s+#?\s*|\s*#\s*)|#?)(?<directiveNumber>[1-9]\d*)(?<directiveSeparator>\s+at\s+\x60?)(?<directiveRevision>[0-9a-f]{7,40})\b`,
   String.raw`\b(?:(?<commit>commit|revision|sha)\s+)?(?<sha>[0-9a-f]{7,40})\b`,
 ].join("|"), "gi");
 
@@ -465,7 +465,7 @@ function privateDashboard(config: BrowserConfig) {
     for (const match of value.matchAll(forgeMention)) {
       const { index } = match;
       const [full] = match;
-      const { label, href, url, kind, number, directive, directiveNumber,
+      const { label, href, url, kind, number, directive, directiveKind, directiveNumber,
         directiveSeparator, directiveRevision, commit, sha } = match.groups!;
       const id = Number(number ?? directiveNumber);
       markup += text(value.slice(start, index));
@@ -477,7 +477,8 @@ function privateDashboard(config: BrowserConfig) {
           (url ? text(url.slice(address.length)) : "") : text(label ?? full);
       } else if (repository && Number.isSafeInteger(id)) {
         const known = references.get(id);
-        const targetKind = known?.kind ?? (kind ? (kind.toLowerCase() === "issue" ? "issue" : "pull-request") :
+        const qualifiedKind = kind ?? directiveKind;
+        const targetKind = known?.kind ?? (qualifiedKind ? (qualifiedKind.toLowerCase() === "issue" ? "issue" : "pull-request") :
           directive?.toLowerCase() === "merge" ? "pull-request" : undefined);
         const targetText = directiveRevision ? full.slice(0, -(directiveSeparator.length + directiveRevision.length)) : full;
         markup += targetKind ? link(targetText, referenceUrl(repository, targetKind, id), { kind: targetKind, number: id }) : text(targetText);

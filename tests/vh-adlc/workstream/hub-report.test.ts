@@ -425,6 +425,13 @@ test("later dated corrections retract the earlier merge and retain unrelated del
     expect(report.deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-203", "pr-202"]);
     expect(report.references).toContainEqual({ kind: "pull-request", number: 201, state: "open" });
   }
+  const otherOrder = body
+    .replace("PR #201 was merged only in the dry run and remains open.", "The owner did not merge PR #201. PR #201 remains open.")
+    .replace("PR #203 merged.", "Delivered PR #203 to the workstream. PR #203 remains open.");
+  const corrected = prepared(otherOrder, args);
+  expect(corrected.deliveries.map(({ title }: { title: string }) => title)).toEqual(["PR #203 delivered", "PR #202 merged"]);
+  expect(corrected.references).toContainEqual({ kind: "pull-request", number: 201, state: "open" });
+
   const recovered = prepared(body.replace("PR #203 merged.", "PR #201 merged."), args);
   expect(recovered.deliveries[0]).toMatchObject({ title: "PR #201 merged", source: repository + "/pull/201" });
 });
