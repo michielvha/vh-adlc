@@ -62,6 +62,11 @@ test("the fixture checks the owner summary and the claim beside each conflicting
   expect(() => verifyDraft(scenario, draft.replace("## Context\n\n", "## Context\n\n\n"))).not.toThrow();
   const settled = scenarios["decline-edit"];
   expect(() => verifyDraft(settled, scenarioDraft(settled).replace("## Open Questions\n\n", "## Open Questions\n\n\n"))).not.toThrow();
+  const settledDraft = scenarioDraft(settled);
+  expect(() => verifyDraft(settled, settledDraft.replace("## Open Questions\n", "## Open Questions \n"))).not.toThrow();
+  expect(verifyDraft(settled, settledDraft)).not.toContain("docs/specs/meaning.md");
+  expect(verifyDraft(settled, settledDraft.replace("./meaning.md#glossary", "#glossary"))).not.toContain("docs/specs/meaning.md");
+  expect(() => verifyDraft(settled, settledDraft.replace("./meaning.md#glossary", "./meaning.md#missing"))).toThrow("missing heading");
   expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace(" says ", "\n  says ")))).not.toThrow();
   expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace("../../glossary.md", "../../example.md")))).toThrow("source claim");
   expect(() => verifyDraft(scenario, draft.replace(original, "[glossary.md](../../glossary.md)"))).toThrow("source claim");

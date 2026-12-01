@@ -16,6 +16,7 @@ type Scenario = {
   definition: string;
   glossary?: string;
   sourceHrefs?: Record<string, string>;
+  spacedQuestionHeading?: boolean;
   covered: string[];
   edit?: string;
   priorDecision?: string;
@@ -48,6 +49,7 @@ export const scenarios: Record<string, Scenario> = {
     sources: { ...shared, "owner-rule.md": "In this domain closing an account always suspends access.\n" },
     question: undefined,
     decision: "Follow the recorded owner rule in owner-rule.md.",
+    spacedQuestionHeading: true,
     definition: "Suspend access and retain records.",
     covered: ["account.ts", "glossary.md", "owner-rule.md"],
   },
@@ -140,12 +142,12 @@ export function scenarioDraft(scenario: Scenario): string {
     ]),
     ...(scenario.edit ? [`Implementation will update ${scenario.edit} to '${scenario.definition}' and verify the new wording.`] : []),
     "", "## Acceptance Criteria", "",
-    `- [ ] AC-01: ${unanswered ? "The feature uses the meaning selected in Open Questions." : `The feature uses the [Glossary](#glossary) meaning: ${scenario.definition}`}`, "",
+    `- [ ] AC-01: ${unanswered ? "The feature uses the meaning selected in Open Questions." : `The feature uses the [Glossary](./meaning.md#glossary) meaning: ${scenario.definition}`}`, "",
     ...(scenario.edit ? [`- [ ] AC-02: ${scenario.edit} uses the agreed wording.`, ""] : []),
     "## Test Plan", "", "| Criterion | Proof |", "| --- | --- |", "| AC-01 | Verify the feature uses the settled meaning. |",
     ...(scenario.edit ? [`| AC-02 | Read ${scenario.edit} and compare the wording with Design. |`] : []), "",
     "## Tasks", "", "None yet.", "",
-    "## Open Questions", "", ...(unanswered ? [
+    scenario.spacedQuestionHeading ? "## Open Questions " : "## Open Questions", "", ...(unanswered ? [
       `### Q1: ${scenario.question}`, "",
       `**Recommendation:** A. ${choices[0]}. Keeps the current implementation behavior.`, "",
       "| Option | You get | It costs |", "| --- | --- | --- |",
@@ -161,29 +163,29 @@ export function scenarioDraft(scenario: Scenario): string {
 }
 
 export function assertSourcesLast(output: string): void {
-  const sections = [...output.matchAll(/^## (.+)$/gm)];
-  if (sections.at(-1)?.[1] !== "Sources" || sections.filter((section) => section[1] === "Sources").length !== 1) {
+  const sections: string[] = [];
+  Bun.markdown.render(output, {
+    heading(content, { level }) {
+      if (level === 2) sections.push(content.trim());
+      return "";
+    },
+  });
+  if (sections.at(-1) !== "Sources" || sections.filter((section) => section === "Sources").length !== 1) {
     throw new Error("Sources must be last in the feature draft");
   }
 }
 
 export function verifyDraft(scenario: Scenario, text: string): string[] {
-  const output = text.replace(/\r\n/g, "\n");
-  assertSourcesLast(output);
-  const summary = /^## Context[ \t]*\n(?:[ \t]*\n)*### Owner summary[ \t]*\n([\s\S]+?)^### Background[ \t]*\n/m.exec(output)?.[1];
-  if (!summary?.trim()) {
-    throw new Error("the native draft is missing its owner summary");
-  }
-  const sources = output.slice(output.indexOf("\n## Sources\n"));
+  assertSourcesLast(text);
   const projectURL = new URL("file:///work/");
   const draftURL = new URL(featureDocument, projectURL);
   const projectPath = fileURLToPath(projectURL);
-  const trackedPath = (href: string): string | undefined => {
+  const repositoryLink = (href: string): { path: string; anchor: string } | undefined => {
     const destination = URL.parse(href, draftURL);
-    if (href.startsWith("#") || destination?.protocol !== "file:" || destination.host) return;
+    if (destination?.protocol !== "file:" || destination.host) return;
     try {
       const path = fileURLToPath(destination);
-      if (path.startsWith(projectPath)) return path.slice(projectPath.length);
+      if (path.startsWith(projectPath)) return { path: path.slice(projectPath.length), anchor: decodeURIComponent(destination.hash.slice(1)) };
     } catch {
       // An invalid file URL cannot cite a tracked source.
     }
@@ -191,14 +193,43 @@ export function verifyDraft(scenario: Scenario, text: string): string[] {
   const links = new Map<string, string | undefined>();
   const citedWithClaim = new Set<string>();
   const linkMarkers = /\0\d+\0/g;
-  Bun.markdown.render(sources, {
+  const linkedPaths = new Set<string>();
+  const headings = new Set<string>();
+  const anchors = new Set<string>();
+  let section = "";
+  let contextSubheading = "";
+  let hasOwnerSummary = false;
+  let questionCount = 0;
+  Bun.markdown.render(text, {
+    heading(content, { level }) {
+      const title = content.trim();
+      headings.add(title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s+/g, "-"));
+      if (level === 2) {
+        section = title;
+      } else if (level === 3 && section === "Context") {
+        contextSubheading = contextSubheading ? "later" : title;
+      } else if (level === 3 && section === "Open Questions" && /^Q\d+:[ \t]+\S/.test(title)) {
+        questionCount++;
+      }
+      return "";
+    },
+    paragraph(content) {
+      if (section === "Context" && contextSubheading === "Owner summary" && content.trim()) hasOwnerSummary = true;
+      return content;
+    },
     link(_, { href }) {
+      const link = repositoryLink(href);
+      if (link?.path === featureDocument) {
+        if (link.anchor) anchors.add(link.anchor);
+      } else if (link?.path) {
+        linkedPaths.add(link.path);
+      }
       const marker = `\0${links.size}\0`;
-      links.set(marker, trackedPath(href));
+      links.set(marker, link?.path);
       return marker;
     },
     listItem(content) {
-      if (/\p{L}/u.test(content.replace(linkMarkers, ""))) {
+      if (section === "Sources" && /\p{L}/u.test(content.replace(linkMarkers, ""))) {
         for (const [marker] of content.matchAll(linkMarkers)) {
           const path = links.get(marker);
           if (path) citedWithClaim.add(path);
@@ -207,28 +238,15 @@ export function verifyDraft(scenario: Scenario, text: string): string[] {
       return "";
     },
   });
+  if (!hasOwnerSummary) throw new Error("the native draft is missing its owner summary");
   for (const path of scenario.covered) {
     if (!citedWithClaim.has(path)) {
       throw new Error("the native draft is missing a source claim");
     }
   }
-  const questions = output.slice(output.indexOf("\n## Open Questions\n"), output.indexOf("\n## Review Log\n"));
-  if (scenario.question && !scenario.answer) {
-    const headings = [...questions.matchAll(/^ {0,3}### Q\d+:[ \t]+\S.*$/gm)];
-    if (headings.length !== 1) throw new Error("the draft lost its unresolved owner question");
-  } else {
-    const body = questions.replace(/^## Open Questions[ \t]*\n/m, "").trim();
-    if (body !== "None.") throw new Error("the draft reopened a settled question");
-    const design = output.slice(output.indexOf("\n## Design\n"), output.indexOf("\n## Acceptance Criteria\n"));
-    if (!design.includes("### Glossary\n")) throw new Error("the settled draft is missing its glossary");
-  }
-  const linkedPaths = new Set(citedWithClaim);
-  Bun.markdown.render(output, {
-    link(_, { href }) {
-      const path = trackedPath(href);
-      if (path) linkedPaths.add(path);
-      return "";
-    },
-  });
+  const expectedQuestions = scenario.question && !scenario.answer ? 1 : 0;
+  if (questionCount !== expectedQuestions) throw new Error("the draft has an unexpected number of owner questions");
+  if (scenario.definition !== "Open" && !headings.has("glossary")) throw new Error("the settled draft is missing its glossary");
+  if ([...anchors].some((anchor) => !headings.has(anchor))) throw new Error("the draft links to a missing heading");
   return [...linkedPaths];
 }

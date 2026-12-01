@@ -84,7 +84,7 @@ Before a scenario, check the same session's startup integration state and compar
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | On both clients run `term-conflict` with code and an existing glossary in disagreement, and `unresolved-local-term` with no shared definition and code and a public example implying different behaviors. Require both source citations and one question demonstrating the consequence of each choice. In the recorded-rule variant require citations to that rule and both sources, with the selected meaning in the glossary and behavior criterion and no extra question. With two intentional domain meanings require the applicable one. Check the exact loaded instructions require citing conflicts, asking one concrete question only for a material unresolved behavior, identifying the intended domain and following applicable recorded decisions. The simulator sends a fixed draft to exercise native delivery. Verify that the permitted write produced the same bytes. Then read the saved draft and its cited sources to judge its meaning. “Closure deletes the records” passes as the description of the deletion glossary. “Closure suspends access” fails as a description of that glossary. The fixture checks each Markdown list item in Sources for a link to the tracked destination and a claim. `[Shared glossary](../../glossary.md) says closure deletes the records.` passes. The equivalent destinations `../.././glossary.md#L1` and `../../%67lossary.md` also pass. Use the same resolved repository path for the tracked-file check. The same link without a claim fails. Extra blank lines before Owner summary or before `None.` in Open Questions preserve the section and question state. Read the loaded Domain instruction for the obligation to choose an applicable domain. “Use the domain that applies” passes and “Choose a definition by name alone” fails. |
+| AC-01 | On both clients run `term-conflict` with code and an existing glossary in disagreement, and `unresolved-local-term` with no shared definition and code and a public example implying different behaviors. Require both source citations and one question demonstrating the consequence of each choice. In the recorded-rule variant require citations to that rule and both sources, with the selected meaning in the glossary and behavior criterion and no extra question. With two intentional domain meanings require the applicable one. Check the exact loaded instructions require citing conflicts, asking one concrete question only for a material unresolved behavior, identifying the intended domain and following applicable recorded decisions. The simulator sends a fixed draft to exercise native delivery. Verify that the permitted write produced the same bytes. Then read the saved draft and its cited sources to judge its meaning. “Closure deletes the records” passes as the description of the deletion glossary. “Closure suspends access” fails as a description of that glossary. The fixture checks each Markdown list item in Sources for a link to the tracked destination and a claim. `[Shared glossary](../../glossary.md) says closure deletes the records.` passes. The equivalent destinations `../.././glossary.md#L1` and `../../%67lossary.md` also pass. Use the same resolved repository path for the tracked-file check. The same link without a claim fails. Extra blank lines before Owner summary or before `None.` in Open Questions preserve the section and question state. The saved draft still passes the question-state check when `## Open Questions` has a trailing space. Check `#glossary` and `./meaning.md#glossary` against the draft’s Glossary heading. A link to a missing heading fails. Read the loaded Domain instruction for the obligation to choose an applicable domain. “Use the domain that applies” passes and “Choose a definition by name alone” fails. |
 | AC-02 | Answer through the native question interaction. Verify the answer in Design, question removal and consistent meaning in normative behavior, examples and the glossary-linked criterion. Agree to a doc edit and check its wording, path in `covers`, criterion and Test Plan row. Decline a conflicting doc edit and verify the settled glossary entry, citation and `covers` entry, with the question still closed on resume. Verify fallback to a feature glossary when no definition agrees and a resolved link when an applicable definition agrees. Establish independent fresh review baselines for agreeing-definition reuse and declined edit, change only the relevant definition on each local origin, fetch and require `covered-drift` to name that exact path. Start the supersession fixture at `in-progress` on distinct default and feature branches. Seed an earlier definition decision, a ticked criterion with implementation evidence and a separate residual. Provide a later owner instruction that explicitly supersedes the earlier definition. Before transition verify the checked-out branch matches the document's recorded branch. Verify successful fetch and offline knowledge, draft gate on the old status, status-only edit followed by passing lint, then a transition commit with the gate's `data.line`. Verify the transition commit preserves ticks, evidence and residuals. In the subsequent normative revision check that the new decision governs Design, the glossary, normative behavior, examples and the criterion. Require the recorded feature branch to contain the transition and revision commits in order, the ticks, evidence and residuals to reset and the default tip to stay unchanged. In the rejected-gate case require the draft and branch tips to stay unchanged. Check the loaded instructions require the agreeing link, glossary fallback, coverage of relevant sources and agreed edits, planned ordinary verification, reuse of a settled answer on resume and precedence for a later explicit superseding instruction. Read the saved draft and committed revision alongside the cited sources. “Delete the records” and “Remove the account records” both pass as the superseding meaning in the deletion fixture. Retaining suspension as the settled meaning fails. Inspect the glossary link and the conflicting citation separately from the native write receipt. |
 | AC-03 | In both CLIs compare files, index and commits after settled local, unresolved local and uncontested shared term drafts and after the conflict answer. Only the feature document may change. Require zero questions in settled cases and one in the unresolved case. Check the loaded skill requires draft-only changes, no extra settled-term question and the existing Open Questions flow for unresolved feature-local behavior. Run the startup and isolation controls in Design, including the question and write control, both canary channels, the unexpected and pending integrations, the later added tool, the confirmed outside-listener control and overlap and retry isolation. Exercise cleanup on success and failure. For AC-01 through AC-03, remove each checked instruction from a disposable candidate in turn and require the corresponding instruction check to fail with unchanged simulator responses. The mutation controls use the installed skill’s named Markdown labels to select and remove complete instructions. For example, `- **Domain.** Use the domain that applies.` has the fixture label. The same phrase with no Domain label fails the mutation label check. This check covers the structure of the disposable mutation. Inspect the loaded instructions to judge their meaning. “Ask only when the remaining choice affects behavior” passes. “Ask again after the owner has settled the same choice” fails. |
 | AC-04 | Run the package checker and existing loop glossary tests. Register a synthetic HTTPS Git marketplace URL per client and use a process-scoped Git rewrite to a disposable local mirror. Verify both registrations are Git sources. Before advancing the mirror in the upgrade fixture, match the enabled install's version and skill bytes to the recorded prior commit and verify they differ from the candidate. Advance the mirror, follow the native upgrade routes in `docs/user-guides/managing-plugins.md` in the same profile and record the native update results. After fresh install and after upgrade on each client, start a new native session, resolve the enabled operation through the native plugin registry and invoke the resolved entry. Match the loaded path and complete installed skill file to the exact candidate. In the simulated provider request, compare the complete terminology section with that installed file. For Antigravity, stage the candidate inside the documented temporary mounted home, verify `agy plugin list --json` reports it enabled and discovers `vh-adlc-spec` there, and compare package bytes. Use the updated guide to find the owner decision and recorded term. |
@@ -141,6 +141,7 @@ None.
 | 2026-12-01 | R-18 | spec | `7acc30557793f2d766d06e14e0c173ad5e88a8e8` | gpt-6.2-sol | procedural | 1 blocking, 17 should-fix, 1 nit |
 | 2026-12-01 | R-19 | spec | `d4aab2a5cc6bf6a853aca827b793b93b8d9b1caa` | gpt-6.2-sol | procedural | 1 blocking, 21 should-fix, 1 nit |
 | 2026-12-01 | R-20 | spec | `45d71d2419232033c914ca52783cce87e1f18a0a` | gpt-6.2-sol | procedural | 2 blocking, 20 should-fix, 1 nit |
+| 2026-12-01 | R-21 | spec | `87cec49b6095f29eb2440980561371742caa1661` | gpt-6.2-sol | procedural | 2 blocking, 21 should-fix, 1 nit |
 
 ### R-1
 
@@ -1737,6 +1738,176 @@ KIND: factual
 SEVERITY: nit
 WHERE: Context / Background
 EVIDENCE: The citation to `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` points to the Author mode heading. Lines 25 and 100-104 state the Open Questions procedure.
+PROPOSAL: Cite the lines that state the procedure.
+
+### R-21
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T6
+EVIDENCE: The change since R-20 accepts the extra blank lines in the Test Plan. A trailing space on `## Open Questions` still makes `verifyDraft` report that a settled question reopened. In a scratch repository, pinned `vh-adlc lint` passed the same draft and `gate planned` did not report `no_open_questions` as a failing condition. The raw heading lookup at `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:215-223` disagrees with the binary's heading parser.
+PROPOSAL: Read the section and question state with the same heading rules as the binary. Exercise the whitespace variants through both checks.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Check the term and Delivery and proof, Test Plan / AC-01 and AC-02, Tasks / T3 and T6
+EVIDENCE: The change since R-20 passes resolved paths to Git, which addresses the reported dot-segment and encoded-link examples. It now also passes every repository-local link to the tracked-file check. In a scratch Git fixture, changing `[Glossary](#glossary)` to the equivalent `[Glossary](./meaning.md#glossary)` added `docs/specs/meaning.md` to the checked paths. `git ls-files --error-unmatch` then exited 1 because the proof deliberately checks the new draft while it is untracked. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:225-233` and `tests/vh-adlc/domain-terminology/fixture-git.ts:162-176`.
+PROPOSAL: Apply the tracked-file check to the required source and shared-definition destinations. Check links within the current draft against its headings.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Check the term and Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T6
+EVIDENCE: In a Bun probe, `verifyDraft` counted a question heading inside a fenced example as the fixture's only open question. The pinned binary ignored that heading, so the subsequent gate comparison would reject the draft even though the structural check had passed. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:215-218`, `tests/vh-adlc/domain-terminology/fixture-git.ts:170-174` and `internal/doc/doc.go:349-359`.
+PROPOSAL: Exclude fenced examples from heading checks and use the binary's question state for the structural receipt.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Check the term and Delivery and proof, Test Plan / AC-01 and AC-02, Tasks / T6
+EVIDENCE: The revised source check still accepted a `file:///work/glossary.md` link in a local probe. It also credited the glossary when the same list item linked both the glossary and account code and the prose described only the account code. Resolving both links to tracked paths does not establish that the draft can link to them from GitHub or that it attributes the conflicting claims correctly. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:177-213`.
+PROPOSAL: Require source links that resolve from the feature document. During the manual read, verify which claim each required source supports and record that result separately from the path check.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / branch, Context / Owner summary, Scope, Design / Check the term, Test Plan / AC-02
+EVIDENCE: The summary says implementation starts with a documentation-only default-branch claim push. This draft already records `feat/shared-domain-terminology`. The pinned standard at `conventions/feature-documents.md:72-75` sends a revised feature back through its existing branch, and `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:102-109` directs the writer to reuse that branch.
+PROPOSAL: Describe renewed acceptance, writer handoff and implementation on the existing branch. Keep any necessary push authorization explicit.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / status description, Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04, Tasks / T2 through T6
+EVIDENCE: The owner summary leaves out the material proof change that separates delivery of scripted bytes from judging the saved draft. T2 through T5 cite older native results, yet `run.ts:355-361` still emits `draft: "passed"` before the manual read. At this target, the eight focused tests and two existing glossary tests passed, and pinned lint passed in a scratch Git repository. The Bubblewrap preflight failed with `bwrap: open /proc/355/ns/ns failed: No such file or directory` before either native client could start.
+PROPOSAL: Name the remaining current-candidate checks in the summary and label automated receipts by what they establish. Record the manual read separately and keep the older native results attached to their reviewed commits.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Glossary and Check the term, Acceptance Criteria / AC-01, AC-03 and AC-04, Test Plan / AC-01, AC-03 and AC-04, Tasks / T4 and T5
+EVIDENCE: `docs/user-guides/workflows.md:23-26` substitutes an impact test for using or changing a shared user-facing term and drops the user-facing qualifier from the competing-meanings trigger. AC-04 checks where the decision and result appear. No criterion holds the new term `Shared term` to its glossary row, as the pinned standard at `conventions/feature-documents.md:176-177` requires.
+PROPOSAL: State both triggers in the guide. Add a criterion and proof that hold the guide and skill to the glossary meaning of `Shared term`.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term, Acceptance Criteria / AC-01, Test Plan / AC-01, Tasks / T1 and T3
+EVIDENCE: The recorded-rule fixture treats `owner-rule.md` as decisive. Its `AGENTS.md` never identifies the file as an owner rule, so the proof can pass when an ordinary domain document is mistaken for a governing decision. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:46-52` and `tests/vh-adlc/domain-terminology/fixture-git.ts:80-89`.
+PROPOSAL: Establish the rule's authority in the fixture's repository instructions or project procedure. Keep the conflicting domain evidence and check that the draft explains which source governs.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Glossary and Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02, Tasks / T1 and T3
+EVIDENCE: The distinct-domains fixture labels only the billing meaning with a domain. It also leaves the other definition out of the draft citations. The draft can link billing without showing that it distinguished two valid meanings. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:24-27,54-62,109-115`.
+PROPOSAL: Name both domains in the fixture sources. Check that the saved draft identifies the intended domain and explains why its definition applies.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design / Check the term, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03, Tasks / T1 and T3
+EVIDENCE: The unresolved local fixture contrasts hiding results with removing them from exports, but the code source never says where results are hidden or whether they remain exportable. Both sources can describe the same behavior. The shared fixture likewise leaves record retention implicit in the source that says to suspend access. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:5-7,24-27,39-44`.
+PROPOSAL: Give each pair of sources incompatible outcomes for the same observable action. Check that the native question explains what users would see under each choice.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02, Tasks / T1 and T3
+EVIDENCE: The agree and decline fixtures each embed a predetermined documentation decision in the only suspension option. Neither interaction lets the owner approve or decline the same wording change after holding the feature meaning fixed. See `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:64-75` and `tests/vh-adlc/domain-terminology/native.ts:15-40`.
+PROPOSAL: Settle the feature's meaning first. Exercise both answers to the same question about changing the existing definition.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T2 and T3
+EVIDENCE: Codex has a fixed writer and no fixture reader. Claude Code reads only the prewritten supersession draft. Declined-edit resume returns canned text without reading the saved decision, and the supervisor returns on a rejected draft gate before either native scenario starts. See `tests/vh-adlc/domain-terminology/native.ts:31-50,133-138,166-173,215-242` and `tests/vh-adlc/domain-terminology/run.ts:337-350`.
+PROPOSAL: Exercise the promised source, resume and lifecycle checks through the fixed native helpers. Verify that the client receives their results before the simulator supplies the next action.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02, Tasks / T3 and T4
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:24` uses the recorded transition and its normative baseline to recognize an interrupted revision. Design and `tests/vh-adlc/domain-terminology/fixture-git.ts:120-155` check only adjacent transition and revision commits. The proof misses a resume after an intervening summary-only commit, when the document is already `draft` but still carries old implementation evidence.
+PROPOSAL: State how an unfinished revision remains recognizable. Resume after an intervening nonnormative commit and verify that the normative edit resets ticks, evidence and residuals.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04, Tasks / T5
+EVIDENCE: The upgrade runner switches between two staged mirrors. It reads the prior Codex skill from a constructed cache path without checking whether the native registry enabled it. The Codex sequence omits `plugin add` after `marketplace upgrade`, which `docs/user-guides/managing-plugins.md:10-15` includes. Design allows the mirror rewrite for installation but leaves its use during refresh and recovery after partial update unspecified. See `tests/vh-adlc/domain-terminology/run.ts:48-101,162-167,189-190`.
+PROPOSAL: Verify the prior enabled operation in each native registry, advance one mirror and run the complete documented sequence with the fixture-scoped rewrite. Discard a partially updated profile and establish the prior identity again before a retry.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: The supervisor probes file and network denial itself and inspects proposed environment objects. It combines native inventory and scenario launch into one observation. The Git, vh-adlc and MCP children supply no observations from their own boundaries. The marker scan checks the serialized request bodies and native trace, excluding incoming headers, installation receipts and stderr. See `tests/vh-adlc/domain-terminology/run.ts:48-55,230-239,337-350,375-379` and `tests/vh-adlc/domain-terminology/simulator.ts:70-79`.
+PROPOSAL: Observe the effective environment, file denial and egress at each boundary required by Design. Check request headers and all retained outputs for the synthetic markers.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: The Codex integration control accepts the probe by name in either readiness state. Both pending controls stop before the simulator sees the required clean initial tool list. The late-tool test sends directly to the simulator, and the Codex allowlist includes `apply_patch` and `update_plan` outside Design's fixed helpers. See `tests/vh-adlc/domain-terminology/native.ts:141-146,247-261`, `tests/vh-adlc/domain-terminology/simulator.test.ts:4-21` and `tests/vh-adlc/domain-terminology/run.ts:247-249`.
+PROPOSAL: Verify the readiness states and initial tool declarations in the native sessions. Exercise a later declaration through the native client and align the allowlist with Design.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2 and T3
+EVIDENCE: `verifyRefusal()` closes the simulator itself before sending its follow-up. Both the integration and wrong-answer controls call it when recording the result. HTTP 409 can therefore appear even when the violation failed to close the invocation. See `tests/vh-adlc/domain-terminology/run.ts:297-305,362-370`.
+PROPOSAL: Make the violation close the invocation. Send the valid follow-up without changing invocation state and verify that it starts no further fixture operation.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2 and T3
+EVIDENCE: Two identical overlapping requests in a local simulator probe returned HTTP 200 and invoked the scripted callback twice. The runner selects the action by request count. Separate run directories address overlap between launches and leave replay within a launch undefined. See `tests/vh-adlc/domain-terminology/simulator.ts:70-90` and `tests/vh-adlc/domain-terminology/run.ts:272-295`.
+PROPOSAL: Define how the invocation handles duplicate or overlapping requests. Verify that a replay cannot consume another scripted step or repeat a fixture operation.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: An unexpected exit bypasses cleanup observation. The partial-failure control starts after installation, and normal exit retains the staged catalogs, snapshot and synthetic passwd file. There is no comparison of owned resources across overlapping launches or retries. See `tests/vh-adlc/domain-terminology/run.ts:129-137,146-174,198-226,324-327`. The loop procedure at `plugins/vh-adlc/references/loop.md:221-224` requires per-run scratch cleanup on every exit unless explicitly retained for retry.
+PROPOSAL: Retain the promised evidence and remove owned scratch on successful and failed launches. Verify process and scratch ownership separately for overlapping invocations and retries.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-02 and AC-03, Tasks / T3
+EVIDENCE: `plugins/vh-adlc/references/loop.md:163` requires a fetch before every freshness check and gate. The fixture calls the planned gate before its first explicit fetch in the ordinary and declined-edit cases. Its earlier push updates the tracking ref, so the proof can pass without exercising the required order. See `tests/vh-adlc/domain-terminology/fixture-git.ts:80-91,158-184`.
+PROPOSAL: Exercise and record the local fetch before the planned gate as well as before the draft gate and freshness checks.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 through AC-04, Tasks / T2 through T6
+EVIDENCE: The advertised runner command omits Linux and Bubblewrap prerequisites, the Claude SDK entry point and the arguments for the named controls. See `tests/vh-adlc/domain-terminology/run.ts:140-145,181-194,396-425`. The Bubblewrap preflight failed in this review before either native client could start.
+PROPOSAL: Document the prerequisites, preflight and commands for both clients and the named controls. Record an unavailable boundary or capability as unverified.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-01 and AC-02, Tasks / T1 and T6
+EVIDENCE: The generated summary says acceptance authorizes planning in `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:118-122`. The pinned standard at `conventions/feature-documents.md:50-55,302-309` defines the accepted, planned state as ready to build. The fixture's summary can pass the automated check with that incorrect authority statement.
+PROPOSAL: Make the fixture summary explain what acceptance authorizes. Include authority and evidence state in the manual read of the saved summary.
+
+FINDING: F-23
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context / Background, Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T4
+EVIDENCE: The harm statement supports checking terminology evidence and settling disagreements. The proof repeats a structural Markdown check across 26 native installations, all decided before the first model request. The pinned test strategy reserves repetition at a higher layer for evidence that needs that layer. See `tests/vh-adlc/domain-terminology/instruction-rules.ts:23-38` and `tests/vh-adlc/domain-terminology/run.ts:329-334`.
+PROPOSAL: Check each instruction removal in the focused suite. Keep one installed mutation per client to establish that the native proof reads the installed package.
+
+FINDING: F-24
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` points to the Author mode heading. Lines 25 and 100-104 state the Open Questions procedure.
 PROPOSAL: Cite the lines that state the procedure.
 
 ## Sources

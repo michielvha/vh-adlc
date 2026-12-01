@@ -34,6 +34,14 @@ function gate(...args: string[]) {
   };
 }
 
+function checkQuestionState(unanswered: boolean) {
+  const planning = gate("gate", "planned", feature);
+  if ((planning.result !== "pass" && planning.result !== "fail") ||
+      Boolean(planning.data?.failing?.includes("no_open_questions")) !== unanswered) {
+    throw new Error(`the pinned gate disagreed with the native draft's question state: ${JSON.stringify(planning)}`);
+  }
+}
+
 function recordFixtureReview(draft: string) {
   const path = join(project, feature);
   writeFileSync(path, draft);
@@ -137,6 +145,7 @@ export function prepareProject(name: string) {
         throw new Error("the native revision changed an unexpected path");
       }
       if (gate("lint", feature).result !== "pass") throw new Error("fixture revision lint failed");
+      checkQuestionState(false);
       writeFileSync("/evidence/draft.diff", git("diff", "--", feature) + "\n", { mode: 0o600 });
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
@@ -167,12 +176,8 @@ export function prepareProject(name: string) {
     if (gate("lint", feature).result !== "pass") throw new Error("the native draft is malformed");
     const diff = command(["git", "diff", "--no-index", "--", "/dev/null", feature], 1);
     writeFileSync("/evidence/draft.diff", diff + "\n", { mode: 0o600 });
-    const planning = gate("gate", "planned", feature);
     const unanswered = Boolean(scenario.question && !scenario.answer);
-    if (planning.result !== "fail" || !planning.data?.failing ||
-        planning.data.failing.includes("no_open_questions") !== unanswered) {
-      throw new Error(`the pinned gate disagreed with the native draft's question state: ${JSON.stringify(planning)}`);
-    }
+    checkQuestionState(unanswered);
     git("ls-files", "--error-unmatch", "--", ...sourcePaths);
     proof.unansweredQuestions = unanswered ? 1 : 0;
     if (!driftPath) return;
