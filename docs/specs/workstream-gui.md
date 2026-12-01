@@ -860,6 +860,7 @@ None.
 | 2026-12-01 | R-36 | implementation | `14cf9ebb3c839dcefea98630d54c3aaa02831e68` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
 | 2026-12-01 | R-37 | spec | `ffa443b273bd4e72288db3626578a1f3725c23e2` | gpt-6.2-sol | procedural | 1 blocking, 11 should-fix, 1 nit |
 | 2026-12-01 | R-38 | spec | `283b136937b253be63a9fb41ca62b043f1df2ec0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
+| 2026-12-01 | R-39 | spec | `14433391bfb3ed0ee9730026d1f4478ad7e647d4` | gpt-6.2-sol | procedural | 3 blocking, 11 should-fix, 0 nit |
 
 ### R-1
 
@@ -4058,6 +4059,106 @@ SEVERITY: should-fix
 WHERE: Context > Background and Product feature list, Scope, Design > Browser and owner API > grant lifecycle, Design > Preparation and publishing > attempts and receipts, Open Questions
 EVIDENCE: The Background compares the dashboard with a GitHub issue and defers multi-device authentication. It gives no reason the local, owner-reviewed milestone needs grant generations, publication attempts and durable receipts. An owner-run private reader of one immutable, owner-selected report with pairings tied to that report's digest can show the same current questions and exact native destinations. The documented Cookie wait example does not identify a recovery need that requires the extra protocol.
 PROPOSAL: Ask the owner whether receipt-based publication recovery belongs in the first milestone. Record the failure the owner needs to recover from if the protocol stays, or use the simpler owner-selected report design with the same privacy and pairing checks.
+
+### R-39
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Scope, Design > Runtime, trust and installation, Design > Browser and owner API > first setup and rollback, AC-05 and AC-08, Test Plan > AC-05 and installed dashboard verification, Tasks > T16 and T17
+EVIDENCE: The change after R-38 seals the staged payload with mode `0500` before moving it between parent directories (`launch.sh:217-225`). Both installation tests in a writable scratch copy of the export failed on that move with `Permission denied`. A separate macOS filesystem probe reproduced errno 13 for a cross-parent rename of a mode `0500` directory and successfully renamed the same directory within its parent. A fresh install never reaches selection or hub startup.
+PROPOSAL: Stage the payload as a sibling of its final version directory so it can be sealed and renamed within one parent. Verify a fresh unprivileged installation and an interrupted retry of the same revision.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Scope, Design > Preparation and publishing > question and reply channels, AC-03 and AC-04, Test Plan > AC-03 and AC-04, Tasks > T32, CLI guide > Open a chat or send a reply
+EVIDENCE: The change after R-38 requires a named channel for legacy Markdown sends, but `markdown-ledger.ts:10-15,138-160` collapses whitespace in the channel before `reader.ts:152-159` checks it. With a recorded channel of `Release  Review` and a configured disposable sender named `Release Review`, the reader returned 202 and queued the reply. Both labels are valid under `replies.ts:15-24`. The recorded destination did not authorize that send.
+PROPOSAL: Keep the recorded channel identity separate from display formatting and refuse ambiguous matches. Test two valid channel names that normalize to the same display text and require zero queued replies to the other destination.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Design > Preparation and publishing > legacy Markdown reader, AC-03, Test Plan > AC-03 and installed dashboard verification, Tasks > T32
+EVIDENCE: The change after R-38 requires the reader to refuse sends for missing channels. The aggregate still runs `replies.test.ts:8-24,59-66`, whose successful-send fixture has no channel and expects one accepted send from two concurrent requests. Running that test directly against the export returned `[409, 409]` where the test requires `[202, 409]`. A reader that follows the revised rule fails the required proof.
+PROPOSAL: Give the concurrent-send positive control an explicit channel matching its configured sender. Keep a separate missing-channel case that requires refusal and verifies nothing was queued.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design > Preparation and publishing > question and reply channels, AC-03 and AC-04, Test Plan > AC-03 and AC-04, Tasks > T31 and T32
+EVIDENCE: I prepared a Markdown question with `continue` recorded for Worker on one choice and Coordinator on another. The private preparer retained both choices. The legacy reader threw `Duplicate exact reply` from `ledger.ts:378-379`, and `reader.ts:100-124` turns that failure into a stale or unavailable view. The mixed-channel proof can pass with distinct reply text while this valid question makes the whole current ledger unreadable in the legacy reader.
+PROPOSAL: Keep both choices readable and sending disabled when the same reply text is recorded for different channels. Use the same Markdown input to verify both readers.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > question targets and repository-bound links, Design > Dashboard and native links > GitHub links, AC-03 and AC-09, Test Plan > AC-03 and AC-09, Tasks > T28 through T32
+EVIDENCE: I prepared a Markdown decision whose target explicitly linked to PR 42 in a different repository. `markdown-ledger.ts:130-134` reduced the target to `PR #42`. After publication, Chromium rendered that target as a link to PR 42 in the configured repository. The test for an inert external link in history can pass while a question visibly points to the wrong work item.
+PROPOSAL: Preserve an explicit target's repository through preparation and keep a foreign target inert. Test a Markdown question with an explicit foreign target and a colliding local PR number.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > GitHub reference inference, Design > Dashboard and native links > GitHub state icons, AC-09, Test Plan > AC-09, Tasks > T28 through T32
+EVIDENCE: With no supplied observations, I put `Check whether PR #42 is open` in a session's State cell. Preparation emitted `open` for the PR. The parser at `markdown-ledger.ts:298-311` matches the status phrase inside the question. The test added after R-38 puts the question in Next step, so it passes without checking whether the State cell contains an assertion.
+PROPOSAL: Specify which unambiguous State statements establish a fallback status. Add a State-cell question that remains unknown, followed by a supplied observation that establishes the status.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing > recorded deliveries and history, AC-01 and AC-09, Test Plan > AC-01 and AC-09, Tasks > T22, T23 and T32
+EVIDENCE: Design gives a recorded merge precedence over another completed event on the same day. I prepared one dated Reports entry containing `Delivered PR #42 to the workstream. PR #42 was merged.` The report kept only `PR #42 delivered`. The first-event rule inside an entry at `markdown-ledger.ts:211-217` runs before the precedence comparison at lines 262-267. The proof added after R-38 reverses separate dated entries, so it misses this case.
+PROPOSAL: Apply the same-day precedence within a Reports entry and across entries. Verify both clause orders and the retained event's date and evidence.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing > GitHub reference precedence, Design > Dashboard and native links > GitHub links, AC-09, Test Plan > AC-09, Tasks > T28 through T32
+EVIDENCE: Design calls for known state beside issue and PR links. In Chromium, a question with a same-repository PR as its sole Source link showed no status icon even though the report explicitly recorded that PR as open. `dashboard.ts:503-505` renders evidence links without passing the reference to the status renderer. The current proof can find an icon on a separate mention and miss the Source link.
+PROPOSAL: Apply the reference state rule to explicit evidence links. Verify a Source link whose PR or issue is not mentioned anywhere else in the visible question or history entry.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Runtime, trust and installation, Design > Browser and owner API > trusted HTTPS and first setup, AC-05, Test Plan > AC-05 and installed dashboard verification, Tasks > T14 through T17
+EVIDENCE: The change after R-38 moved the legacy imports out of the installed browser journey. The aggregate still invokes the launcher only with `exec --help` (`verify.ts:47-62`), and the browser fixture calls `startHub` directly (`private-hub.mjs:33-49`). The fixture also supplies a loopback proxy and a Firefox DNS preference (`hub-browser.mjs:47-80`). Those paths can pass while the installed `hub serve` command or ordinary browser resolution of its printed hostname fails.
+PROPOSAL: Add a first-start proof that provisions a fresh store through the owner instructions, starts the installed command in a disposable terminal and opens its printed URL with ordinary name resolution and certificate validation.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > installed dashboard verification, Tasks > T16 and T17, CLI guide > Verify the installed private dashboard
+EVIDENCE: `verify.ts:24-28` rejects a child only when `exitCode` is truthy. On the review runtime, a child terminated by SIGTERM returned `exitCode: null`, `signalCode: "SIGTERM"` and `success: false`. A signalled type check, test runner or browser journey can therefore be followed by the verifier's success message at line 64.
+PROPOSAL: Require a successful child exit and report its signal or startup failure separately. Verify that terminating a required child prevents the aggregate from reporting success.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing > publication recovery and command records, AC-02 and AC-06, Test Plan > AC-02 and AC-06, Tasks > T12 and T13
+EVIDENCE: The AC-02 proof says to distinguish loss before and after commit with a separate receipt lookup. Design correctly says `not_found` means absent at lookup time and a pending request can still commit. The proof does not establish that the request has stopped before treating absence as evidence of loss before commit.
+PROPOSAL: Hold a still-pending write, verify that lookup initially returns `not_found`, then release it and verify its receipt. For the definite no-commit case, stop or fence the original request before asserting continued absence.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter > covers, Design > Runtime, trust and installation, AC-05, Test Plan > AC-05 and installed dashboard verification, Tasks > T16 and T17
+EVIDENCE: `launch.sh:192-207` validates every entry under `plugins/vh-adlc`, and `verify.ts:18-38` checks and archives the entire payload. The `covers` list names only selected paths inside it. A change elsewhere in the payload, such as a new symlink that the installer refuses, can break a first install without making the feature review stale.
+PROPOSAL: Cover the complete payload the installer validates, or establish a narrower package boundary and use it in both the installer and the verifier.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Browser and owner API > trusted HTTPS and grant lifecycle, Design > Dashboard and native links > wake recovery, AC-03 and AC-05, Test Plan > AC-03 and AC-05, CLI guide > Configure trusted HTTPS and start the hub
+EVIDENCE: The CLI guide requires a restart before the leaf certificate expires, and `hub-server.ts:101-104` sets the leaf lifetime to one day. The summary describes a grant that lasts until withdrawal or shutdown and wake recovery for a current report, but omits the certificate cutoff. A report published near that cutoff can remain eligible while a browser that establishes a new TLS connection after wake cannot reach the hub. Both planned sleep rehearsals vary report age without covering certificate age.
+PROPOSAL: State the supported run lifetime and recovery procedure beside the wake and grant rules. Verify what the owner sees when a trusted connection is re-established after leaf expiry while the report is still eligible.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Tasks > T32, Test Plan > AC-02, AC-03, AC-05 and AC-09
+EVIDENCE: T32 puts the reader, transfer, installer and proof changes into one unchecked task. It gives no preceding failing-test task for the new channel, selected-digest or install behavior, and its done condition names no concrete check. The pinned feature-document convention requires a check for each task and orders the failing test before the change.
+PROPOSAL: Split the unchecked work by behavior. Name the failing test before each change and the command or observation that closes the implementation task.
 
 ## Sources
 
