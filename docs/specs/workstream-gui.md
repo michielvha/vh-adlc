@@ -824,6 +824,7 @@ None.
 | 2026-12-01 | R-35 | implementation | `5878dcb6c8ed524d81e9f037ffc67c5f9eb393d3` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
 | 2026-12-01 | R-36 | implementation | `14cf9ebb3c839dcefea98630d54c3aaa02831e68` | gpt-6.2-sol | procedural | 2 met, 2 not met, 3 not verified |
 | 2026-12-01 | R-37 | spec | `ffa443b273bd4e72288db3626578a1f3725c23e2` | gpt-6.2-sol | procedural | 1 blocking, 11 should-fix, 1 nit |
+| 2026-12-01 | R-38 | spec | `283b136937b253be63a9fb41ca62b043f1df2ec0` | gpt-6.2-sol | procedural | 1 blocking, 12 should-fix, 0 nit |
 
 ### R-1
 
@@ -3929,6 +3930,99 @@ SEVERITY: nit
 WHERE: Design > Preparation and publishing > command records, Design > Dashboard and native links > mutation recovery, Tasks > T13
 EVIDENCE: The command-record text says the commands are `prepare`, `publish` and `receipt`. The same design relies on `copy`, `activate`, `withdraw`, `pair`, `unpair` and `status`, including an `unconfirmed` record for owner mutations. These commands also emit versioned records in the export. `docs/specs/workstream-gui.md:467-475,618-625`, `cli.ts:91-107`, `hub-publisher.ts:218-220,239-251,276-280,323-353`.
 PROPOSAL: Label the table as the preparation and publication record contract. Document or link the owner administration and copy records where their procedures use them.
+
+### R-38
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Context > Owner summary, Design > Preparation and publishing > question and reply channels, AC-03, AC-04 and AC-08, Test Plan > AC-03, AC-04 and AC-08, Tasks > T30 and T31
+EVIDENCE: Scope keeps the existing Markdown reader in use and says, “Not handled: remote ingress, automatic publication, remote enrollment, direct chat sends, moving the durable ledger, or importing private history.” I passed the same question with replies to Worker and Coordinator through both readers. Private preparation kept both destinations. The legacy reader kept both exact replies, dropped both destinations and assigned `Orchestrator chat`. The legacy send route accepts that fallback for any configured chat. An owner can therefore send one choice to a chat outside its recorded authorization. See `markdown-ledger.ts:138-160,359-375`, `ledger.ts:33-35` and `reader.ts:147-159`.
+PROPOSAL: Keep the question readable in the legacy reader and disable sending whenever it cannot enforce the individual reply destination. Verify that result with the same Markdown in both entry points and a disposable sender.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary and Product feature list, Scope, Design > Browser and owner API > store binding and first setup, Design > Preparation and publishing > Markdown repository binding, AC-02, AC-08 and AC-09, Test Plan > AC-05, AC-08 and AC-09, Tasks > T27 and T31
+EVIDENCE: The new plain Markdown rule requires a matching `--repository` for every Markdown publication, even with no GitHub observations. The first-launch command in the CLI guide omits it and describes adding it to enable links. Following that command saves a null repository in the store and makes the prepared Markdown report unpublishable there. Restarting with the missing option then fails the saved binding check. See `README.md:108-115,162-165`, `hub-publisher.ts:265-271` and `hub-store.ts:79-85`.
+PROPOSAL: Put the matching repository in the first-launch command for the Mac ledger and explain that a store created without it needs a different name. Rehearse first setup through to the first successful Markdown publication using those instructions.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > GitHub observations and Markdown binding, Design > Dashboard and native links > GitHub state icons, AC-09, Test Plan > AC-09, Tasks > T28 through T31
+EVIDENCE: With an empty observation list, I prepared a Markdown row whose next step was “Check whether PR #42 is open.” Preparation emitted `pull-request`, `42`, `open`. The same inference scans all session columns. The specification distinguishes supplied observations from inferred states but leaves the inference rule undefined, so the proof can pass while a question becomes an observed status. See `markdown-ledger.ts:278-308,332-353`.
+PROPOSAL: Define which ledger statements can establish a reported state and when an unchecked or conflicting mention stays unknown. Test a next-step question with no observation, then supply a real observation and verify the icon changes accordingly.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > repository-bound links and reference precedence, Design > Dashboard and native links > GitHub links, AC-09, Test Plan > AC-09, Tasks > T28 through T31
+EVIDENCE: The new precedence rule gives the recorded kind to mentions of a number, while the link rule also preserves explicit same-repository URLs. The spec leaves a conflicting explicit URL undefined. The dashboard follows its literal path and shows a neutral icon, while the shorthand for the same number follows the recorded kind and state. The merge-directive test also uses PR #163, which already has a structured reference, so it passes without the directive fallback. See `dashboard.ts:451-479`, `private-hub.mjs:140-154` and `hub-browser.mjs:124-134`.
+PROPOSAL: Define the destination and icon when an explicit URL and the recorded kind disagree. Verify that case separately from a revision-bound merge directive whose number has no structured reference.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Product feature list > Private Mac queue, Design > Preparation and publishing > recorded deliveries and history, AC-01 and AC-08, Test Plan > AC-01 and AC-08, Tasks > T22 and T23
+EVIDENCE: I prepared two dated entries that recorded delivery of PR #41 on November 25 and its merge on November 26. The report contained only the November 25 delivery. The adapter keeps the first event for each PR number, so reversing those source entries changes the retained date and event. The design specifies ordering and unique delivery IDs but gives no rule for distinct events involving the same PR. See `markdown-ledger.ts:201-221,239-267`.
+PROPOSAL: Define whether distinct completed events for one PR produce separate entries or one outcome under a stated precedence rule. Verify both input orders and check the retained event dates and evidence.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > question action and choice authorization, AC-03, Test Plan > AC-03, Tasks > T31, CLI guide and orchestration reference > dashboard report preparation
+EVIDENCE: The new rule says to put `Authorization:` in the final clause before the reply. I prepared `A: Keep this, Authorization: Update the guide. Reply in "Worker": "keep".` The report kept the authorization in generic detail and emitted no `authorization` field. The parser needs a newline or specific preceding punctuation, which the spec and procedure do not name. The proof exercises the period form only. See `decision-choices.ts:3-5,69-74` and `hub-report.test.ts:351-364`.
+PROPOSAL: Document a precise field boundary and give a complete choice example, or accept the inline forms the rule describes. Verify that the authorization appears separately beside the correct choice.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Preparation and publishing > bundle selection and private copy, AC-02, Test Plan > AC-02, Tasks > T6, T7 and T31, CLI guide > Prepare and publish a report
+EVIDENCE: The revised copy procedure tells the owner to confirm a bundle path and checksum, then runs `hub copy` with the path only. The copy validates the checksum it reads from the exchange at copy time. If the harness replaces the report and checksum together after selection, the copy can succeed with a different digest. The later publication preview still applies. The interrupted-copy test never compares a successful copy to a digest retained before the copy started. See `README.md:183-192`, `hub-transfer.ts:250-292` and `hub-prepare.test.ts:248-282`.
+PROPOSAL: Compare the verified copy to the checksum the owner selected before handing it to the publisher. Exercise replacement of both source files between selection and copy.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Runtime, trust and installation > atomic selection and interrupted updates, Design > Browser and owner API > rollback, AC-05 and AC-08, Test Plan > AC-05, Tasks > T16 and T17, CLI guide > installation recovery
+EVIDENCE: An interruption after the installer moves a payload to `versions/<revision>` and before it seals that directory can leave the old selection usable but strand the new revision. A fresh install of the same revision enters the existing-directory branch and refuses its unsealed mode. The guide tells the owner to finish a fresh install and gives cleanup steps only for the update lock and `.install.*` directory. The test creates a differently named interrupted stage. See `launch.sh:88-95,217-231`, `README.md:57-62` and `hub-install.test.ts:90-100`.
+PROPOSAL: Seal the verified payload before moving it into its final revision directory, or specify safe recovery for that exact inactive directory. Verify that retrying the same revision works and preserves the old selection.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Preparation and publishing > command records and refusal reasons, AC-02, Test Plan > AC-02, Tasks > T6 and T31, CLI guide > transfer and administration records
+EVIDENCE: The revised command-record section sends copy readers to the CLI guide, then says invalid input or file checks use `invalid_report`. `hub copy` emits `invalid_bundle`, and the CLI guide names `refused` without its reason. A caller cannot derive the expected reason from the two contracts. See `cli.ts:91-106` and `README.md:240-243`.
+PROPOSAL: Name the copy-specific refusal reason in both places and assert it alongside the exit code for a failed file check.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter > covers, Test Plan > AC-04 and installed dashboard verification, Tasks > T5, T16, T17 and T31
+EVIDENCE: This revision removed the aggregate verifier's direct invocation of the prototype suite. The remaining workstream suite still reads the prototype's `initial.json`, `clear-startup-probe.json` and `ledger.md` from the working tree. Those files are outside both `covers` and the verifier's Git status check. A fixture edit can therefore change the result attributed to the checked-in candidate. See `verify.ts:18-20,29-36,53-62` and `reader.test.ts:5-10`.
+PROPOSAL: Include the remaining proof fixtures in `covers` and source them from the tested snapshot, or check them for working-tree changes before reporting the commit.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Runtime, trust and installation, Design > Browser and owner API > first start and trusted HTTPS, AC-05, Test Plan > AC-05 and installed dashboard verification, Tasks > T14 through T17
+EVIDENCE: The aggregate checks the launcher with `exec --help`, then starts the browser fixture by importing `startHub` directly. Its CONNECT proxy maps the advertised hostname to `127.0.0.1`, and Firefox receives a local-domain preference. The journey can pass while the documented launcher or an ordinary browser fails to reach the printed URL. The runner also imports the checkout's legacy reader and ledger before branching into installed-hub mode. See `verify.ts:45-61`, `browser-smoke.mjs:5-14`, `private-hub.mjs:33-49` and `hub-browser.mjs:47-80`.
+PROPOSAL: Add a first-start proof that runs the installed CLI in a disposable terminal and opens its printed URL in a browser with the documented trust setup and ordinary name resolution. Move the legacy imports into the legacy journey so the installed journey can run independently.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background
+EVIDENCE: The Background identifies the owner, one interrupted decision and the lack of a measured frequency. It does not say whether the interruption cleared on its own or what delay or manual recovery finding the native chat imposed. Those facts determine the harm of the case used to justify the first milestone.
+PROPOSAL: Record what the owner had to do, what remained blocked until then and what is known about the cost. Keep unknown frequency or duration explicit.
+
+FINDING: F-13
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Background and Product feature list, Scope, Design > Browser and owner API > grant lifecycle, Design > Preparation and publishing > attempts and receipts, Open Questions
+EVIDENCE: The Background compares the dashboard with a GitHub issue and defers multi-device authentication. It gives no reason the local, owner-reviewed milestone needs grant generations, publication attempts and durable receipts. An owner-run private reader of one immutable, owner-selected report with pairings tied to that report's digest can show the same current questions and exact native destinations. The documented Cookie wait example does not identify a recovery need that requires the extra protocol.
+PROPOSAL: Ask the owner whether receipt-based publication recovery belongs in the first milestone. Record the failure the owner needs to recover from if the protocol stays, or use the simpler owner-selected report design with the same privacy and pairing checks.
 
 ## Sources
 
