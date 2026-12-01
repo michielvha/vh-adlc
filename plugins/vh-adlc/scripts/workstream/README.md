@@ -220,14 +220,15 @@ export WORKSTREAM_VERIFY_TSC="$qa/node_modules/typescript/bin/tsc"
 export WORKSTREAM_VERIFY_TYPES="$qa/node_modules/@types"
 export WORKSTREAM_VERIFY_BUN_DECLARATION="$qa/node_modules/bun-types/index.d.ts"
 export PLAYWRIGHT_BROWSERS_PATH="$qa/browsers"
-node "$qa/node_modules/playwright-core/cli.js" install chromium firefox
+node "$qa/node_modules/playwright-core/cli.js" install --no-shell chromium firefox
 bun tests/vh-adlc/workstream/verify.ts "$qa/node_modules/playwright-core/index.mjs" "$qa/captures"
 ```
 
 The aggregate verifier snapshots the checked-in candidate through both
 marketplace catalogs, checks TypeScript and the launcher, builds the browser
 and CLI bundles, and runs local tests and browser journeys. It uses disposable
-browser profiles and explicit fixture-only certificate trust. It also checks
+browser profiles and explicit fixture-only certificate trust. Chromium runs the
+full Playwright build so the fixture can load its profile trust store. The verifier checks
 that no fixture connects to a real Claude session. Review the populated,
 empty, stale, recovered, and restarted captures in both browser sizes.
 

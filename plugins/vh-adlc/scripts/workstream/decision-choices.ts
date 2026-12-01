@@ -25,10 +25,10 @@ function sentence(value: string) {
 }
 
 export function decisionChoices(detail: string) {
-  const reply = /\bReply:\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)/i.exec(detail);
+  const reply = /(?:\*\*)?\bReply(?:\*\*)?:(?:\*\*)?\s*(?:"([^"\r\n]+)"|“([^”\r\n]+)”|\x60([^\x60\r\n]+)\x60)/i.exec(detail);
   const exact = reply?.[1] ?? reply?.[2] ?? reply?.[3];
   const beforeReply = reply ? detail.slice(0, reply.index).trimEnd() : detail;
-  const recommendation = /\bRecommendation:\s*(.+)$/is.exec(beforeReply);
+  const recommendation = /(?:\*\*)?\bRecommendation(?:\*\*)?:(?:\*\*)?\s*(.+)$/is.exec(beforeReply);
   const recommended = recommendation?.[1].trim().replace(/\.$/, "");
   const body = recommendation ? beforeReply.slice(0, recommendation.index).trimEnd() : beforeReply;
   const marks = [...body.matchAll(choiceMark)];

@@ -17,11 +17,11 @@ function prepareMarkdown() {
   Choose a path for the wait.
   - **A:** Keep the test.
   - **B:** Park the work.
-  Recommendation: A.
-  Reply in "Worker": "cookie:  keep".
+  **Recommendation:** A.
+  **Reply in "Worker":** "cookie:  keep".
 
 ## Reports
-- 2026-11-25: PR #201 was merged into main after the checks passed.
+- 2026-11-25: [PR #201](https://github.com/example/dashboard-fixture/pull/201#event-42) was merged into main after the checks passed.
 - 2026-11-26: Delivered PR #202 to the workstream.
 - 2026-11-27: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
 `;
@@ -71,7 +71,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
         httpCredentials: { username: "owner", password: hub.browserSecret, origin: hub.url.origin },
         proxy: { server: "http://127.0.0.1:" + proxy.address().port },
         ...(engine === "chromium" ? {
-          executablePath: process.env.WORKSTREAM_CHROMIUM,
+          executablePath,
           args: ["--enable-features=EnableCertManagementUIV2Write"],
         } : {
           executablePath,
@@ -290,7 +290,8 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await deliveryEvidence.waitFor({ state: "detached" });
       assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
       assert.deepEqual(await page.locator("#built-outcomes a").evaluateAll((links) => links.map((link) => link.href)),
-        [repository + "/pull/202", repository + "/pull/201"]);
+        [repository + "/pull/202", repository + "/pull/201#event-42"]);
+      assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(), ["PR #202 delivered", "PR #201 merged"]);
       const recordedQuestion = page.locator('[data-hub-question="cookie"]');
       assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Worker"]);
       assert.deepEqual(await recordedQuestion.locator(".choice-heading strong").allTextContents(), ["A", "B"]);

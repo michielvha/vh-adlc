@@ -123,7 +123,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
     let questionText = detail;
     if (targetLine) questionText = questionText.replace(targetLine[0], "\n");
     if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
-    const destination = /\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60):\s*/i.exec(questionText);
+    const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/i.exec(questionText);
     const channel = destination?.[1] ?? destination?.[2] ?? destination?.[3];
     const parsed = decisionChoices(destination ? questionText.replace(destination[0], "Reply: ") : questionText);
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
@@ -148,28 +148,47 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>) {
 // A leading merge assertion may carry PR notes or group several completed PRs.
 const mergeAnnotation = String.raw`(?: \([^()]+\))?`;
 const mergeReference = String.raw`(?:PR )?#\d+` + mergeAnnotation;
+const mergeDestination = String.raw`(?: into [\w./-]+(?: after (?:the )?checks passed)?)?`;
 const reportedMergeList = new RegExp(
   String.raw`^(?:the )?(?:owner|orchestrator) merged (` + mergeReference +
-    String.raw`(?:(?:, and |, | and )` + mergeReference + String.raw`)*)` +
+    String.raw`(?:(?:, and |, | and )` + mergeReference + String.raw`)*)` + mergeDestination +
     String.raw`(?=$|\.(?: |$)|; |, accepted | and accepted | on its [^,.]+ reviews and green CI(?:[,.]|$))`,
   "i",
 );
-const mergeDestination = String.raw`(?: into [\w./-]+(?: after (?:the )?checks passed)?)?`;
 const reportedMerge = new RegExp(String.raw`^PR #(\d+) (?:was )?merged` + mergeDestination + mergeAnnotation + String.raw`\.?$`, "i");
 const reportedDelivery = /^Delivered (?:PR )?#(\d+)(?: to (?:the )?workstream)?\.?$/i;
-const unconfirmedMerge = /\b(?:correction\s*:|(?:in |for )(?:(?:an?|the) )?(?:example|sample|hypothetical|simulation|rehearsal|dry[- ]run)\b|(?:example|sample|simulation|rehearsal|dry[- ]run) only\b|(?:still|remains) open\b)/i;
+const exampleEvent = String.raw`(?:example|sample|hypothetical|simulation|rehearsal|dry[- ]run)`;
+const unconfirmedMerge = new RegExp(
+  String.raw`\b(?:correction\s*:|(?:still|remains) open\b|` +
+    String.raw`(?:in |for |(?:was|is) (?:only |just )?|(?:only|just) )(?:(?:an?|the) )?` + exampleEvent +
+    String.raw`\b|` + exampleEvent + String.raw` only\b)`,
+  "i",
+);
 
-function mergedPullRequests(detail: string, localReport: boolean) {
+function recordedPullRequests(detail: string, localReport: boolean) {
   if (localReport) {
     if (unconfirmedMerge.test(detail)) return [];
     const list = reportedMergeList.exec(detail)?.[1];
-    if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]);
-    const number = reportedMerge.exec(detail)?.[1] ?? reportedDelivery.exec(detail)?.[1];
-    return number ? [number] : [];
+    if (list) return [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => ({ number: match[1], event: "merged" }));
+    const merge = reportedMerge.exec(detail)?.[1];
+    if (merge) return [{ number: merge, event: "merged" }];
+    const delivery = reportedDelivery.exec(detail)?.[1];
+    return delivery ? [{ number: delivery, event: "delivered" }] : [];
   }
   const merged = /\b(?:PR #(\d+) (?:was )?merged|(?:owner|orchestrator) merged (?:PR )?#(\d+))\b/i.exec(detail);
   const number = merged?.[1] ?? merged?.[2];
-  return number ? [number] : [];
+  return number ? [{ number, event: "merged" }] : [];
+}
+
+function pullEvidence(markdown: string, canonical: string, number: string) {
+  const pr = new URL(canonical);
+  const links = [...markdown.matchAll(inlineLink)].filter(([, label]) =>
+    [...label.matchAll(/#(\d+)/g)].some((match) => match[1] === number));
+  for (const [, , href] of links) {
+    const url = URL.parse(href);
+    if (!url || url.origin !== pr.origin || url.pathname !== pr.pathname || url.username || url.password) return null;
+  }
+  return links[0]?.[2] ?? canonical;
 }
 
 function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl: string, localReport = false) {
@@ -189,13 +208,13 @@ function recorded(entries: Map<string, string[]>, publishedAt: string, ledgerUrl
         outcomes.push({ id: "decision-" + key(raw), kind, title: "Owner decision", detail, recordedAt: date.toISOString(), source: ledgerUrl });
         if (localReport) continue;
       }
-      for (const number of mergedPullRequests(localReport ? plain(note[2], Infinity) : detail, localReport)) {
+      for (const { number, event } of recordedPullRequests(localReport ? plain(note[2], Infinity) : detail, localReport)) {
         if (mergeNumbers.has(number)) continue;
-        const source = `${repoUrl}/pull/${number}`;
-        if (localReport && [...note[2].matchAll(inlineLink)].some(([, label, href]) =>
-          [...label.matchAll(/#(\d+)/g)].some((match) => match[1] === number) && href !== source)) continue;
+        const canonical = `${repoUrl}/pull/${number}`;
+        const source = localReport ? pullEvidence(note[2], canonical, number) : canonical;
+        if (!source) continue;
         mergeNumbers.add(number);
-        outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " merged", detail, recordedAt: date.toISOString(),
+        outcomes.push({ id: "pr-" + number, kind: "built", title: "PR #" + number + " " + event, detail, recordedAt: date.toISOString(),
           source });
       }
     }

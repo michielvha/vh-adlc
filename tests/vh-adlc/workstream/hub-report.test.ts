@@ -170,8 +170,8 @@ test("wrapped Mac decisions retain their choices, recommendation, reply and chan
   const body = markdown.replace('**Which next step?** Reply in "Worker": "continue".', [
     "**Which next step?** We need a decision. A: Keep the test",
     "  B: Park the work.",
-    "  Recommendation: A.",
-    '  Reply in "Worker": `keep  the test`.',
+    "  **Recommendation:** A.",
+    '  **Reply in "Worker":** `keep  the test`.',
     "- **Separate question.** Ask the owner.",
   ].join("\n"));
   const { questions } = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
@@ -213,11 +213,19 @@ test("Mac Reports accept explicit deliveries and decline corrected or qualified 
 - 2026-11-29: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
 - 2026-11-29: The owner merged PR #204.
   Update: this was a rehearsal only and PR #204 is still open.
+- 2026-11-29: The owner merged PR #205; this was only a simulation.
+- 2026-11-28: [PR #206](https://github.com/example/work/pull/206#event-42) was merged.
+- 2026-11-28: [PR #207](https://github.com/example/other/pull/207#event-42) was merged.
+- 2026-11-28: [PR #208](https://github.com/example/work/pull/209#event-42) was merged.
 `;
   const document = markdown.replace(/## Reports\n[\s\S]*?(?=## Owner decisions)/, section + "\n");
   const { deliveries } = prepared(document, ["--markdown", "--workspace", "local", "--workstream", "mac",
     "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
-  expect(deliveries.map(({ id }: { id: string }) => id)).toEqual(["pr-202", "pr-201"]);
+  expect(deliveries).toMatchObject([
+    { id: "pr-202", title: "PR #202 delivered" },
+    { id: "pr-206", title: "PR #206 merged", source: "https://github.com/example/work/pull/206#event-42" },
+    { id: "pr-201", title: "PR #201 merged" },
+  ]);
 });
 
 test("invalid history bounds identify the field without echoing report contents", () => {
