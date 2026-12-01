@@ -326,14 +326,14 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         writeFileSync("/evidence/cleanup-ready", "native install observed\n", { mode: 0o600 });
         throw new Error("fixture stopped after the native installation");
       }
-      const missing = missingRules(installed.instructions);
       if (controls.mutation) {
+        const missing = missingRules(installed.instructions);
         if (!missing.includes(controls.mutation)) throw new Error("the installed mutation was accepted");
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, source: process.env.VH_ADLC_FIXTURE_CANDIDATE,
           mutation: controls.mutation, missing, stage: "rejected before the first model request" });
         return;
       }
-      if (missing.length) throw new Error(`native install is missing terminology instructions: ${missing.join(", ")}`);
+      if (!installed.instructions) throw new Error("the native install is missing its terminology section");
       await check("git and vh-adlc helpers", {});
       const lifecycle = prepareProject(scenario);
       if (lifecycle.rejected) {

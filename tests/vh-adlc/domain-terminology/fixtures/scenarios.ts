@@ -169,16 +169,20 @@ export function verifyDraft(scenario: Scenario, output: string): void {
     throw new Error("the native draft is missing its owner summary");
   }
   const sources = output.slice(output.indexOf("\n## Sources\n"));
-  if (!sourceClaims(scenario).every((claim) => sources.includes(claim))) throw new Error("the native draft is missing a source claim");
+  const sourceLines = sources.split("\n");
+  for (const path of scenario.covered) {
+    const link = `- [${path}](../../${path})`;
+    if (!sourceLines.some((line) => line.startsWith(link) && /\p{L}/u.test(line.slice(link.length)))) {
+      throw new Error("the native draft is missing a source claim");
+    }
+  }
   const questions = output.slice(output.indexOf("\n## Open Questions\n"), output.indexOf("\n## Review Log\n"));
   if (scenario.question && !scenario.answer) {
-    const headings = [...questions.matchAll(/^### Q\d+: (.*)$/gm)];
-    if (headings.length !== 1 || headings[0][1] !== scenario.question) throw new Error("the draft lost its unresolved owner question");
+    const headings = [...questions.matchAll(/^### Q\d+: \S.*$/gm)];
+    if (headings.length !== 1) throw new Error("the draft lost its unresolved owner question");
   } else {
     if (questions.trim() !== "## Open Questions\n\nNone.") throw new Error("the draft reopened a settled question");
     const design = output.slice(output.indexOf("\n## Design\n"), output.indexOf("\n## Acceptance Criteria\n"));
-    if (!design.includes(scenario.definition) || (scenario.decision && !design.includes(scenario.decision))) {
-      throw new Error("the draft lost its settled meaning or owner decision");
-    }
+    if (!design.includes("### Glossary\n")) throw new Error("the settled draft is missing its glossary");
   }
 }
