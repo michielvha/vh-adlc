@@ -162,8 +162,25 @@ test("the legacy Markdown sender requires a single recorded destination matching
   expect((await submit(await read(), 1)).status).toBe(409);
   expect(posted).toEqual([]);
 
-  body = markdown.replace('in "Coordinator"', 'in "Worker"');
+  body = markdown.replaceAll(/in "(Worker|Coordinator)"/g, 'in " Worker"');
   updatedAt = "2026-11-30T10:22:17Z";
+  const lookalike = await read();
+  expect((await submit(lookalike, 0)).status).toBe(409);
+  expect(lookalike.asks[0].channel).toBe(" Worker");
+  expect(posted).toEqual([]);
+
+  body = markdown.replace("park  it", "keep  the test");
+  updatedAt = "2026-11-30T10:23:17Z";
+  const duplicate = await read();
+  expect(duplicate.asks[0]).toMatchObject({ channel: null, options: [
+    { reply: "keep  the test", replyChannel: "Worker" },
+    { reply: "keep  the test", replyChannel: "Coordinator" },
+  ] });
+  expect((await submit(duplicate, 1)).status).toBe(409);
+  expect(posted).toEqual([]);
+
+  body = markdown.replace('in "Coordinator"', 'in "Worker"');
+  updatedAt = "2026-11-30T10:24:17Z";
   const common = await read();
   expect(common.asks[0].channel).toBe("Worker");
   expect((await submit(common, 1)).status).toBe(202);

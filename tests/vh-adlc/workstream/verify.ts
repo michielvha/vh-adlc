@@ -24,7 +24,10 @@ const readerFixtures = ["initial.json", "clear-startup-probe.json", "ledger.md"]
 function run(argv: string[], options: { cwd?: string; capture?: boolean; input?: Uint8Array; extraEnv?: Record<string, string> } = {}) {
   const result = Bun.spawnSync(argv, { cwd: options.cwd ?? repo, stdin: options.input ? new Blob([Buffer.from(options.input)]) : "ignore",
     stdout: options.capture ? "pipe" : "inherit", stderr: "inherit", env: { ...process.env, ...options.extraEnv } });
-  if (result.exitCode) throw new Error("Verification command failed: " + argv.slice(0, 3).join(" "));
+  if (!result.success) {
+    const reason = result.signalCode ?? (result.exitCode === null ? "start failure" : "exit " + result.exitCode);
+    throw new Error(`Verification command failed (${reason}): ${argv.slice(0, 3).join(" ")}`);
+  }
   return options.capture && result.stdout ? Buffer.from(result.stdout) : Buffer.alloc(0);
 }
 

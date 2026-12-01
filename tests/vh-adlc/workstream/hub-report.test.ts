@@ -374,15 +374,31 @@ test("next-step status questions stay unknown and the latest completed PR event 
     "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt];
   const reports = ["- 2026-11-27: PR #41 delivered.", "- 2026-11-28: PR #41 merged."];
   for (const records of [reports, reports.toReversed()]) {
-    const source = markdown.replace("working | wait", "working | Check whether PR #42 is open");
+    const source = markdown.replace("working | wait", "Check whether PR #42 is open. PR #54 is open? | Check whether PR #53 is closed");
     const envelope = { repository, markdown: source.replace("- 2026-11-28: PR #20 merged.", records.join("\n")), references: [] };
     const unknown = prepared(envelope, args);
     expect(unknown.references).toContainEqual({ kind: "pull-request", number: 42, state: "unknown" });
+    expect(unknown.references).toContainEqual({ kind: "pull-request", number: 53, state: "unknown" });
+    expect(unknown.references).toContainEqual({ kind: "pull-request", number: 54, state: "unknown" });
     expect(unknown.deliveries.filter(({ id }: { id: string }) => id === "pr-41")).toMatchObject([
       { title: "PR #41 merged", recordedAt: "2026-11-28T00:00:00.000Z", source: repository + "/pull/41" },
     ]);
     const checked = { kind: "pull-request", number: 42, state: "open" };
     expect(prepared({ ...envelope, references: [checked] }, args).references).toContainEqual(checked);
+  }
+});
+
+test("the explicit target repository survives preparation and a merge beats a delivery in either clause order", () => {
+  const subject = markdown.replace("**Which next step?**", "**Which next step?** Target: [PR #42](https://github.com/example/other/pull/42).");
+  const clauses = ["Delivered PR #42 to the workstream.", "PR #42 was merged."];
+  for (const order of [clauses, clauses.toReversed()]) {
+    const body = subject.replace("PR #20 merged.", order.join(" "));
+    const report = prepared(body, ["--markdown", "--workspace", "local", "--workstream", "mac",
+      "--source", "Mac status", "--ledger-url", ledgerUrl, "--observed-at", observedAt]);
+    expect(report.questions[2].target).toBe("[PR #42](https://github.com/example/other/pull/42)");
+    expect(report.deliveries.filter(({ id }: { id: string }) => id === "pr-42")).toMatchObject([
+      { title: "PR #42 merged", recordedAt: "2026-11-28T00:00:00.000Z", source: "https://github.com/example/work/pull/42" },
+    ]);
   }
 });
 

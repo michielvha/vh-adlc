@@ -502,7 +502,7 @@ function privateDashboard(config: BrowserConfig) {
 
   function evidence(url?: string) {
     const target = url && repositoryLink(config.repository, url);
-    return target ? link("Source", target.href) : "";
+    return target ? link("Source", target.href, referenceAt(config.repository, target.href)) : "";
   }
 
   function history(items: HubReport["decisions"], primary = false) {

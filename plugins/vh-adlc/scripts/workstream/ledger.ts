@@ -31,7 +31,7 @@ export type Outcome = {
 };
 
 export function replyMatchesChat(channel: string | null, label: string, exact = false): boolean {
-  return channel !== null && ((!exact && channel === "Orchestrator chat") || channel.toLowerCase() === label.toLowerCase());
+  return exact ? channel === label : channel !== null && (channel === "Orchestrator chat" || channel.toLowerCase() === label.toLowerCase());
 }
 
 export function isSessionState(value: unknown): value is SessionState {
@@ -376,7 +376,7 @@ function askList(value: unknown, allowMissingReply = false) {
       };
     });
     const replies = options.flatMap(({ reply }) => reply === undefined ? [] : [reply]);
-    if (new Set(replies).size !== replies.length) throw new Error("Duplicate exact reply");
+    if (!allowMissingReply && new Set(replies).size !== replies.length) throw new Error("Duplicate exact reply");
     if (options.filter(({ recommended }) => recommended).length > 1) throw new Error("Multiple recommended options");
     const source = ask.source === undefined ? undefined : URL.parse(line(ask.source, "Question source"));
     if (ask.source !== undefined && (source?.protocol !== "https:" || source.username || source.password)) {

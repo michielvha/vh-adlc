@@ -19,6 +19,8 @@ function prepareMarkdown() {
   B: Park the work.
     **Reply in "Orchestrator":** "cookie:  park".
   **Recommendation:** A.
+- **Foreign target.** Target: [PR #163](https://github.com/example/other/pull/163).
+- **Evidence only.** Review [the evidence](https://github.com/example/dashboard-fixture/pull/313).
 
 ## Reports
 - 2026-11-25: [PR #201](https://github.com/example/dashboard-fixture/pull/201#event-42) was merged into main after the checks passed. PR #207 remains open.
@@ -26,7 +28,7 @@ function prepareMarkdown() {
 - 2026-11-27: The owner merged PR #203; correction: it was merged only in the dry run and remains open.
 `;
   const scripts = process.env.WORKSTREAM_INSTALLED_SCRIPTS ?? join(import.meta.dir, "../../../../plugins/vh-adlc/scripts/workstream");
-  const references = [{ kind: "pull-request", number: 163, state: "open" }];
+  const references = [{ kind: "pull-request", number: 163, state: "open" }, { kind: "pull-request", number: 313, state: "open" }];
   const result = Bun.spawnSync([process.execPath, join(scripts, "cli.ts"), "hub", "prepare", "--markdown-observations",
     "--workspace", binding.workspaceId, "--workstream", binding.workstreamId, "--source", binding.source,
     "--ledger-url", repository + "/issues/179", "--observed-at", new Date().toISOString()],
@@ -315,7 +317,8 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       const markdown = prepareMarkdown();
       await publish(call, 120_000, { deliveries: markdown.deliveries, references: markdown.references,
         referenceRepository: markdown.referenceRepository, sessions: markdown.sessions,
-        questions: [{ ...markdown.questions[0], id: "cookie" }] });
+        questions: [{ ...markdown.questions[0], id: "cookie" }, markdown.questions[1],
+          { ...markdown.questions[2], reason: "Read the recorded evidence." }] });
       await refresh();
       await deliveryEvidence.waitFor({ state: "detached" });
       assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
@@ -323,6 +326,12 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
         [repository + "/pull/202", repository + "/pull/204", repository + "/pull/201#event-42"]);
       assert.deepEqual(await page.locator("#built-outcomes li strong").allTextContents(),
         ["PR #202 delivered", "PR #204 merged", "PR #201 merged"]);
+      const foreignTarget = page.locator('[data-hub-question="question-2"] .question-facts dd').first();
+      assert.equal(await foreignTarget.innerText(), "PR #163");
+      assert.equal(await foreignTarget.locator("a").count(), 0);
+      const sourceOnly = page.locator('[data-hub-question="question-3"]').getByRole("link", { name: /Source/ });
+      assert.equal(await sourceOnly.getAttribute("href"), repository + "/pull/313");
+      assert.equal(await sourceOnly.locator(".reference-icon").getAttribute("aria-label"), "Open pull request");
       const recordedQuestion = page.locator('[data-hub-question="cookie"]');
       assert.deepEqual(await recordedQuestion.locator(".question-facts dd").allTextContents(), ["PR #163", "9d51f135", "Per choice"]);
       assert.equal(await recordedQuestion.getByRole("link", { name: /Open pull request.*PR #163/ }).getAttribute("href"),

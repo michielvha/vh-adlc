@@ -128,7 +128,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     const title = bold?.[1] ?? source;
     const detail = bold ? source.slice(bold[0].length) : source;
     const targetLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Target(?:\*\*)?:(?:\*\*)?[ \t]*(.+?)(?:[.!;](?=\s|$)|(?=\n|$))/i.exec(detail);
-    const targetText = targetLine ? plain(targetLine[1]) : "";
+    const targetText = targetLine ? display(targetLine[1]) : "";
     const revisionLine = /(?:^|\n|(?<=[.!?;]) +)(?:\*\*)?Revision(?:\*\*)?:(?:\*\*)?[ \t]*(?:\x60([^\x60\n]+)\x60|([A-Za-z0-9_/-]+))/i.exec(detail);
     const pinnedTarget = /^(.*?) at ([a-f0-9]{7,40})$/i.exec(targetText);
     const revision = plain(revisionLine?.[1] ?? revisionLine?.[2] ?? pinnedTarget?.[2] ?? "");
@@ -136,11 +136,12 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
     if (targetLine) questionText = questionText.replace(targetLine[0], "\n");
     if (revisionLine) questionText = questionText.replace(revisionLine[0], "\n");
     const destination = /(?:\*\*)?\bReply in\s+(?:"([^"]+)"|“([^”]+)”|\x60([^\x60]+)\x60)(?:\*\*)?:(?:\*\*)?\s*/gi;
-    const channels = [...new Set([...questionText.matchAll(destination)].map((match) => plain(match[1] ?? match[2] ?? match[3])))];
+    const channels = [...new Set([...questionText.matchAll(destination)].map((match) => match[1] ?? match[2] ?? match[3]))]
+      .filter((name) => name.trim() && name.length <= 500 && !/[\x00-\x1f\x7f]/.test(name));
     const parsed = decisionChoices(questionText);
     const replyChoices = parsed.choices.filter(({ reply }) => reply);
     const channel = channels.length === 1 &&
-      replyChoices.every(({ replyChannel }) => replyChannel && plain(replyChannel) === channels[0])
+      replyChoices.every(({ replyChannel }) => replyChannel === channels[0])
       ? channels[0] : null;
     const href = /\[[^\]]+\]\((https:\/\/[^\s)]+)\)/.exec(detail)?.[1];
     const link = href ? URL.parse(href) : null;
@@ -157,7 +158,7 @@ function ownerQuestions(lines: string[], items: ReturnType<typeof workItems>, re
       options: parsed.choices.map(({ authorization, replyChannel, ...choice }) => ({
         ...choice, label: display(choice.label), detail: display(choice.detail),
         ...(authorization && display(authorization) ? { authorization: display(authorization) } : {}),
-        ...(replyChannel && plain(replyChannel) !== channel ? { replyChannel: plain(replyChannel) } : {}),
+        ...(replyChannel && channels.includes(replyChannel) && replyChannel !== channel ? { replyChannel } : {}),
       })),
       ...(parsed.recommendation ? { recommendation: display(parsed.recommendation) } : {}),
       ...(link && !link.username && !link.password ? { source: link.href } : {}),
@@ -212,7 +213,7 @@ function recordedPullRequests(detail: string, localReport: boolean) {
       const merge = reportedMerge.exec(clause)?.[1];
       const delivery = reportedDelivery.exec(clause)?.[1];
       const merges = list ? [...list.matchAll(/#(\d+)(?: \([^()]*\))?/g)].map((match) => match[1]) : merge ? [merge] : [];
-      for (const number of merges) if (!events.has(number)) events.set(number, "merged");
+      for (const number of merges) events.set(number, "merged");
       if (delivery && !events.has(delivery)) events.set(delivery, "delivered");
       if (merges.length) previous = merges;
       else if (delivery) previous = [delivery];
@@ -295,12 +296,13 @@ function observedReferences(repository: string, lines: string[], activities: str
       }
     }
   }
-  for (const detail of activities) {
-    for (const [, id] of detail.matchAll(/\bdraft (?:PR|pull request) #([1-9]\d*)\b/gi)) {
+  for (const detail of activities.flatMap((activity) => activity.split(/(?<=[.!?;,]) +/))) {
+    if (detail.endsWith("?")) continue;
+    for (const [, id] of detail.matchAll(/^draft (?:PR|pull request) #([1-9]\d*)\b/gi)) {
       const number = Number(id);
       if (Number.isSafeInteger(number)) references.set(number, { kind: "pull-request", number, state: "draft" });
     }
-    for (const [, prefix, id, label] of detail.matchAll(/(?:(PR|pull request|issue) )?#([1-9]\d*) (?:(?:is|was|stays?|remains?) )?(open|closed|merged|draft)\b(?!\s+(?:if|when|later)\b)/gi)) {
+    for (const [, prefix, id, label] of detail.matchAll(/^(?:(PR|pull request|issue) )?#([1-9]\d*) (?:(?:is|was|stays?|remains?) )?(open|closed|merged|draft)\b(?!\s+(?:if|when|later)\b)/gi)) {
       const number = Number(id);
       if (!Number.isSafeInteger(number)) continue;
       const state = label.toLowerCase();
@@ -378,10 +380,17 @@ export function readMarkdownLedger(ledger: MarkdownLedger, workstreamId: string,
     publishedAt,
     workstream: { id: workstreamId, title: "Mac workstream", description: plain(ledger.title) },
     sessions: items.map(({ session }) => session),
-    asks: ownerQuestions(decisions, items).map(({ targetRevision, ...question }) => ({
-      ...question, target: question.target && targetRevision
-        ? `${question.target} at ${targetRevision}` : question.target ?? "Mac workstream",
-    })),
+    asks: ownerQuestions(decisions, items).map(({ targetRevision, ...question }) => {
+      const replies = question.options.flatMap(({ reply }) => reply === undefined ? [] : [reply]);
+      const canChooseReply = new Set(replies).size === replies.length;
+      const common = question.channel;
+      return {
+        ...question, channel: canChooseReply ? common : null,
+        options: !canChooseReply && common ? question.options.map((option) =>
+          option.reply && !option.replyChannel ? { ...option, replyChannel: common } : option) : question.options,
+        target: question.target && targetRevision ? `${question.target} at ${targetRevision}` : question.target ?? "Mac workstream",
+      };
+    }),
     outcomes: recorded(entries, publishedAt, url),
   }, { allowMissingReply: true });
 }
