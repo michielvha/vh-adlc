@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { advanceEffectiveClock, type ClockSample, type HubClock } from "./hub-clock";
 import { parsePrepared } from "./hub-transfer";
-import { HistoryRangeError, maxHubReportBytes, reportInstant, type HubReport } from "./ledger";
+import { HistoryRangeError, maxHubReportBytes, queueFactsVersion, reportInstant, type HubReport } from "./ledger";
 import { isNativeChatProvider, nativeChatProviders, nativeChatUrl, pairingProtocol } from "./native-chat";
 
 export type HubBinding = Pick<HubReport, "workspaceId" | "workstreamId" | "source"> & { repository?: string };
@@ -192,7 +192,8 @@ export class HubStore {
       this.#advanceClock(state);
       return {
         schemaVersion: 1 as const, ...this.#binding, storeId: state.storeId,
-        pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true, queueFacts: true, grantGeneration: state.grantGeneration,
+        pairingProtocol, nativeChatProviders, dayPrecisionDeliveries: true, queueFacts: true, queueFactsVersion,
+        grantGeneration: state.grantGeneration,
         grantId: state.grant?.id ?? null, maxAgeMs: state.grant?.maxAgeMs ?? null, revision: state.revision,
       };
     });

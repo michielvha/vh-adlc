@@ -18,6 +18,7 @@ export type Question = ReturnType<typeof askList>[number];
 export type Snapshot = ReturnType<typeof validateSnapshot>;
 export type HubReport = ReturnType<typeof validateHubReport>;
 export const maxHubReportBytes = 1024 * 1024;
+export const queueFactsVersion = 2;
 
 export type Outcome = {
   id: string;

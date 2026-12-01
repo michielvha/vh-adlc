@@ -105,7 +105,9 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
       await status("Empty").waitFor();
       await snapshot("empty");
       const call = owner(hub);
-      assert.equal((await call("meta")).queueFacts, true);
+      const { queueFacts, queueFactsVersion } = await call("meta");
+      assert.equal(queueFacts, true);
+      assert.equal(queueFactsVersion, 2);
       let pairing = await publish(call, 120_000);
       await refresh();
       await status("Fresh").waitFor();

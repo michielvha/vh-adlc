@@ -137,10 +137,23 @@ macTest("publish checks support for queue facts before preview or attempt and ke
     expect((await tty("publish")).exitCode).toBe(0);
   });
   await fixture(async ({ tty, requests }) => {
+    for (const report of newReports.slice(0, 3)) {
+      expect((await tty("publish", [], "yes", 5000, report)).exitCode).toBe(0);
+    }
+    const previousRequests = requests.length;
+    for (const report of newReports.slice(3)) {
+      const result = await tty("publish", [], "yes", 5000, report);
+      expect(result.records).toEqual([{ schemaVersion: 1, command: "publish", status: "refused", reason: "unsupported_api" }]);
+      expect(result.terminal).not.toContain("Publish this exact report?");
+    }
+    expect(requests.slice(previousRequests).map(({ action }) => action)).toEqual(["meta", "meta"]);
+  }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids,
+    revision: 1, queueFacts: true, repository }) : undefined);
+  await fixture(async ({ tty, requests }) => {
     for (const newReport of newReports) expect((await tty("publish", [], "yes", 5000, newReport)).exitCode).toBe(0);
     expect(requests.filter(({ action }) => action === "publish").map(({ input }) => input.prepared)).toEqual(newReports);
   }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids,
-    revision: 1, queueFacts: true, repository }) : undefined);
+    revision: 1, queueFacts: true, queueFactsVersion: 2, repository }) : undefined);
 });
 
 macTest("publish rejects foreign and unconfigured reference repositories before an attempt", async () => {
@@ -159,7 +172,7 @@ macTest("publish rejects foreign and unconfigured reference repositories before 
         expect(requests.map(({ action }) => action)).toEqual(["meta"]);
       }
     }, (action) => action === "meta" ? Response.json({ schemaVersion: 1, ...source, ...ids,
-      revision: 1, queueFacts: true, repository: destination }) : undefined);
+      revision: 1, queueFacts: true, queueFactsVersion: 2, repository: destination }) : undefined);
   }
 });
 

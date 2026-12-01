@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { adminHostname, defaultSettingsDir, requireInstalledDashboard, scopedPath } from "./hub-server";
 import { defaultMaxAgeMs } from "./hub-store";
 import { checkHubDirectory, checkHubEntry, parsePrepared } from "./hub-transfer";
-import { maxHubReportBytes } from "./ledger";
+import { maxHubReportBytes, queueFactsVersion } from "./ledger";
 import { isNativeChatProvider, nativeChatUrl, pairingProtocol } from "./native-chat";
 
 const ownerCommands = ["activate", "withdraw", "publish", "receipt", "pair", "unpair", "status"] as const;
@@ -256,13 +256,19 @@ export async function runOwner(command: OwnerCommand, args: string[], fixture?: 
     }
     if (staged?.report.deliveries.some(({ recordedPrecision }) => recordedPrecision === "day") &&
         meta.dayPrecisionDeliveries !== true) throw new Refused("unsupported_api");
-    if (staged && meta.queueFacts !== true && (staged.report.references !== undefined || staged.report.referenceRepository !== undefined ||
-        staged.report.sessions.some(({ archived, reference }) => archived !== undefined || reference?.state === "unknown") ||
-        staged.report.questions.some(({ options }) => options.some(({ replyChannel }) => replyChannel !== undefined)))) {
-      throw new Refused("unsupported_api");
-    }
-    if (staged?.report.referenceRepository !== undefined && staged.report.referenceRepository !== meta.repository) {
-      throw new Refused("scope_mismatch");
+    const report = staged?.report;
+    if (report) {
+      if (meta.queueFacts !== true && (report.references !== undefined ||
+          report.sessions.some(({ archived, reference }) => archived !== undefined || reference?.state === "unknown"))) {
+        throw new Refused("unsupported_api");
+      }
+      if (meta.queueFactsVersion !== queueFactsVersion && (report.referenceRepository !== undefined ||
+          report.questions.some(({ options }) => options.some(({ replyChannel }) => replyChannel !== undefined)))) {
+        throw new Refused("unsupported_api");
+      }
+      if (report.referenceRepository !== undefined && report.referenceRepository !== meta.repository) {
+        throw new Refused("scope_mismatch");
+      }
     }
     const grantId = requiredId(meta, "grantId", "conflict");
     const grant = { ...identity, grantId };
