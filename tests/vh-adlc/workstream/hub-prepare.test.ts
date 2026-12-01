@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,6 +29,40 @@ function fixture() {
 }
 
 const macTest = process.platform === "darwin" ? test : test.skip;
+
+macTest("a named opt-in works through a directory the preparer can search but cannot list", () => {
+  const f = fixture();
+  try {
+    chmodSync(f.dir, 0o100);
+    expect(() => readdirSync(f.dir)).toThrow();
+    const result = f.run(["prepare", "--config", f.config, "--bundle"], report);
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({ status: "prepared" });
+    expect(readdirSync(f.exchangeRoot)).toEqual([expect.stringMatching(/^report-/)]);
+  } finally {
+    chmodSync(f.dir, 0o700);
+    f.remove();
+  }
+});
+
+macTest("a protected opt-in accepts documented named harness ACLs", async () => {
+  const { readPreparation } = await import("../../../plugins/vh-adlc/scripts/workstream/hub-transfer");
+  const f = fixture();
+  try {
+    const daemon = Bun.spawnSync(["/usr/bin/id", "-u", "daemon"]);
+    expect(daemon.exitCode).toBe(0);
+    const harnessUid = Number(daemon.stdout.toString().trim());
+    f.save({ harnessUid });
+    for (const [path, rights] of [[f.dir, "search,readattr,readsecurity"], [f.config, "read,readattr,readsecurity"]]) {
+      const chmod = Bun.spawnSync(["/bin/chmod", "+a", "user:daemon allow " + rights, path]);
+      expect(chmod.exitCode, chmod.stderr.toString()).toBe(0);
+    }
+    expect(readPreparation(f.config)).toMatchObject({ enabled: true, harnessUid });
+    const writable = Bun.spawnSync(["/bin/chmod", "+a", "user:daemon allow add_file", f.dir]);
+    expect(writable.exitCode, writable.stderr.toString()).toBe(0);
+    expect(() => readPreparation(f.config)).toThrow("Exchange ACL grants unexpected access");
+  } finally { f.remove(); }
+});
 
 macTest("an explicit YAML opt-in accepts one entry per field and retains existing bundles", () => {
   const f = fixture();

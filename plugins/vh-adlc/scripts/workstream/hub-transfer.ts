@@ -12,8 +12,10 @@ export type Preparation = Pick<HubReport, "workspaceId" | "workstreamId" | "sour
 };
 
 const fileFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
-const directoryFlags = fileFlags | constants.O_DIRECTORY;
-const directoryRights = ["list", "search", "readattr", "readextattr", "readsecurity"];
+const searchOnly = 0x40000000; // Darwin O_EXEC, used with O_DIRECTORY for O_SEARCH.
+const directoryFlags = searchOnly | constants.O_DIRECTORY | constants.O_NOFOLLOW;
+// acl_to_text uses the file aliases read and execute for directory list and search.
+const directoryRights = ["read", "execute", "readattr", "readextattr", "readsecurity"];
 const fileRights = ["read", "readattr", "readextattr", "readsecurity"];
 const closeOnExec = 0x01000000; // O_CLOEXEC for the openat descriptors created below.
 const aclTypeExtended = 0x100;
