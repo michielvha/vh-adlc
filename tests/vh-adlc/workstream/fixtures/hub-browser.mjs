@@ -345,7 +345,7 @@ export async function hubBrowserJourney({ chromium, firefox }, captures) {
           options: markdown.questions[0].options.map((option, index) => ({...option, replyChannel: index === 1 ? undefined : "Worker"})) }],
       });
       await refresh();
-      await page.getByText("Different session #163", { exact: true }).waitFor();
+      await page.locator(".session-name strong").filter({ hasText: "Different session #163" }).waitFor();
       assert.equal(await page.evaluate(() => document.activeElement?.id), "sessions-title");
       assert.equal(await sessionSummary.locator("a").count(), 0);
       assert.equal(await page.locator('#built-outcomes a[href$="/pull/1"]').count(), 1);
