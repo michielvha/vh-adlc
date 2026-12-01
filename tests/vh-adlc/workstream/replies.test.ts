@@ -11,7 +11,7 @@ const ledger = `## Sub-sessions
 | Fixture | active | Wait for owner |
 
 ## Open decisions
-- **Which path?** Narrow: shorten the fixture. Others: park. Recommendation: narrow. Reply: "fixture: narrow".
+- **Which path?** Narrow: shorten the fixture. Others: park. Recommendation: narrow. Reply in "Disposable orchestrator": "fixture: narrow".
 - **Ask the worker.** Reply in "feature worker": "fixture: ask worker".
 `;
 const chatUrl = "https://claude.ai/code/session_fixture123";
