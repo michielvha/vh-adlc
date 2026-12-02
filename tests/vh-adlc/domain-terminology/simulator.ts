@@ -74,11 +74,6 @@ export function startSimulator(
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     async fetch(request) {
-      if ([...request.headers.values()].some(containsHostCanary)) {
-        hostCanaryObserved = true;
-        stopped = true;
-        return new Response("host canary reached fixture request headers", { status: 422 });
-      }
       if (new URL(request.url).pathname !== path || request.method !== "POST") return new Response("Fixture endpoint only", { status: 404 });
       receivedRequests++;
       if (stopped || busy) {
@@ -87,7 +82,15 @@ export function startSimulator(
       }
       busy = true;
       try {
+        if ([...request.headers.values()].some(containsHostCanary)) {
+          hostCanaryObserved = true;
+          throw new Error("host canary reached fixture request headers");
+        }
         const input = await request.json() as Record<string, unknown>;
+        if (containsHostCanary(JSON.stringify(input))) {
+          hostCanaryObserved = true;
+          throw new Error("host canary reached fixture request body");
+        }
         const names = declaredTools(input);
         const unknown = names.filter((name) => !allowlist.has(name));
         if (unknown.length) throw new Error(`unexpected model tools: ${unknown.join(", ")}`);

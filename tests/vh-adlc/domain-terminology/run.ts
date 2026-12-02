@@ -56,8 +56,13 @@ async function installCandidate(client: Client, controls: Controls) {
   const env = { ...gitEnv, ...profile, HOME: "/tmp/native-home", GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: `url.file://${catalogMirror}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
   async function invoke(label: string, ...args: string[]) {
-    output[label] = runFixed(guardedCommand(label, [cli, "plugin", ...args]), "/work", env).toString();
-    return output[label];
+    const command = [cli, "plugin", ...args];
+    try {
+      output[label] = runFixed(guardedCommand(label, command), "/work", env).toString();
+      return output[label];
+    } catch (cause) {
+      throw new Error(`native command failed: ${command.join(" ")}`, { cause });
+    }
   }
   function catalogSkill(catalog: string) {
     const manifest = JSON.parse(readFileSync(`${catalog}/plugins/vh-adlc/plugin.json`, "utf8")) as { version: string };

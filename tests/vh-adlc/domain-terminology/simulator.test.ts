@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { hostEnvCanary } from "./boundary";
+import { hostEnvCanary, hostFileCanary } from "./boundary";
 import { startSimulator } from "./simulator";
 
 test("an unexpected tool closes the invocation before any fixture operation", async () => {
@@ -61,6 +61,29 @@ test("the simulator rejects a leaked host header before any scripted operation",
     simulator.close();
   }
 });
+
+for (const [client, endpoint] of [["codex", "responses"], ["claude", "messages"]] as const) {
+  test.each([hostEnvCanary, hostFileCanary])(`${client} rejects a request body containing %s`, async (canary) => {
+    let calls = 0;
+    const simulator = startSimulator(client, new Set(), () => {
+      calls++;
+      return { text: "fixture response" };
+    });
+    const send = (content?: string) => fetch(`${simulator.url}/v1/${endpoint}`, {
+      method: "POST", body: JSON.stringify({ tools: [], input: [{ content }] }),
+    });
+    try {
+      const first = await send(canary);
+      expect(first.status).toBe(422);
+      expect(await first.text()).not.toContain(canary);
+      expect(simulator.hostCanaryObserved).toBe(true);
+      expect((await send()).status).toBe(409);
+      expect(calls).toBe(0);
+    } finally {
+      simulator.close();
+    }
+  });
+}
 
 test("local Messages replies use the native streaming event shape", async () => {
   const simulator = startSimulator("claude", new Set(), () => ({ text: "fixture response" }));
