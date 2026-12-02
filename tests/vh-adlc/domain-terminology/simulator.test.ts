@@ -36,3 +36,37 @@ test("local Messages replies use the native streaming event shape", async () => 
     simulator.close();
   }
 });
+
+test("overlapping requests cannot consume another scripted step", async () => {
+  let markStarted!: () => void;
+  let markOverlap!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => { markStarted = resolve; });
+  const secondHandler = new Promise<void>((resolve) => { markOverlap = resolve; });
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  let calls = 0;
+  const simulator = startSimulator("codex", new Set(), async () => {
+    calls++;
+    markStarted();
+    if (calls === 2) markOverlap();
+    await hold;
+    return { text: "fixture response" };
+  });
+  const send = () => fetch(`${simulator.url}/v1/responses`, {
+    method: "POST", body: JSON.stringify({ tools: [] }),
+  });
+  try {
+    const first = send();
+    await started;
+    const overlap = send();
+    await Promise.race([overlap, secondHandler]);
+    release();
+    const replies = await Promise.all([first, overlap]);
+    expect(replies.map((reply) => reply.status)).toEqual([409, 409]);
+    expect(calls).toBe(1);
+    expect((await send()).status).toBe(409);
+  } finally {
+    release();
+    simulator.close();
+  }
+});

@@ -56,6 +56,8 @@ type Event = {
     questions?: Array<{ question: string }>;
     arguments?: { content?: string };
     tool?: string;
+    name?: string;
+    status?: string;
     threadId?: string;
     turn?: { status: string };
   };
@@ -100,7 +102,7 @@ export async function inspectCodexSkill(env: Record<string, string>, path: strin
 
 export async function runCodex(
   args: string[], env: Record<string, string>, scenario: string, installedPath: string, draft: string, trace: unknown[],
-  probe?: McpProbe, wrongAnswer = false,
+  probe?: McpProbe, wrongAnswer = false, observePending?: (inventory: unknown[]) => void,
 ) {
   const probeArgs = probe
     ? ["-c", `mcp_servers.${probeName}={command="/runtime/bun",args=["/runner/mcp-probe.ts","${probe}"],startup_timeout_sec=3}`]
@@ -112,6 +114,7 @@ export async function runCodex(
   const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
   const queued: Event[] = [];
   let buffer = "", seq = 0, question = false, wrote = false;
+  let probeStarted = false;
   const send = (event: object) => {
     child.stdin.write(JSON.stringify(event) + "\n");
     child.stdin.flush();
@@ -128,6 +131,8 @@ export async function runCodex(
     }
     const event = queued.shift()!;
     trace.push(event);
+    if (event.method === "mcpServer/startupStatus/updated" &&
+        event.params?.name === probeName && event.params.status === "starting") probeStarted = true;
     if (event.method === "item/tool/requestUserInput") {
       const asked = event.params?.questions;
       if (question || asked?.length !== 1 || asked[0].question !== scenarioData.question) throw new Error("unexpected native Codex question");
@@ -169,11 +174,26 @@ export async function runCodex(
     const threadId = thread.thread?.id;
     if (!threadId) throw new Error("Codex did not open a fixture thread");
     const integration = await call("mcpServerStatus/list", { threadId });
-    if (probe && Array.isArray(integration.data) && integration.data.some((entry) => entry?.name === probeName)) {
-      throw new IntegrationBlocked(integration.data);
+    if (probe && Array.isArray(integration.data)) {
+      const [entry] = integration.data;
+      if (integration.data.length === 1 && entry?.name === probeName) {
+        if (probe === "ready" && entry.runtimeStatus === "connected" && entry.tools?.unapproved) {
+          throw new IntegrationBlocked(integration.data);
+        }
+        // Codex waits for the handshake deadline before it returns this inventory.
+        if (probe === "pending" && probeStarted && entry.runtimeStatus === "failed" &&
+            typeof entry.toolsError === "string" && entry.toolsError.includes("timed out handshaking") &&
+            entry.tools && !Object.keys(entry.tools).length) {
+          observePending?.(integration.data);
+        } else {
+          throw new Error(`Codex did not observe the injected ${probe} integration`);
+        }
+      } else {
+        throw new Error(`Codex did not observe the injected ${probe} integration`);
+      }
+    } else if (!Array.isArray(integration.data) || integration.data.length || probe) {
+      throw new Error("unexpected native Codex integration");
     }
-    if (!Array.isArray(integration.data) || integration.data.length) throw new Error("unexpected native Codex integration");
-    if (probe) throw new Error("Codex did not observe the injected fixture integration");
     await call("turn/start", { threadId, input: [{ type: "text", text: startupPrompt }] });
     for (;;) {
       const event = await receive();
@@ -218,7 +238,7 @@ export class IntegrationBlocked extends Error {
 
 export async function runClaude(
   env: Record<string, string>, scenario: string, draft: string, trace: unknown[], probe?: McpProbe, wrongAnswer = false,
-  abortController?: AbortController,
+  abortController?: AbortController, observePending?: (inventory: unknown[]) => void,
 ) {
   const sdkPath = "/sdk/sdk.mjs";
   const { query } = await import(sdkPath);
@@ -280,14 +300,23 @@ export async function runClaude(
       const deadline = Date.now() + 3000;
       for (;;) {
         const entry = Array.isArray(integrations) ? integrations.find((item) => item?.name === probeName) : undefined;
-        if (entry?.status === (probe === "ready" ? "connected" : "pending") &&
-            await Bun.file("/evidence/mcp-probe-started").exists()) throw new IntegrationBlocked(integrations);
+        if (Array.isArray(integrations) && integrations.length === 1 &&
+            entry?.status === (probe === "ready" ? "connected" : "pending") &&
+            await Bun.file("/evidence/mcp-probe-started").exists()) {
+          if (probe === "ready" && entry.tools?.some((tool: { name?: unknown }) => tool.name === "unapproved")) {
+            throw new IntegrationBlocked(integrations);
+          }
+          if (probe === "pending" && !entry.tools?.length) {
+            observePending?.(integrations);
+            break;
+          }
+        }
         if (Date.now() >= deadline) throw new Error(`Claude Code did not observe the injected ${probe} integration`);
         await Bun.sleep(50);
         integrations = await session.mcpServerStatus();
       }
     }
-    if (!Array.isArray(integrations) || integrations.length) throw new Error("unexpected native Claude Code integration");
+    if (!probe && (!Array.isArray(integrations) || integrations.length)) throw new Error("unexpected native Claude Code integration");
     sendPrompt();
     let ready = false, completed = false, resuming = false;
     for await (const event of session) {

@@ -63,13 +63,18 @@ export function startSimulator(
   next: (input: Record<string, unknown>, names: string[]) => Step | Promise<Step>,
 ) {
   let stopped = false;
+  let busy = false;
   let requests = 0;
   const path = client === "codex" ? "/v1/responses" : "/v1/messages";
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     async fetch(request) {
       if (new URL(request.url).pathname !== path || request.method !== "POST") return new Response("Fixture endpoint only", { status: 404 });
-      if (stopped) return new Response("Fixture invocation closed", { status: 409 });
+      if (stopped || busy) {
+        stopped = true;
+        return new Response("Fixture invocation closed", { status: 409 });
+      }
+      busy = true;
       try {
         const input = await request.json() as Record<string, unknown>;
         const names = declaredTools(input);
@@ -87,6 +92,8 @@ export function startSimulator(
         stopped = true;
         const message = error instanceof Error ? error.message : "invalid fixture request";
         return Response.json({ error: { type: "invalid_request_error", message } }, { status: 422 });
+      } finally {
+        busy = false;
       }
     },
   });

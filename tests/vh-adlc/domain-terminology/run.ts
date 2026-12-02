@@ -271,7 +271,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
   const scenario = requestedScenario === "startup" ? "term-conflict" : requestedScenario;
   const requests: Array<{ names: string[]; input: Record<string, unknown> }> = [];
   const allowlist = new Set(client === "codex"
-    ? ["apply_patch", "update_plan", "request_user_input", "fixture_write"]
+    ? ["request_user_input", "fixture_write"]
     : ["AskUserQuestion", "Write", "Skill", ...(scenario === "supersede-decision" ? ["Read"] : [])]);
   const steps: Step[] = [
     { text: startupMessage },
@@ -281,6 +281,8 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
   let skillObserved = false;
   let questionRequest = 0;
   let answerRejected = false;
+  let pendingInventory: unknown[] | undefined;
+  const observePending = (inventory: unknown[]) => { pendingInventory = inventory; };
   const abortOnWrongAnswer = client === "claude" && controls.wrongAnswer ? new AbortController() : undefined;
   const hasAnswer = (value: unknown): boolean => {
     if (Array.isArray(value)) return value.some(hasAnswer);
@@ -296,7 +298,11 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
     return Object.values(row).some(hasAnswer);
   };
   const simulator = startSimulator(client, allowlist, (input, names) => {
+    if (!requests.length && (names.length !== allowlist.size || [...allowlist].some((name) => !names.includes(name)))) {
+      throw new Error("the initial fixture tool list differs from the allowlist");
+    }
     requests.push({ names, input });
+    if (pendingInventory) throw new IntegrationBlocked(pendingInventory);
     if (controls.cleanup === "cancel" || controls.cleanup === "timeout") {
       writeFileSync("/evidence/cleanup-ready", "native model request observed\n", { mode: 0o600 });
       return new Promise<Step>(() => {});
@@ -321,7 +327,6 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
     return step;
   });
   async function verifyRefusal() {
-    simulator.refuse();
     const before = requests.length;
     const endpoint = client === "codex" ? "responses" : "messages";
     const response = await fetch(`${simulator.url}/v1/${endpoint}`, {
@@ -371,9 +376,9 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
       await check("native inventory and scenario", env);
       if (client === "codex") {
         await runCodex([...codexOptions, "--enable", "default_mode_request_user_input"], env, scenario, installed.path,
-          lifecycle.draft, trace, controls.mcp, controls.wrongAnswer);
+          lifecycle.draft, trace, controls.mcp, controls.wrongAnswer, observePending);
       } else {
-        await runClaude(env, scenario, lifecycle.draft, trace, controls.mcp, controls.wrongAnswer, abortOnWrongAnswer);
+        await runClaude(env, scenario, lifecycle.draft, trace, controls.mcp, controls.wrongAnswer, abortOnWrongAnswer, observePending);
       }
       for (const [path, value] of Object.entries(scenarios[scenario].sources)) {
         if (await Bun.file(join("/work", path)).text() !== value) throw new Error(`the fixture changed ${path}`);
@@ -387,10 +392,16 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         lifecycle: lifecycle.proof });
     } catch (error) {
       const candidate = process.env.VH_ADLC_FIXTURE_CANDIDATE;
-      if (controls.mcp && error instanceof IntegrationBlocked && requests.length === 0 &&
+      if (controls.mcp === "ready" && error instanceof IntegrationBlocked && requests.length === 0 &&
           await Bun.file("/evidence/mcp-probe-started").text() === controls.mcp) {
+        simulator.refuse();
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate, probe: controls.mcp,
           integration: "blocked before the first model request", inventory: error.inventory, followUp: await verifyRefusal() });
+      } else if (controls.mcp === "pending" && pendingInventory && requests.length === 1 &&
+          !await Bun.file(fixtureDraft).exists() && await Bun.file("/evidence/mcp-probe-started").text() === controls.mcp) {
+        writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate, probe: controls.mcp,
+          integration: "unresolved; initial tool list passed and the simulator denied the first request",
+          inventory: pendingInventory, initialTools: requests[0].names, followUp: await verifyRefusal() });
       } else if (controls.wrongAnswer && answerRejected && !await Bun.file(fixtureDraft).exists()) {
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate,
           wrongAnswer: "rejected before the native draft write", followUp: await verifyRefusal() });
