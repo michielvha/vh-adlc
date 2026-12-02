@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "The owner accepted the revised native integration and simulator proof."
+status: in-progress
+status_description: "The revised proof is accepted. Per-launch isolation verification is underway."
 issue: 264
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
