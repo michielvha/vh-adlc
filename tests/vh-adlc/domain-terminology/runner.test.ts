@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { assertSourcesLast, scenarioDraft, scenarios, verifyDraft } from "./fixtures/scenarios";
+import { withFixtureReview } from "./fixture-git";
 import { missingRules, removeRule, terminologyInstructions } from "./instruction-rules";
+import { scenarioSteps } from "./native";
 
 const skillPath = new URL("../../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md", import.meta.url);
 const runnerPath = new URL("run.ts", import.meta.url);
@@ -46,6 +48,43 @@ test("the fixture puts Sources after all other feature sections", () => {
   expect(() => assertSourcesLast(quoted)).not.toThrow();
   expect(() => verifyDraft(scenarios["term-conflict"], quoted)).not.toThrow();
   expect(() => assertSourcesLast(draft + "\n## Other\n")).toThrow("Sources must be last");
+});
+
+test("the fixture records a review in the review table with fenced and spaced Sources headings", () => {
+  const draft = scenarioDraft(scenarios["term-conflict"]);
+  const fenced = draft.replace("### Background\n\n", "### Background\n\n```markdown\n## Sources\n```\n\n");
+  const spaced = draft.replace("\n## Sources\n", "\n## Sources \n");
+  const reviewHeading = draft.slice(draft.indexOf("## Review Log"), draft.indexOf("## Sources")).trimEnd();
+  const fencedReview = draft.replace("### Background\n\n",
+    ["### Background", "", "```markdown", reviewHeading, "```", "", ""].join("\n"));
+  for (const variant of [fenced, spaced, fencedReview]) {
+    const recorded = withFixtureReview(variant, "a".repeat(40));
+    expect(() => assertSourcesLast(recorded)).not.toThrow();
+    expect(recorded).toMatch(/## Review Log\n\n\| Date[^\n]+\n\| ---[^\n]+\n\| 2026-11-30 \| R-1/);
+    expect(recorded.indexOf("### R-1")).toBeLessThan(recorded.lastIndexOf("\n## Sources"));
+  }
+});
+
+test("each unresolved fixture disagrees on one outcome and offers the same choices in both clients", () => {
+  const examples = [
+    { name: "term-conflict", source: "account.ts", other: "glossary.md", keeps: "retain its records",
+      removes: "deletes its records", first: "Suspend access and retain records", second: "Delete records" },
+    { name: "unresolved-local-term", source: "archive.ts", other: "example.md", keeps: "keep them in exports",
+      removes: "excludes them from exports", first: "Hide results and keep them in exports", second: "Remove from exports" },
+  ];
+  for (const { name, source, other, keeps, removes, first, second } of examples) {
+    const scenario = scenarios[name];
+    expect(scenario.sources[source]).toContain(keeps);
+    expect(scenario.sources[other]).toContain(removes);
+    const draft = scenarioDraft(scenario);
+    expect(draft).toContain(`**A. ${first}**`);
+    expect(draft).toContain(`**B. ${second}**`);
+    for (const client of ["codex", "claude"] as const) {
+      const step = scenarioSteps(client, name, draft)[0];
+      expect(JSON.stringify(step)).toContain(`"label":"${first}"`);
+      expect(JSON.stringify(step)).toContain(`"label":"${second}"`);
+    }
+  }
 });
 
 test("the fixture checks the owner summary and the claim beside each conflicting source", () => {

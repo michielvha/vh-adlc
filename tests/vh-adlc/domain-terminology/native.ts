@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { featureDocument, scenarios } from "./fixtures/scenarios";
+import { definitionChoices, featureDocument, scenarios } from "./fixtures/scenarios";
 import type { Client, Step } from "./simulator";
 import { probeName, type McpProbe } from "./mcp-probe";
 
@@ -14,12 +14,8 @@ export const scenariosWithNativeTools = Object.keys(scenarios);
 
 function optionsFor(name: string) {
   const scenario = scenarios[name];
-  const positive = scenario.answer ?? (name === "unresolved-local-term" ? "Hide results" : "Suspend access");
-  const options = [
-    { label: positive, description: "Preserve the underlying records." },
-    { label: name === "unresolved-local-term" ? "Remove from export" : "Delete records",
-      description: "Remove the affected records from the relevant output." },
-  ];
+  const [first, second] = definitionChoices(scenario.question);
+  const options = [{ ...first, label: scenario.answer ?? first.label }, second];
   if (!scenario.answer) options.push({ label: "Keep open", description: "Wait for an owner decision." });
   return options;
 }

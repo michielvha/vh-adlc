@@ -42,25 +42,48 @@ function checkQuestionState(unanswered: boolean) {
   }
 }
 
-function recordFixtureReview(draft: string) {
-  const path = join(project, feature);
-  writeFileSync(path, draft);
-  git("add", "--", feature);
-  git("commit", "-qm", "Seed the synthetic review baseline");
-  const reviewed = git("rev-parse", "HEAD");
-  const sourcesStart = draft.indexOf("\n## Sources\n");
+export function withFixtureReview(draft: string, reviewed: string) {
+  const heading = /^ {0,3}##[ \t]+Review Log[ \t]*\r?\n(?:[ \t]*\r?\n)*/gm;
+  const columns = "| Date | Review | Kind | Commit | Model | Isolation | Outcome |";
+  const divider = "| --- | --- | --- | --- | --- | --- | --- |";
+  const marker = "\0review table\0";
+  const ends = [...draft.matchAll(heading)].flatMap((match) => {
+    const tail = draft.slice(match.index + match[0].length);
+    const [header, separator] = tail.split("\n", 2);
+    if (header?.trimEnd() !== columns || separator?.trimEnd() !== divider) return [];
+    const end = match.index + match[0].length + header.length + separator.length + 2;
+    const probe = draft.slice(0, end) + "| Fixture review location | | | | | | |\n" + draft.slice(end);
+    const parsed = Bun.markdown.render(probe, {
+      td: (text) => text === "Fixture review location" ? marker : "",
+      blockquote: () => "",
+      listItem: () => "",
+    });
+    return parsed.includes(marker) ? [end] : [];
+  });
+  if (ends.length !== 1) throw new Error("expected one fixture review table");
+  const [end] = ends;
   const review = [
     `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | fixture | procedural | NO FINDINGS |`,
     `| 2026-11-30 | R-1 | spec | \`${reviewed}\` | n/a | n/a | accepted by owner |`,
     "", "### R-1", "", "NO FINDINGS", "",
   ].join("\n");
-  const mainText = sourcesStart < 0 ? draft : draft.slice(0, sourcesStart);
-  const sources = sourcesStart < 0 ? "" : draft.slice(sourcesStart);
-  const accepted = mainText.trimEnd() + "\n" + review + sources;
+  return draft.slice(0, end) + review + "\n" + draft.slice(end);
+}
+
+function recordFixtureReview(draft: string) {
+  const path = join(project, feature);
+  writeFileSync(path, draft);
+  git("add", "--", feature);
+  git("commit", "-qm", "Seed the synthetic review baseline");
+  const accepted = withFixtureReview(draft, git("rev-parse", "HEAD"));
   writeFileSync(path, accepted);
   git("add", "--", feature);
   git("commit", "-qm", "Record synthetic fixture review");
   git("push", "-q", "origin", "main");
+  git("fetch", "-q", "origin", "main");
+  if (gate("fresh", feature).data?.spec_review?.stale !== false) {
+    throw new Error("fixture review was stale before the next change");
+  }
   return { path, accepted };
 }
 
@@ -181,9 +204,7 @@ export function prepareProject(name: string) {
     git("ls-files", "--error-unmatch", "--", ...sourcePaths);
     proof.unansweredQuestions = unanswered ? 1 : 0;
     if (!driftPath) return;
-    recordFixtureReview(draft);
-    git("fetch", "-q", "origin", "main");
-    if (gate("fresh", feature).data?.spec_review?.stale !== false) throw new Error("fixture review was stale before covered drift");
+    recordFixtureReview(readFileSync(join(project, feature), "utf8"));
     const peer = "/tmp/fixture-peer";
     git("clone", "-q", origin, peer);
     writeFileSync(join(peer, driftPath), "The shared definition changed upstream.\n");

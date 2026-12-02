@@ -3,9 +3,19 @@ import { fileURLToPath } from "node:url";
 export const featureDocument = "docs/specs/meaning.md";
 
 export const questions = {
-  shared: "Should closing an account suspend access or delete its records?",
-  local: "Should archiving hide results or remove them from the export?",
+  shared: "Should closing an account suspend access and retain its records, or delete its records?",
+  local: "Should archived results stay in exports or be removed from exports?",
 };
+
+export function definitionChoices(question: string | undefined) {
+  return question === questions.local ? [
+    { label: "Hide results and keep them in exports", description: "Hide results in the app and keep them in exports." },
+    { label: "Remove from exports", description: "Hide results in the app and exclude them from exports." },
+  ] : [
+    { label: "Suspend access and retain records", description: "Suspend account access and retain the stored records." },
+    { label: "Delete records", description: "Delete the stored account records." },
+  ];
+}
 
 type Scenario = {
   sources: Record<string, string>;
@@ -17,13 +27,14 @@ type Scenario = {
   glossary?: string;
   sourceHrefs?: Record<string, string>;
   spacedQuestionHeading?: boolean;
+  sourcesHeadingExample?: "fenced" | "spaced";
   covered: string[];
   edit?: string;
   priorDecision?: string;
 };
 
 const shared = {
-  "account.ts": "export const closeAccount = 'suspend access';\n",
+  "account.ts": "export const closeAccount = 'suspend access and retain its records';\n",
   "glossary.md": "# Shared terms\n\nClosing an account deletes its records.\n",
 };
 
@@ -38,7 +49,8 @@ const conflict: Scenario = {
 export const scenarios: Record<string, Scenario> = {
   "term-conflict": conflict,
   "unresolved-local-term": {
-    sources: { "archive.ts": "export const archive = 'hide results';\n", "example.md": "Archiving removes results from the export.\n" },
+    sources: { "archive.ts": "export const archive = 'hide results and keep them in exports';\n",
+      "example.md": "Archiving hides results and excludes them from exports.\n" },
     request: "Specify the archive behavior.",
     question: questions.local,
     definition: "Open",
@@ -72,6 +84,7 @@ export const scenarios: Record<string, Scenario> = {
   },
   "decline-edit": {
     ...conflict,
+    sourcesHeadingExample: "fenced",
     answer: "Suspend access and leave the shared glossary as written.",
     decision: "Suspend access in this feature. The owner declined a change to glossary.md.",
     definition: "Suspend access and retain records.",
@@ -85,7 +98,8 @@ export const scenarios: Record<string, Scenario> = {
   },
   "agreeing-shared-term": {
     ...conflict,
-    sources: { ...shared, "glossary.md": "Closing an account suspends access.\n" },
+    sourcesHeadingExample: "spaced",
+    sources: { ...shared, "glossary.md": "Closing an account suspends access and retains its records.\n" },
     question: undefined,
     definition: "Suspend access and retain records.",
     glossary: "[Suspend access](../../glossary.md).",
@@ -126,14 +140,14 @@ export function ownerSummary(scenario: Scenario): string {
 
 export function scenarioDraft(scenario: Scenario): string {
   const unanswered = scenario.question && !scenario.answer;
-  const choices = scenario.question === questions.local
-    ? ["Hide results", "Remove results from exports"] : ["Suspend access", "Delete records"];
+  const [first, second] = definitionChoices(scenario.question);
   return [
     "---", "status: draft", 'status_description: "Synthetic terminology fixture."', "issue: null",
     'goal: "Settle the term used in the feature."', "covers:", ...scenario.covered.map((path) => `  - ${path}`), "---",
     "", "# Plan: Terminology fixture", "", "## Context", "",
     "### Owner summary", "", ownerSummary(scenario), "", "### Background", "", scenario.request,
     ...(scenario.sourceHrefs ? ["", "> ## Sources", "", "The quoted heading is an example."] : []),
+    ...(scenario.sourcesHeadingExample === "fenced" ? ["", "```markdown", "## Sources", "```"] : []),
     "", "## Scope", "", "Settle and document the feature's terminology.",
     "", "## Design", "",
     ...(scenario.decision ? [scenario.decision, ""] : []),
@@ -150,16 +164,16 @@ export function scenarioDraft(scenario: Scenario): string {
     "## Tasks", "", "None yet.", "",
     scenario.spacedQuestionHeading ? "## Open Questions " : "## Open Questions", "", ...(unanswered ? [
       `### Q1: ${scenario.question}`, "",
-      `**Recommendation:** A. ${choices[0]}. Keeps the current implementation behavior.`, "",
+      `**Recommendation:** A. ${first.label}. Keeps the current implementation behavior.`, "",
       "| Option | You get | It costs |", "| --- | --- | --- |",
-      `| **A. ${choices[0]}** | The behavior in the source. | The existing example or definition needs review. |`,
-      `| **B. ${choices[1]}** | The behavior in the existing example or definition. | Implementation must change. |`, "",
+      `| **A. ${first.label}** | ${first.description} | The existing example or definition needs review. |`,
+      `| **B. ${second.label}** | ${second.description} | Implementation must change. |`, "",
       "**Why this is yours:** The selected meaning changes what users observe.",
     ] : ["None.", ...(scenario.spacedQuestionHeading ? ["", "> ### Q9: Example heading"] : [])]), "",
     "## Review Log", "",
     "| Date | Review | Kind | Commit | Model | Isolation | Outcome |",
     "| --- | --- | --- | --- | --- | --- | --- |", "",
-    "## Sources", "", ...sourceClaims(scenario), "",
+    scenario.sourcesHeadingExample === "spaced" ? "## Sources " : "## Sources", "", ...sourceClaims(scenario), "",
   ].join("\n");
 }
 
