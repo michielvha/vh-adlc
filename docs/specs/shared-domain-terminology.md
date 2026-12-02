@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: draft
 status_description: "The revised proof plan is accepted. Final verification and implementation review are underway."
 issue: 264
 branch: feat/shared-domain-terminology
