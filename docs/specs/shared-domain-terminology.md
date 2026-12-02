@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "The revised proof is accepted. Per-launch isolation verification is underway."
+status: complete
+status_description: "All four criteria passed independent review after isolated native checks."
 issue: https://github.com/michielvha/vh-adlc/issues/264
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
