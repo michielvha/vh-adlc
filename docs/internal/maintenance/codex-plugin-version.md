@@ -24,6 +24,10 @@ The delegated worktree started clean at `7996d7166ae00b68f3a3acf9f5dbf8f9a123ab6
 
 Before assigning the patch version, `git ls-remote origin refs/heads/main` returned `43456f811d46c6c06745a5f0b467f964f3107531`. Both manifests read `0.44.1` at that GitHub commit. The only upstream change since the first repair's base was a dependency update in `.github/workflows/release.yml`. The versioned branch `fix/codex-plugin-version-0.44.2` starts at the newer tip. The original branch retains the reviewed commits and its recorded tip `96d8ba57764bcb696be2c8e44a9d0c4b9b946a24`.
 
+### First candidate
+
+These checks used the earlier baseline, `7eaba9f087b04be9726dab44bab9828e119a9ac8`.
+
 - Against the task base plus the test edits, `bun test tests/vh-adlc/loop/plugin-version.test.ts` passed eight tests and failed both Codex cases. Each failure reported Claude Code `0.34.0` as installed and set `stale: true`.
 - After the fix, `bun test tests/vh-adlc/loop/plugin-version.test.ts tests/vh-adlc/loop/context-freshness.test.ts tests/vh-adlc/loop/settings.test.ts` passed all 59 tests. `bun test --rerun-each=10 tests/vh-adlc/loop/plugin-version.test.ts` passed all 100 executions. `git diff --check` passed.
 - Running `bun <plugin>/scripts/loop/cli.ts context --repo <checkout> --default-branch main` in the active Codex environment reproduced the false warning with the installed `0.44.0` package. A scratch copy with just the repaired script returned `running: 0.44.0` and `stale: false` without `installed` or `warning`. With the Claude marker and the real Claude install record, the original and patched copies emitted identical plugin status, including `installed: 0.34.0` and the restart warning.
@@ -40,6 +44,26 @@ Before assigning the patch version, `git ls-remote origin refs/heads/main` retur
 
   An earlier focused run at Bun's implicit five-second timeout hit a context-freshness fixture timeout. The final repeated run passed all 110 executions, and the package metadata and orchestration selection passed all 21 checks. The version gate still failed at the `0.44.1` assertion. The final native replay passed with both sets of markers in the Codex case. `git diff --check` passed.
 - The orchestrator-approved `bun test tests/vh-adlc --parallel --timeout 60000` ran to completion at `4470911581f4659ca77b5c426e0a63e1fe152f65`, before review revisions. Bun 1.4.5 exited 1 after 3,166 seconds with 4,444 passed, 164 failed, 7 skipped, and 22 errors across 289 files. The task-local log is `dist/issue-227/dist/task-state/full-checker.log`, relative to the original task worktree. The run hit the version gate, Linux-only dependencies, Mac timeouts and filesystem fixture constraints. The package metadata scan also found copied fixture manifests inside that checkout. It passed in the clean final checkout. Four representative diagram, journal, closure and runner-fixture failures reproduced from the unpatched task base in the same environment.
+
+### Version 0.44.2
+
+The versioned candidate is `056b15e287d083f08964d987e4d161f908be0d46`. GitHub still reported the same `main` tip after the checks. The version check, references and regression tests match R-3 byte for byte. The binary lock and workflow files match the current base.
+
+- Bun 1.4.5 passed all 85 checks in `bun test tests/vh-adlc/check.test.ts --timeout 60000`, including the manifest-version assertion. The independent reviewer restored both manifests to `0.44.1` in a scratch copy and saw the same assertion fail. `git diff --check origin/main HEAD` passed.
+- `bun test tests/vh-adlc/loop/plugin-version.test.ts tests/vh-adlc/loop/context-freshness.test.ts tests/vh-adlc/loop/settings.test.ts tests/vh-adlc/loop/owner-asks.test.ts --timeout 60000` passed all 74 tests. `bun test --rerun-each=10 tests/vh-adlc/loop/plugin-version.test.ts --timeout 60000` passed all 110 executions. Running the final regression test file against the unpatched current main produced eight passes and three failures. All three failures reported Claude Code's `0.34.0` as installed and set `stale: true`.
+- In disposable profiles, Codex CLI 0.172.0 and Claude Code 2.1.332 both upgraded the exact main package from `0.44.1` to the exact candidate package at `0.44.2`. Both enabled native installs matched the candidate's manifests, lock, CLI, version check and references. Codex `0.44.2` with inherited Claude markers and a separately installed Claude `0.44.1` returned `stale: false` and omitted `installed`. A retained repaired `0.44.1` also omitted `installed` after the native Codex upgrade. Claude reported `0.44.2` current and warned that the retained repaired `0.44.1` was stale. The unpatched `0.44.1` control read the Claude record in Codex and produced the false warning.
+- The four selected Mac controls reproduced on exact current main: diagram export, recovery at `init-anchor`, closure requiring Linux Bubblewrap, and the live runner's refusal of a fixture output folder inside a Git worktree. The earlier broad Mac run used a superseded commit. Its other failures remain unverified against the base. The `0.44.2` full checker is unrun.
+
+The native trial can be replayed from this checkout:
+
+```sh
+bash ../issue-227-0442-evidence/native-upgrade.sh \
+  43456f811d46c6c06745a5f0b467f964f3107531 \
+  056b15e287d083f08964d987e4d161f908be0d46 \
+  95f94ddbc41a6b0b63eeb0c1a587c9da62040bb8
+```
+
+The standard full checker is `.github/workflows/ci.yml` job `checker` on `ubuntu-latest`, with Bun 1.4.5, Go, Linux Bubblewrap and the GNU `mv` setup. It runs `bun test tests/vh-adlc --parallel --timeout 60000`. The separate `checker-macos` job runs the portable selection. CI runs on branch pushes or workflow dispatch and has no result for the local candidate.
 
 ## Reviews
 
@@ -90,6 +114,16 @@ Isolation: procedural
 NO FINDINGS
 ```
 
+### R-4
+
+Target: `056b15e287d083f08964d987e4d161f908be0d46`
+Model: `unknown`
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-The original local candidate passed focused verification and independent review. The versioned candidate is local and awaits verification and review at its new commit.
+The local `0.44.2` candidate passed its manifest gate, focused checks, native upgrade trials and independent review. A green full publication checker on the versioned candidate is pending.
