@@ -61,15 +61,18 @@ export function startSimulator(
   client: Client,
   allowlist: ReadonlySet<string>,
   next: (input: Record<string, unknown>, names: string[]) => Step | Promise<Step>,
+  { pendingIntegration = false }: { pendingIntegration?: boolean } = {},
 ) {
   let stopped = false;
   let busy = false;
   let requests = 0;
+  let receivedRequests = 0;
   const path = client === "codex" ? "/v1/responses" : "/v1/messages";
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     async fetch(request) {
       if (new URL(request.url).pathname !== path || request.method !== "POST") return new Response("Fixture endpoint only", { status: 404 });
+      receivedRequests++;
       if (stopped || busy) {
         stopped = true;
         return new Response("Fixture invocation closed", { status: 409 });
@@ -80,6 +83,7 @@ export function startSimulator(
         const names = declaredTools(input);
         const unknown = names.filter((name) => !allowlist.has(name));
         if (unknown.length) throw new Error(`unexpected model tools: ${unknown.join(", ")}`);
+        if (pendingIntegration) throw new Error("pending fixture integration");
         if (request.signal.aborted || stopped) throw new Error("fixture invocation closed");
         const step = await next(input, names);
         if (stopped) return new Response("Fixture invocation closed", { status: 409 });
@@ -99,6 +103,7 @@ export function startSimulator(
   });
   return {
     url: `http://127.0.0.1:${server.port}`,
+    get receivedRequests() { return receivedRequests; },
     refuse: () => { stopped = true; },
     close: () => server.stop(true),
   };

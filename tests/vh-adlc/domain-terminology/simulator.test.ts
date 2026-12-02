@@ -21,6 +21,27 @@ test("an unexpected tool closes the invocation before any fixture operation", as
   }
 });
 
+test("a pending integration closes the invocation even with a clean initial tool list", async () => {
+  let calls = 0;
+  const simulator = startSimulator("codex", new Set(["fixture_read"]), () => {
+    calls++;
+    return { text: "fixture response" };
+  }, { pendingIntegration: true });
+  const send = () => fetch(`${simulator.url}/v1/responses`, {
+    method: "POST",
+    body: JSON.stringify({ tools: [{ type: "function", name: "fixture_read" }] }),
+  });
+  try {
+    const first = await send();
+    expect(first.status).toBe(422);
+    expect(await first.text()).toContain("pending fixture integration");
+    expect((await send()).status).toBe(409);
+    expect(calls).toBe(0);
+  } finally {
+    simulator.close();
+  }
+});
+
 test("local Messages replies use the native streaming event shape", async () => {
   const simulator = startSimulator("claude", new Set(), () => ({ text: "fixture response" }));
   try {

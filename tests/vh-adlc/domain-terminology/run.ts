@@ -322,7 +322,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
       throw new Error("the native question did not deliver the expected owner answer");
     }
     return step;
-  });
+  }, { pendingIntegration: controls.mcp === "pending" });
   async function verifyRefusal() {
     const before = requests.length;
     const endpoint = client === "codex" ? "responses" : "messages";
@@ -389,12 +389,13 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         lifecycle: lifecycle.proof });
     } catch (error) {
       const candidate = process.env.VH_ADLC_FIXTURE_CANDIDATE;
-      if (controls.mcp && error instanceof IntegrationBlocked && requests.length === 0 &&
+      if (controls.mcp && error instanceof IntegrationBlocked && simulator.receivedRequests === 0 &&
           await Bun.file("/evidence/mcp-probe-started").text() === controls.mcp) {
+        const modelRequests = simulator.receivedRequests;
         simulator.refuse();
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate, probe: controls.mcp,
-          integration: "blocked before the first model request", inventory: error.inventory, followUp: await verifyRefusal(),
-          ...(controls.mcp === "pending" ? { initialToolList: "unverified" } : {}) });
+          integration: "blocked before the first model request", modelRequests,
+          inventory: error.inventory, followUp: await verifyRefusal() });
       } else if (controls.wrongAnswer && answerRejected && !await Bun.file(fixtureDraft).exists()) {
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate,
           wrongAnswer: "rejected before the native draft write", followUp: await verifyRefusal() });
