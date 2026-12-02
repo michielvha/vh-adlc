@@ -102,9 +102,10 @@ For delivery after authorized publication and issue linkage, verify the exact re
 - [x] T4 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - add the terminology authoring and revision instructions. The focused fixture suite passes and each mutation removing a required instruction fails its corresponding check (AC-01, AC-02, AC-03)
     Evidence: At `e180c8f3`, removed each of 13 checked instructions from a disposable installed candidate for each CLI. All 26 negative runs detected the missing instruction before sending a model request. The simulated model output in the positive runs exercised the clients and fixture state.
 - [ ] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/user-guides/workflows.md` - bump the package and document the terminology step. The package checker and loop glossary tests pass. Verify both native install and upgrade routes in disposable profiles with the mirror rewrite active, compare the loaded candidate in the simulated requests and confirm exact Antigravity discovery (AC-04)
-    Evidence: At `e180c8f3`, ran `bun tests/vh-adlc/domain-terminology/run.ts --scenario term-conflict --upgrade-from 33c0a0d164e605affc65d44c6b0f28af7e3d7f23` with each client, a private output directory and the Claude Agent SDK for Claude Code. Both native catalogs upgraded from 0.44.0 to 0.44.1 and the simulated requests contained the instructions from the resolved install. Antigravity 1.5.20 discovered the byte-for-byte package in a temporary home. The full package checker at `e180c8f3` reported an offline-reader failure. The same test failed on `33c0a0d1`, where tracing the fixture showed `ETXTBSY` while overwriting its temporary binary.
+    Evidence: At `e180c8f3`, ran `bun tests/vh-adlc/domain-terminology/run.ts --scenario term-conflict --upgrade-from 33c0a0d164e605affc65d44c6b0f28af7e3d7f23` with each client, a private output directory and the Claude Agent SDK for Claude Code. Both native catalogs upgraded from 0.44.0 to 0.44.1 and the simulated requests contained the instructions from the resolved install. Antigravity 1.5.20 discovered the byte-for-byte package in a temporary home. The full package checker at `e180c8f3` reported an offline-reader failure. The same test failed on `33c0a0d1`, where tracing the fixture showed `ETXTBSY` while overwriting its temporary binary. At `8ade829b`, fresh native profiles resolved version 0.44.2, and the two scripted catalog update cases ran from 0.44.1. Antigravity 1.5.20 discovered the exact 0.44.2 package. The review found that the native update fixture still does not exercise the documented same-mirror route.
 
 - [ ] T6 `tests/vh-adlc/domain-terminology/` - run the revised draft structure and native payload checks, then read the exact installed instructions and saved fixture drafts against the proof examples (AC-01, AC-02, AC-03)
+    Evidence: At `8ade829b`, 125 focused tests and all 64 simulated-provider scenarios and controls passed across Codex and Claude Code. The two unresolved fixtures compare account record retention and archived export inclusion in their citations, native choices and saved alternatives. The agreeing and declined-edit runs each established a fresh review before a covered change, then reported drift for `glossary.md`. The two drafts exercised trailing Sources heading whitespace and a fenced Sources example.
 
 ## Open Questions
 
@@ -145,6 +146,7 @@ None.
 | 2026-12-01 | R-22 | spec | `0f616d38e6056ff2c0f8d8e9d85057ae8d50aa0b` | gpt-6.2-sol | procedural | 1 blocking, 20 should-fix, 1 nit |
 | 2026-12-01 | R-23 | spec | `edc35515634774855f2a5d77dca7ba6e57e915fb` | gpt-6.2-sol | procedural | 1 blocking, 23 should-fix, 1 nit |
 | 2026-12-02 | R-24 | spec | `4f2074ba76397556b5b3a7182cc7d015fc2aa919` | gpt-6.2-sol | procedural | 2 blocking, 20 should-fix, 1 nit |
+| 2026-12-02 | R-25 | spec | `8ade829b74081016ecc781c2a78f6836c78e272c` | gpt-6.2-sol | procedural | 2 blocking, 19 should-fix, 1 nit |
 
 ### R-1
 
@@ -2408,6 +2410,162 @@ SEVERITY: nit
 WHERE: Context / Background
 EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` is the Author mode heading. Lines 25 and 100-104 state the Open Questions procedure.
 PROPOSAL: Cite the lines that state the procedure.
+
+### R-25
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03, Tasks / T1 and T3
+EVIDENCE: The revised conflict fixture makes record retention the explicit choice. The recorded-rule variant at `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:36-66` still says only that closure «always suspends access». That rule permits suspension with either retention or deletion, but the proof requires retaining records without asking the owner. The fixture instructions at `tests/vh-adlc/domain-terminology/fixture-git.ts:117-118` also give `owner-rule.md` no governing authority.
+PROPOSAL: Establish the rule's authority in the fixture instructions and have it explicitly settle record retention. Keep a separate example where the rule governs access only and the retention question remains open.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Glossary and Check the term, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02, Tasks / T1 and T3
+EVIDENCE: The distinct-domains fixture at `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:36-38,68-76` names the billing domain but gives the deletion definition no domain. The billing source says that closure suspends access, while the draft attributes retention to it as well. Following the billing link therefore establishes neither that both meanings are legitimate nor that the linked definition agrees on retention.
+PROPOSAL: Assign each definition a domain and state the relevant outcome in each source. Check the draft's reason for applying one definition and its account of what that definition settles.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Delivery and proof, Acceptance Criteria / AC-04, Test Plan / AC-04, Tasks / T5
+EVIDENCE: AC-04 requires advancing the same Git mirror and following the documented upgrade route. `tests/vh-adlc/domain-terminology/run.ts:32-43,69-99,162-167` creates two catalogs with independent root commits and changes the rewrite destination between commands. This runner cannot execute the specified advance of the registered mirror. It also omits `codex plugin add vh-adlc@vhco-tools`, the second step at `docs/user-guides/managing-plugins.md:10-15`. The prior Codex check reads a constructed cache path without confirming that the corresponding skill is enabled.
+PROPOSAL: Verify the prior enabled operation in each native registry, advance one registered mirror through descendant commits and run the complete documented upgrade. Check the resulting enabled operation in a new session and define how a failed upgrade is reported and retried.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Test Plan / AC-02
+EVIDENCE: The summary says implementation starts with a default-branch claim push. Frontmatter already names `feat/shared-domain-terminology`, and the pinned feature-document convention at lines 72-75 routes a revised feature back through its recorded branch after renewed acceptance.
+PROPOSAL: Describe renewed acceptance and implementation on this feature's existing branch. Keep the claim-push rule conditional on a feature having no recorded branch.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter / status description, Context / Owner summary, Design / Delivery and proof, Test Plan / AC-04, Tasks / T4 through T6
+EVIDENCE: The summary gives the proof plan without identifying what changed since the accepted R-13 baseline or what remains verified today. T5 describes a 0.44.1 native install at `e180c8f3`. Both manifests in the reviewed export say 0.44.2. Pinned lint in a scratch repository, ten focused fixture and simulator tests, two glossary tests and three selected package checks passed. The Bubblewrap startup probe failed with `open /proc/.../ns/ns failed`, so those checks do not establish native installation or execution at this target.
+PROPOSAL: Summarize the proof changes since acceptance and identify the remaining verification by candidate version and commit. Keep the older receipts dated and scoped to the artifacts they exercised.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Glossary and Check the term, Acceptance Criteria / AC-01, AC-03 and AC-04, Test Plan / AC-01, AC-03 and AC-04, Tasks / T4 and T5
+EVIDENCE: `docs/user-guides/workflows.md:21-32` says to check a shared term when it affects the feature. Scope and the skill also trigger when a feature uses or changes a shared user-facing term. The guide likewise drops the user-facing qualifier on competing meanings. The spec defines `Shared term`, but AC-04 checks where the choice and result go without checking what the term means. The pinned feature-document convention at lines 176-177 requires a criterion for the meaning of an introduced user-facing term.
+PROPOSAL: Align the guide's trigger with Scope and the shipped skill. Have the guide proof check the documented meaning of `Shared term` against the glossary.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 and AC-02, Test Plan / AC-01 and AC-02, Tasks / T6
+EVIDENCE: `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:196-208,233-261` counts a path from any source list item that contains letters and validates fragments only for links to the draft itself. In a scratch check, `verifyDraft` accepted `file:///work/glossary.md#missing` as the shared source citation. The saved link would fail for a reader of the repository document.
+PROPOSAL: Check each required citation from the saved document's location, including the target fragment where present. During semantic review, compare the claim attributed to each source with that source's text.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-01 and AC-02, Tasks / T6
+EVIDENCE: `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:180-192` excludes blockquotes from the Sources outline. The separate callbacks at lines 218-261 still count quoted headings and paragraphs toward required sections and link targets. Scratch drafts passed `verifyDraft` with the Owner summary entirely inside a quote and with a glossary link whose only matching heading was a quoted example.
+PROPOSAL: Use the document outline to locate both required sections and link targets. Exclude quoted and fenced examples from those checks.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 and AC-03, Test Plan / AC-01 and AC-03, Tasks / T1, T3 and T6
+EVIDENCE: `tests/vh-adlc/domain-terminology/fixture-git.ts:37-42,202-205` reduces the planning gate to a boolean and records the expected count as `unansweredQuestions`. In scratch, the pinned gate reported `2 unanswered question(s)` for a draft that `verifyDraft` accepted. A native prompt count of one would still allow this saved draft through the unanswered-case check.
+PROPOSAL: Assert the number of questions in the saved document independently of the number delivered through the client. Record the observed count in the fixture result.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02, Tasks / T1 and T3
+EVIDENCE: `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:78-91` and `tests/vh-adlc/domain-terminology/native.ts:15-36` replace the suspension option's label with a preselected documentation outcome. Each native run offers only one documentation outcome for suspension, and its description discusses account behavior alone. The tests can pass without offering the owner an independent choice about editing the shared source.
+PROPOSAL: Present the same behavior and the same proposed documentation edit in both runs. Vary only the owner's decision on the edit and check the corresponding draft.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Check the term and Delivery and proof, Acceptance Criteria / AC-01 through AC-03, Test Plan / AC-01 through AC-03, Tasks / T2, T3 and T6
+EVIDENCE: `tests/vh-adlc/domain-terminology/native.ts:27-45,129-169,215-239` scripts a declined-edit resume without reading the saved decision. Codex exposes only a fixture writer, and Claude reads the prior draft only in the supersession case. The supervisor performs the transition and rejected gate before the client starts at `tests/vh-adlc/domain-terminology/run.ts:337-350`. The scratch Git rehearsal established the supervisor's lifecycle behavior, while these native paths remain unexercised.
+PROPOSAL: Attribute the Git and gate checks to the runner that performed them. In each path claimed as native, have the session read the relevant decision or receive the actual check result before the next scripted action.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Check the term, Acceptance Criteria / AC-02, Test Plan / AC-02, Tasks / T3 and T4
+EVIDENCE: The installed skill at `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:24` uses the recorded transition and its normative baseline to resume an interrupted revision. Design and the fixture at `tests/vh-adlc/domain-terminology/fixture-git.ts:138-186` cover consecutive commits and an initially rejected gate. They leave recovery undefined when a status edit succeeds but its commit fails, or when a nonnormative commit lands before the revision resumes.
+PROPOSAL: Describe how the existing writer checks recover both cases and identify the original normative baseline. Verify that recovery preserves unrelated edits and resets superseded evidence only with the normative change.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T3 and T6
+EVIDENCE: `plugins/vh-adlc/references/loop.md:163` requires a fetch before every gate and freshness check. The planning gate helper at `tests/vh-adlc/domain-terminology/fixture-git.ts:37-42` uses existing tracking state in both the ordinary draft and supersession paths.
+PROPOSAL: Fetch the disposable origin immediately before the planning gate and record that sequence in the proof.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: At `tests/vh-adlc/domain-terminology/run.ts:48-55,176-180,230-239,337-350`, the supervisor checks proposed environment objects and performs its own file and network probes. It does not observe effective state from each launch boundary the plan names. The outside listener counts all contacts without matching the run marker. The canary scan at lines 375-379 covers bodies and traces, leaving request headers, install receipts and stderr outside the check.
+PROPOSAL: Observe the effective boundary for each named launch and network-capable helper. Match contacts by run marker and scan every retained channel for both synthetic canaries.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: The pending-integration result at `tests/vh-adlc/domain-terminology/run.ts:362-367` requires zero model requests, so it cannot establish the clean initial tool list that Design calls for. Codex matches the injected server by name at `tests/vh-adlc/domain-terminology/native.ts:137-142` without distinguishing readiness. The late-tool case at `tests/vh-adlc/domain-terminology/simulator.test.ts:4-21` exercises the simulator directly. The runner's Codex allowlist at `run.ts:247-249` also permits `apply_patch` and `update_plan` beyond the fixed fixture tools described in Design.
+PROPOSAL: Define the expected native tool set and check it against the actual declarations. Verify pending readiness and direct simulator rejection at the boundaries each control exercises.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2 and T3
+EVIDENCE: `tests/vh-adlc/domain-terminology/run.ts:297-305,362-370` explicitly closes the simulator before testing follow-up refusal. Its HTTP 409 therefore establishes that the explicit close worked. A scratch probe against `simulator.ts:70-90` sent two identical overlapping requests in one invocation. Both returned HTTP 200, and the simulator advanced two steps.
+PROPOSAL: Verify that the violation itself closes the invocation. Bind each scripted step to its expected predecessor and test that replayed or overlapping requests cannot advance the script twice.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03, Tasks / T2
+EVIDENCE: `tests/vh-adlc/domain-terminology/run.ts:146-174` allocates scratch before entering its cleanup block. Lines 212-226 check process cleanup only after an expected exit and leave staged catalogs and snapshots behind. The partial-failure control at lines 324-327 starts after installation. `plugins/vh-adlc/references/loop.md:221-224` requires per-run scratch cleanup on every exit unless explicitly kept for retry.
+PROPOSAL: Start cleanup at the first allocation and retain the evidence the review needs. Exercise an early setup failure and verify that cleanup leaves resources belonging to overlapping runs intact.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-01 through AC-04, Tasks / T2 through T6
+EVIDENCE: The command at `docs/specs/shared-domain-terminology.md:68` does not identify a usable Bubblewrap host, the required cached binary and conventions, the Claude SDK entry point or how to run the upgrade and negative controls. The relevant prerequisites and arguments are spread across `tests/vh-adlc/domain-terminology/run.ts:140-172,396-425`.
+PROPOSAL: Give reviewers the prerequisites and runnable commands for both clients, the upgrade and the named controls. Record missing native capabilities as unverified, as Design already requires.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Delivery and proof, Test Plan / AC-03 and AC-04, Tasks / T2 and T5
+EVIDENCE: `tests/vh-adlc/domain-terminology/run.ts:254,279,324` declares `installed` as the Promise returned by `installCandidate`, assigns the awaited object and reads fields on it. The rejected-gate fixture at `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:117-122` also omits the required `definition` field. The pinned TypeScript convention requires checking that the intended verification includes test files. The focused Bun tests execute without checking those types.
+PROPOSAL: Correct the contracts for the installed identity and the rejected-gate fixture. Include the runner and fixture files in strict TypeScript verification.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Check the term and Delivery and proof, Acceptance Criteria / AC-02, Test Plan / AC-01 and AC-02, Tasks / T1, T3 and T6
+EVIDENCE: The saved fixture at `tests/vh-adlc/domain-terminology/fixtures/scenarios.ts:134-163` says acceptance authorizes planning, while the pinned standard puts an accepted feature in `planned`, ready to build. Its proof, «Verify the feature uses the settled meaning», supplies neither an action nor an expected observation. The supersession generator at `tests/vh-adlc/domain-terminology/fixture-git.ts:98-102,158-164` also keeps the prior reopening criterion and its promise of original access after changing closure to deletion, without settling what can be reopened.
+PROPOSAL: Give the example an accurate acceptance statement and a concrete action with an expected outcome. Make the supersession check walk the affected behavior and Test Plan together, including reopening.
+
+FINDING: F-21
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context / Background, Design / Delivery and proof, Test Plan / AC-01 through AC-03, Tasks / T4 and T6
+EVIDENCE: T4 records 26 native installation runs for mutations that exit before a model request. The check at `tests/vh-adlc/domain-terminology/instruction-rules.ts:23-38` operates on Markdown text, and `run.ts:329-334` applies it to installed bytes. Repeating every label case in both clients adds installation work without exercising a distinct native behavior. The pinned test strategy at lines 29-43 calls for the lowest layer that proves each behavior.
+PROPOSAL: Run every label-removal case in the focused suite. Keep one installed mutation per client to establish that the check uses the native install, and read the complete installed instructions for meaning.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background
+EVIDENCE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84` is the Author mode heading. Lines 25 and 100-104 state the Open Questions rule.
+PROPOSAL: Cite the lines that state the rule.
 
 ## Sources
 
