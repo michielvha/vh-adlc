@@ -13,8 +13,8 @@ Use vh-adlc to repair this regression and finish locally.
 
 The generic `vh-adlc` entry reads lifecycle intake, which inspects the request and
 repository and selects a procedure. The candidate package combines this entry,
-eleven engineering operations, five content operations, one host-cleanup
-operation and one coordination operation, giving nineteen skills. Check
+eleven engineering operations, six content operations, one host-cleanup
+operation and one coordination operation, giving twenty skills. Check
 [compatibility](../reference/compatibility.md) for the lifecycle trials and limits
 on your host.
 
@@ -59,6 +59,7 @@ see [installation](../get-started/installation.md).
 | Documentation drift | `vh-adlc-docs-drift` | Audit the configured corpus, resolve selected stale docs-audit PRs and freshly review selected post-merge closures. |
 | Documentation truth review | `vh-adlc-docs-truth` | Review factual claims in selected docs or agent instructions, or show recorded verification freshness. |
 | Article and product copy | `vh-adlc-blog` | Draft, revise or review articles, announcements and community copy, with a rehearsal of reader actions. |
+| Portable session handoff | `vh-adlc-handoff` | Return a copyable Markdown note from the current conversation for the owner to review and save. |
 | Clean | `vh-adlc-clean` | Plan and remove what killed runs left in `/tmp` and the project's temp root; Compose projects and kind clusters only on request. |
 | Orchestrate | `vh-adlc-orchestrate` | Drive a workstream of sub-sessions: admit work the host can carry, keep a ledger and status passes, route owner decisions and close sessions without losing work. Changes no feature status. |
 
@@ -253,6 +254,19 @@ build and test entry points can take their temp directory from
 [clean reference](../../plugins/vh-adlc/references/clean.md) give the format and
 the report, and [installation](../get-started/installation.md#host-cleanup) the
 binary and the allow rules.
+
+## Portable session handoff
+
+In the Codex CLI, select and submit `vh-adlc:vh-adlc-handoff` from the plugin.
+In Claude Code, submit `/vh-adlc:vh-adlc-handoff`. The skill uses facts already
+in the conversation and returns one Markdown source block in the reply. Copy it,
+review the details and save it in a private location you choose.
+
+In a fresh session, use the note as a reference and state your current request.
+Select the intended workspace and recheck anything the note marks stale or
+unknown. A note carries context. Use the ordinary feature workflow to verify current
+permissions and obtain any required writer handoff in the receiving session.
+Antigravity installation covers discovery of the shared skill.
 
 ## Articles and promotion
 
