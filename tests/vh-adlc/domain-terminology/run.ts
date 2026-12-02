@@ -162,7 +162,6 @@ async function observeCleanup(evidence: string, info: string, control: Controls[
   const metadata = JSON.parse(readFileSync(info, "utf8")) as { "child-pid": number };
   const pid = metadata["child-pid"];
   if (!Number.isSafeInteger(pid) || pid <= 1) throw new Error("invalid isolated child PID");
-  if (!existsSync(join(evidence, "profile-created"))) throw new Error("the isolated profile was not observed");
   const deadline = Date.now() + 2000;
   while (existsSync(`/proc/${pid}`) && Date.now() < deadline) await Bun.sleep(25);
   if (existsSync(`/proc/${pid}`)) throw new Error("the owned PID namespace did not exit");
@@ -266,18 +265,20 @@ async function runInNamespace(client: Client, scenario: string, run: string, evi
     process.stdout.write(`${run}\n`);
     try {
       const exit = await child.exited;
+      const cleanupError = await observeCleanup(evidence, info, controls.cleanup, exit).catch((error: unknown) => error);
       const controlledExit = controls.cleanup === "partial"
         ? exit === 1 && existsSync(ready)
         : controls.cleanup ? injected && exit !== 0 : exit === 0;
       for (const entry of readdirSync(evidence, { withFileTypes: true })) {
         if (entry.isFile() && containsHostCanary(readFileSync(join(evidence, entry.name), "utf8"))) {
-          throw new Error(`host canary reached retained fixture evidence: ${entry.name}`);
+          throw new Error(`host canary reached retained fixture evidence: ${entry.name}`, { cause: cleanupError });
         }
       }
       if (!controlledExit || contacts !== 1 || unmatchedContacts !== 0) {
-        throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`);
+        throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`, { cause: cleanupError });
       }
-      await observeCleanup(evidence, info, controls.cleanup, exit);
+      if (cleanupError) throw cleanupError;
+      if (!existsSync(join(evidence, "profile-created"))) throw new Error("the isolated profile was not observed");
       writeReceipt(join(evidence, "boundaries.json"), {
         outsideControlReached: true, outsideContacts: contacts, unmatchedContacts,
         launches: readFileSync(join(evidence, "launches.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)),
