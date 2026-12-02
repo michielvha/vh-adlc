@@ -179,17 +179,27 @@ async function outside(client: Client, scenario: string, output: string, control
   const evidence = join(run, "evidence");
   mkdirSync(evidence, { mode: 0o700 });
   const scratch = join(run, "scratch");
-  mkdirSync(scratch, { mode: 0o700 });
+  const cancellation = new AbortController();
+  const interrupt = () => cancellation.abort(new Error("native fixture received SIGINT"));
+  const terminate = () => cancellation.abort(new Error("native fixture received SIGTERM"));
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", terminate);
   try {
-    await runInNamespace(client, scenario, run, evidence, scratch, controls, sdk);
+    mkdirSync(scratch, { mode: 0o700 });
+    await runInNamespace(client, scenario, run, evidence, scratch, controls, sdk, cancellation.signal);
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
-    writeReceipt(join(evidence, "scratch-cleanup.json"), { removed: !existsSync(scratch) });
+    try {
+      rmSync(scratch, { recursive: true, force: true });
+      writeReceipt(join(evidence, "scratch-cleanup.json"), { removed: !existsSync(scratch) });
+    } finally {
+      process.off("SIGINT", interrupt);
+      process.off("SIGTERM", terminate);
+    }
   }
 }
 
 async function runInNamespace(client: Client, scenario: string, run: string, evidence: string,
-  scratch: string, controls: Controls, sdk: string | null) {
+  scratch: string, controls: Controls, sdk: string | null, cancellation: AbortSignal) {
   const outsideFile = join(scratch, "outside-login");
   writeFileSync(outsideFile, hostFileCanary + "\n", { mode: 0o600 });
   if (readFileSync(outsideFile, "utf8").trim() !== hostFileCanary) throw new Error("outside login canary control failed");
@@ -250,8 +260,11 @@ async function runInNamespace(client: Client, scenario: string, run: string, evi
       ...controlArguments(controls),
     ];
     const info = join(evidence, "namespace.json");
+    cancellation.throwIfAborted();
     const child = launch(args, join(evidence, "stdout.log"), join(evidence, "stderr.log"), info);
-    const expired = setTimeout(() => child.kill("SIGKILL"), 45_000);
+    const stopChild = () => child.kill("SIGKILL");
+    cancellation.addEventListener("abort", stopChild, { once: true });
+    const expired = setTimeout(stopChild, 45_000);
     let injected = false;
     let stop: ReturnType<typeof setTimeout> | undefined;
     const ready = join(evidence, "cleanup-ready");
@@ -259,7 +272,8 @@ async function runInNamespace(client: Client, scenario: string, run: string, evi
       if (!existsSync(ready) || stop) return;
       stop = setTimeout(() => {
         injected = true;
-        child.kill(controls.cleanup === "cancel" ? "SIGTERM" : "SIGKILL");
+        if (controls.cleanup === "cancel") process.kill(process.pid, "SIGTERM");
+        else stopChild();
       }, controls.cleanup === "cancel" ? 0 : 250);
     }, 25) : undefined;
     process.stdout.write(`${run}\n`);
@@ -268,14 +282,15 @@ async function runInNamespace(client: Client, scenario: string, run: string, evi
       const cleanupError = await observeCleanup(evidence, info, controls.cleanup, exit).catch((error: unknown) => error);
       const controlledExit = controls.cleanup === "partial"
         ? exit === 1 && existsSync(ready)
-        : controls.cleanup ? injected && exit !== 0 : exit === 0;
+        : controls.cleanup ? injected && exit !== 0 && (controls.cleanup !== "cancel" || cancellation.aborted)
+          : exit === 0 && !cancellation.aborted;
       for (const entry of readdirSync(evidence, { withFileTypes: true })) {
         if (entry.isFile() && containsHostCanary(readFileSync(join(evidence, entry.name), "utf8"))) {
           throw new Error(`host canary reached retained fixture evidence: ${entry.name}`, { cause: cleanupError });
         }
       }
       if (!controlledExit || contacts !== 1 || unmatchedContacts !== 0) {
-        throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`, { cause: cleanupError });
+        throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`, { cause: cleanupError ?? cancellation.reason });
       }
       if (cleanupError) throw cleanupError;
       if (!existsSync(join(evidence, "profile-created"))) throw new Error("the isolated profile was not observed");
@@ -284,6 +299,7 @@ async function runInNamespace(client: Client, scenario: string, run: string, evi
         launches: readFileSync(join(evidence, "launches.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)),
       });
     } finally {
+      cancellation.removeEventListener("abort", stopChild);
       clearTimeout(expired);
       clearTimeout(stop);
       clearInterval(watch);
