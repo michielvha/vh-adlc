@@ -73,7 +73,7 @@ function activeCodexSkill(data: unknown, path: string) {
 
 export async function inspectCodexSkill(env: Record<string, string>, path: string) {
   const child = Bun.spawn(["/runtime/codex", "app-server"], { env, stdin: "pipe", stdout: "pipe", stderr: "ignore" });
-  const lines = createInterface({ input: Readable.fromWeb(child.stdout) });
+  const lines = createInterface({ input: Readable.from(child.stdout.values()) });
   const send = (request: object) => {
     child.stdin.write(JSON.stringify(request) + "\n");
     child.stdin.flush();
@@ -99,7 +99,7 @@ export async function inspectCodexSkill(env: Record<string, string>, path: strin
 }
 
 export async function runCodex(
-  args: string[], env: Record<string, string>, scenario: string, installedPath: string, draft: string, trace: Event[],
+  args: string[], env: Record<string, string>, scenario: string, installedPath: string, draft: string, trace: unknown[],
   probe?: McpProbe, wrongAnswer = false,
 ) {
   const probeArgs = probe

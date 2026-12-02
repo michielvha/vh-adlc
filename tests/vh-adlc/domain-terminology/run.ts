@@ -24,7 +24,7 @@ type Controls = {
   cleanup?: "cancel" | "timeout" | "partial";
 };
 
-function runFixed(args: string[], cwd: string, env = modelGitEnv, input?: Uint8Array) {
+function runFixed(args: string[], cwd: string, env: Record<string, string> = modelGitEnv, input?: Uint8Array) {
   const result = Bun.spawnSync(args, { cwd, env, stdin: input, stdout: "pipe", stderr: "pipe", timeout: 20_000 });
   if (result.exitCode !== 0) throw new Error(`${args[0]} ${args[1]}: ${result.stderr.toString().trim()}`);
   return result.stdout;
@@ -49,7 +49,9 @@ type CheckBoundary = (stage: string, env: Record<string, string>) => Promise<voi
 async function installCandidate(client: Client, controls: Controls, check: CheckBoundary) {
   const cli = `/runtime/${client}`;
   const output: Record<string, string> = {};
-  const profile = client === "codex" ? { CODEX_HOME: "/tmp/codex" } : { CLAUDE_CONFIG_DIR: "/tmp/claude" };
+  const profile: Record<string, string> = client === "codex"
+    ? { CODEX_HOME: "/tmp/codex" }
+    : { CLAUDE_CONFIG_DIR: "/tmp/claude" };
   const env = { ...modelGitEnv, ...profile, PATH: "/runtime:/usr/bin", HOME: "/tmp/native-home", GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: `url.file://${catalogMirror}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
   async function invoke(label: string, ...args: string[]) {
@@ -428,7 +430,8 @@ if (import.meta.main) {
   const { client, scenario, output } = values;
   if ((client !== "codex" && client !== "claude") || !scenario) throw new Error("expected --client codex|claude --scenario <name>");
   const probe = values["probe-mcp"];
-  if (probe !== undefined && ((probe !== "ready" && probe !== "pending") || scenario !== "term-conflict")) {
+  const mcp = probe === "ready" || probe === "pending" ? probe : undefined;
+  if (probe !== undefined && (!mcp || scenario !== "term-conflict")) {
     throw new Error("--probe-mcp ready|pending requires --scenario term-conflict");
   }
   const mutation = values["probe-mutation"];
@@ -444,7 +447,7 @@ if (import.meta.main) {
   if (cleanup && ((cleanup !== "cancel" && cleanup !== "timeout" && cleanup !== "partial") || scenario !== "startup")) {
     throw new Error("--probe-cleanup cancel|timeout|partial requires --scenario startup");
   }
-  const controls = { mcp: probe, mutation: mutation as InstructionRule | undefined, upgradeFrom,
+  const controls: Controls = { mcp, mutation: mutation as InstructionRule | undefined, upgradeFrom,
     wrongAnswer: values["probe-answer"], cleanup: cleanup as Controls["cleanup"] };
   if (controlArguments(controls).filter((arg) => arg.startsWith("--")).length > 1) throw new Error("run one control per fixture");
   if (values.isolated) {
