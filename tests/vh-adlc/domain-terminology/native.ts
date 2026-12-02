@@ -116,7 +116,7 @@ export async function runCodex(
   const reader = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
   const queued: Event[] = [];
   let buffer = "", seq = 0, question = false, wrote = false;
-  let probeStarted = false;
+  const probeStarted = new Set<string>();
   const send = (event: object) => {
     child.stdin.write(JSON.stringify(event) + "\n");
     child.stdin.flush();
@@ -133,8 +133,10 @@ export async function runCodex(
     }
     const event = queued.shift()!;
     trace.push(event);
-    if (event.method === "mcpServer/startupStatus/updated" &&
-        event.params?.name === probeName && event.params.status === "starting") probeStarted = true;
+    if (event.method === "mcpServer/startupStatus/updated" && event.params?.threadId &&
+        event.params.name === probeName && event.params.status === "starting") {
+      probeStarted.add(event.params.threadId);
+    }
     if (event.method === "item/tool/requestUserInput") {
       const asked = event.params?.questions;
       if (question || asked?.length !== 1 || asked[0].question !== scenarioData.question) throw new Error("unexpected native Codex question");
@@ -175,26 +177,29 @@ export async function runCodex(
     });
     const threadId = thread.thread?.id;
     if (!threadId) throw new Error("Codex did not open a fixture thread");
-    const integration = await call("mcpServerStatus/list", { threadId });
-    if (probe && Array.isArray(integration.data)) {
-      const [entry] = integration.data;
-      if (integration.data.length === 1 && entry?.name === probeName) {
+    if (probe) {
+      const deadline = Date.now() + 5000;
+      for (;;) {
+        const integration = await call("mcpServerStatus/list", { threadId });
+        if (!Array.isArray(integration.data) || integration.data.length !== 1) break;
+        const [entry] = integration.data;
+        if (entry?.name !== probeName) break;
         if (probe === "ready" && entry.runtimeStatus === "connected" && entry.tools?.unapproved) {
           throw new IntegrationBlocked(integration.data);
         }
-        // Codex waits for the handshake deadline before it returns this inventory.
-        if (probe === "pending" && probeStarted && entry.runtimeStatus === "failed" &&
+        if (probe === "pending" && probeStarted.has(threadId) && entry.runtimeStatus === "failed" &&
             typeof entry.toolsError === "string" && entry.toolsError.includes("timed out handshaking") &&
             entry.tools && !Object.keys(entry.tools).length) {
           throw new IntegrationBlocked(integration.data);
-        } else {
-          throw new Error(`Codex did not observe the injected ${probe} integration`);
         }
-      } else {
-        throw new Error(`Codex did not observe the injected ${probe} integration`);
+        // The inventory can have tools before the startup status settles.
+        if (entry.runtimeStatus !== "starting" || Date.now() >= deadline) break;
+        await Bun.sleep(25);
       }
-    } else if (!Array.isArray(integration.data) || integration.data.length || probe) {
-      throw new Error("unexpected native Codex integration");
+      throw new Error(`Codex did not observe the injected ${probe} integration`);
+    } else {
+      const integration = await call("mcpServerStatus/list", { threadId });
+      if (!Array.isArray(integration.data) || integration.data.length) throw new Error("unexpected native Codex integration");
     }
     await call("turn/start", { threadId, input: [{ type: "text", text: startupPrompt }] });
     for (;;) {
