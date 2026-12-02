@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "The revised proof plan is ready for independent review. It separates native tool delivery from what the saved draft means."
+status: planned
+status_description: "The owner accepted the revised proof plan after independent spec review."
 issue: null
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
@@ -149,6 +149,7 @@ None.
 | 2026-12-02 | R-25 | spec | `8ade829b74081016ecc781c2a78f6836c78e272c` | gpt-6.2-sol | procedural | 2 blocking, 19 should-fix, 1 nit |
 | 2026-12-02 | R-26 | spec | `003bdd68e33f38b0994a7dd0131a6f70fbd64d0c` | gpt-6.2-sol | procedural | 1 blocking, 20 should-fix, 1 nit |
 | 2026-12-02 | R-27 | spec | `18a867bb5d8a9c5a4ea634cdad310862a28b4ed7` | gpt-6.2-sol | procedural | 21 should-fix, 1 nit |
+| 2026-12-02 | R-27 | spec | `18a867bb5d8a9c5a4ea634cdad310862a28b4ed7` | n/a | n/a | accepted by owner |
 
 ### R-1
 
