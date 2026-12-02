@@ -59,16 +59,18 @@ async function installCandidate(client: Client, controls: Controls) {
     output[label] = runFixed(guardedCommand(label, [cli, "plugin", ...args]), "/work", env).toString();
     return output[label];
   }
-  function installedSkill(catalog: string) {
+  function catalogSkill(catalog: string) {
     const manifest = JSON.parse(readFileSync(`${catalog}/plugins/vh-adlc/plugin.json`, "utf8")) as { version: string };
     if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) throw new Error("invalid fixture package version");
-    const directory = `/tmp/${client}/plugins/cache/vhco-tools/vh-adlc/${manifest.version}`;
+    const contents = readFileSync(`${catalog}/plugins/vh-adlc/${skillRelative}`, "utf8");
+    return { version: manifest.version, contents, sha256: createHash("sha256").update(contents).digest("hex") };
+  }
+  function installedSkill(expected: ReturnType<typeof catalogSkill>) {
+    const directory = `/tmp/${client}/plugins/cache/vhco-tools/vh-adlc/${expected.version}`;
     const path = `${directory}/${skillRelative}`;
     const contents = readFileSync(path, "utf8");
-    if (contents !== readFileSync(`${catalog}/plugins/vh-adlc/${skillRelative}`, "utf8")) {
-      throw new Error("installed skill bytes differ from catalog");
-    }
-    return { path, directory, contents, version: manifest.version, sha256: createHash("sha256").update(contents).digest("hex") };
+    if (contents !== expected.contents) throw new Error("installed skill bytes differ from catalog");
+    return { ...expected, path, directory, contents };
   }
   const initial = controls.upgradeFrom ? "/previous" : "/catalog";
   runFixed(["git", "clone", "--quiet", "--bare", "--no-local", initial, catalogMirror], "/work", gitEnv);
@@ -98,10 +100,14 @@ async function installCandidate(client: Client, controls: Controls) {
     const details = await invoke(`${label}:skills`, "details", "vh-adlc@vhco-tools");
     if (!/\bvh-adlc-spec\b/.test(details)) throw new Error("Claude Code did not discover the expected skill");
   }
-  const prior = controls.upgradeFrom ? installedSkill(initial) : undefined;
+  const candidate = catalogSkill("/catalog");
+  const prior = controls.upgradeFrom ? installedSkill(catalogSkill(initial)) : undefined;
   let advanced: string | undefined;
   if (prior) {
     await checkEnabled("prior inventory", prior);
+    if (prior.version === candidate.version || prior.sha256 === candidate.sha256) {
+      throw new Error("the installed prior skill matches the candidate version or bytes");
+    }
     mirrorGit("fetch", "--quiet", "/catalog", "refs/heads/main");
     const tree = mirrorGit("rev-parse", "FETCH_HEAD^{tree}");
     advanced = mirrorGit("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
@@ -115,11 +121,8 @@ async function installCandidate(client: Client, controls: Controls) {
       throw new Error(`${client} upgrade failed in the disposable profile from ${prior.version}; rerun from the same prior commit in a fresh profile`, { cause });
     }
   }
-  const installed = installedSkill("/catalog");
+  const installed = installedSkill(candidate);
   await checkEnabled("candidate inventory", installed);
-  if (prior && (prior.version === installed.version || prior.sha256 === installed.sha256)) {
-    throw new Error("the fixture did not upgrade from a distinct prior skill");
-  }
   writeReceipt("/evidence/install.json", { output, mirror: { url: catalogURL, path: catalogMirror, before, advanced },
     prior: prior && { version: prior.version, sha256: prior.sha256 },
     candidate: { version: installed.version, sha256: installed.sha256 }, upgradeFrom: controls.upgradeFrom });
