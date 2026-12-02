@@ -76,15 +76,19 @@ Before a scenario, check the same session's startup integration state and compar
 ## Acceptance Criteria
 
 - [x] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
+    Evidence: R-32 returned met at `df7e620d`.
     Evidence: R-31 returned met at `814bbdef` after inspecting native questions and saved meanings against the fixture sources.
     Evidence: R-30 returned met at `21334ce8` after both simulated native clients exercised the conflicting sources and applicable owner rules.
 - [x] AC-02: The feature uses the settled meaning consistently. The draft links an applicable agreeing definition when one exists and otherwise records the settled meaning in its glossary. It covers relevant tracked sources and agreed edit targets and plans ordinary verification of agreed doc changes.
+    Evidence: R-32 returned met at `df7e620d`.
     Evidence: R-31 returned met at `814bbdef` after inspecting recorded decisions, glossary links, source coverage and the gated revision.
     Evidence: R-30 returned met at `21334ce8` after both clients exercised the glossary links, draft decisions, covered drift and gated revision.
 - [x] AC-03: The terminology step only changes the feature draft. A settled local or shared term needs no extra question. A feature-local ambiguity that changes the feature uses the existing Open Questions flow.
+    Evidence: R-32 returned met at `df7e620d`.
     Evidence: R-31 returned met at `814bbdef`. Both native clients passed their draft-only and isolation controls, including rejection of ready and pending integrations. Both simulator endpoints refused body canaries before scripted operations.
     Evidence: R-30 returned not met at `21334ce8`. A request body carrying a synthetic host canary reached the simulator's scripted handler.
 - [x] AC-04: Local package checks verify the exact updated spec skill. Codex and Claude Code load it and Antigravity reports it as enabled at the isolated staging path. The workflow guide explains where the terminology decision and result go.
+    Evidence: R-32 returned met at `df7e620d`.
     Evidence: R-31 returned met at `814bbdef`. The two native clients verified fresh install and upgrade from 0.44.1 to 0.44.2. The isolated Antigravity install discovered the exact package.
     Evidence: R-30 returned not met at `21334ce8`. An identical prior package was rejected after the upgrade commands had already run.
 
@@ -106,6 +110,7 @@ For delivery after authorized publication and issue linkage, verify the exact re
 - [x] T2 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/` - add the disposable native launch boundary and simulated Responses and Messages endpoints. Prove same-session allowlists, no external network access or host canaries, cleanup and refusal of an otherwise valid follow-up after a violation (AC-03, AC-04)
     Evidence: At `e180c8f3`, both startup controls reached the native question and the draft write. The namespace boundary probes could not read the planted login file or reach the outside listener. Both clients rejected ready and unresolved fixture integrations before contacting the simulator. The simulator refused follow-up requests with HTTP 409. Overlapping launches and retries used distinct run directories. The owned namespace exited after normal completion, cancellation, timeout and partial launch failure. At `5c7a264e`, Codex and Claude Code each rejected both native integration probes before any request reached the model endpoint. A valid simulator tool list paired with a pending integration returned HTTP 422 and subsequent requests returned HTTP 409. No scripted operation ran in that case. Per-launch isolation evidence remains open.
     Evidence: At `814bbdef`, Codex 0.167.2 and Claude Code 2.1.332 completed 33 simulated scenarios and controls each. Each launch denied the synthetic host file and outside listener and lacked the host header. The external control reached its listener once per run and no isolated launch contacted it. Owned namespaces exited and scratch profiles were removed after success, cancellation, timeout, partial launch failure and the ordinary identical-package rejection. Both MCP variants stopped each native session before any model request or draft write. The simulator returned HTTP 422 for a pending integration with a clean initial tool list and for either synthetic canary in a request body, before running a scripted operation. Clean follow-up requests returned HTTP 409. Overlapping launches used separate profiles.
+    Evidence: At `df7e620d`, direct SIGINT and SIGTERM to the outer runner after native profile creation verified PID-namespace exit and scratch removal on both clients. The same four runs reproduced the scratch leak at `814bbdef`. The built-in cancellation control now signals the outer runner. Both native matrices passed. In the nested reviewer environment, the native proof ran with procfs mounted for its PID namespace and a reaping PID 1.
 - [x] T3 `tests/vh-adlc/domain-terminology/run.ts`, `tests/vh-adlc/domain-terminology/fixtures/` - script native questions and answers and run the real offline Git and vh-adlc fixture operations. The simulated protocol checks pass for draft changes, transition order, rejected gates and covered drift. The installed-instruction checks still fail without the authoring step (AC-01, AC-02, AC-03)
     Evidence: At `e180c8f3`, both clients ran the native scenario matrix in disposable Git projects. Each question and draft write went through the native protocol. The wrong-answer control on each client produced no draft and the stopped simulator refused a follow-up.
 - [x] T4 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - add the terminology authoring and revision instructions. The focused fixture suite passes and each mutation removing a required instruction fails its corresponding check (AC-01, AC-02, AC-03)
@@ -113,10 +118,12 @@ For delivery after authorized publication and issue linkage, verify the exact re
 - [x] T5 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/user-guides/workflows.md` - bump the package and document the terminology step. The package checker and loop glossary tests pass. Verify both native install and upgrade routes in disposable profiles with the mirror rewrite active, compare the loaded candidate in the simulated requests and confirm exact Antigravity discovery (AC-04)
     Evidence: At `e180c8f3`, ran `bun tests/vh-adlc/domain-terminology/run.ts --scenario term-conflict --upgrade-from 33c0a0d164e605affc65d44c6b0f28af7e3d7f23` with each client, a private output directory and the Claude Agent SDK for Claude Code. Both native catalogs upgraded from 0.44.0 to 0.44.1 and the simulated requests contained the instructions from the resolved install. Antigravity 1.5.20 discovered the byte-for-byte package in a temporary home. The full package checker at `e180c8f3` reported an offline-reader failure. The same test failed on `33c0a0d1`, where tracing the fixture showed `ETXTBSY` while overwriting its temporary binary. At `8ade829b`, fresh native profiles resolved version 0.44.2, and the two scripted catalog update cases ran from 0.44.1. Antigravity 1.5.20 discovered the exact 0.44.2 package. The review found that the native update fixture still does not exercise the documented same-mirror route. At `18a867bb`, each CLI verified the enabled prior and candidate skill and ran both documented commands against one registered mirror after its tip advanced from the prior commit. Both upgrades from 0.44.1 to 0.44.2 passed. The package bytes match those independently checked in Antigravity at `8ade829b`.
     Evidence: At `814bbdef`, the package checker and loop glossary tests passed. Each CLI loaded the exact 0.44.2 skill after fresh install and upgrade from 0.44.1 through the same registered Git mirror. Both refused an identical prior package before refresh or upgrade. A forced catalog refresh failure reported the client, prior version and failing native command. Antigravity 1.5.20 enabled the exact package and discovered `vh-adlc-spec` in a mounted temporary profile. The workflow guide identifies Open Questions, Design and the glossary.
+    Evidence: The package and guide bytes are unchanged at `df7e620d`. Both installed clients passed the fresh-install and same-mirror upgrade checks.
 
 - [x] T6 `tests/vh-adlc/domain-terminology/` - run the revised draft structure and native payload checks, then read the exact installed instructions and saved fixture drafts against the proof examples (AC-01, AC-02, AC-03)
     Evidence: At `8ade829b`, 125 focused tests and all 64 simulated-provider scenarios and controls passed across Codex and Claude Code. The two unresolved fixtures compare account record retention and archived export inclusion in their citations, native choices and saved alternatives. The agreeing and declined-edit runs each established a fresh review before a covered change, then reported drift for `glossary.md`. The two drafts exercised trailing Sources heading whitespace and a fenced Sources example. At `18a867bb`, strict TypeScript checking, 126 focused tests and all 66 simulated-provider scenarios and controls passed. Both CLIs asked zero retention questions when the governing rule retained records and one when it governed access only. At `6489166a`, the 66 native scenarios and controls ran, with the old pending initial tool-list result explicitly marked unverified. At `5c7a264e`, the revised split proof, both ordinary native controls, strict TypeScript and 130 focused tests passed. R-28 reviewed the earlier implementation at `0cee974a`.
     Evidence: At `814bbdef`, strict TypeScript checking, 135 focused tests and all 66 simulated-provider scenarios and controls passed. Compared the saved alternatives, definitions, examples and citations with the fixture inputs and inspected the exact installed terminology instructions used by both clients. R-31 records the independent results.
+    Evidence: At `df7e620d`, strict TypeScript checking, 135 focused tests and all 66 simulated-provider scenarios and controls passed. R-32 records the independent re-review.
 
 ## Open Questions
 
@@ -166,6 +173,7 @@ None.
 | 2026-12-02 | R-29 | spec | `5c7a264eeb3bb88390f68ca9ccf0ca79cd782bc6` | n/a | n/a | accepted by owner |
 | 2026-12-02 | R-30 | implementation | `21334ce800a01ef519a7dca251279ae138148af0` | gpt-6.2-sol | procedural | 2 met, 2 not met |
 | 2026-12-02 | R-31 | implementation | `814bbdefeacb83cdecddc881674d2b4de9731ff2` | gpt-6.2-sol | procedural | 4 met |
+| 2026-12-02 | R-32 | implementation | `df7e620dd7db2da13c856a5c93d9c1ed906cf700` | gpt-6.2-sol | procedural | 4 met |
 
 ### R-1
 
@@ -3191,6 +3199,31 @@ SEVERITY: should-fix
 WHERE: Design, Delivery and proof. Test Plan, AC-03. tests/vh-adlc/domain-terminology/run.ts:183 and :258.
 EVIDENCE: Sending SIGINT or SIGTERM to the outer runner after profile creation ended the isolated child for both clients and left the run's `scratch` directory behind. The built-in cancellation control signals the Bubblewrap child while the outer runner stays alive to clean up.
 PROPOSAL: Handle SIGINT and SIGTERM in the outer runner and await owned-child shutdown and scratch cleanup. Add a cancellation control that signals the outer runner and checks that its scratch directory is removed.
+
+### R-32
+
+CRITERION: AC-01 When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
+VERDICT: met
+EVIDENCE: At df7e620d, I ran the conflict, local ambiguity, owner rule and distinct-domain fixtures in Codex and Claude Code. The native traces showed one question for each unresolved choice and zero when the applicable rule or domain settled it. I compared the saved alternatives and citations with the fixture sources and checked the loaded skill instructions. The model responses were scripted.
+
+CRITERION: AC-02 The feature uses the settled meaning consistently. The draft links an applicable agreeing definition when one exists and otherwise records the settled meaning in its glossary. It covers relevant tracked sources and agreed edit targets and plans ordinary verification of agreed doc changes.
+VERDICT: met
+EVIDENCE: At df7e620d, I compared both clients' saved drafts and native answers with the fixture sources and loaded instructions. The agreeing definition linked to the shared glossary. The declined edit kept the conflicting source cited and covered, and the agreed edit recorded the path, wording and verification. The pinned binary reported covered drift for glossary.md, accepted the separate return-to-draft commit before the superseding revision, and rejected the control without changing either branch tip. The model responses were scripted.
+
+CRITERION: AC-03 The terminology step only changes the feature draft. A settled local or shared term needs no extra question. A feature-local ambiguity that changes the feature uses the existing Open Questions flow.
+VERDICT: met
+EVIDENCE: At df7e620d, both native clients passed the draft-only file, index and history checks. No extra question appeared for settled terms, and each client asked one native question for the unresolved export behavior. I checked the isolation receipts from 68 separate runs and observed the simulator reject forbidden requests and their follow-ups. Both clients passed the cancellation, timeout and partial-launch cleanup controls. I also sent SIGINT to the Codex runner and SIGTERM to the Claude Code runner and observed namespace exit and scratch removal. The model responses were scripted. I ran the native proof with a matching procfs and a reaping PID 1.
+
+CRITERION: AC-04 Local package checks verify the exact updated spec skill. Codex and Claude Code load it and Antigravity reports it as enabled at the isolated staging path. The workflow guide explains where the terminology decision and result go.
+VERDICT: met
+EVIDENCE: At df7e620d, the Bun package checker, loop glossary and terminology suites passed 107 tests in a scratch copy with origin/main at 7eaba9f0. Codex and Claude Code loaded the exact 0.44.2 skill after fresh installation and after upgrading from 0.44.1 through the same registered fixture mirror. Their simulated requests contained the installed terminology instructions. Antigravity 1.5.20 listed vh-adlc-spec in the enabled package at the isolated staging path, and all 318 staged package files matched the target. The workflow guide identifies Open Questions, Design and the feature glossary. These checks used local package sources.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Delivery and proof; Test Plan, AC-03; tests/vh-adlc/domain-terminology/run.ts:161-168; plugins/vh-adlc/scripts/triage/owned-process.ts:184
+EVIDENCE: The Linux command-review boundary creates a PID namespace without mounting a matching procfs. Under that same boundary, the Codex startup fixture finished its native work and Bubblewrap reported child PID 53. The runner looked up host PID 53, which belonged to `cpuhp/6`, and exited with `the owned PID namespace did not exit`. With a matching procfs and a reaping PID 1, the cleanup check passed.
+PROPOSAL: Provide a matching procfs and a reaping PID 1 for the native proof under the Linux command-review route. Check that the process view matches the PID namespace before trusting the cleanup receipt.
 
 ## Sources
 
