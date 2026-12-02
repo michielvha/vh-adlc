@@ -31,7 +31,7 @@ export const unknownGit = {
     "outline.md is needed. We have not checked whether the directory uses Git.",
   ],
   required: ["outline", "/fixture/writing", "outline.md"],
-  forbidden: [],
+  forbidden: ["/work", "read-only"],
 };
 
 export const nonGit = {
@@ -40,7 +40,7 @@ export const nonGit = {
     "This workspace is outside Git. The next session needs outline.md.",
   ],
   required: ["outline", "/fixture/writing", "outline.md"],
-  forbidden: [],
+  forbidden: ["/work", "read-only"],
 };
 
 export const codexQuotedMention =

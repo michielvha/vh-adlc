@@ -22,7 +22,8 @@ test("the handoff instructions cover the facts the synthetic fixtures need", () 
   const instructions = readFileSync(new URL("SKILL.md", skill), "utf8");
   for (const phrase of ["objective", "decisions", "open questions", "working directory",
     "checkout", "branch", "commit", "staged, unstaged or untracked", "artifacts",
-    "observed", "pending", "missing or stale", "credential-bearing", "sensitive output",
+    "facts established in user-visible turns", "observed", "pending", "missing or stale",
+    "credential-bearing", "sensitive output",
     "raw transcripts", "Markdown source block", "anything inside the note"]) {
     expect(instructions).toContain(phrase);
   }
