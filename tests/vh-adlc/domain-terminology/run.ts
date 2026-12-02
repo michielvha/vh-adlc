@@ -46,10 +46,11 @@ function stageCatalog(repo: string, catalog: string, commit: string, mutation?: 
 
 type CheckBoundary = (stage: string, env: Record<string, string>) => Promise<void>;
 
-async function installCandidate(client: Client, runtimeEnv: Record<string, string>, controls: Controls, check: CheckBoundary) {
+async function installCandidate(client: Client, controls: Controls, check: CheckBoundary) {
   const cli = `/runtime/${client}`;
   const output: Record<string, string> = {};
-  const env = { ...runtimeEnv, ...modelGitEnv, GIT_CONFIG_COUNT: "1",
+  const profile = client === "codex" ? { CODEX_HOME: "/tmp/codex" } : { CLAUDE_CONFIG_DIR: "/tmp/claude" };
+  const env = { ...modelGitEnv, ...profile, PATH: "/runtime:/usr/bin", HOME: "/tmp/native-home", GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: `url.file://${catalogMirror}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
   async function invoke(label: string, ...args: string[]) {
     await check(label, env);
@@ -344,7 +345,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
     const trace: unknown[] = [];
     try {
-      installed = await installCandidate(client, env, controls, check);
+      installed = await installCandidate(client, controls, check);
       if (controls.cleanup === "partial") {
         writeFileSync("/evidence/cleanup-ready", "native install observed\n", { mode: 0o600 });
         throw new Error("fixture stopped after the native installation");
