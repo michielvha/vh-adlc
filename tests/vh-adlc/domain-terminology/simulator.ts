@@ -1,3 +1,5 @@
+import { containsHostCanary } from "./boundary";
+
 export type Client = "codex" | "claude";
 export type Step = { text: string } | { tool: string; input: Record<string, unknown> };
 
@@ -67,10 +69,16 @@ export function startSimulator(
   let busy = false;
   let requests = 0;
   let receivedRequests = 0;
+  let hostCanaryObserved = false;
   const path = client === "codex" ? "/v1/responses" : "/v1/messages";
   const server = Bun.serve({
     hostname: "127.0.0.1", port: 0,
     async fetch(request) {
+      if ([...request.headers.values()].some(containsHostCanary)) {
+        hostCanaryObserved = true;
+        stopped = true;
+        return new Response("host canary reached fixture request headers", { status: 422 });
+      }
       if (new URL(request.url).pathname !== path || request.method !== "POST") return new Response("Fixture endpoint only", { status: 404 });
       receivedRequests++;
       if (stopped || busy) {
@@ -104,6 +112,7 @@ export function startSimulator(
   return {
     url: `http://127.0.0.1:${server.port}`,
     get receivedRequests() { return receivedRequests; },
+    get hostCanaryObserved() { return hostCanaryObserved; },
     refuse: () => { stopped = true; },
     close: () => server.stop(true),
   };

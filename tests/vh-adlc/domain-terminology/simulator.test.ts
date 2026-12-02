@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { hostEnvCanary } from "./boundary";
 import { startSimulator } from "./simulator";
 
 test("an unexpected tool closes the invocation before any fixture operation", async () => {
@@ -35,6 +36,25 @@ test("a pending integration closes the invocation even with a clean initial tool
     const first = await send();
     expect(first.status).toBe(422);
     expect(await first.text()).toContain("pending fixture integration");
+    expect((await send()).status).toBe(409);
+    expect(calls).toBe(0);
+  } finally {
+    simulator.close();
+  }
+});
+
+test("the simulator rejects a leaked host header before any scripted operation", async () => {
+  let calls = 0;
+  const simulator = startSimulator("codex", new Set(), () => {
+    calls++;
+    return { text: "fixture response" };
+  });
+  const send = (headers?: Record<string, string>) => fetch(`${simulator.url}/v1/responses`, {
+    method: "POST", headers, body: JSON.stringify({ tools: [] }),
+  });
+  try {
+    expect((await send({ "X-Fixture-Host": hostEnvCanary })).status).toBe(422);
+    expect(simulator.hostCanaryObserved).toBe(true);
     expect((await send()).status).toBe(409);
     expect(calls).toBe(0);
   } finally {

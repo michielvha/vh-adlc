@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fixtureBin, guardedCommand } from "./boundary";
 import { baseFixtureInstructions, docsPin, featureDocument, ownerSummary, scenarioDraft, scenarios, sourceClaims, verifyDraft } from "./fixtures/scenarios";
 
 const project = "/work";
@@ -7,7 +8,7 @@ const origin = "/tmp/fixture-origin.git";
 const feature = featureDocument;
 const branch = "feat/fixture-meaning";
 const env = {
-  PATH: "/usr/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ALLOW_PROTOCOL: "file",
+  PATH: `${fixtureBin}:/usr/bin`, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ALLOW_PROTOCOL: "file",
   GIT_AUTHOR_NAME: "Fixture", GIT_COMMITTER_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid",
   GIT_COMMITTER_EMAIL: "fixture@example.invalid", XDG_CACHE_HOME: "/knowledge",
 };
@@ -23,7 +24,7 @@ function git(...args: string[]) {
 }
 
 function gate(...args: string[]) {
-  const result = Bun.spawnSync(["/runtime/vh-adlc", ...args, "--repo", project, "--plugin-pin", docsPin],
+  const result = Bun.spawnSync(guardedCommand("vh-adlc helper", ["/runtime/vh-adlc", ...args, "--repo", project, "--plugin-pin", docsPin]),
     { cwd: project, env, stdout: "pipe", stderr: "pipe", timeout: 15_000 });
   if (!result.stdout.byteLength) throw new Error(`fixture binary failed: ${result.stderr}`);
   return JSON.parse(result.stdout.toString()) as {

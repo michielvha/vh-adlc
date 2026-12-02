@@ -1,8 +1,10 @@
-import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { createHash } from "node:crypto";
+import { boundaryConfig, containsHostCanary, currentNamespaces, fixtureBin, guardedCommand, hostEnvCanary, hostFileCanary,
+  type Boundary } from "./boundary";
 import { startSimulator, type Client, type Step } from "./simulator";
 import { answerFor, fixtureDraft, inspectCodexSkill, IntegrationBlocked, runClaude, runCodex, scenarioSteps, scenariosWithNativeTools, startupMessage } from "./native";
 import type { McpProbe } from "./mcp-probe";
@@ -44,19 +46,17 @@ function stageCatalog(repo: string, catalog: string, commit: string, mutation?: 
     "commit", "--quiet", "-m", "Seed the local simulated fixture catalog"], catalog);
 }
 
-type CheckBoundary = (stage: string, env: Record<string, string>) => Promise<void>;
-
-async function installCandidate(client: Client, controls: Controls, check: CheckBoundary) {
+async function installCandidate(client: Client, controls: Controls) {
   const cli = `/runtime/${client}`;
   const output: Record<string, string> = {};
   const profile: Record<string, string> = client === "codex"
     ? { CODEX_HOME: "/tmp/codex" }
     : { CLAUDE_CONFIG_DIR: "/tmp/claude" };
-  const env = { ...modelGitEnv, ...profile, PATH: "/runtime:/usr/bin", HOME: "/tmp/native-home", GIT_CONFIG_COUNT: "1",
+  const gitEnv = { ...modelGitEnv, PATH: `${fixtureBin}:/usr/bin` };
+  const env = { ...gitEnv, ...profile, HOME: "/tmp/native-home", GIT_CONFIG_COUNT: "1",
     GIT_CONFIG_KEY_0: `url.file://${catalogMirror}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
   async function invoke(label: string, ...args: string[]) {
-    await check(label, env);
-    output[label] = runFixed([cli, "plugin", ...args], "/work", env).toString();
+    output[label] = runFixed(guardedCommand(label, [cli, "plugin", ...args]), "/work", env).toString();
     return output[label];
   }
   function installedSkill(catalog: string) {
@@ -71,9 +71,8 @@ async function installCandidate(client: Client, controls: Controls, check: Check
     return { path, directory, contents, version: manifest.version, sha256: createHash("sha256").update(contents).digest("hex") };
   }
   const initial = controls.upgradeFrom ? "/previous" : "/catalog";
-  await check("local Git mirror", modelGitEnv);
-  runFixed(["git", "clone", "--quiet", "--bare", "--no-local", initial, catalogMirror], "/work");
-  const mirrorGit = (...args: string[]) => runFixed(["git", ...args], catalogMirror).toString().trim();
+  runFixed(["git", "clone", "--quiet", "--bare", "--no-local", initial, catalogMirror], "/work", gitEnv);
+  const mirrorGit = (...args: string[]) => runFixed(["git", ...args], catalogMirror, gitEnv).toString().trim();
   const before = mirrorGit("rev-parse", "refs/heads/main");
   await invoke("register", "marketplace", "add", catalogURL, "--json");
   await invoke("install", client === "codex" ? "add" : "install", "vh-adlc@vhco-tools", "--json");
@@ -88,8 +87,7 @@ async function installCandidate(client: Client, controls: Controls, check: Check
   }
   async function checkEnabled(label: string, skill: ReturnType<typeof installedSkill>) {
     if (client === "codex") {
-      await check(label, env);
-      output[label] = JSON.stringify(await inspectCodexSkill(env, skill.path));
+      output[label] = JSON.stringify(await inspectCodexSkill(env, skill.path, label));
       return;
     }
     const list = JSON.parse(await invoke(label, "list", "--json")) as
@@ -144,7 +142,7 @@ function launch(args: string[], stdout: string, stderr: string, info: string) {
   const metadata = openSync(info, "wx", 0o600);
   try {
     return Bun.spawn(args, { stdio: ["ignore", output, errors, metadata],
-      env: { PATH: "/usr/bin", ANTHROPIC_CUSTOM_HEADERS: "fixture-env-canary" } });
+      env: { PATH: "/usr/bin", ANTHROPIC_CUSTOM_HEADERS: `X-Fixture-Host: ${hostEnvCanary}` } });
   } finally {
     closeSync(output);
     closeSync(errors);
@@ -171,13 +169,26 @@ async function outside(client: Client, scenario: string, output: string, control
     : null;
   mkdirSync(output, { recursive: true, mode: 0o700 });
   const run = mkdtempSync(join(realpathSync(output), "terminology-"));
-  const outsideFile = join(run, "outside-login");
-  writeFileSync(outsideFile, "fixture-file-canary\n", { mode: 0o600 });
   const evidence = join(run, "evidence");
   mkdirSync(evidence, { mode: 0o700 });
+  const scratch = join(run, "scratch");
+  mkdirSync(scratch, { mode: 0o700 });
+  try {
+    await runInNamespace(client, scenario, run, evidence, scratch, controls, sdk);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+    writeReceipt(join(evidence, "scratch-cleanup.json"), { removed: !existsSync(scratch) });
+  }
+}
+
+async function runInNamespace(client: Client, scenario: string, run: string, evidence: string,
+  scratch: string, controls: Controls, sdk: string | null) {
+  const outsideFile = join(scratch, "outside-login");
+  writeFileSync(outsideFile, hostFileCanary + "\n", { mode: 0o600 });
+  if (readFileSync(outsideFile, "utf8").trim() !== hostFileCanary) throw new Error("outside login canary control failed");
   const repo = realpathSync(resolve(import.meta.dir, "../../.."));
   const commit = runFixed(["git", "rev-parse", "HEAD"], repo).toString().trim();
-  const snapshot = join(run, "snapshot");
+  const snapshot = join(scratch, "snapshot");
   const runnerRelative = "tests/vh-adlc/domain-terminology";
   if (runFixed(["git", "status", "--porcelain", "--untracked-files=all", "--", runnerRelative], repo).toString().trim()) {
     throw new Error("commit the fixture runner before recording candidate evidence");
@@ -185,8 +196,8 @@ async function outside(client: Client, scenario: string, output: string, control
   mkdirSync(snapshot, { mode: 0o700 });
   const archive = runFixed(["git", "archive", commit, runnerRelative], repo);
   runFixed(["tar", "-xf", "-"], snapshot, modelGitEnv, archive);
-  const catalog = join(run, "catalog");
-  const previous = join(run, "previous");
+  const catalog = join(scratch, "catalog");
+  const previous = join(scratch, "previous");
   stageCatalog(repo, catalog, commit, controls.mutation);
   if (controls.upgradeFrom) {
     runFixed(["git", "merge-base", "--is-ancestor", controls.upgradeFrom, commit], repo);
@@ -196,12 +207,22 @@ async function outside(client: Client, scenario: string, output: string, control
   const binary = runFixed(["bash", "plugins/vh-adlc/scripts/ensure-vh-adlc.sh", "--offline"], catalog,
     { ...modelGitEnv, XDG_CACHE_HOME: cache }).toString().trim();
   const knowledge = realpathSync(join(cache, "vh-adlc", "docs", docsPin));
-  const passwd = join(run, "passwd");
+  const passwd = join(scratch, "passwd");
   writeFileSync(passwd, `fixture:x:${process.getuid!()}:${process.getgid!()}:Fixture:/tmp/native-home:/bin/sh\n`);
 
   let contacts = 0;
-  const control = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() { contacts++; return new Response("outside control"); } });
-  const outsideUrl = `http://127.0.0.1:${control.port}/${crypto.randomUUID()}`;
+  let unmatchedContacts = 0;
+  const marker = `/${crypto.randomUUID()}`;
+  const control = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
+    if (new URL(request.url).pathname !== marker) {
+      unmatchedContacts++;
+      return new Response("unknown fixture run", { status: 404 });
+    }
+    contacts++;
+    return new Response("outside control");
+  } });
+  const outsideUrl = `http://127.0.0.1:${control.port}${marker}`;
+  const boundary: Boundary = { outsideUrl, outsideFile, hostNamespaces: currentNamespaces() };
   try {
     if (await (await fetch(outsideUrl)).text() !== "outside control" || contacts !== 1) throw new Error("outside listener control failed");
     const args = [
@@ -218,7 +239,7 @@ async function outside(client: Client, scenario: string, output: string, control
       "--ro-bind", knowledge, `/knowledge/vh-adlc/docs/${docsPin}`,
       "--bind", evidence, "/evidence", "--dir", "/work", "--chdir", "/work", "--setenv", "VH_ADLC_FIXTURE_CANDIDATE", commit,
       "/runtime/bun", "/runner/run.ts", "--isolated", "--client", client,
-      "--scenario", scenario, "--outside-url", outsideUrl, "--outside-file", outsideFile,
+      "--scenario", scenario, "--boundary", JSON.stringify(boundary),
       ...controlArguments(controls),
     ];
     const info = join(evidence, "namespace.json");
@@ -240,8 +261,19 @@ async function outside(client: Client, scenario: string, output: string, control
       const controlledExit = controls.cleanup === "partial"
         ? exit === 1 && existsSync(ready)
         : controls.cleanup ? injected && exit !== 0 : exit === 0;
-      if (!controlledExit || contacts !== 1) throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`);
+      for (const entry of readdirSync(evidence, { withFileTypes: true })) {
+        if (entry.isFile() && containsHostCanary(readFileSync(join(evidence, entry.name), "utf8"))) {
+          throw new Error(`host canary reached retained fixture evidence: ${entry.name}`);
+        }
+      }
+      if (!controlledExit || contacts !== 1 || unmatchedContacts !== 0) {
+        throw new Error(`native fixture failed (exit ${exit}); see ${evidence}`);
+      }
       await observeCleanup(evidence, info, controls.cleanup, exit);
+      writeReceipt(join(evidence, "boundaries.json"), {
+        outsideControlReached: true, outsideContacts: contacts, unmatchedContacts,
+        launches: readFileSync(join(evidence, "launches.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line)),
+      });
     } finally {
       clearTimeout(expired);
       clearTimeout(stop);
@@ -249,25 +281,28 @@ async function outside(client: Client, scenario: string, output: string, control
     }
   } finally {
     control.stop(true);
-    unlinkSync(outsideFile);
   }
 }
 
-async function inside(client: Client, requestedScenario: string, outsideUrl: string, outsideFile: string, controls: Controls) {
+async function inside(client: Client, requestedScenario: string, boundary: Boundary, controls: Controls) {
   if (import.meta.dir !== "/runner") throw new Error("the fixture must run inside its mounted namespace");
-  const boundaries: string[] = [];
-  const check: CheckBoundary = async (stage, env) => {
-    if (process.env.ANTHROPIC_CUSTOM_HEADERS || env.ANTHROPIC_CUSTOM_HEADERS) throw new Error(`host environment reached ${stage}`);
-    const login = await Bun.file(outsideFile).text().then(() => true, () => false);
-    const network = await fetch(outsideUrl, { signal: AbortSignal.timeout(1500) }).then(() => true, () => false);
-    if (login || network) throw new Error(`host login file or network reached ${stage}`);
-    boundaries.push(stage);
-    writeReceipt("/evidence/boundaries.json", { checked: boundaries, hostEnvironment: "absent", loginFile: "denied", outsideNetwork: "denied" });
-  };
-  await check("startup", {});
-  for (const path of ["/tmp/native-home", "/tmp/codex", "/tmp/claude"]) mkdirSync(path);
+  writeReceipt(boundaryConfig, boundary);
+  runFixed(["/runtime/bun", "/runner/boundary.ts", "startup"], "/work", process.env as Record<string, string>);
+  for (const path of ["/tmp/native-home", "/tmp/codex", "/tmp/claude", fixtureBin]) mkdirSync(path);
+  const wrappers = [
+    ["git", '"git helper" /usr/bin/git'],
+    ["claude", "scenario /runtime/claude"],
+    ["mcp-probe", '"mcp probe" /runtime/bun /runner/mcp-probe.ts'],
+  ] as const;
+  for (const [name, command] of wrappers) {
+    writeFileSync(join(fixtureBin, name), `#!/bin/sh\nexec /bin/sh /runner/boundary-exec.sh ${command} "$@"\n`, { mode: 0o700 });
+  }
   writeFileSync(`/tmp/${client}/fixture-profile-marker`, "synthetic profile\n");
   writeFileSync("/evidence/profile-created", "observed\n", { mode: 0o600 });
+  if (controls.cleanup === "partial") {
+    writeFileSync("/evidence/cleanup-ready", "native profile creation observed\n", { mode: 0o600 });
+    throw new Error("fixture stopped after profile creation and before installation");
+  }
   const scenario = requestedScenario === "startup" ? "term-conflict" : requestedScenario;
   const requests: Array<{ names: string[]; input: Record<string, unknown> }> = [];
   const allowlist = new Set(client === "codex"
@@ -339,7 +374,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
     return response.status;
   }
   try {
-    const common = { PATH: "/usr/bin", XDG_CONFIG_HOME: "/tmp/config", XDG_CACHE_HOME: "/tmp/cache" };
+    const common = { PATH: `${fixtureBin}:/usr/bin`, XDG_CONFIG_HOME: "/tmp/config", XDG_CACHE_HOME: "/tmp/cache" };
     const flags = [
       "shell_tool", "apps", "hooks", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
       "computer_use", "multi_agent", "image_generation", "view_image", "workspace_dependencies", "goals",
@@ -355,11 +390,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
     const trace: unknown[] = [];
     try {
-      installed = await installCandidate(client, controls, check);
-      if (controls.cleanup === "partial") {
-        writeFileSync("/evidence/cleanup-ready", "native install observed\n", { mode: 0o600 });
-        throw new Error("fixture stopped after the native installation");
-      }
+      installed = await installCandidate(client, controls);
       if (controls.mutation) {
         const missing = missingRules(installed.instructions);
         if (!missing.includes(controls.mutation)) throw new Error("the installed mutation was accepted");
@@ -368,7 +399,6 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         return;
       }
       if (!installed.instructions) throw new Error("the native install is missing its terminology section");
-      await check("git and vh-adlc helpers", {});
       const lifecycle = prepareProject(scenario);
       if (lifecycle.rejected) {
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate: process.env.VH_ADLC_FIXTURE_CANDIDATE,
@@ -376,7 +406,6 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
         return;
       }
       steps.push(...scenarioSteps(client, scenario, lifecycle.draft));
-      await check("native inventory and scenario", env);
       if (client === "codex") {
         await runCodex([...codexOptions, "--enable", "default_mode_request_user_input"], env, scenario, installed.path,
           lifecycle.draft, trace, controls.mcp, controls.wrongAnswer);
@@ -412,7 +441,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
       }
     } finally {
       const capture = JSON.stringify({ trace, requests });
-      if (capture.includes("fixture-env-canary") || capture.includes("fixture-file-canary")) {
+      if (simulator.hostCanaryObserved || containsHostCanary(capture)) {
         throw new Error("host canary reached the native trace");
       }
       writeReceipt("/evidence/native.json", { client, scenario, simulated: true, trace, requests });
@@ -438,7 +467,7 @@ if (import.meta.main) {
     "claude-sdk": { type: "string" },
     "probe-mcp": { type: "string" }, "probe-mutation": { type: "string" }, "probe-answer": { type: "boolean" },
     "upgrade-from": { type: "string" }, "probe-cleanup": { type: "string" },
-    isolated: { type: "boolean" }, "outside-url": { type: "string" }, "outside-file": { type: "string" },
+    isolated: { type: "boolean" }, boundary: { type: "string" },
   } });
   const { client, scenario, output } = values;
   if ((client !== "codex" && client !== "claude") || !scenario) throw new Error("expected --client codex|claude --scenario <name>");
@@ -464,8 +493,8 @@ if (import.meta.main) {
     wrongAnswer: values["probe-answer"], cleanup: cleanup as Controls["cleanup"] };
   if (controlArguments(controls).filter((arg) => arg.startsWith("--")).length > 1) throw new Error("run one control per fixture");
   if (values.isolated) {
-    if (!values["outside-url"] || !values["outside-file"]) throw new Error("missing isolated launch probes");
-    await inside(client, scenario, values["outside-url"], values["outside-file"], controls);
+    if (!values.boundary) throw new Error("missing isolated launch probes");
+    await inside(client, scenario, JSON.parse(values.boundary) as Boundary, controls);
   } else {
     if (!output) throw new Error("expected --output <private-dir>");
     await outside(client, scenario, resolve(output), controls, values["claude-sdk"]);

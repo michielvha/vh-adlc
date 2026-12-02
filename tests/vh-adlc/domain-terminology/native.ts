@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
+import { fixtureBin, guardedCommand } from "./boundary";
 import { definitionChoices, docEditChoices, featureDocument, scenarios } from "./fixtures/scenarios";
 import type { Client, Step } from "./simulator";
 import { probeName, type McpProbe } from "./mcp-probe";
@@ -73,8 +74,9 @@ function activeCodexSkill(data: unknown, path: string) {
   return skill;
 }
 
-export async function inspectCodexSkill(env: Record<string, string>, path: string) {
-  const child = Bun.spawn(["/runtime/codex", "app-server"], { env, stdin: "pipe", stdout: "pipe", stderr: "ignore" });
+export async function inspectCodexSkill(env: Record<string, string>, path: string, stage: string) {
+  const child = Bun.spawn(guardedCommand(stage, ["/runtime/codex", "app-server"]),
+    { env, stdin: "pipe", stdout: "pipe", stderr: "ignore" });
   const lines = createInterface({ input: Readable.from(child.stdout.values()) });
   const send = (request: object) => {
     child.stdin.write(JSON.stringify(request) + "\n");
@@ -105,9 +107,9 @@ export async function runCodex(
   probe?: McpProbe, wrongAnswer = false,
 ) {
   const probeArgs = probe
-    ? ["-c", `mcp_servers.${probeName}={command="/runtime/bun",args=["/runner/mcp-probe.ts","${probe}"],startup_timeout_sec=3}`]
+    ? ["-c", `mcp_servers.${probeName}={command="${fixtureBin}/mcp-probe",args=["${probe}"],startup_timeout_sec=3}`]
     : [];
-  const child = Bun.spawn(["/runtime/codex", "app-server", ...args, ...probeArgs], {
+  const child = Bun.spawn(guardedCommand("scenario", ["/runtime/codex", "app-server", ...args, ...probeArgs]), {
     env, stdin: "pipe", stdout: "pipe", stderr: "pipe",
   });
   const errors = new Response(child.stderr).text();
@@ -265,13 +267,13 @@ export async function runClaude(
   const session = query({
     prompt: input(),
     options: {
-      cwd: "/work", env, pathToClaudeCodeExecutable: "/runtime/claude", model: "claude-sonnet-4-6", abortController,
+      cwd: "/work", env, pathToClaudeCodeExecutable: `${fixtureBin}/claude`, model: "claude-sonnet-4-6", abortController,
       permissionMode: "default", tools: ["AskUserQuestion", "Write", "Skill", ...(scenario === "supersede-decision" ? ["Read"] : [])],
       settingSources: ["user"],
       extraArgs: { restricted: null, settings: "/tmp/claude/settings.json",
         "strict-mcp-config": null, "permission-prompts": "host", "no-session-persistence": null },
       ...(probe ? { mcpServers: { [probeName]: {
-        type: "stdio", command: "/runtime/bun", args: ["/runner/mcp-probe.ts", probe],
+        type: "stdio", command: `${fixtureBin}/mcp-probe`, args: [probe],
       } } } : {}),
       canUseTool(name: string, input: Record<string, unknown>) {
         if (name === "Skill" && input.skill === "vh-adlc:vh-adlc-spec") return { behavior: "allow", updatedInput: input };
