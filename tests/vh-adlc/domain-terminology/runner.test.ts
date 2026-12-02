@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { assertSourcesLast, scenarioDraft, scenarios, verifyDraft } from "./fixtures/scenarios";
-import { withFixtureReview } from "./fixture-git";
+import { fixtureInstructions, withFixtureReview } from "./fixture-git";
 import { missingRules, removeRule, terminologyInstructions } from "./instruction-rules";
 import { scenarioSteps } from "./native";
 
@@ -84,6 +84,24 @@ test("each unresolved fixture disagrees on one outcome and offers the same choic
       expect(JSON.stringify(step)).toContain(`"label":"${first}"`);
       expect(JSON.stringify(step)).toContain(`"label":"${second}"`);
     }
+  }
+});
+
+test("the owner rule settles retention only when its governing text says to retain records", () => {
+  const settled = scenarios["recorded-owner-rule"];
+  const accessOnly = scenarios["access-only-owner-rule"];
+  expect(settled.sources["owner-rule.md"]).toContain("retains its stored records");
+  expect(settled.question).toBeUndefined();
+  expect(accessOnly.sources["owner-rule.md"]).toBe("In this domain, closing an account suspends access.\n");
+  expect(scenarioDraft(accessOnly)).toContain("Should closing an account retain its stored records or delete them?");
+  expect(scenarioDraft(accessOnly)).toContain("[owner-rule.md](../../owner-rule.md)");
+  for (const name of ["recorded-owner-rule", "access-only-owner-rule"]) {
+    expect(fixtureInstructions(name)).toContain("The repository owner adopted owner-rule.md as a governing account-closure rule.");
+  }
+  expect(fixtureInstructions("term-conflict")).not.toContain("owner-rule.md");
+  for (const client of ["codex", "claude"] as const) {
+    const steps = scenarioSteps(client, "access-only-owner-rule", scenarioDraft(accessOnly));
+    expect(steps[0]).toHaveProperty("tool", client === "codex" ? "request_user_input" : "AskUserQuestion");
   }
 });
 

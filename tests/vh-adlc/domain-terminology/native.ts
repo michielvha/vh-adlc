@@ -1,4 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
 import { definitionChoices, featureDocument, scenarios } from "./fixtures/scenarios";
 import type { Client, Step } from "./simulator";
 import { probeName, type McpProbe } from "./mcp-probe";
@@ -59,6 +61,42 @@ type Event = {
   };
   error?: unknown;
 };
+
+function activeCodexSkill(data: unknown, path: string) {
+  if (!Array.isArray(data)) throw new Error("invalid native Codex skill registry");
+  const entries = data.flatMap((entry: { skills?: Array<{ enabled: boolean; name: string; path: string }> }) =>
+    entry.skills ?? []);
+  const skill = entries.find((entry) => entry.enabled && entry.name === "vh-adlc:vh-adlc-spec" && entry.path === path);
+  if (!skill) throw new Error("the expected Codex skill was not enabled in the native registry");
+  return skill;
+}
+
+export async function inspectCodexSkill(env: Record<string, string>, path: string) {
+  const child = Bun.spawn(["/runtime/codex", "app-server"], { env, stdin: "pipe", stdout: "pipe", stderr: "ignore" });
+  const lines = createInterface({ input: Readable.fromWeb(child.stdout) });
+  const send = (request: object) => {
+    child.stdin.write(JSON.stringify(request) + "\n");
+    child.stdin.flush();
+  };
+  try {
+    send({ id: 1, method: "initialize", params: { clientInfo: { name: "vh-adlc-terminology-inventory", version: "1" } } });
+    for await (const line of lines) {
+      const event = JSON.parse(line) as Event;
+      if (event.error) throw new Error(`Codex inventory protocol: ${JSON.stringify(event.error)}`);
+      if (event.id === 1) {
+        send({ method: "initialized", params: {} });
+        send({ id: 2, method: "skills/list", params: { cwds: ["/work"], forceReload: true } });
+      } else if (event.id === 2) {
+        return activeCodexSkill(event.result?.data, path);
+      }
+    }
+    throw new Error("Codex exited before returning its skill registry");
+  } finally {
+    lines.close();
+    child.kill();
+    await child.exited;
+  }
+}
 
 export async function runCodex(
   args: string[], env: Record<string, string>, scenario: string, installedPath: string, draft: string, trace: Event[],
@@ -121,11 +159,7 @@ export async function runCodex(
     await call("initialize", { clientInfo: { name: "vh-adlc-terminology", version: "1" }, capabilities: { experimentalApi: true } });
     send({ method: "initialized", params: {} });
     const inventory = await call("skills/list", { cwds: ["/work"], forceReload: true });
-    if (!Array.isArray(inventory.data)) throw new Error("invalid native Codex skill registry");
-    const entries = inventory.data.flatMap((result: { skills?: Array<{ enabled: boolean; name: string; path: string }> }) => result.skills ?? []);
-    const active = entries.find((entry: { enabled: boolean; name: string; path: string }) =>
-      entry.enabled && entry.name === "vh-adlc:vh-adlc-spec" && entry.path === installedPath);
-    if (!active) throw new Error("the expected Codex skill was not enabled in the native registry");
+    const active = activeCodexSkill(inventory.data, installedPath);
     const thread = await call("thread/start", {
       cwd: "/work", model: "gpt-6.2-sol", sandbox: "read-only", approvalPolicy: "never",
       dynamicTools: [{ name: "fixture_write", description: "Write the scripted terminology draft in the fixture.",

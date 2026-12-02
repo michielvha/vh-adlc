@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 export const featureDocument = "docs/specs/meaning.md";
 
 export const questions = {
-  shared: "Should closing an account suspend access and retain its records, or delete its records?",
+  shared: "Should closing an account retain its stored records or delete them?",
   local: "Should archived results stay in exports or be removed from exports?",
 };
 
@@ -13,7 +13,7 @@ export function definitionChoices(question: string | undefined) {
     { label: "Remove from exports", description: "Hide results in the app and exclude them from exports." },
   ] : [
     { label: "Suspend access and retain records", description: "Suspend account access and retain the stored records." },
-    { label: "Delete records", description: "Delete the stored account records." },
+    { label: "Delete records", description: "Suspend account access and delete the stored records." },
   ];
 }
 
@@ -26,6 +26,7 @@ type Scenario = {
   definition: string;
   glossary?: string;
   sourceHrefs?: Record<string, string>;
+  ownerRule?: string;
   spacedQuestionHeading?: boolean;
   sourcesHeadingExample?: "fenced" | "spaced";
   covered: string[];
@@ -58,11 +59,19 @@ export const scenarios: Record<string, Scenario> = {
   },
   "recorded-owner-rule": {
     ...conflict,
-    sources: { ...shared, "owner-rule.md": "In this domain closing an account always suspends access.\n" },
+    sources: { ...shared, "owner-rule.md": "In this domain, closing an account suspends access and retains its stored records.\n" },
+    ownerRule: "owner-rule.md",
     question: undefined,
     decision: "Follow the recorded owner rule in owner-rule.md.",
     spacedQuestionHeading: true,
     definition: "Suspend access and retain records.",
+    covered: ["account.ts", "glossary.md", "owner-rule.md"],
+  },
+  "access-only-owner-rule": {
+    ...conflict,
+    sources: { ...shared, "owner-rule.md": "In this domain, closing an account suspends access.\n" },
+    ownerRule: "owner-rule.md",
+    decision: "Follow owner-rule.md for access suspension. The rule leaves retention open.",
     covered: ["account.ts", "glossary.md", "owner-rule.md"],
   },
   "distinct-domains": {

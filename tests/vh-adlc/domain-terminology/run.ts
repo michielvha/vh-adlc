@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { createHash } from "node:crypto";
 import { startSimulator, type Client, type Step } from "./simulator";
-import { answerFor, fixtureDraft, IntegrationBlocked, runClaude, runCodex, scenarioSteps, scenariosWithNativeTools, startupMessage } from "./native";
+import { answerFor, fixtureDraft, inspectCodexSkill, IntegrationBlocked, runClaude, runCodex, scenarioSteps, scenariosWithNativeTools, startupMessage } from "./native";
 import type { McpProbe } from "./mcp-probe";
 import { scenarios, verifyDraft } from "./fixtures/scenarios";
 import { docsPin, prepareProject } from "./fixture-git";
@@ -13,6 +13,7 @@ import { instructionRules, missingRules, removeRule, terminologyInstructions, ty
 const modelGitEnv = { PATH: "/usr/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "file" };
 const catalogURL = "https://fixture.invalid/catalog.git";
+const catalogMirror = "/tmp/fixture-catalog.git";
 const skillRelative = "skills/vh-adlc-spec/SKILL.md";
 
 type Controls = {
@@ -48,9 +49,9 @@ type CheckBoundary = (stage: string, env: Record<string, string>) => Promise<voi
 async function installCandidate(client: Client, runtimeEnv: Record<string, string>, controls: Controls, check: CheckBoundary) {
   const cli = `/runtime/${client}`;
   const output: Record<string, string> = {};
-  async function invoke(catalog: string, label: string, ...args: string[]) {
-    const env = { ...runtimeEnv, ...modelGitEnv, GIT_CONFIG_COUNT: "1",
-      GIT_CONFIG_KEY_0: `url.file://${catalog}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
+  const env = { ...runtimeEnv, ...modelGitEnv, GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: `url.file://${catalogMirror}.insteadOf`, GIT_CONFIG_VALUE_0: catalogURL };
+  async function invoke(label: string, ...args: string[]) {
     await check(label, env);
     output[label] = runFixed([cli, "plugin", ...args], "/work", env).toString();
     return output[label];
@@ -67,8 +68,12 @@ async function installCandidate(client: Client, runtimeEnv: Record<string, strin
     return { path, directory, contents, version: manifest.version, sha256: createHash("sha256").update(contents).digest("hex") };
   }
   const initial = controls.upgradeFrom ? "/previous" : "/catalog";
-  await invoke(initial, "register", "marketplace", "add", catalogURL, "--json");
-  await invoke(initial, "install", client === "codex" ? "add" : "install", "vh-adlc@vhco-tools", "--json");
+  await check("local Git mirror", modelGitEnv);
+  runFixed(["git", "clone", "--quiet", "--bare", "--no-local", initial, catalogMirror], "/work");
+  const mirrorGit = (...args: string[]) => runFixed(["git", ...args], catalogMirror).toString().trim();
+  const before = mirrorGit("rev-parse", "refs/heads/main");
+  await invoke("register", "marketplace", "add", catalogURL, "--json");
+  await invoke("install", client === "codex" ? "add" : "install", "vh-adlc@vhco-tools", "--json");
   if (client === "codex") {
     const config = readFileSync("/tmp/codex/config.toml", "utf8");
     if (!config.includes('source_type = "git"') || !config.includes(catalogURL)) throw new Error("Codex did not register the Git catalog");
@@ -78,26 +83,44 @@ async function installCandidate(client: Client, runtimeEnv: Record<string, strin
       throw new Error("Claude Code did not register the Git catalog");
     }
   }
-  async function checkClaudePath(catalog: string, directory: string) {
-    if (client !== "claude") return;
-    const list = JSON.parse(await invoke(catalog, `inventory:${catalog}`, "list", "--json")) as
+  async function checkEnabled(label: string, skill: ReturnType<typeof installedSkill>) {
+    if (client === "codex") {
+      await check(label, env);
+      output[label] = JSON.stringify(await inspectCodexSkill(env, skill.path));
+      return;
+    }
+    const list = JSON.parse(await invoke(label, "list", "--json")) as
       Array<{ id: string; enabled: boolean; installPath: string }>;
-    if (!list.some((item) => item.id === "vh-adlc@vhco-tools" && item.enabled && realpathSync(item.installPath) === directory)) {
+    if (!list.some((item) => item.id === "vh-adlc@vhco-tools" && item.enabled && realpathSync(item.installPath) === skill.directory)) {
       throw new Error("Claude Code did not enable the expected native install");
     }
+    const details = await invoke(`${label}:skills`, "details", "vh-adlc@vhco-tools");
+    if (!/\bvh-adlc-spec\b/.test(details)) throw new Error("Claude Code did not discover the expected skill");
   }
   const prior = controls.upgradeFrom ? installedSkill(initial) : undefined;
+  let advanced: string | undefined;
   if (prior) {
-    await checkClaudePath(initial, prior.directory);
-    await invoke("/catalog", "refresh", "marketplace", client === "codex" ? "upgrade" : "update", "vhco-tools", "--json");
-    if (client === "claude") await invoke("/catalog", "upgrade", "update", "vh-adlc@vhco-tools", "--json");
+    await checkEnabled("prior inventory", prior);
+    mirrorGit("fetch", "--quiet", "/catalog", "refs/heads/main");
+    const tree = mirrorGit("rev-parse", "FETCH_HEAD^{tree}");
+    advanced = mirrorGit("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+      "commit-tree", tree, "-p", before, "-m", "Advance the registered fixture mirror");
+    mirrorGit("update-ref", "refs/heads/main", advanced, before);
+    if (mirrorGit("rev-parse", "refs/heads/main^") !== before) throw new Error("the fixture mirror did not advance");
+    try {
+      await invoke("refresh", "marketplace", client === "codex" ? "upgrade" : "update", "vhco-tools", "--json");
+      await invoke("upgrade", client === "codex" ? "add" : "update", "vh-adlc@vhco-tools", "--json");
+    } catch (cause) {
+      throw new Error(`${client} upgrade failed in the disposable profile from ${prior.version}; rerun from the same prior commit in a fresh profile`, { cause });
+    }
   }
   const installed = installedSkill("/catalog");
-  await checkClaudePath("/catalog", installed.directory);
+  await checkEnabled("candidate inventory", installed);
   if (prior && (prior.version === installed.version || prior.sha256 === installed.sha256)) {
     throw new Error("the fixture did not upgrade from a distinct prior skill");
   }
-  writeReceipt("/evidence/install.json", { output, prior: prior && { version: prior.version, sha256: prior.sha256 },
+  writeReceipt("/evidence/install.json", { output, mirror: { url: catalogURL, path: catalogMirror, before, advanced },
+    prior: prior && { version: prior.version, sha256: prior.sha256 },
     candidate: { version: installed.version, sha256: installed.sha256 }, upgradeFrom: controls.upgradeFrom });
   return { ...installed, instructions: terminologyInstructions(installed.contents) };
 }
@@ -251,7 +274,7 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
     { text: startupMessage },
     ...(client === "claude" ? [{ tool: "Skill", input: { skill: "vh-adlc:vh-adlc-spec" } }] : []),
   ];
-  let installed: ReturnType<typeof installCandidate> | undefined;
+  let installed: Awaited<ReturnType<typeof installCandidate>> | undefined;
   let skillObserved = false;
   let questionRequest = 0;
   let answerRejected = false;

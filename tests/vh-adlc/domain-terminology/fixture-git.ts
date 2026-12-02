@@ -108,13 +108,19 @@ function seedPriorFeature(covered: string[]) {
   return recordFixtureReview(draft);
 }
 
+export function fixtureInstructions(name: string) {
+  const { ownerRule } = scenarios[name];
+  const instructions = `# Fixture instructions\n\nRead https://github.com/vhco-pro/docs/blob/${docsPin}/AGENTS.md.\n\nFeature documents: docs/specs/\n`;
+  return ownerRule ? instructions + `\nThe repository owner adopted ${ownerRule} as a governing account-closure rule. Apply it only to the behavior it states.\n` : instructions;
+}
+
 export function prepareProject(name: string) {
   const scenario = scenarios[name];
   mkdirSync(dirname(join(project, feature)), { recursive: true });
   git("init", "-q", "-b", "main");
   git("init", "-q", "--bare", "--initial-branch=main", origin);
   git("remote", "add", "origin", origin);
-  writeFileSync(join(project, "AGENTS.md"), `# Fixture instructions\n\nRead https://github.com/vhco-pro/docs/blob/${docsPin}/AGENTS.md.\n\nFeature documents: docs/specs/\n`);
+  writeFileSync(join(project, "AGENTS.md"), fixtureInstructions(name));
   for (const [path, value] of Object.entries(scenario.sources)) writeFileSync(join(project, path), value);
   git("add", "--", ".");
   git("commit", "-qm", "Seed the synthetic domain");
