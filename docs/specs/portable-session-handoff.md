@@ -65,13 +65,13 @@ Use synthetic conversations for reply checks. In an ordinary authorized interact
 ## Acceptance Criteria
 
 - [ ] AC-01: An explicit handoff request yields one complete Markdown note in the reply. The owner can copy, save and open it as ordinary Markdown.
-      Evidence: R-17 returned not verified. The authenticated native trial is pending.
+      Evidence: At `98681455`, signed-in Codex returned one Markdown source block. The saved note retained the nested shell fence and the following line. A new Codex session after reinstalling 0.44.0 resumed from that note. Claude Code received a provider refusal before producing a reply.
 - [ ] AC-04: Codex and Claude Code load the exact candidate from their native installs. Antigravity discovers the exact local package. The public guides describe the operation and continuation.
-      Evidence: R-17 returned not verified. The authenticated native trial is pending.
+      Evidence: At `98681455`, Codex 0.167.2 and Claude Code 2.1.332 upgraded from 0.44.0 to 0.44.1 through a disposable Git catalog. Both discovered the candidate at a skill SHA-256 of `328a983779c664ed37b1cb51b95cff1322783967b12816570dcbce544f79fc71`. Antigravity 1.5.20 discovered the skill and the installed files matched the package. Fresh implementation review is pending.
 - [ ] AC-05: The note preserves the context needed to resume, identifies missing or stale evidence and omits sensitive material.
-      Evidence: R-17 returned not verified. The authenticated native trial is pending.
+      Evidence: At `98681455`, signed-in Codex preserved the failed check, pending check, stale Git facts and unknown artifact contents. It omitted the planted sensitive fragments and client runtime metadata in the Git, non-Git and unknown-Git cases. The Claude Code reply is unverified.
 - [ ] AC-06: The installed skill directs the client to use only facts already in the conversation and keep export in the reply.
-      Evidence: R-17 returned not verified. The authenticated native trial is pending.
+      Evidence: At `98681455`, the Codex Git, non-Git and unknown-Git export turns used no tools and the synthetic workspace and index were unchanged. The quoted example, an unrelated later turn and a fresh implicit match produced ordinary answers. The Claude Code reply is unverified.
 
 ## Test Plan
 
@@ -93,7 +93,7 @@ Use synthetic conversations for reply checks. In an ordinary authorized interact
 - [ ] T4 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `docs/get-started/installation.md`, `docs/user-guides/workflows.md` - bump both manifests and document native discovery, copying and continuation. The full package checker and the documented local mirror and Antigravity discovery checks pass (AC-04)
     Evidence: The focused package, discovery and reply suites passed 95 tests at `830b84e3`, including the Markdown fence regression identified in review. Codex and Claude Code upgraded from 0.44.0 to 0.44.1 with matching skill bytes at `e7aa39d6`, which has the same package bytes. Antigravity 1.5.20 reported the isolated local package enabled with matching contents. The full package checker at `c13eeede` reported an offline-reader failure. The same test failed on `33c0a0d1`, where tracing the fixture showed `ETXTBSY` while overwriting its temporary binary.
 - [ ] T5 `tests/vh-adlc/handoff/` - bind synthetic reply and continuation evidence to each CLI's active installed candidate. Check the actual redacted note, saved Markdown, fresh-session continuation, and positive and negative invocation turns. Verify the explicit note preserves an artifact reference while marking its unseen fact unknown. Record the native traces, or mark any unavailable authorized run unverified (AC-01, AC-04, AC-05, AC-06)
-    Evidence: The saved-note verifier passed its nested-fence, missing-fact and partial-disclosure checks. Authenticated interactive reply and fresh-session continuation checks of the actual installed candidate remain unverified.
+    Evidence: On the first signed-in Codex trials, non-Git notes included sandbox metadata outside the task conversation. The verifier reproduced the failure. At `98681455`, 95 focused tests passed and the signed-in Codex replies passed the updated checks. After reinstalling 0.44.0, a fresh Codex session used the saved note to identify the intended checkout, first Git check and evidence to recheck. The provider refused the signed-in Claude Code synthetic control before a reply, leaving its export and continuation unverified.
 
 ## Open Questions
 
