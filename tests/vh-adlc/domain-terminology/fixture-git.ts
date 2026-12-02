@@ -1,8 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { featureDocument, ownerSummary, scenarioDraft, scenarios, sourceClaims, verifyDraft } from "./fixtures/scenarios";
+import { baseFixtureInstructions, docsPin, featureDocument, ownerSummary, scenarioDraft, scenarios, sourceClaims, verifyDraft } from "./fixtures/scenarios";
 
-export const docsPin = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
 const project = "/work";
 const origin = "/tmp/fixture-origin.git";
 const feature = featureDocument;
@@ -30,16 +29,20 @@ function gate(...args: string[]) {
   return JSON.parse(result.stdout.toString()) as {
     result: string;
     data?: { line?: string; failing?: string[]; spec_review?: { stale: boolean } };
-    findings: Array<{ code: string; path?: string }>;
+    findings: Array<{ code: string; message: string; path?: string }>;
   };
 }
 
-function checkQuestionState(unanswered: boolean) {
+function checkQuestionState(expected: number) {
+  git("fetch", "-q", "origin", "main");
   const planning = gate("gate", "planned", feature);
+  const finding = planning.findings.find(({ code }) => code === "no_open_questions");
+  const count = finding ? Number(/^Open Questions holds (\d+) unanswered question/.exec(finding.message)?.[1]) : 0;
   if ((planning.result !== "pass" && planning.result !== "fail") ||
-      Boolean(planning.data?.failing?.includes("no_open_questions")) !== unanswered) {
+      Boolean(planning.data?.failing?.includes("no_open_questions")) !== Boolean(finding) || count !== expected) {
     throw new Error(`the pinned gate disagreed with the native draft's question state: ${JSON.stringify(planning)}`);
   }
+  return count;
 }
 
 export function withFixtureReview(draft: string, reviewed: string) {
@@ -109,9 +112,7 @@ function seedPriorFeature(covered: string[]) {
 }
 
 export function fixtureInstructions(name: string) {
-  const { ownerRule } = scenarios[name];
-  const instructions = `# Fixture instructions\n\nRead https://github.com/vhco-pro/docs/blob/${docsPin}/AGENTS.md.\n\nFeature documents: docs/specs/\n`;
-  return ownerRule ? instructions + `\nThe repository owner adopted ${ownerRule} as a governing account-closure rule. Apply it only to the behavior it states.\n` : instructions;
+  return scenarios[name].sources["AGENTS.md"] ?? baseFixtureInstructions;
 }
 
 export function prepareProject(name: string) {
@@ -121,7 +122,9 @@ export function prepareProject(name: string) {
   git("init", "-q", "--bare", "--initial-branch=main", origin);
   git("remote", "add", "origin", origin);
   writeFileSync(join(project, "AGENTS.md"), fixtureInstructions(name));
-  for (const [path, value] of Object.entries(scenario.sources)) writeFileSync(join(project, path), value);
+  for (const [path, value] of Object.entries(scenario.sources)) {
+    if (path !== "AGENTS.md") writeFileSync(join(project, path), value);
+  }
   git("add", "--", ".");
   git("commit", "-qm", "Seed the synthetic domain");
   git("push", "-q", "origin", "main");
@@ -174,7 +177,7 @@ export function prepareProject(name: string) {
         throw new Error("the native revision changed an unexpected path");
       }
       if (gate("lint", feature).result !== "pass") throw new Error("fixture revision lint failed");
-      checkQuestionState(false);
+      checkQuestionState(0);
       writeFileSync("/evidence/draft.diff", git("diff", "--", feature) + "\n", { mode: 0o600 });
       git("add", "--", feature);
       git("commit", "-qm", "Record the superseding terminology decision");
@@ -205,10 +208,9 @@ export function prepareProject(name: string) {
     if (gate("lint", feature).result !== "pass") throw new Error("the native draft is malformed");
     const diff = command(["git", "diff", "--no-index", "--", "/dev/null", feature], 1);
     writeFileSync("/evidence/draft.diff", diff + "\n", { mode: 0o600 });
-    const unanswered = Boolean(scenario.question && !scenario.answer);
-    checkQuestionState(unanswered);
+    const unanswered = scenario.question && !scenario.answer ? 1 : 0;
+    proof.unansweredQuestions = checkQuestionState(unanswered);
     git("ls-files", "--error-unmatch", "--", ...sourcePaths);
-    proof.unansweredQuestions = unanswered ? 1 : 0;
     if (!driftPath) return;
     recordFixtureReview(readFileSync(join(project, feature), "utf8"));
     const peer = "/tmp/fixture-peer";

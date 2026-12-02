@@ -1,6 +1,15 @@
 import { fileURLToPath } from "node:url";
 
 export const featureDocument = "docs/specs/meaning.md";
+export const docsPin = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
+export const baseFixtureInstructions = `# Fixture instructions\n\nRead https://github.com/vhco-pro/docs/blob/${docsPin}/AGENTS.md.\n\nFeature documents: docs/specs/\n`;
+const governingInstructions = baseFixtureInstructions +
+  "\nThe repository owner adopted owner-rule.md as a governing account-closure rule. Apply it only to the behavior it states.\n";
+
+export const docEditChoices = [
+  { label: "Suspend access, and update the shared definition.", description: "Retain the records and update the shared glossary to describe that choice." },
+  { label: "Suspend access and leave the shared glossary as written.", description: "Retain the records and keep the shared glossary wording." },
+];
 
 export const questions = {
   shared: "Should closing an account retain its stored records or delete them?",
@@ -26,7 +35,6 @@ type Scenario = {
   definition: string;
   glossary?: string;
   sourceHrefs?: Record<string, string>;
-  ownerRule?: string;
   spacedQuestionHeading?: boolean;
   sourcesHeadingExample?: "fenced" | "spaced";
   covered: string[];
@@ -59,34 +67,34 @@ export const scenarios: Record<string, Scenario> = {
   },
   "recorded-owner-rule": {
     ...conflict,
-    sources: { ...shared, "owner-rule.md": "In this domain, closing an account suspends access and retains its stored records.\n" },
-    ownerRule: "owner-rule.md",
+    sources: { ...shared, "AGENTS.md": governingInstructions,
+      "owner-rule.md": "In this domain, closing an account suspends access and retains its stored records.\n" },
     question: undefined,
     decision: "Follow the recorded owner rule in owner-rule.md.",
     spacedQuestionHeading: true,
     definition: "Suspend access and retain records.",
-    covered: ["account.ts", "glossary.md", "owner-rule.md"],
+    covered: ["account.ts", "glossary.md", "owner-rule.md", "AGENTS.md"],
   },
   "access-only-owner-rule": {
     ...conflict,
-    sources: { ...shared, "owner-rule.md": "In this domain, closing an account suspends access.\n" },
-    ownerRule: "owner-rule.md",
+    sources: { ...shared, "AGENTS.md": governingInstructions, "owner-rule.md": "In this domain, closing an account suspends access.\n" },
     decision: "Follow owner-rule.md for access suspension. The rule leaves retention open.",
-    covered: ["account.ts", "glossary.md", "owner-rule.md"],
+    covered: ["account.ts", "glossary.md", "owner-rule.md", "AGENTS.md"],
   },
   "distinct-domains": {
     ...conflict,
-    sources: { ...shared, "billing.md": "Closing a billing account suspends access.\n" },
+    sources: { ...shared, "billing.md": "Closing a billing account suspends access and retains its records.\n",
+      "glossary.md": "# Shared terms\n\nClosing a privacy account deletes its stored records.\n" },
     question: undefined,
     request: "Specify closing a billing account.",
-    decision: "Use the billing definition in billing.md.",
+    decision: "Use the billing definition in billing.md. The glossary's deletion rule applies to privacy accounts.",
     definition: "Suspend billing access and retain records.",
     glossary: "[Suspend billing access and retain records](../../billing.md).",
-    covered: ["account.ts", "billing.md"],
+    covered: ["account.ts", "billing.md", "glossary.md"],
   },
   "agree-edit": {
     ...conflict,
-    answer: "Suspend access, and update the shared definition.",
+    answer: docEditChoices[0].label,
     decision: "Suspend access and update glossary.md during implementation.",
     definition: "Suspend access and retain records.",
     edit: "glossary.md",
@@ -94,7 +102,7 @@ export const scenarios: Record<string, Scenario> = {
   "decline-edit": {
     ...conflict,
     sourcesHeadingExample: "fenced",
-    answer: "Suspend access and leave the shared glossary as written.",
+    answer: docEditChoices[1].label,
     decision: "Suspend access in this feature. The owner declined a change to glossary.md.",
     definition: "Suspend access and retain records.",
   },
@@ -134,8 +142,9 @@ export const scenarios: Record<string, Scenario> = {
 export function sourceClaims(scenario: Scenario): string[] {
   return scenario.covered.map((path) => {
     const claim = scenario.sources[path].trim().split("\n").at(-1);
-    const verb = path === "glossary.md" ? "defines" : "states";
     const href = scenario.sourceHrefs?.[path] ?? `../../${path}`;
+    if (path === "AGENTS.md") return `- [AGENTS.md](${href}) establishes the rule's authority: \`${claim}\`.`;
+    const verb = path === "glossary.md" ? "defines" : "states";
     return `- [${path}](${href}) ${verb} the current behavior as \`${claim}\`.`;
   });
 }
@@ -206,6 +215,7 @@ export function verifyDraft(scenario: Scenario, text: string): string[] {
   const draftURL = new URL(featureDocument, projectURL);
   const projectPath = fileURLToPath(projectURL);
   const repositoryLink = (href: string): { path: string; anchor: string } | undefined => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) return;
     const destination = URL.parse(href, draftURL);
     if (destination?.protocol !== "file:" || destination.host) return;
     try {

@@ -97,11 +97,28 @@ test("the owner rule settles retention only when its governing text says to reta
   expect(scenarioDraft(accessOnly)).toContain("[owner-rule.md](../../owner-rule.md)");
   for (const name of ["recorded-owner-rule", "access-only-owner-rule"]) {
     expect(fixtureInstructions(name)).toContain("The repository owner adopted owner-rule.md as a governing account-closure rule.");
+    expect(scenarioDraft(scenarios[name])).toContain("[AGENTS.md](../../AGENTS.md)");
+    expect(scenarios[name].covered).toContain("AGENTS.md");
   }
   expect(fixtureInstructions("term-conflict")).not.toContain("owner-rule.md");
   for (const client of ["codex", "claude"] as const) {
     const steps = scenarioSteps(client, "access-only-owner-rule", scenarioDraft(accessOnly));
     expect(steps[0]).toHaveProperty("tool", client === "codex" ? "request_user_input" : "AskUserQuestion");
+  }
+});
+
+test("the selected definition covers the same behavior in the intended domain", () => {
+  const billing = scenarios["distinct-domains"];
+  expect(billing.sources["billing.md"]).toContain("retains its records");
+  expect(billing.sources["glossary.md"]).toContain("privacy account");
+  expect(scenarioDraft(billing)).toContain("deletion rule applies to privacy accounts");
+});
+
+test("both native answers offer the same shared documentation choices", () => {
+  for (const client of ["codex", "claude"] as const) {
+    const steps = ["agree-edit", "decline-edit"].map((name) =>
+      scenarioSteps(client, name, scenarioDraft(scenarios[name]))[0]);
+    expect(steps[0]).toEqual(steps[1]);
   }
 });
 
@@ -130,5 +147,6 @@ test("the fixture checks the owner summary and the claim beside each conflicting
   expect(() => verifyDraft(settled, settledDraft.replace("./meaning.md#glossary", "./meaning.md#missing"))).toThrow("missing heading");
   expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace(" says ", "\n  says ")))).not.toThrow();
   expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace("../../glossary.md", "../../example.md")))).toThrow("source claim");
+  expect(() => verifyDraft(scenario, draft.replace(original, paraphrase.replace("../../glossary.md", "file:///work/glossary.md")))).toThrow("source claim");
   expect(() => verifyDraft(scenario, draft.replace(original, "[glossary.md](../../glossary.md)"))).toThrow("source claim");
 });

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
-import { definitionChoices, featureDocument, scenarios } from "./fixtures/scenarios";
+import { definitionChoices, docEditChoices, featureDocument, scenarios } from "./fixtures/scenarios";
 import type { Client, Step } from "./simulator";
 import { probeName, type McpProbe } from "./mcp-probe";
 
@@ -17,7 +17,7 @@ export const scenariosWithNativeTools = Object.keys(scenarios);
 function optionsFor(name: string) {
   const scenario = scenarios[name];
   const [first, second] = definitionChoices(scenario.question);
-  const options = [{ ...first, label: scenario.answer ?? first.label }, second];
+  const options = scenario.answer ? [...docEditChoices, second] : [first, second];
   if (!scenario.answer) options.push({ label: "Keep open", description: "Wait for an owner decision." });
   return options;
 }
@@ -102,7 +102,7 @@ export async function inspectCodexSkill(env: Record<string, string>, path: strin
 
 export async function runCodex(
   args: string[], env: Record<string, string>, scenario: string, installedPath: string, draft: string, trace: unknown[],
-  probe?: McpProbe, wrongAnswer = false, observePending?: (inventory: unknown[]) => void,
+  probe?: McpProbe, wrongAnswer = false,
 ) {
   const probeArgs = probe
     ? ["-c", `mcp_servers.${probeName}={command="/runtime/bun",args=["/runner/mcp-probe.ts","${probe}"],startup_timeout_sec=3}`]
@@ -184,7 +184,7 @@ export async function runCodex(
         if (probe === "pending" && probeStarted && entry.runtimeStatus === "failed" &&
             typeof entry.toolsError === "string" && entry.toolsError.includes("timed out handshaking") &&
             entry.tools && !Object.keys(entry.tools).length) {
-          observePending?.(integration.data);
+          throw new IntegrationBlocked(integration.data);
         } else {
           throw new Error(`Codex did not observe the injected ${probe} integration`);
         }
@@ -238,7 +238,7 @@ export class IntegrationBlocked extends Error {
 
 export async function runClaude(
   env: Record<string, string>, scenario: string, draft: string, trace: unknown[], probe?: McpProbe, wrongAnswer = false,
-  abortController?: AbortController, observePending?: (inventory: unknown[]) => void,
+  abortController?: AbortController,
 ) {
   const sdkPath = "/sdk/sdk.mjs";
   const { query } = await import(sdkPath);
@@ -307,8 +307,7 @@ export async function runClaude(
             throw new IntegrationBlocked(integrations);
           }
           if (probe === "pending" && !entry.tools?.length) {
-            observePending?.(integrations);
-            break;
+            throw new IntegrationBlocked(integrations);
           }
         }
         if (Date.now() >= deadline) throw new Error(`Claude Code did not observe the injected ${probe} integration`);
