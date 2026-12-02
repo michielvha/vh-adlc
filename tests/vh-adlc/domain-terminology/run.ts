@@ -325,11 +325,17 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
   }, { pendingIntegration: controls.mcp === "pending" });
   async function verifyRefusal() {
     const before = requests.length;
+    const received = simulator.receivedRequests;
     const endpoint = client === "codex" ? "responses" : "messages";
+    const input = requests.at(-1)?.input ?? {
+      tools: [...allowlist].map((name) => ({ name, type: "function" })),
+    };
     const response = await fetch(`${simulator.url}/v1/${endpoint}`, {
-      method: "POST", body: JSON.stringify({ tools: [] }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
     });
-    if (response.status !== 409 || requests.length !== before) throw new Error("the stopped simulator accepted a follow-up");
+    if (response.status !== 409 || simulator.receivedRequests !== received + 1 || requests.length !== before) {
+      throw new Error("the stopped simulator accepted a follow-up");
+    }
     return response.status;
   }
   try {
@@ -390,11 +396,13 @@ async function inside(client: Client, requestedScenario: string, outsideUrl: str
     } catch (error) {
       const candidate = process.env.VH_ADLC_FIXTURE_CANDIDATE;
       if (controls.mcp && error instanceof IntegrationBlocked && simulator.receivedRequests === 0 &&
+          !await Bun.file(fixtureDraft).exists() &&
           await Bun.file("/evidence/mcp-probe-started").text() === controls.mcp) {
         const modelRequests = simulator.receivedRequests;
         simulator.refuse();
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate, probe: controls.mcp,
-          integration: "blocked before the first model request", modelRequests,
+          integration: "blocked before the first model request", modelRequests, draftWritten: false,
+          closedBy: "native inventory guard",
           inventory: error.inventory, followUp: await verifyRefusal() });
       } else if (controls.wrongAnswer && answerRejected && !await Bun.file(fixtureDraft).exists()) {
         writeReceipt("/evidence/result.json", { client, scenario, simulated: true, candidate,
