@@ -171,9 +171,10 @@ Each shared code area has one owning session at a time.
 
 ## Plugin upgrades
 
-A new plugin install makes every session started before it stale, the orchestrator included
-(`loop-settings.md`). Stale sessions write nothing, which matches every operation's rule to stop
-before any write.
+Treat a session as stale when `plugin.stale` is true. In Codex, context omits `plugin.installed`
+because it cannot compare versions (`loop-settings.md`). If the operator confirms a different
+installed version in that session's Codex profile, apply the same stale-session rules. A stale
+session stops before any write, including when it is the orchestrator.
 
 When a plugin release makes sessions stale, have each report its state by message and pause, record each report in the workstream ledger, and replace the paused sessions once, when the release they wait for has landed.
 
