@@ -1,7 +1,7 @@
 ---
 status: in-progress
 status_description: "The revised proof is accepted. Per-launch isolation verification is underway."
-issue: 264
+issue: https://github.com/michielvha/vh-adlc/issues/264
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
@@ -76,9 +76,13 @@ Before a scenario, check the same session's startup integration state and compar
 ## Acceptance Criteria
 
 - [ ] AC-01: When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
+    Evidence: R-30 returned met at `21334ce8` after both simulated native clients exercised the conflicting sources and applicable owner rules.
 - [ ] AC-02: The feature uses the settled meaning consistently. The draft links an applicable agreeing definition when one exists and otherwise records the settled meaning in its glossary. It covers relevant tracked sources and agreed edit targets and plans ordinary verification of agreed doc changes.
+    Evidence: R-30 returned met at `21334ce8` after both clients exercised the glossary links, draft decisions, covered drift and gated revision.
 - [ ] AC-03: The terminology step only changes the feature draft. A settled local or shared term needs no extra question. A feature-local ambiguity that changes the feature uses the existing Open Questions flow.
+    Evidence: R-30 returned not met at `21334ce8`. A request body carrying a synthetic host canary reached the simulator's scripted handler.
 - [ ] AC-04: Local package checks verify the exact updated spec skill. Codex and Claude Code load it and Antigravity reports it as enabled at the isolated staging path. The workflow guide explains where the terminology decision and result go.
+    Evidence: R-30 returned not met at `21334ce8`. An identical prior package was rejected after the upgrade commands had already run.
 
 ## Test Plan
 
@@ -153,6 +157,7 @@ None.
 | 2026-12-02 | R-28 | implementation | `0cee974a02651dfc81ac8e068cdad6ca0357fb77` | gpt-6.2-sol | procedural | 1 met, 2 not met, 1 untested |
 | 2026-12-02 | R-29 | spec | `5c7a264eeb3bb88390f68ca9ccf0ca79cd782bc6` | gpt-6.2-sol | procedural | 14 should-fix, 2 nit |
 | 2026-12-02 | R-29 | spec | `5c7a264eeb3bb88390f68ca9ccf0ca79cd782bc6` | n/a | n/a | accepted by owner |
+| 2026-12-02 | R-30 | implementation | `21334ce800a01ef519a7dca251279ae138148af0` | gpt-6.2-sol | procedural | 2 met, 2 not met |
 
 ### R-1
 
@@ -3114,6 +3119,45 @@ SEVERITY: nit
 WHERE: Frontmatter, Context / Owner summary, Design / Delivery and proof, Test Plan / delivery after publication
 EVIDENCE: The draft records `issue: 264`. `vh-adlc lint` accepted the numeric field in the scratch copy, while the pinned `conventions/documentation.md` requires the full tracking URL in frontmatter. The published issue matches the feature and names delivery as part of its scope. [Tracking issue](https://github.com/michielvha/vh-adlc/issues/264)
 PROPOSAL: Record the full tracking issue URL in `issue`.
+
+### R-30
+
+CRITERION: AC-01 When competing meanings of a user-facing term affect a feature, the draft cites the evidence and follows applicable recorded owner decisions. It asks one concrete question for a material choice that remains open.
+VERDICT: met
+EVIDENCE: Ran the conflict, local ambiguity, owner rule and distinct domain fixtures on both native clients at the target. Compared the questions and saved alternatives with the cited sources. Each unresolved case asked one question. The retention rule settled the choice, the access-only rule left retention open, and the billing fixture used the billing definition. The installed skill requires these checks. Provider responses were scripted.
+
+CRITERION: AC-02 The feature uses the settled meaning consistently. The draft links an applicable agreeing definition when one exists and otherwise records the settled meaning in its glossary. It covers relevant tracked sources and agreed edit targets and plans ordinary verification of agreed doc changes.
+VERDICT: met
+EVIDENCE: Ran the agreement, declined edit, agreeing definition, supersession and rejected gate fixtures on both clients at the target. The saved drafts recorded the answers, glossary meanings, tracked sources and agreed edit proof. Both drift fixtures named `glossary.md`. The supersession runs recorded the status-only transition before the revision, reset the old evidence and residual in the revision, and preserved the default tip. The rejected gate left the draft and branch tips intact. Provider responses were scripted.
+
+CRITERION: AC-03 The terminology step only changes the feature draft. A settled local or shared term needs no extra question. A feature-local ambiguity that changes the feature uses the existing Open Questions flow.
+VERDICT: not met
+EVIDENCE: At the target, both native clients passed the draft-only, question, integration refusal, instruction mutation and cleanup controls. I ran the checks in a scratch clone with `/proc` mounted for the reviewer's PID namespace and independently confirmed the synthetic header before isolation. In a separate loopback probe, both simulator endpoints returned HTTP 200 and advanced the script when a synthetic canary appeared in the request body. Both also accepted the follow-up. The accepted isolation proof requires refusal before any scripted operation.
+
+CRITERION: AC-04 Local package checks verify the exact updated spec skill. Codex and Claude Code load it and Antigravity reports it as enabled at the isolated staging path. The workflow guide explains where the terminology decision and result go.
+VERDICT: not met
+EVIDENCE: At the target, the package checker, loop glossary and terminology tests passed all 103 focused checks. Both clients loaded the exact 0.44.2 skill after fresh install and after upgrade from 0.44.1. Antigravity reported the operation enabled under the mounted temporary home, and all 318 staged package files matched. The workflow guide names Open Questions, Design and the glossary. The identical-package control ran the refresh and upgrade commands before rejecting the prior identity. The supplementary full-suite run reported failures outside the focused checks and was interrupted.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Delivery and proof. Test Plan AC-03. `tests/vh-adlc/domain-terminology/simulator.ts:77-96` and `tests/vh-adlc/domain-terminology/run.ts:443-447`.
+EVIDENCE: Each local simulator endpoint returned HTTP 200 for an allowlisted request containing either synthetic canary in its JSON body. The scripted callback ran and a clean follow-up also returned HTTP 200. The runner scans the captured body after the scenario.
+PROPOSAL: Reject body canaries before invoking the scripted callback. Test that either canary closes the invocation, produces no scripted operation and makes a clean follow-up return HTTP 409.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-04. `tests/vh-adlc/domain-terminology/run.ts:101-122`.
+EVIDENCE: The Claude Code control used `01df8a4c` as the prior commit. Its version and skill digest matched the target. The launch log showed both `refresh` and `upgrade` before the runner reported that the prior skill was identical. The accepted proof requires the distinction before advancing the mirror.
+PROPOSAL: Compare the enabled prior version and skill digest with the staged candidate before moving the mirror tip. Require the identical-package control to preserve the tip and invoke neither upgrade command.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-04. `tests/vh-adlc/domain-terminology/run.ts:29-31`, `:58-60` and `:110-116`.
+EVIDENCE: The upgrade error includes the client and prior version. Its command label comes from `runFixed`, which prints the first two arguments of the boundary wrapper. Those arguments are `/bin/sh /runner/boundary-exec.sh` for both native upgrade commands.
+PROPOSAL: Include the exact native command in the failed upgrade diagnostic so the reviewer can distinguish a catalog refresh failure from a plugin update failure.
 
 ## Sources
 
