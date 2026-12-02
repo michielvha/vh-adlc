@@ -1,7 +1,7 @@
 ---
 status: in-progress
 status_description: "The revised proof plan is accepted. Final verification and implementation review are underway."
-issue: null
+issue: 264
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
 covers:
