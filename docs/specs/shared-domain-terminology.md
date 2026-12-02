@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "The revised pending-integration proof is ready for independent review."
+status: planned
+status_description: "The owner accepted the revised native integration and simulator proof."
 issue: 264
 branch: feat/shared-domain-terminology
 goal: "Feature specs use settled user-facing terms consistently and show where their meanings come from."
@@ -152,6 +152,7 @@ None.
 | 2026-12-02 | R-27 | spec | `18a867bb5d8a9c5a4ea634cdad310862a28b4ed7` | n/a | n/a | accepted by owner |
 | 2026-12-02 | R-28 | implementation | `0cee974a02651dfc81ac8e068cdad6ca0357fb77` | gpt-6.2-sol | procedural | 1 met, 2 not met, 1 untested |
 | 2026-12-02 | R-29 | spec | `5c7a264eeb3bb88390f68ca9ccf0ca79cd782bc6` | gpt-6.2-sol | procedural | 14 should-fix, 2 nit |
+| 2026-12-02 | R-29 | spec | `5c7a264eeb3bb88390f68ca9ccf0ca79cd782bc6` | n/a | n/a | accepted by owner |
 
 ### R-1
 
