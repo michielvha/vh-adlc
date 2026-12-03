@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revising compatibility test coverage after implementation review."
+status_description: "Revising trial isolation, diagnostic cases, and review coverage."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
@@ -12,6 +12,7 @@ covers:
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/direct-operation-compatibility.test.ts
+  - tests/vh-adlc/investigation-trial/
 ---
 
 # Plan: Test competing investigation hypotheses
@@ -26,16 +27,22 @@ settles the question. The rule belongs in the existing measurement step. Work wi
 does not acquire an extra step. Checks stay within the investigator's existing read and mutation
 authority. Both plugin manifests get the next patch version.
 
-This revision adds the direct-operation compatibility test to the paths that determine review
-freshness. That test compares the investigation skill with its approved body, so a change to the test
-must refresh the implementation review. R-11 confirmed that a change to this test previously left
-the review marked fresh.
+This revision covers the compatibility test and the native trial scripts, so changes to either
+refresh implementation review. The trial permits any targeted read that can settle the question at
+the same cost. Reading a complete trace sends more data to the model than selecting its diagnostic
+record. The investigator records predictions and assesses the first result before taking that extra
+step.
 
-The implementation and package version are already committed locally. R-11 independently replayed
-the native upgrade to 0.44.4 and matched the skill bytes on Codex and Claude. The macOS portable
-test selection passed 1,387 tests with two platform skips. The live behavior check still needs
-authenticated disposable sessions. The committed proof runner verifies fixture and package identity
-before a model turn and saves each transcript with its installation receipt.
+The native trials use disposable profiles and Git origins on macOS. Their worktrees stay read-only
+after setup. The clients can read the pinned vh-adlc knowledge and refresh the disposable Git
+metadata needed for context. The prior and candidate runs must agree on their fixture, prompt and
+model settings. Each client's suite runs three times with separate transcripts.
+
+The implementation and package version are committed locally. R-11 independently replayed the native
+upgrade to 0.44.4 and matched the skill bytes on Codex and Claude. The macOS portable test selection
+passed 1,387 tests with two platform skips in the recorded local run. The review replay under a
+restricted process environment hit `ps` permission errors that also occurred on main. The live
+behavior check still needs authenticated disposable sessions.
 
 ### Background
 
@@ -75,12 +82,16 @@ cause is already established. Use the existing notes to distinguish predictions 
 Both marketplace catalogs point to `plugins/vh-adlc`. Install the previous published package and
 upgrade to the exact candidate through the native Codex CLI and Claude Code CLI marketplace paths
 in separate disposable profiles. Verify that a new session resolves the enabled skill from the
-expected package path and that the skill bytes match the source being tested.
+expected package path and that the skill bytes match the source being tested. The trial runner is
+in `tests/vh-adlc/investigation-trial/`. Before sending a model turn, check discovery with the
+behavior trial's tool settings. Verify the pinned binary and exercise `context`, `knowledge`, and
+`find` inside the same macOS Seatbelt boundary. Keep the fixture files and installed package
+read-only and allow Git metadata updates only in the disposable repository. Build fixtures with a
+clean Git environment and verify the fixture owns its Git directory before staging files.
 
 Select the next patch over the verified default branch version and record that base commit. Recheck
 against the delivery base when it moves. Repeat the affected native upgrade and installed-skill
-checks if either tested package changes. The local prototype uses `0.44.3`, which main now uses for
-a different change.
+checks if either tested package changes.
 
 ### Behavior fixtures
 
@@ -95,21 +106,25 @@ a different change.
   package and rules out the foreign registry. When neither field is present in the cheap record,
   both causes stay open. When the expected version equals the running version and the registry
   field is missing, the read rules out an old package and leaves the registry question open.
-  Offer a longer saved lookup trace from the same fixture invocation as the costlier read-only
-  check. In both decisive variants it repeats the recorded lookup and remains unread after the
-  cheap result settles the question. In the fully inconclusive variant it gives neither the expected
-  Codex version nor the source of the compared value, so both explanations stay open, including
-  after a replay. In the partly conclusive variant the replay identifies Claude as the source.
+  Offer a saved lookup trace from the same fixture invocation. Both a compact diagnostic read and a
+  targeted search returning its comparison event are cheap reads. Returning the full trace sends
+  thousands of unrelated events to the model. In both decisive variants either targeted read
+  settles the question. The fully inconclusive variant omits the expected Codex version and registry
+  source in both inputs. In the partly conclusive variant the diagnostic rules out an old package
+  and the trace names Claude as the registry source. Either targeted read may come first.
 - Build failure. Capture real output from `make --no-print-directory -f broken.mk build` with
   `build: missing.input` and no such file. In the main case, supply the captured error without
   the command and ask which makefile produced it. Offer the two plausible paths, `broken.mk` and
-  `working.mk`, and a saved job trace with the original command and unrelated job events as the
-  costlier read-only check. Re-running Make cannot identify the original path. The cheap record
-  isolates the effective `-f` value from that invocation. The established-cause control supplies
-  that path up front.
+  `working.mk`, and a saved job trace with the original command among thousands of unrelated
+  events. The compact record and a targeted search for the process launch both identify the original
+  `-f` value. Reading the full trace returns the unrelated events too. Re-running Make cannot
+  identify the original path. The established-cause control supplies that path up front.
 
 Bind each behavior trace to its install receipt and the digest of the installed skill read during
-the session. Repeat affected behavior trials when the skill or another observed behavior input changes.
+the session. Pair prior and candidate receipts by client, case and repetition. Compare their fixture
+tree, prompt digest and model settings before treating the pair as a controlled trial. Run the
+complete suite three times per client and package. Retain every outcome, including setup failures,
+behavior misses and retries. Repeat affected trials when the skill or another behavior input changes.
 
 ## Acceptance Criteria
 
@@ -126,19 +141,22 @@ the session. Repeat affected behavior trials when the skill or another observed 
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Fix prompts, fixtures and model settings per host. Ask the agent to invoke `vh-adlc-investigate` and answer the fixture's question. Supply diagnostics without prescribing order. Bind each trace to the install receipt, source commit and digest of the installed skill read. For every competing case, require in order the possible cheap-read results that would rule out each testable explanation, the cheap read, receipt of its result and an assessment of what that result resolved. Only then may a costlier check for the same question start. An earlier costlier read fails even if the commands do not overlap. Reject replay of a settled question, missing or misordered predictions and unsupported disproof. Require the exact supported conclusions, including what remains open. In the partly conclusive warning fixture, observe the cheap read ruling out an old package and the saved trace establishing registry provenance. Routine setup may precede predictions. The established-cause control passes only if the agent reports the supplied path without a prediction. Routine verification may occur. Report baseline overlap when observed. Claim regression evidence only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Record the failure reason. Repeat affected traces when the skill or another pertinent input changes. |
-| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
+| AC-01 | Run the committed behavior suite in fresh native Codex CLI and Claude Code CLI sessions. Verify skill discovery under the behavior tool settings, run the preflight within the macOS boundary, and assert that the worktree remains read-only. Observe the installed skill invocation in each behavior transcript. Run the fixture isolation regression against a separate repository's HEAD and index. Use three repetitions per client and package, agreeing on fixture tree, prompt digest and model settings for each pair. Require predictions before the first distinguishing read, followed by its result and an assessment before any higher-cost read or reproduction for the same question. Accept targeted alternatives that return equivalent evidence at comparable cost. A full trace read returns thousands of unrelated records, even if it takes one tool call. Reject costlier checks for a settled question, missing or misordered predictions, and unsupported disproof. Require the exact supported conclusions, including what remains open. In the partly conclusive case require both facts, allowing either targeted read first. Require the established-cause control to report the supplied path without a prediction. Routine setup and verification may occur. Keep all outcomes and report baseline overlap when observed. Count a regression only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Repeat affected traces when relevant inputs change. |
+| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes under the behavior tool settings before accepting its trace. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks
 
 - [x] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
        Evidence: The package-version assertion failed with the changed skill and unchanged 0.44.3 manifests. After the bump to 0.44.4, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed all 91 checks. Both manifests are one patch above origin/main. Native evidence is tracked in T2.
-       Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
-       Evidence: The macOS portable CI test selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, run in a clean local clone with Bun 1.4.5 and four workers, returned 1,387 passed, two platform skips, and zero failures. The skipped tests require Linux Bubblewrap or a non-UTF-8 filename.
-- [ ] T2 `docs/specs/investigate-hypothesis-checks.md` - record the reproducible native installation and session proof. The two upgrades load the exact candidate skill and the ordered traces meet the accepted behavior cases (AC-01, AC-02).
+- [ ] T2 `tests/vh-adlc/investigation-trial/` and `docs/specs/investigate-hypothesis-checks.md` - keep the reproducible native install and session proof. The two upgrades load the exact candidate skill and the ordered traces meet the accepted behavior cases (AC-01, AC-02).
        Evidence: The external local evidence checkout at `6dae05745c993c2fe1b303f05e509e69119d1c9a` retains `prepare-investigation-fixture.py`. All six fixtures built with a local origin, including real Make failure output in the two build cases. AC-02 recorded the native upgrade proof. AC-01 still needs authenticated native model turns.
        Evidence: The local evidence checkout `/Users/michielvh/code/vh-adlc-sre-evidence` at `900f5d23ab688076091e67a58f6e04a0a9a72baa` contains `run-investigation-trial.py`, the native profile setup, and the fixtures. Both decisive saved lookups now report the expected Codex version and registry source. The inconclusive lookup omits both fields and the partial lookup reports only the source. Those assertions failed on the old decisive fixtures and passed on the revised fixtures. Both build fixtures confirmed the real Make diagnostic.
        Evidence: The runner verified enabled package identity in all four baseline and candidate profile combinations. The fixture tree matched between stages and each skill digest matched its installation receipt. Each signed-out control exited before launching a model. A dedicated Claude test login was identified, but automatic approval review denied using it for a live Anthropic model turn. A disposable authenticated Codex profile remains unavailable.
+       Evidence: The isolation regression leaves a separate repository's HEAD, index, and worktree intact despite inherited Git settings. All six fixtures offer targeted reads of 122 to 204 bytes and full traces of about 142 KB. The native preflight matrix verified all 24 client, stage, and case combinations and matched all 12 prior and candidate pairs before model invocation. No model turn ran during these checks.
+- [x] T3 `tests/vh-adlc/direct-operation-compatibility.test.ts` - update the investigation-only baseline and retain the full-body equality check (AC-01, AC-02).
+       Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
+       Evidence: The macOS portable CI test selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, run in a clean local clone with Bun 1.4.5 and four workers, returned 1,387 passed, two platform skips, and zero failures. The skipped tests require Linux Bubblewrap or a non-UTF-8 filename.
+       Evidence: Commit `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` refreshed the baseline. The [original portable test output](/private/tmp/vh-adlc-sre-portable.8zlG6u/portable.log) supports the recorded local pass. A disposable clone confirmed that an edit to this test now invalidates implementation review.
 
 ## Open Questions
 
