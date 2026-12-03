@@ -392,6 +392,7 @@ None.
 | 2026-12-03 | R-7 | spec | 5fb1fa189ed0a37c2a9c0965ce54094b419fcffb | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 | 2026-12-03 | R-8 | spec | d569748e816ea21ec3d9335e409b93128453ffa6 | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 1 nit |
 | 2026-12-03 | R-9 | spec | 090e7efdbda5bdc0bc02bda9a0c9e9f68f238c8f | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
+| 2026-12-03 | R-10 | spec | a027551b09fedb963eb25c1ba9305310e02a12a7 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 
 ### R-1
 
@@ -1117,6 +1118,57 @@ SEVERITY: nit
 WHERE: Design, Report the result and Glossary. AC-03 and AC-04. Test Plan rows AC-03 and AC-04.
 EVIDENCE: The revised glossary defines Agreement unmeasured only for a selected report. Report the result also uses the label when no primary grade qualifies and there is no selected report. The AC-04 proof names the expected label when both repeats are withheld, but leaves it implicit in the zero-primary case.
 PROPOSAL: Include the no-qualifying-primary case in the glossary definition and name the expected label in the zero-primary proof.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revision checks provider history after forwarding. A route can pass the caller, model, network and file checks while accepting a reference to another job's conversation under the same server-side credential. The Responses API adds the referenced conversation to model input, so an actor can receive grader-only material before the operator marks the run incomparable. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: Require the facility to enforce job ownership of provider state before forwarding, or isolate provider state per job. Prove with a synthetic grader-only marker that an actor's reference to that state is refused before inference.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, and Grading data check.
+EVIDENCE: The revision checks instructions and conversation state on requests that directly supplied verdict blocks. An intermediate request can run with an unexpected instruction and return history that a later verdict request consumes. The later request can have matching user bytes, approved instructions and verified same-job history while still carrying the effect of the earlier mismatch. The AC-03 proof removes evidence from an earlier verdict-producing call only.
+PROPOSAL: Verify the permitted input and instructions for every request whose output feeds a counted verdict, including requests that emit no verdict text. Exercise an intermediate mismatch followed by a matching verdict request and require an incomparable grade.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04, and Boundary and capture checks.
+EVIDENCE: The revision checks actor history in the forwarded request and tests a turn omitted before forwarding. The Responses API can truncate the beginning of a conversation after receiving a complete request when automatic truncation is enabled. Sizing the initial fixture leaves later requests able to exceed the limit as tool results accumulate. The proof can pass while a scored request loses a planted turn at the provider. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: Verify that the frozen route disables provider-side truncation and compaction, or require evidence that the provider preserved the frozen turns on every report-producing request. Test an intact forwarded request whose effective context loses a planted turn.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility, Run and grade, and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04, and Boundary and capture checks.
+EVIDENCE: The revision's deadline test says to leave a job “unscored” when the deadline expires. Run and grade calls unverifiable inventory completeness “incomparable.” A successful job missing its final accounting record can therefore get either label in the published table, and the proof leaves the final classification open.
+PROPOSAL: Specify the pending state while evidence can still arrive and the final outcome once the deadline expires. Make the delayed-accounting proof assert both states and the reason recorded at expiry.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, Report the result, and Glossary. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, and Boundary and capture checks.
+EVIDENCE: The new accounting delay can change which primary grade is the lowest-numbered valid one. If slot 1 is awaiting its final inventory and slot 2 qualifies, the procedure leaves room to spend both repeats on slot 2. If slot 1 reconciles before the deadline, it becomes the required selection after the repeat allowance has been spent. The proof covers an earlier invalid grade but leaves an earlier pending grade unchecked.
+PROPOSAL: Wait for final outcomes on all lower-numbered candidates before selecting a report for repeats. Test that a delayed earlier primary gets selected when it reconciles in time, and that the later primary gets selected if the earlier one expires.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade, Report the result, and Glossary. AC-01 through AC-04. Test Plan rows AC-01 through AC-04, and Boundary and capture checks. Sources, Claude result fields.
+EVIDENCE: The revised completion rule excludes paused and deferred turns. Claude also reports `max_tokens` when output was cut off. A zero-exit capture with a success-shaped result and that terminal reason satisfies the listed Claude checks even though its report can end halfway through. The native capture proof exercises a deferred tool but leaves terminal output truncation unchecked. [Claude result fields](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage), [Claude stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)
+PROPOSAL: Define how the frozen clients establish that a terminal output cutoff was recovered before a turn can be scored. Prove that a complete-looking capture ending in an unrecovered cutoff remains unscored.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, and Boundary and capture checks.
+EVIDENCE: The revision requires a link from each verdict block to its provider response, but preflight still checks delivery at job level. AC-03 removes the first link from a two-request grade and gives no positive check with both links present. A facility that can attest only the final response, or a verifier that rejects every stateful follow-up because it references earlier user bytes, can pass the proof. The Responses API supports follow-ups that refer to earlier state. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: Before paid calibration, prove on both hosts that an intact two-request grade counts and that each verdict block maps to its own provider response and request. Specify how to recover and verify the grading message when it comes from approved same-job history.
 
 ## Sources
 
