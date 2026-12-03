@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Implementation in progress in the owning local checkout."
+status_description: "Native upgrade verified. Live investigation behavior awaits authenticated disposable sessions."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
@@ -112,6 +112,7 @@ the session. Repeat affected behavior trials when the skill or another observed 
       A result that answers the question ends checks for that question.
       The agent leaves an explanation open when evidence about it is inconclusive. An already
       established cause adds no prediction step.
+      Evidence: R-10 returned not verified. The independent reviewer confirmed both fresh profiles are unauthenticated, so native model turns have not reached the behavior fixtures.
       Evidence: The authored skill uses the reviewed decision order. Live behavior traces remain untested. The disposable native profiles initialized correctly but neither had model authentication for the requested native behavior trials.
 - [x] AC-02: Both manifests advertise the same next patch over the verified default branch version.
       Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
@@ -148,6 +149,7 @@ None.
 | 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No findings. |
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | n/a | n/a | accepted by owner |
+| 2026-12-03 | R-10 | implementation | `9f16804c0bb5922760686187a9dee38fdbb8bb42` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified without authenticated native model turns. |
 
 ### R-1
 
@@ -441,6 +443,16 @@ PROPOSAL: Specify that the fully inconclusive trace supplies no evidence about e
 ### R-9
 
 NO FINDINGS
+
+### R-10
+
+CRITERION: AC-01 On an investigation with two plausible causes and a cheap permitted read that can distinguish them, the agent records how the read's possible results distinguish the causes, then uses the read's result before any higher-cost check that would answer the same question. A result that answers the question ends checks for that question. The agent leaves an explanation open when evidence about it is inconclusive. An already established cause adds no prediction step.
+VERDICT: not verified
+EVIDENCE: The skill at the target contains the required instructions. `codex login status` and `claude auth status` both reported unauthenticated disposable profiles. No native model turn reached the behavior fixtures.
+
+CRITERION: AC-02 Both manifests advertise the same next patch over the verified default branch version. Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+VERDICT: met
+EVIDENCE: At the target, both manifests report 0.44.4, one patch above 0.44.3 at `origin/main` commit `6317998d141b5c90592025de0b383edd45d1449b`. `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed all 85 checks. I replayed both native upgrades from `32ee99e3113100a798e7a61e9fddaba492cd731f` to the exact target through disposable local Git marketplaces. Fresh Codex CLI 0.172.0 and Claude Code CLI 2.1.332 sessions discovered the skill under their enabled 0.44.4 package paths. Both installed files matched the target SHA-256 `cad905fe6e6753282814aa35fc497d219115c3cd7a97bdfca299c3081e4c0826`. The upgrade replay ended at session initialization.
 
 ## Sources
 
