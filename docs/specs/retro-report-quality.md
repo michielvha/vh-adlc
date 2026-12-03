@@ -435,6 +435,7 @@ None.
 | 2026-12-03 | R-9 | spec | 090e7efdbda5bdc0bc02bda9a0c9e9f68f238c8f | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
 | 2026-12-03 | R-10 | spec | a027551b09fedb963eb25c1ba9305310e02a12a7 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 | 2026-12-03 | R-11 | spec | ad96a868ceafe5f94ef0d4b016d569a01ce79f4e | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix. Owner chose stateless inference only on 2026-12-03. |
+| 2026-12-03 | R-12 | spec | 93beb56b32d1db4c859a100540eeb47a00c77b70 | gpt-6.2-sol | procedural | 1 blocking, 10 should-fix, 1 nit |
 
 ### R-1
 
@@ -1255,6 +1256,92 @@ SEVERITY: should-fix
 WHERE: Design, Run and grade and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
 EVIDENCE: The revision allows recovery from an output cutoff when a continuation completes the requested turn. The proof covers only a capture ending at a cutoff. A verifier that discards every job with an earlier cutoff would pass, as would one that accepts any later completion without checking whether it completed the interrupted output. The proof's “native or provider” wording also lets a checker that reads only native completion pass without detecting a cutoff visible only in the provider record. [Claude stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons), [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
 PROPOSAL: On each native path, exercise a success-shaped capture with a provider-only cutoff and a matched case where a continuation completes the interrupted output. Require the first to stay unscored and the second to proceed to the remaining checks.
+
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. Glossary, Stateless request. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The stateless revision requires the actor's extra inline messages to be verified against earlier provider requests and responses at lines 200-203. When the actor runs a tool, the previous provider response contains the tool call, while the tool result first reaches the provider in the next request. The earlier provider traffic can establish the call ID but cannot establish the result bytes. This affects the required `knowledge` call at lines 197-199 and ordinary evidence reads. A correct native run cannot establish those bytes from the stated sources. [Claude Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns), [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling)
+PROPOSAL: Verify newly delivered tool results against authenticated same-job execution events and bind them to their originating calls. On both native paths, accept an authentic first delivery of a tool result and reject a changed result with the same call ID.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background. Scope. Design, Select and prove the facility and Run and grade. AC-01, AC-02 and AC-04. Test Plan rows AC-01 and AC-02 and Boundary and capture checks. Open Questions.
+EVIDENCE: The summary assumes an existing facility can run both native clients with stateless inference, produce authoritative job-level provider accounting, reserve spend before forwarding and deduplicate launches. The only cited implementation uses the operator's login and home, and the spec names no candidate or prior evidence for the replacement. Preparing the full pilot can therefore end with no quality observation. For one fixture and at most ten primary reports, independent human grading with repeat reads of the selected report would preserve the rubric and agreement checks while removing the native grader's infrastructure requirements. The actors would still need isolated stateless execution. [Issue #228](https://github.com/michielvha/vh-adlc/issues/228), [Current native client helper](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/scripts/triage/controller-clients.ts)
+PROPOSAL: Identify a candidate and establish the native stateless and accounting prerequisites before preparing the held-out fixture. If native grading is the remaining obstacle, ask the owner to choose between a supported native grading route and independent human grading under the same rubric and repeat rule.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary. Scope. Design, Freeze the evaluation and Run and grade. AC-01 and AC-04. Test Plan row AC-01.
+EVIDENCE: AC-01 verifies the build's date, the author's independence and equivalence between the two native inputs. Those inputs may include prior reports and memory. A prior report in both profiles could already list the planted problems, their required order and their proposal homes. Copying that report could earn a full pass without identifying or ranking the problems. Keeping the separate rubric private does not catch that case.
+PROPOSAL: Before freezing the fixture, independently inspect all actor-visible inputs for material that supplies the expected result. Distinguish legitimate historical evidence from a prior report that gives away the current answers, and exercise that distinction in AC-01.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background. Design, Freeze the evaluation, Run and grade and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04 and Grading data check.
+EVIDENCE: The five authored controls establish that the grader returns the expected verdicts for those controls. For live reports, the procedure checks provenance, verdict shape and repeat agreement. A grader can pass every control and consistently approve a live report that mentions priorities in the expected order in its introduction but reverses them in its actual recommendations. Every check can pass and the published ranking result can still be wrong.
+PROPOSAL: Have an independent reader score a predeclared sample of actual reports against the frozen rubric without seeing the model verdicts. State how discrepancies affect the published results.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility, Run and grade, Report the result and Glossary. AC-02 through AC-04. Test Plan rows AC-02 through AC-04 and Boundary and capture checks.
+EVIDENCE: The revision waits for lower-numbered candidate grades to reach final outcomes. An earlier retro itself can still be pending, with no primary grade yet. If slot 2 qualifies while slot 1 awaits its retro accounting, the operator can spend both repeats on slot 2. Slot 1 can then reconcile and produce the primary grade that the selection rule requires. The new proof covers an earlier pending primary grade only.
+PROPOSAL: Delay selection until each earlier retro slot can no longer produce a qualifying primary grade or its primary grade has reached a final outcome. Exercise an earlier pending retro that later qualifies.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility, Run and grade and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
+EVIDENCE: The revision measures the evidence window from the job's recorded termination time. After interruption, the operator can recover a terminal result and a final inventory that arrived on opposite sides of the deadline. The procedure does not say whether timely reconciliation depends on when the facility made the evidence available or when the operator inspected it. The same recovered records can therefore produce different grade and repeat outcomes.
+PROPOSAL: Define which trusted timestamps determine termination and timely evidence availability, and apply the same deadline after restart. Exercise recovery with receipts made available just before and just after expiry.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Run and grade, Report the result and Glossary. AC-01 through AC-04. Test Plan rows AC-01, AC-03 and AC-04. Open Questions.
+EVIDENCE: The shared cap can be exhausted by the launch order. One operator can spend on the first host's repeats before the other host has three comparable primaries. Another can defer repeats and obtain a quality result for both hosts under the same cap. Both orders fit the spec, and the both-repeats-withheld proof does not establish which work gets priority when funds run short.
+PROPOSAL: Decide how both hosts' calibration and primary slots take priority when the cap binds, including when repeats may launch. Prove the final slot outcomes for a batch that can fund both hosts' quality results only if repeats wait.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility and Run and grade. Glossary, Stateless request. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The stateless revision requires storage to be disabled and rejects any input that can load stored state. The proof tries conversation references and accepts a follow-up carrying inline history. A route can pass those cases while accepting stored item references inside an input list or relying on the provider's storage default. The Responses API accepts item references and enables response storage when the setting is omitted. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: Add route-specific refusal checks for nested state references and unknown state-bearing input. Where a storage setting exists, prove that the request forwarded to the test endpoint disables it, including on retries and fallbacks.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Run and grade, Report the result and Glossary. AC-01 through AC-04. Test Plan row AC-04, Boundary and capture checks and Grading data check.
+EVIDENCE: A successful run that delivers no report sends an empty report field. The positive capture check ends at delivery of that field. The result rules do not explicitly pin how the empty submission affects both pass counts if the grader returns a valid-looking all-pass verdict. The calibration with one omitted problem does not exercise that case. Two operators can publish different results from the same empty capture.
+PROPOSAL: Define the denominator treatment for a comparable run with no report and ensure it cannot earn a full pass or a rubric pass. Exercise the empty field through grading and publication, including an erroneous all-pass reply.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Scope. Design, Freeze the evaluation and Report the result. AC-01 and AC-04. Test Plan rows AC-01 and AC-04.
+EVIDENCE: The spec requires hashes and retains frozen settings and raw captures. Its reviewer access clause covers the captures, but the spec does not require the exact fixture, rubric, excerpts, prompt and calibration controls to remain retrievable together. The public rows can support a recount while an authorized reviewer lacks the inputs needed to reproduce the measurement.
+PROPOSAL: Retain the exact frozen inputs in an authorized archive with the manifest, preparation instructions and access route. Verify that an independent reviewer can retrieve the artifacts and match their hashes without exposing them to the actors or publishing private paths.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Scope. Design, Freeze the evaluation and Run and grade. AC-01 and AC-02. Test Plan rows AC-01 and AC-02 and Boundary and capture checks.
+EVIDENCE: The spec requires an installed package tied to the integrated commit and leaves the installation source open. Both native marketplace catalogs select the `vh-adlc` package source at `.agents/plugins/marketplace.json:18-21` and `.claude-plugin/marketplace.json:18-20`. Neither catalog is covered. If the facility installs through those catalogs, a source change can alter the package selected without making this review stale.
+PROPOSAL: Name the installation entry point used by each host and cover the paths that select its package. Include both catalogs if the pilot uses the marketplace installation paths.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The pinned Test Plan rule requires a free-text pattern proof to list its must-pass and must-fail examples in the row. The screening examples at lines 398-399 are executable but appear only in the subsection referenced by AC-02.
+PROPOSAL: Put the existing allowed and withheld screening examples in the AC-02 proof cell.
 
 ## Sources
 
