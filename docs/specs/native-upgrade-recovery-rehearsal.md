@@ -147,7 +147,7 @@ test plan describes how to produce missing evidence.
 
 ## Tasks
 
-None yet.
+- [ ] T1 `docs/internal/releasing.md` - add the compact CLI evidence checklist. Link-check the guide and apply the accepted evidence cases, including the refreshed PR evidence and the constructed pass, fail, and untested cases (AC-01).
 
 ## Open Questions
 
