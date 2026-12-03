@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "One-time stateless pilot. Reviewed with zero blockers. Owner acceptance pending."
+status: planned
+status_description: "Accepted. Pilot preparation needs a qualifying facility and the retro skill and fixture format on main."
 issue: https://github.com/michielvha/vh-adlc/issues/228
 goal: "Publish a reproducible measure of how well the session retrospective identifies and ranks problems in a conversation that was kept out of skill tuning."
 covers:
@@ -596,6 +596,7 @@ None.
 | 2026-12-03 | R-16 | spec | df2ee2b6f5292e6c3625311bb2e56f2a43d3e1f1 | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix |
 | 2026-12-03 | R-17 | spec | 5af3a27e9707bac351e8374e04a960e47102db96 | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix |
 | 2026-12-03 | R-18 | spec | 2f15a22ef20b117c6f23f36d11dc192f388648be | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix |
+| 2026-12-03 | R-18 | spec | `2f15a22ef20b117c6f23f36d11dc192f388648be` | n/a | n/a | accepted by owner |
 
 ### R-1
 
