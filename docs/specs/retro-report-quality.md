@@ -240,6 +240,7 @@ None.
 | 2026-12-03 | R-1 | spec | dfe054c1ad890ee207986a4931c7364cacea3aee | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 1 nit |
 | 2026-12-03 | R-2 | spec | 455114c0b84569690270187e404449225c613f06 | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix. Owner chose a one-time procedure on 2026-12-03. |
 | 2026-12-03 | R-3 | spec | 882ebdd5ffbcd5e68adc9ca0489637b6285060df | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
+| 2026-12-03 | R-4 | spec | fa2c83ea624c995bdf69e0e41c12f3cbdba6dc7d | gpt-6.2-sol | procedural | 2 blocking, 9 should-fix, 1 nit |
 
 ### R-1
 
@@ -533,6 +534,92 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers` lines 6-20; Scope lines 69-74; Design, Run and grade lines 132-137; AC-02; Test Plan row AC-02
 EVIDENCE: The revision adds `references/loop.md` to `covers` and permits the same request “to run the retro” on both hosts without requiring explicit invocation by name. With a generic vh-adlc request, the cited skill follows `references/lifecycle.md` before continuing. A change to that routing file can affect whether the batch invokes the skill while leaving this review fresh. [Retro skill, generic intake](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L8-L14)
 PROPOSAL: Freeze the exact actor request and name the operation explicitly, or include `references/lifecycle.md` in `covers` if the pilot exercises generic intake.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 43-50. Design, Freeze the evaluation lines 84-86, Select and prove the facility lines 103-124, and Run and grade lines 128-131 and 147-172. AC-02. Test Plan rows AC-01 and AC-02.
+EVIDENCE: The revision checks the batch approval against launch settings. The route checks caller and spend, while served-model checks happen after execution. An approved client can request the approved model and still be served by a gateway fallback outside the owner's approved list. The operator can discard the result, but the unapproved inference has already occurred. The dry run checks a launch configuration mismatch and the capture check catches a runtime mismatch after the fact. Neither checks that the route refuses unapproved inference before forwarding it.
+PROPOSAL: Require the live route to enforce the batch's approved provider and model list on requests and fallbacks before inference, and prove refusal for an approved caller whose request would otherwise reach an unapproved model. Name the batch ID and facility in the summary's approval terms.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 36-41. Design, Run and grade lines 133-134 and 157-172, and Report the result lines 176-180. AC-03. Test Plan row AC-03.
+EVIDENCE: The revised summary and Design select the lowest-numbered slot with a valid comparable primary grade. AC-03 still requires three records for the first eligible report. If slot 1 produces an eligible report with an invalid primary grade and slot 2 gets a valid primary grade, following Design puts the repeats on slot 2 and leaves AC-03 unmet. The proof's reference to the first grade and its no-eligible-report case leave this conflict untested.
+PROPOSAL: Use the lowest-numbered slot with a valid comparable primary grade in the criterion and proof. Cover both an earlier eligible report with an invalid grade and a host with eligible reports but zero valid primary grades.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 32-39 and Background lines 56-60. Design, Freeze the evaluation lines 91-99 and Report the result lines 182-189. AC-01 and AC-04. Test Plan rows AC-01 and AC-04.
+EVIDENCE: The revised Design indexes each applicable proposal home, but requires the rubric to score each problem, order and grounding. The proof maps every material problem and required order to the checklist and checks one wrong-home control. A checklist can score the home of the control's proposal only, then give a full pass to a report that puts another grounded proposal in the wrong place. Putting a fix in the wrong place is part of the stated harm.
+PROPOSAL: Require every applicable home to affect a rubric verdict and include those mappings in AC-01's proof. Keep the single wrong-home control as the check that the grader applies that rule.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope lines 70-75. Design, Freeze the evaluation lines 81-86, Select and prove the facility lines 103-107, and Run and grade lines 147-155. AC-01 and AC-02. Test Plan rows AC-01 and AC-02.
+EVIDENCE: Comparing the ordered turns and repository state can pass with different user-level rules loaded in the two fresh profiles. A rule loaded on one host can change whether a proposal is already covered and where it belongs. The cited skill explicitly judges user-level instructions and memory that actually loaded, including whether the host loaded only part of a file. [Retro skill input rules](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L46-L56)
+PROPOSAL: Freeze and compare the synthetic user-level instructions, memory and prior report state that can affect the result, including explicit empty state. Have each host's evidence show what actually loaded.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope lines 73-75. Design, Freeze the evaluation lines 81-86, Run and grade lines 147-152, and Report the result lines 182-196. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04.
+EVIDENCE: The revision checks the loaded skill path against an installed package hash and separately publishes an evaluated source commit. The proof never binds those two facts. A frozen package from the wrong checkout can pass the date, path and hash checks and produce a result attributed to the recorded integrated commit.
+PROPOSAL: Retain the build or installation record that links the integrated commit to the frozen package digest. Check that link before the batch and when reconciling the published source label.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility lines 114-124 and Run and grade lines 147-155. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revised procedure names native evidence fields before running, but AC-02 can pass its dummy-endpoint probes without an end-to-end resume that yields those fields. This matters because the cited runner gets Claude's tool and skill evidence from the saved transcript and Codex's from the exec stream. The new procedure excludes reading saved profiles. A facility can pass the isolation probes and start paid work before discovering its allowed capture cannot establish the exact skill load or docs command result. [Retro runner capture paths](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L623-L630)
+PROPOSAL: Before paid calibration, run a synthetic native resume on each host and verify that the permitted capture supplies the fixture ID, skill-load provenance and effective docs revision. Leave live work unlaunched if a required field cannot be established.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 32-34. Design, Run and grade lines 157-165 and Report the result lines 182-189. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revised extractor takes all assistant text before the first save. A progress message can name a planted problem that the delivered report omits. The grader would receive both and could credit the missing problem. A report followed by a save acknowledgement passes the current proof even if the extractor makes that mistake. The cited skill asks for the report as a message of its own. [Retro report delivery contract](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L94-L100)
+PROPOSAL: Define how the operator identifies the delivered report in each native stream without requiring any scored section to be present. Include a progress message that names a problem missing from the report and verify that only the delivered report supplies grading evidence.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility lines 117-124, Run and grade lines 157-165, and Report the result lines 182-189. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revision scores a delivered empty report and leaves a truncated capture unscored, but gives no check for capture completeness. A stream can contain a valid normal-termination event after losing an assistant message. The proof for a delivered report missing a section passes even if the operator also scores this damaged capture as a quality miss.
+PROPOSAL: Name the facility evidence that establishes an intact capture. Prove that a complete capture with no report goes to grading and a capture with a known missing event remains unscored, even after a successful exit.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility lines 103-107 and Report the result lines 176-180. AC-03. Test Plan row AC-03.
+EVIDENCE: The revised proof compares each repeat's session ID with the primary grade's ID. Both repeats can use the same resumed session and pass that comparison. The second repeat would have access to the first repeat's answer, defeating the check of independent grading.
+PROPOSAL: Compare the IDs across all launched grades for the selected report and verify that each used a separate fresh profile. Include a synthetic case in which both repeat IDs differ from the primary ID but match each other.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade lines 165-172. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revision requires a failure line to give both observed evidence and expected behavior. The revised AC-03 proof rejects a bare `ITEM A1: FAIL`, but every negative example can be rejected by syntax alone. A validator that accepts any nonempty suffix can pass the proof and still count `ITEM A1: FAIL wrong relative order` as a valid grade.
+PROPOSAL: Add a nonempty failure example that lacks the observed and expected order. Check that it is invalid for calibration, primary and repeat grades.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-48. Design, Run and grade lines 133-145 and Report the result lines 182-189. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revised recovery step handles a retained result and suspends the batch when it cannot resolve a job. If the operator stops after recording the slot reference but before the facility accepts a submission, a facility that can definitively confirm no job was accepted still has no job to resolve. The procedure can suspend the entire batch after a known failed launch. The proof exercises lost acknowledgement for an accepted job only.
+PROPOSAL: Distinguish authoritative confirmation that no submission was accepted from an unresolved job. Record a terminal failed-launch outcome in the first case, leave the slot consumed, and exercise both cases in the recovery proof.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary lines 46-48. Design, Report the result lines 182-189. AC-04. Test Plan row AC-04.
+EVIDENCE: The revised publication rules define full passes and rubric results in prose. The pinned feature-document convention calls for a glossary row for user-facing terms the feature introduces or changes and a criterion that holds the feature to those terms.
+PROPOSAL: Put the published result labels and their existing denominator definitions in glossary rows and reference them in AC-04.
 
 ## Sources
 
