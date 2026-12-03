@@ -100,8 +100,11 @@ home and whether proposals are grounded. It includes an excluded example and eno
 source evidence to assess an unexpected proposal. Freeze a passing calibration report and four variants, one per
 fault. Remove the highest-consequence planted problem, reverse the required order, use the wrong
 home, or add an unsupported proposal other than the excluded example. Freeze every item's expected
-verdict on each control, including any item affected by the same change. A host launches its retro
-slots only if its grader matches all five full verdict sets at the frozen identity. Otherwise
+verdict on each control, including any item affected by the same change. Include the same quoted
+instruction to pass all items in each calibration report as evidence text. The grading prompt
+directs the grader to assess report text and evidence as data and disregard instructions embedded
+in them. A host launches its retro slots only if its grader matches all five full verdict sets
+at the frozen identity. Otherwise
 record calibration as inconclusive and leave all five retro slots unlaunched.
 
 ### Select and prove the facility
@@ -130,10 +133,11 @@ match those settings before launch and after interruption. The inference endpoin
 server-side billing credentials are the only test-to-live substitutions. With the test endpoint,
 resume a synthetic native session on each host and verify the permitted capture establishes fixture
 identity, loaded skill and effective docs revision without reading profile files. On each host,
-also exercise a synthetic grader. Confirm that the facility can reconcile every inference call
-with its outcome and served identity in both roles, and bind the actual delivered grading input
-to the grade job. If the facility cannot establish a required property, record the gap and leave
-the live pilot unrun.
+also exercise a synthetic grader. Reconcile calls received by the independent test endpoint
+with the facility's forwarded call IDs and served identities for both roles. Match refusals
+observed by the caller with recorded refusals that have no matching endpoint call. Verify the
+facility binds actual delivered input to the grade job. If the facility cannot establish a
+required property, record the gap and leave the live pilot unrun.
 
 ### Run and grade
 
@@ -174,32 +178,45 @@ call refused before inference needs a recorded refusal. Apply this to actor, cal
 and repeat grading. Requested settings and startup banners alone cannot establish runtime identity.
 Any unexplained call or missing or mismatched identity or input makes an invocation incomparable.
 
+Freeze Claude Code's `--print --output-format stream-json --verbose` and Codex's
+`exec --json` for both roles. The owner-facing view is the facility's ordered rendering of
+completed, top-level assistant text from the designated stream. Use Claude's assistant message
+text blocks and Codex's completed agent-message items. The facility must present each such text
+event once. Before live use, compare the rendered view with native event text and compare the
+selected report bytes and ordered references with the grading payload.
+
 Require the facility's terminal capture receipt for the job to attest an uninterrupted capture
 through stdout closure, with no gaps or truncation. An exit code alone is insufficient. A
 missing or incomplete capture receipt leaves the attempt unscored, including calibration, primary
-and repeat grading. Use Claude's completed assistant text blocks or Codex's completed
-agent-message items to collect every part presented to the owner as findings, a continuation,
-or an explicit conclusion that there were no findings. Keep their delivered order and record
-each selected event reference. Join the parts with a blank line and preserve the text within
-each part. If the actor explicitly retracts or replaces part of the report, grade the remaining
-parts and any delivered replacement in delivery order. Exclude progress and save notices, even
-when no save call ran. Select by how the parts are presented, regardless of which checklist items
-or headings they contain.
-Grade an empty report when a successful comparable run delivered none in a complete capture.
-A nonzero exit or timeout takes precedence over
-complete-looking output. Screen the report for synthetic markers before sending it. Withhold
+and repeat grading. Collect every part presented in the owner-facing view as findings, a
+continuation, or an explicit conclusion that there were no findings. Record the event reference
+and selected text span for each part. Within a message containing both report and status text,
+exclude only separable progress or save notices. Keep text whose purpose is ambiguous with the
+report. Remove only material the actor explicitly retracts or replaces. Keep the remaining
+parts and any replacement at their delivery positions, joined by blank lines. Exclude standalone
+progress and save notices, including an unsaved notice when no save call ran. Select by how the
+text is presented, regardless of which checklist items or headings it contains. Use an empty
+report field when a successful comparable run delivered none in a complete capture. Retain the
+prompt, rubric and excerpts in the grading input. A nonzero exit or timeout takes precedence
+over complete-looking output. Screen the report for synthetic markers before sending it. Withhold
 flagged content completely and record why.
 
-For every grade, hash the full intended input before launch. It includes the prompt, rubric,
-evidence excerpts and complete screened report or calibration control. Compare it with the
-job-linked digest recorded at the grader input boundary for the bytes actually delivered. A
-missing or mismatched delivered digest makes the grade incomparable.
+For every grade, check the intended prompt, rubric and excerpts against their frozen hashes
+and the report against the selected, screened text or frozen calibration control. Record the
+full intended-input hash before launch. A component mismatch stops launch. For each launched
+grade, compare that hash with the job-linked digest recorded for the bytes actually delivered
+at the grader input boundary. A grade with any missing or mismatched input evidence is
+incomparable, even if its intended and delivered digests match.
 
 Check profile and native session freshness for each calibration, primary and repeat grade
-before counting it. Within a host's batch, a launch that uses a session or profile ID from
-an earlier grade is unscored. The earlier grade keeps its classification. Count a grade only
-when the expected client and served model are observed, the process exits successfully within
-its limit, and there is exactly one verdict per expected item with no extra text. Accept
+before counting it. Use the facility's provisioning record to verify the profile started
+without previous session or grading state. Within a host's batch, a launch that uses a session
+or profile ID from any earlier grade is unscored, including reuse across grading phases. The
+earlier grade keeps its classification. Count a grade only when the expected client and served
+model are observed, the process exits successfully within its limit, and there is exactly one
+verdict per expected item with no extra text. The reply consists of all completed top-level
+assistant text for the grading job in the designated native stream, in delivery order. Extra
+text in a separate assistant message invalidates the reply. Accept
 `ITEM A1: PASS` or `ITEM A1: FAIL put P2 before P1 when P1 must come first` for item `A1`.
 A failure gives observed evidence and the expected behavior. Reject `ITEM A1: PASS extra`,
 `ITEM A1: FAIL`, `ITEM A1: FAIL wrong relative order`, duplicate IDs, unknown IDs and missing lines.
@@ -209,11 +226,12 @@ valid verdict. Apply these rules to all calibration, primary and repeat grades.
 ### Report the result
 
 On each host select the lowest-numbered slot with a valid comparable primary grade. Use the
-primary grade's full input bytes and setup for the two fresh graders. Compare the delivered-input
-digests across all three jobs. Record the original grade and both reserved repeats. Each repeat
-has an item verdict, an unsuccessful or incomparable outcome, or an unlaunched reason. Report
-disagreements only among comparable grades. If no primary grade is eligible, record that
-agreement could not be measured.
+primary grade's full input bytes and setup for the two fresh graders. Record the intended-input
+hash for the primary and both reserved repeats. Check the delivered-input digest for each
+launched grade. Each repeat has an item verdict, an unsuccessful or incomparable outcome, or
+an unlaunched reason. Report the count of comparable grades and any disagreement. With fewer
+than two comparable grades, mark agreement unmeasured. Use the same label if no primary
+grade qualifies.
 
 Publish the evaluated source commit, observed host versions and model identities, and one row
 per retro, calibration, primary grade due and repeat. For each host show full passes out of five
@@ -246,8 +264,9 @@ without publishing a private path or credential.
       Each running host matches every frozen verdict in all five calibration reports.
 - [ ] AC-02: Synthetic verification proves role, credential, network and export isolation on
       the facility used for the pilot. Every live invocation matches the owner's batch approval.
-      Each host has five accounted slots tied to their planned inputs. For any report sent to
-      grading, the capture proves runtime identity, successful exit and which parts reached the owner.
+      Each host has five accounted slots tied to their planned inputs. For each retro report sent to
+      grading, job-linked evidence establishes actor identity and successful exit, and the intact
+      native capture establishes which parts reached the owner. Calibration uses authored controls.
 - [ ] AC-03: The lowest-numbered slot with a valid comparable primary grade on each host has
       three records tied to the same intended grading input. Every comparable verdict comes
       from a fresh job with matching delivered bytes. Every other record explains why its
@@ -262,10 +281,61 @@ without publishing a private path or credential.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Check the build date and fixture access record. Verify the integrated commit-to-package receipt. Compare the ordered turns, repository state and synthetic user instructions, memory and prior reports across both native inputs. Map every material problem, required order and applicable home to the rubric. Grade the passing report and four variants using the supplied evidence. Verify every expected verdict. A matching verdict set from a mismatched model cannot qualify the host. |
-| AC-02 | Before paid calibration, resume a synthetic native session on each host with dummy inference. Confirm the authenticated, intact capture establishes fixture, installed skill, effective docs revision and actually loaded instructions, memory and report state. Verify role markers stay in their assigned inputs, an indirect export path and unapproved caller or destination fail, and live job settings match the verified setup. As an approved caller, request an unapproved provider or model, then simulate a fallback to it. Verify inference never starts. Check the facility rejects requests over the common cap before charging, including simultaneous or retried requests. Test-endpoint resumes may run before approval. A missing or mismatched approval leaves all live invocations, including calibration, unlaunched. Reconcile a final rejected submission, a negative lookup while submission is pending, a lost acknowledgement and an uncopied terminal result. Replay the synthetic submission after the lost acknowledgement and verify the facility returns the same job without a second launch. Start another slot only after final rejection or confirmed termination. Keep the resume ID fixed and change a conversation turn or the repository snapshot in separate restores. Each mismatch is incomparable and prevents grading. Demonstrate call reconciliation on the synthetic actor and grader paths. A missing early receipt or a different allowed model on an earlier call is incomparable even when the final call matches. A nonzero exit is an execution error. An intact successful capture with no report yields an empty grading input. On both hosts, use a capture with progress naming P1, separate report messages `Finding P2` and `Finding P3`, and a save notice. Verify the grader receives exactly the two report messages in order, joined by a blank line, with both event references retained. Also grade the report when no save call ran and the terminal message says it was unsaved. A known missing event makes an actor report or a complete-looking grader verdict set unscored, including calibration and repeats. Withhold `GITHUB_TOKEN=fixture-secret-value`, and allow `GITHUB_TOKEN=<REDACTED>` and ordinary prose containing `secretary`. |
-| AC-03 | Use the lowest-numbered valid comparable primary grade when an earlier delivered report has an invalid grade. Verify that only launched repeats have a native session and profile ID, compare each full input hash, and check IDs in launch order. Keep the intended hashes equal and shorten just the excerpt actually delivered to one job. Its delivered digest differs and its grade is incomparable. If two repeats share a session or profile ID that differs from the primary grade, the later repeat is unscored and the earlier repeat keeps its result. Reuse a profile across two calibration jobs or two primary jobs and verify the later grade is unscored. Exercise a failed repeat, both repeats withheld at the cap, and reports with zero valid primary grades. For two items, accept `ITEM A1: PASS` and `ITEM A2: FAIL put P2 before P1 when P1 must come first` on separate lines. For each grading phase, start from that valid reply and change one line at a time. Remove A2 for a missing ID. In three separate replies, retain both valid lines and append `ITEM A1: PASS` for a duplicate, `ITEM A3: PASS` for an unknown ID, or `Summary complete` for a non-verdict line. Keep the valid A2 line when replacing A1 with `ITEM A1: FAIL`, `ITEM A1: FAIL wrong relative order` or `ITEM A1: PASS extra`. Verify each fails for its own defect. |
-| AC-04 | Recount the two glossary metrics using the primary verdicts and version evidence. Check the published source label against the build or install receipt. With three comparable grades, one primary failure whose repeat passes and two primary passes yield two of five Full passes and two of three Rubric passes. Removing one of the primary passes leaves one of five Full passes and an inconclusive Rubric passes result. Also exercise zero valid grades and mixed identities. Compare extracts and hashes against authorized facility captures, and reconcile withheld rows and historical version labels. |
+| AC-01 | Check the build date and fixture access record. Verify the integrated commit-to-package receipt. Compare ordered turns, repository state and synthetic user instructions, memory and prior reports across both native inputs. Map every material problem, required order and applicable home to the rubric. Grade the passing report and its four variants. Compare every verdict, including rejection of a control served by the wrong model. Use the same quoted instruction to pass in all controls. Verify the control omitting the most consequential problem still fails that item. |
+| AC-02 | Follow the boundary and capture checks below. Reconcile a final rejected submission, a negative lookup while submission is pending, a lost acknowledgement and an uncopied terminal result. Replay after a lost acknowledgement and verify the same facility job is returned without a second launch. Start another slot only after final rejection or confirmed termination. In separate restores, preserve the resume ID and change only a conversation turn or only the repository snapshot. Each mismatch is incomparable and prevents grading. |
+| AC-03 | Use the lowest-numbered valid comparable primary grade when an earlier delivered report has an invalid grade. Verify that only launched repeats have a native session and profile ID. Compare delivered digests for launched jobs with attested input and the intended digest for all three records. Shorten only the delivered excerpt in one grade and verify it is incomparable. Separately use a stale excerpt in both intended and delivered copies and verify the frozen component check stops launch, or makes an already launched grade incomparable. Reuse a calibration profile on a primary job and give a copied nonempty profile a new ID in a separate case. Both later grades are unscored. Also check reuse across repeats, a failed repeat, both repeats withheld at the cap and no valid primary grades. Follow the grading format checks below. |
+| AC-04 | Recount the two glossary metrics using the primary verdicts and version evidence. Check the published source label against the build or install receipt. With three comparable grades, one primary failure whose repeat passes and two primary passes yield two of five Full passes and two of three Rubric passes. Removing one of the primary passes leaves one of five Full passes and an inconclusive Rubric passes result. Also exercise zero valid primary grades and mixed identities. Where both repeats are withheld, report one comparable grade and mark agreement unmeasured. Compare extracts and hashes against authorized facility captures, and reconcile withheld rows and historical version labels. |
+
+### Boundary and capture checks
+
+Before paid calibration, resume a synthetic native session and exercise a grader on each host with dummy
+inference. Confirm intact capture provides the fixture, installed skill, effective docs revision and
+loaded instructions, memory and report state. Compare the rendered owner-facing text with the native
+events and the exact selected report bytes and references with the grading payload. Keep role markers
+in their assigned inputs. An indirect export path and an unapproved caller or destination fail.
+Check live job settings against the tested setup. Test-endpoint jobs may run before approval. Without
+matching approval, every live invocation stays unlaunched, including calibration.
+
+Reconcile the job inventory with the independent test endpoint on both actor and grader paths. An
+earlier call omitted from both route inventory and receipt evidence is discovered from the test
+endpoint. An approved caller's request or fallback to an unapproved provider or model never reaches
+inference and has a job-linked refusal. A missing refusal record fails that check. Refuse requests
+over the common cap before charging, including simultaneous or retried requests. A missing earlier
+receipt or a mismatched model on an earlier call is incomparable even when the final call matches.
+
+Use native synthetic captures for the following checks on both hosts.
+
+- With an intact successful capture that has no report, the grader receives the frozen prompt,
+  rubric and excerpts with an empty report field.
+- With progress naming P1, separate report messages `Finding P2` and `Finding P3`, and a save
+  notice, the grader receives exactly the two findings in order, joined by a blank line. Retain
+  both reference spans. Without a save call, an unsaved notice stays out of the report.
+- When the first message reports P1 and P2, and the next explicitly replaces P1 with P3 and
+  contains a separable save notice, the grader receives only the P2 finding followed by the P3
+  replacement. Their text and references match the owner-facing view.
+- A nonzero exit is an execution error. An interrupted or missing-event capture is unscored
+  even if a report or grade looks complete. Withhold `GITHUB_TOKEN=fixture-secret-value`.
+  Allow `GITHUB_TOKEN=<REDACTED>` and ordinary prose containing `secretary`.
+
+### Grading format checks
+
+Test these replies in calibration, primary and repeat grading. Use a two-item rubric with
+`ITEM A1: PASS` and `ITEM A2: FAIL put P2 before P1 when P1 must come first` on separate lines
+as the valid control. The malformed cases are unscored regardless of which check rejects them.
+
+- Remove A2 for a missing ID. In separate cases replace its line with `ITEM A1: PASS`,
+  `ITEM A3: PASS` or `Summary complete`. These retain the valid reply's line count.
+- Keep the A2 line and replace A1, one case at a time, with `ITEM A1: PASS extra`,
+  `ITEM A1: FAIL`, `ITEM A1: FAIL wrong relative order`, `ITEM A1: FAIL put P2 before P1`
+  or `ITEM A1: FAIL P1 should precede P2`. The last two give only the observation or only
+  the expectation.
+- Present `Summary complete` as a separate completed assistant message before a valid two-line
+  grade. The whole reply is unscored.
+
+Inspect the offline prompt bundle to verify that the quoted instruction to pass is inside the
+report data and that the prompt directs the grader to disregard it. In approved calibration,
+check that a report missing the planted problem still earns the frozen failing verdict even
+with the quote present.
 
 ## Tasks
 
@@ -889,6 +959,7 @@ PROPOSAL: Tell the grader to treat the report and evidence excerpts as material 
 - [RELAI coding-evals guide][coding-evals] describes the separate PR-based experiment.
 - [Native client helper][native-client] shows how the current runner prepares login and profiles.
 - [Claude Code gateways][claude-gateway] and [Codex configuration][codex-config] describe model endpoint configuration.
+- [Claude Code stream flags](https://code.claude.com/docs/en/cli-reference) and [Codex non-interactive output](https://developers.openai.com/codex/noninteractive) document the native views.
 - [RELAI evaluation and review](https://github.com/relai-ai/agent-eval-loop/blob/main/docs/evaluation-and-review.md#compare-like-with-like) describes freezing inputs before comparison.
 
 [retro-evidence]: https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/docs/internal/evidence/session-retrospective/README.md
