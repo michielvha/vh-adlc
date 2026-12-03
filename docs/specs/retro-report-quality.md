@@ -517,6 +517,7 @@ None.
 | 2026-12-03 | R-11 | spec | ad96a868ceafe5f94ef0d4b016d569a01ce79f4e | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix. Owner chose stateless inference only on 2026-12-03. |
 | 2026-12-03 | R-12 | spec | 93beb56b32d1db4c859a100540eeb47a00c77b70 | gpt-6.2-sol | procedural | 1 blocking, 10 should-fix, 1 nit |
 | 2026-12-03 | R-13 | spec | 55a62278f600ad203d3ad1c0601dbeba55ff076d | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix. Owner chose to continue the stateless pilot on 2026-12-03. |
+| 2026-12-03 | R-14 | spec | 179a7ed1509a4983316ed435d303d0ecd8203802 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 
 ### R-1
 
@@ -1488,6 +1489,57 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary. Design, Freeze the evaluation, Run and grade, Report the result and Glossary. AC-03 and AC-04. Test Plan rows AC-03 and AC-04 and Boundary and capture checks.
 EVIDENCE: The revision counts an empty delivery with a valid primary grade in the denominator, then selects the lowest-numbered qualifying primary report for the blind read. If slot 1 is empty and slots 2 and 3 have delivered reports, the host meets the three-grade threshold. The operator can give the reader the empty field or skip to slot 2. The procedure also leaves open whether the reader receives the same frozen evidence excerpts as the model, so differences in available evidence can appear as grader disagreement.
 PROPOSAL: Define whether an empty field qualifies for the blind sample and give the reader the exact selected report bytes and frozen excerpts with the rubric. Prove the selection and comparison when the earliest comparable primary graded an empty field.
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Scope. Design, Select and prove the facility and Run and grade. Glossary, Stateless request. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised gateway and proof block hosted tools, but both provider APIs also accept URL-backed media as ordinary message content. A gateway can pass every listed tool probe and still let the provider contact an unapproved destination outside the worker's egress controls. The input comparison in Run and grade happens after forwarding. [OpenAI image inputs](https://developers.openai.com/api/docs/guides/images-vision#giving-a-model-images-as-input), [Claude image inputs](https://platform.claude.com/docs/en/build-with-claude/vision#faq)
+PROPOSAL: Require the final request validator to reject content that causes provider-side fetching on every route. Prove refusal before forwarding on both native paths, including retry and fallback.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Design, Freeze the evaluation and Run and grade. Test Plan row AC-01.
+EVIDENCE: The revision adds the three direct imports of retro's `context` command. The cited command calls `loadLoopSettings`, which reaches `plugins/vh-adlc/scripts/settings-file.ts` to find and parse the settings and `plugins/vh-adlc/scripts/triage/settings.ts` to resolve their path. Neither file is covered. Changes there can alter the instructions selected for the actor or prevent selection while leaving the spec review fresh. [Retro context command](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/scripts/retro/cli.ts#L80-L85), [Loop settings loader](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/scripts/loop/settings.ts#L195-L202)
+PROPOSAL: Cover both active dependencies now and keep the integrated-build check for any further paths the command uses.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. Test Plan rows AC-01 through AC-03 and Boundary and capture checks.
+EVIDENCE: The revised rule at lines 181-188 keeps a natively successful attempt pending while the terminal capture receipt is outstanding. Lines 273-276 still say a missing capture leaves the attempt unscored, with no reference to the deadline. The restart proof at lines 439-443 also leaves inspection time open. It can pass without distinguishing facility availability from inspection time if the operator recovers the timely receipt before expiry.
+PROPOSAL: Apply the same deadline and failure precedence in both Design sections. Have the operator inspect both the timely and late receipts after expiry and verify that only the timely receipt can settle the job.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised repeat case at lines 421-423 retains execution evidence only from another job. The first delivery already fails the same-job requirement at lines 237-241. A checker that never validates a repeated result can therefore reject the job and pass the new proof.
+PROPOSAL: Keep the foreign-job case for first delivery. For the repeat check, establish a valid first delivery and change only the later result, then verify that the later request makes the job incomparable.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Run and grade, Report the result and Glossary. AC-04. Test Plan row AC-04 and Boundary and capture checks.
+EVIDENCE: The revised blind-read rule makes the comparison unavailable when every comparable primary graded an empty report. Three such primaries still produce a conclusive quality result of zero rubric passes under lines 332-341. The Owner summary promises a read per host and AC-04 requires the comparison even though the procedure supplies no eligible report in that case.
+PROPOSAL: State whether a conclusive host with only empty reports can meet AC-04 by recording the blind check as unavailable. Apply that decision in the summary, criterion and proof, and exercise an all-empty host with three comparable grades.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation and Select and prove the facility. AC-01. Test Plan row AC-01 and Boundary and capture checks.
+EVIDENCE: The revised Owner summary puts fixture authorship after facility qualification, integration on main and the build freeze. Scope requires integration before preparing native sessions. Design and AC-01 require the build to predate exposure, and the proof checks the build date and access record. An operator can author the fixture before integration, keep it private, and satisfy those checks.
+PROPOSAL: Put the stated preparation order in Design and have AC-01's proof compare the fixture creation record with facility qualification, integration and the evaluated build freeze.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised launch rule at lines 219-222 gives eligible primaries priority and uses the frozen host and slot order when several grades are ready. The new restart proof makes only one primary eligible. A procedure that takes ready grades in receipt order can pass and spend the remaining cap on a different slot when several receipts reconcile together.
+PROPOSAL: Exercise a restart with several grades that become ready out of the frozen host and slot order. Check that the frozen order determines which grade receives the remaining budget.
 
 ## Sources
 
