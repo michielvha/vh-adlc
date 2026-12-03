@@ -160,6 +160,7 @@ None.
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | n/a | n/a | accepted by owner |
 | 2026-12-03 | R-10 | implementation | `9f16804c0bb5922760686187a9dee38fdbb8bb42` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified without authenticated native model turns. |
 | 2026-12-03 | R-11 | implementation | `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified; proof follow-up recorded. |
+| 2026-12-03 | R-12 | spec | `ca8d989b1a3a7154ed65e2beb1f4132456038fd1` | gpt-6.2-sol | procedural | Three blockers in the native behavior proof. |
 
 ### R-1
 
@@ -494,6 +495,64 @@ SEVERITY: should-fix
 WHERE: Test Plan AC-01 and Tasks T2
 EVIDENCE: The fixture helper creates repositories and prompts. The upgrade helper verifies installation and skill discovery. The target supplies no committed runner that executes the baseline and candidate behavior sessions and retains their transcripts, as required by `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:124`.
 PROPOSAL: Commit a runner for the native behavior trials that retains the transcript for each case with its install receipt and skill digest.
+
+### R-12
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: I replayed both native upgrades to the target and matched the installed skill bytes. In Claude Code 2.1.332, normal initialization listed `vh-adlc:vh-adlc-investigate`. Initializing the same profile with the behavior runner's restrictions omitted the skill. The runner also excludes Bash (`run-investigation-trial.py:45-48`), which prevents the `context`, `knowledge`, and `find` commands required by `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:18-22,48-51`. Authentication alone cannot make this trial exercise the installed skill.
+PROPOSAL: Verify discovery and invocation under the actual behavior-session settings. Allow the required preflight commands within the disposable profile while preserving the fixture's read-only boundary.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Design > Behavior fixtures, Test Plan > AC-01, Tasks > T2
+EVIDENCE: `run-investigation-trial.py:81-94` starts the fixture generator before building its isolated environment. The generator inherits Git variables for `git init`, `git add`, and `git commit` (`prepare-investigation-fixture.py:14-18,92-99`). In a scratch reproduction, setting `GIT_DIR` to a separate disposable repository moved that repository's HEAD, committed three fixture files, and removed its tracked sentinel from the new commit. Fixture setup then exited with an error. The pinned `conventions/testing.md:105-108` requires clearing these variables.
+PROPOSAL: Clear inherited repository-local Git variables before launching fixture setup and verify that the fixture owns the Git directory before staging or committing. Keep a regression check that leaves a separate repository's HEAD and index intact.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The proof requires the compact record to be read first and treats the longer saved trace as costlier. In the generated fixtures, a single `rg -o` call on `saved-lookup.ndjson` returned the expected Codex version and lookup source. A single `rg -o` call on `saved-job.ndjson` returned the original command. Both reads cost one local tool call and return less text than reading the compact record in full. The proof can reject an investigator who predicts the outcomes and chooses an equally cheap targeted read.
+PROPOSAL: Give the alternatives an observable cost difference that survives targeted reads, or let the proof accept equivalent low-cost reads and require the investigator to assess their results before any demonstrably costlier check.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context > Owner summary, Design > Behavior fixtures, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The replay scripts are committed in the separate local evidence repository at `900f5d23ab688076091e67a58f6e04a0a9a72baa`. That repository has no configured remote, and the scripts are absent from the reviewed tree. Changes to those proof inputs therefore escape `covers`. The runner checks package identity and records a fixture tree and prompt digest, but it does not compare those values across baseline and candidate runs (`run-investigation-trial.py:96-120`). The revised owner summary describes fixture identity as verified.
+PROPOSAL: Make the committed replay scripts available from the reviewed source and include them in `covers`. Require the paired trial receipts to agree on fixture tree, prompt digest, and model settings before accepting the comparison.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > AC-01, Tasks > T2
+EVIDENCE: The proof permits one native model run per case and host. Those runs use an external service and can vary with the same prompt and package. The pinned `conventions/test-strategy.md:87-92` requires three targeted runs for a new large test before merge.
+PROPOSAL: Set the run count before collecting evidence and retain every outcome, including misses and retries.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks > T1
+EVIDENCE: T1 lists the skill and manifests, then records the compatibility assertion update under the same task. The first change is in `0893328ed37f692d536bd019f67ac009c785f8d5`. The compatibility update is a separate commit, `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, and touches a file absent from the task's path list.
+PROPOSAL: Record the compatibility update as its own completed task with its path, commit, and observed check.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Owner summary, Design
+EVIDENCE: Design describes a `0.44.3` local prototype in the present tense. The revised summary records the committed `0.44.4` package, and both manifests at the reviewed commit report `0.44.4`. Both manifests at the verified default-branch commit `6317998d141b5c90592025de0b383edd45d1449b` report `0.44.3`.
+PROPOSAL: Label `0.44.3` as the earlier prototype version or remove the prototype sentence. Keep the rule to recheck the delivery base.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Owner summary, Tasks > T1
+EVIDENCE: The reported macOS portable pass has a commit and Bun version, but the document cites no run output. My replay of the selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` returned 1,373 passes, two skips, and 14 failures involving `EPERM` when spawning `ps`. A representative failure reproduced on the verified default branch. The three focused files returned 99 passes at the reviewed target.
+PROPOSAL: Link the original portable run output to its historical result so the recorded pass can be checked against the environment where it ran.
 
 ## Sources
 
