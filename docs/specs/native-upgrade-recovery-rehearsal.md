@@ -96,6 +96,79 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 55-70, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: Design requires disposable client profile directories and project data but leaves the child environment and filesystem access undefined. A run can satisfy that wording while passing the maintainer's Git or API credentials to candidate code. The installer also resolves its cache from HOME or XDG_CACHE_HOME independently of the client profile at plugins/vh-adlc/scripts/ensure-vh-adlc.sh:85-108. The repository's native trial supplies a separate home and an explicit environment at tests/vh-adlc/domain-terminology/run.ts:49-61.
+PROPOSAL: Require a disposable execution boundary for install, invocation, recovery and retry, with an explicit child environment, separate home and caches, and no access to the maintainer's credentials or real repositories. Use a fixture service or narrowly scoped trial identity when the selected operation needs authentication.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary and Background, Scope, Design lines 55-59 and 67-68, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The draft links to binary previews and records the plugin's locked version, but it never requires observing which binary executed the changed operation. Publishing a preview leaves a candidate's existing lock in place. The bootstrapper accepts a binary only when its digest and reported version match that lock, and its lock parser rejects prerelease version strings. Both criteria can therefore pass for a bootstrap-affecting change while the native workflow still runs the old binary. See docs/internal/releasing.md:43-55 and plugins/vh-adlc/scripts/ensure-vh-adlc.sh:52-54,81-115.
+PROPOSAL: Specify how to rehearse each binary-affecting change and verify the actual executable's digest against the expected artifact. If a preview is a separate binary check, record that limit explicitly and require separate authorization for any new preview publication.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 55-59 and 67-68, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: An "exact local plugin catalog" could mean a directory registration. Codex CLI 0.172.0 selects only Git registrations for marketplace upgrades. The normal install commands register the GitHub repository without fixing its revision, and the proof asks for source versions and registry evidence without requiring that the same registration advance in the same profile. The repository already has a Git mirror example at tests/vh-adlc/domain-terminology/run.ts:80-133. [Codex CLI 0.172.0 upgrade source](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core-plugins/src/marketplace_upgrade.rs#L203-L246)
+PROPOSAL: Specify a disposable Git marketplace mirror for the unpublished candidate and use the native update commands against the same registration and profile. Verify the initial installed payload before advancing the mirror, then record the mirror revisions and the resulting installed payload for each host.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 55-65, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: AC-02's proof asks for a native list or registry and an operation on the candidate, but it does not bind that operation to the enabled installation. The maintenance record at docs/internal/maintenance/codex-plugin-version.md:34 explicitly distinguishes successful native package management from direct context invocation on a retained copy. An inventory result and a direct invocation can both pass while the client's next session still resolves different instructions.
+PROPOSAL: In each profile, use a fresh native session after upgrade and recovery. Resolve the changed operation through the client's enabled plugin and match its loaded path and relevant bytes to the expected payload before checking its result.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 55-65, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The draft allows state to be seeded and asks for a before-and-after comparison at recovery. The acceptance run can therefore use a package pair with no meaningful state transition, or use state seeded in the candidate's format. It can also pass when recovery preserves the fixture files but leaves the recovered workflow unable to read them. The pinned conventions/testing.md section "Test against the real system" requires representative previous-release state for persistent-data changes.
+PROPOSAL: Select one acceptance case with representative state created through the previous package. Name the expected observations after upgrade and after recovery, and require the recovered operation to read the state the contract promises to preserve or restore.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 61-70, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: "One failure stops that rehearsal" leaves two decisions open. A maintainer can restart from the post-upgrade snapshot after an unexpected partial upgrade and lose proof of the original transition. The deliberate recovery mismatch can also end the only run meant to furnish successful recovery evidence.
+PROPOSAL: Preserve the failed attempt and restart an unexpected upgrade failure from a clean profile with the original package, source and fixture restored. Run the deliberate mismatch as a separate negative check, and state which expected failure starts a documented recovery exercise.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design lines 55-59 and 67-70, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The procedure records exact commits but gives no rule for deciding whether the evidence still applies when the release candidate or published base changes. The example in Context already shows this failure mode. Main adopted 0.44.2 while the PR was open, and the package needed a new version and another trial. See docs/internal/maintenance/codex-plugin-version.md:68-74 and tests/vh-adlc/check.test.ts:226-234.
+PROPOSAL: Before relying on the result, compare the intended published base, candidate catalogs, relevant package bytes and binary lock with the recorded inputs. Repeat the affected trial when a release input changes, including when a version collision requires a new candidate.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Scope, Design lines 55-68, Test Plan AC-01 and AC-02
+EVIDENCE: The covered paths omit the documented native update commands in docs/user-guides/managing-plugins.md:5-24, both plugin manifests, the binary lock, the bootstrap installer and the lock workflow and script. Those files determine steps and expected results that the guide will rely on. internal/fresh/fresh.go:165-192 matches changed paths against covers, so a change confined to one of these inputs leaves the review fresh.
+PROPOSAL: Add the repository paths that define the native update, package identity, bootstrap and binary lock behavior used by the guide. Include the sources for any additional release procedure the final design relies on.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 55-57 and 69-70, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The summary names Codex and Claude profiles, Design says "each affected native client," and AC-02 exercises only the two CLIs. docs/get-started/installation.md:14-59 and 98-114 describes other native surfaces. The guide could reasonably be read as applying to any affected client even though its commands and proof cover two, and the proof does not explicitly say whether a missing required host leaves AC-02 open.
+PROPOSAL: State which clients the guide covers and how maintainers should report other surfaces. Make a missing required client or an unexecuted recovery leave AC-02 open.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background and Sources
+EVIDENCE: Context gives one interruption and says there is no measured incident rate, but leaves out whether the failure clears on its own and what users must do to resume. The cited issue describes an investigation that stopped before writing its document while using a checkout. It establishes a false stop, while the maintenance record supplies the separate native package trials. [Issue 227](https://github.com/michielvha/vh-adlc/issues/227)
+PROPOSAL: Separate the reported interruption from the later native trials. State who had to intervene, what was needed to resume, and which details about duration or recurrence are unknown.
 
 ## Sources
 

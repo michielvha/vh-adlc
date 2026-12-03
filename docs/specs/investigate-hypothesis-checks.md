@@ -85,6 +85,79 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Context > Background, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 requires a read that can distinguish the causes. The decisive fixture gives only the active client and registry owner. A Codex session can run an old package while the warning refers to a Claude registry record. Those names alone cannot establish what triggered the warning.
+PROPOSAL: Include the running and expected Codex versions and the source of the version the warning used. State which results rule out each cause, and require the inconclusive fixture to leave both causes open.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The existing measurement step starts by telling the investigator to reproduce the failure. The proof checks order against a rebuild or reinstall, so it can miss a costlier diagnostic or reproduction that already answered the question. A command-run log alone also cannot establish that the predictions were recorded before a native file read.
+PROPOSAL: Put the ordering rule before any reproduction that would answer the same question. Use an authorized, read-only costlier alternative in the fixture, and retain ordered session events for the predictions and tool calls. Count a decisive cheap read followed by a supported conclusion as a pass when the costlier check is skipped.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > AC-01
+EVIDENCE: The row asks the reviewer to report a passing baseline as overlap. Both baseline and candidate could pass every run, leaving no observed failure that shows the scenario catches the missing behavior. The pinned `conventions/testing.md:39` requires a regression test to fail against the defect it guards. The row also calls for a synthetic warning without identifying the real tool output it is based on, as required by `conventions/testing.md:63`.
+PROPOSAL: Base the warning on captured tool output and hold the prompt, fixtures, host and model settings constant. If baseline runs overlap, report what the candidate did and obtain a controlled failure for the missing prediction or wrong ordering before claiming regression evidence.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The summary promises that an established cause adds no step, while the Design calls for the cheapest permitted check when explanations compete. The criterion and proof exercise only one available cheap read in the stale-warning scenario. An implementation could add the prediction step to every investigation or apply it only to stale warnings and still pass.
+PROPOSAL: Carry the trigger and the established-cause behavior into AC-01. Add an established-cause control and exercise the ordering rule in a second kind of failure.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-02
+EVIDENCE: Scope calls for the next patch, while AC-02 and its proof accept any greater version against the base at preparation. A candidate at `0.44.4` can pass against `0.44.3`, then collide with a parallel change that lands at `0.44.4` before delivery. The same kind of collision already required a version bump in [PR #263](https://github.com/michielvha/vh-adlc/pull/263).
+PROPOSAL: Require the next patch over the verified default-branch version. Record the base commit and repeat the comparison against the current delivery base when it moves.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: `.agents/plugins/marketplace.json:17` and `.claude-plugin/marketplace.json:17` define the two marketplace sources. The plan does not name these delivery paths or say how the fresh sessions will prove they loaded the exact candidate through them. The package check and manifest comparison can pass while an installed profile still loads the old skill. The pinned `conventions/delivery.md:111` requires proof through the actual artifact path.
+PROPOSAL: Name and cover both marketplace sources. Use disposable profiles to check the marketplace install and upgrade, verify the loaded version and skill, and run the behavior trial against the installed candidate.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background
+EVIDENCE: The harm statement gives one observed interruption and says the frequency is unknown. It leaves out whether an affected session recovers on its own and what recovery costs the operator. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227) records a stop before writing. It does not record a lost session or an actual reinstall.
+PROPOSAL: State how far the investigation got, what recovery was observed, and whether it resumed without intervention. Mark any unknown recovery cost and distinguish the observed interruption from possible rework in future cases.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02
+EVIDENCE: The summary says the prototype has no delivery authority. It omits two decisions the owner is being asked to accept for the feature itself. Both manifests get a new patch version, and every proposed check remains subject to existing investigation authority.
+PROPOSAL: Add the package version change and the retained permission limits to the owner summary.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Owner summary, Context > Background, Design
+EVIDENCE: The summary gives the prototype count without the test command. On a scratch copy of `5371f4393623ec87b0a5d47308ab378259ad3a8f`, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` returned 91 passes and zero failures. The measurement-step link also points to the skill's top heading in the current tree, although the text cites `32ee99e3`.
+PROPOSAL: Cite the prototype command and exact commit with the result. Point the measurement citation to the pinned file and lines.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Background, Sources
+EVIDENCE: The background attributes this spec's preflight failure and the manual time-sample proposal to prior work without citing those records. The sources also describe the independent retro evaluation as measuring report quality, while [issue #228](https://github.com/michielvha/vh-adlc/issues/228) sets out a proposed evaluation.
+PROPOSAL: Cite the preflight output and the review that proposed the manual sample, or qualify those claims. Describe #228 as planned work and the time sample as a possible follow-up.
 
 ## Sources
 
