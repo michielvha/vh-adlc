@@ -7,8 +7,11 @@ import json
 import os
 from pathlib import Path
 import platform
+from queue import Empty, Queue
 import shutil
 import subprocess
+from threading import Thread
+from time import monotonic
 
 from trial_environment import local_environment
 
@@ -47,20 +50,38 @@ def codex_inventory(cwd, env, launcher=()):
     ]
     with subprocess.Popen([*launcher, 'codex', 'app-server'], cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True) as child:
+        replies = Queue()
+
+        def read_replies():
+            try:
+                for line in child.stdout:
+                    replies.put(line)
+            finally:
+                replies.put(None)
+
+        Thread(target=read_replies, daemon=True).start()
+        deadline = monotonic() + 20
         try:
             for event in events:
                 child.stdin.write(json.dumps(event) + '\n')
                 child.stdin.flush()
                 if 'id' not in event:
                     continue
-                for line in child.stdout:
+                while True:
+                    remaining = deadline - monotonic()
+                    if remaining <= 0:
+                        raise RuntimeError('Codex did not return its inventory within 20 seconds')
+                    try:
+                        line = replies.get(timeout=remaining)
+                    except Empty as error:
+                        raise RuntimeError('Codex did not return its inventory within 20 seconds') from error
+                    if line is None:
+                        raise RuntimeError('Codex exited before returning its inventory')
                     reply = json.loads(line)
                     if reply.get('id') == event['id']:
                         if 'error' in reply:
                             raise RuntimeError(reply['error'])
                         break
-                else:
-                    raise RuntimeError('Codex exited before returning its inventory')
             return [skill for group in reply['result']['data'] for skill in group.get('skills', [])]
         finally:
             child.terminate()

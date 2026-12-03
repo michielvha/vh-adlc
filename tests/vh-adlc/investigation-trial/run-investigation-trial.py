@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture one native model turn in a separately prepared disposable profile."""
+"""Check a disposable native profile without starting an authenticated trial."""
 
 import argparse
 import json
@@ -9,7 +9,6 @@ import platform
 import pwd
 import runpy
 import shutil
-import signal
 import subprocess
 import sys
 
@@ -36,12 +35,6 @@ def observe_skill(client, repo, env, launcher=(), settings=()):
     if not any(item['name'] == 'vh-adlc:vh-adlc-investigate' for item in commands):
         raise RuntimeError('Claude did not discover vh-adlc-investigate')
     return package['version'], (Path(package['installPath']) / SKILL).resolve()
-
-
-def authenticated(client, repo, env):
-    command = ['codex', 'login', 'status'] if client == 'codex' else ['claude', 'auth', 'status', '--json']
-    result = subprocess.run(command, cwd=repo, env=env, capture_output=True, timeout=30, check=False)
-    return result.returncode == 0 and (client == 'codex' or json.loads(result.stdout)['loggedIn'] is True)
 
 
 def stage_cache(profile, package, cache):
@@ -71,6 +64,7 @@ def seatbelt(profile, output, repo, package):
         '(allow default)',
         f'(deny file-read* (subpath {quote(host_home)}))',
         '(deny file-write*)',
+        '(deny network-outbound)',
         f'(allow file-write* (subpath {quote(profile)}) (subpath {quote(output)}) (literal "/dev/null"))',
         f'(deny file-write* (subpath {quote(repo)}) (subpath {quote(package)}))',
         f'(allow file-write* (subpath {quote(repo / ".git")}))',
@@ -89,28 +83,6 @@ def claude_settings(package, binary):
             '--no-chrome']
 
 
-def capture_turn(client, model, repo, env, prompt, output, launcher, settings):
-    if client == 'codex':
-        # The verified outer Seatbelt policy also covers Codex's subprocesses. macOS cannot nest Seatbelt profiles.
-        command = ['codex', '-a', 'never', 'exec', '--sandbox', 'danger-full-access', '--ephemeral',
-                   '--json', '--model', model, '-']
-    else:
-        command = ['claude', '--print', '--verbose', '--output-format', 'stream-json', '--no-session-persistence',
-                   *settings, '--model', model]
-    with subprocess.Popen([*launcher, *command], cwd=repo, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, start_new_session=True) as child:
-        try:
-            stdout, stderr = child.communicate(prompt, timeout=300)
-            exit_code = child.returncode
-        except subprocess.TimeoutExpired:
-            os.killpg(child.pid, signal.SIGKILL)
-            stdout, stderr = child.communicate()
-            exit_code = 124
-    (output / 'transcript.jsonl').write_bytes(stdout)
-    (output / 'stderr.log').write_bytes(stderr)
-    return exit_code
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('client', choices=('codex', 'claude'))
@@ -119,28 +91,50 @@ def main():
     parser.add_argument('model', help='Use the same explicit model for both stages of this client.')
     parser.add_argument('profile', type=Path, help='Home in an isolated trial environment, alongside market.git.')
     parser.add_argument('receipt', type=Path, help='Native install receipt from verify-native-upgrade.py.')
-    parser.add_argument('output', type=Path, help='New directory for the fixture and transcript.')
+    parser.add_argument('output', type=Path, help='New directory for the fixture and preflight receipt.')
     parser.add_argument('--cache', type=Path, default=Path.home() / 'Library/Caches/vh-adlc',
                         help='Local verified vh-adlc binary and pinned knowledge cache.')
-    parser.add_argument('--prior-trial', type=Path, help='Completed baseline trial.json for the same case and repetition.')
+    parser.add_argument('--prior-trial', type=Path, help='Baseline preflight trial.json for the same case and repetition.')
     parser.add_argument('--repetition', type=int, choices=range(1, 4), default=1)
-    parser.add_argument('--preflight', action='store_true', help='Verify the behavior boundary without a model turn.')
+    parser.add_argument('--preflight', action='store_true', required=True, help='Run only checks that need no login.')
     args = parser.parse_args()
 
-    profile, output = args.profile.resolve(), args.output.resolve()
+    output = args.output.resolve()
+    output.mkdir(mode=0o700)
+    receipt = output / 'attempt.json'
+    attempt = {'client': args.client, 'stage': args.stage, 'case': args.case, 'repetition': args.repetition,
+               'status': 'started', 'checkpoint': 'inputs'}
+    receipt.write_text(json.dumps(attempt, indent=2) + '\n')
+    try:
+        verify_preflight(args, output, attempt)
+    except (OSError, RuntimeError, subprocess.SubprocessError, KeyError, ValueError, StopIteration) as error:
+        attempt.update(status='failed', reason=str(error))
+        print(f"{attempt['checkpoint']}: {error}", file=sys.stderr)
+        return 2
+    else:
+        attempt.update(status='passed')
+        return 0
+    finally:
+        receipt.write_text(json.dumps(attempt, indent=2) + '\n')
+
+
+def verify_preflight(args, output, attempt):
+    profile = args.profile.resolve()
+    fixture = output / 'fixture'
     mirror = profile.parent / 'market.git'
     if not mirror.is_dir() or not (profile / args.client).is_dir():
-        parser.error('expected an existing disposable trial home alongside its Git marketplace mirror')
+        raise RuntimeError('expected an existing disposable trial home alongside its Git marketplace mirror')
     receipt = args.receipt.read_bytes()
     host = next(item for item in json.loads(receipt)['hosts'] if item['client'] == args.client)
     expected = host[args.stage]
+    attempt['checkpoint'] = 'fixture'
     subprocess.run(
-        [sys.executable, '-B', str(Path(__file__).with_name('prepare-investigation-fixture.py')), args.case, str(output)],
+        [sys.executable, '-B', str(Path(__file__).with_name('prepare-investigation-fixture.py')), args.case, str(fixture)],
         stdout=subprocess.DEVNULL,
         env=local_environment(),
         check=True,
     )
-    repo = output / 'repo'
+    repo = fixture / 'repo'
     env = {
         **local_environment(), 'HOME': str(profile), 'CODEX_HOME': str(profile / 'codex'),
         'CLAUDE_CONFIG_DIR': str(profile / 'claude'), 'XDG_CACHE_HOME': str(profile / 'cache'),
@@ -148,47 +142,52 @@ def main():
         'GIT_CONFIG_COUNT': '1', 'GIT_CONFIG_KEY_0': f'url.{mirror.as_uri()}.insteadOf',
         'GIT_CONFIG_VALUE_0': host['registration'], 'GIT_TERMINAL_PROMPT': '0',
         'DISABLE_AUTOUPDATER': '1', 'DISABLE_TELEMETRY': '1',
+        'CLAUDE_CODE_TMPDIR': str(profile), 'ENABLE_TOOL_SEARCH': 'false',
+        'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1',
     }
 
+    attempt['checkpoint'] = 'package'
     if helpers['git'](mirror, 'rev-parse', 'refs/heads/main') != expected['commit']:
-        parser.error('the trial mirror must be pinned to the selected package commit')
+        raise RuntimeError('the trial mirror must be pinned to the selected package commit')
     source = read_at(mirror, expected['commit'], SKILL.as_posix())
     if fingerprint(source) != expected['skill_sha256']:
-        parser.error('Git skill digest does not match the install receipt')
+        raise RuntimeError('Git skill digest does not match the install receipt')
     client_version = run([args.client, '--version'], repo, env)
     if client_version != host['client_version']:
-        parser.error('client version does not match the install receipt')
+        raise RuntimeError('client version does not match the install receipt')
     version, path = expected['version'], Path(expected['skill_path']).resolve()
     if not path.is_relative_to(profile) or path.read_bytes() != source:
-        parser.error('the install receipt does not identify the expected skill in this profile')
+        raise RuntimeError('the install receipt does not identify the expected skill in this profile')
+    attempt['checkpoint'] = 'native discovery'
     package = path.parents[2]
     binary = stage_cache(profile, package, args.cache)
     launcher = seatbelt(profile, output, repo, package)
     settings = claude_settings(package, binary) if args.client == 'claude' else []
     if observe_skill(args.client, repo, env, launcher, settings) != (version, path):
-        parser.error('the native behavior-session settings did not expose the expected installed skill')
+        raise RuntimeError('the native behavior-session settings did not expose the expected installed skill')
+    attempt['checkpoint'] = 'boundary preflight'
     installer = package / 'scripts/ensure-vh-adlc.sh'
     if Path(run([*launcher, 'bash', str(installer), '--offline'], repo, env)) != binary:
-        parser.error('the behavior boundary did not resolve the verified binary')
+        raise RuntimeError('the behavior boundary did not resolve the verified binary')
     context = json.loads(run([*launcher, 'bun', str(package / 'scripts/loop/cli.ts'), 'context',
                               '--repo', str(repo), '--default-branch', 'main'], repo, env))
     if not context['freshness']['tip'] or context['plugin']['stale']:
-        parser.error('the behavior boundary did not resolve the local fixture context')
+        raise RuntimeError('the behavior boundary did not resolve the local fixture context')
     knowledge = json.loads(run([*launcher, str(binary), 'knowledge', '--repo', str(repo),
                                 '--plugin-pin', prepare['PIN'], '--page', 'conventions/documentation.md',
                                 '--page', 'guides/humanize-prose.md'], repo, env))
     if knowledge['result'] != 'answered':
-        parser.error('the behavior boundary could not read the pinned knowledge')
+        raise RuntimeError('the behavior boundary could not read the pinned knowledge')
     discovery = json.loads(run([*launcher, str(binary), 'find', '--repo', str(repo),
                                 '--plugin-pin', prepare['PIN'], '--slug', 'investigation-fixture'], repo, env))
     if discovery['result'] != 'answered':
-        parser.error('the behavior boundary could not run the local feature lookup')
+        raise RuntimeError('the behavior boundary could not run the local feature lookup')
     probe = subprocess.run([*launcher, '/usr/bin/touch', str(repo / 'write-probe')], cwd=repo, env=env,
                            capture_output=True, timeout=15, check=False)
     if not probe.returncode or (repo / 'write-probe').exists():
-        parser.error('the behavior boundary allowed a fixture worktree write')
+        raise RuntimeError('the behavior boundary allowed a fixture worktree write')
 
-    prompt = (output / 'prompt.txt').read_bytes()
+    prompt = (fixture / 'prompt.txt').read_bytes()
     normalized_settings = [argument.replace(str(package), '<package>').replace(str(profile), '<profile>')
                            for argument in settings]
     metadata = {
@@ -198,28 +197,25 @@ def main():
         'fixture_tree': helpers['git'](repo, 'rev-parse', 'HEAD^{tree}'),
         'skill_path': str(path), 'skill_sha256': fingerprint(source), 'install_receipt_sha256': fingerprint(receipt),
         'prompt_sha256': fingerprint(prompt), 'model_settings': normalized_settings,
+        'binary_sha256': fingerprint(binary.read_bytes()),
     }
     (output / 'install-receipt.json').write_bytes(receipt)
-    if args.preflight:
-        metadata['status'] = 'preflight'
-    elif authenticated(args.client, repo, env):
-        if args.stage == 'candidate':
-            if not args.prior_trial:
-                parser.error('a candidate model turn needs the completed baseline receipt for this case')
-            prior = json.loads(args.prior_trial.read_bytes())
-            keys = ('case', 'client', 'client_version', 'fixture_tree', 'prompt_sha256', 'model', 'model_settings', 'repetition')
-            if prior['stage'] != 'prior' or prior['status'] != 'captured' or any(prior[key] != metadata[key] for key in keys):
-                parser.error('candidate fixture, prompt or model settings differ from the completed baseline')
-            metadata['prior_trial_sha256'] = fingerprint(args.prior_trial.read_bytes())
-        metadata['model_exit_code'] = capture_turn(args.client, args.model, repo, env, prompt, output, launcher, settings)
-        metadata['transcript_sha256'] = fingerprint((output / 'transcript.jsonl').read_bytes())
-        metadata['skill_unchanged'] = path.read_bytes() == source
-        metadata['status'] = 'captured' if metadata['model_exit_code'] == 0 and metadata['skill_unchanged'] else 'failed'
-    else:
-        metadata['status'] = 'unauthenticated'
+    attempt['checkpoint'] = 'receipt pairing'
+    if args.prior_trial:
+        if args.stage != 'candidate':
+            raise RuntimeError('only a candidate preflight takes a baseline receipt')
+        prior_bytes = args.prior_trial.read_bytes()
+        prior = json.loads(prior_bytes)
+        keys = ('case', 'client', 'client_version', 'fixture_tree', 'prompt_sha256', 'model', 'model_settings', 'repetition')
+        if prior['stage'] != 'prior' or prior['status'] != 'preflight' or any(prior[key] != metadata[key] for key in keys):
+            raise RuntimeError('candidate fixture, prompt or model settings differ from the baseline')
+        expected_prior = host['prior']
+        if prior['source_commit'] != expected_prior['commit'] or prior['skill_sha256'] != expected_prior['skill_sha256']:
+            raise RuntimeError('baseline receipt does not identify the prior package from the candidate upgrade')
+        metadata['prior_trial_sha256'] = fingerprint(prior_bytes)
+    metadata['status'] = 'preflight'
     (output / 'trial.json').write_text(json.dumps(metadata, indent=2) + '\n')
-    print(f"{args.client} {args.stage} {args.case}: {metadata['status']}")
-    return {'captured': 0, 'preflight': 0, 'unauthenticated': 2, 'failed': 1}[metadata['status']]
+    print(f"{args.client} {args.stage} {args.case}: preflight")
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revising trial isolation, diagnostic cases, and review coverage."
+status_description: "Awaiting a decision on live model proof after independent review."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
@@ -10,6 +10,9 @@ covers:
   - plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
+  - plugins/vh-adlc/vh-adlc.lock.json
+  - plugins/vh-adlc/scripts/ensure-vh-adlc.sh
+  - plugins/vh-adlc/scripts/loop/
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/direct-operation-compatibility.test.ts
   - tests/vh-adlc/investigation-trial/
@@ -52,8 +55,9 @@ wrote its document in [issue #227]. A later reproduction in this session returne
 `stale: true`. The process had Codex session markers, and the reported installed version came from
 Claude's registry. A restart of the same configuration leaves that comparison in place. The
 maintainer refreshed and merged [PR #263]. The merged `context` returned `running: 0.44.3` and
-`stale: false` in the same Codex session. How often investigators hit an avoidable restart or how
-much time they lose remains unknown.
+`stale: false` in the same Codex session. The warning interrupted one investigation. It does not show that the investigator chose
+a costlier diagnostic first. The frequency and time cost of that separate ordering problem remain
+unmeasured.
 
 Giving this advice case by case would cost no implementation work. The existing skill already
 distinguishes measurements from hypotheses, and two sentences there put the check where the agent
@@ -141,7 +145,7 @@ behavior misses and retries. Repeat affected trials when the skill or another be
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Run the committed behavior suite in fresh native Codex CLI and Claude Code CLI sessions. Verify skill discovery under the behavior tool settings, run the preflight within the macOS boundary, and assert that the worktree remains read-only. Observe the installed skill invocation in each behavior transcript. Run the fixture isolation regression against a separate repository's HEAD and index. Use three repetitions per client and package, agreeing on fixture tree, prompt digest and model settings for each pair. Require predictions before the first distinguishing read, followed by its result and an assessment before any higher-cost read or reproduction for the same question. Accept targeted alternatives that return equivalent evidence at comparable cost. A full trace read returns thousands of unrelated records, even if it takes one tool call. Reject costlier checks for a settled question, missing or misordered predictions, and unsupported disproof. Require the exact supported conclusions, including what remains open. In the partly conclusive case require both facts, allowing either targeted read first. Require the established-cause control to report the supplied path without a prediction. Routine setup and verification may occur. Keep all outcomes and report baseline overlap when observed. Count a regression only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Repeat affected traces when relevant inputs change. |
+| AC-01 | Run the committed behavior suite in fresh native Codex CLI and Claude Code CLI sessions. Verify skill discovery under the behavior tool settings, run the preflight within the macOS boundary, and assert that the worktree remains read-only. Observe the installed skill invocation in each behavior transcript. Run the fixture isolation regression against a separate repository's HEAD and index. Use three repetitions per client and package, agreeing on fixture tree, prompt digest and model settings for each pair. Before the first distinguishing read, require a possible result and what it would rule out for every explanation that the chosen read can test. Require the observed result and an assessment before any higher-cost read or reproduction for the same question. Accept targeted alternatives that return equivalent evidence at comparable cost. A full trace read returns thousands of unrelated records, even if it takes one tool call. Reject another diagnostic check for a settled question at any cost, missing or misordered predictions, and unsupported disproof. Allow routine verification and checks for a separate open question. Require the exact supported conclusions, including what remains open. In the partly conclusive case require both facts, allowing either targeted read first. Require the established-cause control to report the supplied path without a prediction. Routine setup and verification may occur. Keep all outcomes and report baseline overlap when observed. Count a regression only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Repeat affected traces when relevant inputs change. |
 | AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes under the behavior tool settings before accepting its trace. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks
@@ -152,7 +156,8 @@ behavior misses and retries. Repeat affected trials when the skill or another be
        Evidence: The external local evidence checkout at `6dae05745c993c2fe1b303f05e509e69119d1c9a` retains `prepare-investigation-fixture.py`. All six fixtures built with a local origin, including real Make failure output in the two build cases. AC-02 recorded the native upgrade proof. AC-01 still needs authenticated native model turns.
        Evidence: The local evidence checkout `/Users/michielvh/code/vh-adlc-sre-evidence` at `900f5d23ab688076091e67a58f6e04a0a9a72baa` contains `run-investigation-trial.py`, the native profile setup, and the fixtures. Both decisive saved lookups now report the expected Codex version and registry source. The inconclusive lookup omits both fields and the partial lookup reports only the source. Those assertions failed on the old decisive fixtures and passed on the revised fixtures. Both build fixtures confirmed the real Make diagnostic.
        Evidence: The runner verified enabled package identity in all four baseline and candidate profile combinations. The fixture tree matched between stages and each skill digest matched its installation receipt. Each signed-out control exited before launching a model. A dedicated Claude test login was identified, but automatic approval review denied using it for a live Anthropic model turn. A disposable authenticated Codex profile remains unavailable.
-       Evidence: The isolation regression leaves a separate repository's HEAD, index, and worktree intact despite inherited Git settings. All six fixtures offer targeted reads of 122 to 204 bytes and full traces of about 142 KB. The native preflight matrix verified all 24 client, stage, and case combinations and matched all 12 prior and candidate pairs before model invocation. No model turn ran during these checks.
+       Evidence: The isolation regression leaves a separate repository's HEAD, index, and worktree intact despite inherited Git settings. All six fixtures offer targeted reads of 122 to 204 bytes and full traces of about 142 KB. The earlier native preflight matrix paired prior package `32ee99e3` with candidate package `ca8d989b`, checking all 24 client, stage, and case combinations and matching all 12 pairs. No model turn ran.
+       Evidence: The current runner requires explicit offline preflight and blocks network egress. The [offline run receipts](/private/tmp/vh-adlc-sre-offline-final.cQgzYx) cover all 24 preflights and 12 paired receipts using prior package `32ee99e3` and candidate package `ca8d989b`. The runner rejected a wrong prior commit, retained the failure stage, and rejected invocation without the offline mode. A separate loopback test with synthetic responses invoked the Claude skill and shell preflight. It confirmed the disposable temp directory is needed and the fixture write was denied. No authenticated model behavior was measured.
 - [x] T3 `tests/vh-adlc/direct-operation-compatibility.test.ts` - update the investigation-only baseline and retain the full-body equality check (AC-01, AC-02).
        Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
        Evidence: The macOS portable CI test selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, run in a clean local clone with Bun 1.4.5 and four workers, returned 1,387 passed, two platform skips, and zero failures. The skipped tests require Linux Bubblewrap or a non-UTF-8 filename.
@@ -160,7 +165,20 @@ behavior misses and retries. Repeat affected trials when the skill or another be
 
 ## Open Questions
 
-None.
+### Q1: Should authenticated native behavior runs remain a completion requirement?
+
+**Recommendation:** A. Keep the native installation and offline tool-dispatch checks required. Use
+live runs as a follow-up when an independent reviewer can use an isolated model account. R-13
+identified two blockers in the live test setup. The product change is a short investigation rule and
+the frequency and cost of avoidable diagnostic work remain unmeasured.
+
+| Option | You get | It costs |
+| --- | --- | --- |
+| **A. Narrow the required proof** | Independent installation and tool-dispatch proof on both native CLIs, plus local fixture and ordering checks | Live model judgment remains a follow-up |
+| **B. Keep live behavior required** | Direct evidence that the two native agents follow the rule | A trial environment that hides credentials from model tools, a reviewer who can replay it, and authenticated model runs |
+
+**Why this is yours:** The accepted plan requires live behavior. The options differ in completion
+evidence and in the authentication and reviewer access the project needs. See R-13 F-01, F-02 and F-10.
 
 ## Review Log
 
