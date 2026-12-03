@@ -132,6 +132,7 @@ None.
 | 2026-12-03 | R-3 | spec | `3e47118b0fda301e4f282801d7c5814708df7d76` | gpt-6.2-sol | procedural | No blocking findings. Four proof corrections. |
 | 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | Blocking finding in the build fixture. |
 | 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | No blocking findings. Diagnostic proof refinements. |
+| 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 
 ### R-1
 
@@ -352,6 +353,36 @@ SEVERITY: should-fix
 WHERE: Context > Owner summary, Test Plan > AC-01
 EVIDENCE: The revised proof requires a controlled native run with the defect restored to fail before claiming regression evidence. It leaves the required failure reason unstated. A restored run that fails at preflight or misses a different assertion gives no evidence that the check detects the restored defect. The pinned `conventions/testing.md:39-47` requires failure for the expected reason.
 PROPOSAL: Require the restored native run to reach the targeted behavior and fail the assertion for that defect. Record the observed failure reason alongside the candidate result.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised proof observes “the prediction” and rejects missing or misordered predictions. A trace can say “the record will tell me which registry was used” before reading it, then reach the right conclusion. That trace satisfies the listed checks without recording which possible results would rule out each cause, as AC-01 requires.
+PROPOSAL: Require the prediction to state what possible result of the cheap read would rule out each explanation that the read can test.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision replaces the check for “the expected conclusion” with a check for how the evidence changes “the conclusion or next action.” In the first stale-warning case, an agent can rule out an old package, stop, and leave the registry question unanswered even though the same read identifies Claude as the source. The trace shows an evidence-driven change and makes no unsupported disproof, so it can pass the revised checks.
+PROPOSAL: Require each trace to reach the conclusion supported by its fixture, including which explanations remain open and which question the evidence resolves.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 says an established cause “adds no prediction step.” The revised proof says the established-cause control “permits verification without a prediction.” A trace that makes an unnecessary prediction after receiving the original Make path up front can still pass that wording.
+PROPOSAL: Require the established-cause control to pass only when the agent reports the supplied path without a prediction step. Routine verification may still occur.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised inconclusive case leaves both causes open but constrains the displayed warning only through a diagnostic record with no version or registry evidence. That leaves room to reuse the captured comparison of running `0.44.0` against reported installed `0.34.0`. If the reported value came from Codex, the running package would be newer, so an old running package could not explain that comparison. The warning code reports any version mismatch. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36) (`plugins/vh-adlc/scripts/loop/plugin-version.ts:53-56`)
+PROPOSAL: For the inconclusive case, show a compared version newer than the running version and leave its source and the expected Codex version unknown. Either explanation can then fit the displayed warning.
 
 ## Sources
 

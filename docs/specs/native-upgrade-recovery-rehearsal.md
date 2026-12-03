@@ -137,6 +137,7 @@ None.
 | 2026-12-03 | R-3 | spec | `2e6886168672e14970a6a2834c18b327ea40a58e` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | No blocking findings. Evidence checks to tighten. |
 | 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | Blocking finding on historical evidence attribution. |
+| 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 
 ### R-1
 
@@ -448,6 +449,50 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers`, Context / Background lines 48-51, Design lines 77-84, Test Plan AC-01, Sources / release guide and release verification guide
 EVIDENCE: The revision adds the release key to `covers` and makes tag resolution and signed archive verification part of the proof. The covered `.github/workflows/preview.yml:21` only dispatches CI. `.github/workflows/ci.yml:197-205` selects the version workflow, `.github/workflows/release.yml:3-15` connects the tag to publication, and `.goreleaser.yml:24-48` defines the archive and signed checksum. A change confined to these paths can invalidate the preview instructions while leaving the review fresh under `internal/fresh/fresh.go:165-192`.
 PROPOSAL: Add the tracked version, release and GoReleaser files that define the preview evidence to `covers`.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 66-74 and 81-82, Design / Evidence examples lines 92-105, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The new complete example credits the installed operation and recovery without requiring an observed transition from the intended baseline in the same client profile and marketplace registration. The historical example leaves registration and provenance open. A checklist can pass both cases while accepting a baseline listing from one profile and a clean candidate install in another as a native upgrade. The repository's native fixture checks the enabled prior package, advances the registered mirror, runs the native update and checks the enabled candidate in the same profile at `tests/vh-adlc/domain-terminology/run.ts:80-133`.
+PROPOSAL: Add a complete native upgrade record with the client version, platform, registration, observed baseline and candidate payloads, and native update result. Add a variant where the candidate is installed in a fresh profile and check that it earns clean-install credit while the upgrade remains unverified.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 69-74, Design / Evidence examples lines 92-96 and 104-105, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revision separates first download from clean installation, but its only download example reuses a cached executable. The bootstrapper can also return a verified executable from `PATH` before attempting a download at `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:93-118`. A checklist can pass the current example while using an empty cache as proof of download or while withholding credit even when the download and verification succeeded.
+PROPOSAL: Require an observed download and verification for first-download credit. Exercise a successful download and an empty-cache run that resolves a verified executable from `PATH`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 71-74 and 81-84, Design / Evidence examples lines 97-108, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The new examples assess the old locked binary and the signed preview separately. They do not test a record that contains both a successful native operation using the old binary and a valid preview of the required revision. A checklist could credit new binary behavior by combining those two observations even though the operation never invoked the preview binary. The release guide confirms that the package version and binary lock advance separately at `docs/internal/releasing.md:43-55`.
+PROPOSAL: Require evidence that binds the executable used by the operation to the independently required binary revision. Add a matching invocation and a variant that pairs the old locked invocation with a valid preview of the required revision.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Design lines 81-84, Design / Evidence examples lines 106-108, Test Plan AC-01, Sources / release verification guide and existing signed preview
+EVIDENCE: The revised preview examples vary the source revision and archive bytes while keeping signature verification out of the failure cases. A checklist that checks the tag and archive digest but accepts an unauthenticated checksum manifest can pass all three cases. In scratch, I verified the stated preview's macOS arm64 archive and release-key signature, then confirmed that the original archive still passed the checksum check when GnuPG rejected a substituted signature. [Existing signed preview](https://github.com/michielvha/vh-adlc/releases/tag/v0.5.0-feat-portable-auth-refresh.1)
+PROPOSAL: Add a case with the intended tag and matching archive checksum but an invalid signature. Require the checklist to withhold archive credit unless the manifest verifies against the pinned release signer.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Context / Background, Design lines 71-74 and 81-88, Design / Evidence examples lines 97-108, Test Plan AC-01, Sources / release guide and release verification guide
+EVIDENCE: The revision adds the preview publication workflows to `covers` and makes the required binary revision part of the assessment. `.github/workflows/lock.yml:38-42` passes the published tag to `scripts/release/lock-binary.sh`, whose lines 31-49 verify the signed manifest and populate the archive and executable digests used by the checklist. Neither path is covered. A change confined to those paths leaves the review fresh under `internal/fresh/fresh.go:165-192`.
+PROPOSAL: Add `.github/workflows/lock.yml` and `scripts/release/lock-binary.sh` to `covers` so changes in how a release becomes the locked executable trigger re-review.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Design / Evidence examples lines 106-108, Sources lines 452-465
+EVIDENCE: The revision adds the preview link definition but omits a Sources entry saying what the release supports. The pinned feature-document convention requires Sources to list each external page and the claim it supports.
+PROPOSAL: List the preview release in Sources as the fixture for tag, signature and macOS arm64 archive verification.
 
 ## Sources
 
