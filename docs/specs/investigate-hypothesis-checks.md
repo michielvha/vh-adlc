@@ -129,7 +129,9 @@ the session. Repeat affected behavior trials when the skill or another observed 
 
 - [x] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
        Evidence: The package-version assertion failed with the changed skill and unchanged 0.44.3 manifests. After the bump to 0.44.4, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed all 91 checks. Both manifests are one patch above origin/main. Native evidence is tracked in T2.
+       Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
 - [ ] T2 `docs/specs/investigate-hypothesis-checks.md` - record the reproducible native installation and session proof. The two upgrades load the exact candidate skill and the ordered traces meet the accepted behavior cases (AC-01, AC-02).
+       Evidence: The external local evidence checkout at `6dae05745c993c2fe1b303f05e509e69119d1c9a` retains `prepare-investigation-fixture.py`. All six fixtures built with a local origin, including real Make failure output in the two build cases. AC-02 recorded the native upgrade proof. AC-01 still needs authenticated native model turns.
 
 ## Open Questions
 

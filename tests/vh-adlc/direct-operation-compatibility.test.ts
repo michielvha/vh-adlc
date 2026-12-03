@@ -10,8 +10,8 @@ const baseline = "b313327b134bc5ecfa7167856d4b567f8701ba06";
 // (docs/specs/proportional-review.md), and the acceptance item that closes a spec acceptance request
 // (docs/specs/owner-ask-links.md, K-01 and K-02).
 const specBaseline = "474160df80043be4acb9e69992763eeb465d96a5";
-// The proportionality gate (michielvha/vh-adlc#148) adds the harm statement step to investigate.
-const investigateBaseline = "e53fe39e7461b95c27b7481514688ee998970e18";
+// The accepted investigation spec adds hypothesis checks to the measurement step.
+const investigateBaseline = "0893328ed37f692d536bd019f67ac009c785f8d5";
 // The owner approved the rule that an agent-behavior proof needs a committed script that reruns it
 // (docs/specs/reproducible-agent-proofs.md, parked in favour of this short rule). Keep it as the implement baseline.
 const implementBaseline = "8d5a639bf3626a95901a125c0aeeff3e24b0f335";
