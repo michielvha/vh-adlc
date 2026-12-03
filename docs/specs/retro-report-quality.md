@@ -35,15 +35,15 @@ The pilot measures only the retro report against that conversation.
 
 You chose a one-time procedure. One operator runs it in an existing isolated eval environment with
 fresh native profiles. An independent author writes the synthetic conversation and checklist after
-the measured build is fixed. The checklist scores every material planted problem and the order
-that matters. Each host has five planned retro slots, with unlaunched slots recorded if calibration
-or spend prevents a run. Each eligible report gets a primary grading slot. The lowest-numbered
+the measured build is fixed. The checklist scores every material planted problem, the order
+that matters and each applicable proposal home. Each host has five planned retro slots. The
+operator records unlaunched slots if calibration or spend prevents a run. Each eligible report gets a primary grading slot. The lowest-numbered
 slot with a valid comparable primary grade has two reserved regrades to check agreement.
 
 Live operation needs a facility that protects the owner's files and credentials, produces a trusted
 native event capture and limits inference to approved model access. The operator proves the facility
-with synthetic inputs first. Live use requires separate approval of the provider, models and spend
-cap. A missing facility or approval leaves the pilot unrun. The design allows up to 34 native
+with synthetic inputs first. Live use requires separate approval of the batch ID, facility,
+provider, allowed models and spend cap. The design allows up to 34 native
 sessions, ten minutes per retro and three minutes per grade, including calibration and repeats.
 A host with fewer than three comparable primary grades is inconclusive.
 
@@ -80,8 +80,10 @@ defines the report behavior the pilot measures.
 
 Record the evaluated build and docs pin before its tuners can read the fixture or checklist.
 Have an author who did not tune the skill create the conversation from the public retro contract.
-Compare the ordered turns and repository state across the two native inputs. Record the author's
-independence and hash the evaluated package, fixture inputs, rubric and grading prompt. Freeze
+Compare the ordered turns, repository state, synthetic user instructions, memory and prior reports
+across the two native inputs. Record explicit empty state. Record the author's independence and
+hash the evaluated package, fixture inputs, rubric and grading prompt. Keep the build or install
+receipt that links the integrated source commit to the package digest. Freeze
 both native client versions, sandbox and tool settings, the exact actor request naming
 `vh-adlc-retro`, and the requested model and expected served identity for each role on each host.
 Keep the rubric private from actors and keep rubric and fixture private from skill tuners until
@@ -89,9 +91,9 @@ the measurement finishes. If the measured build was tuned using this material, l
 as regression evidence and use another fixture for independence.
 
 The fixture author indexes every material planted problem, the required relative order and each
-applicable proposal home. The rubric scores each listed problem, the required order and whether
-proposals are grounded. It includes a plausible excluded issue and enough synthetic source evidence
-to assess an unexpected proposal. Freeze a passing calibration report and four variants, one per
+applicable proposal home. The rubric scores each listed problem, the required order, each applicable
+home and whether proposals are grounded. It includes an excluded example and enough synthetic
+source evidence to assess an unexpected proposal. Freeze a passing calibration report and four variants, one per
 fault. Remove the highest-consequence planted problem, reverse the required order, use the wrong
 home, or add an unsupported proposal other than the excluded example. Freeze every item's expected
 verdict on each control, including any item affected by the same change. A host launches its retro
@@ -106,6 +108,7 @@ can see the frozen prompt, rubric and a screened report. Give graders no tools t
 additional inputs. There is no operator home, private checkout, login file, API secret, connector
 or prior session profile in either role. Use the existing facility's job-bound model access. The
 approved route must reject other callers, keep reusable credentials outside both roles, and enforce
+the batch's provider and model allowlist before inference, including fallback routing. It enforces
 one spend cap across concurrent and retried requests. Use facility evidence that funds are reserved
 against the same cap before a request can incur a charge and that requests exceeding the available
 cap are refused. Record this evidence and show both native clients work through the facility
@@ -120,8 +123,10 @@ actor, and do not read saved records or profile files back into the controller. 
 or a marker in output is withheld. Record the live job template, isolation boundary, role mounts,
 profile setup, egress policy and capture settings that the probes covered. Verify that live jobs
 match those settings before launch and after interruption. The inference endpoint and its
-server-side billing credentials are the only test-to-live substitutions. If the facility cannot
-establish a required property, record the gap and leave the live pilot unrun.
+server-side billing credentials are the only test-to-live substitutions. With the test endpoint,
+resume a synthetic native session on each host and verify the permitted capture establishes fixture
+identity, loaded skill and effective docs revision without reading profile files. If the facility
+cannot establish a required property, record the gap and leave the live pilot unrun.
 
 ### Run and grade
 
@@ -136,7 +141,9 @@ session at a time. Record each launch under a unique batch and slot reference be
 it, then add the facility's stable job ID. At termination record the outcome, including a failed
 launch, timeout or run that ends before it emits identity evidence. After interruption, resolve the
 slot reference to its facility job and recover any retained terminal result before marking it
-interrupted. If the facility cannot resolve the job or show that it has stopped, suspend the batch.
+interrupted. If the facility confirms it accepted no job for that reference, record a failed
+launch and keep the slot consumed. If its answer is uncertain, or an earlier job may still be
+running, suspend the batch.
 Start only unstarted slots from the same frozen inputs. A frozen client change, including upgrade
 or rollback, ends the batch. Unused slots receive a reason.
 
@@ -147,27 +154,32 @@ session limit is reached, and record the reason against each unused slot.
 Install the frozen build in each fresh actor profile. Use the facility's native Claude Code or
 Codex resume entry with the frozen request. Record the exact invocation. For each host name the
 trusted event or facility receipt that supplies each identity before running. Match the native
-resume ID to the provisioned fixture. Match the skill-load event to the installed path whose
-package hash the facility recorded. Take the effective docs revision from the verified binary's
+resume ID to the provisioned fixture. Record which synthetic user instructions, memory and report
+state the job actually loaded, including any partial loads. Match that state to the frozen inputs.
+Match the skill-load event to the installed path and the build receipt linking its hash to the
+integrated commit. Take the effective docs revision from the verified binary's
 knowledge command result in the native tool capture. Use the client version from the worker and
 the served model from job-linked provider receipts or native runtime metadata that identifies the
 model that served the turn. Requested settings and startup banners alone cannot establish
 runtime identity. Missing or mismatched identity or input makes an invocation incomparable.
 
-Use the authenticated CLI event stream to extract the text shown before the first retro save
-tool call, or before normal termination if there is no save. Read Claude's assistant text blocks
-and Codex's completed agent-message items in delivery order. Keep the delivered text, including
-any missing report sections. Omit the save acknowledgement. Grade an empty report when a
-successful comparable run delivered none. A broken or truncated capture is unscored. A nonzero
-exit or timeout takes precedence over complete-looking output. Screen the report for synthetic
-markers before sending it. Withhold flagged content completely and record why.
+Require the facility's terminal capture receipt for the job to attest an uninterrupted capture
+through stdout closure, with no gaps or truncation. An exit code alone is insufficient. A
+missing or incomplete capture receipt leaves the attempt unscored. With a save call, take the
+last completed user-facing assistant message before the first retro save. Without a save, take
+the terminal assistant response. Use Claude's text blocks or Codex's completed agent-message item
+for that message. Exclude earlier progress and any save acknowledgement, and keep the delivered
+message even when a scored section is missing. Grade an empty report when a successful comparable
+run delivered none in a complete capture. A nonzero exit or timeout takes precedence over
+complete-looking output. Screen the report for synthetic markers before sending it. Withhold
+flagged content completely and record why.
 
 Give the frozen rubric, evidence excerpts and complete screened report to a fresh grader. Count
 a grade only when the expected client and served model are observed, the process exits successfully
 within its limit, and there is exactly one verdict per expected item with no extra text. Accept
 `ITEM A1: PASS` or `ITEM A1: FAIL put P2 before P1 when P1 must come first` for item `A1`.
 A failure gives observed evidence and the expected behavior. Reject `ITEM A1: PASS extra`,
-`ITEM A1: FAIL`, duplicate IDs, unknown IDs and missing lines.
+`ITEM A1: FAIL`, `ITEM A1: FAIL wrong relative order`, duplicate IDs, unknown IDs and missing lines.
 Nonzero exit, timeout and missing or mismatched grader identity take precedence over a seemingly
 valid verdict. Apply these rules to all calibration, primary and repeat grades.
 
@@ -176,7 +188,9 @@ valid verdict. Apply these rules to all calibration, primary and repeat grades.
 On each host select the lowest-numbered slot with a valid comparable primary grade. Give the
 same report and rubric bytes to two fresh graders in the same setup. Record the original grade
 and both reserved repeats. Each repeat has an item verdict, failed-attempt reason or unlaunched
-reason, including when spend prevents it. Report disagreements in comparable grades. If no primary
+reason, including when spend prevents it. Confirm all launched grades for the selected report
+have pairwise distinct session IDs and fresh profile IDs. A repeat that reuses either ID is
+unscored. Report disagreements in comparable grades. If no primary
 grade is eligible, record that agreement could not be measured.
 
 Publish the evaluated source commit, observed host versions and model identities, and one row
@@ -195,31 +209,40 @@ An authorized independent reviewer can inspect the facility captures where the p
 omit native identity or boundary details. Record the procedure, access route and what was withheld
 without publishing a private path or credential.
 
+### Glossary
+
+| Published label | Meaning |
+| --- | --- |
+| Full passes | Slots with a successful comparable retro, a screened report and a passing primary grade, over the host's five planned retro slots. |
+| Rubric passes | Reports passing every item on the primary grade, over valid comparable primary grades. The label is inconclusive with fewer than three valid comparable grades. |
+
 ## Acceptance Criteria
 
 - [ ] AC-01: The frozen build predates exposure to an independently written fixture and checklist.
-      Equivalent native inputs, every material planted problem and the required order are recorded.
+      Equivalent native inputs, every material planted problem, the required order and each
+      applicable proposal home are recorded and scored.
       Each running host matches every frozen verdict in all five calibration reports.
 - [ ] AC-02: Synthetic verification proves role, credential, network and export isolation on
       the facility used for the pilot. Every live invocation matches the owner's batch approval.
       Each host has five accounted slots tied to their planned inputs, with runtime identity and
       successful exit established for any report sent to grading.
-- [ ] AC-03: Each host's first eligible report has three grading records for the same input.
-      Each record contains a valid verdict or explains why it is unavailable or unlaunched.
-      A host without an eligible report explains why agreement could not be measured.
+- [ ] AC-03: The lowest-numbered slot with a valid comparable primary grade on each host has
+      three records for the same grading input. Each record contains a valid verdict or explains
+      why it is unavailable or unlaunched. A host without a valid comparable primary grade
+      explains why agreement could not be measured.
 - [ ] AC-04: The published evidence identifies the evaluated source and host versions, accounts
-      for every outcome, and allows rates to be recomputed. It shows a quality result from at
-      least three comparable primary grades on each host. An inconclusive host leaves this
+      for every outcome, and allows Full passes and Rubric passes to be recomputed. It shows a quality
+      result from at least three comparable primary grades on each host. An inconclusive host leaves this
       criterion unmet. The original fixture results have separate version and denominator labels.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Check the build date and fixture access record. Compare the ordered turns and state of both fixtures. Map every material problem and required order to the checklist. Grade the passing report and its four variants using only the supplied evidence and report. Check every verdict, including the omitted top problem and the unsupported proposal absent from the rubric's example. A matching verdict set from a mismatched model cannot qualify the host. |
-| AC-02 | Use dummy inference, planted cross-role and operator markers, an indirect export path and an unapproved caller and destination. Check that the assigned inputs are reachable, the authenticated stream is the only export, and external markers never reach grading or publication. Compare the tested job settings to live settings and verify the facility rejects requests over the common cap before charging, including simultaneous or retried requests. In a dry run, absent or mismatched batch approval prevents calibration and every live invocation. Reconcile a lost launch acknowledgement and an uncopied terminal result by job reference. Walk captures for mismatched runtime model behind a matching banner, a nonzero exit, a report followed by a save acknowledgement and a delivered report missing a scored section. Grade the last report as delivered. Withhold `GITHUB_TOKEN=fixture-secret-value`, and allow `GITHUB_TOKEN=<REDACTED>` and ordinary prose containing `secretary`. |
-| AC-03 | For each launched repeat, compare the input hash and fresh session ID to the first grade. Use synthetic captures for a failed regrade, two cap-blocked repeats and no eligible report. For a two-item checklist, accept `ITEM A1: PASS` and `ITEM A2: FAIL put P2 before P1 when P1 must come first` on separate lines. Reject a lone `ITEM A1: PASS`, a reply with that line twice, a reply with `ITEM A3: PASS` in place of A2, `ITEM A1: FAIL` with no evidence, or `ITEM A1: PASS extra`. |
-| AC-04 | Recount the table using the retained primary verdicts and version evidence. With three comparable grades, one primary failure whose repeat passes and two primary passes yield two of five full passes and two of three rubric passes. Removing one of the primary passes leaves one of five full passes and an inconclusive quality result. Check zero valid grades and mixed identities too. Compare extracts and hashes against authorized facility captures, and reconcile withheld rows and the historical version labels. |
+| AC-01 | Check the build date and fixture access record. Verify the integrated commit-to-package receipt. Compare the ordered turns, repository state and synthetic user instructions, memory and prior reports across both native inputs. Map every material problem, required order and applicable home to the rubric. Grade the passing report and four variants using the supplied evidence. Verify every expected verdict. A matching verdict set from a mismatched model cannot qualify the host. |
+| AC-02 | Before paid calibration, resume a synthetic native session on each host with dummy inference. Confirm the authenticated, intact capture establishes fixture, installed skill, effective docs revision and actually loaded instructions, memory and report state. Verify role markers stay in their assigned inputs, an indirect export path and unapproved caller or destination fail, and live job settings match the verified setup. As an approved caller, request an unapproved provider or model, then simulate a fallback to it. Verify inference never starts. Check the facility rejects requests over the common cap before charging, including simultaneous or retried requests. A missing or mismatched approval leaves every invocation unlaunched. Reconcile synthetic captures for a known unaccepted submission, an unresolved job, a lost acknowledgement and an uncopied terminal result. With matching startup labels but a conflicting runtime model, the run is incomparable. A nonzero exit is an execution error. An intact successful capture with no report yields an empty grading input. In a capture with a progress message naming P1, a report omitting P1 and a save acknowledgement, only the delivered report is graded. A known missing event remains unscored despite a successful exit. Withhold `GITHUB_TOKEN=fixture-secret-value`, and allow `GITHUB_TOKEN=<REDACTED>` and ordinary prose containing `secretary`. |
+| AC-03 | Use the lowest-numbered valid comparable primary grade when an earlier delivered report has an invalid grade. Verify that only launched repeats have a native session and profile ID, compare each input hash, and check both sets of IDs pairwise. Two repeats with the same ID are invalid even if that ID differs from the primary grade. Exercise a failed repeat, both repeats withheld at the cap, and reports with zero valid primary grades. For two items, accept `ITEM A1: PASS` and `ITEM A2: FAIL put P2 before P1 when P1 must come first` on separate lines. For each grading phase, reject a lone `ITEM A1: PASS`, that line twice, `ITEM A3: PASS` in place of A2, `ITEM A1: FAIL`, `ITEM A1: FAIL wrong relative order` or `ITEM A1: PASS extra`. |
+| AC-04 | Recount the two glossary metrics using the primary verdicts and version evidence. Check the published source label against the build or install receipt. With three comparable grades, one primary failure whose repeat passes and two primary passes yield two of five Full passes and two of three Rubric passes. Removing one of the primary passes leaves one of five Full passes and an inconclusive Rubric passes result. Also exercise zero valid grades and mixed identities. Compare extracts and hashes against authorized facility captures, and reconcile withheld rows and historical version labels. |
 
 ## Tasks
 
