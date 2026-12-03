@@ -410,6 +410,7 @@ None.
 | 2026-12-03 | R-8 | spec | d569748e816ea21ec3d9335e409b93128453ffa6 | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 1 nit |
 | 2026-12-03 | R-9 | spec | 090e7efdbda5bdc0bc02bda9a0c9e9f68f238c8f | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
 | 2026-12-03 | R-10 | spec | a027551b09fedb963eb25c1ba9305310e02a12a7 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
+| 2026-12-03 | R-11 | spec | ad96a868ceafe5f94ef0d4b016d569a01ce79f4e | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix. Scope decision pending. |
 
 ### R-1
 
@@ -1186,6 +1187,50 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, and Boundary and capture checks.
 EVIDENCE: The revision requires a link from each verdict block to its provider response, but preflight still checks delivery at job level. AC-03 removes the first link from a two-request grade and gives no positive check with both links present. A facility that can attest only the final response, or a verifier that rejects every stateful follow-up because it references earlier user bytes, can pass the proof. The Responses API supports follow-ups that refer to earlier state. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
 PROPOSAL: Before paid calibration, prove on both hosts that an intact two-request grade counts and that each verdict block maps to its own provider response and request. Specify how to recover and verify the grading message when it comes from approved same-job history.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revision permits the provider itself to isolate job state. The proof exercises the synthetic endpoint, then permits changing both the endpoint and its server-side credentials. The live settings comparison does not call for evidence that live jobs resolve state in separate namespaces. A test endpoint with separate job namespaces can pass while the live credential mapping puts both roles in a shared namespace and leaves grader state accessible to the actor. [OpenAI project resource boundaries](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)
+PROPOSAL: Before live launch, verify job ownership enforcement on the actual route, including any fallback. Where isolation depends on the provider, require evidence that the actual live credentials and namespace assignments enforce a separate boundary for each job.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-02 and AC-03. Test Plan row AC-03 and Boundary and capture checks.
+EVIDENCE: The revised boundary proof requires that “a permitted same-job reference still works.” The design permits later requests to carry verified history without using provider state references. Claude's Messages API normally carries the history in the request itself. A correct route that rejects every provider state reference can therefore fail the required positive check. [Claude Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages#multiple-conversational-turns)
+PROPOSAL: Exercise an accepted same-job reference on routes that support references. For stateless routes, prove that provider references are unavailable and that a follow-up carrying the same job's verified history succeeds.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, Report the result, and Glossary. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
+EVIDENCE: The revision adds a pending state and says to freeze “an evidence collection deadline” without saying when the clock starts or whether the deadline is per job. AC-03 asks the operator to select slot 2 after slot 1 expires. Under a batch-wide deadline, the two repeats would start after their own evidence window had closed. The calibration rule also says to leave all retro slots unlaunched if the five controls do not match, without saying to wait for a pending control before deciding.
+PROPOSAL: Define the deadline for each job and when pending evidence can become final. Prove that a pending calibration delays the host decision and that repeats selected after an earlier primary expires still have time to reconcile.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-03. Test Plan row AC-03 and Boundary and capture checks.
+EVIDENCE: The revision requires checking intermediate requests that supplied history but emitted no verdict text. AC-03 starts with two requests that each supply a verdict block, then adds an unexpected instruction to an intermediate request supplying history. Changing the first of those two requests lets a verifier that checks only verdict-producing requests reject the grade and pass the proof.
+PROPOSAL: In the negative case, put the unexpected instruction on a separate request that emits no verdict text and whose output the final verdict request uses. Before paid calibration, verify on both native paths that the clean chain counts and the altered chain is incomparable.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, Boundary and capture checks, and Grading data check.
+EVIDENCE: The revised grade check resolves same-job history, verifies the grading user message and rejects unexpected instructions. It leaves open how to verify that frozen instructions are still present on the follow-up. The Responses API carries prior conversation input through `previous_response_id` but does not carry over the prior request's top-level `instructions`. A follow-up can therefore retain the exact grading user bytes and pass the altered-instruction proof while a verifier silently assumes the omitted instructions were inherited. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: Judge each contributing request against the effective frozen grading context using the provider's inheritance rules. Test a follow-up with matching inherited user bytes that drops a required instruction and require an incomparable grade.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
+EVIDENCE: The revision allows recovery from an output cutoff when a continuation completes the requested turn. The proof covers only a capture ending at a cutoff. A verifier that discards every job with an earlier cutoff would pass, as would one that accepts any later completion without checking whether it completed the interrupted output. The proof's “native or provider” wording also lets a checker that reads only native completion pass without detecting a cutoff visible only in the provider record. [Claude stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons), [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: On each native path, exercise a success-shaped capture with a provider-only cutoff and a matched case where a continuation completes the interrupted output. Require the first to stay unscored and the second to proceed to the remaining checks.
 
 ## Sources
 
