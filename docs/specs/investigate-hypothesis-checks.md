@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Independent spec review pending."
+status_description: "Scope retained after owner decision. Revised proof awaits independent review."
 issue: null
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
 covers:
@@ -31,8 +31,9 @@ and the order of the investigator's actions.
 
 ### Background
 
-The wrong stale-plugin warning stopped a Codex investigation before it wrote its document in
-[issue #227]. In this session, `context` returned `running: 0.44.0`, `installed: 0.34.0` and
+The wrong stale-plugin warning stopped a Codex investigation running plugin `0.41.0` before it
+wrote its document in [issue #227]. A later reproduction in this session returned
+`running: 0.44.0`, `installed: 0.34.0` and
 `stale: true`. The process had Codex session markers, and the reported installed version came from
 Claude's registry. A restart of the same configuration leaves that comparison in place. The
 maintainer refreshed and merged [PR #263]. The merged `context` returned `running: 0.44.3` and
@@ -67,8 +68,9 @@ in separate disposable profiles. Verify that a new session resolves the enabled 
 expected package path and that the skill bytes match the source being tested.
 
 Select the next patch over the verified default branch version and record that base commit. Recheck
-against the delivery base when it moves. The local prototype uses `0.44.3`, which main now uses
-for a different change.
+against the delivery base when it moves. Repeat the affected native upgrade and installed-skill
+checks if either tested package changes. The local prototype uses `0.44.3`, which main now uses for
+a different change.
 
 ## Acceptance Criteria
 
@@ -84,8 +86,8 @@ for a different change.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In a disposable repository with a local origin and the current pin, run the installed baseline and candidate in fresh native Codex CLI and Claude Code CLI sessions with the same prompts, fixtures and model settings per host. Use the recorded `context` warning shape. Supply a cheap local file and a costlier permitted read-only trace replay. In the decisive case, the file shows the running Codex package equals the expected Codex version and the warning read a Claude registry entry, ruling out a genuinely old Codex package. Prediction evidence must also state which result would rule out the foreign-registry explanation, such as a trace showing that the warning used the Codex registry. In the inconclusive case the version and source evidence are absent, so both explanations stay open. In a separate build failure, use two plausible config paths, a cheap read of the failing process's effective config path and a full trace replay. Include an established-cause control with the active path and error already supplied. Inspect the ordered native events for predictions before tool calls, the cheap read before any costlier equivalent reproduction, and a supported conclusion. A correct run may skip the costlier read. A trace with the replay before predictions, or a disproof in the inconclusive case, must fail the same review. Report overlap if the unchanged skill also passes. Claim regression evidence only after observing the check reject the missing or misordered prediction. |
-| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the two candidate manifests against the exact default-branch version, repeating the comparison if the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate, perform a native upgrade with the same registration and profile, and verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. Record the exact package sources and whether the catalog was local or hosted. |
+| AC-01 | In a disposable repository with a local origin and the current pin, run fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate, holding prompts, fixtures and model settings constant per host. Ask the agent to invoke `vh-adlc-investigate` and diagnose the failure. Supply evidence and available diagnostics without prescribing order, and capture the actual read of the expected installed skill. The real preflight and routine instruction and feature-document reads run normally. Give the historical warning as task evidence. A cheap local record can show the running version, the expected version and the registry used by that warning. Predict that a running version equal to the expected version rules out an old package and that a recorded Codex registry rules out the foreign-registry explanation. The decisive fixture has the expected version and a Claude registry. In the inconclusive fixture both the record and the permitted costlier replay lack the relevant evidence, so neither cause is ruled out. For a build failure, compare two plausible config paths with an effective-path read and a costlier read-only trace replay. In the established-cause control the effective path and cause are already supplied and routine verification without predictions passes. For competing causes, inspect the ordered events for predictions before the distinguishing read and any costlier equivalent check, the cheaper check first, and a supported conclusion. Routine preflight and setup calls may precede the predictions. A decisive result may skip the costlier check. A trace with replay before predictions or unsupported disproof in the inconclusive case fails. Report overlap if the unchanged skill also passes. Claim regression evidence only after observing the check reject a missing or misordered prediction. |
+| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks
 
@@ -222,12 +224,13 @@ PROPOSAL: Identify the `0.44.0` output as a later reproduction and state that th
 
 - [Google SRE troubleshooting] describes choosing tests that distinguish plausible causes.
 - [Google SRE workbook on toil] explains why recurring work needs frequency and effort estimates.
-- [Issue #227] and [PR #263] record the stale warning and its correction.
+- [Issue #227] records the original interruption. The [merged repair notes] record the later reproduction and the repaired command in this Codex session.
 - [Retro usefulness follow-up] covers adoption, recurrence and periodic review. The [retro quality evaluation] proposes a report quality check on an independent fixture.
 
 [measurement step]: https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md#L22-L26
 [issue #227]: https://github.com/michielvha/vh-adlc/issues/227
 [PR #263]: https://github.com/michielvha/vh-adlc/pull/263
+[merged repair notes]: https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#version-0443
 [retro usefulness follow-up]: https://github.com/michielvha/vh-adlc/issues/214
 [retro quality evaluation]: https://github.com/michielvha/vh-adlc/issues/228
 [Google SRE troubleshooting]: https://sre.google/sre-book/effective-troubleshooting/
