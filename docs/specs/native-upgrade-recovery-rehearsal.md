@@ -142,6 +142,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-3 | spec | `2e6886168672e14970a6a2834c18b327ea40a58e` | gpt-6.2-sol | procedural | Blocking findings |
 
 ### R-1
 
@@ -279,6 +280,71 @@ SEVERITY: nit
 WHERE: Context / Background lines 43-47, Sources
 EVIDENCE: The revised Background says the same issue stopped this spec until PR #263 merged. The issue establishes a stop in a different investigation, and the PR establishes the merge. Neither records this spec's interruption or what let it resume. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
 PROPOSAL: Cite the record of this spec's interruption and resumption, or keep the harm statement to the recorded investigation and native trials.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope, Design lines 69-84 and 86-91, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02, Sources / native trial
+EVIDENCE: The revision cites the native trial as the isolation reference. At `tests/vh-adlc/domain-terminology/run.ts:223-225`, that runner executes the candidate catalog's `ensure-vh-adlc.sh` on the host before creating the restricted runtime at lines 245-264. Copying that setup can expose host files to candidate code even if the later file and environment canaries pass. The proof rows do not require evidence from the bootstrap launch.
+PROPOSAL: Require the guide and both proofs to establish the boundary before the first execution of either package, including bootstrap. Use trusted host-side staging that executes neither package, or run the package bootstrap inside the preflighted boundary.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 78-103, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02, Sources / stale session procedure
+EVIDENCE: The revised Codex proof can capture the false warning before the upgrade, then pass on an ordinary fresh candidate session. It never has to confirm that the old session actually differs from the version installed in its own Codex profile after the upgrade, which is the prerequisite in `plugins/vh-adlc/references/orchestrate.md:174-177`. In Claude, the previous evidence used a retained package copy for the version check, which does not establish that a retained native session can still run the old package after the update. See `docs/internal/maintenance/codex-plugin-version.md:34,74`.
+PROPOSAL: Separate the Codex false-warning baseline from the post-upgrade recovery trigger and record the actual running and installed identities for both. In Claude, observe the old native session across the update and leave that part open if it can no longer invoke the old payload.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 93-103, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: The revised proof captures warnings and compares the fixture before and after. On the draft fixture, `vh-adlc-resume` could report the warning and continue through its read-only lifecycle steps while leaving the fixture unchanged. Conversely, `context` fetches the default branch before it reports `plugin.stale`, so a literal comparison of all Git metadata can fail on the intended stop. See `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:18-29,33-41`, `plugins/vh-adlc/scripts/loop/procedure.ts:16-28` and `plugins/vh-adlc/scripts/loop/freshness.ts:31-52`.
+PROPOSAL: Require the installed operation's trace to show that the stale result stops further lifecycle actions. Define the feature state that must remain unchanged, account for the freshness fetch, and capture the raw `context` fields from the actual invocation so the Claude version comparison and Codex field omission are observable.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 78-80 and 86-103, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revised fixture starts with a lint-valid draft and runs the base's read-only resume operation against it. It does not show how the draft state is created through the base release as Design requires. In a scratch repository, two lint-valid drafts that differed only in `goal` had distinct blob IDs and produced the same `fresh` review state and `next` result of `spec review` with locked binary `0.49.0`. Neither command reported the goal. A separate blob hash and a goal supplied in the session prompt could satisfy the revised comparison without the recovered operation reading the saved draft.
+PROPOSAL: Specify how the base workflow establishes the draft and record its path, commit and blob before upgrade. Keep the distinctive goal out of the recovery prompt and capture the installed operation reading the saved file and returning that goal on each client.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 78-84 and 93-112, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02, Sources / native trial
+EVIDENCE: Design places verification of the loaded path and payload after the affected workflow runs. The revised negative proof says to stop at identity verification but does not require the wrong payload to be rejected before that workflow starts. The pinned packages also have byte-identical resume skills and binary locks, while their `plugin-version.ts` bytes differ. The cited runner fingerprints the selected skill and rejects identical prior and candidate skill bytes at `tests/vh-adlc/domain-terminology/run.ts:67-78,108-115`. That identity test would reject the specified pair if reused for resume. [Pinned package diff](https://github.com/michielvha/vh-adlc/commit/32ee99e3113100a798e7a61e9fddaba492cd731f)
+PROPOSAL: Verify the enabled package and changed helper before invoking the workflow, then trace which path the session uses. Require the negative proof to show that a wrong package never reaches the workflow.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 78-95 and 105-108, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revision preserves a clean restart for an unexpected partial upgrade but leaves a partial install or recovery undefined. It also removes the general instruction to verify the recovered state in a fresh session. The version-detection fixture still supplies that check, so both proof rows could pass a guide that gives no equivalent check for a documented downgrade or a recovery interrupted after fixture state has changed. The same-mirror rule also leaves it open whether concurrent clients or retries can advance a shared mirror while another attempt is still verifying the base.
+PROPOSAL: Require each attempt to own its mutable profile, fixture and mirror, or serialize access to a shared mirror. Define how to preserve a failed install, upgrade or recovery and restart from the recorded inputs, then verify every supported recovery in a fresh session against the state its contract promises.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope, Design lines 105-112, Acceptance Criteria AC-01, Test Plan AC-01, Sources / release guide
+EVIDENCE: The revised preview check records a tag, source commit and verified digest, but never requires the tag to resolve to the intended binary revision or the digest to come from the signed checksum manifest for that release. AC-01 checks only that the old locked binary cannot stand in for a new preview. An unrelated preview or a locally computed digest could pass that check. The release guide points to signature and archive checks at `docs/security/verifying-releases.md:5-28`.
+PROPOSAL: Have AC-01 require the guide to resolve an existing preview tag to the intended revision, verify the release signature and platform asset, and report a missing or mismatched preview as untested or failed as appropriate. Restore the summary's distinction between the native mirror result and separate hosted marketplace and preview evidence.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design lines 69-76, 86-103 and 105-112, Test Plan AC-01 and AC-02, Sources
+EVIDENCE: The revised `covers` adds the runner and several operation files but omits dependencies that define the new checks. `tests/vh-adlc/domain-terminology/boundary.ts:33-49` and `boundary-exec.sh:1-6` implement the referenced launch preflight. `plugins/vh-adlc/references/loop-settings.md:125-135` defines the expected registry fields, and `docs/security/verifying-releases.md:5-28` and `release-signing-key.asc` define preview verification. A change confined to any of these can leave the review fresh under `internal/fresh/fresh.go:165-192`.
+PROPOSAL: Cover the files that define the preflight, registry contract and signed preview check. Cite the applicable source lines beside the steps they govern.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background lines 48-52, Sources / issue #227 and PR #263
+EVIDENCE: The revised Background says resolving the reported stop required refreshing and merging PR #263. The issue establishes the checkout session's interruption and the PR establishes delivery of the fix. Neither records what let that interrupted investigation resume. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
+PROPOSAL: State that the investigation stopped and that the maintainer refreshed and merged the fix. Attribute resumption to the merge only if a record establishes it.
 
 ## Sources
 
