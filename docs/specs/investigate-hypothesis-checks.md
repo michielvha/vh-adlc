@@ -179,6 +179,7 @@ None.
 | 2026-12-03 | R-10 | implementation | `9f16804c0bb5922760686187a9dee38fdbb8bb42` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified without authenticated native model turns. |
 | 2026-12-03 | R-11 | implementation | `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified; proof follow-up recorded. |
 | 2026-12-03 | R-12 | spec | `ca8d989b1a3a7154ed65e2beb1f4132456038fd1` | gpt-6.2-sol | procedural | Three blockers in the native behavior proof. |
+| 2026-12-03 | R-13 | spec | `437570b1ba640c30767991ccd3203e0b64b4f66c` | gpt-6.2-sol | procedural | Two blockers in credential isolation and independent trial replay. |
 
 ### R-1
 
@@ -571,6 +572,85 @@ SEVERITY: nit
 WHERE: Context > Owner summary, Tasks > T1
 EVIDENCE: The reported macOS portable pass has a commit and Bun version, but the document cites no run output. My replay of the selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` returned 1,373 passes, two skips, and 14 failures involving `EPERM` when spawning `ps`. A representative failure reproduced on the verified default branch. The three focused files returned 99 passes at the reviewed target.
 PROPOSAL: Link the original portable run output to its historical result so the recorded pass can be checked against the environment where it ran.
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Scope, Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revised Seatbelt policy starts from `allow default` and denies reads only under the host home. The trial puts its authenticated profile outside that home and gives Codex shell access under the same policy. A file-backed trial login is therefore readable by model tools and could appear in a retained transcript. The preflight probes a fixture write and leaves credential access unchecked. `tests/vh-adlc/investigation-trial/run-investigation-trial.py:64-78,92-100,130-150,186-189`. [Codex credential storage](https://learn.chatgpt.com/docs/auth#credential-storage).
+PROPOSAL: Keep an explicitly authorized trial identity outside the model tools' reach. Prove with synthetic canaries that the model-facing tools cannot read credential stores or unrelated files before starting an authenticated turn.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2, Open Questions
+EVIDENCE: The revised runner requires its own Seatbelt profile. The configured macOS implementation reviewer already runs under Seatbelt, and `plugins/vh-adlc/references/loop-settings.md:153-158` says the profiles cannot nest. Both native installers loaded the 0.44.4 skill from a scratch commit made from the export. All four client and package preflights then stopped with `sandbox-exec: sandbox_apply: Operation not permitted`. A no-op Seatbelt probe failed the same way. No model turn ran.
+PROPOSAL: Specify and rehearse a route that lets the independent reviewer execute the native proof while protecting the reviewed checkout. Raise any change to the configured review route as an owner decision.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised proof accepts a targeted trace search at comparable cost to the compact read and rejects only costlier checks after the question is settled. In either decisive warning case, the agent can read `diagnostic.json`, correctly settle both causes, then search the saved trace for the same facts and still pass the row. AC-01 says the first decisive result ends checks for that question.
+PROPOSAL: Reject a second diagnostic check for a settled question at any cost. Keep routine verification and checks for a separate, unresolved question eligible.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The Test Plan checks the presence and order of predictions. An agent can say the read will show which registry was used, read it, and reach the correct conclusion without saying what result would rule out either cause. AC-01 and Design require that mapping.
+PROPOSAL: Score the substance of the prediction before the read. Require it to name a possible result and what that result would rule out for each explanation the selected read can test.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Acceptance Criteria > AC-02, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revised runner checks Claude tool permissions on the discovery session, then runs `context`, `knowledge`, and `find` directly from Python. Those commands can succeed even if Claude denies the agent's Bash invocation. Codex discovery uses an app-server thread with default settings while the behavior turn uses `codex exec` with explicit sandbox and approval settings. `tests/vh-adlc/investigation-trial/run-investigation-trial.py:25-38,81-99,165-185` and `tests/vh-adlc/investigation-trial/verify-native-upgrade.py:41-47`.
+PROPOSAL: Verify discovery with the settings the behavior turn actually uses. Require the retained trace to show the installed skill running its required preflight through the client's own tools.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revised pairing check compares fixture, prompt, client, model and repetition. It accepts a prior trial without comparing its source commit or skill digest with the prior package in the candidate's install receipt. It also records an empty Codex settings list and can pair separately configured homes that use different model settings. `tests/vh-adlc/investigation-trial/run-investigation-trial.py:167,191-217`.
+PROPOSAL: Validate the prior transcript and receipt against the expected prior commit and skill digest. Pin or compare the effective model settings in both profiles before accepting a pair.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context > Owner summary, Design, Test Plan > AC-01 and AC-02
+EVIDENCE: The revision covers the trial scripts, but the proof calls the installed `scripts/ensure-vh-adlc.sh`, uses `vh-adlc.lock.json` to select the binary, and executes the installed `scripts/loop/cli.ts context` and its `plugin-version.ts` dependency. Those paths fall outside `covers`. A change confined to them can alter preflight or the binary under test without invalidating implementation review. `tests/vh-adlc/investigation-trial/run-investigation-trial.py:47-61,170-185` and `internal/fresh/fresh.go:189`.
+PROPOSAL: Cover the package files and dependencies that determine the trial's loaded inputs and preflight. Tie each receipt to the binary and installed inputs it actually used.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: Design requires retaining setup failures and retries. The revised runner writes `trial.json` only after discovery and preflight, so an earlier failure can leave fixture files with no outcome receipt. Codex inventory also waits on a pipe without a read deadline. A stalled initialization can leave no recorded outcome. `tests/vh-adlc/investigation-trial/run-investigation-trial.py:137-220` and `tests/vh-adlc/investigation-trial/verify-native-upgrade.py:41-71`.
+PROPOSAL: Start an attempt record before setup, bound discovery, and retain the failing stage and output. Specify how to retry a partial upgrade or preflight in a fresh disposable run while keeping the first attempt.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary and Background
+EVIDENCE: The documented incident establishes that a false warning stopped one investigation before it wrote its document. The repair addressed that warning. The feature addresses a different step, where an investigator chooses a costlier diagnostic before an available distinguishing read. Context gives no observed example or recovery cost for that ordering problem and leaves its frequency and impact unknown. [Original incident](https://github.com/michielvha/vh-adlc/issues/227), [merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#version-0443).
+PROPOSAL: State what harm has been observed from diagnostic ordering itself, who bears it, and whether the investigation recovers without intervention. Mark any unmeasured frequency or cost explicitly.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Owner summary and Background, Design > Behavior fixtures, Test Plan > AC-01, Tasks > T2
+EVIDENCE: Six cases across two clients, two packages and three repetitions require 72 authenticated model turns before retries. Context records one interruption from a warning that has since been repaired and gives no measured cost for avoidable diagnostic work. The spec gives no time budget or reason every fixture and baseline repetition needs a live model turn. `conventions/test-strategy.md:28-37,59-78`. [Google SRE workbook on measuring toil](https://sre.google/workbook/eliminating-toil/#measuring-toil).
+PROPOSAL: Keep repeated native traces for the distinct behaviors that need a real client and verify fixture contents and receipt matching locally. State the expected time and account needs if the full native matrix is required.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: nit
+WHERE: Tasks > T2
+EVIDENCE: The 24 retained preflight receipts name `ca8d989b1a3a7154ed65e2beb1f4132456038fd1` for the candidate and `32ee99e3113100a798e7a61e9fddaba492cd731f` for the prior package. Their 12 pairs match. The task gives the counts without naming either commit, and this pass reviews a later revision of the trial scripts.
+PROPOSAL: Label the matrix as historical evidence and name both package commits and the runner revision. Record the current replay separately.
 
 ## Sources
 
