@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Narrowed by the owner to a maintainer checklist. Independent review pending."
+status: planned
+status_description: "Owner accepted the spec reviewed at 3328739c and deferred four proof additions."
 issue: null
 goal: "A maintainer reviewing a risky vh-adlc plugin upgrade can tell which native upgrade and recovery paths were exercised and what evidence is still missing."
 covers:
