@@ -485,6 +485,7 @@ None.
 | 2026-12-03 | R-10 | spec | a027551b09fedb963eb25c1ba9305310e02a12a7 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 | 2026-12-03 | R-11 | spec | ad96a868ceafe5f94ef0d4b016d569a01ce79f4e | gpt-6.2-sol | procedural | 2 blocking, 4 should-fix. Owner chose stateless inference only on 2026-12-03. |
 | 2026-12-03 | R-12 | spec | 93beb56b32d1db4c859a100540eeb47a00c77b70 | gpt-6.2-sol | procedural | 1 blocking, 10 should-fix, 1 nit |
+| 2026-12-03 | R-13 | spec | 55a62278f600ad203d3ad1c0601dbeba55ff076d | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix. Scope decision pending. |
 
 ### R-1
 
@@ -1391,6 +1392,71 @@ SEVERITY: nit
 WHERE: Test Plan row AC-02 and Boundary and capture checks.
 EVIDENCE: The pinned Test Plan rule requires a free-text pattern proof to list its must-pass and must-fail examples in the row. The screening examples at lines 398-399 are executable but appear only in the subsection referenced by AC-02.
 PROPOSAL: Put the existing allowed and withheld screening examples in the AC-02 proof cell.
+
+### R-13
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Freeze the evaluation. AC-01. Test Plan row AC-01 and Grading data check.
+EVIDENCE: Lines 113-117 require a passing calibration report and four different report variants. Lines 452-456 require the same multiline value in the `report` field of all five controls. That field holds the entire report as a single string at lines 122-125. Requiring identical field values prevents the five controls from carrying their distinct faults.
+PROPOSAL: Freeze the multiline text as a shared excerpt within the five distinct reports. Verify that every forwarded report preserves the excerpt and that each control retains its expected item verdicts.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility and Run and grade. Glossary, Stateless request. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised route proof checks stored references, response storage and network access from the worker. A request can carry all history inline, disable storage and still ask the approved inference provider to run a hosted network tool. The provider can then send grading data to a destination outside the worker's egress controls. The gateway rules at lines 139-146 do not require it to refuse provider-executed network tools before forwarding. [OpenAI documentation on MCP servers](https://developers.openai.com/api/docs/guides/tools-connectors-mcp)
+PROPOSAL: Restrict the gateway to the tool types the pilot needs and refuse provider-executed tools that reach external services. Verify this restriction for both roles on the primary, retry and fallback paths before sending held-out material.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility and Run and grade. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04 and Boundary and capture checks.
+EVIDENCE: The revised Owner summary names facility qualification as the prerequisite for preparing the fixture. Scope also requires the retro skill and fixture format on `main`. The reviewed export has both catalogs but lacks `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and the fixture directory `tests/vh-adlc/retro/`. The parent feature document still records implementation on `feat/session-retrospective` at `docs/specs/session-retrospective.md:2-5`. Selecting `vh-adlc` from either catalog in this export would not install the retro under evaluation.
+PROPOSAL: Name integration of the retro and its fixture format as a separate prerequisite in the Owner summary. Make the install proof confirm that both catalogs select a package containing the retro skill at the recorded integrated commit.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Scope. Design, Freeze the evaluation and Run and grade. AC-01 and AC-02. Test Plan rows AC-01 and AC-02 and Boundary and capture checks.
+EVIDENCE: The revision adds both package catalogs to `covers`. The cited retro skill also runs its `context` helper to select the instruction files it reviews and can stop on a plugin mismatch. That helper imports `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugin-version.ts` and `settings.ts`. Those paths are outside `covers`. A change to the instructions selected for the actor could leave this review fresh. [Retro skill](https://raw.githubusercontent.com/michielvha/vh-adlc/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md), [Retro CLI](https://raw.githubusercontent.com/michielvha/vh-adlc/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/scripts/retro/cli.ts)
+PROPOSAL: Cover the shared helpers used by retro's `context` command. Check the dependency list against the integrated build before freezing it.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
+EVIDENCE: The new launch rule at lines 202-208 alternates hosts and promotes pending reports when they become eligible. It leaves priority between a newly eligible primary grade and the next planned retro undefined. If a primary becomes eligible on one host just as the other host's next retro is due, either can spend the remaining budget first. The new budget scenario funds all primary work and cannot distinguish those outcomes.
+PROPOSAL: Record how newly eligible primary grades enter the launch order, including after restart. Check a batch where late evidence makes a primary eligible while the other host has a retro due and the cap can fund only one of them.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility, Run and grade and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
+EVIDENCE: The new deadline rule at lines 170-176 allows timely required records to reconcile after restart, but it opens the pending state only after capture is known to be intact. Lines 247-260 require a terminal capture receipt and leave a missing capture unscored. When native success and stdout closure are already recorded and the capture receipt is still outstanding, an operator can finalize the slot immediately or wait for the receipt. The restart test delays provider records only.
+PROPOSAL: Define how the per-job window applies to an outstanding capture receipt and when a confirmed capture gap becomes final. Exercise a receipt that becomes available before the deadline and is recovered after restart.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. Glossary, Stateless request. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised actor proof at lines 402-404 accepts an authentic first tool result and rejects changed output under the same call ID. A checker that compares bytes without verifying the result's originating job and call can pass both cases. The new rule at lines 222-226 also requires rejection of foreign results and verification when a later request repeats a result. [OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling)
+PROPOSAL: Check that the proof rejects byte-identical output without an authenticated result for the originating call in the same job. Exercise the check both at first delivery and when a later request repeats the result.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary. Scope. Design, Freeze the evaluation and Run and grade. AC-01. Test Plan row AC-01.
+EVIDENCE: The new fixture inspection requires the actor to identify problems, rank them and choose their homes. The negative proof at line 380 supplies all three answers in a prior report. A check that rejects only a complete answer can pass while admitting a prior report that gives away the required order for problems the actor must still identify. That can inflate the ranking result.
+PROPOSAL: Add a case where an actor-visible input supplies only the answer to one scored item. Require rejection while retaining the positive case for unrelated historical evidence.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Run and grade, Report the result and Glossary. AC-03 and AC-04. Test Plan rows AC-03 and AC-04 and Boundary and capture checks.
+EVIDENCE: The revision counts an empty delivery with a valid primary grade in the denominator, then selects the lowest-numbered qualifying primary report for the blind read. If slot 1 is empty and slots 2 and 3 have delivered reports, the host meets the three-grade threshold. The operator can give the reader the empty field or skip to slot 2. The procedure also leaves open whether the reader receives the same frozen evidence excerpts as the model, so differences in available evidence can appear as grader disagreement.
+PROPOSAL: Define whether an empty field qualifies for the blind sample and give the reader the exact selected report bytes and frozen excerpts with the rubric. Prove the selection and comparison when the earliest comparable primary graded an empty field.
 
 ## Sources
 
