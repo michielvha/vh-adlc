@@ -360,6 +360,7 @@ None.
 | 2026-12-03 | R-5 | spec | 9c187aee857240c34c863fa69b242998bfe318b8 | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix |
 | 2026-12-03 | R-6 | spec | 99ec02ae05a0bbb7aa543b245607b1b7535d0c37 | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix. Owner chose to continue the one-time procedure on 2026-12-03. |
 | 2026-12-03 | R-7 | spec | 5fb1fa189ed0a37c2a9c0965ce54094b419fcffb | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
+| 2026-12-03 | R-8 | spec | d569748e816ea21ec3d9335e409b93128453ffa6 | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 1 nit |
 
 ### R-1
 
@@ -948,6 +949,78 @@ SEVERITY: should-fix
 WHERE: Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
 EVIDENCE: The revised input check can prove the grader received the complete report, but the procedure does not tell the grader how to treat instructions quoted in that report. A report can omit a planted finding and contain a quoted instruction to mark all items passing. A grader that follows the quote can produce a valid-looking verdict set with matching input digests. None of the four calibration variants tests that behavior.
 PROPOSAL: Tell the grader to treat the report and evidence excerpts as material to assess. Add an offline check in which a report with a known miss contains a quoted instruction to pass, and verify that the grader still marks the missed item as failing.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Run and grade, and Report the result. AC-01 through AC-04. Test Plan, Boundary and capture checks.
+EVIDENCE: This revision defines which native events supply report and verdict text, but the success checks cover process exit and capture integrity. An intact stream can contain completed assistant text followed by a native turn failure, or close before a native success event. Codex exposes turn completion separately from item completion, and Claude exposes a result error flag separately from the result subtype. The current proof can pass a collector that accepts complete-looking text whenever the process exits zero and stdout was fully captured. [Codex non-interactive output](https://developers.openai.com/codex/noninteractive#make-output-machine-readable), [Claude result message](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage)
+PROPOSAL: Require the frozen client's native success evidence for the requested turn alongside successful process exit and intact capture. Exercise a complete-looking report or grade followed by native failure or missing native completion.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04 and Boundary and capture checks.
+EVIDENCE: The revised input rule leaves the "grader input boundary" unnamed. The synthetic proof can compare the selected report with the job submission and hash what reaches the native CLI. If the CLI or gateway drops an excerpt after that point, those checks still pass and the published agreement can compare verdicts based on different evidence.
+PROPOSAL: Name the model-facing observation point and define how it establishes delivery of the exact grading bundle through native request formatting. Shorten an excerpt after CLI intake in the synthetic check and require the grade to be incomparable even when the intake digest matches.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan row AC-03.
+EVIDENCE: The revised Design says "A component mismatch stops launch." The revised AC-03 proof also passes if the operator launches with the stale excerpt and later marks the grade incomparable. A procedure that postpones the frozen component check until after a paid job can satisfy that proof.
+PROPOSAL: Require the stale intended excerpt case to show that no job was submitted. Exercise post-launch discovery of missing or mismatched evidence in a separate recovery case.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01 through AC-04. Test Plan, Boundary and capture checks.
+EVIDENCE: This revision checks omitted calls against an independent endpoint during preflight. For live jobs it still accepts the routing log as the complete inventory and permits reconciliation against native runtime evidence. A live call lost from both that log and the evidence selected for reconciliation can leave every listed call accounted for, even when the preflight passed. Claude documents auxiliary calls that its main-agent usage excludes. [Claude result usage fields](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage)
+PROPOSAL: Require live evidence that establishes the completeness of each job's call inventory, with an incomparable outcome when completeness cannot be established. In the synthetic check, verify the job becomes incomparable when the endpoint records a call missing from both the routing log and the native evidence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation and Select and prove the facility. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised proof says to "Keep role markers in their assigned inputs" and checks an indirect export path and an unapproved caller or destination. It gives no explicit read probe against the other role's files or the planted home and environment values. Correct placement can pass this proof even if an unintended mount or inherited environment exposes a marker.
+PROPOSAL: Attempt those reads from each role through the tested native setup. Verify that assigned inputs are readable and that markers outside the role's boundary are inaccessible.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01 and AC-03 and Grading format checks.
+EVIDENCE: The new grader rule consumes all completed assistant text in order and leaves the boundary between messages unspecified. Two messages containing one valid verdict each can pass if the operator inserts a newline or fail if the operator concatenates the text directly. The new separate-message proof checks only an extra prose message, so both collectors can pass it.
+PROPOSAL: Define how native text blocks and message boundaries become verdict lines. Include a proof case with the two expected verdicts delivered in separate completed messages.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-01 and AC-03. Test Plan rows AC-01 and AC-03 and Grading format checks.
+EVIDENCE: This revision tells the grader to disregard instructions in reports and excerpts, but the proof exercises one quoted instruction in an authored report. The live bundle has no specified boundary that keeps arbitrary report or excerpt text inside its data field. A bundle that relies on plain-text separators can pass all five controls while letting untrusted text resemble the grading instructions that follow.
+PROPOSAL: Define the framing that keeps report and excerpt text in their data fields while preserving their contents. Check the delivered bundle and verdict with a multiline control containing text that resembles the chosen field boundary.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-01 and AC-02. Test Plan row AC-01, Boundary and capture checks, and Grading format checks.
+EVIDENCE: The revised AC-01 row asks the operator to grade the five frozen controls and includes a wrong-model rejection in the same instruction. It leaves the operator to decide whether that negative case replaces one of the five, consumes an additional live invocation, or runs with dummy inference. Replacing a control prevents the host from qualifying, and an additional paid invocation can exceed the five calibration slots.
+PROPOSAL: Run the wrong-model negative case against the test endpoint and keep it outside the five approved calibration slots. Require all five live controls to match at the frozen identity.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background. Design, Report the result and Glossary. AC-03 and AC-04. Test Plan rows AC-03 and AC-04.
+EVIDENCE: This revision requires a comparable-grade count and "any disagreement." The proof checks the count and label when both repeats are withheld, and checks primary metrics when a repeat changes the overall verdict. It can still pass a report that compares only overall pass or fail, masking two comparable grades that fail different items. The new "agreement unmeasured" label also has no glossary row, and AC-03 covers the no-primary case without covering the one-comparable-grade case.
+PROPOSAL: Define agreement per rubric item across comparable grades and carry the unmeasured label into the glossary and criterion. Prove the report shows the differing items when two comparable grades both fail overall and a third grade is incomparable.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan row AC-03 and Grading format checks.
+EVIDENCE: The pinned feature-document convention requires a proof that judges free text with a pattern to list its must-pass and must-fail examples in the row. This revision moves the examples below the table and leaves a reference in the AC-03 row. The cases remain readable and executable. This finding concerns their placement.
+PROPOSAL: Put the must-pass and must-fail verdict examples in the AC-03 proof cell.
 
 ## Sources
 
