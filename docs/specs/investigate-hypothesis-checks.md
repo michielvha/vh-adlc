@@ -135,6 +135,7 @@ None.
 | 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | Blocking finding in the build fixture. |
 | 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | No blocking findings. Diagnostic proof refinements. |
 | 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
+| 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | Blocking finding in the stale-warning fixture. |
 
 ### R-1
 
@@ -385,6 +386,29 @@ SEVERITY: should-fix
 WHERE: Context > Background, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
 EVIDENCE: The revised inconclusive case leaves both causes open but constrains the displayed warning only through a diagnostic record with no version or registry evidence. That leaves room to reuse the captured comparison of running `0.44.0` against reported installed `0.34.0`. If the reported value came from Codex, the running package would be newer, so an old running package could not explain that comparison. The warning code reports any version mismatch. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36) (`plugins/vh-adlc/scripts/loop/plugin-version.ts:53-56`)
 PROPOSAL: For the inconclusive case, show a compared version newer than the running version and leave its source and the expected Codex version unknown. Either explanation can then fit the displayed warning.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Context > Background, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision requires the warning to display a newer compared version only in the fully inconclusive case. The first and fourth cases can still use the captured comparison of running `0.44.0` against reported installed `0.34.0`. That warning already rules out an older running package as the cause of the comparison. The proof can reject a correct investigator who reaches that conclusion before the cheap read. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36)
+PROPOSAL: In each competing-cause variant, show a compared version newer than the running version. Keep the expected Codex version and registry provenance out of the initial warning so the diagnostic evidence determines when each explanation can be ruled out.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 row orders the prediction, cheap read and returned evidence. It constrains required follow-up and overlapping checks. In the build fixture, a trace can record predictions, read the full saved job trace to identify `broken.mk`, then read the cheap `-f` record and cite it in the final answer. The listed checks can pass even though the costlier read answered the question first.
+PROPOSAL: Require the trace to show the investigator assessing the cheap result before starting any higher-cost check that could answer the same question. Explicitly reject a costlier diagnostic run before the cheap read, including when the checks run sequentially.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Scope, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised stale-warning cases give the replay's expected outcomes and leave its input and procedure unspecified. Running current `context` in Codex omits the installed version (`plugins/vh-adlc/scripts/loop/plugin-version.ts:39-43`). A live registry lookup can show a current version without establishing which registry supplied the value in the fixture warning.
+PROPOSAL: Name a read-only replay source tied to the fixture warning, such as a saved lookup trace from the same invocation. Specify which variants offer it, what evidence it returns, and which questions it can answer after the cheap read.
 
 ## Sources
 

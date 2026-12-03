@@ -152,6 +152,7 @@ None.
 | 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | No blocking findings. Evidence checks to tighten. |
 | 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | Blocking finding on historical evidence attribution. |
 | 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
+| 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | No blocking findings. Evidence boundaries to sharpen. |
 
 ### R-1
 
@@ -507,6 +508,50 @@ SEVERITY: nit
 WHERE: Design / Evidence examples lines 106-108, Sources lines 452-465
 EVIDENCE: The revision adds the preview link definition but omits a Sources entry saying what the release supports. The pinned feature-document convention requires Sources to list each external page and the claim it supports.
 PROPOSAL: List the preview release in Sources as the fixture for tag, signature and macOS arm64 archive verification.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 74-78 and 85-86, Design / Evidence examples lines 112-117, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised positive example credits new binary behavior when the native operation invokes an executable from the required revision. It gives no expected result for the changed behavior. An operation that uses the right executable and still returns the old result can receive the same credit as a successful run.
+PROPOSAL: Require the record to show the expected and observed behavior from the same invocation whose executable was verified. Add a case where the executable matches and the operation returns the old result.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 71-78 and 85-88, Design / Evidence examples lines 112-117, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised download rule and positive example require a download and successful verification without tying either to the installed package's bootstrap. A manual release download alongside a successful invocation using a cached binary can satisfy those observations. `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:93-118,162-170` distinguishes reuse from bootstrap download and verifies both the archive and extracted executable against the package lock.
+PROPOSAL: Require evidence that the enabled package's bootstrap fetched the locked archive and verified the archive and executable. Add a cached or `PATH` run accompanied by a separately downloaded and verified archive, and leave the bootstrap download untested.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 68-75, Design / Evidence examples lines 101-111, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised example distinguishes a native update from installation in a fresh profile. It does not distinguish an update from an operator uninstalling the baseline and reinstalling the candidate in the same profile and marketplace registration. Both sequences can show the expected enabled payloads before and after. `docs/user-guides/managing-plugins.md:5-15,32-36` documents these as separate Codex paths.
+PROPOSAL: Require the record to show that the baseline remained installed when the client's documented update sequence began. Add a same-profile uninstall and reinstall case for a client with a separate native update path.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 71-81, Design / Evidence examples lines 101-111, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised complete example observes the upgrade and reads prior state after recovery. It can pass when recovery restores a backup successfully and the candidate never reads or migrates the state. For a change to persistent data, the pinned `conventions/testing.md` section “Test against the real system” calls for starting with representative previous-release data, upgrading and checking the result.
+PROPOSAL: When the change promises to preserve or migrate state on upgrade, require an observation of that state through the upgraded operation before recovery. Include a case where recovery succeeds and the candidate's state handling fails, so each path receives its own verdict.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Design lines 85-88, Design / Evidence examples lines 118-122, Test Plan AC-01, Sources / release verification guide and existing signed preview
+EVIDENCE: The revised preview proof accepts an archive when the tag, signature and checksum match. The signed manifest contains the archive name and digest. The Git ref resolves separately. A release carrying a correctly signed archive built from a different commit can pass those checks if its tag resolves to the intended commit. For the cited macOS arm64 archive, I verified the release signature and checksum and independently observed `vcs.revision=ef3ed99b4a0dbf7e53d5325d7ac0d2161ee3ee75` with `go version -m`. [Existing signed preview](https://github.com/michielvha/vh-adlc/releases/tag/v0.5.0-feat-portable-auth-refresh.1)
+PROPOSAL: Require build provenance that binds the verified archive to the intended commit. Test a record where the tag and signed checksum pass and the archive reports a different source revision.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design lines 85-88, Design / Evidence examples lines 118-122, Test Plan AC-01, Sources / release verification guide and existing signed preview
+EVIDENCE: The new signature failure case can use a damaged signature and still pass with a checklist that accepts any valid signer. In a scratch keyring, the fingerprint lookup shown at `docs/security/verifying-releases.md:18-28` printed the expected release fingerprint, while `gpg --verify` and the checksum check both succeeded on a fixture signed by a different key. `scripts/release/lock-binary.sh:33-38` checks the primary fingerprint from the signature verification itself.
+PROPOSAL: Make the negative case use an intact checksum manifest and a valid signature from a different key. Require the checklist to compare the verified signer's primary fingerprint with the pinned fingerprint and record the mismatch as a failure.
 
 ## Sources
 
