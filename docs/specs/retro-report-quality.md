@@ -212,6 +212,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-03 | R-1 | spec | dfe054c1ad890ee207986a4931c7364cacea3aee | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 1 nit |
 | 2026-12-03 | R-2 | spec | 455114c0b84569690270187e404449225c613f06 | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix. Owner chose a one-time procedure on 2026-12-03. |
+| 2026-12-03 | R-3 | spec | 882ebdd5ffbcd5e68adc9ca0489637b6285060df | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 
 ### R-1
 
@@ -419,6 +420,92 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers` lines 6-19. Design, Execution boundary lines 115-116 and Attempts and grading lines 125-132. AC-02 and its Test Plan row.
 EVIDENCE: The revision adds install and pin inputs to `covers`, but omits `plugins/vh-adlc/references/loop.md`. The cited skill expressly reads that file for its binary and knowledge steps. A change there can alter the effective knowledge command or cache prerequisites while the spec review remains fresh. [Retro skill, required references](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L12-L14)
 PROPOSAL: Add `plugins/vh-adlc/references/loop.md` to `covers` and check the remaining invoked launch and knowledge paths against the same dependency rule.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary lines 32-34; Design, Freeze the evaluation lines 87-94 and Report the result lines 158-164; AC-01 and AC-04; Test Plan rows AC-01 and AC-04
+EVIDENCE: The revised rubric requires a grounded issue, a relative ordering rule and a plausible unsupported issue. A checklist can meet that minimum and pass all five controls while overlooking the fixture's most consequential mistake. A live report can then omit that mistake and rank a different unsupported finding first while passing every item. The original fixture proof checks the expected findings across the fixture and their relative order. [Session retrospective test plan](https://github.com/michielvha/vh-adlc/blob/8be7c85249849c0d7b824f6615978279896ce8a1/docs/specs/session-retrospective.md#test-plan)
+PROPOSAL: Have the fixture author identify and score each material planted problem and the order that matters. Give the grader enough evidence to assess unexpected proposals, and prove that missing the highest-consequence problem or adding an unsupported proposal outside the named example changes the score.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 42-49; Scope lines 69-74; Design, Select and prove the facility lines 102-115 and Run and grade lines 119-130; AC-02; Test Plan row AC-02
+EVIDENCE: The owner summary requires separate approval of the provider, models and spend cap. The revised launch procedure requires facility evidence and an approved route, but gives the operator no step to verify the owner's approval for the specific live batch before its first billable invocation, including calibration. The proof tells the operator to check facility evidence “before authorizing real sessions.” An existing route and cap can satisfy that check without the owner having approved this batch.
+PROPOSAL: Put the owner's approval in the live launch procedure and bind it to the batch, provider, allowed models and aggregate cap. Prove that the operator leaves calibration and every other live slot unlaunched when the approval is absent or the live configuration differs from it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 38-47; Design, Run and grade lines 128-130 and Report the result lines 152-156; AC-03; Test Plan row AC-03
+EVIDENCE: The revision fixes the criterion to allow unlaunched regrade records, but the proof still starts with “Regrade the first eligible report twice.” A batch can have enough valid primary grades on both hosts and exhaust the approved cap before either repeat. The two unlaunched records satisfy AC-03, while following the opening instruction in its proof would exceed the cap.
+PROPOSAL: Make the live proof conditional on the reserved repeats being launched. Check fresh session identifiers and identical input for each launched repeat, and verify from a synthetic capture that two cap-blocked repeats satisfy the criterion when both records give the reason.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 42-46; Design, Select and prove the facility lines 98-115; AC-02; Test Plan row AC-02
+EVIDENCE: The revised preflight uses a test inference endpoint, and the proof asks the operator to inspect caller and cap evidence before real sessions. It gives no pass condition that ties the tested credential and role boundaries to the configuration used by the live jobs, or that distinguishes an enforced aggregate cap from usage checked after a request finishes. A facility can refuse the synthetic probes and still admit overlapping requests against stale remaining budget on its live route.
+PROPOSAL: Record which live job settings must match the preflight and verify those settings before launch and after interruption. Require facility evidence that concurrent and retried requests share the same enforced cap, including what happens when a request would exceed it.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-47; Scope lines 72-74; Design, Freeze the evaluation lines 80-93, Select and prove the facility lines 108-115, Run and grade lines 119-148 and Report the result lines 158-169; AC-01, AC-02 and AC-04; Test Plan rows AC-01, AC-02 and AC-04
+EVIDENCE: The revision removes the manifest's explicit client and model settings and tells the operator to check identity in native events. It does not identify which events establish the loaded package, effective docs revision or served model for the specific job. The proof exercises missing identity and a model mismatch in calibration, but a client startup banner with the requested model could still be accepted for a live report that was served by a fallback. The cited runner's load check establishes a skill name, without establishing the installed package hash or effective docs pin. [Retro runner](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L657-L695)
+PROPOSAL: Freeze the settings that affect comparability and record which trusted, job-linked fields establish each runtime identity on each host. Check a capture with the expected startup labels and a conflicting runtime value, and retain the frozen settings with the authorized evidence.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 34-40 and Background lines 61-65; Design, Select and prove the facility lines 108-115, Run and grade lines 132-148 and Report the result lines 152-167; AC-02 through AC-04; Test Plan rows AC-02 through AC-04; Sources, Retro runner and Session retrospective spec
+EVIDENCE: The revision grades the report shown to the owner, but gives no rule for identifying it in each native capture or deciding it is complete. The cited skill shows the full report as a separate message before saving and later reports the save outcome. The runner explicitly reads earlier assistant events because the last message can be the save acknowledgement. The current proof can accept a collector that takes only the last message or withholds a delivered report because a scored section is missing. The latter turns a report-quality miss into an exclusion from the quality denominator. [Retro skill](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L94-L100), [Native report capture](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L541-L558)
+PROPOSAL: Specify which native events supply the report bytes and how the operator recognizes an interrupted capture. Exercise a report followed by a save acknowledgement and a fully delivered report missing a scored section. Grade the latter as delivered.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-47; Design, Freeze the evaluation lines 87-94 and Run and grade lines 142-148; AC-01; Test Plan row AC-01
+EVIDENCE: The previous revision required every one-fault control to fail exactly its intended item and pass the others. The current “score all five controls as expected” and “catches all four planted faults” do not specify a verdict for every item on each control. A grader can pass the good report and fail every item on each variant, including checks whose evidence is unchanged, and still satisfy a reading of the current proof.
+PROPOSAL: Freeze the expected item-by-item verdicts for each control and compare the entire grade with them. Where one change legitimately affects two items, record both expected changes before calibration.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-47; Design, Run and grade lines 119-130 and Report the result lines 152-169; AC-02 through AC-04; Test Plan rows AC-02 through AC-04
+EVIDENCE: The new table records a started marker before launch and requires confirmation that the earlier run ended before resuming. It does not require a durable facility job reference or say how to reconcile a terminal capture already retained by the facility. If the operator stops after the facility accepts a primary grade but before its outcome is copied, the procedure can discard a valid grade as interrupted or leave the operator unable to establish which earlier job must end.
+PROPOSAL: Record a stable job reference for each invocation and reconcile the facility's retained terminal outcome before classifying a slot as interrupted. Exercise an interruption after launch acknowledgement and another after a grade has been captured but before the table is updated.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction lines 25-26; Context, Owner summary lines 38-47; Design, Report the result lines 152-167; AC-04; Test Plan row AC-04; Sources, Retro recorded-run evidence
+EVIDENCE: The revised full-pass rule says “a valid grade,” while the quality fraction explicitly uses primary grades. If the first primary grade fails an item and a repeat passes it, one operator can count a full pass and another can leave the result unchanged. Both can publish a table from which their chosen rates can be recomputed. The proof checks the denominators but gives no expected counts for a disagreement or a batch at the three-grade threshold.
+PROPOSAL: Specify that the primary grade supplies the verdict for both pass counts and that repeats measure agreement. Add expected counts for a batch with a disagreeing repeat and check both sides of the three-grade threshold.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade lines 142-148; AC-01, AC-03 and AC-04; Test Plan rows AC-01, AC-03 and AC-04
+EVIDENCE: The new grammar requires substantive evidence after `FAIL`, but its accepted example, `ITEM A1: FAIL wrong relative order`, gives neither the observed order nor the rule it violates. The proof examples also use only one expected ID and cover only an empty failure and extra text on a pass. A validator can accept duplicate or unknown IDs in a multi-item reply and still pass those examples.
+PROPOSAL: Use a valid failure example that identifies the observed and expected order. Add a multi-item reply that passes and literal duplicate, missing and unknown-ID replies that fail.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-47; Design, Freeze the evaluation lines 91-94, Run and grade lines 119-130 and Report the result lines 152-163; AC-01, AC-03 and AC-04; Test Plan rows AC-01, AC-03 and AC-04
+EVIDENCE: The revised summary says the operator runs five attempts per host, each usable report gets a grade, and the first comparable report supplies the repeats. The detailed procedure reserves five slots, can leave all five unlaunched after failed calibration, and selects repeats only after a valid comparable primary grade. If the first comparable report has an invalid grade and the second has a valid one, the summary points to the wrong report.
+PROPOSAL: Describe five planned slots per host and explain that calibration, spend and execution can leave work unlaunched. State that repeats use the lowest-numbered slot with a valid comparable primary grade.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers` lines 6-20; Scope lines 69-74; Design, Run and grade lines 132-137; AC-02; Test Plan row AC-02
+EVIDENCE: The revision adds `references/loop.md` to `covers` and permits the same request “to run the retro” on both hosts without requiring explicit invocation by name. With a generic vh-adlc request, the cited skill follows `references/lifecycle.md` before continuing. A change to that routing file can affect whether the batch invokes the skill while leaving this review fresh. [Retro skill, generic intake](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L8-L14)
+PROPOSAL: Freeze the exact actor request and name the operation explicitly, or include `references/lifecycle.md` in `covers` if the pilot exercises generic intake.
 
 ## Sources
 
