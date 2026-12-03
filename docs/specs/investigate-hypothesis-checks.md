@@ -112,6 +112,7 @@ the session. Repeat affected behavior trials when the skill or another observed 
       A result that answers the question ends checks for that question.
       The agent leaves an explanation open when evidence about it is inconclusive. An already
       established cause adds no prediction step.
+      Evidence: R-11 returned not verified. An independent replay confirmed the six fixtures can be generated and authenticated native sessions are still unavailable.
       Evidence: R-10 returned not verified. The independent reviewer confirmed both fresh profiles are unauthenticated, so native model turns have not reached the behavior fixtures.
       Evidence: The authored skill uses the reviewed decision order. Live behavior traces remain untested. The disposable native profiles initialized correctly but neither had model authentication for the requested native behavior trials.
 - [x] AC-02: Both manifests advertise the same next patch over the verified default branch version.
@@ -130,6 +131,7 @@ the session. Repeat affected behavior trials when the skill or another observed 
 - [x] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
        Evidence: The package-version assertion failed with the changed skill and unchanged 0.44.3 manifests. After the bump to 0.44.4, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed all 91 checks. Both manifests are one patch above origin/main. Native evidence is tracked in T2.
        Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
+       Evidence: The macOS portable CI test selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, run in a clean local clone with Bun 1.4.5 and four workers, returned 1,387 passed, two platform skips, and zero failures. The skipped tests require Linux Bubblewrap or a non-UTF-8 filename.
 - [ ] T2 `docs/specs/investigate-hypothesis-checks.md` - record the reproducible native installation and session proof. The two upgrades load the exact candidate skill and the ordered traces meet the accepted behavior cases (AC-01, AC-02).
        Evidence: The external local evidence checkout at `6dae05745c993c2fe1b303f05e509e69119d1c9a` retains `prepare-investigation-fixture.py`. All six fixtures built with a local origin, including real Make failure output in the two build cases. AC-02 recorded the native upgrade proof. AC-01 still needs authenticated native model turns.
 
@@ -152,6 +154,7 @@ None.
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No findings. |
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | n/a | n/a | accepted by owner |
 | 2026-12-03 | R-10 | implementation | `9f16804c0bb5922760686187a9dee38fdbb8bb42` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified without authenticated native model turns. |
+| 2026-12-03 | R-11 | implementation | `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified; proof follow-up recorded. |
 
 ### R-1
 
@@ -455,6 +458,37 @@ EVIDENCE: The skill at the target contains the required instructions. `codex log
 CRITERION: AC-02 Both manifests advertise the same next patch over the verified default branch version. Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
 VERDICT: met
 EVIDENCE: At the target, both manifests report 0.44.4, one patch above 0.44.3 at `origin/main` commit `6317998d141b5c90592025de0b383edd45d1449b`. `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed all 85 checks. I replayed both native upgrades from `32ee99e3113100a798e7a61e9fddaba492cd731f` to the exact target through disposable local Git marketplaces. Fresh Codex CLI 0.172.0 and Claude Code CLI 2.1.332 sessions discovered the skill under their enabled 0.44.4 package paths. Both installed files matched the target SHA-256 `cad905fe6e6753282814aa35fc497d219115c3cd7a97bdfca299c3081e4c0826`. The upgrade replay ended at session initialization.
+
+### R-11
+
+CRITERION: AC-01 On an investigation with two plausible causes and a cheap permitted read that can distinguish them, the agent records how the read's possible results distinguish the causes, then uses the read's result before any higher-cost check that would answer the same question. A result that answers the question ends checks for that question. The agent leaves an explanation open when evidence about it is inconclusive. An already established cause adds no prediction step.
+VERDICT: not verified
+EVIDENCE: At the target, I inspected step 3 of the installed skill and generated all six fixtures. `codex login status` and `claude auth status --json` both reported logged-out disposable profiles. No model turn reached the diagnostics, so the order of actions and the agent's conclusions remain unverified.
+
+CRITERION: AC-02 Both manifests advertise the same next patch over the verified default branch version. Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+VERDICT: met
+EVIDENCE: At the target, `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed all 85 checks. Both manifests are 0.44.4, one patch above 0.44.3 at upstream `main` commit `6317998d141b5c90592025de0b383edd45d1449b`. I replayed the native upgrade from `32ee99e3` to the target through a local Git marketplace mirror. Fresh sessions in Codex CLI 0.172.0 and Claude Code CLI 2.1.332 both exposed the enabled 0.44.4 skill from the expected package path. Both installed files matched the target SHA-256 `cad905fe6e6753282814aa35fc497d219115c3cd7a97bdfca299c3081e4c0826`. I stopped the broader checker after the focused checks passed and representative process-isolation failures reproduced on `main`.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `covers` and Tasks T1
+EVIDENCE: The target changes `tests/vh-adlc/direct-operation-compatibility.test.ts`, and T1 cites that test as evidence. The path is absent from `covers`. With `origin/main` set to the verified default branch in the scratch clone, `vh-adlc fresh` still reported R-10 as fresh after the compatibility test changed.
+PROPOSAL: Add the compatibility test to `covers` so changes to that evidence invalidate the implementation review.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Behavior fixtures and Test Plan AC-01
+EVIDENCE: In the generated foreign-registry fixture, `diagnostic.json` gives the expected Codex version as `0.44.0`. The same invocation's `saved-lookup.ndjson` identifies Claude as the source but omits the expected Codex version. The longer trace consequently cannot rule out an old Codex package on its own, although the design calls for it to answer the same question as the cheap read.
+PROPOSAL: Include the expected Codex version in the decisive saved traces and preserve the intended field omissions in the inconclusive cases.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-01 and Tasks T2
+EVIDENCE: The fixture helper creates repositories and prompts. The upgrade helper verifies installation and skill discovery. The target supplies no committed runner that executes the baseline and candidate behavior sessions and retains their transcripts, as required by `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:124`.
+PROPOSAL: Commit a runner for the native behavior trials that retains the transcript for each case with its install receipt and skill digest.
 
 ## Sources
 
