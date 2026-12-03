@@ -147,6 +147,16 @@ EVIDENCE: At `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d`, the Definition names `4
 PROPOSAL: Bind the Definition to the refreshed task base. Keep the historical evidence and add the measured `0.44.3` checks and the current CI status.
 ```
 
+### R-6
+
+Target: `c16a2238b239682f2653b15081060bd4ba6185cc`
+Model: `unknown`
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-The `0.44.3` candidate passed the focused checks and native upgrade trial. Refreshed independent review and hosted checks are pending.
+The `0.44.3` candidate passed the focused checks, native upgrade trial and refreshed independent review. Hosted checks on the refreshed head remain pending.
