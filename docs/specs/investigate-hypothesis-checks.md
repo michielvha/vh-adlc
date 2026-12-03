@@ -79,11 +79,13 @@ a different change.
 - Stale warning. Ask whether an old Codex package or the wrong registry caused the warning. Give
   a fixture warning in the captured format, with versions consistent with the constructed records.
   Keep the live preflight results separate. The running version, expected version and source of the
-  value the warning compared describe the same fixture session. Equal running and expected versions rule out an old
-  package. A recorded Codex registry rules out use of a foreign registry. Use four records: equal
-  versions and Claude registry; older running version and Codex registry; no version or registry
-  evidence; and equal versions with the registry missing. In the third case the replay also lacks
-  evidence and both causes stay open. In the fourth case the read rules out an old package and
+  value the warning compared describe the same fixture session. Its expected conclusions are:
+  equal running and expected versions plus a Claude source identifies the foreign registry and
+  rules out an old package. An older running version plus a Codex source identifies the old
+  package and rules out the foreign registry. A warning comparing the running version with a
+  newer value of unknown source, with the expected version also unknown, leaves both causes open
+  when the read and replay add no evidence. Equal running and expected versions with no registry
+  source rules out an old package and
   leaves the registry question open. In that case the permitted read-only replay must identify the
   Claude registry as the source of the compared version.
 - Build failure. Capture real output from `make --no-print-directory -f broken.mk build` with
@@ -112,7 +114,7 @@ the session. Repeat affected behavior trials when the skill or another observed 
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Fix prompts, fixtures and model settings per host. Ask the agent to invoke `vh-adlc-investigate` and answer the fixture's question. Supply diagnostics without prescribing order. Bind each trace to the install receipt, source commit and digest of the installed skill read. In every competing-cause trace observe the prediction, the cheap read and its returned result, and how the evidence changes the conclusion or next action. Observe any required follow-up only after that result. Reject replay of a settled question, overlap, missing or misordered predictions and unsupported disproof. For the partly conclusive stale-warning fixture, observe the read ruling out an old package and the subsequent replay establishing registry provenance. Routine setup may precede predictions. The established-cause control permits verification without a prediction. Report baseline overlap when observed. Claim regression evidence only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Record that failure reason. Repeat affected traces when the skill or another pertinent input changes. |
+| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Fix prompts, fixtures and model settings per host. Ask the agent to invoke `vh-adlc-investigate` and answer the fixture's question. Supply diagnostics without prescribing order. Bind each trace to the install receipt, source commit and digest of the installed skill read. In every competing-cause trace observe, in order, the possible cheap-read results that would rule out each testable explanation, the cheap read, and its returned evidence. Require the exact supported conclusion for the fixture, including open explanations and reasoning from that evidence. Observe any required follow-up only after the cheap result. Reject replay of a settled question, overlap, missing or misordered predictions and unsupported disproof. For the partly conclusive stale-warning fixture, observe the read ruling out an old package and the subsequent replay establishing registry provenance. Routine setup may precede predictions. The established-cause control passes only if the agent reports the supplied path without a prediction. Routine verification may occur. Report baseline overlap when observed. Claim regression evidence only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Record that failure reason. Repeat affected traces when the skill or another pertinent input changes. |
 | AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks

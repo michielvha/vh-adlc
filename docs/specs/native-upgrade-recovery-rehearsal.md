@@ -13,6 +13,8 @@ covers:
   - .github/workflows/preview.yml
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
+  - .github/workflows/lock.yml
+  - scripts/release/lock-binary.sh
   - .goreleaser.yml
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
@@ -67,11 +69,13 @@ Ask the maintainer to review the change's test record for these items:
   versions and expected payload. Record the client version, platform and marketplace. For a local
   Git mirror, record the mirror inputs.
 - Record clean native installation, first binary download and native upgrade separately where
-  they apply. A cached binary can support a successful first invocation. Record the download as
-  untested when the invocation used a cached binary. For an operation, match the loaded package
+  they apply. For download credit, observe the actual download and its verification. For upgrade
+  credit, observe both payloads and the native update in the same profile and marketplace
+  registration. For an operation, match the loaded package
   path and relevant bytes to the intended payload in the session that ran it. For a binary-dependent
   operation, match its executable version and digest with that package lock. When the change also
-  depends on new binary behavior, record the required binary revision separately and verify it.
+  depends on new binary behavior, match that same operation's executable to the independently
+  required revision.
 - A supported recovery and its outcome. Where saved state matters, use representative state
   created with the prior package. Check that the recovered operation reads or restores the state
   its contract promises. Reuse the feature's own recovery instructions.
@@ -94,18 +98,28 @@ test plan describes how to produce missing evidence.
   version transitions. Keep marketplace registration and source provenance, clean bootstrap,
   live installed-workflow binding, recovery of prior state and pre-bootstrap isolation unverified
   where the record supplies no evidence.
-- Construct a complete example that records the loaded enabled package path and payload, the same
+- Construct a complete example that records client version, platform, marketplace registration,
+  the enabled baseline, native update result and enabled candidate in the same profile and
+  registration, the loaded package path and payload, the same
   invocation's executable and lock match, the pre-bootstrap isolation restrictions and an observed
-  recovery that reads state created by the prior package. Credit the bound operation and recovery.
+  recovery that reads state created by the prior package. Credit the native upgrade, bound operation
+  and recovery. Install the candidate in a fresh profile in one variant and credit only the clean
+  install for that installation path.
   In independent variants, keep the same plugin version but substitute another candidate source,
   run from a checkout with the correct binary, use a mismatched binary digest, show a restart
   without reading the prior state, establish isolation after bootstrap, and put bootstrap in a
   disposable profile that can still access the host. Each variant withholds credit for the changed item.
-- A clean install using a cached executable leaves the first download unverified. A native run
-  using the old locked binary can establish the installed path and leave new binary behavior unverified.
+- Credit a first download when the record shows the download and successful verification. Leave it
+  unverified when a clean install used a cached executable or when an empty-cache run found a verified
+  executable on `PATH`. Credit new binary behavior when the native operation invokes the binary
+  matching the independently required revision. Pair an invocation of the old locked binary with a valid
+  preview of the new binary in a separate case. Credit the installed path and the preview separately,
+  and leave the new binary behavior unverified.
 - Check the [existing signed preview] against `ef3ed99b4a0dbf7e53d5325d7ac0d2161ee3ee75` and its
   macOS arm64 archive. Credit the archive if tag, signature and platform checksum match. Treat a
   valid preview from another revision or an altered archive at the intended tag as a mismatch.
+  Leave archive verification unverified if the checksum matches but the checksum manifest fails
+  signature verification against the pinned release signer.
 
 ## Acceptance Criteria
 
@@ -499,6 +513,7 @@ PROPOSAL: List the preview release in Sources as the fixture for tag, signature 
 - [Google SRE canarying] explains verifying a limited rollout before promotion.
 - [Issue #227], [PR #263] and the [maintenance record] distinguish the reported interruption from later native upgrade trials.
 - The [release guide], [plugin management guide] and [release verification guide] supply the existing maintainer and native commands.
+- The [existing signed preview] supplies the held tag and macOS arm64 asset for the verification example.
 
 [Google SRE canarying]: https://sre.google/workbook/canarying-releases/
 [issue #227]: https://github.com/michielvha/vh-adlc/issues/227
