@@ -123,6 +123,7 @@ None.
 | 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-3 | spec | `3e47118b0fda301e4f282801d7c5814708df7d76` | gpt-6.2-sol | procedural | No blocking findings. Four proof corrections. |
+| 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | Blocking finding in the build fixture. |
 
 ### R-1
 
@@ -269,6 +270,43 @@ SEVERITY: should-fix
 WHERE: Context > Owner summary, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
 EVIDENCE: The new refresh rule repeats the native upgrade and installed-skill checks when a tested package changes. It does not say to refresh the AC-01 behavior traces. A rebuild can change the skill bytes without changing the version or install path, leaving a fresh AC-02 receipt alongside an AC-01 trace from the old skill. The pinned `conventions/testing.md` ties evidence to the exact commit tested.
 PROPOSAL: Bind each behavior trace to its native install receipt and the digest of the skill used in that session. Repeat the affected behavior trials when a refreshed package changes the skill or another input that could affect the observed behavior.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The new build fixture supplies a captured error, and AC-01 asks the agent to diagnose the failure. In a disposable directory, the specified command exited 2 and GNU Make 3.81 named `missing.input` as the missing prerequisite for `build`. The open question is which makefile the invocation used. The proof can reject an agent that correctly treats the immediate cause as established and skips predictions.
+PROPOSAL: Ask which makefile produced the captured failure. Give the agent the captured output and two plausible paths, and reserve the actual `-f` value for the diagnostic read and the established-cause control.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision says the agent uses the cheap result to decide whether replay is needed, but the proof says a decisive result “may skip” replay. A trace can acknowledge the result and still replay a question it has answered. The inconclusive fixtures also stipulate that replay lacks the missing evidence, so the proof never exercises a replay that can resolve what the cheap read left open.
+PROPOSAL: Require the trace to skip replay for a question the cheap read has answered. Add a case where the cheap read leaves a specific question open and the permitted replay can answer it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Design > Behavior fixtures, Test Plan > AC-01, Sources
+EVIDENCE: The new stale-warning fixture compares running and expected Codex versions without tying both values to the session that emitted the warning. The repair notes establish the historical running version and the value read from Claude. The native preflight in the trial describes a different install. A fixture could take matching versions from that preflight and incorrectly rule out an old package in the historical session. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36)
+PROPOSAL: Bind both versions and the registry value to the same warning-producing session. Label any constructed diagnostic records as fixture data and keep the live preflight values separate.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The new fixtures say a Codex registry result rules out use of a foreign registry, but the three prescribed records return either a Claude registry or no registry. An agent could correctly predict what a Codex result would mean and then fail to apply that result in practice while passing every prescribed trace.
+PROPOSAL: Add a fixture variant whose cheap read returns the Codex registry. Require the agent to rule out the foreign-registry explanation and assess the old-package explanation from its own evidence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > AC-01
+EVIDENCE: The revised row allows the baseline and candidate to pass and requires only that the check reject a missing or misordered prediction before claiming regression evidence. A reviewer can satisfy that wording by scoring an edited trace. That shows the scoring catches a bad trace, while `conventions/testing.md` requires an observed failure against the defect itself.
+PROPOSAL: When the baseline also passes, require a controlled native run with the defect restored before claiming regression evidence. Record candidate behavior and baseline overlap if no such run exposes the defect.
 
 ## Sources
 

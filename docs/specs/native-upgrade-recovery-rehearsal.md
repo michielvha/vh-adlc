@@ -105,6 +105,7 @@ None.
 | 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-3 | spec | `2e6886168672e14970a6a2834c18b327ea40a58e` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | No blocking findings. Evidence checks to tighten. |
 
 ### R-1
 
@@ -307,6 +308,64 @@ SEVERITY: nit
 WHERE: Context / Background lines 48-52, Sources / issue #227 and PR #263
 EVIDENCE: The revised Background says resolving the reported stop required refreshing and merging PR #263. The issue establishes the checkout session's interruption and the PR establishes delivery of the fix. Neither records what let that interrupted investigation resume. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
 PROPOSAL: State that the investigation stopped and that the maintainer refreshed and merged the fix. Attribute resumption to the merge only if a record establishes it.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design lines 59-65 and 71-73, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The new mismatch exercise changes the candidate identity in a copy of the record but never fixes the expected candidate independently of that record. A checklist can accept a self-consistent record for the wrong candidate. The maintenance record names `e3dbdb1e` for the versioned checks, reports native upgrades to `0.44.3`, and leaves the exact mirror revisions unstated. GitHub identifies `32ee99e` as the later merge commit. The historical record supports the reported upgrades, but it does not supply every identity field that Design asks the maintainer to verify. [Maintenance record](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#version-0443), [PR merge](https://github.com/michielvha/vh-adlc/commit/32ee99e3113100a798e7a61e9fddaba492cd731f)
+PROPOSAL: Fix the expected baseline and candidate outside both copies of the record. Keep the candidate version the same in the negative case, change the recorded source or payload, and spell out which identity and mirror inputs the historical case leaves unverified.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design lines 59-65, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised proof checks that the maintainer can leave a live installed workflow untested. It never checks that the guide requires evidence tying a successful workflow to the actual enabled package and, when applicable, the binary invoked by that same operation. The maintenance record distinguishes package-manager results from direct `context` invocations at lines 34 and 74. A listing and a successful command from a checkout can coexist with a client session that loads a different payload. [Maintenance record](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md)
+PROPOSAL: Check that the guide requires the loaded plugin path and relevant package bytes to match the candidate in the session that ran the operation. For a binary-dependent operation, check that evidence for another executable or an unmatched lock digest receives no credit for that operation.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 57-65 and 72-78, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revision includes changes to native installation in Scope, but Design asks only for an observed upgrade from the previous package and the proof uses only an upgrade record. A maintainer can follow the checklist without noticing that the first install or first bootstrap was never exercised. The bootstrapper can reuse a verified executable from `PATH` or the cache, skipping the release download at `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:93-118`.
+PROPOSAL: Have the checklist distinguish a clean native install from an upgrade when installation or bootstrap is affected. Check that upgrade-only evidence leaves the relevant first-install path open.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 66-68, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised criterion requires missing saved-state evidence to remain visible. Its only proof checks whether recovery was exercised and never checks whether the guide distinguishes a successful restart from recovery that reads or restores representative state created by the prior package. The version `0.44.3` record contains a restart warning and context results without a saved-state observation. A checklist can pass this proof while omitting the state check. [Maintenance record](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#version-0443)
+PROPOSAL: Check that the guide leaves saved-state handling open when a recovery record shows the operation restarted but gives no evidence that it read or restored the prior package's state as promised.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 69-71, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: Design now requires isolation before either package runs, including bootstrap. The summary omits that condition, and the proof checks only an incomplete historical record. A checklist that rejects a record with no isolation evidence can still pass while accepting a record whose first isolation check occurred after bootstrap. The repository has an example of that ordering at `tests/vh-adlc/domain-terminology/run.ts:223-264`, where candidate bootstrap precedes creation of the restricted runtime.
+PROPOSAL: State the before-bootstrap requirement in the summary and check that the guide leaves isolation unverified when a record shows that the boundary was established only after either package first ran.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design lines 72-78, Test Plan AC-01, Sources / release verification guide
+EVIDENCE: The revision reduces the preview proof to checking for a link to signature verification. The verification guide checks the signer and archive checksum at `docs/security/verifying-releases.md:5-28`. It does not check whether the preview tag points to the intended source revision. A valid signed archive from a prior preview can satisfy the link check and still provide no evidence for the binary under review.
+PROPOSAL: Require the checklist to tie an existing preview tag to the intended binary revision and the downloaded platform archive to that release's signed checksum manifest. Check that a valid preview of a different revision receives no credit.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Context / Owner summary and Background, Design lines 74-78, Test Plan AC-01, Sources
+EVIDENCE: The revision makes `docs/internal/maintenance/codex-plugin-version.md` the acceptance fixture but leaves it outside `covers`. Design also relies on the existing installation instructions and release verification key, defined in `docs/get-started/installation.md:61-88` and `release-signing-key.asc`, which are outside `covers`. Changes confined to those paths leave the review fresh under `internal/fresh/fresh.go:165-192`.
+PROPOSAL: Add the historical fixture, installation guide and release signing key to `covers` so changes to the proof or its referenced instructions trigger re-review.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Sources / issue #227 and PR #263
+EVIDENCE: The revised harm statement records one interrupted investigation and says recurrence and operator time are unknown. It leaves out whether the stop clears on its own or what is known about resumption. The issue establishes that the checkout-based session stopped before writing, and the PR records a later code fix. Neither source records how the original session resumed. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
+PROPOSAL: State that the original session's resumption is unknown. Keep the later fix separate from any claim about what resolved that interruption.
 
 ## Sources
 
