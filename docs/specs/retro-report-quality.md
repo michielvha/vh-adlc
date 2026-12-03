@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "One-time stateless pilot. Independent review pending."
+status_description: "One-time stateless pilot. Reviewed with zero blockers. Owner acceptance pending."
 issue: https://github.com/michielvha/vh-adlc/issues/228
 goal: "Publish a reproducible measure of how well the session retrospective identifies and ranks problems in a conversation that was kept out of skill tuning."
 covers:
@@ -595,6 +595,7 @@ None.
 | 2026-12-03 | R-15 | spec | 2861a50ab4d69ff82ec4ee37b6df4a4080ad95f6 | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix. Continued within the owner-approved stateless scope. |
 | 2026-12-03 | R-16 | spec | df2ee2b6f5292e6c3625311bb2e56f2a43d3e1f1 | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix |
 | 2026-12-03 | R-17 | spec | 5af3a27e9707bac351e8374e04a960e47102db96 | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix |
+| 2026-12-03 | R-18 | spec | 2f15a22ef20b117c6f23f36d11dc192f388648be | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix |
 
 ### R-1
 
@@ -1763,6 +1764,43 @@ SEVERITY: should-fix
 WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
 EVIDENCE: The revised restart case at lines 526-528 checks the host tie-break at one slot number. A procedure that gives the first host priority regardless of slot number passes that case, although lines 241-246 require the frozen alternating host and slot order. After a restart it can spend the last available budget on the wrong grade.
 PROPOSAL: Keep the same-slot check and add a case with the first host's second slot and the second host's first slot ready together. Require the second host's first slot to receive the remaining budget.
+
+### R-18
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility, Run and grade, and Glossary. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks. Sources, Claude prefix checks.
+EVIDENCE: The new rule at lines 176-182 allows a provider setting that rejects a history mismatch as evidence of retention. Claude's prefix check validates the submitted prefix, while server-side context editing can still clear earlier thinking or tool results before inference. The live checks at lines 515-517 name truncation and compaction and leave context editing unchecked. A route can therefore pass the prefix check and lose required history with the forwarded request intact. [Claude prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#technical-details), [Claude context editing](https://platform.claude.com/docs/en/build-with-claude/context-editing)
+PROPOSAL: Qualify the Claude prefix check as retention evidence only when the effective route settings or per-call provider records also rule out edits that remove required history. Add a proof case with a valid prefix and an applied edit that clears a required block.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Glossary. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The revised rules at lines 171-177 and 284-285 match replayed blocks to their source and ask for evidence on calls that carry replay. The cases at lines 475-480 and 512-515 alter a block that was sent or simulate losing it after forwarding. They leave out a follow-up that omits its last required thinking block before forwarding. Claude can accept the remaining prefix in that case, and every block present can still match its source. [Claude prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#technical-details)
+PROPOSAL: Derive the expected ordered history for each follow-up from the authenticated earlier requests and responses, then compare it with the forwarded history. Add cases that omit the last required block and omit all required replay while leaving the ordinary turns intact. Both must prevent a comparable result.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-02 and AC-03. Test Plan rows AC-01 through AC-03 and Boundary and capture checks.
+EVIDENCE: The revision makes missing retention evidence incomparable at lines 181-182 and requires per-call reconciliation at lines 281-289. The wait rules at lines 211-220 and their proof at lines 499-509 cover capture, inventory and identity. They leave room to finalize a successful calibration as incomparable when its inventory is complete and its separate retention record arrives before the deadline. That can leave all five retro slots on the host unlaunched.
+PROPOSAL: Keep scoring pending when a required retention record is outstanding within that job's evidence window, and finalize it as incomparable if the record is still missing at expiry. Prove arrival on both sides of the deadline after restart, with intact capture and a complete inventory already available.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01 and AC-02. Test Plan rows AC-01 and AC-02 and Boundary and capture checks.
+EVIDENCE: The new proof at lines 443 and 453-455 checks that the manifest was frozen in time and rejects a worker page that differs from it. It can pass when the operator hashes stale or altered bytes already cached under the expected revision and copies those same bytes into the read-only worker cache. `internal/knowledge/knowledge.go:214-225` accepts readable cached bytes without verifying them against the revision.
+PROPOSAL: Specify how the operator verifies the frozen page bytes against the pinned source before recording the manifest. Add a freeze-time case with the expected revision label and a changed page, alongside the existing worker mismatch case.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope. Design, Freeze the evaluation, Run and grade, and Report the result. AC-04. Test Plan row AC-04.
+EVIDENCE: The revision at lines 371-372 requires the published effective docs revision and page manifest hash. AC-04 and its proof at lines 431-437 and 446 can pass when both fields are absent. The proof checks the published source label and compares hashes that are present, without requiring the docs fields or tying them to the frozen manifest and job receipts.
+PROPOSAL: Require both published fields in AC-04. Have the proof compare the revision and recomputed manifest hash with the frozen bundle and the receipts for the runs counted in the result.
 
 ## Sources
 
