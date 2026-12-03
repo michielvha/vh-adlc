@@ -112,8 +112,10 @@ the session. Repeat affected behavior trials when the skill or another observed 
       A result that answers the question ends checks for that question.
       The agent leaves an explanation open when evidence about it is inconclusive. An already
       established cause adds no prediction step.
-- [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
+      Evidence: The authored skill uses the reviewed decision order. Live behavior traces remain untested. The disposable native profiles initialized correctly but neither had model authentication for the requested native behavior trials.
+- [x] AC-02: Both manifests advertise the same next patch over the verified default branch version.
       Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+      Evidence: Both manifests are 0.44.4 against 0.44.3 at `6317998d141b5c90592025de0b383edd45d1449b`. The native proof upgraded the published source `32ee99e3113100a798e7a61e9fddaba492cd731f` to candidate `0893328ed37f692d536bd019f67ac009c785f8d5` in the same disposable Git marketplace registration on each host. Codex CLI 0.172.0 initialized an ephemeral thread and reported the exact enabled skill path. Claude Code CLI 2.1.332 initialized a fresh session with the skill advertised and the enabled candidate path in the native registry. Both installed skill files match candidate SHA-256 `cad905fe6e6753282814aa35fc497d219115c3cd7a97bdfca299c3081e4c0826`. The local evidence checkout `/Users/michielvh/code/vh-adlc-sre-evidence` at `e6af02d4b7b1da3aaf40aa0bac9e0ca1df6c96fa` retains `verify-native-upgrade.py` and `investigation-upgrade-receipt.json`. Replay with `python3 -B /Users/michielvh/code/vh-adlc-sre-evidence/verify-native-upgrade.py <repo> 32ee99e3 0893328e <new-output-path>`. This was a local Git mirror, and no model turn ran during the installation proof.
 
 ## Test Plan
 
