@@ -175,6 +175,7 @@ None.
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No blocking findings. Evidence scope clarifications. |
 | 2026-12-03 | R-10 | spec | `3328739c64f4d260ee4e966cf114db66453a2ddb` | gpt-6.2-sol | procedural | No blocking findings. Optional additional proof cases for owner decision. |
 | 2026-12-03 | R-10 | spec | `3328739c64f4d260ee4e966cf114db66453a2ddb` | n/a | n/a | accepted by owner |
+| 2026-12-03 | R-11 | spec | `e6382f1d59d8864be30c99f3574c9a207d475cf7` | gpt-6.2-sol | procedural | No blocking findings after CI dependency drift. Accepted baseline retained. |
 
 ### R-1
 
@@ -692,6 +693,43 @@ SEVERITY: nit
 WHERE: Context / Owner summary lines 40-42, Design lines 89-92, Design / Evidence examples lines 100-104, Test Plan AC-01, Sources / PR #263 and maintenance record
 EVIDENCE: The Owner summary points to the PR for the historical transitions and calls missing observations “unverified.” The PR description reports the earlier `0.44.1` to `0.44.2` trial. The trial for the commits named in Design is the `0.44.2` to `0.44.3` transition in `docs/internal/maintenance/codex-plugin-version.md:68-74`. This revision calls the missing observations “untested” in the historical example. [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
 PROPOSAL: Link the Owner summary directly to the refreshed trial in the maintenance record and use “untested” there for missing observations.
+
+### R-11
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope lines 59-62, Design lines 67-96, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: AC-01 says missing or unsupported paths remain visible. Scope lets the feature plan define the trial, and Design asks for verdicts on relevant paths without checking that the plan lists them. A bootstrap change whose plan lists only an upgrade using a cached binary can pass the checklist with no verdict for the affected first-download path. The current download example supplies a download record to assess.
+PROPOSAL: Have the maintainer identify the affected clients and paths from the change and its accepted contract before reading the test record. Check that an applicable path omitted from the plan still appears as untested and that an unsupported path carries its stated reason.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 40-42 and Background lines 46-49, Design lines 69-77 and 89-92, Design / Evidence examples lines 100-104, Test Plan AC-01, Sources / PR #263 and maintenance record
+EVIDENCE: The PR description reports a `0.44.1` to `0.44.2` trial. The named commits describe the refreshed `0.44.2` to `0.44.3` trial in `docs/internal/maintenance/codex-plugin-version.md:68-74`. Design says to credit the reported transitions and leave registration and provenance untested. It gives no verdict for the native upgrade as a whole, which requires evidence of the same registration under the checklist's own rule. [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
+PROPOSAL: Link the summary and example directly to the refreshed trial. Preserve the reported version transition for each CLI and mark the registration-bound upgrade verdict untested where the record lacks that evidence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 35-37, Design lines 69-77 and 89-92, Design / Evidence examples lines 100-118, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The repository's native trial registers an HTTPS marketplace URL and uses Git `insteadOf` to fetch from a local mirror. The registered URL alone cannot establish that the hosted marketplace was reached. The proof never asks for separate local and hosted verdicts for such a record, so a checklist can pass it while crediting the hosted path. See `tests/vh-adlc/domain-terminology/run.ts:17-18,49-57,80-93,129-132`.
+PROPOSAL: Make the proof assess a successful upgrade whose registered HTTPS URL resolves to a local mirror. Require a passing verdict for the evidenced local upgrade and an untested verdict for the hosted path.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary lines 35-42, Scope lines 59-62, Design lines 82-85, Design / Evidence examples lines 105-110 and 129-133, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The examples require the upgraded and recovered operations to read the same representative data. A recovered operation can read those values from an untouched baseline copy even if the record never puts recovery in the condition the feature promises to handle. For example, a clean reinstall can read the original fixture while the promised rollback from a partial migration remains untested.
+PROPOSAL: Require the record to show that recovery started from the condition named in the feature's recovery instructions. Where those instructions restore a backup, identify the backup and show that the recovered operation read the restored data.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design lines 72-77 and 86-90, Design / Evidence examples lines 110-114, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: Design asks the maintainer to keep exact retry inputs and repeat an affected check when they change. The proof preserves a failed update followed by a reinstall, but it can pass a checklist that drops the failure when a second native update succeeds. The retry can reuse a marketplace cache or other state left by the failed attempt. The pinned `conventions/test-strategy.md` section on flaky tests requires reporting every retry.
+PROPOSAL: Keep the verdict and starting state for each attempt. Check that a successful retry preserves the earlier failure and earns credit only for the starting condition the record establishes.
 
 ## Sources
 
