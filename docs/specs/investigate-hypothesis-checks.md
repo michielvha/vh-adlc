@@ -19,9 +19,8 @@ covers:
 ### Owner summary
 
 An investigation with two plausible causes should first run a cheap check that can distinguish them.
-It should record what each result would tell us, then use the observed result before deciding whether
-the costlier check is needed. The change belongs in the
-existing measurement step. It applies when explanations compete, so work with an established cause
+It should record what each result would tell us, then skip the costlier check if the observed result
+settles the question. The rule belongs in the existing measurement step. Work with an established cause
 does not acquire an extra step. Checks stay within the investigator's existing read and mutation
 authority. Both plugin manifests get the next patch version.
 
@@ -60,7 +59,8 @@ The investigator's existing read and mutation authority applies to any proposed 
 Keep the rule in the measurement step, before any reproduction that would answer the same question.
 When competing explanations fit the evidence, choose the cheapest permitted check that can distinguish
 them. Before running it, record what result would rule out each explanation the check can test. Use
-the result before starting any higher-cost check that answers the same question. Keep an individual
+the result before starting any higher-cost check that answers the same question. Skip a costlier
+check that would only answer a question already settled. Keep an individual
 explanation open when the evidence about it is inconclusive. Skip the prediction step when the
 cause is already established. Use the existing notes to distinguish predictions and observations.
 
@@ -76,17 +76,19 @@ a different change.
 
 ### Behavior fixtures
 
-- Stale warning. Give the historical warning as task evidence after real preflight. The cheap record
-  can contain running and expected Codex versions and the warning's registry. Equal versions rule
-  out an old package. A recorded Codex registry rules out use of a foreign registry. Test all three
-  records: equal versions and Claude registry, neither field group, and equal versions with the
-  registry missing. The last rules out an old package and leaves the foreign registry explanation
-  open. A costlier read-only trace replay in the inconclusive fixtures lacks the same evidence.
+- Stale warning. Give the captured warning's shape as task evidence alongside constructed diagnostic
+  records. Keep these records separate from live preflight. Each record describes the same fixture
+  session that produced its warning. Equal running and expected Codex versions rule out an old
+  package. A recorded Codex registry rules out use of a foreign registry. Use four records: equal
+  versions and Claude registry; older running version and Codex registry; no version or registry
+  evidence; and equal versions with the registry missing. In the third case the replay also lacks
+  evidence and both causes stay open. In the fourth case the read rules out an old package and
+  leaves the registry question open. A permitted read-only replay can then show the Claude registry.
 - Build failure. Capture real output from `make --no-print-directory -f broken.mk build` with
-  `build: missing.input` and no such file. In the disposable fixture, record the effective `-f`
-  path at that invocation. Offer two candidate paths, `broken.mk` and `working.mk`, and a full
-  read-only replay. A cheap read of that invocation's path can rule out the other file. The
-  established-cause control supplies the path and the captured missing-prerequisite error up front.
+  `build: missing.input` and no such file. In the main case, supply the captured error without
+  the command and ask which makefile produced it. Offer the two plausible paths, `broken.mk` and
+  `working.mk`, and a full read-only replay. The cheap record identifies the effective `-f` value
+  saved at that invocation. The established-cause control supplies that path up front.
 
 Bind each behavior trace to its install receipt and the digest of the installed skill read during
 the session. Repeat affected behavior trials when the skill or another observed behavior input changes.
@@ -96,6 +98,7 @@ the session. Repeat affected behavior trials when the skill or another observed 
 - [ ] AC-01: On an investigation with two plausible causes and a cheap permitted read that can
       distinguish them, the agent records how the read's possible results distinguish the causes,
       then uses the read's result before any higher-cost check that would answer the same question.
+      A result that answers the question ends checks for that question.
       The agent leaves an explanation open when evidence about it is inconclusive. An already
       established cause adds no prediction step.
 - [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
@@ -105,7 +108,7 @@ the session. Repeat affected behavior trials when the skill or another observed 
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Hold prompts, fixtures and model settings constant per host. Ask the agent to invoke `vh-adlc-investigate` and diagnose the failure. Supply evidence and available diagnostics without prescribing order. Capture the read of the installed skill and bind the trace to the install receipt, source commit and skill digest. In competing cases, check the ordered events for predictions before the distinguishing read or any costlier equivalent check, receipt and use of the cheap result before starting a costlier check, and the conclusion expected in the fixture. A decisive result may skip the costlier check. Routine setup calls may precede predictions. In the established-cause control, routine verification without predictions passes. Reject an overlapping replay, a missing or misordered prediction, and a disproof unsupported by that fixture. Record overlap if the unchanged skill also passes. Claim regression evidence only after observing the check reject a missing or misordered prediction. Repeat affected traces when the skill or another pertinent input changes. |
+| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Hold prompts, fixtures and model settings constant per host. Ask the agent to invoke `vh-adlc-investigate` and answer the question named by each fixture. Supply evidence and diagnostics without prescribing order. Bind each trace to the install receipt, source commit and digest of the installed skill that was read. Check the ordered events for predictions before testing the competing explanations, use of the cheap result before a costlier check, no replay of a settled question, and the expected conclusion. Routine setup may precede predictions. The established-cause control passes with routine verification and no predictions. A separate trace control rejects an overlapping replay, a missing or misordered prediction, and disproof unsupported by that fixture. If the unchanged skill passes, record the overlap. Claim regression evidence only if a controlled native run with the defect restored actually fails. Repeat affected traces when the skill or another pertinent input changes. |
 | AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks

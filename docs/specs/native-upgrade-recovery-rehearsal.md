@@ -5,8 +5,11 @@ issue: null
 goal: "A maintainer reviewing a risky vh-adlc plugin upgrade can tell which native upgrade and recovery paths were exercised and what evidence is still missing."
 covers:
   - docs/internal/releasing.md
+  - docs/internal/maintenance/codex-plugin-version.md
+  - docs/get-started/installation.md
   - docs/user-guides/managing-plugins.md
   - docs/security/verifying-releases.md
+  - release-signing-key.asc
   - .github/workflows/preview.yml
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
@@ -26,7 +29,8 @@ Add a short checklist to the maintainer release guide. For a change to native in
 upgrade or persisted state, it tells the maintainer which evidence to look for in the feature's
 own test record. It covers the actual enabled package, the operation on the candidate and any
 recovery the change promises. The checklist shows when results from a local Git marketplace
-apply and when the hosted marketplace or another client is still untested.
+apply and when the hosted marketplace or another client is still untested. Trial isolation has
+to be in place before package code runs, including bootstrap.
 
 The maintainer checks the checklist against the recorded Codex and Claude Code upgrade evidence
 from [PR #263]. That evidence proves parts of the upgrade path. A check for a recovery the
@@ -38,7 +42,8 @@ feature's fixture and expected recovery.
 In [issue #227], a Codex session running a checkout read Claude's registry and stopped before
 writing its investigation. The maintainer later refreshed and merged [PR #263]. Its
 [maintenance record] documents disposable native upgrade trials on Codex and Claude Code and a
-version collision that required a new candidate. Recurrence and operator time lost are unknown.
+version collision that required a new candidate. The original session's resumption, recurrence
+and operator time lost are unknown.
 
 The [release guide] describes publishing and previews. The [plugin management guide] gives the
 native update commands. Maintainers can read past trials individually. A checklist in the
@@ -56,13 +61,13 @@ features that need them.
 
 Ask the maintainer to review the change's test record for these items:
 
-- Exact baseline and candidate commits and package versions, test client version, platform, and
-  the marketplace used. For a local Git mirror, record the mirror inputs. Record whether each
-  target client was exercised.
-- An actually observed native upgrade from the previous package. Record which enabled package
-  and affected operation ran. An installed listing alone shows inventory. On a workflow that
-  depends on the vh-adlc binary, record the invoked executable and verify its version and digest
-  against that package's lock.
+- Compare the test record with the independently selected baseline and candidate commits, plugin
+  versions and expected payload. Record the client version, platform and marketplace. For a local
+  Git mirror, record the mirror inputs.
+- Distinguish a clean native install and first bootstrap from an upgrade when either path is
+  affected. For an operation, match the loaded package path and relevant bytes to the expected
+  payload in the session that actually ran it. For a binary-dependent operation, match that
+  invocation's executable version and digest with the package lock.
 - A supported recovery and its outcome. Where saved state matters, use representative state
   created with the prior package. Check that the recovered operation reads or restores the state
   its contract promises. Reuse the feature's own recovery instructions.
@@ -71,7 +76,8 @@ Ask the maintainer to review the change's test record for these items:
   Keep exact inputs for any retry and repeat the affected check when they change.
 - Pass, fail or untested for each relevant client and path. Local Git marketplace evidence,
   hosted marketplace evidence and signed binary preview evidence describe different paths.
-  Use the existing [release verification guide] to inspect an already available binary preview.
+  For an existing preview, resolve its tag to the intended source revision and check the
+  platform archive against that release's signed checksums using the [release verification guide].
 
 Keep one compact section in the maintainer guide. Use the existing install, update and release
 links for commands. The checklist guides assessment of existing evidence. The feature's own
@@ -88,7 +94,7 @@ test plan describes how to produce missing evidence.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Link-check the maintainer guide against the checkout. Apply the checklist to the version 0.44.3 record for PR #263. Attribute the exact candidate and disposable native package upgrades to their actual clients and local marketplace. Classify live installed-workflow, supported recovery, pre-bootstrap isolation and hosted marketplace evidence separately and leave any of those the record has not established untested. Repeat the assessment with an otherwise identical copied record whose candidate identity differs. The checklist must identify the mismatch and withhold credit for the candidate. Confirm the guide points to release signature verification for any separately evaluated preview. |
+| AC-01 | Link-check the guide. Fix the intended base at `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30` and tested candidate at `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d` independently of the PR #263 record. Credit the two observed package-manager version transitions through a local directory catalog. Leave any unreported marketplace provenance, clean first bootstrap, installed-workflow binding, recovery of prior state, pre-bootstrap isolation and hosted marketplace unverified. In separate copied evidence cases, keep the same plugin version but substitute another candidate source, claim the operation ran with an unmatched binary digest, show a restart without reading prior state, establish isolation only after bootstrap, and present a valid signed preview at another revision. Check the matching checklist item withholds credit in each case. |
 
 ## Tasks
 
