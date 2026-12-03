@@ -554,6 +554,7 @@ None.
 | 2026-12-03 | R-13 | spec | 55a62278f600ad203d3ad1c0601dbeba55ff076d | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix. Owner chose to continue the stateless pilot on 2026-12-03. |
 | 2026-12-03 | R-14 | spec | 179a7ed1509a4983316ed435d303d0ecd8203802 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 | 2026-12-03 | R-15 | spec | 2861a50ab4d69ff82ec4ee37b6df4a4080ad95f6 | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix. Continued within the owner-approved stateless scope. |
+| 2026-12-03 | R-16 | spec | df2ee2b6f5292e6c3625311bb2e56f2a43d3e1f1 | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix |
 
 ### R-1
 
@@ -1634,6 +1635,57 @@ SEVERITY: should-fix
 WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
 EVIDENCE: Lines 229-232 apply the frozen order among grades eligible at the same scheduling decision. The new restart case at lines 500-501 leaves open whether the earlier slot becomes eligible before or after the first launch decision. A correct operator can spend the remaining budget on the later slot if that is the only eligible grade when the operator resumes.
 PROPOSAL: Make both grades eligible before the first post-restart launch decision and arrange for the later slot's evidence to arrive first. Verify that the earlier slot gets the remaining budget.
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The new rule at lines 164-172 checks opaque blocks against an earlier response from the same job. The new proof at lines 447-449 exercises changed bytes and foreign jobs. An item-by-item match can pass both cases while accepting genuine blocks in the wrong order or attached to the wrong assistant turn. Claude requires the original sequence of thinking blocks alongside the tool call they accompanied. [Claude thinking with tool use](https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks)
+PROPOSAL: Match the decoded blocks to the originating response in the replayed turn, preserving the required order and opaque field bytes. Exercise a synthetic follow-up with unchanged blocks in the wrong order.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The new history rule at lines 164-172 checks the block's type and bytes but leaves compatibility between the producing and receiving routes unverified. A fallback can serve the same approved Claude model under a different approved account. Some Claude models silently drop thinking blocks from an unlinked account, so the dummy endpoint, forwarded bytes and served model identity can all match while the model receives different history. [Claude preserved thinking](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#accounts-and-cloud-platforms)
+PROPOSAL: Qualify each permitted follow-up route for the selected model and account, and require evidence that the route preserves the required history. Disable mid-job fallback to an incompatible route and record any dropped required history as incomparable.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: Lines 164-172 require the gateway to check opaque history before forwarding on both roles and every route. The new negative proof at lines 447-449 says the block is rejected. It gives no endpoint observation or route coverage for those cases. A provider rejection after forwarding can satisfy that wording, and the proof can pass while a retry route skips the gateway check.
+PROPOSAL: Check for a job-linked gateway refusal and no matching call at the independent test endpoint on every route where the frozen role can send opaque history.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Design, Freeze the evaluation and Run and grade. Test Plan row AC-01.
+EVIDENCE: The revision adds `rungs.ts` to cover the retro context helper's settings dependency. `plugins/vh-adlc/scripts/loop/rungs.ts:8` imports `git-paths.ts`, and `plugins/vh-adlc/scripts/loop/procedure.ts:4` imports `freshness.ts`. Both are runtime imports. A module or export change in either omitted path can break loading the context helper without making the review stale. [Retro context helper imports](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/scripts/retro/cli.ts#L10-L12)
+PROPOSAL: Add `plugins/vh-adlc/scripts/loop/git-paths.ts` and `plugins/vh-adlc/scripts/loop/freshness.ts` to `covers`, and retain the dependency check against the integrated build.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation and Run and grade. AC-01 and AC-02. Test Plan rows AC-01 and AC-02 and Boundary and capture checks.
+EVIDENCE: The revised AC-01 proof verifies when the effective docs pin was frozen. Lines 247-249 and 425-428 obtain the revision reported by the running binary, but no proof compares that result with the frozen pin or checks the outcome of a mismatch. The same package can resolve a different docs revision through a repository pin, as `internal/knowledge/knowledge.go:159-195` shows. The Owner summary at lines 44-48 also names only the build as a freeze prerequisite.
+PROPOSAL: Name the effective docs pin in the Owner summary and require a match to the frozen pin before grading each retro. Exercise a synthetic run with the correct package and a different effective pin, and verify that it remains incomparable and is withheld from grading.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Report the result. AC-04. Test Plan row AC-04.
+EVIDENCE: Lines 361-364 require the lowest-numbered eligible report for the blind read. The revised AC-04 proof checks an empty first report followed by a nonempty second report, and a separate case with no eligible reports. Neither case requires two eligible nonempty reports, so an operator who selects the last eligible report can pass both.
+PROPOSAL: Make slots 2 and 3 both have nonempty reports with valid comparable primary grades in the first case, and require the blind reader to receive slot 2.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised restart case at lines 512-514 makes both grades ready before the decision, but leaves their hosts and slot numbers unspecified. A test with two grades on one host can pass with a slot-only scheduler even though lines 233-238 require the frozen alternating host and slot order.
+PROPOSAL: Put the two ready grades on different hosts at the same slot number. Make the later host's evidence arrive first and require the earlier host in the frozen order to get the remaining budget.
 
 ## Sources
 
