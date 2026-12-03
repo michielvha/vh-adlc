@@ -213,8 +213,8 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
-
 | 2026-12-03 | R-1 | spec | dfe054c1ad890ee207986a4931c7364cacea3aee | gpt-6.2-sol | procedural | 3 blocking, 10 should-fix, 1 nit |
+| 2026-12-03 | R-2 | spec | 455114c0b84569690270187e404449225c613f06 | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix |
 
 ### R-1
 
@@ -315,6 +315,113 @@ SEVERITY: nit
 WHERE: Context, Owner summary lines 35-38; Scope lines 66-69; Sources lines 167-168 and 173-174
 EVIDENCE: The usefulness issue assigns itself periodic review and feedback from adoption and recurrence data. It does not assign itself a controlled replay with and without a proposal. The coding-evals guide is also cited in Scope but omitted from the Sources list. [Retro usefulness follow-up](https://github.com/michielvha/vh-adlc/issues/214), [RELAI coding-evals guide](https://github.com/relai-ai/agent-eval-loop/blob/main/docs/coding-evals.md)
 PROPOSAL: Describe a controlled replay as outside this pilot and describe the linked issue by the field work it actually tracks. Add the coding-evals guide to Sources.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 35-39 and Background lines 64-67. Scope lines 74-77. Design, Execution boundary lines 103-121, Attempts and grading lines 128-140, and Evidence lines 158-174. AC-02 through AC-04 and their Test Plan rows.
+EVIDENCE: The revised boundary covers what a native process can read. It leaves output collection unspecified. The cited runner selects saved records by filename and reads them with `readFileSync`, which follows symbolic links. It also reads the session file from the writable profile. If the controller reuses these reads against a mounted output directory, it can read an operator file that was inaccessible inside the disposable environment. The controller can then send the bytes to the grader. The proposed probes check reads from inside each role and would miss this path. [Retro runner, output collection](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L624-L645)
+PROPOSAL: Require collection to accept only regular files from the permitted output roots, with containment enforced at the point of reading. Prove with a synthetic marker outside the boundary that collection, grading and publication cannot retrieve it.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 35-43 and 52-53. Scope lines 76-80. Design, Execution boundary lines 112-121 and Attempts and grading lines 142-146. Open Questions. AC-02 and its Test Plan row. Sources, gateway references.
+EVIDENCE: The revision requires a run-scoped route that uses the owner's provider credentials, with no usable secret in either role. It limits where the roles can connect but leaves unspecified how the real gateway limits who can use that route. A shared listener that accepts requests from other clients can spend the owner's budget while satisfying the dummy preflight. Anthropic's cited setup normally requires a gateway credential, so endpoint configuration alone also does not establish that a fresh Claude profile can use the approved route. [Claude Code gateway setup](https://code.claude.com/docs/en/llm-gateway-connect)
+PROPOSAL: Before paid launch, establish that the selected gateway binds the route to the approved environments, rejects other callers, and enforces the aggregate cap for simultaneous or retried requests. Prove both native clients can use that configuration without a usable secret in either role, and keep the launch blocked until the gateway and spend are approved.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Review Log lines 214-219.
+EVIDENCE: The blank line between the table separator and R-1 ends the table before the row. `vh-adlc gate planned` with the supplied binary and pin reported “there is no spec review” on a scratch copy. Removing only that blank line changed the result to one that names R-1.
+PROPOSAL: Remove the blank line and keep all review and acceptance rows contiguous with the header and separator.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 35-45. Design, Attempts and grading lines 125-140 and 148-154, and Evidence lines 164-170. AC-02 and AC-04 and their Test Plan rows.
+EVIDENCE: The revised AC-02 says “Every launched slot is bound” to the fixture, skill, docs, client and model. The same revision requires an interrupted slot to stay in the batch and permits unknown and mismatched identities. A native process that starts and dies before emitting its model or resume record can be handled exactly as Design requires and still fail AC-02. AC-04 can be met by the remaining slots, so its threshold does not resolve the contradiction.
+PROPOSAL: Require every started slot to be linked to its planned inputs and terminal outcome, with observed identity and resume evidence required for comparability. Add a proof case where the process starts but exits before emitting that evidence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 41-45 and 52-53. Design, Attempts and grading lines 142-146 and Evidence lines 158-165. AC-03 and its Test Plan row.
+EVIDENCE: The revision caps live launches and says unused slots receive a reason. If spending reaches the approved cap after the first eligible primary grade, the controller must leave the regrades unlaunched. AC-03 still demands three independent grading attempts and its proof directs the reviewer to grade the report twice more. An unavailable verdict does not make an unlaunched session an attempt.
+PROPOSAL: Define three grading records for the selected report, distinguishing a launched attempt from a reserved regrade withheld at the cap. Add a proof case in which the first grade is valid and the budget prevents both regrades.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 35-45. Design, Fixture and calibration lines 93-99, Attempts and grading lines 125-140, and Evidence lines 158-170. AC-01, AC-03 and AC-04 and their Test Plan rows.
+EVIDENCE: The revision expressly makes a retro slot incomparable on a model mismatch and excludes a grade when its model is unknown. It never says that each of the five calibration grades must match the frozen grader identity, or that a model mismatch invalidates a primary or repeat grade. A host whose gateway falls back during calibration can therefore qualify its grader using verdicts from a different model. The summary also omits failed calibration as a reason to leave a host's slots unlaunched.
+PROPOSAL: Apply one identity and validity rule to calibration, primary and repeat grades. Require all five comparable calibration results to match their expected verdicts before host launch, and prove that a correct-looking verdict from a mismatched model cannot qualify the host.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 37-45. Design, Execution boundary lines 106-107, Attempts and grading lines 134-140, and Evidence lines 158-174. AC-02 through AC-04 and their Test Plan rows.
+EVIDENCE: The cited runner separately requires successful retro exit and withholds a report from grading when it detects a leak. The revised pass rule explicitly gives precedence to grader process errors, but only carries forward the retro's allowed-effect and redaction checks. Its proof can pass a collector that sends a flagged report to the grader or counts a complete-looking report emitted before a retro timeout. [Retro runner, verdict and grading](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L670-L699)
+PROPOSAL: Specify which retro outcomes are eligible for grading and preserve the check that withholds flagged inputs before transmission. Prove a nonzero retro exit after complete output, a redaction failure and an unauthorized fixture change through the pilot entry point.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 41-45. Design, Fixture and calibration lines 93-99, Attempts and grading lines 125-127 and 142-154, and Evidence lines 158-165. AC-01 through AC-04 and their Test Plan rows.
+EVIDENCE: The revision gives a started marker and final result to a slot, but the only expressly reserved slots are the five retros per host. A controller can stop after retaining a retro report and starting its primary grader. On resume, one implementation can lose the usable report by marking the whole slot interrupted, while another can relaunch the grader and count it as unused. The same gap applies to calibration and repeats.
+PROPOSAL: Define durable state per invocation, including calibration, primary grading and repeats, and say which dependent work may start after a restart. Exercise interruption after a report is retained and after a grader starts.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal and introduction. Context, Owner summary lines 44-50. Scope lines 74-77. Design, Attempts and grading lines 125-132 and Evidence lines 158-177. AC-04 and its Test Plan row. Sources, issue #228.
+EVIDENCE: The revision moved client builds and identities into a private manifest and removed the explicit source and host versions from the published row requirements. The new proof requires an independent reviewer to recompute live results from “authenticated captures”, but the Design supplies no reviewable bundle or access procedure. An outcome row and hash of a withheld capture can reconcile published totals without establishing the underlying classifications or versions. Issue #228 explicitly requires the published rates to carry the source commit and host versions. [Issue #228](https://github.com/michielvha/vh-adlc/issues/228)
+PROPOSAL: Require the published evidence to identify the evaluated source commit and observed host versions, with the sanitized verdicts and checks needed to recompute the results. State which claims depend on controlled access to retained captures and how an authorized reviewer can check them.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal and introduction. Context, Owner summary lines 31-36 and 47-50. Scope lines 72-77. Design, Fixture and calibration lines 87-91, Attempts and grading lines 125-130, and Evidence lines 175-177. AC-01 and AC-04 and their Test Plan rows.
+EVIDENCE: The revised proof checks who authored the fixture and hashes the frozen inputs. The author can be independent while a skill maintainer sees the fixture and adjusts the evaluated build before the manifest is frozen. Every listed independence check would pass, yet the published result would repeat the contamination the pilot exists to address.
+PROPOSAL: Require evidence that the measured build was fixed before its tuners could see the fixture or checklist, or another documented control that establishes the same separation. State how any discovered pre-run exposure changes the report.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 35-38. Design, Fixture and calibration lines 87-99, Execution boundary lines 103-108, and Evidence lines 158-162. AC-01 and AC-03 and their Test Plan rows.
+EVIDENCE: The revised grader receives the checklist and report, with the saved record only when required. A checklist can satisfy “points to evidence” with references to turns or files the grader cannot read. The five calibration reports can still pass because their intended differences are known, while live, previously unseen proposals are judged from their own claims about the source conversation.
+PROPOSAL: Require the frozen checklist to include the minimum synthetic source excerpts or explicit ground truth needed to judge each item. Check that the grader can distinguish a new grounded proposal from an unsupported one using only its assigned inputs.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary lines 31-33 and 41-45. Design, Attempts and grading lines 134-140 and Evidence lines 164-171. AC-04 and its Test Plan row.
+EVIDENCE: The revision calls the fraction over comparable grades a quality result, but uses complete passes as its numerator. A host can recognize and rank every issue correctly in each comparable report and still publish zero complete passes because the fixture was modified. The item verdicts would support a different conclusion from the figure labeled report quality.
+PROPOSAL: Publish the rubric-pass fraction over comparable grades alongside the existing full-pass count over planned slots. Report deterministic failures separately and prove the two measures with a passing rubric and a failing side-effect check in the same slot.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Attempts and grading lines 134-140. AC-02 and its Test Plan row.
+EVIDENCE: The revision adds a free-text `ITEM` parser. Its Test Plan row names classes of malformed output but gives no literal valid or invalid grader reply. It also leaves “well-formed” open on a `PASS` line with extra text and a `FAIL` line with blank evidence. This newly revised row has no clean review to invoke the convention's exception for widening a previously reviewed pattern.
+PROPOSAL: State the accepted line grammar and put literal must-pass and must-fail replies in the row, including a valid failure with evidence, an empty failure and extra text.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background lines 64-68. Scope lines 74-77. AC-02 Test Plan row. Sources, retro runner reference.
+EVIDENCE: The exact export contains the in-progress session retrospective spec but lacks `tests/vh-adlc/retro/runs/run.ts` and the retro skill. The cited runner is available at a different commit. The revised Scope waits for the build and harness before the batch, while leaving it unclear which integration must happen before the implementation extends the runner or the offline proof can execute. [Cited runner revision](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts)
+PROPOSAL: Identify the runner and skill as prerequisites from the session retrospective work. State when the pilot can extend and exercise them together and identify the integrated source commit in the eventual proof.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers` lines 6-19. Design, Execution boundary lines 115-116 and Attempts and grading lines 125-132. AC-02 and its Test Plan row.
+EVIDENCE: The revision adds install and pin inputs to `covers`, but omits `plugins/vh-adlc/references/loop.md`. The cited skill expressly reads that file for its binary and knowledge steps. A change there can alter the effective knowledge command or cache prerequisites while the spec review remains fresh. [Retro skill, required references](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L12-L14)
+PROPOSAL: Add `plugins/vh-adlc/references/loop.md` to `covers` and check the remaining invoked launch and knowledge paths against the same dependency rule.
 
 ## Sources
 
