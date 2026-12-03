@@ -11,6 +11,9 @@ covers:
   - docs/security/verifying-releases.md
   - release-signing-key.asc
   - .github/workflows/preview.yml
+  - .github/workflows/ci.yml
+  - .github/workflows/release.yml
+  - .goreleaser.yml
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
   - plugins/vh-adlc/plugin.json
@@ -32,10 +35,9 @@ recovery the change promises. The checklist shows when results from a local Git 
 apply and when the hosted marketplace or another client is still untested. Trial isolation has
 to be in place before package code runs, including bootstrap.
 
-The maintainer checks the checklist against the recorded Codex and Claude Code upgrade evidence
-from [PR #263]. That evidence proves parts of the upgrade path. A check for a recovery the
-record did not exercise stays open. Live trials belong to the change that can specify the
-feature's fixture and expected recovery.
+The maintainer checks it against the package version transitions reported for Codex and Claude Code
+in [PR #263]. The record leaves the marketplace registration and recovery paths unverified.
+Live trials belong to the change that can specify the feature's fixture and expected recovery.
 
 ### Background
 
@@ -64,10 +66,12 @@ Ask the maintainer to review the change's test record for these items:
 - Compare the test record with the independently selected baseline and candidate commits, plugin
   versions and expected payload. Record the client version, platform and marketplace. For a local
   Git mirror, record the mirror inputs.
-- Distinguish a clean native install and first bootstrap from an upgrade when either path is
-  affected. For an operation, match the loaded package path and relevant bytes to the expected
-  payload in the session that actually ran it. For a binary-dependent operation, match that
-  invocation's executable version and digest with the package lock.
+- Record clean native installation, first binary download and native upgrade separately where
+  they apply. A cached binary can support a successful first invocation. Record the download as
+  untested when the invocation used a cached binary. For an operation, match the loaded package
+  path and relevant bytes to the intended payload in the session that ran it. For a binary-dependent
+  operation, match its executable version and digest with that package lock. When the change also
+  depends on new binary behavior, record the required binary revision separately and verify it.
 - A supported recovery and its outcome. Where saved state matters, use representative state
   created with the prior package. Check that the recovered operation reads or restores the state
   its contract promises. Reuse the feature's own recovery instructions.
@@ -83,6 +87,26 @@ Keep one compact section in the maintainer guide. Use the existing install, upda
 links for commands. The checklist guides assessment of existing evidence. The feature's own
 test plan describes how to produce missing evidence.
 
+### Evidence examples
+
+- For [PR #263], independently fix the intended base at `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30`
+  and the tested candidate at `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d`. Credit the reported CLI
+  version transitions. Keep marketplace registration and source provenance, clean bootstrap,
+  live installed-workflow binding, recovery of prior state and pre-bootstrap isolation unverified
+  where the record supplies no evidence.
+- Construct a complete example that records the loaded enabled package path and payload, the same
+  invocation's executable and lock match, the pre-bootstrap isolation restrictions and an observed
+  recovery that reads state created by the prior package. Credit the bound operation and recovery.
+  In independent variants, keep the same plugin version but substitute another candidate source,
+  run from a checkout with the correct binary, use a mismatched binary digest, show a restart
+  without reading the prior state, establish isolation after bootstrap, and put bootstrap in a
+  disposable profile that can still access the host. Each variant withholds credit for the changed item.
+- A clean install using a cached executable leaves the first download unverified. A native run
+  using the old locked binary can establish the installed path and leave new binary behavior unverified.
+- Check the [existing signed preview] against `ef3ed99b4a0dbf7e53d5325d7ac0d2161ee3ee75` and its
+  macOS arm64 archive. Credit the archive if tag, signature and platform checksum match. Treat a
+  valid preview from another revision or an altered archive at the intended tag as a mismatch.
+
 ## Acceptance Criteria
 
 - [ ] AC-01: A maintainer can apply the release checklist to a risky plugin change and identify
@@ -94,7 +118,7 @@ test plan describes how to produce missing evidence.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Link-check the guide. Fix the intended base at `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30` and tested candidate at `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d` independently of the PR #263 record. Credit the two observed package-manager version transitions through a local directory catalog. Leave any unreported marketplace provenance, clean first bootstrap, installed-workflow binding, recovery of prior state, pre-bootstrap isolation and hosted marketplace unverified. In separate copied evidence cases, keep the same plugin version but substitute another candidate source, claim the operation ran with an unmatched binary digest, show a restart without reading prior state, establish isolation only after bootstrap, and present a valid signed preview at another revision. Check the matching checklist item withholds credit in each case. |
+| AC-01 | Link-check the guide and assess the examples in Design. Credit the supported parts of the historical record and the matching constructed record. Confirm the checklist withholds credit for the changed item in every mismatched or incomplete example while keeping credit for independent facts that the record still supports. |
 
 ## Tasks
 
@@ -438,3 +462,4 @@ PROPOSAL: Add the tracked version, release and GoReleaser files that define the 
 [release guide]: ../internal/releasing.md
 [plugin management guide]: ../user-guides/managing-plugins.md
 [release verification guide]: ../security/verifying-releases.md
+[existing signed preview]: https://github.com/michielvha/vh-adlc/releases/tag/v0.5.0-feat-portable-auth-refresh.1
