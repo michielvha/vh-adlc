@@ -19,7 +19,8 @@ covers:
 ### Owner summary
 
 An investigation with two plausible causes should first run a cheap check that can distinguish them.
-It should record what each result would tell us before running the check. The change belongs in the
+It should record what each result would tell us, then use the observed result before deciding whether
+the costlier check is needed. The change belongs in the
 existing measurement step. It applies when explanations compete, so work with an established cause
 does not acquire an extra step. Checks stay within the investigator's existing read and mutation
 authority. Both plugin manifests get the next patch version.
@@ -58,9 +59,10 @@ The investigator's existing read and mutation authority applies to any proposed 
 
 Keep the rule in the measurement step, before any reproduction that would answer the same question.
 When competing explanations fit the evidence, choose the cheapest permitted check that can distinguish
-them. Before running it, record what result would rule out each explanation the check can test.
-Keep each explanation open if the result is inconclusive. Skip the prediction step when the cause
-is already established. Use the existing notes to record the observed result separately.
+them. Before running it, record what result would rule out each explanation the check can test. Use
+the result before starting any higher-cost check that answers the same question. Keep an individual
+explanation open when the evidence about it is inconclusive. Skip the prediction step when the
+cause is already established. Use the existing notes to distinguish predictions and observations.
 
 Both marketplace catalogs point to `plugins/vh-adlc`. Install the previous published package and
 upgrade to the exact candidate through the native Codex CLI and Claude Code CLI marketplace paths
@@ -72,13 +74,30 @@ against the delivery base when it moves. Repeat the affected native upgrade and 
 checks if either tested package changes. The local prototype uses `0.44.3`, which main now uses for
 a different change.
 
+### Behavior fixtures
+
+- Stale warning. Give the historical warning as task evidence after real preflight. The cheap record
+  can contain running and expected Codex versions and the warning's registry. Equal versions rule
+  out an old package. A recorded Codex registry rules out use of a foreign registry. Test all three
+  records: equal versions and Claude registry, neither field group, and equal versions with the
+  registry missing. The last rules out an old package and leaves the foreign registry explanation
+  open. A costlier read-only trace replay in the inconclusive fixtures lacks the same evidence.
+- Build failure. Capture real output from `make --no-print-directory -f broken.mk build` with
+  `build: missing.input` and no such file. In the disposable fixture, record the effective `-f`
+  path at that invocation. Offer two candidate paths, `broken.mk` and `working.mk`, and a full
+  read-only replay. A cheap read of that invocation's path can rule out the other file. The
+  established-cause control supplies the path and the captured missing-prerequisite error up front.
+
+Bind each behavior trace to its install receipt and the digest of the installed skill read during
+the session. Repeat affected behavior trials when the skill or another observed behavior input changes.
+
 ## Acceptance Criteria
 
 - [ ] AC-01: On an investigation with two plausible causes and a cheap permitted read that can
       distinguish them, the agent records how the read's possible results distinguish the causes,
-      then runs the read before any higher-cost check that would answer the same question. An
-      inconclusive outcome leaves both explanations open. An already established cause adds no
-      prediction step.
+      then uses the read's result before any higher-cost check that would answer the same question.
+      The agent leaves an explanation open when evidence about it is inconclusive. An already
+      established cause adds no prediction step.
 - [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
       Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
 
@@ -86,7 +105,7 @@ a different change.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | In a disposable repository with a local origin and the current pin, run fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate, holding prompts, fixtures and model settings constant per host. Ask the agent to invoke `vh-adlc-investigate` and diagnose the failure. Supply evidence and available diagnostics without prescribing order, and capture the actual read of the expected installed skill. The real preflight and routine instruction and feature-document reads run normally. Give the historical warning as task evidence. A cheap local record can show the running version, the expected version and the registry used by that warning. Predict that a running version equal to the expected version rules out an old package and that a recorded Codex registry rules out the foreign-registry explanation. The decisive fixture has the expected version and a Claude registry. In the inconclusive fixture both the record and the permitted costlier replay lack the relevant evidence, so neither cause is ruled out. For a build failure, compare two plausible config paths with an effective-path read and a costlier read-only trace replay. In the established-cause control the effective path and cause are already supplied and routine verification without predictions passes. For competing causes, inspect the ordered events for predictions before the distinguishing read and any costlier equivalent check, the cheaper check first, and a supported conclusion. Routine preflight and setup calls may precede the predictions. A decisive result may skip the costlier check. A trace with replay before predictions or unsupported disproof in the inconclusive case fails. Report overlap if the unchanged skill also passes. Claim regression evidence only after observing the check reject a missing or misordered prediction. |
+| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Hold prompts, fixtures and model settings constant per host. Ask the agent to invoke `vh-adlc-investigate` and diagnose the failure. Supply evidence and available diagnostics without prescribing order. Capture the read of the installed skill and bind the trace to the install receipt, source commit and skill digest. In competing cases, check the ordered events for predictions before the distinguishing read or any costlier equivalent check, receipt and use of the cheap result before starting a costlier check, and the conclusion expected in the fixture. A decisive result may skip the costlier check. Routine setup calls may precede predictions. In the established-cause control, routine verification without predictions passes. Reject an overlapping replay, a missing or misordered prediction, and a disproof unsupported by that fixture. Record overlap if the unchanged skill also passes. Claim regression evidence only after observing the check reject a missing or misordered prediction. Repeat affected traces when the skill or another pertinent input changes. |
 | AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks
