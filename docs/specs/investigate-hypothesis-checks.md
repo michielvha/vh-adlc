@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Native upgrade verified. Live investigation behavior awaits authenticated disposable sessions."
+status: draft
+status_description: "Revising compatibility test coverage after implementation review."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
