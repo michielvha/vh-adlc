@@ -6,7 +6,7 @@ Outcome: A Codex session can run the loop context command without a false stale 
 
 Preserved contract: Context reports the running plugin version in both clients. Claude Code still reports the matching project or user install and warns when its version differs. Both clients still verify the digest of a `vh-adlc` binary on `PATH`.
 
-Task base: `43456f811d46c6c06745a5f0b467f964f3107531` for the versioned candidate.
+Task base: `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30` for the refreshed candidate.
 
 Affected paths: `plugins/vh-adlc/scripts/loop/plugin-version.ts`, `plugins/vh-adlc/references/loop-settings.md`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/loop/plugin-version.test.ts`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json`.
 
@@ -64,6 +64,14 @@ bash ../issue-227-0442-evidence/native-upgrade.sh \
 ```
 
 The standard full checker is `.github/workflows/ci.yml` job `checker` on `ubuntu-latest`, with Bun 1.4.5, Go, Linux Bubblewrap and the GNU `mv` setup. It runs `bun test tests/vh-adlc --parallel --timeout 60000`. The separate `checker-macos` job runs the portable selection. CI runs on branch pushes or workflow dispatch and has no result for the local candidate.
+
+### Version 0.44.3
+
+PR #263's original head `c474ce104eed01670ffe8ff989f19f7c74480c09` passed all six jobs in [GitHub Actions](https://github.com/michielvha/vh-adlc/actions/runs/46906017009). Main later reached `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30` with both plugin manifests already at `0.44.2`. Merging that tip into the PR produced `de8dbc68b8ee887c87b67f553c9285af3768520e`. The package version assertion failed there because the changed package still had main's version.
+
+At `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d`, both manifests report `0.44.3`. The package checker and the four focused loop files listed above passed all 159 tests with Bun 1.4.5 and `--timeout 60000`. `git diff --check origin/main...HEAD` passed. The behavior script, references, regression test and binary lock match the original PR head byte for byte.
+
+The native trial upgraded the exact main package to `0.44.3` in disposable profiles for Codex CLI 0.172.0 and Claude Code 2.1.332. It used the fixture above with the version assertions advanced to `0.44.2` and `0.44.3`, and retained the repaired copy from `056b15e287d083f08964d987e4d161f908be0d46`. The unpatched Codex control reported `stale: true`. Current and retained repaired versions returned `stale: false` without an `installed` field even with inherited Claude markers. Current Claude reported matching versions, and the retained Claude copy reported `stale: true` with the restart warning. The repaired `context` command also resolved the live default branch in the active Codex session with `stale: false`.
 
 ## Reviews
 
@@ -124,6 +132,21 @@ Isolation: procedural
 NO FINDINGS
 ```
 
+### R-5
+
+Target: `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d`
+Model: `unknown`
+Isolation: procedural
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/codex-plugin-version.md:9`, `docs/internal/maintenance/codex-plugin-version.md:17`, and `docs/internal/maintenance/codex-plugin-version.md:129`
+EVIDENCE: At `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d`, the Definition names `43456f811d46c6c06745a5f0b467f964f3107531` as the versioned task base. Both of its manifests contain `0.44.1`, which cannot reproduce the `0.44.2` collision. The actual base is `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30`, where both manifests contain `0.44.2`. The Evidence and State stop at the old `0.44.2` candidate even though the required checks apply to `0.44.3`. In scratch, the version gate failed on the duplicate `0.44.2`, all 159 package and focused checks passed at `e3dbdb1e`, and the disposable native Codex and Claude Code upgrade checks passed from the refreshed base.
+PROPOSAL: Bind the Definition to the refreshed task base. Keep the historical evidence and add the measured `0.44.3` checks and the current CI status.
+```
+
 ## State
 
-The local `0.44.2` candidate passed its manifest gate, focused checks, native upgrade trials and independent review. A green full publication checker on the versioned candidate is pending.
+The `0.44.3` candidate passed the focused checks and native upgrade trial. Refreshed independent review and hosted checks are pending.
