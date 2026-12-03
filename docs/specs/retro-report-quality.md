@@ -540,6 +540,7 @@ None.
 | 2026-12-03 | R-12 | spec | 93beb56b32d1db4c859a100540eeb47a00c77b70 | gpt-6.2-sol | procedural | 1 blocking, 10 should-fix, 1 nit |
 | 2026-12-03 | R-13 | spec | 55a62278f600ad203d3ad1c0601dbeba55ff076d | gpt-6.2-sol | procedural | 2 blocking, 7 should-fix. Owner chose to continue the stateless pilot on 2026-12-03. |
 | 2026-12-03 | R-14 | spec | 179a7ed1509a4983316ed435d303d0ecd8203802 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
+| 2026-12-03 | R-15 | spec | 2861a50ab4d69ff82ec4ee37b6df4a4080ad95f6 | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix. Continued within the owner-approved stateless scope. |
 
 ### R-1
 
@@ -1562,6 +1563,64 @@ SEVERITY: should-fix
 WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
 EVIDENCE: The revised launch rule at lines 219-222 gives eligible primaries priority and uses the frozen host and slot order when several grades are ready. The new restart proof makes only one primary eligible. A procedure that takes ready grades in receipt order can pass and spend the remaining cap on a different slot when several receipts reconcile together.
 PROPOSAL: Exercise a restart with several grades that become ready out of the frozen host and slot order. Check that the frozen order determines which grade receives the remaining budget.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Scope. Design, Select and prove the facility, Run and grade, and Glossary. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The new media probes at lines 447-450 leave the attachment location unspecified. Both APIs support media inside local tool results, which the new allowlist expressly permits as a container type. A gateway that checks direct message attachments and only the outer type of a tool result can pass the listed probes while leaving provider-side retrieval outside the approved worker's network controls. The run-and-grade comparison at lines 247-251 happens after forwarding. [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/), [Claude tool result content](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
+PROPOSAL: Apply the allowlist to nested content in every permitted container. Require the synthetic preflight to show refusal before forwarding for disallowed content inside a local tool result on each actor route, including retry and fallback.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Glossary. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The new allowlist at lines 163-167 permits only inline text and local tool calls and results. The same-job history checks at lines 244-251 and 307-314 require evidence from prior provider responses. OpenAI documents replay of inline encrypted reasoning in stateless requests, and Claude requires complete, unchanged thinking blocks when returning tool results with thinking enabled. A dummy endpoint that emits only text and tool calls can pass the preflight while the frozen live configuration rejects a normal follow-up. [OpenAI stateless reasoning](https://developers.openai.com/api/docs/guides/reasoning#preserve-reasoning-without-stored-responses), [Claude thinking with tool use](https://platform.claude.com/docs/en/about-claude/models/extended-thinking-models)
+PROPOSAL: State which replayable history types the selected client and model settings require. Qualify those settings with a native tool follow-up that exercises those types, and require any permitted opaque history to match the earlier same-job response.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`. Design, Freeze the evaluation and Run and grade. Test Plan row AC-01.
+EVIDENCE: The revised `covers` adds the settings reader and path resolver. The linked retro context helper also calls `loadLoopSettings`, which reads `RUNG_STAGES` from `plugins/vh-adlc/scripts/loop/rungs.ts` to validate declared stages. A change to that constant can cause the context command to reject settings it previously accepted while leaving review freshness unaffected. See `plugins/vh-adlc/scripts/loop/settings.ts:10`, `plugins/vh-adlc/scripts/loop/settings.ts:134`, and `plugins/vh-adlc/scripts/loop/rungs.ts:12`. [Retro context helper](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/scripts/retro/cli.ts#L80-L85)
+PROPOSAL: Add `plugins/vh-adlc/scripts/loop/rungs.ts` to `covers` and keep the integrated-build dependency check.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Run and grade, Report the result, and Glossary. AC-04. Test Plan row AC-04 and Boundary and capture checks.
+EVIDENCE: The revised AC-04 allows an unavailable blind read when no comparable nonempty report exists. Lines 296-297 classify the retro before grading, while line 356 selects a comparable primary. A host can have three valid empty primary grades and a fourth comparable retro with a nonempty report whose primary grade was invalid. The new all-empty proof cannot distinguish whether the fourth report must be read or the comparison is unavailable.
+PROPOSAL: Define blind sample eligibility consistently in the summary, Design and AC-04, including whether the sample needs a valid comparable primary grade. Exercise the mixed case with three valid empty grades and one nonempty report with an invalid grade.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. Test Plan rows AC-01 through AC-03 and Boundary and capture checks.
+EVIDENCE: Lines 193-199 and 283-288 require a missing terminal capture receipt to leave the job pending before expiry and unscored at expiry. The revised restart proof at lines 458-464 inspects a timely receipt and a late receipt after both arrive. An operator who leaves a job pending until a receipt arrives can pass those cases while a receipt that never arrives holds calibration, grading or repeat selection open.
+PROPOSAL: Add a successful job with complete request accounting and no terminal capture receipt. Check that it is pending before the deadline and unscored at expiry, with the missing receipt recorded and the affected phase free to proceed.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. AC-02. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: Lines 247-251 require each result to match the originating call as well as an authenticated execution in the same job. The revised cases at lines 434-439 change the bytes, remove same-job execution evidence, or alter a later occurrence. A verifier that matches bytes to any execution in the same job and checks repeated bytes can pass those cases while accepting a genuine result associated with the wrong call.
+PROPOSAL: Use two distinct synthetic calls in one job and pair one call with the other's genuine result. Verify that the job becomes incomparable before grading.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation and Run and grade. AC-01. Test Plan row AC-01 and Boundary and capture checks.
+EVIDENCE: The revised freeze rule at lines 100-103 requires the effective docs pin to be fixed before fixture creation. The new proof at line 412 compares fixture creation with facility qualification, integration and the build freeze. The effective pin check at lines 242-243 establishes what ran. Together these checks can pass without evidence that the effective docs revision was fixed before authorship.
+PROPOSAL: Include the effective docs pin in AC-01's freeze check and compare its recorded freeze with the fixture creation record.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: Lines 229-232 apply the frozen order among grades eligible at the same scheduling decision. The new restart case at lines 500-501 leaves open whether the earlier slot becomes eligible before or after the first launch decision. A correct operator can spend the remaining budget on the later slot if that is the only eligible grade when the operator resumes.
+PROPOSAL: Make both grades eligible before the first post-restart launch decision and arrange for the later slot's evidence to arrive first. Verify that the earlier slot gets the remaining budget.
 
 ## Sources
 
