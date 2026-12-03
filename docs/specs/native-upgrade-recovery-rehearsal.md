@@ -9,7 +9,6 @@ covers:
   - docs/get-started/installation.md
   - docs/user-guides/managing-plugins.md
   - docs/security/verifying-releases.md
-  - release-signing-key.asc
   - .github/workflows/preview.yml
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
@@ -69,23 +68,25 @@ Ask the maintainer to review the change's test record for these items:
   versions and expected payload. Record the client version, platform and marketplace. For a local
   Git mirror, record the mirror inputs.
 - Record clean native installation, first binary download and native upgrade separately where
-  they apply. For download credit, observe the actual download and its verification. For upgrade
-  credit, observe both payloads and the native update in the same profile and marketplace
-  registration. For an operation, match the loaded package
+  they apply. For download credit, observe the enabled package's bootstrap fetching the locked
+  archive and verifying the archive and extracted executable. For upgrade credit, observe both
+  payloads in the same profile and registration, with the baseline installed when the client's
+  documented update sequence began. For an operation, match the loaded package
   path and relevant bytes to the intended payload in the session that ran it. For a binary-dependent
   operation, match its executable version and digest with that package lock. When the change also
   depends on new binary behavior, match that same operation's executable to the independently
-  required revision.
+  required revision and compare its observed behavior with the feature's expected result.
 - A supported recovery and its outcome. Where saved state matters, use representative state
-  created with the prior package. Check that the recovered operation reads or restores the state
-  its contract promises. Reuse the feature's own recovery instructions.
+  created with the prior package. Observe any promised preservation or migration in the upgraded
+  operation before recovery. Check that the recovered operation reads or restores the state its
+  contract promises. Reuse the feature's own recovery instructions.
 - Proof that the test environment established isolation before running either package's code,
   including bootstrap. Keep real repositories, credentials and profiles out of the trial.
   Keep exact inputs for any retry and repeat the affected check when they change.
-- Pass, fail or untested for each relevant client and path. Local Git marketplace evidence,
-  hosted marketplace evidence and signed binary preview evidence describe different paths.
-  For an existing preview, resolve its tag to the intended source revision and check the
-  platform archive against that release's signed checksums using the [release verification guide].
+- Pass, fail or untested for each relevant client and path. Record native evidence for a local Git
+  marketplace separately from a hosted marketplace. If the feature uses a binary preview, link
+  to its verification evidence and identify it separately from the native invocation. Use the
+  [release verification guide] for release artifact verification.
 
 Keep one compact section in the maintainer guide. Use the existing install, update and release
 links for commands. The checklist guides assessment of existing evidence. The feature's own
@@ -103,23 +104,21 @@ test plan describes how to produce missing evidence.
   registration, the loaded package path and payload, the same
   invocation's executable and lock match, the pre-bootstrap isolation restrictions and an observed
   recovery that reads state created by the prior package. Credit the native upgrade, bound operation
-  and recovery. Install the candidate in a fresh profile in one variant and credit only the clean
-  install for that installation path.
+  and recovery. In two variants, install the candidate in a fresh profile or remove the baseline
+  before installing the candidate in the same profile. Neither records a native update.
   In independent variants, keep the same plugin version but substitute another candidate source,
   run from a checkout with the correct binary, use a mismatched binary digest, show a restart
   without reading the prior state, establish isolation after bootstrap, and put bootstrap in a
   disposable profile that can still access the host. Each variant withholds credit for the changed item.
-- Credit a first download when the record shows the download and successful verification. Leave it
-  unverified when a clean install used a cached executable or when an empty-cache run found a verified
-  executable on `PATH`. Credit new binary behavior when the native operation invokes the binary
-  matching the independently required revision. Pair an invocation of the old locked binary with a valid
-  preview of the new binary in a separate case. Credit the installed path and the preview separately,
-  and leave the new binary behavior unverified.
-- Check the [existing signed preview] against `ef3ed99b4a0dbf7e53d5325d7ac0d2161ee3ee75` and its
-  macOS arm64 archive. Credit the archive if tag, signature and platform checksum match. Treat a
-  valid preview from another revision or an altered archive at the intended tag as a mismatch.
-  Leave archive verification unverified if the checksum matches but the checksum manifest fails
-  signature verification against the pinned release signer.
+- Credit the download when the record shows the enabled package's bootstrap fetching and verifying
+  the locked archive and extracted executable. Leave the download unverified when bootstrap used a
+  cached executable or one verified on `PATH`, even if the record includes a separate valid download.
+- Credit new binary behavior when the native invocation uses the required revision and gives the
+  expected result. The right executable returning the old result fails the behavior check. An old
+  locked invocation accompanied by a verified preview of the new binary leaves new behavior unverified.
+- Credit recovery when the recovered operation reads or restores prior state. If the upgraded
+  operation failed to read or migrate that state, leave the upgrade's state check failed even if
+  recovery succeeds.
 
 ## Acceptance Criteria
 
@@ -558,7 +557,6 @@ PROPOSAL: Make the negative case use an intact checksum manifest and a valid sig
 - [Google SRE canarying] explains verifying a limited rollout before promotion.
 - [Issue #227], [PR #263] and the [maintenance record] distinguish the reported interruption from later native upgrade trials.
 - The [release guide], [plugin management guide] and [release verification guide] supply the existing maintainer and native commands.
-- The [existing signed preview] supplies the held tag and macOS arm64 asset for the verification example.
 
 [Google SRE canarying]: https://sre.google/workbook/canarying-releases/
 [issue #227]: https://github.com/michielvha/vh-adlc/issues/227
@@ -567,4 +565,3 @@ PROPOSAL: Make the negative case use an intact checksum manifest and a valid sig
 [release guide]: ../internal/releasing.md
 [plugin management guide]: ../user-guides/managing-plugins.md
 [release verification guide]: ../security/verifying-releases.md
-[existing signed preview]: https://github.com/michielvha/vh-adlc/releases/tag/v0.5.0-feat-portable-auth-refresh.1
