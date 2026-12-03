@@ -59,8 +59,8 @@ scope or client differs.
 Add a checklist to `docs/internal/releasing.md` for maintainers reviewing a risky change to native
 plugin installation, upgrade or persisted state on Codex CLI and Claude Code CLI. The change's own
 plan defines which of those clients it affects, its trial
-and promised recovery. The owner selected this scope on 2026-12-03, keeping live trials with the
-features that need them.
+and promised recovery. On 2026-12-03 the owner chose the checklist and kept live trials with the
+features that need them. The proposed limit to the two CLIs awaits acceptance with this draft.
 
 ## Design
 
@@ -72,7 +72,8 @@ Ask the maintainer to review the change's test record for these items:
 - Record clean native installation, first binary download and native upgrade separately where
   they apply. For download credit, observe the enabled package's bootstrap fetching the locked
   archive and verifying the archive and extracted executable. For upgrade credit, observe both
-  payloads in the same profile and registration. The client's documented update sequence must
+  payloads in the same profile and registration, with the targeted install scope and project where
+  applicable. The client's documented update sequence must
   start with the baseline installed and produce the candidate installation. For an operation,
   match the loaded package path and relevant bytes to the intended payload in the session that ran it. For a binary-dependent
   operation, match its executable version and digest with that package lock. When the change also
@@ -80,14 +81,14 @@ Ask the maintainer to review the change's test record for these items:
   required revision and compare its observed behavior with the feature's expected result.
 - A supported recovery and its outcome. Where saved state matters, use representative state
   created with the prior package. Observe any promised preservation or migration in the upgraded
-  operation before recovery. Check that the recovered operation reads or restores the state its
+  operation before recovery and compare resulting data to the feature's expected state. Check that the recovered operation reads or restores the state its
   contract promises. Reuse the feature's own recovery instructions.
 - Proof that the test environment established isolation before running either package's code,
   including bootstrap. Keep real repositories, credentials and profiles out of the trial.
   Keep exact inputs for any retry and repeat the affected check when they change.
 - Pass, fail or untested for each relevant client and path. Record native evidence for a local Git
   marketplace separately from a hosted marketplace. If the feature uses a binary preview, link
-  to its verification evidence and identify it separately from the native invocation. Use the
+  to the verification result for the exact archive used, separate from the native invocation. Use the
   [release verification guide] for release artifact verification.
 
 Keep one compact section in the maintainer guide. Use the existing install, update and release
@@ -99,7 +100,7 @@ test plan describes how to produce missing evidence.
 - For [PR #263], independently fix the intended base at `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30`
   and the tested candidate at `e3dbdb1e0e341cb096e46fcf2dce71f9649a652d`. Credit the reported CLI
   version transitions. Keep marketplace registration and source provenance, clean bootstrap,
-  live installed-workflow binding, recovery of prior state and pre-bootstrap isolation unverified
+  live installed-workflow binding, recovery of prior state and pre-bootstrap isolation untested
   where the record supplies no evidence.
 - Construct a complete example that records client version, platform, marketplace registration,
   the enabled baseline, native update result and enabled candidate in the same profile and
@@ -108,23 +109,26 @@ test plan describes how to produce missing evidence.
   operation reading representative state created by the prior package, and a recovery that reads
   the same state. Credit the native upgrade, bound operation and recovery. In one variant credit a
   fresh profile install only as a clean install. In another variant the documented update fails
-  before a later reinstall succeeds. Credit the reinstall and report the update failure.
+  before a later reinstall succeeds. Credit the reinstall and report the update failure. A successful
+  user-scope update passes that scope only. If the intended project-scope installation was observed
+  staying on the baseline after an update intended for it, mark that intended transition failed.
   In independent variants, keep the same plugin version but substitute another candidate source,
   run from a checkout with the correct binary, use a mismatched binary digest, show a restart
   without reading the prior state, establish isolation after bootstrap, and put bootstrap in a
   disposable profile that can still access the host. Each variant withholds credit for the changed item.
 - Credit the download when the record shows the enabled package's bootstrap fetching and verifying
-  the locked archive and extracted executable. Leave the download unverified when bootstrap used a
+  the locked archive and extracted executable. Leave the download untested when bootstrap used a
   cached executable or one verified on `PATH`, even if the record includes a separate valid download.
   Report the verified download as failed when bootstrap fetches the matching archive and the
   extracted executable fails its lock verification.
 - Credit new binary behavior when the native invocation uses the required revision and gives the
   expected result. The right executable returning the old result fails the behavior check. An old
-  locked invocation accompanied by a verified preview of the new binary leaves new behavior unverified.
-  A record that names a preview without verification of the artifact leaves preview verification
-  untested and preserves the independently supported native result.
+  locked invocation accompanied by a verified preview of the new binary leaves new behavior untested.
+  A record that names a preview without verification of that archive, or links verification for a
+  different platform archive, leaves preview verification untested and preserves the native result.
 - Credit recovery when the recovered operation reads or restores prior state. If the upgraded
-  operation failed to read or migrate that state, leave the upgrade's state check failed even if
+  operation reads prior data but produces a migration result different from the feature's expected
+  state, mark the upgrade's state check failed even if
   recovery succeeds. Leave upgrade state handling untested if its observation is absent even when
   recovery was observed.
 
@@ -139,7 +143,7 @@ test plan describes how to produce missing evidence.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Link-check the guide and assess the examples in Design. Credit the supported parts of the historical record and the matching constructed record. Confirm the checklist withholds credit for the changed item in every mismatched or incomplete example while keeping credit for independent facts that the record still supports. |
+| AC-01 | Link-check the guide and assess the examples in Design. Require the examples' expected pass, fail or untested verdict for each affected path. Give an observed, contradictory result a fail and a missing observation untested. Keep the verdicts for independent steps that the evidence supports, including successful recovery after failed upgrade or reinstall after a failed native update. |
 
 ## Tasks
 
@@ -648,6 +652,7 @@ PROPOSAL: Require the linked result to identify the exact archive used. Check a 
 - [Google SRE canarying] explains verifying a limited rollout before promotion.
 - [Issue #227], [PR #263] and the [maintenance record] distinguish the reported interruption from later native upgrade trials.
 - The [release guide], [plugin management guide] and [release verification guide] supply the existing maintainer and native commands.
+- The [Claude Code update reference] explains which installed scope a native update selects.
 
 [Google SRE canarying]: https://sre.google/workbook/canarying-releases/
 [issue #227]: https://github.com/michielvha/vh-adlc/issues/227
@@ -656,3 +661,4 @@ PROPOSAL: Require the linked result to identify the exact archive used. Check a 
 [release guide]: ../internal/releasing.md
 [plugin management guide]: ../user-guides/managing-plugins.md
 [release verification guide]: ../security/verifying-releases.md
+[Claude Code update reference]: https://code.claude.com/docs/en/plugins/cli-reference#which-scope-the-command-updates
