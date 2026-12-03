@@ -9,6 +9,7 @@ covers:
   - docs/get-started/installation.md
   - docs/user-guides/managing-plugins.md
   - docs/security/verifying-releases.md
+  - release-signing-key.asc
   - .github/workflows/preview.yml
   - .github/workflows/ci.yml
   - .github/workflows/release.yml
@@ -29,8 +30,8 @@ covers:
 
 ### Owner summary
 
-Add a short checklist to the maintainer release guide. For a change to native installation,
-upgrade or persisted state, it tells the maintainer which evidence to look for in the feature's
+Add a short checklist to the maintainer release guide for Codex CLI and Claude Code CLI. For a
+change to native installation, upgrade or persisted state, it tells the maintainer what to look for in the feature's
 own test record. It covers the actual enabled package, the operation on the candidate and any
 recovery the change promises. The checklist shows when results from a local Git marketplace
 apply and when the hosted marketplace or another client is still untested. Trial isolation has
@@ -56,7 +57,8 @@ scope or client differs.
 ## Scope
 
 Add a checklist to `docs/internal/releasing.md` for maintainers reviewing a risky change to native
-plugin installation, upgrade or persisted state. The change's own plan defines its clients, trial
+plugin installation, upgrade or persisted state on Codex CLI and Claude Code CLI. The change's own
+plan defines which of those clients it affects, its trial
 and promised recovery. The owner selected this scope on 2026-12-03, keeping live trials with the
 features that need them.
 
@@ -70,9 +72,9 @@ Ask the maintainer to review the change's test record for these items:
 - Record clean native installation, first binary download and native upgrade separately where
   they apply. For download credit, observe the enabled package's bootstrap fetching the locked
   archive and verifying the archive and extracted executable. For upgrade credit, observe both
-  payloads in the same profile and registration, with the baseline installed when the client's
-  documented update sequence began. For an operation, match the loaded package
-  path and relevant bytes to the intended payload in the session that ran it. For a binary-dependent
+  payloads in the same profile and registration. The client's documented update sequence must
+  start with the baseline installed and produce the candidate installation. For an operation,
+  match the loaded package path and relevant bytes to the intended payload in the session that ran it. For a binary-dependent
   operation, match its executable version and digest with that package lock. When the change also
   depends on new binary behavior, match that same operation's executable to the independently
   required revision and compare its observed behavior with the feature's expected result.
@@ -102,10 +104,11 @@ test plan describes how to produce missing evidence.
 - Construct a complete example that records client version, platform, marketplace registration,
   the enabled baseline, native update result and enabled candidate in the same profile and
   registration, the loaded package path and payload, the same
-  invocation's executable and lock match, the pre-bootstrap isolation restrictions and an observed
-  recovery that reads state created by the prior package. Credit the native upgrade, bound operation
-  and recovery. In two variants, install the candidate in a fresh profile or remove the baseline
-  before installing the candidate in the same profile. Neither records a native update.
+  invocation's executable and lock match, the pre-bootstrap isolation restrictions, the upgraded
+  operation reading representative state created by the prior package, and a recovery that reads
+  the same state. Credit the native upgrade, bound operation and recovery. In one variant credit a
+  fresh profile install only as a clean install. In another variant the documented update fails
+  before a later reinstall succeeds. Credit the reinstall and report the update failure.
   In independent variants, keep the same plugin version but substitute another candidate source,
   run from a checkout with the correct binary, use a mismatched binary digest, show a restart
   without reading the prior state, establish isolation after bootstrap, and put bootstrap in a
@@ -113,12 +116,17 @@ test plan describes how to produce missing evidence.
 - Credit the download when the record shows the enabled package's bootstrap fetching and verifying
   the locked archive and extracted executable. Leave the download unverified when bootstrap used a
   cached executable or one verified on `PATH`, even if the record includes a separate valid download.
+  Report the verified download as failed when bootstrap fetches the matching archive and the
+  extracted executable fails its lock verification.
 - Credit new binary behavior when the native invocation uses the required revision and gives the
   expected result. The right executable returning the old result fails the behavior check. An old
   locked invocation accompanied by a verified preview of the new binary leaves new behavior unverified.
+  A record that names a preview without verification of the artifact leaves preview verification
+  untested and preserves the independently supported native result.
 - Credit recovery when the recovered operation reads or restores prior state. If the upgraded
   operation failed to read or migrate that state, leave the upgrade's state check failed even if
-  recovery succeeds.
+  recovery succeeds. Leave upgrade state handling untested if its observation is absent even when
+  recovery was observed.
 
 ## Acceptance Criteria
 

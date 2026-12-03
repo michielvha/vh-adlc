@@ -87,10 +87,11 @@ a different change.
   package and rules out the foreign registry. When neither field is present in the cheap record,
   both causes stay open. When the expected version equals the running version and the registry
   field is missing, the read rules out an old package and leaves the registry question open.
-  Offer a longer saved lookup trace only in these last two variants. It comes from the same
-  fixture invocation and omits the lookup source in the fully inconclusive variant. In the partly
-  conclusive variant it identifies Claude as the source of the compared value. Reviewing these
-  saved events is the costlier read-only check.
+  Offer a longer saved lookup trace from the same fixture invocation as the costlier read-only
+  check. In both decisive variants it repeats the recorded lookup and remains unread after the
+  cheap result settles the question. In the fully inconclusive variant it gives neither the expected
+  Codex version nor the source of the compared value, so both explanations stay open, including
+  after a replay. In the partly conclusive variant the replay identifies Claude as the source.
 - Build failure. Capture real output from `make --no-print-directory -f broken.mk build` with
   `build: missing.input` and no such file. In the main case, supply the captured error without
   the command and ask which makefile produced it. Offer the two plausible paths, `broken.mk` and
