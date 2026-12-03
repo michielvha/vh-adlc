@@ -153,6 +153,13 @@ None yet.
 
 None.
 
+## Deferred
+
+- D-01: Add a proof example for a project-scope update in a different project. From: R-10 F-01, deferred at acceptance. Verdict: pending.
+- D-02: Add a proof example with expected and observed state after a successful migration. From: R-10 F-02, deferred at acceptance. Verdict: pending.
+- D-03: Expand the separate proof examples for unobserved saved-state recovery and observed recovery failure. From: R-10 F-03, deferred at acceptance. Verdict: pending.
+- D-04: Add exact matching-archive success and failure verdicts to preview proof. From: R-10 F-04, deferred at acceptance. Verdict: pending.
+
 ## Review Log
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
@@ -167,6 +174,7 @@ None.
 | 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No blocking findings. Evidence scope clarifications. |
 | 2026-12-03 | R-10 | spec | `3328739c64f4d260ee4e966cf114db66453a2ddb` | gpt-6.2-sol | procedural | No blocking findings. Optional additional proof cases for owner decision. |
+| 2026-12-03 | R-10 | spec | `3328739c64f4d260ee4e966cf114db66453a2ddb` | n/a | n/a | accepted by owner |
 
 ### R-1
 
