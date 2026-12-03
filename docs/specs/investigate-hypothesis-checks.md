@@ -11,6 +11,7 @@ covers:
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - tests/vh-adlc/check.test.ts
+  - tests/vh-adlc/direct-operation-compatibility.test.ts
 ---
 
 # Plan: Test competing investigation hypotheses
@@ -25,10 +26,16 @@ settles the question. The rule belongs in the existing measurement step. Work wi
 does not acquire an extra step. Checks stay within the investigator's existing read and mutation
 authority. Both plugin manifests get the next patch version.
 
-At local prototype `5371f4393623ec87b0a5d47308ab378259ad3a8f`, `bun test tests/vh-adlc/check.test.ts
-tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed 91 checks. Those checks cover the
-existing code and package structure. The planned native scenarios will verify the installed skill
-and the order of the investigator's actions.
+This revision adds the direct-operation compatibility test to the paths that determine review
+freshness. That test compares the investigation skill with its approved body, so a change to the test
+must refresh the implementation review. R-11 confirmed that a change to this test previously left
+the review marked fresh.
+
+The implementation and package version are already committed locally. R-11 independently replayed
+the native upgrade to 0.44.4 and matched the skill bytes on Codex and Claude. The macOS portable
+test selection passed 1,387 tests with two platform skips. The live behavior check still needs
+authenticated disposable sessions. The committed proof runner verifies fixture and package identity
+before a model turn and saves each transcript with its installation receipt.
 
 ### Background
 
@@ -112,12 +119,8 @@ the session. Repeat affected behavior trials when the skill or another observed 
       A result that answers the question ends checks for that question.
       The agent leaves an explanation open when evidence about it is inconclusive. An already
       established cause adds no prediction step.
-      Evidence: R-11 returned not verified. An independent replay confirmed the six fixtures can be generated and authenticated native sessions are still unavailable.
-      Evidence: R-10 returned not verified. The independent reviewer confirmed both fresh profiles are unauthenticated, so native model turns have not reached the behavior fixtures.
-      Evidence: The authored skill uses the reviewed decision order. Live behavior traces remain untested. The disposable native profiles initialized correctly but neither had model authentication for the requested native behavior trials.
-- [x] AC-02: Both manifests advertise the same next patch over the verified default branch version.
+- [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
       Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
-      Evidence: Both manifests are 0.44.4 against 0.44.3 at `6317998d141b5c90592025de0b383edd45d1449b`. The native proof upgraded the published source `32ee99e3113100a798e7a61e9fddaba492cd731f` to candidate `0893328ed37f692d536bd019f67ac009c785f8d5` in the same disposable Git marketplace registration on each host. Codex CLI 0.172.0 initialized an ephemeral thread and reported the exact enabled skill path. Claude Code CLI 2.1.332 initialized a fresh session with the skill advertised and the enabled candidate path in the native registry. Both installed skill files match candidate SHA-256 `cad905fe6e6753282814aa35fc497d219115c3cd7a97bdfca299c3081e4c0826`. The local evidence checkout `/Users/michielvh/code/vh-adlc-sre-evidence` at `e6af02d4b7b1da3aaf40aa0bac9e0ca1df6c96fa` retains `verify-native-upgrade.py` and `investigation-upgrade-receipt.json`. Replay with `python3 -B /Users/michielvh/code/vh-adlc-sre-evidence/verify-native-upgrade.py <repo> 32ee99e3 0893328e <new-output-path>`. This was a local Git mirror, and no model turn ran during the installation proof.
 
 ## Test Plan
 
@@ -136,7 +139,6 @@ the session. Repeat affected behavior trials when the skill or another observed 
        Evidence: The external local evidence checkout at `6dae05745c993c2fe1b303f05e509e69119d1c9a` retains `prepare-investigation-fixture.py`. All six fixtures built with a local origin, including real Make failure output in the two build cases. AC-02 recorded the native upgrade proof. AC-01 still needs authenticated native model turns.
        Evidence: The local evidence checkout `/Users/michielvh/code/vh-adlc-sre-evidence` at `900f5d23ab688076091e67a58f6e04a0a9a72baa` contains `run-investigation-trial.py`, the native profile setup, and the fixtures. Both decisive saved lookups now report the expected Codex version and registry source. The inconclusive lookup omits both fields and the partial lookup reports only the source. Those assertions failed on the old decisive fixtures and passed on the revised fixtures. Both build fixtures confirmed the real Make diagnostic.
        Evidence: The runner verified enabled package identity in all four baseline and candidate profile combinations. The fixture tree matched between stages and each skill digest matched its installation receipt. Each signed-out control exited before launching a model. A dedicated Claude test login was identified, but automatic approval review denied using it for a live Anthropic model turn. A disposable authenticated Codex profile remains unavailable.
-       Evidence: R-11 F-01 remains open. Adding the direct-operation compatibility test to `covers` changes the accepted baseline and requires a spec revision.
 
 ## Open Questions
 
