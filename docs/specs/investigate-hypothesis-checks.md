@@ -123,7 +123,8 @@ the session. Repeat affected behavior trials when the skill or another observed 
 
 ## Tasks
 
-None yet.
+- [ ] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
+- [ ] T2 `docs/specs/investigate-hypothesis-checks.md` - record the reproducible native installation and session proof. The two upgrades load the exact candidate skill and the ordered traces meet the accepted behavior cases (AC-01, AC-02).
 
 ## Open Questions
 
