@@ -112,6 +112,7 @@ None.
 | 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-3 | spec | `2e6886168672e14970a6a2834c18b327ea40a58e` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | No blocking findings. Evidence checks to tighten. |
+| 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | Blocking finding on historical evidence attribution. |
 
 ### R-1
 
@@ -372,6 +373,57 @@ SEVERITY: should-fix
 WHERE: Context / Background, Sources / issue #227 and PR #263
 EVIDENCE: The revised harm statement records one interrupted investigation and says recurrence and operator time are unknown. It leaves out whether the stop clears on its own or what is known about resumption. The issue establishes that the checkout-based session stopped before writing, and the PR records a later code fix. Neither source records how the original session resumed. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
 PROPOSAL: State that the original session's resumption is unknown. Keep the later fix separate from any claim about what resolved that interruption.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary lines 30-37 and Background lines 42-46, Scope, Design lines 64-70 and 77-80, Acceptance Criteria AC-01, Test Plan AC-01, Sources / PR #263 and maintenance record
+EVIDENCE: The revised proof requires credit for both transitions through a local directory catalog, while the summary describes a local Git marketplace. `docs/internal/maintenance/codex-plugin-version.md:57-64,68-74` reports the two version transitions and refers to a replay script outside the checkout. The record does not establish how either client registered its marketplace. That distinction changes the path being credited. Codex CLI 0.172.0 selects only Git registrations for `marketplace upgrade`. A checklist that leaves the registration type unverified cannot satisfy the proof as written. [Codex CLI 0.172.0 source](https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/core-plugins/src/marketplace_upgrade.rs#L215-L245)
+PROPOSAL: Credit the reported version transition for each CLI and leave the marketplace registration type and exact provenance unverified unless the record supplies them. Use the same distinction in the summary, checklist and expected assessment.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary lines 28-38, Scope, Design lines 67-77, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised proof adds rejection cases for an unmatched binary and a restart without a saved-state observation. The historical case also leaves the installed workflow and recovery unverified. A checklist can pass every case while leaving both paths unverified even when a record ties the operation to the enabled package and shows it reading the prior package's state. The unmatched-digest case also leaves the loaded plugin path untested. A direct invocation from a checkout could use the right binary.
+PROPOSAL: Use a complete example record to check that the checklist credits an operation through the enabled package and a supported recovery that reads or restores representative prior state. Add a copy with the correct binary and an operation invoked from a checkout, and check that it receives no credit as an installed workflow.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 28-33, Scope, Design lines 64-70 and 77, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised Design groups a clean native install and first bootstrap against an upgrade. The proof leaves clean first bootstrap unverified but never checks the case where a clean plugin install succeeds and its first invocation reuses an existing binary. `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:85-118` can return a verified executable from `PATH` or the cache before it reaches the download path. A maintainer can therefore credit the affected download and verification path from an invocation that skipped it.
+PROPOSAL: Record clean plugin installation and the bootstrap path exercised as separate observations. For a change to first download, add a case where installation and invocation succeed with a cached executable and the download remains unverified.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 31-33, Design lines 74-76, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised isolation case checks when the boundary was established. It never tests whether the boundary keeps host repositories, credentials and profiles out of the trial. A checklist can reject isolation established after bootstrap and still accept a disposable profile created before bootstrap whose child inherits the host environment. The pinned `conventions/testing.md`, under Isolate tests, calls out child process inheritance, and `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:85-91` resolves the cache from the host environment independently of the client profile.
+PROPOSAL: Add a copied record with a profile created before bootstrap but with host access still available. Check that the guide requires evidence of the restrictions in effect for the bootstrap process before crediting isolation.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary lines 28-33, Scope, Design lines 64-70 and 77-80, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised rule compares the invoked executable with the candidate package's lock. The new negative case changes the digest, so a checklist can pass while crediting a trial that used the old binary for a change that depends on new binary behavior. `docs/internal/releasing.md:43-55` says the plugin version and the binary lock advance separately, and `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:93-108` accepts the older binary when it matches the package lock.
+PROPOSAL: When a change depends on new binary behavior, record the intended binary revision independently of the package lock. Check that a successful native operation using the old locked binary earns credit for that installed path and leaves the new binary behavior unverified.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background lines 48-51, Design lines 77-84, Test Plan AC-01, Sources / release verification guide
+EVIDENCE: The revised preview case supplies a valid signature and archive for the wrong revision. A guide that checks the tag alone can reject that case and pass the proof while accepting an archive that fails the signed checksum at the intended tag. I verified the release-key signature and macOS arm64 archive checksum for an existing preview, and its annotated tag resolves to `ef3ed99b4a0dbf7e53d5325d7ac0d2161ee3ee75`. The same preview can serve as the matching case or the wrong-revision case by changing the independently expected revision. [Existing signed preview](https://github.com/michielvha/vh-adlc/releases/tag/v0.5.0-feat-portable-auth-refresh.1)
+PROPOSAL: Check that the guide credits the existing archive when its tag, signature and platform checksum all match. Keep the wrong-revision case and add a correct-tag case with a mismatched archive or failed signature.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context / Background lines 48-51, Design lines 77-84, Test Plan AC-01, Sources / release guide and release verification guide
+EVIDENCE: The revision adds the release key to `covers` and makes tag resolution and signed archive verification part of the proof. The covered `.github/workflows/preview.yml:21` only dispatches CI. `.github/workflows/ci.yml:197-205` selects the version workflow, `.github/workflows/release.yml:3-15` connects the tag to publication, and `.goreleaser.yml:24-48` defines the archive and signed checksum. A change confined to these paths can invalidate the preview instructions while leaving the review fresh under `internal/fresh/fresh.go:165-192`.
+PROPOSAL: Add the tracked version, release and GoReleaser files that define the preview evidence to `covers`.
 
 ## Sources
 

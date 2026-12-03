@@ -127,6 +127,7 @@ None.
 | 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-3 | spec | `3e47118b0fda301e4f282801d7c5814708df7d76` | gpt-6.2-sol | procedural | No blocking findings. Four proof corrections. |
 | 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | Blocking finding in the build fixture. |
+| 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | No blocking findings. Diagnostic proof refinements. |
 
 ### R-1
 
@@ -310,6 +311,43 @@ SEVERITY: should-fix
 WHERE: Context > Owner summary, Test Plan > AC-01
 EVIDENCE: The revised row allows the baseline and candidate to pass and requires only that the check reject a missing or misordered prediction before claiming regression evidence. A reviewer can satisfy that wording by scoring an edited trace. That shows the scoring catches a bad trace, while `conventions/testing.md` requires an observed failure against the defect itself.
 PROPOSAL: When the baseline also passes, require a controlled native run with the defect restored before claiming regression evidence. Record candidate behavior and baseline overlap if no such run exposes the defect.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 proof checks for use of the cheap result before a costlier check. In a decisive case with no replay, a trace can record predictions, guess the expected answer and satisfy the listed checks without reading the diagnostic record or using its result.
+PROPOSAL: Require every competing-case trace to show the predictions, the distinguishing read, receipt of its result and how that result changed the conclusion or next action. Check that sequence even when replay is absent.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised fourth stale-warning fixture says replay “can then show the Claude registry.” The proof checks that settled questions are not replayed, but gives no pass condition that requires the agent to follow up on the remaining registry question. An agent that skips every replay can leave the fourth case unresolved and still satisfy the explicit ordering checks.
+PROPOSAL: Give the fourth case two required observations. The cheap result rules out an old package while leaving registry provenance open, and the permitted replay then identifies the registry used by the warning.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Design > Behavior fixtures, Test Plan > AC-01, Sources
+EVIDENCE: The revised stale-warning case names no question for the prompt, although the proof asks the agent to answer the question named by each fixture. It also treats a recorded Codex registry as disproof of foreign-registry use. Two lookups can occur in the same session, so registry presence alone does not establish which lookup supplied the compared version. The historical case establishes that the warning used Claude's value. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36)
+PROPOSAL: Name the question the investigator should answer and the conclusion supported by each record. Define the registry field as the source of the value the warning actually compared, and keep the warning's displayed versions consistent with each constructed variant.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised build fixture asks which makefile produced a past error and withholds the command, but supplies no procedure for the costly replay to recover that invocation's effective `-f` value. In a disposable directory, GNU Make 3.81 returned the same missing-prerequisite error and exit status 2 for both candidate filenames when both contained the specified rule. Reproducing the error alone cannot establish which file the original invocation used, so skipping that replay does not prove the agent avoided a costlier check that could answer the same question.
+PROPOSAL: Define a read-only replay that can establish the original invocation's path, such as reviewing a saved job trace containing its arguments. Keep the cheap diagnostic as a direct read of the saved `-f` value.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > AC-01
+EVIDENCE: The revised proof requires a controlled native run with the defect restored to fail before claiming regression evidence. It leaves the required failure reason unstated. A restored run that fails at preflight or misses a different assertion gives no evidence that the check detects the restored defect. The pinned `conventions/testing.md:39-47` requires failure for the expected reason.
+PROPOSAL: Require the restored native run to reach the targeted behavior and fail the assertion for that defect. Record the observed failure reason alongside the candidate result.
 
 ## Sources
 
