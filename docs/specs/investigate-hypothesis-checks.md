@@ -103,6 +103,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
 | 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-3 | spec | `3e47118b0fda301e4f282801d7c5814708df7d76` | gpt-6.2-sol | procedural | No blocking findings. Four proof corrections. |
 
 ### R-1
 
@@ -219,6 +220,36 @@ SEVERITY: nit
 WHERE: Context > Background, Sources
 EVIDENCE: The revised background places “In this session” immediately after the #227 interruption. The issue records that interruption on plugin `0.41.0`. The merged repair notes describe a later reproduction with `0.44.0` and a subsequent run of the repaired command in the active Codex session. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md)
 PROPOSAL: Identify the `0.44.0` output as a later reproduction and state that the repaired command was run in the active session to verify recovery.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 proof asks reviewers to check that the cheaper read comes first. A trace can show the cheap read starting first, the replay starting next, and the cheap result arriving last. The replay has already incurred its cost before the investigator knows whether it is needed.
+PROPOSAL: Require the trace to show that the investigator received the cheap result before starting any higher-cost check that answers the same question. Reject a trace where the two checks overlap.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 says an inconclusive outcome leaves both explanations open. The revised proof covers a record with both facts present and a record with neither present. A record showing that the running version matches the expected version can rule out an old package even when the registry field is missing. Keeping both explanations open in that case would discard evidence, and the proof would still pass.
+PROPOSAL: Define inconclusiveness for each explanation. Add a case where the version match rules out an old package and the missing registry evidence leaves the other explanation open.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > AC-01
+EVIDENCE: The revised row identifies the historical output for the stale-warning scenario. The build scenario names no captured failure or procedure to produce one, so a hand-written error and a path fixture disconnected from the failing process could pass. The pinned `conventions/testing.md` requires error fixtures to come from real tool output.
+PROPOSAL: Name a build command that produces the failure and capture its output. Tie the cheap effective-path evidence to that process and state which result rules out each candidate path.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The new refresh rule repeats the native upgrade and installed-skill checks when a tested package changes. It does not say to refresh the AC-01 behavior traces. A rebuild can change the skill bytes without changing the version or install path, leaving a fresh AC-02 receipt alongside an AC-01 trace from the old skill. The pinned `conventions/testing.md` ties evidence to the exact commit tested.
+PROPOSAL: Bind each behavior trace to its native install receipt and the digest of the skill used in that session. Repeat the affected behavior trials when a refreshed package changes the skill or another input that could affect the observed behavior.
 
 ## Sources
 
