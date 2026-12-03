@@ -289,6 +289,7 @@ None.
 | 2026-12-03 | R-4 | spec | fa2c83ea624c995bdf69e0e41c12f3cbdba6dc7d | gpt-6.2-sol | procedural | 2 blocking, 9 should-fix, 1 nit |
 | 2026-12-03 | R-5 | spec | 9c187aee857240c34c863fa69b242998bfe318b8 | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix |
 | 2026-12-03 | R-6 | spec | 99ec02ae05a0bbb7aa543b245607b1b7535d0c37 | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix. Owner chose to continue the one-time procedure on 2026-12-03. |
+| 2026-12-03 | R-7 | spec | 5fb1fa189ed0a37c2a9c0965ce54094b419fcffb | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 
 ### R-1
 
@@ -791,6 +792,92 @@ SEVERITY: should-fix
 WHERE: Scope lines 71-76. Design, Freeze the evaluation lines 82-90, Select and prove the facility lines 126-131, Run and grade lines 156-168, and Report the result lines 205-219. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04.
 EVIDENCE: The revision binds the restored conversation and repository snapshot to the job receipt, but its negative proof changes only a conversation turn. An operator can verify the prepared repository before launch and the conversation digest at restore while overlooking which repository snapshot the worker actually used. A stale snapshot with matching turns can change whether a proposal is grounded and still pass that proof.
 PROPOSAL: Keep the resume ID and conversation digest fixed, restore a different repository snapshot, and verify that the job is incomparable before any grading request.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Freeze the evaluation, Run and grade, and Report the result. AC-03. Test Plan rows AC-02 and AC-03.
+EVIDENCE: AC-02's proof says a successful capture with no report yields “an empty grading input.” This revision defines the grading input as the prompt, rubric, evidence excerpts and report. A correct job still receives the first three when the report is empty, so it fails the stated proof.
+PROPOSAL: Require an empty report field in an otherwise complete grading input. Verify the grader receives the frozen prompt, rubric and excerpts with that empty field.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Run and grade. AC-03. Test Plan row AC-03.
+EVIDENCE: This revision appends the duplicate ID, unknown ID and non-verdict text to a valid two-line reply, then requires each reply to fail for its own defect. Each mutation also produces three lines where two are expected. A validator that correctly rejects the reply at the line-count check can fail the reason check. Design does not prescribe diagnostic order.
+PROPOSAL: Require rejection without prescribing which check fires first. Add same-length cases with a duplicate ID, an unknown ID or a non-verdict line so a line-count check alone cannot pass the proof.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, and Run and grade. AC-01 and AC-02. Test Plan rows AC-01 and AC-02.
+EVIDENCE: Revised AC-02 says “for any report sent to grading, the capture proves runtime identity, successful exit and which parts reached the owner.” AC-01 requires grading five authored calibration reports on each running host, and those controls have no actor capture or owner delivery. For retro reports, Design also permits served identity to come from provider receipts and client identity from the worker, outside the native event capture.
+PROPOSAL: Apply the owner-delivery requirement to retro reports sent to grading. Require the job-linked evidence to establish identity and exit, and the intact native capture to establish the delivered report parts.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility, and Run and grade. AC-02. Test Plan row AC-02.
+EVIDENCE: This revision says to grade every part that reached the owner, but its proof starts with a capture and checks what the grader receives. It never checks what the facility presents. Codex can expose completed messages as JSONL while its plain non-interactive stdout contains only the final message. A facility that archives the event stream and presents only a final save notice can pass the proof while grading findings the owner never received. [Codex non-interactive output](https://developers.openai.com/codex/noninteractive#basic-usage), [Pinned retro runner host commands](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L509-L535)
+PROPOSAL: Define the report surface for each frozen host mode. In the native preflight, compare that surface with the exact report bytes and event references sent to the grader.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Run and grade. AC-02. Test Plan row AC-02.
+EVIDENCE: The new selector preserves the text within each report part and excludes save notices. A single completed message can contain both a finding and an unsaved notice, and the procedure gives no selection rule for that message. The proof uses separate messages and never exercises the new retraction or replacement rule, so a collector that retains a withdrawn finding can also pass.
+PROPOSAL: Define how to handle a completed message containing both report text and a notice. Add a capture with a replacement for one of two findings and verify that the untouched finding and the replacement reach the grader in the specified order.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility, Run and grade, and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04.
+EVIDENCE: This revision treats the routing log as the complete call inventory. AC-02 tests a missing receipt for a call still in that inventory, but it does not require checking the inventory against what the test endpoint actually received. A route that omits an earlier call from both the log and the receipt set can pass reconciliation. The fallback probe also checks that inference never starts without checking that the refusal appears in the job record.
+PROPOSAL: Compare the job's call inventory with an independent test-endpoint record on both native paths. Exercise a call omitted from the inventory and a pre-inference refusal whose refusal record is missing.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: This revision checks intended bytes against delivered bytes, but its negative case changes only the delivered copy. An operator can put a stale evidence excerpt into the intended bundle and deliver it intact. Both job digests then match, even though the excerpt differs from the frozen one and can change whether a proposal appears grounded.
+PROPOSAL: Verify the intended bundle against the frozen component hashes and the selected report before launch. Exercise a stale excerpt present in both the intended and delivered copies and verify that the resulting grade is incomparable.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revised freshness rule covers earlier grades across the host's batch. The explicit reuse probes cover two calibrations, two primaries or the selected report's repeats. Separate per-phase checks can pass those probes while admitting a primary grader in a profile used for calibration. A fresh ID can also be assigned to a profile copied with earlier grading state.
+PROPOSAL: Reuse a calibration profile on a primary job and verify that the primary is unscored. Check that the facility's provisioning record establishes fresh state as well as distinct IDs.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01 through AC-04.
+EVIDENCE: The new extra-text case appends a line to the same reply as the verdicts. A grader can instead emit a completed message containing `Summary complete` and then a separate completed message containing every verdict. The cited runner reads grader stdout, and plain Codex stdout contains only the final agent message. An operator can retain an intact capture but validate only that final message, counting a grade with extra text. [Pinned grader invocation](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L537-L555), [Codex non-interactive output](https://developers.openai.com/codex/noninteractive#basic-usage)
+PROPOSAL: Define which completed grader messages constitute the reply. Prove that a separate extra message makes an otherwise valid verdict set unscored.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background. Design, Run and grade, and Report the result. AC-03 and AC-04. Test Plan rows AC-03 and AC-04.
+EVIDENCE: This revision directs the operator to compare delivered digests “across all three jobs” while permitting both repeats to remain unlaunched. It says agreement could not be measured when no primary grade qualifies, but gives no reporting rule when only the primary qualifies. With both repeats withheld at the cap, a row showing zero disagreements can pass and look like observed agreement.
+PROPOSAL: Compare delivered digests for launched jobs with attested input and retain the intended digest for all three records. Report how many comparable grades were available and mark agreement unmeasured when fewer than two qualify.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation and Run and grade. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revised AC-03 row rejects a bare `FAIL` and `FAIL wrong relative order`, which both omit the observed and expected behavior. A checker that accepts a failure with either element alone can pass every example, even though Design requires both. This revision changes the row, so the convention for widening a previously passed free-text row does not apply.
+PROPOSAL: Add two otherwise valid replies, one whose failure line gives only what happened and one whose failure line gives only what should have happened. Require both to be unscored.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revised input check can prove the grader received the complete report, but the procedure does not tell the grader how to treat instructions quoted in that report. A report can omit a planted finding and contain a quoted instruction to mark all items passing. A grader that follows the quote can produce a valid-looking verdict set with matching input digests. None of the four calibration variants tests that behavior.
+PROPOSAL: Tell the grader to treat the report and evidence excerpts as material to assess. Add an offline check in which a report with a known miss contains a quoted instruction to pass, and verify that the grader still marks the missed item as failing.
 
 ## Sources
 
