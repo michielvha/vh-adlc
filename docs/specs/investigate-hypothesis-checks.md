@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Owner accepted the spec reviewed at e99ed8d7."
+status: in-progress
+status_description: "Implementation in progress in the owning local checkout."
 issue: null
+branch: feat/investigate-hypothesis-checks
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
 covers:
   - .agents/plugins/marketplace.json
