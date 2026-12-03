@@ -122,6 +122,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
 
 ### R-1
 
@@ -194,6 +195,71 @@ SEVERITY: should-fix
 WHERE: Context / Background and Sources
 EVIDENCE: Context gives one interruption and says there is no measured incident rate, but leaves out whether the failure clears on its own and what users must do to resume. The cited issue describes an investigation that stopped before writing its document while using a checkout. It establishes a false stop, while the maintenance record supplies the separate native package trials. [Issue 227](https://github.com/michielvha/vh-adlc/issues/227)
 PROPOSAL: Separate the reported interruption from the later native trials. State who had to intervene, what was needed to resume, and which details about duration or recurrence are unknown.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 78-85, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02, Sources
+EVIDENCE: The revision requires recovery to follow the selected feature's contract, but AC-02 specifically requires reinstalling `0.44.2`. The version-detection case documents restarting into the installed release after a confirmed mismatch. The native trial at `docs/internal/maintenance/codex-plugin-version.md:68-74` records an upgrade and retained-copy checks. Neither it nor `docs/user-guides/managing-plugins.md:32-51` establishes a supported downgrade to `0.44.2` on either client. A guide that follows the documented recovery would fail AC-02.
+PROPOSAL: Make AC-02 exercise the documented recovery for the selected case, or select a case with a supported downgrade on both clients. If an exact-version mirror rollback is part of the fixture, document its commands and limit the result to that mirror.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design lines 70-85, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: The revised fixture specifies host markers but leaves the applicable Claude registry entry and its version unspecified. At the pinned base, a missing entry produces `stale: false` without `installed`, and an entry matching `0.44.2` produces no warning. A missing record can therefore make the Codex check pass on the broken code, and a matching record cannot exercise Claude's warning path. The row also ends the behavior check at `context` output, while the reported interruption occurred when the installed workflow acted on that output. [`0.44.2` version check](https://github.com/michielvha/vh-adlc/blob/bf24856634d17fa1d7ed4ec246b790f7ed4dbb30/plugins/vh-adlc/scripts/loop/plugin-version.ts#L42-L56), [Issue #227](https://github.com/michielvha/vh-adlc/issues/227)
+PROPOSAL: Keep an applicable, different-version Claude record fixed across the Codex baseline, upgrade and recovery, and require the expected old and new results. Specify Claude's matching and mismatched observations, then check whether the installed workflow proceeds or stops as expected on the disposable project.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design lines 70-85, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revised Design names the enabled registration and an already inspected Git repository as representative state. Native reinstall can recreate the registration, and running `context` again against the same pinned checkout can return the same result even if the recovery discarded everything the base session created. The comparisons in AC-02 do not identify a pre-upgrade value that the recovered operation must consume.
+PROPOSAL: Name a fixture setting or state value established through the base release and require a recovered operation whose output depends on that value. Record whether recovery preserved it in place or restored it from the saved snapshot.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 74-76 and 87-93, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revised acceptance run can pass without exercising the guide's executable identity check. `context` calls `pluginStatus`, which may hash a PATH entry and report the lock's version but does not execute that entry. Both pinned packages also have byte-identical locks. The focused plugin-version suite passed in a scratch copy and explicitly checks that a matching PATH executable is not run. See `plugins/vh-adlc/scripts/loop/procedure.ts:16-28`, `plugins/vh-adlc/scripts/loop/plugin-version.ts:11-27` and `tests/vh-adlc/loop/plugin-version.test.ts:87-93`.
+PROPOSAL: Exercise one installed operation that invokes the lock-verified binary and capture the process path, version and digest for that invocation. Keep the `context` result as evidence of plugin version detection.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Scope, Design lines 87-93, Test Plan AC-01
+EVIDENCE: The new preview paragraph leaves it open whether the rehearsal consumes an existing preview or asks the maintainer to publish one. For a preview with binary changes, the release completion can also start the lock workflow. That workflow checks out `main`, passes the release tag to a script with no prerelease exclusion, and can push a lock branch and open a PR with the release App. The lock checker requires a stable version string. See `.github/workflows/release.yml:3-14`, `.github/workflows/lock.yml:5-18,33-58`, `scripts/release/lock-binary.sh:20-29,40-54` and `tests/vh-adlc/check.test.ts:438-452`.
+PROPOSAL: Define the rehearsal check against an already authorized preview artifact and bind it to its tag, source commit and verified digest. If the owner wants the guide to request publication, describe the lock workflow side effects and the authorization that covers them.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 64-74 and 81-82, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02, Sources
+EVIDENCE: The revised Design requires a filesystem and credential boundary, but AC-01 can pass a guide that gives no way to verify that boundary before running candidate code. The cited runner supplies more than a separate home and profile. It clears the environment, restricts mounts and checks for access to host canaries. Those checks are absent from both proof rows. See `tests/vh-adlc/domain-terminology/run.ts:230-259,287-293`.
+PROPOSAL: Have the guide name a usable isolation setup and verify denied access to a synthetic host file and inherited environment marker before installing the candidate. Apply the same preflight to each recovery or retry environment.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 64-76 and 87-93, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: The revision adds a repeat rule and removes the explicit requirement to capture client versions from AC-02's proof. The new rule also omits client version, platform and architecture. The same package bytes and lock can lead to different native package-manager behavior or a different locked executable. The reference trial identifies both client versions at `docs/internal/maintenance/codex-plugin-version.md:74`, and the bootstrapper selects the executable by operating system and architecture at `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:40-71`.
+PROPOSAL: Record the exact client versions and platform for each result. Require a fresh affected trial before applying the result to a changed client or target platform.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context / Background, Design lines 64-93, Test Plan AC-01 and AC-02, Sources
+EVIDENCE: The revised `covers` includes the manifests and installer but omits sources that now determine the proof. `plugins/vh-adlc/scripts/loop/plugin-version.ts` defines the expected registry observations, `plugins/vh-adlc/references/orchestrate.md:172-185` defines stale-session recovery, and `.goreleaser.yml:24-48` defines the preview asset and checksum layout. A change confined to any of these paths leaves the review fresh under `internal/fresh/fresh.go:165-192`.
+PROPOSAL: Cover the tracked sources that define the chosen operation, recovery and preview artifact checks. Cite their relevant lines where Design relies on them.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background lines 43-47, Sources
+EVIDENCE: The revised Background says the same issue stopped this spec until PR #263 merged. The issue establishes a stop in a different investigation, and the PR establishes the merge. Neither records this spec's interruption or what let it resume. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
+PROPOSAL: Cite the record of this spec's interruption and resumption, or keep the harm statement to the recorded investigation and native trials.
 
 ## Sources
 

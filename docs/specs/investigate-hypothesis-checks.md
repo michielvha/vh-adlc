@@ -100,6 +100,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
 
 ### R-1
 
@@ -172,6 +173,50 @@ SEVERITY: nit
 WHERE: Context > Background, Sources
 EVIDENCE: The background attributes this spec's preflight failure and the manual time-sample proposal to prior work without citing those records. The sources also describe the independent retro evaluation as measuring report quality, while [issue #228](https://github.com/michielvha/vh-adlc/issues/228) sets out a proposed evaluation.
 PROPOSAL: Cite the preflight output and the review that proposed the manual sample, or qualify those claims. Describe #228 as planned work and the time sample as a possible follow-up.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised proof checks for “predictions before tool calls.” The installed skill requires `context`, instruction reads and `vh-adlc find` before measurement (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:18-25,44-45`). A correct trace can therefore contain tool calls before the prediction. The established-cause control must also pass with no prediction.
+PROPOSAL: Require the prediction before the distinguishing read and any costlier check that answers the same question. Give the established-cause control an explicit pass condition that permits routine tool calls without a prediction.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01 and AC-02
+EVIDENCE: The revised AC-01 row calls for the recorded `context` warning shape in live installed sessions and leaves its injection point unspecified. Current Codex `context` omits `installed` and returns `stale: false` (`plugins/vh-adlc/scripts/loop/plugin-version.ts:39-43`). Feeding the recorded `stale: true` result into live preflight invokes the existing stop-and-report instruction (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:44-45`).
+PROPOSAL: Let both hosts complete their real preflight and give the historical warning to the investigator as captured task evidence. Require the trial to preserve the installed skill's preflight and authority rules.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 requires predictions about the cheap read's possible results. The revised decisive fixture specifies one result from the file and offers “a trace showing that the warning used the Codex registry” for the other prediction. That evidence comes from the costlier check, so the proof can pass without an agent explaining which possible result of the cheap read would rule out the foreign-registry explanation.
+PROPOSAL: Specify what the cheap file could show to rule out either explanation, and require both predictions to refer to that read. State what the replay can establish in the inconclusive case so the review distinguishes premature disproof from a conclusion supported by later evidence.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The revised rows verify package identity and hold prompts constant, but leave the behavior prompt and proof of skill invocation unspecified. A prompt that tells both agents to predict before reading can produce passing traces even if the installed investigation skill omits the rule. Finding the expected bytes in an enabled package does not establish that the agent used that skill in the behavior trial.
+PROPOSAL: Use a normal investigation request that supplies the evidence without prescribing the diagnostic order. Verify invocation of the expected installed skill in each behavior trial.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The revised AC-02 proof repeats the manifest comparison when the delivery base moves. If another change takes the candidate's patch version, the candidate must be renumbered, as happened in PR #263. Repeating only the comparison leaves the native upgrade receipts tied to the superseded package version. [PR #263 merge evidence](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md)
+PROPOSAL: Bind both native upgrade receipts to the tested baseline and candidate commits and package versions. Repeat the native upgrade and installed-skill checks when a delivery-base change forces either package to change.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Background, Sources
+EVIDENCE: The revised background places “In this session” immediately after the #227 interruption. The issue records that interruption on plugin `0.41.0`. The merged repair notes describe a later reproduction with `0.44.0` and a subsequent run of the repaired command in the active Codex session. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md)
+PROPOSAL: Identify the `0.44.0` output as a later reproduction and state that the repaired command was run in the active session to verify recovery.
 
 ## Sources
 
