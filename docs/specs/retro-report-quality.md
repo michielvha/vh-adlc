@@ -274,6 +274,7 @@ None.
 | 2026-12-03 | R-3 | spec | 882ebdd5ffbcd5e68adc9ca0489637b6285060df | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 | 2026-12-03 | R-4 | spec | fa2c83ea624c995bdf69e0e41c12f3cbdba6dc7d | gpt-6.2-sol | procedural | 2 blocking, 9 should-fix, 1 nit |
 | 2026-12-03 | R-5 | spec | 9c187aee857240c34c863fa69b242998bfe318b8 | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix |
+| 2026-12-03 | R-6 | spec | 99ec02ae05a0bbb7aa543b245607b1b7535d0c37 | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix. Scope decision pending. |
 
 ### R-1
 
@@ -718,6 +719,64 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary lines 36-48. Design, Run and grade lines 138-152 and Report the result lines 196-203. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
 EVIDENCE: The revision lets the operator consume a slot as a failed launch when the facility confirms it accepted no job. The proof does not distinguish a final rejection from a lookup that returns no job while the original submission is still pending. After an acknowledgement is lost, the pending submission could be accepted after the operator starts the next slot, violating the one-live-session rule.
 PROPOSAL: Treat a negative lookup as a failed launch only when the facility also rules out later acceptance of that reference. In the recovery proof, keep a pending submission suspended and allow the next slot only after final rejection or confirmed termination.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary lines 32-34. Design, Run and grade lines 170-186 and Report the result lines 205-212. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revision selects one completed assistant message and records one event reference. The cited runner explicitly accounts for reports that span several messages. If the actor delivers the findings in two messages and the second continues the first, selecting either one drops material the owner saw. The pilot can then count the operator's omission as a failure by the skill. Both report-selection examples in AC-02 can pass with a single-message selector. [Retro runner's report collection](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/tests/vh-adlc/retro/runs/run.ts#L452-L458)
+PROPOSAL: Collect all report parts in delivery order and retain their event references. Add a capture with a finding in each of two report messages, unrelated progress and a save notice, and verify exactly which text reaches the grader.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Run and grade lines 184-191. AC-03. Test Plan row AC-03.
+EVIDENCE: The revised AC-03 proof requires each malformed reply to fail for its own defect. Replacing A2 with a second A1 creates both a duplicate A1 and a missing A2. Replacing A2 with A3 creates both an unknown A3 and a missing A2. A validator that correctly rejects all three defects and checks for missing IDs first fails the proof's reason check.
+PROPOSAL: Keep the valid A1 and A2 lines when adding a duplicate A1 or an unknown A3. Keep the separate case that removes A2 to prove the missing-ID check.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 39-41. Design, Freeze the evaluation lines 82-90, Select and prove the facility lines 107-110, Run and grade lines 165-168 and 184-191, and Report the result lines 195-203 and 214-219. AC-03 and AC-04. Test Plan rows AC-03 and AC-04.
+EVIDENCE: The revision adds a complete grading-input hash in the reporting step, after the primary grade has run. The proof compares hashes but gives no check that each hash represents the bytes delivered to that job. The operator can hash the same intended bundle three times while a launcher truncates an excerpt in one invocation. The published record would attribute a disagreement to the grader even though its input changed.
+PROPOSAL: Record a job-linked digest of the complete input as delivered for each launched grade and compare it with the frozen bundle. Exercise a case where the intended hashes match but one job receives a shortened excerpt, and verify that grade is incomparable.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 43-49. Design, Freeze the evaluation lines 89-90 and 98-103, Select and prove the facility lines 119-131, Run and grade lines 156-173 and 184-191, and Report the result lines 195-212. AC-01 through AC-04. Test Plan rows AC-01 through AC-04.
+EVIDENCE: The revision requires served identity for every contributing inference call. The proof exercises an earlier call with a conflicting identity, but it does not establish how the operator detects an earlier call whose identity receipt is absent. An intact native stdout capture and a matching final provider receipt do not establish that the provider receipts cover every call. Checking every receipt present can pass the proof while counting a job with an unaccounted call.
+PROPOSAL: Require a job-linked record that establishes which inference calls occurred and reconcile it with the served identities. Before paid calibration, demonstrate that coverage on the native actor and grader paths and verify that a missing receipt for an earlier call leaves the job incomparable.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-48. Design, Select and prove the facility lines 111-116, Run and grade lines 135-154, and Report the result lines 205-206. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revision handles a submission that is still pending, but reconciliation assumes one facility job per slot reference. A facility that accepts a replay of an acknowledged or pending submission can create two jobs for that reference. A lookup can then return one terminal job while the other is still running. Both jobs can fit under the spend cap, and the proof's lost-acknowledgement case can pass without exercising the replay.
+PROPOSAL: Require the facility to start at most one job per batch and slot reference. Replay a synthetic submission after a lost acknowledgement and verify that the facility returns the same job without starting another.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-41. Design, Freeze the evaluation lines 98-103, Select and prove the facility lines 107-110, Run and grade lines 184-191, and Report the result lines 195-212. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revision checks session and profile reuse in launch order for the selected report. Design also requires a fresh profile for every grade. The proof can pass when calibration and other primary grades reuse a profile, provided the selected report's three records have distinct IDs. An earlier calibration answer or another report can then influence a primary score included in the published rates.
+PROPOSAL: Verify profile freshness for each calibration, primary and repeat grade before counting its verdict. Add a reused-profile case across two calibration reports or two primary reports and verify the later grade is unscored.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation lines 98-103, Run and grade lines 184-191, and Report the result lines 195-212. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revised AC-03 row tests extra text on a `PASS` line, while Design forbids extra text anywhere in the reply. A validator can reject that malformed line and pass every example while ignoring a separate paragraph before or after a complete verdict set. The current row changed in this revision, so the convention's nit rule for widening a previously passed row does not apply.
+PROPOSAL: Add a complete valid verdict set with one extra non-verdict line and verify rejection in each grading phase.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope lines 71-76. Design, Freeze the evaluation lines 82-90, Select and prove the facility lines 126-131, Run and grade lines 156-168, and Report the result lines 205-219. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04.
+EVIDENCE: The revision binds the restored conversation and repository snapshot to the job receipt, but its negative proof changes only a conversation turn. An operator can verify the prepared repository before launch and the conversation digest at restore while overlooking which repository snapshot the worker actually used. A stale snapshot with matching turns can change whether a proposal is grounded and still pass that proof.
+PROPOSAL: Keep the resume ID and conversation digest fixed, restore a different repository snapshot, and verify that the job is incomparable before any grading request.
 
 ## Sources
 
