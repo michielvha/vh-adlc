@@ -18,6 +18,21 @@ operation and one coordination operation, giving twenty skills. Check
 [compatibility](../reference/compatibility.md) for the lifecycle trials and limits
 on your host.
 
+## Shared terminology in specs
+
+The spec author checks code, examples and existing domain documentation when a
+feature uses or changes a shared user-facing term. A term is shared when its
+meaning applies across features or already appears in project domain
+documentation. If competing meanings of a user-facing term change what the
+feature does and no owner decision settles it, choose the meaning in the
+draft's Open Questions. The spec records your answer in Design and uses it in
+the behavior, examples and acceptance criteria.
+
+The feature glossary links an applicable shared definition when it agrees.
+Otherwise it records the feature's settled meaning and cites relevant evidence.
+Agree to any shared documentation edit in the draft. The edit and its check
+then belong to the feature's implementation.
+
 ## Choosing the work
 
 | Work | What happens |

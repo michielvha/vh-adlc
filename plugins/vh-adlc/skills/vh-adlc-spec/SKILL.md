@@ -15,6 +15,22 @@ description: Author or review a vh-adlc feature document, the single document th
 - Keep the conversation summary below even when the document already contains its saved summary.
   Untouched historical documents need no summary backfill; preserve returned review records exactly.
 
+### Shared domain terminology
+
+- **Authoring.** Apply this step after the entry and writer checks in author mode, including during an authorized normative revision.
+- **When to check.** Check a shared user-facing term the feature uses or changes. Check any user-facing term whose competing meanings affect the feature's behavior.
+- **Sources.** Read the relevant code, examples and any existing glossary or domain documentation. Cite conflicting evidence and state what each relevant source says.
+- **Domain.** Identify the intended domain when a name has valid meanings in more than one domain.
+- **Supersession.** Follow a recorded owner rule or a settled Design answer while it applies. A later owner instruction that explicitly supersedes the answer governs the revision. Follow the gated return to draft below before changing normative text. On resume, use the recorded transition and its normative baseline to identify an unfinished revision and reset superseded implementation evidence with the normative edit.
+- **Open question.** When a material choice remains open, use Open Questions and illustrate what users would observe under each meaning. Use the ordinary flow for ambiguous feature-local terms.
+- **Settled decision.** Record the answer in Design and remove the resolved question. Use the settled meaning in the feature's behavior, examples and criteria. An applicable settled meaning needs no extra question.
+- **Agreeing definition.** Link an applicable agreeing definition from the feature glossary. Apply the existing criterion rule for new or changed user-facing glossary terms.
+- **Feature glossary.** If no applicable definition agrees, write the settled meaning in the feature glossary and cite the evidence that disagrees.
+- **Coverage.** Add applicable tracked sources to `covers` where a change could affect the decision, including a disagreeing tracked source when the owner declines an edit. Cite external sources separately.
+- **Implementation.** When the owner agrees to change shared wording, record the target path and wording, add the path to `covers` and plan ordinary feature verification for the change.
+- **Draft scope.** During authoring, edit only the feature draft. Shared wording changes land during the authorized implementation.
+- **Resume.** Keep the settled decision and glossary entry while they still apply.
+
 ## Generic intake
 
 For generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.
