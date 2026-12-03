@@ -264,6 +264,7 @@ None.
 | 2026-12-03 | R-2 | spec | 455114c0b84569690270187e404449225c613f06 | gpt-6.2-sol | procedural | 5 blocking, 10 should-fix. Owner chose a one-time procedure on 2026-12-03. |
 | 2026-12-03 | R-3 | spec | 882ebdd5ffbcd5e68adc9ca0489637b6285060df | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 | 2026-12-03 | R-4 | spec | fa2c83ea624c995bdf69e0e41c12f3cbdba6dc7d | gpt-6.2-sol | procedural | 2 blocking, 9 should-fix, 1 nit |
+| 2026-12-03 | R-5 | spec | 9c187aee857240c34c863fa69b242998bfe318b8 | gpt-6.2-sol | procedural | 1 blocking, 8 should-fix |
 
 ### R-1
 
@@ -643,6 +644,71 @@ SEVERITY: nit
 WHERE: Context, Owner summary lines 46-48. Design, Report the result lines 182-189. AC-04. Test Plan row AC-04.
 EVIDENCE: The revised publication rules define full passes and rubric results in prose. The pinned feature-document convention calls for a glossary row for user-facing terms the feature introduces or changes and a criterion that holds the feature to those terms.
 PROPOSAL: Put the published result labels and their existing denominator definitions in glossary rows and reference them in AC-04.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Context, Owner summary lines 32-34. Design, Run and grade lines 166-175 and Report the result lines 196-203. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revision takes the terminal assistant response when no save call appears. The skill tells the actor to report that nothing was saved when the save command never runs. A successful capture can therefore contain the full report followed by a save-failure notice and no save call. The procedure sends the notice to the grader and counts its omissions against the report. AC-02 checks an empty capture and a report followed by an acknowledgement when a save call exists. [Retro skill report and save rules](https://github.com/michielvha/vh-adlc/blob/abfbe2390dd0253a13d36639b79f616cf71b86fe/plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md#L83-L111)
+PROPOSAL: Identify the delivered report independently of whether a save command ran. Add a complete native capture with a delivered report, no save call and a terminal save-failure notice, and verify that the report alone reaches grading.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 43-50. Design, Select and prove the facility lines 117-129 and Run and grade lines 133-152. AC-02. Test Plan row AC-02.
+EVIDENCE: The revised AC-02 proof says a missing approval leaves "every invocation unlaunched," while the same row requires a synthetic resume on each host before paid calibration. Design puts those resumes before live approval and applies the 34-invocation limit to live runs. The revised Owner summary describes the limit as 34 native sessions, which also describes the two preflight resumes.
+PROPOSAL: State in the summary and proof that the test-endpoint resumes may run before approval and that the limit and approval check apply to live invocations, including calibration.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope lines 70-75. Design, Freeze the evaluation lines 81-88, Select and prove the facility lines 125-129 and Run and grade lines 154-164. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04.
+EVIDENCE: The revision checks the hashes of the prepared fixtures and later matches the resume ID to the provisioned fixture. The runtime check covers loaded instructions, memory and report state, but it does not bind the conversation and repository snapshot restored for that job to their frozen digests. A stale copy with the same resume ID and the same user-level state can pass those checks while exposing the actor to different turns.
+PROPOSAL: Retain a job-linked receipt for the conversation and repository snapshot supplied to each native resume. Exercise a restore that preserves the session ID while changing a turn and verify it is incomparable.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 43-48. Design, Freeze the evaluation lines 86-88 and 99-101, Run and grade lines 154-164 and 177-184, and Report the result lines 196-203. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04.
+EVIDENCE: The revision checks fallback against the batch allowlist and checks for a conflicting runtime model. The identity rule still refers to the model that served the turn. A tool-using retro can make multiple inference requests in one invocation. If an earlier request is served by another batch-approved model and the final request uses the frozen model, checking only the final receipt passes the stated proof cases and can count a mixed-model report as comparable.
+PROPOSAL: Require job-linked identity evidence for every inference call that contributes to an invocation. Add a case where an earlier call uses a different allowed model and the last call matches the frozen identity.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility lines 117-129, Run and grade lines 166-184, and Report the result lines 188-203. AC-01, AC-03 and AC-04. Test Plan rows AC-01 through AC-04.
+EVIDENCE: The revised missing-event test covers the actor report. Grading requires one verdict per item and no extra text. A grader stream can lose an extra output event and still contain a passing, well-formed verdict set. The proof can pass when the operator checks capture receipts for retros but accepts grading streams without them.
+PROPOSAL: Apply the intact-capture check explicitly to calibration, primary and repeat grades. Verify that a complete-looking verdict set from a grader with a missing capture event remains unscored.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 40-41. Design, Freeze the evaluation lines 84-99, Select and prove the facility lines 105-108, Run and grade lines 177-184, and Report the result lines 188-203. AC-01 and AC-03. Test Plan rows AC-01 and AC-03.
+EVIDENCE: The revised AC-03 requires three records for the same grading input. Design tells the operator to reuse the report and rubric bytes, but a grader also receives evidence excerpts. No freeze or repeat step identifies the bytes of those excerpts. A primary grade can use a short excerpt and a repeat can use a longer one, changing whether a proposal appears grounded while leaving both named inputs unchanged.
+PROPOSAL: Freeze the grading evidence excerpts and hash the full grading input, including the prompt, rubric, excerpts and report. Check that changing only an excerpt breaks the repeat-input match.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Select and prove the facility lines 105-106 and Report the result lines 188-194. AC-03. Test Plan row AC-03.
+EVIDENCE: The revision requires pairwise distinct session and profile IDs. Design says a repeat that reuses an ID is unscored, which leaves the earlier repeat eligible when a later one reuses its ID. The revised proof says both repeats with the same ID are invalid. The two readings produce different agreement evidence from the same three attempts.
+PROPOSAL: Specify which repeat verdicts remain eligible when two repeats share either ID, and make the proof expect that disposition for both records.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation lines 96-101, Run and grade lines 177-184, and Report the result lines 188-203. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04.
+EVIDENCE: The revision adds `ITEM A1: FAIL wrong relative order` to the two-item rejection examples but does not say to retain a valid A2 line for that case. A checker that rejects the sample because A2 is missing can pass the proof while accepting the same unsupported failure in a complete grade. The proof also does not isolate a bare `FAIL` or a `PASS` with extra text from the missing-item check.
+PROPOSAL: Start with a complete valid two-item grade and change only the line under test for each malformed verdict case. Require the reason for rejection to match that change in every grading phase.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 36-48. Design, Run and grade lines 138-152 and Report the result lines 196-203. AC-02 and AC-04. Test Plan rows AC-02 and AC-04.
+EVIDENCE: The revision lets the operator consume a slot as a failed launch when the facility confirms it accepted no job. The proof does not distinguish a final rejection from a lookup that returns no job while the original submission is still pending. After an acknowledgement is lost, the pending submission could be accepted after the operator starts the next slot, violating the one-live-session rule.
+PROPOSAL: Treat a negative lookup as a failed launch only when the facility also rules out later acceptance of that reference. In the recovery proof, keep a pending submission suspended and allow the next slot only after final rejection or confirmed termination.
 
 ## Sources
 
