@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Owner accepted the spec reviewed at 3328739c and deferred four proof additions."
+status: in-progress
+status_description: "Implementation in progress in the owning local checkout."
 issue: null
+branch: docs/native-upgrade-recovery-rehearsal
 goal: "A maintainer reviewing a risky vh-adlc plugin upgrade can tell which native upgrade and recovery paths were exercised and what evidence is still missing."
 covers:
   - docs/internal/releasing.md
