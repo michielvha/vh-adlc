@@ -124,9 +124,11 @@ host's own worktree tool for a worktree, or to stop before writing.
 
 `bun scripts/loop/cli.ts context --repo <dir> [--default-branch <branch>]` prints the reading list
 (instruction files, then the project procedure), the lenses, `freshness` (see Instruction freshness
-below), and `plugin`: the running plugin version and, where the host keeps an
-install record, the installed one. A host keeps the plugin a session started with, so after an update
-`plugin.stale` is true until the session restarts, and operations stop before writing. When a `vh-adlc`
+below), and `plugin`, which includes the running plugin version. When the applicable Claude Code
+install record names a different version, `plugin.stale` is true and operations stop before writing.
+When a Codex session marker is present, including when both clients' markers are set, context omits
+`plugin.installed` and returns `plugin.stale: false`. The install comparison is unavailable in that
+case, including after a Codex plugin update. When a `vh-adlc`
 on PATH is not the plugin's locked binary, because its digest does not match the lock, `plugin.binary_warning`
 says so and `plugin.path_binary` is `unverified`, and operations run only the binary
 `scripts/ensure-vh-adlc.sh` prints. Neither the context command nor the installer ever runs an unverified
