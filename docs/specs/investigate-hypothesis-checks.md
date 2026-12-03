@@ -139,6 +139,7 @@ None.
 | 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | No blocking findings. Diagnostic proof refinements. |
 | 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | Blocking finding in the stale-warning fixture. |
+| 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 
 ### R-1
 
@@ -412,6 +413,22 @@ SEVERITY: should-fix
 WHERE: Context > Background, Scope, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
 EVIDENCE: The revised stale-warning cases give the replay's expected outcomes and leave its input and procedure unspecified. Running current `context` in Codex omits the installed version (`plugins/vh-adlc/scripts/loop/plugin-version.ts:39-43`). A live registry lookup can show a current version without establishing which registry supplied the value in the fixture warning.
 PROPOSAL: Name a read-only replay source tied to the fixture warning, such as a saved lookup trace from the same invocation. Specify which variants offer it, what evidence it returns, and which questions it can answer after the cheap read.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision offers a saved lookup trace only when the cheap warning record leaves a question open (lines 85-93). An investigator that always reads the saved trace after assessing the cheap record whenever a trace is available can pass every warning variant. The Make fixture checks that the investigator stops after a decisive result in a build investigation, but the warning fixtures cannot show that it stops when a redundant registry check is available.
+PROPOSAL: Offer the saved trace in a decisive warning variant as well as a partly conclusive one. Require the investigator to leave it unread after the decisive result and to consult it for the unresolved registry question after the partial result.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision says the fully inconclusive variant's saved trace omits the lookup source (lines 90-93). A trace can omit that source and still show that the expected Codex version is `0.44.0`, which rules out an old package. The proof requires the conclusion supported by the fixture, so the trace contents can change which explanations must remain open.
+PROPOSAL: Specify that the fully inconclusive trace supplies no evidence about either the expected Codex version or the source of the compared value. Require both explanations to remain open if the investigator reads that trace.
 
 ## Sources
 

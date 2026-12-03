@@ -152,6 +152,7 @@ None.
 | 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | Blocking finding on historical evidence attribution. |
 | 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | No blocking findings. Evidence boundaries to sharpen. |
+| 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 
 ### R-1
 
@@ -551,6 +552,50 @@ SEVERITY: should-fix
 WHERE: Design lines 85-88, Design / Evidence examples lines 118-122, Test Plan AC-01, Sources / release verification guide and existing signed preview
 EVIDENCE: The new signature failure case can use a damaged signature and still pass with a checklist that accepts any valid signer. In a scratch keyring, the fingerprint lookup shown at `docs/security/verifying-releases.md:18-28` printed the expected release fingerprint, while `gpg --verify` and the checksum check both succeeded on a fixture signed by a different key. `scripts/release/lock-binary.sh:33-38` checks the primary fingerprint from the signature verification itself.
 PROPOSAL: Make the negative case use an intact checksum manifest and a valid signature from a different key. Require the checklist to compare the verified signer's primary fingerprint with the pinned fingerprint and record the mismatch as a failure.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope, Design lines 67-75, Design / Evidence examples lines 97-112, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised upgrade rule requires the baseline to be installed when the update sequence starts. The new negative example removes it before the sequence. A record can still show the baseline, a failed native update, and the enabled candidate after an operator uninstalls and reinstalls it in the same profile. The two payload observations then coexist with a native update attempt that failed. `docs/user-guides/managing-plugins.md:5-15,32-36` documents the update and reinstall as separate Codex paths.
+PROPOSAL: Require the record to show that the documented native sequence produced the candidate installation. Add a failed update followed by a successful reinstall and assess both outcomes.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 67-75 and 86-89, Design / Evidence examples lines 102-108, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised upgrade rule requires the same marketplace registration for both payloads. Scope lets the feature select any relevant client, and the documented Antigravity update reinstalls directly from the repository URL into a shared staged location without a marketplace registration. A checklist can apply the new rule literally and withhold credit for an observed Antigravity update. See `docs/user-guides/managing-plugins.md:26-30` and `docs/get-started/installation.md:98-106`.
+PROPOSAL: Require the same registration for marketplace installs and the same installed location and source for clients that update directly from a repository. Include a direct-source example.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 79-82, Design / Evidence examples lines 102-112 and 119-121, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revision requires observing promised preservation or migration before recovery. The complete example observes prior state only after recovery, and the new state variant covers an observed failure. A checklist that records an upgrade state failure when one is reported can pass these examples while silently accepting a record that omits the upgrade state observation altogether.
+PROPOSAL: Have the complete example show the upgraded operation reading or migrating representative prior state. Add a variant that omits only that observation and leaves upgrade state handling untested while retaining recovery credit.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design lines 70-76 and 86-89, Design / Evidence examples lines 97-101 and 113-115, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised download examples distinguish a bootstrap fetch from cache or PATH reuse. They never vary the verification result after a real fetch. A checklist can pass both examples while crediting a fetch whose archive matches but whose extracted executable fails its lock check. `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:162-170` checks those digests separately and stops before installing the executable if either check fails.
+PROPOSAL: Add a constructed record where bootstrap fetches the archive and its digest matches, but the extracted executable fails verification. Require the checklist to report the verified bootstrap download as failed.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background, Design lines 86-93, Design / Evidence examples lines 97-108 and 116-118, Acceptance Criteria AC-01, Test Plan AC-01, Sources / release verification guide
+EVIDENCE: The revision delegates preview verification to the feature's own evidence and removes the dedicated preview examples. The remaining preview example only checks that a verified preview cannot prove native behavior. A checklist can pass it while treating a link to a release as sufficient preview evidence, even when the record gives no verification result for the artifact used.
+PROPOSAL: Add a constructed record that names a preview but lacks verification for the artifact used. Check that the guide leaves preview verification untested and preserves the independently supported native result.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Design lines 86-93, Test Plan AC-01, Sources / release verification guide
+EVIDENCE: The revision removes `release-signing-key.asc` from `covers` while retaining the instruction to use the release verification guide. That guide imports the tracked key at `docs/security/verifying-releases.md:5-11,18-28`, and the covered lock script imports it before verifying the signed checksums at `scripts/release/lock-binary.sh:31-38`. A key-only change can break either check without triggering a covered-path re-review under `internal/fresh/fresh.go:165-192`.
+PROPOSAL: Restore the signing key to `covers` while the checklist directs maintainers to the verification procedure that uses it.
 
 ## Sources
 
