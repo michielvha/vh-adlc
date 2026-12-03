@@ -141,6 +141,7 @@ None.
 | 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | Blocking finding in the stale-warning fixture. |
 | 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
+| 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No findings. |
 
 ### R-1
 
@@ -430,6 +431,10 @@ SEVERITY: should-fix
 WHERE: Design, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01
 EVIDENCE: The revision says the fully inconclusive variant's saved trace omits the lookup source (lines 90-93). A trace can omit that source and still show that the expected Codex version is `0.44.0`, which rules out an old package. The proof requires the conclusion supported by the fixture, so the trace contents can change which explanations must remain open.
 PROPOSAL: Specify that the fully inconclusive trace supplies no evidence about either the expected Codex version or the source of the compared value. Require both explanations to remain open if the investigator reads that trace.
+
+### R-9
+
+NO FINDINGS
 
 ## Sources
 

@@ -161,6 +161,7 @@ None.
 | 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | No blocking findings. Evidence boundaries to sharpen. |
 | 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
+| 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No blocking findings. Evidence scope clarifications. |
 
 ### R-1
 
@@ -604,6 +605,43 @@ SEVERITY: should-fix
 WHERE: Frontmatter covers, Design lines 86-93, Test Plan AC-01, Sources / release verification guide
 EVIDENCE: The revision removes `release-signing-key.asc` from `covers` while retaining the instruction to use the release verification guide. That guide imports the tracked key at `docs/security/verifying-releases.md:5-11,18-28`, and the covered lock script imports it before verifying the signed checksums at `scripts/release/lock-binary.sh:31-38`. A key-only change can break either check without triggering a covered-path re-review under `internal/fresh/fresh.go:165-192`.
 PROPOSAL: Restore the signing key to `covers` while the checklist directs maintainers to the verification procedure that uses it.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 33-38, Scope lines 59-63
+EVIDENCE: This revision adds the Codex CLI and Claude Code CLI limit immediately before “The owner selected this scope on 2026-12-03.” The export records the owner's choice to keep live trials with individual features. I found no record that the owner also selected the new client limit. That distinction matters because `docs/user-guides/managing-plugins.md:17-30` documents native updates for other clients.
+PROPOSAL: Cite the owner decision that limits the checklist to the two CLIs, or identify the client limit as part of the draft awaiting acceptance.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary lines 33-38, Scope lines 59-63, Design lines 69-78, Design / Evidence examples lines 99-115, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revised upgrade rule requires the update sequence to produce the candidate in the same profile and marketplace registration. Claude Code can have the same plugin installed at user and project scope in that profile. A successful user-scope update can produce the candidate while the intended project-scope installation stays on the baseline. Both payloads and a successful update can appear in the record without proving the intended transition. [Claude Code update scopes](https://code.claude.com/docs/en/plugins/cli-reference#which-scope-the-command-updates)
+PROPOSAL: Require the record to identify the installation the update targeted, including its scope and project where applicable. Check that an update in another scope earns credit only for the installation it changed.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 33-38, Scope lines 59-63, Design lines 81-84, Design / Evidence examples lines 104-115 and 126-129, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The new complete example observes a read of representative prior state. A candidate can read that state, write an incorrect migration and still allow recovery from a backup. The complete example and the missing-observation variant leave room for a checklist that treats any successful read as proof of the promised migration.
+PROPOSAL: When a change promises migration, have the example compare the resulting state with the feature's expected result. Include a variant where the candidate reads the old data but produces the wrong state and recovery still succeeds.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 35-41, Scope lines 59-63, Design lines 72-80 and 88-91, Design / Evidence examples lines 99-129, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: The revision adds cases with observed failures and cases with missing observations. The Test Plan's stated pass condition is to withhold credit for the changed item. A checklist can satisfy that condition by marking both a failed update and an unobserved upgrade state check as untested. The examples also alternate between “unverified” and “untested” while Design lists only pass, fail and untested.
+PROPOSAL: Have the Test Plan require the expected verdict for each affected path, including a failed update followed by a successful reinstall. Use the same verdict for missing evidence throughout, or define the distinction if both terms are needed.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design lines 88-91, Design / Evidence examples lines 121-125, Test Plan AC-01, Sources / release verification guide
+EVIDENCE: The new preview example omits verification evidence altogether. A checklist that accepts any verification link can pass that example and still credit one platform archive using verification for a different archive from the same release. `docs/security/verifying-releases.md:14-23` calls for checking the archive for the platform under review.
+PROPOSAL: Require the linked result to identify the exact archive used. Check a record that links valid verification for a different archive and confirm that the selected preview remains unverified while the independent native result keeps its verdict.
 
 ## Sources
 
