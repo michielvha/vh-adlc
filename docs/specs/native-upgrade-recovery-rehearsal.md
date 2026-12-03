@@ -6,12 +6,20 @@ goal: "A vh-adlc maintainer can rehearse a risky plugin upgrade and its supporte
 covers:
   - docs/internal/releasing.md
   - docs/get-started/installation.md
+  - docs/user-guides/managing-plugins.md
   - docs/reference/compatibility.md
   - .github/workflows/ci.yml
   - .github/workflows/preview.yml
   - .github/workflows/release.yml
+  - .github/workflows/lock.yml
+  - scripts/release/lock-binary.sh
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+  - plugins/vh-adlc/vh-adlc.lock.json
+  - plugins/vh-adlc/scripts/ensure-vh-adlc.sh
+  - tests/vh-adlc/domain-terminology/run.ts
 ---
 
 # Plan: Rehearse native upgrade and recovery
@@ -20,23 +28,23 @@ covers:
 
 ### Owner summary
 
-Add a short rehearsal to the maintainer release guide for plugin discovery, bootstrap, version
-detection and saved-state changes. A maintainer starts from the previous published package and
-tries the candidate in disposable Codex and Claude profiles. The maintainer runs the changed
-workflow and verifies the supported way back with representative state when the change affects it.
-The result records the exact package sources, client versions and what was exercised.
+Add a short rehearsal to the maintainer release guide for plugin discovery, version detection and
+saved-state changes on Codex CLI and Claude Code CLI. Start from the previous published package
+and upgrade to the exact candidate through the same disposable marketplace registration. Check
+what each fresh session loads and whether the supported recovery preserves the representative state.
 
-This is a manual procedure. It uses the existing preview path when a binary prerelease is useful
-and uses an exact plugin candidate for the native package trial. Acceptance covers writing and
-rehearsing the guide in disposable profiles. It does not publish a preview or a release.
+The trial runs in an isolated environment with disposable profiles and fixture state. The guide
+records which plugin and locked binary ran. An isolated Git marketplace mirror proves a native
+plugin upgrade, and the existing binary preview has its own check. The planned acceptance run
+uses the recorded `0.44.2` and `0.44.3` Codex stale-warning case as its fixture.
 
 ### Background
 
-Users can lose access to a workflow after a native plugin upgrade even when the binary and unit tests
-pass. In [issue #227], Codex compared itself to Claude's registry and falsely stopped work. The
-[maintenance record] shows actual native upgrade tests found the distinction between the two hosts.
-Main also acquired the original PR's plugin version while the fix waited for merge. The refreshed
-candidate needed a distinct patch version before its native upgrade could be verified again.
+In [issue #227], a Codex session running a checkout read Claude's registry and stopped before
+writing its investigation. The same interruption stopped this spec until a maintainer refreshed
+and merged [PR #263]. The [maintenance record] separately documents disposable native upgrade
+trials on both CLIs and a version collision that required a new candidate. Recurrence, operator
+time and the number of users who would hit the failure after marketplace upgrades are unknown.
 
 The [release guide] describes binary prereleases. The [compatibility matrix] records individual
 marketplace upgrades and recoveries. A maintainer could repeat past examples by hand. A short
@@ -46,43 +54,60 @@ a new runner or release gate. The [retro adoption plan] has its own deferred rec
 
 ## Scope
 
-Add the procedure to the existing maintainer release guide. Limit it to changes that can affect
-install or upgrade, or state the plugin must read after a version change. Keep the existing workflow
-configuration, release permissions and compatibility claims as the sources for their respective behavior.
+Add the procedure to the existing maintainer release guide for Codex CLI and Claude Code CLI plugin
+upgrades and recovery. Report other clients as untested by this procedure. The guide uses the
+normal lock-verified binary. Validating development or prerelease binaries through a temporary lock
+or a preload is outside this feature. Existing workflow configuration and release permissions apply.
 
 ## Design
 
-Resolve the exact previously published plugin commit and the candidate commit. Record the two
-manifest versions and locked binary version. Use isolated native profile directories with synthetic
-or disposable project data. Install the previous plugin with each affected native client, seed or
-verify the state the change needs, then upgrade to the exact candidate and verify the installed
-version and the affected operation. Preserve enough evidence to identify which installed package ran.
+Resolve the exact published base and candidate commits and record the plugin versions. Use an
+isolated execution environment for install, invocation, recovery and retry, with an explicit child
+environment, separate home, caches and client profiles, and access confined to fixture repositories
+and state. Keep maintainer credentials and personal repositories outside the boundary. If the fixture
+needs inference or a remote, use a fixture service or narrowly scoped trial identity.
 
-Choose the supported recovery from the feature's own contract. If downgrade is supported, reinstall
-the prior plugin on the trial state and check the promised outcome. If an earlier package cannot read
-the new state, rehearse the documented recovery, such as reinstalling the candidate with the saved
-state preserved or restoring a fixture backup. Preserve the pre-upgrade and post-upgrade snapshots
-so retries start from known state. Report each host and path as passed, failed or untested.
+For unpublished plugin sources, register a disposable Git marketplace mirror at the exact base and
+install through the native client. Check the enabled path and installed payload against the base,
+create representative state through that release, and retain its snapshot. Advance the same mirror
+to the candidate, then run the native marketplace and plugin update in the same profile. Record the
+mirror revisions. In a fresh native session use the enabled plugin to run the affected workflow.
+Verify its loaded path and payload against the candidate. When it calls the vh-adlc binary, record
+the executable actually invoked and compare its version and SHA-256 with that package's lock.
 
-Link to the current branch preview instructions where a binary prerelease is needed. Distinguish a
-trial using an exact local plugin catalog from verification of delivery through the GitHub marketplace.
-Keep the rehearsal evidence with the applicable change. One failure stops that rehearsal and names
-the failed step for a fresh retry. A missing client or unsupported recovery is recorded explicitly.
+Choose the supported recovery from the feature's contract. A documented downgrade exercises the prior
+package on the trial state. When an older package cannot read the new state, exercise its documented
+recovery instead. Verify in another fresh native session that the recovered operation reads or restores
+the state the contract promises. Preserve failed attempts. Restart after an unexpected partial upgrade
+from the original package, a fresh profile and the original fixture state. Use a separate negative run
+to exercise the stop condition. For the planned version-detection case, the state is the enabled client
+registration from `0.44.2` and a pinned disposable repository it has already inspected. The known
+older Codex warning is an expected baseline observation during that recovery, not an upgrade failure.
+
+Record each host and path as passed, failed or untested. Repeat the affected trial if the published
+base, candidate catalog, verified package bytes, fixture or binary lock changes. A Git mirror trial
+establishes native CLI behavior for that payload. Record the hosted marketplace as a separate path.
+If the change affects the binary and a preview is authorized, check the exact preview artifact
+separately. A plugin using the old lock still runs the old binary. Leave native evidence for a new
+binary unverified until the candidate locks that artifact in the supported delivery path and the
+trial observes its version and digest.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: The maintainer release guide gives a maintainer the inputs, isolated native procedure,
-      observable checks and evidence needed to rehearse one risky upgrade and its supported recovery.
+      executable and state checks, and retry conditions needed to rehearse one risky upgrade and
+      its supported recovery on Codex CLI and Claude Code CLI.
 - [ ] AC-02: A disposable Codex CLI and Claude Code CLI rehearsal following the guide records an
-      actual installation, upgrade and recovery for one selected plugin pair. It identifies exactly
-      which local or hosted marketplace path was exercised and the state that survived recovery.
+      actual installation, upgrade and recovery for both clients using the selected plugin pair.
+      It binds the loaded plugin and any invoked binary to the expected artifacts and shows that
+      the recovered operation uses the representative state created before upgrade.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Read the rendered guide and follow its links against the checked-out workflow, catalogs and install instructions. Confirm a reader can identify exact versions, boundaries, pass and stop conditions, and can distinguish a local plugin catalog from the binary preview and published plugin path. |
-| AC-02 | Rehearse the same published-base and candidate pair in fresh CLI profiles with a synthetic project and state. Capture exact source and client versions, native list or registry evidence, the operation on the candidate and the recovery outcome. Compare the representative state before and after the documented recovery. Include one deliberate recovery mismatch to show the procedure reports a failure. Record any path not run and keep the case's compatibility claim scoped to the exercised path. |
+| AC-01 | Read the rendered guide against the checked-out workflows, catalogs, bootstrap script and native commands. Confirm the procedure states which input changes require repeating the trial, an unexpected failure stops that attempt, and an observed old locked binary cannot pass as a new binary preview. Confirm the guide tells a maintainer what to record when an affected surface is unavailable. |
+| AC-02 | Use published base `bf24856634d17fa1d7ed4ec246b790f7ed4dbb30` and package candidate `32ee99e3113100a798e7a61e9fddaba492cd731f` from the version-detection case. In the isolated environment install the base through a Git mirror, capture the installed and enabled state, and run context through the installed operation on a pinned disposable repository with fixture host markers. In the same profile upgrade through the same mirror, start a new native session and confirm context resolves the expected installed script. Reinstall the prior package from its exact mirror state using native package management and run context in a new session on the same fixture repo. Compare the native registration, repo state, payload hashes and any invoked binary with the saved expectations. The candidate must omit Claude's registry fields in Codex and preserve Claude's version detection. Recovery must restore the prior installed behavior on the preserved fixture. In a separate negative attempt, provide the wrong installed package and verify the procedure stops at identity verification. A missing required client or unrun recovery leaves this criterion open. |
 
 ## Tasks
 
@@ -175,6 +200,7 @@ PROPOSAL: Separate the reported interruption from the later native trials. State
 - [Google SRE canarying] explains verifying a limited rollout before promotion.
 - [Issue #227], [PR #263] and the [maintenance record] document the native regression and upgrade proof.
 - The [release guide] and [compatibility matrix] establish the current preview and prior native trials.
+- The [native trial] shows native Git marketplace registration, upgrade and installed payload checks.
 - The [retro adoption plan] explicitly leaves its rollback and reinstall trial for later.
 
 [Google SRE canarying]: https://sre.google/workbook/canarying-releases/
@@ -183,4 +209,5 @@ PROPOSAL: Separate the reported interruption from the later native trials. State
 [maintenance record]: ../internal/maintenance/codex-plugin-version.md
 [release guide]: ../internal/releasing.md
 [compatibility matrix]: ../reference/compatibility.md
+[native trial]: ../../tests/vh-adlc/domain-terminology/run.ts
 [retro adoption plan]: ./retro-adoption.md#deferred

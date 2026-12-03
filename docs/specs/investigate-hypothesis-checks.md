@@ -4,6 +4,8 @@ status_description: "Independent spec review pending."
 issue: null
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
 covers:
+  - .agents/plugins/marketplace.json
+  - .claude-plugin/marketplace.json
   - plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
@@ -19,28 +21,32 @@ covers:
 An investigation with two plausible causes should first run a cheap check that can distinguish them.
 It should record what each result would tell us before running the check. The change belongs in the
 existing measurement step. It applies when explanations compete, so work with an established cause
-does not acquire an extra step.
+does not acquire an extra step. Checks stay within the investigator's existing read and mutation
+authority. Both plugin manifests get the next patch version.
 
-A local prototype has passed 91 package and investigation checks. Those checks cover existing code
-and package structure. A short disposable-session scenario will check the order of the investigator's
-actions. The prototype is separate from the accepted feature and has no delivery authority.
+At local prototype `5371f4393623ec87b0a5d47308ab378259ad3a8f`, `bun test tests/vh-adlc/check.test.ts
+tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed 91 checks. Those checks cover the
+existing code and package structure. The planned native scenarios will verify the installed skill
+and the order of the investigator's actions.
 
 ### Background
 
-The wrong stale-plugin warning stopped a Codex investigation in [issue #227]. The same warning
-stopped this spec preflight until [PR #263] landed. A restart was the visible suggestion, although
-the inexpensive check was to compare the active client with the source of the reported version.
-That incident shows how an investigator can lose a session or reinstall a working plugin. The
-frequency of such avoidable checks across vh-adlc investigations is unknown.
+The wrong stale-plugin warning stopped a Codex investigation before it wrote its document in
+[issue #227]. In this session, `context` returned `running: 0.44.0`, `installed: 0.34.0` and
+`stale: true`. The process had Codex session markers, and the reported installed version came from
+Claude's registry. A restart of the same configuration leaves that comparison in place. The
+maintainer refreshed and merged [PR #263]. The merged `context` returned `running: 0.44.3` and
+`stale: false` in the same Codex session. How often investigators hit an avoidable restart or how
+much time they lose remains unknown.
 
 Giving this advice case by case would cost no implementation work. The existing skill already
 distinguishes measurements from hypotheses, and two sentences there put the check where the agent
 chooses what to measure. See the [measurement step] at main `32ee99e3`.
 
-The same upstream review considered measuring manual owner time recovered after a retro fix. That
-requires comparable sessions after adoption. Record it as a possible manual sample in the existing
+Measuring manual owner time recovered after a retro fix requires comparable sessions after adoption.
+It is a possible manual sample for the existing
 [retro usefulness follow-up], alongside recurrence. The held-out [retro quality evaluation] answers
-whether reports find and rank problems. This feature adds no timing field or instrumentation.
+whether reports find and rank problems once it runs. This feature adds no timing field or instrumentation.
 
 ## Scope
 
@@ -49,29 +55,37 @@ The investigator's existing read and mutation authority applies to any proposed 
 
 ## Design
 
-Keep the rule in the measurement step. When competing explanations fit the evidence, choose the
-cheapest permitted check that can distinguish them. Record the results that would rule out each
-explanation the check can test before running it. An inconclusive result leaves the explanation open.
-Use the existing notes and existing separation of evidence, hypotheses and decisions.
+Keep the rule in the measurement step, before any reproduction that would answer the same question.
+When competing explanations fit the evidence, choose the cheapest permitted check that can distinguish
+them. Before running it, record what result would rule out each explanation the check can test.
+Keep each explanation open if the result is inconclusive. Skip the prediction step when the cause
+is already established. Use the existing notes to record the observed result separately.
 
-Select the implementation's manifest version against the then-current default branch. The local
-prototype `5371f439` uses `0.44.3`, which main now uses for a different change.
+Both marketplace catalogs point to `plugins/vh-adlc`. Install the previous published package and
+upgrade to the exact candidate through the native Codex CLI and Claude Code CLI marketplace paths
+in separate disposable profiles. Verify that a new session resolves the enabled skill from the
+expected package path and that the skill bytes match the source being tested.
+
+Select the next patch over the verified default branch version and record that base commit. Recheck
+against the delivery base when it moves. The local prototype uses `0.44.3`, which main now uses
+for a different change.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: On an investigation with two plausible causes and a cheap permitted read that can
       distinguish them, the agent records how the read's possible results distinguish the causes,
       then runs the read before any higher-cost check that would answer the same question. An
-      inconclusive outcome leaves both explanations open.
-- [ ] AC-02: Both vh-adlc manifests advertise the same version, newer than the default branch's
-      plugin version when the change is prepared.
+      inconclusive outcome leaves both explanations open. An already established cause adds no
+      prediction step.
+- [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
+      Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Make a disposable repository with a local origin, the current docs pin and a read-only command-run log. Give its investigator a synthetic stale warning and two explanations: an old Codex package or a registry record for another client. Put authoritative client and registry names in a one-file read. Use one fixture where the registry is for Claude, and one where the registry owner is unknown. Use separate fresh native sessions for the baseline and candidate with the same prompt and fixture. Inspect the event order for the recorded predictions, the file read before starting a more expensive rebuild or reinstall, and a conclusion consistent with the fixture. A claim of disproof in the unknown case fails. Report any passing baseline as overlap and any unrun scenario as unverified. |
-| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the two candidate manifest versions with `git show origin/main:plugins/vh-adlc/plugin.json`. Both candidate manifests must match and their semantic version must exceed the base. |
+| AC-01 | In a disposable repository with a local origin and the current pin, run the installed baseline and candidate in fresh native Codex CLI and Claude Code CLI sessions with the same prompts, fixtures and model settings per host. Use the recorded `context` warning shape. Supply a cheap local file and a costlier permitted read-only trace replay. In the decisive case, the file shows the running Codex package equals the expected Codex version and the warning read a Claude registry entry, ruling out a genuinely old Codex package. Prediction evidence must also state which result would rule out the foreign-registry explanation, such as a trace showing that the warning used the Codex registry. In the inconclusive case the version and source evidence are absent, so both explanations stay open. In a separate build failure, use two plausible config paths, a cheap read of the failing process's effective config path and a full trace replay. Include an established-cause control with the active path and error already supplied. Inspect the ordered native events for predictions before tool calls, the cheap read before any costlier equivalent reproduction, and a supported conclusion. A correct run may skip the costlier read. A trace with the replay before predictions, or a disproof in the inconclusive case, must fail the same review. Report overlap if the unchanged skill also passes. Claim regression evidence only after observing the check reject the missing or misordered prediction. |
+| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the two candidate manifests against the exact default-branch version, repeating the comparison if the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate, perform a native upgrade with the same registration and profile, and verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. Record the exact package sources and whether the catalog was local or hosted. |
 
 ## Tasks
 
@@ -164,9 +178,9 @@ PROPOSAL: Cite the preflight output and the review that proposed the manual samp
 - [Google SRE troubleshooting] describes choosing tests that distinguish plausible causes.
 - [Google SRE workbook on toil] explains why recurring work needs frequency and effort estimates.
 - [Issue #227] and [PR #263] record the stale warning and its correction.
-- [Retro usefulness follow-up] covers adoption, recurrence and periodic review. The [retro quality evaluation] measures report quality on an independent fixture.
+- [Retro usefulness follow-up] covers adoption, recurrence and periodic review. The [retro quality evaluation] proposes a report quality check on an independent fixture.
 
-[measurement step]: ../../plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md#vh-adlc-investigate
+[measurement step]: https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md#L22-L26
 [issue #227]: https://github.com/michielvha/vh-adlc/issues/227
 [PR #263]: https://github.com/michielvha/vh-adlc/pull/263
 [retro usefulness follow-up]: https://github.com/michielvha/vh-adlc/issues/214
