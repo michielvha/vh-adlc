@@ -166,6 +166,7 @@ None.
 | 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | No blocking findings. Evidence boundaries to sharpen. |
 | 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
 | 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No blocking findings. Evidence scope clarifications. |
+| 2026-12-03 | R-10 | spec | `3328739c64f4d260ee4e966cf114db66453a2ddb` | gpt-6.2-sol | procedural | No blocking findings. Optional additional proof cases for owner decision. |
 
 ### R-1
 
@@ -646,6 +647,43 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers`, Design lines 88-91, Design / Evidence examples lines 121-125, Test Plan AC-01, Sources / release verification guide
 EVIDENCE: The new preview example omits verification evidence altogether. A checklist that accepts any verification link can pass that example and still credit one platform archive using verification for a different archive from the same release. `docs/security/verifying-releases.md:14-23` calls for checking the archive for the platform under review.
 PROPOSAL: Require the linked result to identify the exact archive used. Check a record that links valid verification for a different archive and confirm that the selected preview remains unverified while the independent native result keeps its verdict.
+
+### R-10
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary lines 33-38, Scope lines 59-63, Design lines 69-78, Design / Evidence examples lines 105-114, Acceptance Criteria AC-01, Test Plan AC-01, Sources / Claude Code update reference
+EVIDENCE: This revision makes the target project part of the upgrade check. The new example varies user and project scope, while the complete example identifies neither the target scope nor the project. A checklist that matches on scope alone passes the examples even if it credits a project-scope update in a different project. Claude Code selects the installation in the context of the current project. [Claude Code update scopes](https://code.claude.com/docs/en/plugins/cli-reference#which-scope-the-command-updates)
+PROPOSAL: Make the complete example identify the intended project and show its matching transition. Add a variant where the same plugin updates at project scope in a different project while the intended project remains on the baseline.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary lines 33-42, Scope lines 59-63, Design lines 82-85, Design / Evidence examples lines 105-110 and 129-133, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: This revision requires comparing the upgraded state with the expected state and adds a failed migration example. The complete example still describes a read of prior state and gives no expected migration result or passing state verdict. A checklist can pass the examples while leaving every successful migration untested.
+PROPOSAL: Give the complete example a promised migration, the expected and observed resulting state before recovery, and a passing state verdict. Keep the failed migration and missing observation as separate variants.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary lines 33-42, Scope lines 59-63, Design lines 77-92, Design / Evidence examples lines 115-118, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: This revision requires an exact verdict for each affected path, but the six variants at lines 115-118 still say only that each “withholds credit.” A restart record with no saved-state observation leaves recovery untested. An attempted recovery whose operation reports that it cannot read the prior state fails. The restart variant does not say which observation the record contains, so the proof can grade the two outcomes alike.
+PROPOSAL: State what each variant records and give its expected verdict. Include a restart with no state observation and a recovery attempt that reports a state-read failure.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background lines 52-55, Design lines 89-92, Design / Evidence examples lines 124-128, Acceptance Criteria AC-01, Test Plan AC-01, Sources / release verification guide
+EVIDENCE: This revision requires verification for the exact preview archive and adds a different-platform case. The verified-preview example gives an explicit verdict only for native behavior. A checklist can leave preview verification untested in every example, including when a linked result verifies the exact archive used.
+PROPOSAL: Give the matching preview an explicit passing verification verdict while keeping the old native invocation's new behavior untested. Include an exact-archive verification failure so the proof distinguishes a failed check from missing or unrelated evidence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Owner summary lines 40-42, Design lines 89-92, Design / Evidence examples lines 100-104, Test Plan AC-01, Sources / PR #263 and maintenance record
+EVIDENCE: The Owner summary points to the PR for the historical transitions and calls missing observations “unverified.” The PR description reports the earlier `0.44.1` to `0.44.2` trial. The trial for the commits named in Design is the `0.44.2` to `0.44.3` transition in `docs/internal/maintenance/codex-plugin-version.md:68-74`. This revision calls the missing observations “untested” in the historical example. [PR #263](https://github.com/michielvha/vh-adlc/pull/263)
+PROPOSAL: Link the Owner summary directly to the refreshed trial in the maintenance record and use “untested” there for missing observations.
 
 ## Sources
 
