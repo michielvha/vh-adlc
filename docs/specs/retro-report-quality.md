@@ -563,7 +563,11 @@ expected verdict, including the failing item in the control missing a planted pr
 
 ## Tasks
 
-None yet. Tasks follow spec acceptance.
+- [ ] T1 `docs/internal/evidence/retro-report-quality/preflight.md` - record the facility and upstream prerequisites, then execute the synthetic boundary and capture checks on both native paths. The preflight fails with an absent job receipt, an unqualified stateless route or a missing integrated retro build. Record the observed failing check before recording any qualifying evidence (AC-01, AC-02, AC-03).
+- [ ] T2 `docs/internal/evidence/retro-report-quality/procedure.md`, `docs/internal/evidence/retro-report-quality/outcomes.tsv` - rehearse the written procedure and table with dummy outcomes. Recount the two denominators, select the agreed blind and repeat samples, and show that interrupted work retains its slot and evidence deadline (AC-02, AC-03, AC-04).
+- [ ] T3 `docs/internal/evidence/retro-report-quality/preflight.md` - after qualification and integration on main, freeze the evaluated build and docs pages. Record the private fixture and rubric hashes from the independent author. Check equivalent native inputs, actor-visible material, and the five authored grader controls without including their private contents in Git (AC-01, AC-02).
+- [ ] T4 `docs/internal/evidence/retro-report-quality/outcomes.tsv` - after approval of the named batch and cap, execute the one-time calibration, retro and grading slots. Reconcile every launched or unlaunched slot, both blind reads and the same-input regrades against the retained evidence (AC-01, AC-02, AC-03, AC-04).
+- [ ] T5 `docs/internal/evidence/retro-report-quality/README.md` - prepare the reviewed outcome summary. Recompute both rates per host from the final table, confirm evaluated identities and frozen inputs against the recorded evidence, and compare the earlier tuned results with their own denominators (AC-04).
 
 ## Open Questions
 
