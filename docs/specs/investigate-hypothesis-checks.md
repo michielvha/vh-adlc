@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Scope retained after owner decision. Revised proof awaits independent review."
+status: planned
+status_description: "Owner accepted the spec reviewed at e99ed8d7."
 issue: null
 goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
 covers:
