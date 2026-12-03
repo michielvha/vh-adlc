@@ -369,6 +369,7 @@ None.
 | 2026-12-03 | R-6 | spec | 99ec02ae05a0bbb7aa543b245607b1b7535d0c37 | gpt-6.2-sol | procedural | 2 blocking, 6 should-fix. Owner chose to continue the one-time procedure on 2026-12-03. |
 | 2026-12-03 | R-7 | spec | 5fb1fa189ed0a37c2a9c0965ce54094b419fcffb | gpt-6.2-sol | procedural | 3 blocking, 9 should-fix |
 | 2026-12-03 | R-8 | spec | d569748e816ea21ec3d9335e409b93128453ffa6 | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 1 nit |
+| 2026-12-03 | R-9 | spec | 090e7efdbda5bdc0bc02bda9a0c9e9f68f238c8f | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
 
 ### R-1
 
@@ -1029,6 +1030,71 @@ SEVERITY: nit
 WHERE: Test Plan row AC-03 and Grading format checks.
 EVIDENCE: The pinned feature-document convention requires a proof that judges free text with a pattern to list its must-pass and must-fail examples in the row. This revision moves the examples below the table and leaves a reference in the AC-03 row. The cases remain readable and executable. This finding concerns their placement.
 PROPOSAL: Put the must-pass and must-fail verdict examples in the AC-03 proof cell.
+
+### R-9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-02 and AC-04. Test Plan rows AC-01 and AC-02, and Boundary and capture checks.
+EVIDENCE: This revision requires complete provider-side request accounting for live jobs. The preflight reconciles an independent test endpoint, but gives the operator no check for whether the selected live provider exposes a complete job-scoped inventory or how to tell when that inventory is final. A facility can pass preflight and discover during paid calibration that its live records are delayed, aggregated or missing request-level outcomes.
+PROPOSAL: Before paid calibration, require evidence that the selected live route provides job-level accounting and a reliable way to tell when the inventory is final. Exercise a delayed provider record and verify that the job stays unscored until reconciliation is complete.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, and Boundary and capture checks.
+EVIDENCE: The new input rule requires evidence for each request that produced verdict text, but the spec gives no procedure or proof for linking each native verdict block to its provider response. The AC-03 row still compares delivered digests at job level. A grade with verdicts from two calls can look fully attested if the operator records the matching digest from the final call alone. Codex's documented `agent_message` event has a native item ID and text, with no provider request ID in the example. [Codex non-interactive output](https://learn.chatgpt.com/docs/non-interactive-mode#make-output-machine-readable)
+PROPOSAL: Require the facility to link every counted verdict block to its provider response and forwarded request. In the proof, deliver verdicts from two requests and remove the input evidence for the earlier one. Require an incomparable grade even when the final request matches.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-03 and AC-04. Test Plan rows AC-01, AC-03 and AC-04, and Grading data check.
+EVIDENCE: This revision compares the grading user message byte for byte while leaving other model-facing context unchecked. A fresh local profile and matching user message can coexist with an unexpected system instruction or reused provider conversation state. The altered grade can count toward calibration or agreement. Both provider APIs support context outside the selected user message. [Claude Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages), [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/)
+PROPOSAL: Record which native instructions and conversation state the frozen setup permits, and verify that every counted grade uses only that context and its own job history. Add a case with matching user bytes and unexpected model-facing context.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01, AC-02 and AC-04. Test Plan rows AC-01, AC-02 and AC-04, and Boundary and capture checks.
+EVIDENCE: The revised reconciliation rule makes a missing or mismatched input incomparable for both roles. The actor procedure checks the restored snapshot and records the CLI invocation, but supplies no check that the requested turn and frozen conversation reached inference. Both restore-mismatch fixtures can pass even if the native client drops a conversation turn after a correct restore and the run is scored on the shortened conversation.
+PROPOSAL: Define what the facility must observe about the actor's submitted turn and conversation context after native formatting, including any permitted compaction. Exercise a matching restore whose inference request omits a planted turn.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade, Report the result, and Glossary. AC-01 through AC-04. Test Plan rows AC-01 through AC-04, and Boundary and capture checks. Sources, Claude result fields.
+EVIDENCE: The revised Claude success rule checks the result subtype, `is_error`, and an observed agent turn. The cited result schema also exposes why the loop ended, including a deferred tool that still requires a continuation. A turn can emit findings before deferring a tool, leaving an intact capture with plausible report text. The new proof exercises explicit errors and missing completion, but leaves this success-shaped incomplete result unchecked. [Claude result message](https://code.claude.com/docs/en/agent-sdk/typescript#sdkresultmessage)
+PROPOSAL: Define the completion evidence for each frozen client version, including how the operator recognizes a paused or deferred turn. Add a native capture with plausible findings followed by a deferred turn and require it to remain unscored.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation, Run and grade, and Report the result. AC-01 through AC-04. Test Plan rows AC-01 through AC-04, and Boundary and capture checks.
+EVIDENCE: The revised rules assign two outcomes to a job that exits nonzero before inference. It lacks the required served-model attestation, which makes it incomparable under the routing paragraph. The native completion paragraph calls it an execution error. The proof checks each condition separately and leaves the published outcome for their combination open.
+PROPOSAL: Define which outcome the row reports when execution, capture and comparability checks fail together. Retain the additional reasons and exercise a nonzero exit before inference.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade. AC-01, AC-03 and AC-04. Test Plan rows AC-01 and AC-03.
+EVIDENCE: The revision rejects verdicts split across native text blocks, but the revised AC-03 proof only puts whole verdicts in separate messages. A parser that joins blocks before splitting lines can pass the proof while accepting a verdict the design rejects. The AC-03 proof row changed in this revision.
+PROPOSAL: Put a split-verdict negative example in the AC-03 proof cell. Split one valid line across two completed text blocks so it would become valid if the blocks were joined.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Freeze the evaluation and Run and grade. AC-01 and AC-03. Test Plan rows AC-01 and AC-03, and Grading data check.
+EVIDENCE: The revised proof allows the multiline text with a quote and closing brace to appear in an offline excerpt, then calls for the same quoted instruction in the live reports. The operator can use the bare instruction in live calibration, so no scored control needs to contain the full multiline value whose framing was checked.
+PROPOSAL: Use the same frozen multiline value in the offline check and in the report field of all five live controls. Verify the forwarded value and the expected verdicts for those controls.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Report the result and Glossary. AC-03 and AC-04. Test Plan rows AC-03 and AC-04.
+EVIDENCE: The revised glossary defines Agreement unmeasured only for a selected report. Report the result also uses the label when no primary grade qualifies and there is no selected report. The AC-04 proof names the expected label when both repeats are withheld, but leaves it implicit in the zero-primary case.
+PROPOSAL: Include the no-qualifying-primary case in the glossary definition and name the expected label in the zero-primary proof.
 
 ## Sources
 
