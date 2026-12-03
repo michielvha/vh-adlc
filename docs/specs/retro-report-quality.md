@@ -569,6 +569,7 @@ None.
 | 2026-12-03 | R-14 | spec | 179a7ed1509a4983316ed435d303d0ecd8203802 | gpt-6.2-sol | procedural | 1 blocking, 6 should-fix |
 | 2026-12-03 | R-15 | spec | 2861a50ab4d69ff82ec4ee37b6df4a4080ad95f6 | gpt-6.2-sol | procedural | 1 blocking, 7 should-fix. Continued within the owner-approved stateless scope. |
 | 2026-12-03 | R-16 | spec | df2ee2b6f5292e6c3625311bb2e56f2a43d3e1f1 | gpt-6.2-sol | procedural | 0 blocking, 7 should-fix |
+| 2026-12-03 | R-17 | spec | 5af3a27e9707bac351e8374e04a960e47102db96 | gpt-6.2-sol | procedural | 0 blocking, 5 should-fix |
 
 ### R-1
 
@@ -1700,6 +1701,43 @@ SEVERITY: should-fix
 WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
 EVIDENCE: The revised restart case at lines 512-514 makes both grades ready before the decision, but leaves their hosts and slot numbers unspecified. A test with two grades on one host can pass with a slot-only scheduler even though lines 233-238 require the frozen alternating host and slot order.
 PROPOSAL: Put the two ready grades on different hosts at the same slot number. Make the later host's evidence arrive first and require the earlier host in the frozen order to get the remaining budget.
+
+### R-17
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The new rule at lines 169-175 requires the live route to preserve required history. The proof at lines 458-464 checks the forwarded blocks and gateway refusals. The provider accounting at lines 270-277 requires outcomes and served identity. Those checks can all pass when the same Claude model and account return a successful response after dropping a thinking block whose earlier request context changed. The effective-context negative case at lines 491-493 removes a conversation turn and can pass without detecting dropped thinking. [Claude prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#set-prefix_mismatch_behavior)
+PROPOSAL: Specify what live-route evidence establishes retention of required history and make a job incomparable when that evidence is missing or shows a loss. Exercise a successful provider response that drops a required thinking block while the forwarded request and ordinary conversation turns remain intact.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Select and prove the facility and Run and grade. AC-02 and AC-03. Test Plan rows AC-02 and AC-03 and Boundary and capture checks.
+EVIDENCE: The revised gateway rule at lines 169-171 compares opaque fields, order and turn. Claude also requires the complete `thinking` block during a tool follow-up. A gateway that compares only the signature can pass the modified-block probe at lines 458-464 if the probe changes the signature, while still forwarding a block whose visible thinking text was changed. [Claude thinking block preservation](https://platform.claude.com/docs/en/build-with-claude/thinking#preserving-thinking-blocks)
+PROPOSAL: Match the complete decoded thinking block where the frozen protocol requires it. Include a negative case that changes only the visible thinking text while preserving the signature, order and turn, and require a gateway refusal before forwarding.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, Freeze the evaluation, Select and prove the facility, Run and grade, and Report the result. AC-01 and AC-02. Test Plan rows AC-01 and AC-02 and Boundary and capture checks.
+EVIDENCE: The new comparison at lines 255-257 and proof at lines 435-438 check the revision reported by `knowledge`. `internal/knowledge/knowledge.go:84-103` resolves the revision before reading the pages, and lines 215-219 accept readable cache bytes at that revision's path without checking their content against the commit. The proof can therefore pass while a worker uses different convention bytes under the expected revision label.
+PROPOSAL: Freeze the digests of the convention pages used by the retro and verify the worker's cache against them. Exercise a worker with the expected revision label and one changed page, and verify that the report is withheld from grading.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Report the result. AC-04. Test Plan row AC-04.
+EVIDENCE: The revised proof at line 430 covers an empty earlier report, two valid nonempty reports and a batch with no eligible report. A procedure that takes the first nonempty report and records the blind check as unavailable if its grade is invalid passes all those cases. It misses a later eligible report, contrary to lines 370-373.
+PROPOSAL: Give an earlier slot a nonempty report with an invalid primary grade and a later slot a nonempty report with a valid comparable primary grade. Require the blind reader to receive the later report.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Run and grade. Test Plan row AC-02 and Boundary and capture checks.
+EVIDENCE: The revised restart case at lines 526-528 checks the host tie-break at one slot number. A procedure that gives the first host priority regardless of slot number passes that case, although lines 241-246 require the frozen alternating host and slot order. After a restart it can spend the last available budget on the wrong grade.
+PROPOSAL: Keep the same-slot check and add a case with the first host's second slot and the second host's first slot ready together. Require the second host's first slot to receive the remaining budget.
 
 ## Sources
 
