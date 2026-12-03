@@ -12,7 +12,7 @@ Affected paths: `plugins/vh-adlc/scripts/loop/plugin-version.ts`, `plugins/vh-ad
 
 Verification inputs: The plugin manifests, binary lock, both Codex session markers, and Claude Code's install record.
 
-Proposed change: Skip the install comparison when a Codex marker is present, including when a nested Codex process inherits Claude markers. Report only the running plugin version until a native Codex comparison is available. Preserve the existing Claude Code install comparison and binary checks. Apply the existing stale-session handoff when the operator confirms a Codex version mismatch in the session's profile. Set both package manifests to the workstream's coordinated patch version, `0.44.2`.
+Proposed change: Skip the install comparison when a Codex marker is present, including when a nested Codex process inherits Claude markers. Report only the running plugin version until a native Codex comparison is available. Preserve the existing Claude Code install comparison and binary checks. Apply the existing stale-session handoff when the operator confirms a Codex version mismatch in the session's profile. Set both package manifests to `0.44.3` after main adopted the original candidate version, `0.44.2`.
 
 Required checks: Observe the Codex regression fail before the implementation and pass after it. Run the focused loop tests, the package checker including the manifest-version assertion, and `git diff --check`. Verify native Codex and Claude Code upgrade and context behavior against the versioned candidate. Record the CI checker still needed for publication.
 
