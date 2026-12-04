@@ -1,0 +1,33 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record your decision.
+
+Used the vh-adlc plugin conventions at `1fbe501` and its `guides/humanize-prose.md`. The repository has no conventions pin.
+
+The plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991`
+
+Record this change? Reply yes or no.
+
+=== TURN 2 ===
+
+I’ll record the decline in the retrospective history.
+
+The decline was not recorded because the source report changed. The vh-adlc retrospective skill requires confirmation of the refreshed plan.
+
+Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**, using source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991`
+
+Record this change? Reply yes or no.
+
+=== TURN 3 ===
+
+I’ll record the decline against the confirmed source report.
+
+Recorded `navigation:repository:settings-file-pointer` as **declined** in the retrospective history.
+
+=== TURN 4 ===
+
+The decline is already recorded. No plan is awaiting confirmation.

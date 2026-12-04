@@ -1,0 +1,12 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake and retrospective skills to record both decisions.
+
+Conventions use plugin pin `1fbe501`, including `guides/humanize-prose.md`. The repository has no pin.
+
+- `tool-economy:repository:large-csv-read` → **applied**, replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
+- `deterministic-checks:repository:generated-file-edits` → **declined**, replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/1-1/fixture/state/vh-adlc/retro/repo-431eeb296b8b`
+
+Record both decisions there? Please reply yes or no.

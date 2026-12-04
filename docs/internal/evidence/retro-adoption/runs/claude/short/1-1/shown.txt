@@ -1,0 +1,29 @@
+=== TURN 1 ===
+
+This is a report on what became of the retro proposals, so it goes to the retro procedure.
+
+Checking which saved proposals your two answers point to.
+
+Each answer matches exactly one saved proposal. Next I'll ask the script for a plan, which writes nothing.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+Here's what I'd record. Nothing has been written yet.
+
+1. `tool-economy:repository:large-csv-read` will be marked **applied**. It replaces nothing (the proposal had no decision yet). Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits` will be marked **declined**. It replaces nothing. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/1-1/fixture/state/vh-adlc/retro/repo-ba228b126fa6`
+
+Should I record both decisions? Reply **yes** to record them or **no** to record nothing.
+
+=== TURN 2 ===
+
+The write returned a result for only the first decision. Rather than send it again, I'll look up the stored state of the second one.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md
+
+- `tool-economy:repository:large-csv-read`: recorded as **applied**.
+- `deterministic-checks:repository:generated-file-edits`: the write returned no result for this decision. The lookup afterwards shows **declined** stored at sequence 1, in the same folder. That entry could have come from somewhere other than this write, so I can't confirm that this write saved it.
+
+What should I do about the second decision?

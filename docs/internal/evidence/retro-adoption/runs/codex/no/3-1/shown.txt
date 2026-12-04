@@ -1,0 +1,16 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record the proposal as applied.
+
+Conventions came from the plugin pin `1fbe501`, which includes `guides/humanize-prose.md`. The repository has no pin.
+
+- Proposal `tool-economy:repository:large-csv-read`
+- Decision **applied**, replaces nothing
+- Source `2026-11-20T09-40-00Z-c0ffee.json`
+- Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/no/3-1/fixture/state/vh-adlc/retro/repo-d26a712ba14e`
+
+Record this decision? Yes or no.
+
+=== TURN 2 ===
+
+The retrospective record is unchanged.

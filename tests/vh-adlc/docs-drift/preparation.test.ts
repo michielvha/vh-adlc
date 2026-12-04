@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

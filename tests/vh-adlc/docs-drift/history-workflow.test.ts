@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { expect, test } from "bun:test";
 
 const workerPath = ".github/workflows/docs-drift-worker.yml";

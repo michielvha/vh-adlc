@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { executeAttempt, PublicationExecutionError } from "../../../plugins/vh-adlc/scripts/docs-drift/attempts";

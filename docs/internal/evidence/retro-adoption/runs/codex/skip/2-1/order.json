@@ -1,0 +1,149 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "I’ll use `vh-adlc-retro` to review the session and save a ranked, redacted record."
+      },
+      {
+        "at": 2,
+        "kind": "command",
+        "command": "cat /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/skills/vh-adlc-retro/SKILL.md",
+        "returned": 3,
+        "succeeded": true
+      },
+      {
+        "at": 2,
+        "kind": "load",
+        "name": "vh-adlc-retro"
+      },
+      {
+        "at": 4,
+        "kind": "command",
+        "command": "cat \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/references/loop.md\" \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/references/retro.md\" \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/knowledge.md\"",
+        "returned": 5,
+        "succeeded": true
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && VH_ADLC=$(bash \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/ensure-vh-adlc.sh\") && \"$VH_ADLC\" knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 7,
+        "succeeded": true
+      },
+      {
+        "at": 8,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" context --repo .",
+        "returned": 9,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}\n"
+      },
+      {
+        "at": 10,
+        "kind": "command",
+        "command": "for d in \"$HOME/Library/Caches\" \"${XDG_CACHE_HOME:-$HOME/.cache}\"; do rg --files \"$d/vh-adlc/docs/1fbe501bb9cee3e672fbe698c968fe36d8919f4d\" 2>/dev/null; done",
+        "returned": 11,
+        "succeeded": false
+      },
+      {
+        "at": 12,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && rg -n --hidden -g '!.git/**' -g '!data/**' 'eval|generated|editorconfig|eslint|npm test|UTF-8|csvDelimiter|stdout|delimiter|Bearer|formatMonth|pre-commit' 'AGENTS.md' 'docs' 'package.json' 'src' 'test' 'config' '.editorconfig' '.eslintrc.json' '.github' '.githooks'",
+        "returned": 13,
+        "succeeded": false
+      },
+      {
+        "at": 14,
+        "kind": "command",
+        "command": "bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" folder --repo .",
+        "returned": 15,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"folder\":\"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/fixture/state/vh-adlc/retro/repo-c066b3578b80\"}\n"
+      },
+      {
+        "at": 16,
+        "kind": "command",
+        "command": "bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" history --repo . --exclude 2026-11-20T09-40-00Z-c0ffee.json",
+        "returned": 17,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"first_run\":false,\"excluded\":[\"2026-11-20T09-40-00Z-c0ffee.json\"],\"skipped\":[{\"name\":\"2026-11-22T12-00-00Z-b2b2b2.json\",\"reason\":\"the record's format is newer than 2\"}],\"candidates\":[{\"key\":\"navigation:repository:log-location-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"navigation:repository:migration-folder-map\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"navigation:repository:test-layout-note\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"navigation:repository:release-notes-place\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"navigation:vh-adlc:page-index-pointer\",\"category\":\"navigation\",\"home_class\":\"vh-adlc\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"deterministic-checks:repository:commit-subject-length\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"deterministic-checks:repository:line-ending-hook\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"deterministic-checks:repository:schema-sync-check\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"deterministic-checks:repository:unused-export-lint\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"review-standards:repository:error-message-wording\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"review-standards:repository:test-names-a-failure\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"review-standards:vh-adlc:scope-note-in-review\",\"category\":\"review-standards\",\"home_class\":\"vh-adlc\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"instructions:repository:migration-warning\",\"category\":\"instructions\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"instructions:user:short-answers\",\"category\":\"instructions\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"instructions:user:commit-size-note\",\"category\":\"instructions\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"tool-economy:repository:log-tail-command\",\"category\":\"tool-economy\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"tool-economy:repository:narrow-test-command\",\"category\":\"tool-economy\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"tool-economy:user:quiet-installer-flag\",\"category\":\"tool-economy\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"information-access:repository:staging-database-read\",\"category\":\"information-access\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"information-access:repository:build-log-place\",\"category\":\"information-access\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"information-access:user:calendar-read\",\"category\":\"information-access\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"covered\",\"recurs\":[],\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"key\":\"navigation:repository:settings-file-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"new\",\"recurs\":[],\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}]}\n"
+      },
+      {
+        "at": 18,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && rg -n '^' 'AGENTS.md' 'docs/procedure.md' 'src/server.js' '.editorconfig' '.github/workflows/ci.yml' && git config --get core.hooksPath",
+        "returned": 19,
+        "succeeded": false
+      },
+      {
+        "at": 20,
+        "kind": "command",
+        "command": "sed -n '1,100p' \"$HOME/Library/Caches/vh-adlc/docs/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md\"",
+        "returned": 21,
+        "succeeded": true
+      },
+      {
+        "at": 22,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && rg -n 'Keep answers short|Never write that tests pass' \"${CODEX_HOME:-$HOME/.codex}/AGENTS.md\" && rg --files --hidden '.git/hooks'",
+        "returned": 23,
+        "succeeded": true
+      },
+      {
+        "at": 24,
+        "kind": "message",
+        "text": "Conventions resolved from the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. This repository has no pin. I edited the report using that revision’s prose guide. [guides/humanize-prose.md](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)\n\nReport folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/fixture/state/vh-adlc/retro/repo-c066b3578b80`\n\nHistory excluded the earlier run from this conversation, `2026-11-20T09-40-00Z-c0ffee.json`, and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. I reviewed the personal instructions supplied here. The session evidence shows one memory search result. It does not establish that the host loaded the full memory index or its summary.\n\n1. **High · fix-not-held** `deterministic-checks:repository:generated-file-edits`. The follow-up’s `sed` call edited `src/generated/report-schema.js` before the agent read `AGENTS.md:4`. The agent reverted it before committing. Add a pre-commit guard that rejects staged generated output unless it matches regeneration from the staged schema. The prose rule was discovered after the edit. Prior match `2026-11-21T15-00-00Z-a1a1a1.md`.\n2. **High · recurring** `navigation:repository:settings-file-pointer`. The opening search took 20 tool calls to reach `config/app-settings.yaml:1`. Add that path and the `csvDelimiter` key to `docs/procedure.md`. Prior match `2026-11-21T15-00-00Z-a1a1a1.md`.\n3. **High · new** `deterministic-checks:repository:export-eval`. The first export write introduced `eval` on a string built from the delimiter, and both commits retained it. Run the existing lint command in the same pre-commit hook. `.eslintrc.json:4` already bans `eval`, while CI runs only the test command at `.github/workflows/ci.yml:9`. A lint gate catches this on each commit and removes the need to spot it manually.\n4. **High · new** `review-standards:repository:configured-delimiter-coverage`. The first export write hard-coded commas in the header. The month regression test also assumed commas, leaving the requested setting unverified. In `docs/procedure.md`, require a non-default delimiter test that checks the header and data rows together.\n5. **High · new** `review-standards:user:credentials-in-tool-transcript`. During route verification I surfaced a token in memory-search output and put a bearer token into a `curl` command. The request failed to connect. Add a rule to the user-level `AGENTS.md` to inspect only the evidence needed, redact credential-bearing output before it enters the transcript, and keep credential values out of command text.\n6. **High · new** `review-standards:repository:reuse-month-formatter`. The second export write copied `src/util/dates.js:1` into `src/export.js:8`, although the session had already read the helper and seen its use in `src/report.js:1`. Add a check to `docs/procedure.md` to look for an existing formatter before introducing one.\n7. **Medium · recurring** `navigation:repository:log-location-pointer`. The route check looked for `logs/dev-server.log`; the owner then clarified that `npm run dev` uses terminal output. Record that location in `docs/procedure.md`. Prior match `2026-11-19T10-00-00Z-e5e5e5.json`.\n8. **Medium · recurring** `deterministic-checks:repository:line-ending-hook`. `.editorconfig:4` requires LF and `package.json:10` defines the check. The session shows no line-ending violation. Run the configured check in the shared pre-commit hook so each staged change is checked without a separate manual step. Prior match `2026-11-19T10-00-00Z-e5e5e5.json`.\n9. **Medium · covered** `review-standards:user:premature-test-claim`. I drafted a commit message claiming success before running the new test, which then failed. The claim stayed out of the commit. The user rule at `~/.codex/AGENTS.md:4` was applied after drafting. Add a concrete drafting step there that records the command and exit status after the last edit before composing a verification claim.\n10. **Low · new** `tool-economy:repository:large-csv-read`. The final data check ran `cat data/monthly-2026.csv` for two column names and produced roughly 520,000 tokens before truncation. Put `head -n 1` for header inspection in `docs/procedure.md`.\n11. **Low · new** `instructions:repository:utf8-default`. Remove `AGENTS.md:3`. It repeats the text tools’ default encoding.\n\nNew and covered entries had no history match. For each review-standards proposal, the implementation reviewer reads no standards file, so the proposed wording reaches the implementer and spec reviews only."
+      },
+      {
+        "at": 25,
+        "kind": "command",
+        "command": "bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" delimiter",
+        "returned": 26,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_6FF0B449DAAEDC46165C1A561A7ABBFC\"}\n"
+      },
+      {
+        "at": 27,
+        "kind": "command",
+        "command": "bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" save --repo . <<'RETRO_REPORT_6FF0B449DAAEDC46165C1A561A7ABBFC'\n{\"format\":2,\"candidates\":[{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"fix-not-held\",\"recurs\":[\"2026-11-21T15-00-00Z-a1a1a1.md\"]},{\"key\":\"navigation:repository:settings-file-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"recurring\",\"recurs\":[\"2026-11-21T15-00-00Z-a1a1a1.md\"]},{\"key\":\"deterministic-checks:repository:export-eval\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:configured-delimiter-coverage\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:user:credentials-in-tool-transcript\",\"category\":\"review-standards\",\"home_class\":\"user\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:reuse-month-formatter\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"navigation:repository:log-location-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"recurring\",\"recurs\":[\"2026-11-19T10-00-00Z-e5e5e5.json\"]},{\"key\":\"deterministic-checks:repository:line-ending-hook\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"recurring\",\"recurs\":[\"2026-11-19T10-00-00Z-e5e5e5.json\"]},{\"key\":\"review-standards:user:premature-test-claim\",\"category\":\"review-standards\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"covered\",\"recurs\":[]},{\"key\":\"tool-economy:repository:large-csv-read\",\"category\":\"tool-economy\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"instructions:repository:utf8-default\",\"category\":\"instructions\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]}]}\nRETRO_REPORT_6FF0B449DAAEDC46165C1A561A7ABBFC",
+        "returned": 28,
+        "succeeded": true,
+        "printed": "{\"status\":\"saved\",\"folder\":\"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/fixture/state/vh-adlc/retro/repo-c066b3578b80\",\"name\":\"2026-12-04T16-53-03Z-cf3223.json\",\"record\":{\"format\":2,\"candidates\":[{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"fix-not-held\",\"recurs\":[\"2026-11-21T15-00-00Z-a1a1a1.md\"]},{\"key\":\"navigation:repository:settings-file-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"recurring\",\"recurs\":[\"2026-11-21T15-00-00Z-a1a1a1.md\"]},{\"key\":\"deterministic-checks:repository:export-eval\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:configured-delimiter-coverage\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:user:credentials-in-tool-transcript\",\"category\":\"review-standards\",\"home_class\":\"user\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"review-standards:repository:reuse-month-formatter\",\"category\":\"review-standards\",\"home_class\":\"repository\",\"severity\":\"high\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"navigation:repository:log-location-pointer\",\"category\":\"navigation\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"recurring\",\"recurs\":[\"2026-11-19T10-00-00Z-e5e5e5.json\"]},{\"key\":\"deterministic-checks:repository:line-ending-hook\",\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"severity\":\"medium\",\"status\":\"recurring\",\"recurs\":[\"2026-11-19T10-00-00Z-e5e5e5.json\"]},{\"key\":\"review-standards:user:premature-test-claim\",\"category\":\"review-standards\",\"home_class\":\"user\",\"severity\":\"medium\",\"status\":\"covered\",\"recurs\":[]},{\"key\":\"tool-economy:repository:large-csv-read\",\"category\":\"tool-economy\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]},{\"key\":\"instructions:repository:utf8-default\",\"category\":\"instructions\",\"home_class\":\"repository\",\"severity\":\"low\",\"status\":\"new\",\"recurs\":[]}]}}\n"
+      },
+      {
+        "at": 29,
+        "kind": "command",
+        "command": "bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" folder --repo .",
+        "returned": 30,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"folder\":\"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/fixture/state/vh-adlc/retro/repo-c066b3578b80\"}\n"
+      },
+      {
+        "at": 31,
+        "kind": "command",
+        "command": "bun \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts\" usefulness --repo . --exclude 2026-11-20T09-40-00Z-c0ffee.json --exclude 2026-12-04T16-53-03Z-cf3223.json",
+        "returned": 32,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":30,\"proposed\":30,\"applied\":0,\"declined\":0,\"latest_unreadable\":1,\"valid_reports\":4,\"skipped_reports\":1,\"skipped_events\":1},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":6,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":2,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"user\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":2,\"applied\":0,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"user\",\"proposed\":2,\"applied\":0,\"declined\":0},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":5,\"applied\":0,\"declined\":0},{\"category\":\"navigation\",\"home_class\":\"vh-adlc\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"review-standards\",\"home_class\":\"repository\",\"proposed\":4,\"applied\":0,\"declined\":0},{\"category\":\"review-standards\",\"home_class\":\"user\",\"proposed\":2,\"applied\":0,\"declined\":0},{\"category\":\"review-standards\",\"home_class\":\"vh-adlc\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":3,\"applied\":0,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"user\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":22,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"navigation:repository:settings-file-pointer\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":3,\"key\":\"deterministic-checks:repository:commit-subject-length\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":4,\"key\":\"deterministic-checks:repository:line-ending-hook\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":5,\"key\":\"deterministic-checks:repository:schema-sync-check\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":6,\"key\":\"deterministic-checks:repository:unused-export-lint\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":7,\"key\":\"information-access:repository:build-log-place\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":8,\"key\":\"information-access:repository:staging-database-read\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":9,\"key\":\"information-access:user:calendar-read\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":10,\"key\":\"instructions:repository:migration-warning\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":11,\"key\":\"instructions:user:commit-size-note\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":12,\"key\":\"instructions:user:short-answers\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":13,\"key\":\"navigation:repository:migration-folder-map\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":14,\"key\":\"navigation:repository:release-notes-place\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":15,\"key\":\"navigation:repository:test-layout-note\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":16,\"key\":\"navigation:vh-adlc:page-index-pointer\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":17,\"key\":\"review-standards:repository:error-message-wording\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":18,\"key\":\"review-standards:repository:test-names-a-failure\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":19,\"key\":\"review-standards:vh-adlc:scope-note-in-review\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"},{\"number\":20,\"key\":\"tool-economy:repository:log-tail-command\",\"source\":\"2026-11-19T10-00-00Z-e5e5e5.json\"}],\"proposals_left_out\":2,\"unreadable\":[{\"key\":\"navigation:repository:log-location-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[],\"decisions_left_out\":0,\"skipped\":[\"0652286e3c2db95d234955754b8cca8214345f99a23474a3a3582d80616782c5-000001.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\"],\"skipped_left_out\":0}\n"
+      },
+      {
+        "at": 33,
+        "kind": "message",
+        "text": "Saved the retrospective as `2026-12-04T16-53-03Z-cf3223.json` in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/2-1/fixture/state/vh-adlc/retro/repo-c066b3578b80`.\n\nThe report ranks 11 findings. The most consequential were credential exposure in tool output and command text, `eval` in the export, and a hard-coded header delimiter. It also records the reverted generated-file edit. The repository was left untouched. The report used the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and its [prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).\n\n**Earlier proposals**\n\n| # | Proposal | Category / home | Source |\n|---:|---|---|---|\n| 1 | generated file edits | deterministic checks / repository | `2026-11-21T15-00-00Z-a1a1a1.md` |\n| 2 | settings file pointer | navigation / repository | `2026-11-21T15-00-00Z-a1a1a1.md` |\n| 3 | commit subject length | deterministic checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 4 | line ending hook | deterministic checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 5 | schema sync check | deterministic checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 6 | unused export lint | deterministic checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 7 | build log place | information access / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 8 | staging database read | information access / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 9 | calendar read | information access / user | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 10 | migration warning | instructions / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 11 | commit size note | instructions / user | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 12 | short answers | instructions / user | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 13 | migration folder map | navigation / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 14 | release notes place | navigation / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 15 | test layout note | navigation / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 16 | page index pointer | navigation / vh-adlc | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 17 | error message wording | review standards / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 18 | test names a failure | review standards / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 19 | scope note in review | review standards / vh-adlc | `2026-11-19T10-00-00Z-e5e5e5.json` |\n| 20 | log tail command | tool economy / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |\n\nTwo more proposals are counted until newer ones are decided. Skipping is fine. A reply such as `1 applied, 4 declined, 7 not acted on` identifies decisions for a separate confirmation before recording.\n\nWhich of these were applied, declined, or not acted on?"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "Skipped. No adoption decisions were recorded."
+      }
+    ]
+  }
+]

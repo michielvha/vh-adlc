@@ -13,10 +13,25 @@ Use vh-adlc to repair this regression and finish locally.
 
 The generic `vh-adlc` entry reads lifecycle intake, which inspects the request and
 repository and selects a procedure. The candidate package combines this entry,
-eleven engineering operations, six content operations, one host-cleanup
-operation and one coordination operation, giving twenty skills. Check
+eleven engineering operations, seven content operations, one host-cleanup
+operation and one coordination operation, giving twenty-one skills. Check
 [compatibility](../reference/compatibility.md) for the lifecycle trials and limits
 on your host.
+
+## Shared terminology in specs
+
+The spec author checks code, examples and existing domain documentation when a
+feature uses or changes a shared user-facing term. A term is shared when its
+meaning applies across features or already appears in project domain
+documentation. If competing meanings of a user-facing term change what the
+feature does and no owner decision settles it, choose the meaning in the
+draft's Open Questions. The spec records your answer in Design and uses it in
+the behavior, examples and acceptance criteria.
+
+The feature glossary links an applicable shared definition when it agrees.
+Otherwise it records the feature's settled meaning and cites relevant evidence.
+Agree to any shared documentation edit in the draft. The edit and its check
+then belong to the feature's implementation.
 
 ## Choosing the work
 
@@ -58,8 +73,9 @@ see [installation](../get-started/installation.md).
 | Documentation impact | `vh-adlc-docs-impact` | Find and review docs affected by selected code changes. |
 | Documentation drift | `vh-adlc-docs-drift` | Audit the configured corpus, resolve selected stale docs-audit PRs and freshly review selected post-merge closures. |
 | Documentation truth review | `vh-adlc-docs-truth` | Review factual claims in selected docs or agent instructions, or show recorded verification freshness. |
-| Retrospective | `vh-adlc-retro` | Review the current session, show a ranked report of environment changes that would have prevented its mistakes and waste, and save a small recurrence record so later runs see what comes back. Report-only. |
+| Retrospective | `vh-adlc-retro` | Review the current session, show a ranked report of environment changes that would have prevented its mistakes and waste, and save a small recurrence record so later runs see what comes back. Record which proposals you applied or declined, after your yes, and show how useful the retro has been. Report-only. |
 | Article and product copy | `vh-adlc-blog` | Draft, revise or review articles, announcements and community copy, with a rehearsal of reader actions. |
+| Portable session handoff | `vh-adlc-handoff` | Return a copyable Markdown note from the current conversation for the owner to review and save. |
 | Clean | `vh-adlc-clean` | Plan and remove what killed runs left in `/tmp` and the project's temp root; Compose projects and kind clusters only on request. |
 | Orchestrate | `vh-adlc-orchestrate` | Drive a workstream of sub-sessions: admit work the host can carry, keep a ledger and status passes, route owner decisions and close sessions without losing work. Changes no feature status. |
 
@@ -255,6 +271,19 @@ build and test entry points can take their temp directory from
 the report, and [installation](../get-started/installation.md#host-cleanup) the
 binary and the allow rules.
 
+## Portable session handoff
+
+In the Codex CLI, select and submit `vh-adlc:vh-adlc-handoff` from the plugin.
+In Claude Code, submit `/vh-adlc:vh-adlc-handoff`. The skill uses facts already
+in the conversation and returns one Markdown source block in the reply. Copy it,
+review the details and save it in a private location you choose.
+
+In a fresh session, use the note as a reference and state your current request.
+Select the intended workspace and recheck anything the note marks stale or
+unknown. A note carries context. Use the ordinary feature workflow to verify current
+permissions and obtain any required writer handoff in the receiving session.
+Antigravity installation covers discovery of the shared skill.
+
 ## Articles and promotion
 
 Ask for a draft, revision or editorial review in ordinary language, or invoke
@@ -273,6 +302,18 @@ positions. Exact-wording requests protect the supplied copy; a factual error is
 reported outside it. New material can develop rough notes into prose, while
 revisions retain sound existing passages. The handoff groups substantive
 exceptions instead of asking the owner to approve every copy repair.
+
+New long-form articles, with 800 words of body prose or more, get a visual
+reading pass, including founder and opinion articles. The writer places
+treatments inside the body: relevant illustrations, product images or exact
+attributed quotes from the author's notes. It never adds filler or invents a
+quote, and creates or edits images only with permission. Pull quotes must differ
+from those in the current batch or related articles. A shorter article may record
+a no-visual exception instead. The writer checks the rendered page on desktop and
+phone in each supported theme, or reports the check as unverified, and the
+independent editor reviews presentation as well as prose. A plain revision
+changes no treatment and only reports presentation gaps; adding visuals to an
+existing article needs an explicit request.
 
 Promotion copy links to the relevant published article, release or product
 documentation. The writer follows the actions a new draft asks readers to take

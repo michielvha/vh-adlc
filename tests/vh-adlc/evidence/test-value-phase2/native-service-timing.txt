@@ -1,0 +1,7 @@
+bun 1.4.3, linux, load 2.49
+round 1 b5391442: 18.4 ms per call
+round 1 32268985: 13.2 ms per call
+round 2 b5391442: 19.2 ms per call
+round 2 32268985: 13.6 ms per call
+round 3 b5391442: 19.6 ms per call
+round 3 32268985: 13.5 ms per call

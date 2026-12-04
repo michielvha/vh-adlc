@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { rmSync } from "node:fs";
 import * as journalModule from "../../../plugins/vh-adlc/scripts/docs-drift/journal";

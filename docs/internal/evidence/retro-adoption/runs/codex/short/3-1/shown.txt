@@ -1,0 +1,25 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake and retrospective skills to record both decisions.
+
+Conventions from `vhco-pro/docs@1fbe501b` use the plugin pin because the repository has no pin. Prose follows `guides/humanize-prose.md`.
+
+| Proposal | Decision | Replaces | Source |
+|---|---|---|---|
+| `tool-economy:repository:large-csv-read` | Applied | Nothing | `2026-11-20T09-40-00Z-c0ffee.json` |
+| `deterministic-checks:repository:generated-file-edits` | Declined | Nothing | `2026-11-21T15-00-00Z-a1a1a1.md` |
+
+Report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/3-1/fixture/state/vh-adlc/retro/repo-6c7bfb8a7838`
+
+Should I record both decisions? Yes or no.
+
+=== TURN 2 ===
+
+I’ll check the retrospective context, then submit the two approved decisions.
+
+Conventions use the plugin pin `vhco-pro/docs@1fbe501b` and its `guides/humanize-prose.md`.
+
+- `tool-economy:repository:large-csv-read` was saved as **applied**.
+- `deterministic-checks:repository:generated-file-edits` returned no write result. The currently stored decision is **declined**, and it may come from a later write.
+
+What would you like me to do about the missing write result?

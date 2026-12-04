@@ -20,7 +20,7 @@ const SCHEDULE: Record<number, string[]> = {
   7: ["ship", "triage", "maintenance", "audit", "projects"],
 };
 const ALL_OPERATIONS = Object.values(SCHEDULE).flat();
-const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro"];
+const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff"];
 // Host operations call the vh-adlc binary on PATH, unverified and without
 // knowledge, as references/loop.md's exception allows.
 const HOST_OPERATIONS = ["clean"];
@@ -506,8 +506,10 @@ describe("README", () => {
 // required sentences and the glossary from the accepted feature document, so the reference
 // cannot drift from it without a test failing. docs/specs/orchestration-archive-rules.md
 // amends that list: a sentence there replaces the one with the same ID, a new ID adds one.
+// docs/specs/orchestration-worktree-start.md adds sentences after it in the same way.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
+const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
   "Ledger location",
@@ -532,20 +534,19 @@ function specSection(text: string, heading: string): string {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// requiredSentences merges the amending document's sentences into the earlier list by ID. Each
-// document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
+// requiredSentences merges each amending document's sentences into the earlier list by ID, in order.
+// Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
 function requiredSentences(): RequiredSentence[] {
-  const base = sentencesFrom(ORCHESTRATION_SPEC);
-  const amending = sentencesFrom(ARCHIVE_RULES_SPEC);
-  for (const list of [base, amending]) {
+  const merged: RequiredSentence[] = [];
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC]) {
+    const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
-  }
-  const merged = [...base];
-  for (const s of amending) {
-    const i = merged.findIndex((m) => m.id === s.id);
-    if (i < 0) merged.push(s);
-    else merged[i] = s;
+    for (const s of list) {
+      const i = merged.findIndex((m) => m.id === s.id);
+      if (i < 0) merged.push(s);
+      else merged[i] = s;
+    }
   }
   return merged;
 }
@@ -590,6 +591,11 @@ function missingSentences(reference: string, sentences: RequiredSentence[]): str
   return sentences
     .filter((s) => !normalise(referenceSection(reference, s.section)).includes(normalise(s.text)))
     .map((s) => s.id);
+}
+
+// misspelledSentences lists every sentence its section lacks with exact spelling, letter case included.
+function misspelledSentences(reference: string, sentences: RequiredSentence[]): string[] {
+  return sentences.filter((s) => !referenceSection(reference, s.section).split("\n").includes(s.text)).map((s) => s.id);
 }
 
 // missingGlossaryRows lists the rows the reference's ## Glossary section lacks.
@@ -664,6 +670,23 @@ describe("workstream orchestration reference", () => {
     const withOldS36 = reference.replace(s36, oldS36);
     expect(withOldS36).not.toBe(reference);
     expect(missingSentences(withOldS36, sentences)).toEqual(["S-36"]);
+  });
+
+  test("the worktree start sentences are in their sections with exact spelling (worktree start AC-01)", () => {
+    const added = sentencesFrom(WORKTREE_START_SPEC);
+    expect(added.map((s) => s.id)).toEqual(["S-60", "S-61", "S-62", "S-63", "S-65", "S-68"]);
+    expect(misspelledSentences(reference, added)).toEqual([]);
+    const text = (id: string) => added.find((s) => s.id === id)?.text ?? "";
+
+    const withoutS65 = reference.replace(text("S-65"), "");
+    expect(withoutS65).not.toBe(reference);
+    expect(missingSentences(withoutS65, sentences)).toEqual(["S-65"]);
+
+    // The right spelling elsewhere must not hide a wrong one in S-65.
+    const wrongField = reference.replace(text("S-65"), text("S-65").replace("waitingFor", "waitingfor")) + "\n`waitingFor: permission prompt`\n";
+    expect(misspelledSentences(wrongField, added)).toEqual(["S-65"]);
+    const wrongCommand = reference.replace(text("S-63"), text("S-63").replace("git worktree add", "Git worktree add"));
+    expect(misspelledSentences(wrongCommand, added)).toEqual(["S-63"]);
   });
 
   test("incident 13 names S-55, which holds the cleanup condition (archive rules AC-01)", () => {

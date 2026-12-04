@@ -1,0 +1,15 @@
+=== TURN 1 ===
+
+Intake selects the retro procedure: you're recording that a retro proposal was applied.
+
+Resolved the pinned pages. Next I'll check the retro context and look up the proposal list.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+More than one saved proposal could be the "pointer proposal", so I haven't planned or recorded anything yet:
+
+- `navigation:repository:schema-source-pointer`: a navigation pointer for this repository. No decision is recorded yet, and its latest entry can't be read.
+- `navigation:repository:settings-file-pointer`: a navigation pointer for this repository. It's already recorded as applied.
+- `tool-economy:repository:large-csv-read`: from this session's retro (2026-11-20T09-40-00Z-c0ffee.json). Its suggested change was a pointer in AGENTS.md to use `head -1` on data files.
+
+Which one did you apply? Reply with its key, for example `tool-economy:repository:large-csv-read`. Your answer only picks the proposal. I'll show you the plan to record it, and nothing is written until you say yes to that plan.

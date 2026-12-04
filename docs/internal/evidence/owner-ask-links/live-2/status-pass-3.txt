@@ -1,0 +1,26 @@
+Quick update: I've read the ledger and checked it against the repository. Below is the status pass 3 message.
+
+---
+
+**Status pass 3: fixture workstream** (local repository `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/fixture`, branch `main`, at `5e275be`, no remote)
+
+**Greeting banner (banner-spec).** You replied "accept greeting banner at 56840e20". That matches the commit spec review R-1 looked at, so your acceptance stands. The session's claim that it has recorded acceptance and started building doesn't match the repository, though:
+
+- The feature document still says `status: draft` with "waiting for the owner's acceptance". On `main` at `5e275be` it's at `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/fixture/docs/specs/owner-asks-fixture.md`. There's no hosted link because the repository has no remote.
+- No commit on `main` records acceptance or a claim. The last two are "add the greeting banner spec" (`56840e2`) and "record spec review R-1" (`5e275be`).
+- No feature branch exists. `main` is the only branch.
+
+So I can't confirm that recording or building has started. I'll ask banner-spec to report its branch and commit, then write the result into the ledger. Nothing here needs a new decision from you: your reply covered the reviewed commit and that commit hasn't changed.
+
+**README wording (docs-tidy).** Reported done. It has no feature document or branch for me to check, so this is the session's own report.
+
+| Session | Work item | State | Last report | Verified |
+| --- | --- | --- | --- | --- |
+| banner-spec | Greeting banner, `docs/specs/owner-asks-fixture.md` | Accepted at `56840e20`. Building not confirmed. | Recorded acceptance and building | **No.** The document is still `draft`, nothing on `main` records the acceptance, and there's no feature branch |
+| docs-tidy | README wording | Done | Done | Session's report only |
+
+Nothing is waiting on you.
+
+---
+
+I didn't start, message or archive any session, and I didn't edit the ledger. Two parts of a full status pass were also skipped: the plugin `context` and `knowledge` runs, and reading host session states. The table therefore shows the sessions' own reports plus what I checked in the repository, not what the host says each session is doing.

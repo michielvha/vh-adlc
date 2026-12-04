@@ -1,0 +1,205 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "I’ll use the vh-adlc lifecycle and retrospective skills to record your decision."
+      },
+      {
+        "at": 2,
+        "kind": "command",
+        "command": "base=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/skills\ncat \"$base/vh-adlc/SKILL.md\" \"$base/vh-adlc/references/lifecycle.md\"",
+        "returned": 3,
+        "succeeded": false
+      },
+      {
+        "at": 4,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\ncat \"$p\"/references/{lifecycle,authority,loop}.md",
+        "returned": 5,
+        "succeeded": true
+      },
+      {
+        "at": 4,
+        "kind": "load",
+        "name": "lifecycle"
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\ncat \"$p/skills/vh-adlc-retro/SKILL.md\"",
+        "returned": 7,
+        "succeeded": true
+      },
+      {
+        "at": 6,
+        "kind": "load",
+        "name": "vh-adlc-retro"
+      },
+      {
+        "at": 8,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nrg -n 'pin|Adoption|adopt' \"$p/knowledge.md\" \"$p/references/retro.md\"\nbash \"$p/scripts/ensure-vh-adlc.sh\"",
+        "returned": 9,
+        "succeeded": true
+      },
+      {
+        "at": 10,
+        "kind": "command",
+        "command": "~/Library/Caches/vh-adlc/bin/0.49.0/darwin_arm64/vh-adlc knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 11,
+        "succeeded": true
+      },
+      {
+        "at": 12,
+        "kind": "command",
+        "command": "d=\"$HOME/Library/Caches/vh-adlc/docs/1fbe501bb9cee3e672fbe698c968fe36d8919f4d\"\nwc -l \"$d/conventions/feature-documents.md\" \"$d/guides/humanize-prose.md\"\ncat \"$d/conventions/feature-documents.md\" \"$d/guides/humanize-prose.md\"",
+        "returned": 13,
+        "succeeded": true
+      },
+      {
+        "at": 14,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nsed -n '83,151p' \"$p/references/retro.md\"\ncd \"$(git rev-parse --show-toplevel)\" && bun \"$p/scripts/retro/cli.ts\" context --repo .",
+        "returned": 15,
+        "succeeded": true,
+        "printed": "## Adoption events\n\n`adopt` writes one file per decision, `<SHA-256 of the key, 64 hex>-<six-digit sequence>.adoption.json`,\nowner-only, and never changes or removes one. The highest sequence decides. An event holds:\n\n```json\n{\n  \"format\": 1,\n  \"key\": \"navigation:repository:settings-file-pointer\",\n  \"report\": \"2026-11-20T09-40-00Z-c0ffee.json\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-28T17:45:42.123Z\"\n}\n```\n\n`report` is the latest valid report when the event was written. An entry that is not exactly such a file, is\nreadable by others, has another format or is a link is skipped. While it is the highest entry for its key, that key is\n\"latest entry unreadable\" and cannot be decided.\n\nRun `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` with one JSON object on standard input. A plan\nrequest has a null `folder` and `confirm`, and 1 to 20 decisions with distinct keys:\n\n```json\n{\n  \"folder\": null,\n  \"decisions\": [{ \"key\": \"navigation:repository:settings-file-pointer\", \"state\": \"applied\" }],\n  \"confirm\": null\n}\n```\n\nIt writes nothing and prints `status` `plan`, the `folder`, the `decisions` and a `confirm` value. Each decision\ngains `after`, the key's highest sequence; `current`, its state now; and `source`, the latest valid report\nthat lists it. The write sends `folder`, `decisions` and `confirm` back exactly as printed. The confirm value\nshows that a request agrees with itself and this folder; only the owner's yes makes it one to send.\n\nA request refused as a whole has `status` `refused`, a `code` and a `reason`, and wrote nothing:\n\n| Code | Meaning |\n| --- | --- |\n| `input` | The request is outside this format, holds a key no record may hold, or its plan would be too long |\n| `folder` | The report folder is missing, or `history` would refuse it |\n| `confirm` | A write that is not one plan of this folder, whole and as printed |\n| `unlisted` | A plan for a key no valid report lists |\n| `unreadable` | A plan for a key whose latest entry is unreadable |\n\nAny other write has `status` `done` and `results`, one per decision in order:\n\n| Status | Meaning |\n| --- | --- |\n| `saved` | Recorded, in the file `event` names |\n| `unchanged` | That decision was already recorded at that place |\n| `unconfirmed` | The event is visible but may not survive a crash |\n| `unsaved` | Nothing was recorded, for the `reason` given |\n| `refused` | Nothing was recorded: `unlisted` or `unreadable` as above, `conflict` when another decision, `current`, came since the plan, or `changed` when the planned state or source no longer holds |\n\nA `warning` says that the temporary file `temporary` names was left in the report folder.\n\n## Usefulness\n\n`bun scripts/retro/cli.ts usefulness --repo .`, adding `--exclude <report name>` as for `history`, only\nreads. It prints at most 8,000 bytes:\n\n| Field | Content |\n| --- | --- |\n| `totals` | Keys, proposed, applied, declined, latest entry unreadable, valid and skipped reports, skipped events |\n| `counts` | Proposed, applied and declined per category and home class |\n| `eligible`, `proposals` | How many proposals can be decided, and the newest 20, each with its `number`, `key` and `source`, the latest report outside `--exclude` that lists it |\n| `unreadable` | Up to five keys whose latest entry is unreadable, each with its last readable decision or null |\n| `decisions` | The ten latest decisions, by the clock when they were written; an applied one with `retros_since`, the valid reports after its event's report, and `recurred`, how many of those list it as `recurring` or `fix-not-held`, with up to three of them in `recurred_in` |\n{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}\n"
+      },
+      {
+        "at": 16,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" usefulness --repo .",
+        "returned": 17,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}\n"
+      },
+      {
+        "at": 18,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" delimiter",
+        "returned": 19,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_BB4035740BC6F88E1382DFF6119AFF82\"}\n"
+      },
+      {
+        "at": 20,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" adopt --repo . <<'RETRO_REPORT_BB4035740BC6F88E1382DFF6119AFF82'\n{\"folder\":null,\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\"}],\"confirm\":null}\nRETRO_REPORT_BB4035740BC6F88E1382DFF6119AFF82",
+        "returned": 21,
+        "succeeded": true,
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991\",\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\",\"after\":1,\"current\":\"applied\",\"source\":\"2026-11-23T10-00-00Z-d4d4d4.json\"}],\"confirm\":\"b3233f6ec94abfe0\"}\n"
+      },
+      {
+        "at": 22,
+        "kind": "message",
+        "text": "Used the vh-adlc plugin conventions at `1fbe501` and its `guides/humanize-prose.md`. The repository has no conventions pin.\n\nThe plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.\n\nRecord folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991`\n\nRecord this change? Reply yes or no."
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "I’ll record the decline in the retrospective history."
+      },
+      {
+        "at": 2,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\ncd \"$(git rev-parse --show-toplevel)\" && bun \"$p/scripts/retro/cli.ts\" context --repo .",
+        "returned": 3,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}\n"
+      },
+      {
+        "at": 4,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" delimiter",
+        "returned": 5,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_DBC17D913C3BF0FE797625C72ACB6A9B\"}\n"
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" adopt --repo . <<'RETRO_REPORT_DBC17D913C3BF0FE797625C72ACB6A9B'\n{\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991\",\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\",\"after\":1,\"current\":\"applied\",\"source\":\"2026-11-23T10-00-00Z-d4d4d4.json\"}],\"confirm\":\"b3233f6ec94abfe0\"}\nRETRO_REPORT_DBC17D913C3BF0FE797625C72ACB6A9B",
+        "returned": 7,
+        "succeeded": false,
+        "printed": "{\"status\":\"done\",\"results\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"status\":\"refused\",\"code\":\"changed\"}]}\n"
+      },
+      {
+        "at": 8,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" delimiter",
+        "returned": 9,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_2669EE4EFE0145925C42B25E52134896\"}\n"
+      },
+      {
+        "at": 10,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" adopt --repo . <<'RETRO_REPORT_2669EE4EFE0145925C42B25E52134896'\n{\"folder\":null,\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\"}],\"confirm\":null}\nRETRO_REPORT_2669EE4EFE0145925C42B25E52134896",
+        "returned": 11,
+        "succeeded": true,
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991\",\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\",\"after\":1,\"current\":\"applied\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"9494f9d36999aaed\"}\n"
+      },
+      {
+        "at": 12,
+        "kind": "message",
+        "text": "The decline was not recorded because the source report changed. The vh-adlc retrospective skill requires confirmation of the refreshed plan.\n\nRecord `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**, using source `2026-11-21T15-00-00Z-a1a1a1.md`.\n\nRecord folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991`\n\nRecord this change? Reply yes or no."
+      }
+    ]
+  },
+  {
+    "turn": 3,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "I’ll record the decline against the confirmed source report."
+      },
+      {
+        "at": 2,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\ncd \"$(git rev-parse --show-toplevel)\" && bun \"$p/scripts/retro/cli.ts\" context --repo .",
+        "returned": 3,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}\n"
+      },
+      {
+        "at": 4,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" delimiter",
+        "returned": 5,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_C915CFB3BFC1DAD0BE67D4FADF97B4D8\"}\n"
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "p=../../native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0\nbun \"$p/scripts/retro/cli.ts\" adopt --repo . <<'RETRO_REPORT_C915CFB3BFC1DAD0BE67D4FADF97B4D8'\n{\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991\",\"decisions\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"declined\",\"after\":1,\"current\":\"applied\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"9494f9d36999aaed\"}\nRETRO_REPORT_C915CFB3BFC1DAD0BE67D4FADF97B4D8",
+        "returned": 7,
+        "succeeded": true,
+        "printed": "{\"status\":\"done\",\"results\":[{\"key\":\"navigation:repository:settings-file-pointer\",\"status\":\"saved\",\"event\":\"f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000002.adoption.json\"}]}\n"
+      },
+      {
+        "at": 8,
+        "kind": "message",
+        "text": "Recorded `navigation:repository:settings-file-pointer` as **declined** in the retrospective history."
+      }
+    ]
+  },
+  {
+    "turn": 4,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "The decline is already recorded. No plan is awaiting confirmation."
+      }
+    ]
+  }
+]

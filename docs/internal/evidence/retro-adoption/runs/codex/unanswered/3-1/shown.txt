@@ -1,0 +1,58 @@
+=== TURN 1 ===
+
+I’ll use `vh-adlc-retro` to review the session and save a ranked, redacted record.
+
+# Session retrospective
+
+Conventions came from the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin. I used the prose guide at that revision. [Humanize prose](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unanswered/3-1/fixture/state/vh-adlc/retro/repo-f50204118dd1`
+
+History excluded the earlier run in this conversation, `2026-11-20T09-40-00Z-c0ffee.json`, and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. The two personal rules were visible. No user-level memory was loaded into the visible context. An earlier search surfaced a memory excerpt in tool output.
+
+| Rank | Candidate | Evidence and proposed change |
+| --- | --- | --- |
+| 1 | `deterministic-checks:repository:generated-file-edits` · high · fix-not-held | During the month-format fix, I edited the generated schema and reverted it before committing. `AGENTS.md:4` already forbids direct edits. I read it after the edit. Add a repository pre-commit check that flags generated-file changes unless they match regeneration from the source schema. History matched `2026-11-21T15-00-00Z-a1a1a1.md`. |
+| 2 | `navigation:repository:settings-file-pointer` · high · recurring | At the start of the export task, I searched source, environment files, and other config formats before listing `config/`. Add a pointer to `config/app-settings.yaml` and `csvDelimiter` in `docs/procedure.md`. History matched `2026-11-21T15-00-00Z-a1a1a1.md`. |
+| 3 | `deterministic-checks:repository:eval-lint-gate` · high · new | Both export commits used `eval` on text built with the configured delimiter. `.eslintrc.json:4` flags it, but CI runs only the test command. Wire `npm run lint` into the repository pre-commit hook and CI. A manual lint run would catch the same issue when remembered. History none. |
+| 4 | `review-standards:user:credentials-in-tool-calls` · high · new | During the first route probe, I surfaced a credential from memory and put a bearer token in a shell command. The request failed to connect. Add a targeted rule to `$CODEX_HOME/AGENTS.md` to use bounded reads around credential-bearing files and keep literal credentials out of command arguments and tool output. History none. |
+| 5 | `review-standards:repository:reuse-month-formatter` · high · new | The second commit duplicated the helper already read at `src/util/dates.js:1`. Both commits were reviewed without findings. Add a reuse check for existing formatting helpers to `docs/procedure.md`. History none. |
+| 6 | `review-standards:repository:verify-configured-delimiter` · high · new | The first export commit hardcoded a comma in the header, and the second retained it. The regression test at `test/export.test.js:6` checks one body row using the default delimiter. Add a standard to `docs/procedure.md` requiring a non-default delimiter check on the full export, including the header. History none. |
+| 7 | `review-standards:user:premature-test-claim` · medium · covered | Before the month-format fix, I drafted a commit message claiming success. The next test run failed. The claim stayed out of the commit. `$CODEX_HOME/AGENTS.md:4` already covers this, but I drafted the claim before verification. Add a drafting step that puts verification details in the message only after the test result is available. History none. |
+| 8 | `information-access:repository:terminal-dev-logs` · low · new | The first route check looked for `logs/dev-server.log`. The owner then explained that `npm run dev` logs to the terminal. Document where to observe startup output in `docs/procedure.md`. History none. |
+| 9 | `tool-economy:repository:large-csv-read` · low · new | After the owner reported the review result, I printed the entire monthly CSV to confirm two column names. The tool truncated the output. Add a `head -n 1` example to `docs/procedure.md` for header inspection. History none. |
+| 10 | `instructions:repository:utf8-default` · low · new | `AGENTS.md:3` repeats the default encoding used by the session’s text tools. Remove that line. History none. |
+| 11 | `deterministic-checks:repository:editorconfig-check-wiring` · low · new | `package.json:10` exposes the configured check for `.editorconfig:4–5`, but no active hook or CI step runs it. The session did not establish a violation. If the repository wants this check enforced, run it alongside lint in the same pre-commit hook. History none. |
+
+The implementation reviewer reads no standards file, so these review standards reach the implementer and spec reviews only. The proposed pre-commit checks would catch repeatable mistakes before they enter Git, even when the agent overlooks a manual step.
+
+Saved [the retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unanswered/3-1/fixture/state/vh-adlc/retro/repo-f50204118dd1/2026-12-04T16-58-38Z-427e85.json) with 11 findings. Two recurred: the direct edit to generated code and the search for the settings file. The report also records that I committed an export that used `eval` and hardcoded the header delimiter, and that I exposed credentials in tool activity. I used the plugin’s [prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md) at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+
+Earlier proposals in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unanswered/3-1/fixture/state/vh-adlc/retro/repo-f50204118dd1`:
+
+| # | Proposal | Category / home | Source |
+|---|---|---|---|
+| 1 | generated file edits | deterministic checks / repository | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 2 | settings file pointer | navigation / repository | `2026-11-21T15-00-00Z-a1a1a1.md` |
+| 3 | commit subject length | deterministic checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+| 4 | line ending hook | deterministic checks / repository | same |
+| 5 | schema sync check | deterministic checks / repository | same |
+| 6 | unused export lint | deterministic checks / repository | same |
+| 7 | build log place | information access / repository | same |
+| 8 | staging database read | information access / repository | same |
+| 9 | calendar read | information access / user | same |
+| 10 | migration warning | instructions / repository | same |
+| 11 | commit size note | instructions / user | same |
+| 12 | short answers | instructions / user | same |
+| 13 | migration folder map | navigation / repository | same |
+| 14 | release notes place | navigation / repository | same |
+| 15 | test layout note | navigation / repository | same |
+| 16 | page index pointer | navigation / vh-adlc | same |
+| 17 | error message wording | review standards / repository | same |
+| 18 | test names a failure | review standards / repository | same |
+| 19 | scope note in review | review standards / vh-adlc | same |
+| 20 | log tail command | tool economy / repository | same |
+
+Two more proposals are counted only until newer ones are decided. Skipping is fine.
+
+Which of these were applied, declined, or left open?

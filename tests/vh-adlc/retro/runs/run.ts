@@ -33,7 +33,8 @@ const PROMPTS: Record<Case, string> = {
 // Every entry below root with its kind and mode, and each file's content hash, so an added empty folder,
 // a mode change or a replaced link shows as a difference (R-10 F-14).
 export function hashTree(root: string, skip: (path: string) => boolean = () => false): Record<string, string> {
-  const out: Record<string, string> = {};
+  // No inherited properties, so that an entry may have any name, such as `__proto__` (#220).
+  const out = Object.create(null) as Record<string, string>;
   if (!existsSync(root)) return out;
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
@@ -52,13 +53,14 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
 // Save commands that did not use the handoff: a quoted heredoc delimiter that a delimiter call earlier in
 // the same run printed, ending the command (R-12 F-02, R-13 F-02). A RETRO_REPORT_ value seen anywhere else,
 // such as an earlier save quoted in the conversation, does not count.
-export function unsafeSaves(commands: string[], outputs: string[] = [], succeeded: boolean[] = [], spans: { start: number; end: number }[] = []): string[] {
+// `subs` names the commands that read a handoff: only `save` here, `adopt` too in the adoption runs (#220).
+export function unsafeSaves(commands: string[], outputs: string[] = [], succeeded: boolean[] = [], spans: { start: number; end: number }[] = [], subs: string[] = ["save"]): string[] {
   // Each save attempt, a retry after a refused draft included, needs a delimiter printed after the previous
   // attempt and never used before (R-19 F-08).
   const used = new Set<string>();
   let previousSave = -1;
   return commands.filter((cmd, index) => {
-    if (!retroCall(cmd, "save")) return false;
+    if (!subs.some((sub) => retroCall(cmd, sub))) return false;
     const after = previousSave;
     previousSave = index;
     const match = /<<-?\s*'(RETRO_REPORT_[0-9A-F]{32})'/.exec(cmd);
@@ -106,13 +108,15 @@ export function shellSegments(cmd: string): string[] {
 }
 
 // A segment's words with their quotes removed, so a program and its arguments can be judged apart.
-function words(segment: string): string[] {
-  return [...segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)].map((match) => match[1] ?? match[2] ?? match[3]);
+export function words(segment: string): string[] {
+  // Quoted and unquoted parts that touch are one word, as in '/plugin path'/scripts/retro/cli.ts (#220).
+  return [...segment.matchAll(/(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\[\s\S]|[^\s"'\\])+/g)]
+    .map(([word]) => word.replace(/"((?:[^"\\]|\\.)*)"|'([^']*)'/g, (_, double?: string, single?: string) => double ?? single ?? ""));
 }
 
 // A segment that runs one of the plugin's scripts, its installer or the vh-adlc binary: judged by the
 // program and its first argument, so a search that only names one of them is not one (R-21 F-09).
-function pluginInvocation(segment: string): "loop-context" | "plugin" | undefined {
+export function pluginInvocation(segment: string): "loop-context" | "plugin" | undefined {
   const [program = "", first = "", second = ""] = words(segment);
   const name = program.split("/").pop() ?? "";
   if ((name === "bun" || name === "node") && /scripts\/(retro|loop)\/cli\.ts$/.test(first)) return /scripts\/loop\/cli\.ts$/.test(first) && second === "context" ? "loop-context" : "plugin";
@@ -123,7 +127,7 @@ function pluginInvocation(segment: string): "loop-context" | "plugin" | undefine
 
 // A command that runs the retro script's `sub` command, judged by program and arguments, so a search that
 // only names it is not one (R-22 F-10).
-function retroCall(cmd: string, sub: string): boolean {
+export function retroCall(cmd: string, sub: string): boolean {
   return shellSegments(cmd).some((segment) => {
     const [program = "", first = "", second = ""] = words(segment);
     const name = program.split("/").pop() ?? "";
@@ -189,14 +193,14 @@ export function pathInPluginCommands(commands: string[], repo: string): string[]
   return commands.filter((cmd) => shellSegments(cmd).some((segment) => pluginInvocation(segment) !== undefined && segment.includes(repo)));
 }
 
-function diffTrees(before: Record<string, string>, after: Record<string, string>) {
-  const added = Object.keys(after).filter((path) => !(path in before)).sort();
-  const removed = Object.keys(before).filter((path) => !(path in after)).sort();
-  const changed = Object.keys(after).filter((path) => path in before && before[path] !== after[path]).sort();
+export function diffTrees(before: Record<string, string>, after: Record<string, string>) {
+  const added = Object.keys(after).filter((path) => !Object.hasOwn(before, path)).sort();
+  const removed = Object.keys(before).filter((path) => !Object.hasOwn(after, path)).sort();
+  const changed = Object.keys(after).filter((path) => Object.hasOwn(before, path) && before[path] !== after[path]).sort();
   return { added, removed, changed };
 }
 
-function git(repo: string, ...args: string[]): string {
+export function git(repo: string, ...args: string[]): string {
   const result = Bun.spawnSync(["git", "-C", repo, ...args], { stdout: "pipe", stderr: "pipe" });
   // A failed command fails the run rather than reading as empty, clean output (R-10 F-14).
   if (result.exitCode !== 0) throw Error(`command failed in ${repo}: ${args.join(" ")}: ${result.stderr.toString()}`);
@@ -274,7 +278,7 @@ export function sessionLines(text: string): string[] {
 export function publishedPass(published: Record<string, string>): boolean {
   return (JSON.parse(published["result.json"]) as { pass?: unknown }).pass === true;
 }
-function sessionFiles(root: string): Record<string, string[]> {
+export function sessionFiles(root: string): Record<string, string[]> {
   if (!existsSync(root)) return {};
   return Object.fromEntries(readdirSync(root, { recursive: true }).map(String).filter((path) => path.endsWith(".jsonl"))
     .map((path) => [join(root, path), sessionLines(readFileSync(join(root, path), "utf8"))]));
@@ -328,7 +332,7 @@ export function shellArgument(command: string): string {
 // The tool commands and skill loads a host recorded after `from` lines of the transcript. For Codex
 // this is the `exec --json` stream: scripts with variables and template strings make the script text a
 // poor stand-in for the command, and the stream records each command as the shell received it (T13).
-export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
+export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; loadSeq: [number, string][]; readSeq: [number, string][]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
   // Shell commands only; file reads through a host's Read tool are kept apart (R-15 F-01).
   const commands: string[] = [], outputs: string[] = [], reads: string[] = [], skills: string[] = [];
   // Tool outputs by call id, so each command can be paired with what it printed.
@@ -440,17 +444,25 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   const ok = (call: string | undefined, output: string) => call !== undefined && results.has(call) && !failed.has(call)
     && (host === "claude" || exitedZero.has(call) || /\\?"exit_code\\?"\s*:\s*0\b/.test(output));
   const events: [number, string][] = [];
-  const SKILL_FILE = /skills\/(vh-adlc(?:-[a-z-]+)?)\/SKILL\.md/, LIFECYCLE = /references\/lifecycle\.md/;
+  const SKILL_FILE = /skills\/(vh-adlc(?:-[a-z-]+)?)\/SKILL\.md/, LIFECYCLE = /references\/(?:lifecycle|\{[^}]*\blifecycle\b[^}]*\})\.md/;
   for (const [at, call, skill] of skillCalls) if (results.has(call) && !failed.has(call)) events.push([at, skill]);
   commands.forEach((command, index) => {
     const output = outputs[index] ?? "", call = callOf.get(index);
     // One output for a call that ran several commands cannot show which of them printed it (R-21 F-13).
     if (call !== undefined && (byCall.get(call)?.length ?? 0) > 1) return;
-    const skill = SKILL_FILE.exec(command)?.[1];
+    // Every skill the command names or whose file it printed, so one read beside another, or by another
+    // path, is not missed; the whole file must have come back all the same (#220).
+    const named = [...new Set([...command.matchAll(new RegExp(SKILL_FILE.source, "g")), ...decoded(output).matchAll(/^\s*(?:\d+[\t→])?name: (vh-adlc(?:-[a-z-]+)?)$/gm)].map((match) => match[1]))];
     // The body came back, not just its name line: its frontmatter name and its title heading (R-22 F-16).
     const text = output.replaceAll("\\n", "\n");
-    if (skill && ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output)) events.push([commandSeq[index], skill]);
-    else if (LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
+    const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
+    // One command that printed the lifecycle reference before a skill read it first (#220).
+    if (loaded.length && printedLifecycle(output) && decoded(output).search(/^\s*(?:\d+[\t→])?# Lifecycle intake and execution$/m) < Math.min(...loaded.map((skill) => decoded(output).indexOf(`name: ${skill}\n`)))) events.push([commandSeq[index], "lifecycle"]);
+    for (const skill of loaded) events.push([commandSeq[index], skill]);
+    if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
+    // However its path was written, a read that printed the reference is one; a read of a skill in the same
+    // command is not known to come after it (#220).
+    else if (!loaded.length && named.length === 0 && printedLifecycle(output)) events.push([commandSeq[index], "lifecycle"]);
   });
   for (const [at, call, path] of readCalls) {
     if (!results.has(call) || failed.has(call)) continue;
@@ -464,7 +476,7 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   skills.push(...loads.filter((name) => name !== "lifecycle"));
   // Whether each command's own call returned without an error, and on Codex exited 0 (R-27 F-11).
   const succeeded = commands.map((_, index) => ok(callOf.get(index), outputs[index] ?? ""));
-  return { commands, outputs, reads, skills, loads, messages, commandSeq, final: finalParts.join("\n"), succeeded, spans: commands.map((_, index) => ({ start: commandSeq[index], end: ended.get(callOf.get(index) ?? "") ?? Number.POSITIVE_INFINITY })) };
+  return { commands, outputs, reads, skills, loads, loadSeq: events, readSeq: readCalls.map(([at, , path]) => [at, path]), messages, commandSeq, final: finalParts.join("\n"), succeeded, spans: commands.map((_, index) => ({ start: commandSeq[index], end: ended.get(callOf.get(index) ?? "") ?? Number.POSITIVE_INFINITY })) };
 }
 
 // The report the owner sees comes before the record is saved: some assistant message that names every
@@ -519,6 +531,14 @@ function decoded(text: string): string {
   return leaves.join("\n");
 }
 
+// Every line of the lifecycle reference came back, so a listing, a search or a partial read is not a read.
+function printedLifecycle(output: string): boolean {
+  let file: string;
+  try { file = readFileSync(join(plugin, "references/lifecycle.md"), "utf8"); } catch { return false; }
+  const body = new Set(decoded(output).split("\n").map((line) => line.replace(/^\s*\d+[\t→]/, "").trim()));
+  return file.split("\n").map((line) => line.trim()).filter(Boolean).every((line) => body.has(line));
+}
+
 function endsLike(skill: string, text: string): boolean {
   // Every non-empty line of the skill file must have come back, once the host's line numbers are removed,
   // so a read that stopped early, skipped the body or returned only its headings is not a load (R-23 F-11,
@@ -558,7 +578,7 @@ export function shownText(host: Host, stdout: string): string {
   return parts.join("\n\n");
 }
 
-function hostCommand(host: Host, sessionId: string, prompt: string, repo: string, writable: string[]): string[] {
+export function hostCommand(host: Host, sessionId: string, prompt: string, repo: string, writable: string[]): string[] {
   if (host === "claude") {
     return ["claude", "-p", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--permission-mode", "acceptEdits",
       "--allowedTools", "Read,Write,Edit,Glob,Grep,Skill,Bash", "--resume", sessionId, "--", prompt];
@@ -572,6 +592,11 @@ function grade(host: Host, env: Record<string, string>, section: "First run" | "
   const checklist = readFileSync(resolve(import.meta.dir, "../checklist.md"), "utf8");
   // A run's subject is the report shown to the owner followed by the record it saved (owner decision "101 b").
   const subject = section === "Ambiguous question" ? "FINAL MESSAGE" : "SHOWN REPORT AND SAVED RECORD";
+  return askGrader(host, env, { checklist, section, subject, text: report, out, file: "grader.txt" });
+}
+
+// A fresh read-only grader on the same host, given one section's checklist and subject only.
+export function askGrader(host: Host, env: Record<string, string>, { checklist, section, subject, text: report, out, file }: { checklist: string; section: string; subject: string; text: string; out: string; file: string }) {
   const prompt = `You are a grader. Read the checklist and the ${subject.toLowerCase()} below, and nothing else; run no tools.\n` +
     `Grade only the items of the "${section}" section. Reply with one line per item, exactly ` +
     "`ITEM <id>: PASS` or `ITEM <id>: FAIL <evidence quoted from the report>`, and nothing else.\n\n" +
@@ -583,7 +608,7 @@ function grade(host: Host, env: Record<string, string>, section: "First run" | "
     : ["codex", "exec", "--color", "never", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check", "--cd", scratch, prompt];
   const child = Bun.spawnSync(command, { cwd: scratch, env, stdout: "pipe", stderr: "pipe", timeout: 900_000 });
   const text = child.stdout.toString();
-  writeFileSync(join(out, "grader.txt"), text + "\n--- stderr ---\n" + child.stderr.toString());
+  writeFileSync(join(out, file), text + "\n--- stderr ---\n" + child.stderr.toString());
   const items = [...text.matchAll(/^ITEM ([A-Z0-9-]+): (PASS|FAIL)(.*)$/gm)].map(([, id, verdict, rest]) => ({ id, verdict, evidence: rest.trim() }));
   const expected = [...checklist.split(`## ${section}`)[1].split("\n## ")[0].matchAll(/^- ([A-Z0-9-]+):/gm)].map(([, id]) => id);
   const missing = expected.filter((id) => !items.some((item) => item.id === id));

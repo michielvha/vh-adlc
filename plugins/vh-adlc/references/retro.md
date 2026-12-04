@@ -1,6 +1,7 @@
 # Session retrospective reference
 
-`skills/vh-adlc-retro/SKILL.md` reads this file when it writes, compares and saves a retrospective. The
+`skills/vh-adlc-retro/SKILL.md` reads this file when it writes, compares and saves a retrospective, and when
+it records or shows what became of its proposals. The
 report is shown to the owner in the conversation and never saved; `save` stores only a structured record
 of machine fields (owner decision 2026-11-28, "101 b").
 
@@ -79,10 +80,83 @@ status as the skill says.
 `save` reports `unconfirmed` when the record is visible but its name may not survive a crash. It is saved
 under that name: never save it again.
 
+## Adoption events
+
+`adopt` writes one file per decision, `<SHA-256 of the key, 64 hex>-<six-digit sequence>.adoption.json`,
+owner-only, and never changes or removes one. The highest sequence decides. An event holds:
+
+```json
+{
+  "format": 1,
+  "key": "navigation:repository:settings-file-pointer",
+  "report": "2026-11-20T09-40-00Z-c0ffee.json",
+  "state": "applied",
+  "at": "2026-11-28T17:45:42.123Z"
+}
+```
+
+`report` is the latest valid report when the event was written. An entry that is not exactly such a file, is
+readable by others, has another format or is a link is skipped. While it is the highest entry for its key, that key is
+"latest entry unreadable" and cannot be decided.
+
+Run `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` with one JSON object on standard input. A plan
+request has a null `folder` and `confirm`, and 1 to 20 decisions with distinct keys:
+
+```json
+{
+  "folder": null,
+  "decisions": [{ "key": "navigation:repository:settings-file-pointer", "state": "applied" }],
+  "confirm": null
+}
+```
+
+It writes nothing and prints `status` `plan`, the `folder`, the `decisions` and a `confirm` value. Each decision
+gains `after`, the key's highest sequence; `current`, its state now; and `source`, the latest valid report
+that lists it. The write sends `folder`, `decisions` and `confirm` back exactly as printed. The confirm value
+shows that a request agrees with itself and this folder; only the owner's yes makes it one to send.
+
+A request refused as a whole has `status` `refused`, a `code` and a `reason`, and wrote nothing:
+
+| Code | Meaning |
+| --- | --- |
+| `input` | The request is outside this format, holds a key no record may hold, or its plan would be too long |
+| `folder` | The report folder is missing, or `history` would refuse it |
+| `confirm` | A write that is not one plan of this folder, whole and as printed |
+| `unlisted` | A plan for a key no valid report lists |
+| `unreadable` | A plan for a key whose latest entry is unreadable |
+
+Any other write has `status` `done` and `results`, one per decision in order:
+
+| Status | Meaning |
+| --- | --- |
+| `saved` | Recorded, in the file `event` names |
+| `unchanged` | That decision was already recorded at that place |
+| `unconfirmed` | The event is visible but may not survive a crash |
+| `unsaved` | Nothing was recorded, for the `reason` given |
+| `refused` | Nothing was recorded: `unlisted` or `unreadable` as above, `conflict` when another decision, `current`, came since the plan, or `changed` when the planned state or source no longer holds |
+
+A `warning` says that the temporary file `temporary` names was left in the report folder.
+
+## Usefulness
+
+`bun scripts/retro/cli.ts usefulness --repo .`, adding `--exclude <report name>` as for `history`, only
+reads. It prints at most 8,000 bytes:
+
+| Field | Content |
+| --- | --- |
+| `totals` | Keys, proposed, applied, declined, latest entry unreadable, valid and skipped reports, skipped events |
+| `counts` | Proposed, applied and declined per category and home class |
+| `eligible`, `proposals` | How many proposals can be decided, and the newest 20, each with its `number`, `key` and `source`, the latest report outside `--exclude` that lists it |
+| `unreadable` | Up to five keys whose latest entry is unreadable, each with its last readable decision or null |
+| `decisions` | The ten latest decisions, by the clock when they were written; an applied one with `retros_since`, the valid reports after its event's report, and `recurred`, how many of those list it as `recurring` or `fix-not-held`, with up to three of them in `recurred_in` |
+| `skipped` | Up to five names of skipped reports and events |
+
+Each `_left_out` field says how many entries its part left out.
+
 ## Secret patterns
 
 Saved records hold no prose, so nothing is redacted. `save` refuses a record key that one of these
-patterns matches. The recorded runs check the saved record against all of them and the report shown to
+patterns matches, and `adopt` a request key. The recorded runs check the saved record against all of them and the report shown to
 the owner against all but `header`, `keyvalue` and `bearer`, since a report may describe a credential in
 its own words; a planted value is found literally. Each line holds a name, the regular expression flags and the expression.
 

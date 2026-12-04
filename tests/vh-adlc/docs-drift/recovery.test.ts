@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { PublicationExecutionError, hasInFlightAttempt, pendingAttempt } from "../../../plugins/vh-adlc/scripts/docs-drift/attempts";
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";

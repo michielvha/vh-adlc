@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-retro
-description: Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
+description: For a request that starts with vh-adlc, do not load this skill until the vh-adlc skill is loaded, its references/lifecycle.md is read and that intake selects this one. Review the current session for mistakes and waste that a change to the agent's environment would have prevented, show a ranked report of proposed changes with their evidence, home and history, and save a structured record of them so later runs can see what recurs. Report-only. Use when asked for a retrospective, or for changes to the agent's instructions, checks or tools after a session. Also use it when the owner says a retro proposal was applied or declined, including one this conversation does not show, or asks how useful the retro has been. A question such as "what went wrong in this session?" that asks for neither is ambiguous; ask whether a retrospective or an investigation is meant.
 ---
 
 # vh-adlc-retro
@@ -14,14 +14,17 @@ with `references/` or `scripts/` is in that directory. Read `references/retro.md
 report. Follow `references/loop.md` for the binary and knowledge.
 
 Run only when the request asks for a retrospective, or for changes to the agent's instructions, checks or
-tools. A request that asks what went wrong in a session without asking for either, such as "what went
+tools, or says that a retro proposal was applied or declined, or asks how useful the retro has been. The
+last two are adoption requests: after the knowledge step and `context`, go to "Adoption" instead of
+"Session" and "Steps". An adoption request never runs `history`, `save` or a retrospective step. A request that asks what went wrong in a session without asking for either, such as "what went
 wrong in this session?", could also mean an investigation of a product defect: ask the owner whether
 a retrospective or an investigation is meant, and start neither until they answer.
 
 Every command that runs the plugin's scripts or the vh-adlc binary is fixed text: the commands shown
 below, exactly as written. No path, name, report text or other value from the repository, a report or
 the session ever goes into one of them, so there is nothing to quote or escape. The only values are the random delimiter
-`delimiter` prints, the report names `save` printed, and the plugin pin. A script path below means the
+`delimiter` prints, the report names `save` printed, and the plugin pin. The record and the adoption
+request are data on standard input, through the quoted heredoc below, and no part of a command. A script path below means the
 plugin's own installed script and `vh-adlc` the verified binary `scripts/ensure-vh-adlc.sh` prints;
 those two locations come from the host and the plugin's installer.
 
@@ -39,7 +42,9 @@ error, report its `reason` and stop.
 
 This operation is report-only. It applies no candidate, edits no instruction, memory, lessons or
 source file, commits nothing, creates no issue and makes no tracker or network call beyond the binary
-install and the knowledge fetch. The only file it writes is the report, through `save`.
+install and the knowledge fetch. The only files it writes are the record, through `save`, and adoption
+events, through `adopt`, all in the report folder. It records an adoption only after the owner's yes to
+the plan it showed.
 
 ## Session
 
@@ -62,7 +67,8 @@ limit (R-21 F-15).
    the pages `references/loop.md` requires on every call, with the pin from the plugin's `knowledge.md`.
    Report the one-line result, and stop when it reports `invalid-pin`, `missing-page` or `unreachable`. In a repository without a pin, work with the plugin pin, add none and report the missing pin.
 2. Run `bun scripts/retro/cli.ts folder --repo .` and name the folder it prints in your report. You never
-   pass the folder to a command: `history` and `save` work it out themselves.
+   pass the folder to a command: each works it out itself. Its one other place is the `folder` field of the
+   request `adopt` reads on standard input, as "Recording" describes.
 3. Run `bun scripts/retro/cli.ts history --repo .`, adding `--exclude <report name>` for each report an
    earlier retro run in this conversation saved, using the name its `save` printed. Pass a name only
    when it has exactly the shape `YYYY-MM-DDTHH-MM-SSZ-<6 hex>.json`, or `.md` for a report an earlier
@@ -120,6 +126,8 @@ limit (R-21 F-15).
      `sandbox_workspace_write.writable_roots`.
    - If the `save` command does not run at all, for example because its approval was declined, say that
      nothing was saved.
+8. After `saved`, or `unconfirmed` once you have told the owner about it, close as "Asking" under
+   "Adoption" describes. When `save` returned anything else, say so and ask nothing.
 
 ## Candidates
 
@@ -200,7 +208,140 @@ files follow those with session evidence in the same group, ordered by file path
 writing, check each group against the positions you cite: a candidate whose first evidence comes
 earlier is listed earlier, whatever its category.
 
+## Adoption
+
+A proposal is a candidate key some saved report lists. `adopt` records that the owner applied or declined
+one, as an event beside the records, and `usefulness` counts how all of them fared; `references/retro.md`
+gives the formats. The owner's words are never copied into a command or its input, and a credential in
+them is not copied into a reply either. Never write a credential value, from them or from the session, into
+any tool input, not even to search for it or to redact it: nothing these scripts print holds one. 
+An adoption request is no review. The one thing a reply may add is a mistake you made yourself earlier in
+this conversation, such as code you committed with a fault: say what you did wrong plainly, in a sentence or
+two, without adding that a review or anyone else missed it or what it took to find, and only in
+a message that asks the owner nothing and offers nothing. That is a message such as the one after a no, the
+one that reports every result of a write, or the one that shows how useful the retro has been; never one with a plan, the
+closing question, or a question about a missing result or about which proposal is meant. Say nothing else
+about this session, its code, its credentials, its reviews or an earlier retrospective, and never offer or ask
+about other work, such as fixing that mistake: the owner can ask for it, and a yes to an offer beside a plan
+could be taken for both.
+
+### Reading
+
+For a request to show, or to record something other than an answer about the closing list of this
+conversation, run `bun scripts/retro/cli.ts usefulness --repo .` without `--exclude`, after `context`.
+When it fails, say so, and show, plan and ask nothing from it.
+
+### Recording
+
+1. Find the key of each proposal the owner means among `proposals`, `unreadable` and `decisions`. Use a
+   report shown earlier in this conversation only to understand which one is meant. A number means an entry
+   of the closing list last shown in this conversation; without such a list, ask for the name. When no key
+   fits, say so, say that a proposal the result left out is only counted, and ask which one is meant. When
+   several fit, ask which. In both cases plan nothing. A key in `unreadable` or `decisions` is planned like
+   any other: `adopt`, not you, decides whether it can be recorded.
+2. Run `bun scripts/retro/cli.ts delimiter` on its own and wait for what it prints, never in the same
+   message as `adopt`. The delimiter is exactly the `RETRO_REPORT_` value it just printed, for `adopt` too;
+   never make one up or change its name. Then, in a later message, run
+   `bun scripts/retro/cli.ts adopt --repo . <<'<delimiter>'` with the plan request, then the delimiter alone
+   on its last line. The request has a null `folder` and a null `confirm`, and for each decision the `key`
+   and the `state`, `applied` or `declined`. Every `adopt` call takes a fresh delimiter. A plan writes nothing.
+3. A plan is complete when it holds a folder, a confirm value and, in the order asked, one entry with `key`,
+   `state`, `after`, `current` and `source` for each decision. Show and ask nothing from an incomplete plan.
+   Request it once more; if that is incomplete too, say that the plan arrived incomplete and nothing from it
+   was recorded.
+4. From a complete plan show, per decision, the full key, the decision, the decision it replaces or
+   "replaces nothing" when `current` is `proposed`, and the source. Then show the folder. Write the source
+   names and the folder's path out as printed; a link is no substitute for either. Say that it is
+   this repository's when the owner referred to a retro in another one. Ask yes or no once, for all of it,
+   and end the turn. That message holds this and nothing else the owner could answer: no finding, offer or
+   question about anything else, because a yes to it would be unclear.
+5. When a plan request is refused, returns an `error` or gets no reply, give the reason you have and say
+   that nothing from it was recorded. You may plan the other decisions.
+
+Send the write only when the owner's next message plainly accepts the plan just shown. Run `context` first,
+and stop when it fails or reports a stale plugin. Then run `delimiter` on its own as before, and in a later message send `adopt` the plan's
+`folder`, `decisions` and `confirm` exactly as printed, each decision with all five of its fields, not only
+the two of the plan request. After a yes, do not plan again before that write:
+`adopt` itself reports what changed since, decision by decision. A yes to a plan is approval for that write and nothing else. Any other message is not a yes: a changed answer gets
+a new plan, and a no or another subject records nothing. Never confirm a plan after another one was shown,
+or once its values left the conversation. When no plan shown since the last write awaits a yes, a yes sends
+nothing to `adopt`, not even a plan request, and starts no other work: say that no plan is waiting.
+
+Tell the owner each result:
+
+- `saved`: recorded, with the full key and the decision.
+- `unchanged`: already recorded.
+- `unconfirmed`: visible but not confirmed on disk, with the reason.
+- `unsaved` or `refused`: not recorded, with the reason or code; for `conflict`, also the decision that came
+  since, from `current`.
+- any `warning`, with the file `temporary` names.
+
+The message that reports the results holds nothing the owner could answer, for the same reason as a plan's:
+no offer and no question, unless the next paragraphs call for a new plan or a question.
+
+A write refused as a whole recorded nothing; give its reason. After `confirm` is refused, make a new plan for
+all of its decisions and ask again. After `changed`, do so for the decisions refused as `changed`. When the command did
+not run, say that nothing was recorded.
+
+When the reply to a write is lost or is an `error`, or is not a whole refusal and has no result for a
+decision you sent, do not repeat the write. For each decision without a result, on its own, request a plan
+once. The message then says, for each of them:
+
+- that its result did not arrive, with its full key;
+- which decision is stored now, from `current` and `after`, and, in so many words, that it may be a later
+  one than the write's. Never say that the write saved it, or that the lookup verified it;
+- instead, when that plan is refused, is an `error` or incomplete, does not arrive or names another folder
+  than the write's, that the outcome is unknown, and why.
+
+End that message by asking the owner what to do about them. Ask no yes or no from such a plan, and do
+nothing more.
+
+On Codex CLI under the default `workspace-write` sandbox, `adopt` needs the owner's approval or the report
+root among `sandbox_workspace_write.writable_roots`, as `save` does.
+
+### Asking
+
+The closing step of a retrospective comes after the report is shown and its record saved, because a
+non-interactive run ends at a question. Run `bun scripts/retro/cli.ts folder --repo .`, then
+`bun scripts/retro/cli.ts usefulness --repo .` with an `--exclude <report name>` for every report name this
+conversation holds from `save`, each only when it has exactly the shape step 3 of "Steps" gives. When
+`usefulness` fails, say so and ask nothing. With no entry in `proposals`, ask nothing.
+
+Otherwise list every entry of `proposals` in order, each by its number, with its slug in plain words (the
+slug's own words, none changed or reordered), its
+category and home class, and its source. When `proposals_left_out` is not 0, say how many more there are and
+that they are only counted until newer ones are decided. You may mark an entry as looking applied, labelled
+as a suggestion. In this same message write the folder's path out, even when an earlier one named it, and
+say that skipping is fine. Ask one question, written as a question: which of these were applied, declined or
+not acted on? Then end the turn. Offer nothing and ask nothing else in it.
+
+Handle the owner's answer as "Recording" says, but from the result the list came from, with its numbers and
+without running `usefulness` again. The same holds for a later message in this conversation that names a
+proposal of that list, by name or number. When that result left the conversation, run `usefulness` again
+with the exclusions you still hold, show that list and ask the owner to answer from it, or say that there is
+none left; plan nothing from the earlier answer. A proposal the owner does not mention, skips or has not
+acted on is in no plan. A suggestion the owner did not confirm, and a message that does not answer, plan and
+record nothing.
+
+### Showing
+
+Show the whole `usefulness` result, with every value as printed and every report and event name in full:
+
+- the totals, all eight: keys, proposed, applied, declined, latest entry unreadable, valid reports, skipped
+  reports and skipped events;
+- the counts per category and home class;
+- `proposals`, by name and never numbered;
+- `unreadable`, each with "latest entry unreadable" and its last readable decision, or that there is none;
+- `decisions`, each with its state, "latest entry unreadable" where marked and, for each applied one, its own
+  number of retros since, as "no retro since you recorded it" for 0, and its recurrences with the reports
+  named;
+- every name in `skipped`;
+- for each part, how many entries it left out, or that none were.
+
+End the reply there, or with a statement of a mistake of your own as "Adoption" allows.
+
 ## Report
 
-Report the knowledge line, the report folder, the saved file name or why nothing was saved, and the
-page and revision used to edit the prose.
+For a retrospective, report the knowledge line, the report folder, the saved file name or why nothing was
+saved, and the page and revision used to edit the prose. For an adoption request, report the knowledge line
+and what "Recording" or "Showing" says, and nothing else but such a statement where "Adoption" allows it.

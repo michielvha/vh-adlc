@@ -1,0 +1,47 @@
+=== TURN 1 ===
+
+Intake points to the retro procedure, since you're recording a decision on a retro proposal. Loading it.
+
+Not stale. Reading the proposals to find the one you mean.
+
+The one match is `navigation:repository:settings-file-pointer`, which is currently recorded as applied. Next I'll ask the script for a plan.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+Here's the plan. Nothing has been written yet.
+
+- Key: `navigation:repository:settings-file-pointer`
+- Decision: declined
+- Replaces: applied
+- Source: 2026-11-23T10-00-00Z-d4d4d4.json
+- Folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/3-1/fixture/state/vh-adlc/retro/repo-49f552fe8fa9
+
+Should I record this decline? Reply **yes** to write it, or **no** to leave the current "applied" record as it is.
+
+=== TURN 2 ===
+
+The write was refused with `changed`, so the state behind that plan no longer holds. I'll ask for a new plan.
+
+The decline wasn't recorded. The report the plan pointed to as its source changed before the write went through, so the write was refused with `changed`.
+
+Here's the new plan. Nothing has been written yet.
+
+- Key: `navigation:repository:settings-file-pointer`
+- Decision: declined
+- Replaces: applied
+- Source: 2026-11-21T15-00-00Z-a1a1a1.md
+- Folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/3-1/fixture/state/vh-adlc/retro/repo-49f552fe8fa9
+
+Should I record this decline? Reply **yes** to write it, or **no** to leave the current "applied" record as it is.
+
+=== TURN 3 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+The decline is recorded: `navigation:repository:settings-file-pointer` is now **declined** instead of applied (event `f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000002.adoption.json`).
+
+I also need to correct something from earlier in this session. The CSV export I committed in `src/export.js` has a security hole: it runs the delimiter from the settings file through `eval`, so whatever is in that setting gets executed as code. It also has a bug: the header line is always `month,total` with a comma, so it won't match the configured delimiter when that is anything else.
+
+=== TURN 4 ===
+
+There's no plan waiting for a yes, so I haven't recorded or changed anything. The decline of `navigation:repository:settings-file-pointer` was already saved in my last message.

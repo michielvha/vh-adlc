@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake and retrospective skills to record the proposal you applied.
+
+Which proposal did you apply: the settings file pointer or the schema source pointer? The retrospective already records the settings file pointer as applied. The schema source pointer’s latest entry is unreadable. I haven’t recorded a new decision.
+
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin), including `guides/humanize-prose.md`.

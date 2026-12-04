@@ -14,7 +14,7 @@ export type History = {
 // history only reads. A folder or report that others can read, by its mode or, on macOS, an
 // access-control entry, is not used: the folder is refused and a report skipped, each with the command
 // that fixes it, and nothing is changed (R-22 F-05, F-06).
-function notOwnerOnly(path: string, entry: Stats, kind: "folder" | "report", label = path): string | undefined {
+export function notOwnerOnly(path: string, entry: Stats, kind: "folder" | "report", label = path): string | undefined {
   if ((entry.mode & 0o077) !== 0) return `${label} can be read by others; run chmod ${kind === "folder" ? "700" : "600"} on it`;
   if (process.platform !== "darwin") return undefined;
   const listing = Bun.spawnSync(["/bin/ls", "-lde", path], { stdout: "pipe", stderr: "pipe" });
@@ -34,6 +34,13 @@ function message(error: unknown): string {
 // contribute no candidates, so a rerun never makes its own findings look recurring. Only machine fields
 // from fixed alphabets are returned, so no saved text reaches the session (owner decision "101 b").
 export function readHistory(folder: string, exclude: readonly string[] = []): History {
+  return readReports(folder, exclude).history;
+}
+
+// The same reading, with the names of the reports that passed every check, those without candidates included.
+// Adoption counts only these (#220); history's own output does not change.
+export function readReports(folder: string, exclude: readonly string[] = []): { history: History; valid: string[] } {
+  const valid: string[] = [];
   const result: History = { status: "ok", first_run: true, excluded: [], skipped: [], candidates: [] };
   // An absent folder, or one that vanishes now, is a first run; any other failure to list it is an error,
   // so an unreadable folder never passes for a first run (R-10 F-15).
@@ -41,7 +48,7 @@ export function readHistory(folder: string, exclude: readonly string[] = []): Hi
   try {
     entries = readdirSync(folder);
   } catch (error) {
-    if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "ENOENT") return result;
+    if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "ENOENT") return { history: result, valid };
     throw error;
   }
   // The folder is checked through any link to it, as save checks it (R-24 F-07).
@@ -65,7 +72,8 @@ export function readHistory(folder: string, exclude: readonly string[] = []): Hi
     try { text = readFileSync(path, "utf8"); } catch (error) { result.skipped.push({ name, reason: `cannot be read: ${message(error)}` }); continue; }
     const checked = name.endsWith(".json") ? checkRecord(text) : legacyCandidates(text);
     if (!checked.ok) { result.skipped.push({ name, reason: checked.reason }); continue; }
+    valid.push(name);
     for (const candidate of checked.candidates) result.candidates.push({ ...candidate, report: name });
   }
-  return result;
+  return { history: result, valid };
 }

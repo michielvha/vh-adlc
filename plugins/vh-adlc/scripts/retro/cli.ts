@@ -10,12 +10,14 @@ import { parseArgs } from "node:util";
 import { loopContext } from "../loop/procedure";
 import { pluginStatus } from "../loop/plugin-version";
 import { loadLoopSettings } from "../loop/settings";
+import { adopt, exitCode } from "./adopt";
 import { reportFolder } from "./folder";
 import { readHistory } from "./history";
 import { REPORT_NAME } from "./record";
 import { save } from "./save";
+import { usefulness } from "./usefulness";
 
-const USAGE = "usage: cli.ts context --repo PATH | folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < record.json";
+const USAGE = "usage: cli.ts context --repo PATH | folder --repo PATH | history (--repo PATH | --dir PATH) [--exclude NAME]... | usefulness (--repo PATH | --dir PATH) [--exclude NAME]... | delimiter | save (--repo PATH | --dir PATH) < record.json | adopt (--repo PATH | --dir PATH) < request.json";
 
 function target(values: { repo?: string; dir?: string }): string {
   if (values.repo && values.dir) throw Error(USAGE);
@@ -93,11 +95,12 @@ async function main(argv: string[]): Promise<number> {
     console.log(JSON.stringify({ status: "ok", folder: reportFolder(parsed.values.repo) }));
     return 0;
   }
-  if (command === "history") {
+  if (command === "history" || command === "usefulness") {
     const exclude = parsed.values.exclude ?? [];
     const bad = exclude.filter((name) => !REPORT_NAME.test(name));
     if (bad.length) throw Error(`--exclude takes only report names save printed, not ${JSON.stringify(bad)}`);
-    console.log(JSON.stringify(readHistory(target(parsed.values), exclude)));
+    const read = command === "history" ? readHistory : usefulness;
+    console.log(JSON.stringify(read(target(parsed.values), exclude)));
     return 0;
   }
   // A fresh heredoc delimiter for piping the report to save: quoted, it keeps report text from running as
@@ -118,6 +121,13 @@ async function main(argv: string[]): Promise<number> {
     const result = save(folder, input);
     console.log(JSON.stringify(result));
     return result.status === "saved" ? 0 : 3;
+  }
+  // The request holds the report folder and the keys, so it comes on stdin, as a record does (#220).
+  if (command === "adopt") {
+    if (!parsed.values.repo === !parsed.values.dir) throw Error(USAGE);
+    const result = adopt(() => target(parsed.values), await Bun.stdin.text());
+    console.log(JSON.stringify(result));
+    return exitCode(result);
   }
   throw Error(USAGE);
 }

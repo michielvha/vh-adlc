@@ -70,11 +70,12 @@ describe("an offline reader session", () => {
     mkdirSync(dirname(cached), { recursive: true });
     writeFileSync(cached, readFileSync(real.stdout.toString().trim()));
     chmodSync(cached, 0o755);
-    const source = `import { writeFileSync } from "node:fs";
+    const source = `import { renameSync, writeFileSync } from "node:fs";
       import { createYAMLReader } from ${JSON.stringify(LOADER)};
       const bytes = new TextEncoder().encode("covers: [src/**]\\n"), fail = reason => { throw Error(reason); };
       const values = [createYAMLReader(fail, { offline: true })(bytes), createYAMLReader(fail, { offline: true })(bytes)];
-      writeFileSync(${JSON.stringify(cached)}, "#!/bin/sh\\nprintf ran > ${sentinel}\\nprintf '{}'\\n");
+      writeFileSync(${JSON.stringify(cached + ".replacement")}, "#!/bin/sh\\nprintf ran > ${sentinel}\\nprintf '{}'\\n", { mode: 0o755 });
+      renameSync(${JSON.stringify(cached + ".replacement")}, ${JSON.stringify(cached)});
       let refusal = "accepted";
       try { createYAMLReader(fail, { offline: true })(bytes); } catch (error) { refusal = String(error); }
       console.log(JSON.stringify({ values, refusal }));`;
