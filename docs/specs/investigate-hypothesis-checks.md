@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Owner accepted the narrowed investigation proof at the reviewed revision."
+status: in-progress
+status_description: "Accepted investigation proof is recorded on the claimed feature branch."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "Install investigation guidance to choose the cheapest permitted distinguishing check, predict what would rule out each testable cause, and use the result before a costlier check for the same question."
