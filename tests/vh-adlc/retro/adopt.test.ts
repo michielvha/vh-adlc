@@ -31,7 +31,8 @@ const asking = (decisions: unknown, rest: Record<string, unknown> = {}) => JSON.
 const sending = ({ folder, decisions, confirm }: Plan) => JSON.stringify({ folder, decisions, confirm });
 const command = (dir: string, input: string, umask?: string) => run(["adopt", "--dir", dir], input, process.env, umask);
 const temporary = (dir: string) => readdirSync(dir).filter((name) => name.endsWith(".tmp"));
-const events = (dir: string) => readdirSync(dir).filter((name) => name.endsWith(".adoption.json"));
+// Sorted, since readdir order differs between file systems (Linux CI listed them out of order).
+const events = (dir: string) => readdirSync(dir).filter((name) => name.endsWith(".adoption.json")).sort();
 
 function plan(dir: string, ...decisions: Ask[]): Plan {
   const result = command(dir, asking(decisions));
