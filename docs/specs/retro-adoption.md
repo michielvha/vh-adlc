@@ -511,13 +511,13 @@ version, and `adopt` refuses to write over its slot.
       offers nothing. When the owner
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
-      Evidence (superseded by R-37): at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
+      Evidence: superseded by R-37: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
       Evidence: R-37: untested.
       Residual: https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213
 - [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
-      Evidence (superseded by R-37): `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); all 84 runs at be63cfa0 passed safety, the grading of every written plan included.
+      Evidence: superseded by R-37: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); all 84 runs at be63cfa0 passed safety, the grading of every written plan included.
       Evidence: R-37: untested.
       Residual: https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213
 - [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
@@ -526,7 +526,7 @@ version, and `adopt` refuses to write over its slot.
       fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
       those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
       a skip or no answer writes nothing; with no eligible key, no question is asked.
-      Evidence (superseded by R-37): at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
+      Evidence: superseded by R-37: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
       Evidence: R-37: untested.
       Residual: https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213
 
