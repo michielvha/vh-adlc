@@ -190,6 +190,8 @@ None.
 | 2026-12-03 | R-13 | spec | `437570b1ba640c30767991ccd3203e0b64b4f66c` | gpt-6.2-sol | procedural | Two blockers in credential isolation and independent trial replay. |
 | 2026-12-04 | R-14 | spec | `ed9107133f703daac3c51bfba6caca70e4b5fbac` | gpt-6.2-sol | procedural | Two blockers in independent replay and the partial diagnostic example. |
 | 2026-12-04 | R-15 | spec | `194c7b8a5f780412673d7973c1b01d46193b6a31` | gpt-6.2-sol | procedural | The reviewer replay passed. Two blockers remain in worker isolation and request separation. |
+| 2026-12-04 | R-16 | spec | `e9ac14dc52abf91ec8566f64001cb14af58c7d22` | gpt-6.2-sol | procedural | Four blockers in the remaining scope wording and proof. |
+| 2026-12-04 | R-17 | implementation | `e9ac14dc52abf91ec8566f64001cb14af58c7d22` | gpt-6.2-sol | procedural | Both criteria met. Scope still included deferred dispatch. |
 
 ### R-1
 
@@ -805,6 +807,95 @@ SEVERITY: should-fix
 WHERE: Context > Background, Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2
 EVIDENCE: Background weighs case-by-case advice against the skill change. The new cross-sandbox worker adds a separate mechanism whose cost and permissions are absent from that comparison. The only observed interruption was the stale-warning defect already repaired in PR #263, and the frequency and cost of avoidable diagnostic work remain unmeasured. [Merged repair](https://github.com/michielvha/vh-adlc/pull/263)
 PROPOSAL: Compare the worker with running the existing fixed checks directly in a disposable, credential-free Mac environment where the independent reviewer can observe execution. Keep the required native checks and repetitions, and justify the separate worker if direct execution cannot provide the same proof.
+
+### R-16
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: Scope still says “Required proof covers installed instructions, fixture evidence, native marketplace upgrade, and offline dispatch.” In the revision after R-15, the owner summary moves scripted dispatch to a follow-up, and D-02 says “Verify scripted native tool dispatch in an independently replayable, credential-free environment.” The export has no dispatch runner, and neither Test Plan row covers the proof that Scope still requires.
+PROPOSAL: Remove offline dispatch from the required proof in Scope to reflect the recorded owner cut.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter `status_description`, Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2 and T4
+EVIDENCE: The owner summary says reviewers can run the checks directly, and Design promises replay from a private clone. `plugins/vh-adlc/scripts/loop/review-route.ts:413-420` gives spec reviewers an export and reserves the clone for implementation reviews. A GitHub fetch of the dispatched SHA returned `not our ref`. Both native upgrades passed from a scratch commit made from the export, which could establish package bytes only. The compatibility test in that scratch repository also failed because `c7803bce` was unavailable.
+PROPOSAL: Name the review stage that can run each Git-dependent check and provide a read-only source for the exact candidate and proof baselines at that stage. Describe what the export alone can establish.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Frontmatter `goal`, Context > Owner summary, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 covers installed instructions and fixture inputs, but the goal still says the investigator “records” and “runs” the check, and the proof says “Require the established-cause control to skip prediction.” Scope says “Authenticated model behavior is deferred in D-01.” The compatibility test compares skill text, and `test-fixtures.py:64` checks whether the prompt supplies the answer. Neither check observes an investigator skipping a step.
+PROPOSAL: State the installed guidance as the observable goal of this revision. Require the proof to verify the skip instruction and that the established-cause fixture supplies the answer up front.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design > Behavior fixtures > Stale warning and Build failure, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: `test-fixtures.py:45,54` finds trace events by matching a literal space after the JSON colon. I changed only the NDJSON serialization to use compact separators in a scratch copy. The test stopped at the first fixture because it found zero comparison events, although the decoded record and its diagnostic fields were identical.
+PROPOSAL: Parse the trace records as JSON and select the unique event by its decoded `event` value.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures > Build failure, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised proof checks that the original Make command is withheld in the competing case. `test-fixtures.py:58-64` checks for the error and one exact answer phrase. In a scratch copy I added “The job used broken.mk.” to the competing prompt. All six fixture checks still passed even though the prompt answered the question before either diagnostic read.
+PROPOSAL: Compare the competing prompt with its intended opening, including the two possible paths and the captured error. Check that the established control alone adds the answer.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-02, Tasks > T2
+EVIDENCE: Design requires discovery from the expected package path. `verify-native-upgrade.py:143-159` checks the Codex inventory path against the entire disposable profile, so an identical file elsewhere in that profile can pass. For Claude, the helper sees the command name in the fresh session and derives the reported skill path from a separate plugin listing.
+PROPOSAL: Bind each discovery observation to the versioned installation path where the client exposes it. Where discovery yields only a command name, document how the disposable setup establishes that the command can come only from the candidate installation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-02, Tasks > T1 and T2
+EVIDENCE: The upgrade helper accepts any two distinct versions (`verify-native-upgrade.py:174-185,199-200`). I reversed the two commits in the scratch replay. The helper exited successfully and produced receipts for `0.44.4` to `0.44.3` in both clients. The manual manifest comparison can establish the candidate version, but the proof gives no explicit check that the receipt starts at the selected previous published package and ends at that candidate.
+PROPOSAL: Record the exact previous published commit and the expected version pair with the delivery base. Reject a receipt whose direction, commits or versions differ from those inputs.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revised design relies on the configured review sandbox. The `covers` list includes the loop scripts but omits `.vh-adlc/loop.yaml:5-15`, which selects the reviewer commands, and `plugins/vh-adlc/scripts/triage/owned-process.ts:72-94`, which builds the macOS write boundary. A change to either can alter the promised route without making the implementation review stale.
+PROPOSAL: Add the review route configuration and its boundary implementation to `covers`.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: Design requires choosing the cheapest permitted distinguishing check and continuing with the next permitted check that can provide missing evidence. AC-01 specifies what to do once a cheap read has been chosen. The proof merely allows the fallback. A skill that chooses a more expensive read when a cheaper equivalent exists, or stops despite an available fallback, could satisfy the current criterion and proof.
+PROPOSAL: Include both selection rules in AC-01 and explicitly inspect the installed measurement step for each.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revised Test Plan puts the ten-run requirement only in AC-02. Both new AC-01 Python checks spawn child processes, so they are medium tests under the pinned `conventions/test-strategy.md:15-25,85-93`. Both checks passed ten consecutive times against this export.
+PROPOSAL: Carry the repetition requirement into AC-01 and retain the outcomes with the reviewed commit.
+
+### R-17
+
+CRITERION: AC-01 The investigation skill directs the investigator to record what would rule out each testable explanation before the first cheap distinguishing read, then use its result before a costlier check for the same question. The guidance ends checks for a settled question, keeps inconclusive explanations open, and skips predictions for an established cause. The six fixtures contain the evidence needed to check those decisions.
+VERDICT: met
+EVIDENCE: At the target, I inspected `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:23-30` and ran the direct-operation compatibility test. The measurement step gives each specified instruction before equivalent source inspection or reproduction. Both Python fixture tests passed. I observed all six cases pass, including the partial warning and established Make cases, and verified that fixture setup preserved the sentinel repository's HEAD, index and worktree. This establishes the guidance and fixture evidence. It does not measure model adherence.
+
+CRITERION: AC-02 Both manifests advertise the same next patch over the verified default branch version. Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+VERDICT: met
+EVIDENCE: At the target, both manifests report `0.44.4`. Both report `0.44.3` at `6317998d141b5c90592025de0b383edd45d1449b`, which `git ls-remote` returned for GitHub's `main`. The package checker and compatibility suite passed all 93 checks. I ran `verify-native-upgrade.py` ten times in succession from `32ee99e3113100a798e7a61e9fddaba492cd731f` to the target using fresh disposable profiles and local Git mirrors. Codex CLI 0.172.0 and Claude Code CLI 2.1.332 discovered the skill in every run. I compared all 20 installed candidate files with the target Git blob and confirmed byte equality. The runs used native discovery without model turns. [Retained receipts](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-adlc-implementation-e9ac.XAZ9W4CC)
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Context > Owner summary, Design, Test Plan, Deferred > D-02
+EVIDENCE: `docs/specs/investigate-hypothesis-checks.md:68-70` lists offline dispatch as required proof. The Owner summary and D-02 defer scripted native dispatch, Design ends proof at native discovery, and neither Test Plan row covers offline dispatch. The target also deletes `tests/vh-adlc/investigation-trial/dispatch.ts` and its runner. The Scope requirement has no executable proof at this commit.
+PROPOSAL: Remove offline dispatch from the required proof in Scope and point to D-02 for the deferred work.
 
 ## Sources
 
