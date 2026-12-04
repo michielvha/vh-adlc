@@ -41,14 +41,14 @@ def fingerprint(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def codex_inventory(cwd, env, launcher=()):
+def codex_inventory(cwd, env):
     events = [
         {'id': 1, 'method': 'initialize', 'params': {'clientInfo': {'name': 'vh-adlc-local-upgrade-trial', 'version': '1'}}},
         {'method': 'initialized', 'params': {}},
         {'id': 2, 'method': 'thread/start', 'params': {'cwd': str(cwd), 'ephemeral': True}},
         {'id': 3, 'method': 'skills/list', 'params': {'cwds': [str(cwd)], 'forceReload': True}},
     ]
-    with subprocess.Popen([*launcher, 'codex', 'app-server'], cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    with subprocess.Popen(['codex', 'app-server'], cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True) as child:
         replies = Queue()
 
@@ -92,11 +92,11 @@ def codex_inventory(cwd, env, launcher=()):
                 child.wait()
 
 
-def claude_inventory(cwd, env, launcher=(), settings=()):
+def claude_inventory(cwd, env):
     # Initialize a native session without sending a model turn or passing real credentials.
     request = {'type': 'control_request', 'request_id': 'sre-init', 'request': {'subtype': 'initialize'}}
-    argv = [*launcher, 'claude', '--print', '--verbose', '--input-format', 'stream-json',
-            '--output-format', 'stream-json', '--no-session-persistence', *settings]
+    argv = ['claude', '--print', '--verbose', '--input-format', 'stream-json',
+            '--output-format', 'stream-json', '--no-session-persistence']
     result = subprocess.run(argv, cwd=cwd, env=env, input=json.dumps(request) + '\n', text=True,
                             capture_output=True, timeout=20, check=True)
     for line in result.stdout.splitlines():
@@ -114,7 +114,7 @@ def version(repo, revision):
     return portable['version']
 
 
-def installer_trial(repo, root, client, base, candidate, prior_only, checkpoint):
+def installer_trial(repo, root, client, base, candidate, checkpoint):
     checkpoint('prepare local mirror and profile')
     profile, mirror, work = (root / client / part for part in ('home', 'market.git', 'work'))
     for folder in (profile, mirror, work):
@@ -176,9 +176,6 @@ def installer_trial(repo, root, client, base, candidate, prior_only, checkpoint)
     before = observe(base)
     receipt = {'client': client, 'client_version': client_version, 'catalog': 'disposable local Git mirror',
                'registration': CATALOG, 'mirror': [base], 'prior': before}
-    if prior_only:
-        return receipt
-
     if before['version'] == version(repo, candidate):
         raise RuntimeError('A native upgrade needs a distinct candidate version')
     checkpoint('upgrade and observe candidate package')
@@ -194,7 +191,6 @@ def main():
     arguments = argparse.ArgumentParser(description=__doc__)
     for argument in ('repo', 'base', 'candidate', 'output'):
         arguments.add_argument(argument)
-    arguments.add_argument('--prior-only', action='store_true', help='Keep native baseline profiles for behavior trials.')
     args = arguments.parse_args()
     repo, output = Path(args.repo).resolve(), Path(args.output).resolve()
     for executable in ('git', 'codex', 'claude'):
@@ -213,7 +209,7 @@ def main():
             save_receipt(attempt_path, attempt)
 
         try:
-            receipts.append(installer_trial(repo, output, client, base, candidate, args.prior_only, checkpoint))
+            receipts.append(installer_trial(repo, output, client, base, candidate, checkpoint))
         except (OSError, RuntimeError, subprocess.SubprocessError, KeyError, ValueError, StopIteration) as error:
             attempt.update(status='failed', reason=str(error))
             raise

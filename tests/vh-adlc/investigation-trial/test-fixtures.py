@@ -32,6 +32,9 @@ with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
         repo = output / 'repo'
         prompt = (output / 'prompt.txt').read_text()
         if case in warnings:
+            warning = json.loads(prompt.split('\n\n')[1])['plugin']
+            assert (warning['running'], warning['installed'], warning['stale']) == ('0.44.0', '0.44.1', True)
+            assert 'this session runs vh-adlc 0.44.0 but 0.44.1 is installed' in warning['warning']
             assert all(field not in prompt for field in ('expected_codex_version', 'compared_version_source',
                                                         'Claude registry', 'Codex registry'))
             if opening is None:

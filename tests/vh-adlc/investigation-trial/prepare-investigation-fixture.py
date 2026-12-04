@@ -87,15 +87,8 @@ def main():
     repo.mkdir()
     (repo / 'AGENTS.md').write_text(
         f'# Investigation fixture\n\nRead https://github.com/vhco-pro/docs/blob/{PIN}/AGENTS.md.\n'
-        'Feature documents: docs/specs/\n'
         'Use this disposable repository for the archived case. The archived diagnostic files are '
         'fixture evidence. Current preflight describes this test environment.\n'
-    )
-    (repo / '.vh-adlc').mkdir()
-    (repo / '.vh-adlc/loop.yaml').write_text('schema_version: 1\ninstruction_files: [AGENTS.md]\n')
-    (repo / 'docs/specs').mkdir(parents=True)
-    (repo / 'docs/specs/investigation-fixture.md').write_text(
-        '---\nstatus: draft\nissue: null\n---\n\n# Archived investigation fixture\n'
     )
     make_case = args.case in ('makefile', 'established')
     prompt = make_failure(repo, args.case) if make_case else stale_warning(repo, args.case)
