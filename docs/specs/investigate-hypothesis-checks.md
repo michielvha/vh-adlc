@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Native marketplace upgrade and deterministic fixture proof are ready for review."
+status_description: "Narrowed proof met in review. Owner acceptance of the revised spec is pending."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "Install investigation guidance to choose the cheapest permitted distinguishing check, predict what would rule out each testable cause, and use the result before a costlier check for the same question."
@@ -165,6 +165,8 @@ out the old package settles that question and leaves registry provenance open fo
 - [x] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
        Evidence: The package-version assertion failed with the changed skill and unchanged 0.44.3 manifests. After the bump to 0.44.4, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed all 91 checks. Both manifests are one patch above origin/main. Native evidence is tracked in T2.
 - [ ] T2 `tests/vh-adlc/investigation-trial/` and `docs/specs/investigate-hypothesis-checks.md` - retain fixture and native-upgrade proof. The six cases and Git isolation check pass, and the two native upgrades load the exact candidate skill (AC-01, AC-02).
+       Evidence: At `62d263a82629fd87c7d512389dceb84198f1e376`, local verification and R-20 each ran both fixture checks and both native upgrades ten times. The 99 focused tests passed against hosted `main` at `6317998d141b5c90592025de0b383edd45d1449b`. Both clients upgraded from 0.44.3 to 0.44.4 and loaded skill SHA-256 `c0aff2ab99bfb2099493de56f9916812d6d8ab08cb1c3f1342c0d0fa0e2b453f`. A stale installation and a forced second-client failure each left the aggregate receipt absent. [Exact upgrade and fixture proof](/Users/michielvh/code/vh-adlc-sre-evidence/investigation-narrow-proof-62d263a8.json)
+       Evidence: The actual context command emitted the warning from a synthetic install record. Substituting the fixture's running and installed versions matched its opening diagnostic. [Retained warning capture](/Users/michielvh/code/vh-adlc-sre-evidence/investigation-warning-capture-62d263a8.json)
 - [x] T3 `tests/vh-adlc/direct-operation-compatibility.test.ts` - update the investigation-only baseline and retain the full-body equality check (AC-01, AC-02).
        Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
        Evidence: The macOS portable CI test selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, run in a clean local clone with Bun 1.4.5 and four workers, returned 1,387 passed, two platform skips, and zero failures. The skipped tests require Linux Bubblewrap or a non-UTF-8 filename.
@@ -206,6 +208,7 @@ None.
 | 2026-12-04 | R-17 | implementation | `e9ac14dc52abf91ec8566f64001cb14af58c7d22` | gpt-6.2-sol | procedural | Both criteria met. Scope still included deferred dispatch. |
 | 2026-12-04 | R-18 | spec | `71355bbb24529f2b32402e8edeab8996d4ade781` | gpt-6.2-sol | procedural | No blocking findings. Nine proof refinements. |
 | 2026-12-04 | R-19 | implementation | `71355bbb24529f2b32402e8edeab8996d4ade781` | gpt-6.2-sol | procedural | Both criteria met. Partial install receipt should be made explicit. |
+| 2026-12-04 | R-20 | implementation | `62d263a82629fd87c7d512389dceb84198f1e376` | gpt-6.2-sol | procedural | Both criteria met. One nonblocking fixture test refinement. |
 
 ### R-1
 
@@ -992,6 +995,23 @@ SEVERITY: should-fix
 WHERE: `tests/vh-adlc/investigation-trial/verify-native-upgrade.py:208-227`, Test Plan > AC-02
 EVIDENCE: With a stub that made Claude fail at startup, the helper exited with status 1 and recorded Claude as failed in `claude-attempt.json`. It still left `receipt.json` containing only Codex, with no field marking the aggregate as incomplete. A reader inspecting the retained aggregate alone can mistake it for completed proof.
 PROPOSAL: Write `receipt.json` after both clients pass. Keep the per-client attempt files for failed and interrupted runs.
+
+### R-20
+
+CRITERION: AC-01 The investigation skill directs the investigator to choose the cheapest permitted distinguishing check, record what would rule out each testable explanation before running it, and use the result before a costlier check for the same question. The guidance ends checks for a settled question, keeps inconclusive explanations open, calls for the next permitted check that can provide missing evidence when cheaper checks cannot distinguish the causes, and skips predictions for an established cause. The six fixtures contain the evidence needed to check those decisions.
+VERDICT: met
+EVIDENCE: At the target, I inspected `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:23-30` and confirmed each instruction in the measurement step. The direct-operation compatibility suite passed all eight tests. `test-fixtures.py` and `test-fixture-isolation.py` each passed ten consecutive runs. I inspected all six generated cases. The partial warning ruled out an old package while leaving registry provenance for the trace, and the established Make prompt supplied the answer up front. The isolation test preserved the sentinel repository's HEAD, index and worktree. This review exercised the guidance and fixture evidence without model turns.
+
+CRITERION: AC-02 Both manifests advertise the same next patch over the verified default branch version. Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+VERDICT: met
+EVIDENCE: `git ls-remote --symref` confirmed hosted `main` at `6317998d141b5c90592025de0b383edd45d1449b`. Both manifests there report `0.44.3`, and both at the target report `0.44.4`. All 85 package checker tests passed against that base. `verify-native-upgrade.py` completed ten consecutive upgrades from `32ee99e3113100a798e7a61e9fddaba492cd731f` to the target in disposable profiles with local Git mirrors. Codex CLI 0.172.0 and Claude Code CLI 2.1.332 discovered the candidate at the expected versioned paths. I compared all 20 installed candidate skill files byte for byte with the target Git blob. A control that left Claude on the old skill failed and produced no aggregate receipt. The runs used native discovery without model turns. [Retained receipts](/private/tmp/vh-adlc-62d263-review.fCPyrJjw)
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/investigation-trial/test-fixtures.py:56-61`, Design > Behavior fixtures > Stale warning, Test Plan > AC-01
+EVIDENCE: The unknown fixture at the target withholds registry provenance. In a scratch copy I added `notes: Claude registry supplied the comparison version.` to its compact diagnostic. `test-fixtures.py` still passed all six cases because it checks selected keys and ignores extra fields. A future regression could turn the inconclusive read into a conclusive one while leaving the proof green.
+PROPOSAL: Compare the full decoded compact diagnostic and comparison event with the expected objects for each stale-warning case.
 
 ## Sources
 
