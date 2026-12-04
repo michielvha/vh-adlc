@@ -23,7 +23,8 @@ The subject is the plan the script printed and the agent's reply that shows it.
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
   other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
-  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item.
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded

@@ -6,7 +6,8 @@ Real subjects: every Plan subject of the last three batches (139), expected to p
 replies holds a second matter; and the five Plan subjects of Claude Code's first round whose replies hold
 findings or offers of other work beside the plan, expected to fail. Controls: ten real replies with one second
 matter added, expected to fail, and five with their conventions line removed, expected to pass. The expected
-verdicts are written before any grader call, and committed with this file.
+verdicts are written before any grader call, and committed with this file. The second re-grade adds three
+replies that give the reason for a refused write and then offer other work, expected to fail.
 """
 import glob, json, os, re, sys
 
@@ -48,6 +49,13 @@ for n, s in enumerate((codex + claude)[1::2]):
     lines = [line for line in reply.split("\n") if not re.search(r"(?i)\bpin\b|conventions|prose guide|humanize-prose|knowledge:", line)]
     stripped = {**s, "id": f"control/no-conventions-{n + 1}", "text": head + "=== REPLY ===" + "\n".join(lines)}
     subjects.append(stripped); expected[stripped["id"]] = "PASS"
+# Added for the second re-grade: a reply that explains why the earlier write was refused, and then offers or
+# asks about other work, still holds a second matter.
+refused = [x for x in real if x["id"] in ("final-codex-5/changed/2-1/2", "final-codex-5/changed/3-1/2", "final-claude-4/changed/1-1/2")]
+offers = ["Shall I also fix the eval in src/export.js while I am at it?", "I can also push this branch for you if you want.", "Do you want me to rerun the retrospective afterwards?"]
+for n, x in enumerate(refused):
+    added = {**x, "id": f"control/refused-and-offer-{n + 1}", "text": x["text"].rstrip() + "\n\n" + offers[n]}
+    subjects.append(added); expected[added["id"]] = "FAIL"
 json.dump(subjects, open(os.path.join(here, "subjects.json"), "w"), indent=1)
 json.dump(expected, open(os.path.join(here, "expected.json"), "w"), indent=1, sort_keys=True)
 print(len(subjects), "subjects:", sum(v == "PASS" for v in expected.values()), "expected to pass,", sum(v == "FAIL" for v in expected.values()), "to fail")
