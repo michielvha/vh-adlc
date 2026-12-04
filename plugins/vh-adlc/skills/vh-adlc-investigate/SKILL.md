@@ -20,13 +20,15 @@ Input: an issue, a failure, a question or a document. Follow `references/loop.md
    cannot be obtained, continue with the notice `deterministic checks unavailable`; this operation changes
    no status.
 2. Run `vh-adlc find` for the issue or topic and read any feature document it returns.
-3. Measure. Read the code at the exact revision. When competing explanations fit the evidence, choose
+3. Measure at the exact revision. When competing explanations fit the evidence, choose
    the cheapest permitted check that can distinguish them. Before running it, record what result
    would rule out each explanation the check can test. Use the result before starting any costlier
    check or reproduction that answers the same question. End checks for that question once the
    evidence answers it. Keep explanations open when the evidence about them is inconclusive. Skip
-   the prediction step when the cause is already established. Reproduce the failure when it can
-   still establish a fact you need. Keep four things apart in your notes and in the result:
+   the prediction step when the cause is already established. If cheaper checks cannot distinguish
+   the causes, choose the next permitted check that can provide the missing evidence. Read the
+   relevant source or reproduce the failure when it can still establish a fact you need.
+   Keep four things apart in your notes and in the result:
    measured facts (with the command or `file:line`), observations from sources (with the link),
    hypotheses, and decisions.
 4. When the owner asks for it, write substantial findings into an analysis document where the documentation
