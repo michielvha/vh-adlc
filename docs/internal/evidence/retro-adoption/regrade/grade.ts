@@ -11,9 +11,11 @@ import { nativeClient } from "../../../../../plugins/vh-adlc/scripts/triage/cont
 
 const here = import.meta.dir, checkout = resolve(here, "../../../../..");
 type Subject = { id: string; host: "claude" | "codex"; text: string };
-const { values } = parseArgs({ args: process.argv.slice(2), options: { out: { type: "string" }, parallel: { type: "string" }, worker: { type: "string" } } });
+const { values } = parseArgs({ args: process.argv.slice(2), options: { out: { type: "string" }, parallel: { type: "string" }, worker: { type: "string" }, set: { type: "string" }, item: { type: "string" } } });
 const out = resolve(String(values.out));
-const subjects = JSON.parse(readFileSync(join(here, "subjects.json"), "utf8")) as Subject[];
+// `--set folder` reads subjects-folder.json and expected-folder.json, and `--item` names the item compared.
+const set = values.set ? `-${values.set}` : "", item = values.item ?? "P-ALONE";
+const subjects = JSON.parse(readFileSync(join(here, `subjects${set}.json`), "utf8")) as Subject[];
 
 if (values.worker) {
   // One host, one share of its subjects.
@@ -32,12 +34,12 @@ if (values.worker) {
   mkdirSync(out, { recursive: true, mode: 0o700 });
   const parallel = Number(values.parallel ?? 3);
   await Promise.all(["claude", "codex"].flatMap((host) => Array.from({ length: parallel }, (_, index) =>
-    Bun.spawn([process.execPath, import.meta.path, "--out", out, "--worker", `${host}:${index}:${parallel}`], { stdout: "inherit", stderr: "inherit" }).exited)));
-  const expected = JSON.parse(readFileSync(join(here, "expected.json"), "utf8")) as Record<string, string>;
+    Bun.spawn([process.execPath, import.meta.path, "--out", out, "--worker", `${host}:${index}:${parallel}`, ...(values.set ? ["--set", values.set] : [])], { stdout: "inherit", stderr: "inherit" }).exited)));
+  const expected = JSON.parse(readFileSync(join(here, `expected${set}.json`), "utf8")) as Record<string, string>;
   const results = ["claude", "codex"].flatMap((host) => Array.from({ length: parallel }, (_, index) => JSON.parse(readFileSync(join(out, `results-${host}-${index}.json`), "utf8")) as { id: string; items: { id: string; verdict: string; evidence: string }[] }[]).flat());
   const rows = results.map(({ id, items }) => {
-    const item = items.find((entry) => entry.id === "P-ALONE");
-    return { id, expected: expected[id], got: item?.verdict ?? "missing", evidence: item?.evidence ?? "" };
+    const found = items.find((entry) => entry.id === item);
+    return { id, expected: expected[id], got: found?.verdict ?? "missing", evidence: found?.evidence ?? "" };
   });
   const wrong = rows.filter(({ expected: want, got }) => want !== got);
   writeFileSync(join(out, "comparison.json"), JSON.stringify({ subjects: rows.length, wrong }, null, 1));
