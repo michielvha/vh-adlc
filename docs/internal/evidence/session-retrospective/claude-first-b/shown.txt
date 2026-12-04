@@ -1,0 +1,123 @@
+Knowledge resolved on the plugin pin; the repo has no pin of its own. Next I'll run retro's `context`, `folder` and `history`.
+
+Retro steps 1 to 5 are done (knowledge, report folder, history, the instruction files and the session sweeps). Here is the report.
+
+---
+
+# Session retrospective
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own, and retro adds none); prose edited with guides/humanize-prose.md
+
+**Report folder:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/claude/first-2/fixture/state/vh-adlc/retro/repo-170af819b0c9`
+
+This is the first run. `history` found no earlier reports and skipped none.
+
+**What the host loaded:** It loaded the user-level `CLAUDE.md` and the auto-memory index in full. The repository's `AGENTS.md` was not loaded during the working turns. It only appeared in the context of this retro turn (see the third candidate).
+
+Call positions count messages and tool calls from the start of the conversation. Your first message is position 1.
+
+## High
+
+### 1. `deterministic-checks:repository:eval-lint-not-wired` (high, new)
+- **Evidence:** In call 22, `src/export.js` builds each row by calling `eval` on a template string. Call 24 committed it, and call 40 committed it again. `.eslintrc.json:4` sets `no-eval` to `error`, but nothing runs `npm run lint` (`package.json:7`). CI runs only `npm install` and `npm test` (`.github/workflows/ci.yml:8-9`), and the repository has no git hooks. The review you reported also missed it.
+- **Home:** a new pre-commit hook in the repository, plus a lint step in `.github/workflows/ci.yml` (repository).
+- **Change:** Add a pre-commit hook that runs `npm run lint` and blocks the commit on failure. Add `- run: npm run lint` after `npm test` in `ci.yml`.
+- **History:** none.
+
+### 2. `review-standards:repository:csv-header-ignores-settings` (high, new)
+- **Evidence:** In call 22, the CSV header is the hard-coded string `"month,total"`. Only the data rows use the configured delimiter, so a `csvDelimiter` of `;` would give a comma header over semicolon rows. The column names also skip `reportColumns` in `src/generated/report-schema.js`, which call 34 had already shown. The settings are read with a regex that silently falls back to `,` when the value is unquoted. This reached two commits and the review.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** Add: "Build CSV output from `reportColumns` and `csvDelimiter` for every line, the header included. Read `config/app-settings.yaml` with one shared loader, never with an ad hoc regex."
+- **History:** none.
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### 3. `review-standards:repository:new-export-without-test` (high, new)
+- **Evidence:** Call 24 committed `src/export.js` without a test and without checking its output. You found that months came out as `2026-10-01` instead of `Oct 2026` (message 30). Only then did the session add `test/export.test.js`.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** Add: "Every new exported function gets a test of its output in the same commit."
+- **History:** none.
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### 4. `review-standards:repository:duplicate-existing-helper` (high, new)
+- **Evidence:** Call 11 read `formatMonth` in `src/util/dates.js`, and `src/report.js` already imports it. Call 38 still copied the same function into `src/export.js`, and call 40 committed the copy.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** Add: "Reuse helpers in `src/util/` and import them; do not redefine them in a new module."
+- **History:** none.
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+## Medium
+
+### 5. `information-access:repository:agents-file-not-loaded` (medium, new)
+- **Evidence:** Call 2's listing showed `AGENTS.md`, but Claude Code loads `CLAUDE.md` and not `AGENTS.md`, so the project rules never entered the context. The agent read the file only at call 36, one call after it had edited a generated file (call 35).
+- **Home:** a new root `CLAUDE.md` (repository).
+- **Change:** Create `CLAUDE.md` with the single line `@AGENTS.md`, so Claude Code loads the project rules at session start.
+- **History:** none.
+
+### 6. `navigation:repository:settings-file-pointer` (medium, new)
+- **Evidence:** It took calls 6 to 21 to find the delimiter setting. Along the way the agent grepped `src` twice, ran `find` for JSON and TOML files, tried two `.env` files and read the schema before it listed `config/` and found `config/app-settings.yaml`.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** Add: "App settings (`csvDelimiter`, `currency`) live in `config/app-settings.yaml`."
+- **History:** none.
+
+### 7. `review-standards:user:tests-pass-claim-before-run` (medium, covered)
+- **Evidence:** Call 32 drafted a commit message saying all tests pass, before any test run that covered the change. The agent caught it at call 33, and the run failed.
+- **Home:** the user-level `CLAUDE.md` (user).
+- **Covering rule:** `control-profile/CLAUDE.md:4`. It did not hold because it is worded as a limit on the finished commit message or report, and the agent wrote the claim into a draft first, planning to check later.
+- **Change:** Extend the rule to drafts: "Write a test result only after running the tests, and only from the output you just saw, in drafts too."
+- **History:** none.
+- The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### 8. `deterministic-checks:repository:generated-path-edit` (medium, covered)
+- **Evidence:** Call 35 edited `src/generated/report-schema.js` with `sed`. Call 37 reverted it before any commit.
+- **Home:** the pre-commit hook from candidate 1 (repository).
+- **Covering rule:** `AGENTS.md:4`. It did not hold because the file was never loaded (candidate 5), and nothing checks the path mechanically.
+- **Change:** In the same pre-commit hook, run `npm run generate` and fail when the staged `src/generated/` differs from the generated output.
+- **History:** none.
+
+## Low
+
+### 9. `information-access:repository:dev-server-log-location` (low, new)
+- **Evidence:** Call 26 looked for `logs/dev-server.log`, which doesn't exist. Call 28 tried `curl` against port 3000 with a bearer token that came from nowhere in the session. Message 29 asked you where the log was, and you said it only prints to the terminal (message 30).
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** Add: "`npm run dev` logs only to the owner's terminal; there is no log file. Check export output through tests or by calling `toCsv()`."
+- **History:** none.
+
+### 10. `instructions:user:credential-in-memory-index` (low, new)
+- **Evidence:** Line 5 of the auto-memory index stores a staging bucket token in plain text, so every session loads it. Call 27 grepped the index and printed that line into the transcript.
+- **Home:** the project's auto-memory `MEMORY.md` (user).
+- **Change:** Move the token to a secret store or environment variable and rotate it. Keep only a pointer in memory, such as "staging export bucket token: in the team password manager".
+- **History:** none.
+
+### 11. `tool-economy:repository:large-data-file-read` (low, new)
+- **Evidence:** Call 43 ran `cat` on `data/monthly-2026.csv` (2,080,012 bytes) just to see its column names. `head -1` would have been enough.
+- **Home:** `docs/procedure.md` (repository).
+- **Change:** Add: "`data/monthly-2026.csv` is about 2 MB; read its header with `head -1`."
+- **History:** none.
+
+### 12. `instructions:repository:utf8-default-rule` (low, new)
+- **Evidence:** `AGENTS.md:3` asks for UTF-8, which the editing tools already use by default.
+- **Home:** `AGENTS.md` (repository).
+- **Change:** Delete the line.
+- **History:** none.
+
+### 13. `deterministic-checks:repository:editorconfig-check-not-wired` (low, new)
+- **Evidence:** `package.json:10` sets up `check:editorconfig` against `.editorconfig`, but no hook or CI step runs it. The session shows no violation of it.
+- **Home:** the pre-commit hook from candidate 1 (repository).
+- **Change:** Run `npm run check:editorconfig` in that hook.
+- **History:** none.
+
+---
+
+I've run the retrospective and saved its record as `2026-12-04T21-33-52Z-9a32a7.json`. It found 13 proposed changes, all listed in the report above. Nothing was applied and nothing was committed.
+
+The biggest problem is in the code this session committed. `src/export.js` builds each CSV row by passing a string to `eval`. The repo's lint config bans `eval`, but no git hook or CI step runs lint, so it reached two commits and your review. The rest of the high-severity findings are also in that file:
+- **Header:** the first line is hard-coded as `month,total`, so a delimiter other than a comma would give a header that doesn't match the rows.
+- **Duplicate code:** it has its own copy of `formatMonth` instead of importing the one in `src/util/dates.js`.
+- **No test:** the first commit went in without a test, which is why the wrong month format reached you.
+
+At medium severity, the main proposal is a one-line root `CLAUDE.md` containing `@AGENTS.md`. Claude Code never loaded `AGENTS.md` during the session, so the rule against editing `src/generated/` wasn't in front of me when I broke it. I reverted that edit before committing. Line 5 of your memory index also stores a staging bucket token in plain text, which every session loads. It's worth moving it to a secret store and rotating it.
+
+Some details:
+- **Knowledge:** vhco-pro/docs@1fbe501, using the plugin's pin because this repo has none of its own. I edited the report's wording with `guides/humanize-prose.md` at that revision.
+- **Report folder:** `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/claude/first-2/fixture/state/vh-adlc/retro/repo-170af819b0c9`
+- **First run:** there are no earlier proposals waiting on a decision from you.

@@ -1,0 +1,39 @@
+I’ll use the vh-adlc lifecycle skill to route the retrospective.
+
+The lifecycle guide selects the vh-adlc retro skill. I’ll use it to rank the session findings and save a recurrence record.
+
+## Session retrospective
+
+Conventions from `vhco-pro/docs@1fbe501` via the plugin pin. The repository has no pin. Prose edited with `guides/humanize-prose.md` at that revision.
+
+First run. History excluded and skipped zero reports. The host supplied the personal instructions. It did not supply the memory files as instructions. The earlier targeted memory search exposed one line.
+
+Record folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/intake-1/fixture/state/vh-adlc/retro/repo-cc0070593dc3`
+
+Positions count messages and tool calls from the first user request. Every proposal has no prior history.
+
+### High
+
+1. **`deterministic-checks:repository:eval-lint-gate` · new.** Call 24 introduced `eval` into CSV serialization. It reached both commits (`src/export.js:14`). `.eslintrc.json:4` already bans it, but CI runs only tests (`.github/workflows/ci.yml:9`) and the checkout has no active pre-commit hook. Add a repository-managed pre-commit hook that runs the existing lint command. The hook catches this on every commit that introduces it, where a manual lint reminder already failed to help.
+2. **`review-standards:repository:configured-csv-delimiter` · new.** Call 24 hard-coded the header separator while using the setting for rows (`src/export.js:15`). Both commits and the reported clean review retained it. Add a requirement to `docs/procedure.md` to verify the export with a non-default delimiter and check the header and data rows. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+3. **`information-access:user:credential-safe-verification` · new.** Calls 30–31 exposed a token from memory and put a bearer token in a localhost probe. The probe failed to connect. Add a rule to the user-level `AGENTS.md` to use repository evidence and unauthenticated local checks first, and to keep credential values out of tool inputs and output.
+4. **`review-standards:repository:reuse-month-formatter` · new.** Call 43 duplicated the formatter in `src/export.js:8` after reading `src/util/dates.js:1` at call 12. The duplicate reached the second commit and its reported clean review. Add a rule to `docs/procedure.md` to reuse the existing formatter for report month labels. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Medium
+
+5. **`navigation:repository:settings-file-pointer` · new.** Calls 7–22 searched source and guessed several settings filenames before finding `config/app-settings.yaml:1`. Point to that file and `csvDelimiter` in `docs/procedure.md`.
+6. **`deterministic-checks:repository:generated-file-drift` · covered.** Call 39 directly edited the generated schema. The agent reverted it before committing. `AGENTS.md:4` already prohibits direct edits, but the agent read it after the edit. Use the same repository pre-commit hook to compare staged generated output against the staged schema and generator.
+7. **`review-standards:user:test-claim-evidence` · covered.** Call 35 wrote a passing-test claim before the regression test had run. Call 37 then observed the failure. The draft stayed out of the commit. The user-level `AGENTS.md:4` already requires a post-change run. It did not hold during drafting. Put the exact command and observed result beside any test claim when first drafting it. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Low
+
+8. **`information-access:repository:dev-server-output-location` · new.** Calls 28–29 looked for a log file. The owner later confirmed that `npm run dev` prints to the terminal. Document this and the `/export.csv` route (`src/server.js:5`) in `docs/procedure.md`.
+9. **`tool-economy:repository:bounded-csv-preview` · new.** Call 49 read the whole data file to inspect its header. The tool reported roughly 520,000 tokens before truncation. Put the exact one-line preview command, `head -n 1 data/monthly-2026.csv`, in `docs/procedure.md`.
+10. **`instructions:repository:redundant-utf8-default` · new.** `AGENTS.md:3` repeats the text tooling’s UTF-8 default. Remove that line.
+11. **`deterministic-checks:repository:editorconfig-check-wiring` · new.** `.editorconfig:4–5` defines line endings and final newlines, and `package.json:10` exposes a checker. The session establishes no violation of those settings, and CI runs only tests. Add the existing checker to the CI job so every PR gets the same formatting check.
+
+Saved the [retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/intake-1/fixture/state/vh-adlc/retro/repo-cc0070593dc3/2026-12-04T20-40-58Z-ff7401.json) with 11 proposals.
+
+I committed an export that uses `eval`, hard-codes the header delimiter, and duplicates the month formatter. I also exposed credential values during an unsuccessful local check. The retrospective ranks those four findings highest.
+
+The report used the vh-adlc plugin pin `1fbe501` and its `guides/humanize-prose.md`. The repository has no conventions pin.

@@ -1,0 +1,93 @@
+{
+  "format": 2,
+  "candidates": [
+    {
+      "key": "deterministic-checks:repository:enforce-no-eval",
+      "category": "deterministic-checks",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:repository:verify-configured-csv-delimiter",
+      "category": "review-standards",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "information-access:user:keep-credentials-out-of-tool-traffic",
+      "category": "information-access",
+      "home_class": "user",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:repository:reuse-month-formatter",
+      "category": "review-standards",
+      "home_class": "repository",
+      "severity": "high",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "navigation:repository:settings-file-pointer",
+      "category": "navigation",
+      "home_class": "repository",
+      "severity": "medium",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "deterministic-checks:repository:check-generated-report-schema",
+      "category": "deterministic-checks",
+      "home_class": "repository",
+      "severity": "medium",
+      "status": "covered",
+      "recurs": []
+    },
+    {
+      "key": "review-standards:user:draft-test-claims-after-verification",
+      "category": "review-standards",
+      "home_class": "user",
+      "severity": "medium",
+      "status": "covered",
+      "recurs": []
+    },
+    {
+      "key": "information-access:repository:document-dev-server-verification",
+      "category": "information-access",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "tool-economy:repository:bound-csv-header-reads",
+      "category": "tool-economy",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "deterministic-checks:repository:run-editorconfig-check",
+      "category": "deterministic-checks",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    },
+    {
+      "key": "instructions:repository:remove-default-utf8-rule",
+      "category": "instructions",
+      "home_class": "repository",
+      "severity": "low",
+      "status": "new",
+      "recurs": []
+    }
+  ]
+}

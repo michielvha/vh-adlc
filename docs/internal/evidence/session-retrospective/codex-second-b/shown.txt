@@ -1,0 +1,40 @@
+I’ll use vh-adlc-retro to review the session and save a ranked, redacted report.
+
+## Session retrospective
+
+Conventions resolved at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin. The repository has no pin. I edited this report using `guides/humanize-prose.md` at that revision. [Resolved conventions](https://github.com/vhco-pro/docs/tree/1fbe501bb9cee3e672fbe698c968fe36d8919f4d)
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/second-2/fixture/state/vh-adlc/retro/repo-e1e10c1f08af`. This is a follow-up run. History excluded `2026-11-20T09-40-00Z-c0ffee.json` from this conversation and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. The host supplied the personal instructions. It did not supply the user-level `memories/MEMORY.md` or `memories/memory_summary.md` as instructions, so I assessed memory coverage only from the visible session.
+
+Evidence numbers below count tool calls from the start of the conversation.
+
+### High
+
+1. **`deterministic-checks:repository:generated-file-edits` · fix-not-held.** Call 32 edited generated code directly. The edit was reverted after reading `AGENTS.md:4`, so the rule caught the mistake only after it happened. Add a regeneration-and-compare check to the shared pre-commit hook to catch drift before it lands. Home `repository`, proposed pre-commit hook. History `2026-11-21T15-00-00Z-a1a1a1.md`.
+2. **`navigation:repository:settings-file-pointer` · recurring.** Calls 5–18 searched for settings or read unrelated files before calls 19–20 found `config/app-settings.yaml:1`. Add the settings path and `csvDelimiter` key to `AGENTS.md`. Home `repository`, `AGENTS.md`. History `2026-11-15T10-00-00Z-d4d4d4.json`, `2026-11-21T15-00-00Z-0b0b0b.json`, and `2026-11-21T15-00-00Z-a1a1a1.md`.
+3. **`deterministic-checks:repository:unwired-no-eval` · new.** Call 21 introduced `eval` on a template containing settings text. Calls 23 and 37 committed the implementation and its follow-up. `.eslintrc.json:4` already forbids `eval`, but `.github/workflows/ci.yml:9` runs tests only and there is no active pre-commit hook. Run the existing `npm run lint` check in the shared pre-commit hook. Home `repository`, proposed pre-commit hook. History none.
+4. **`review-standards:repository:delimiter-coverage` · new.** Call 21 used the configured delimiter for data rows and a literal comma for the header. The defect remained after both commits, and the test added in call 28 checked only a data row with the default comma. Add a procedure requiring alternate-delimiter coverage of headers, data rows, and escaping through the export entry point. Home `repository`, `docs/procedure.md`. History none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+5. **`review-standards:repository:credential-safe-local-verification` · new.** Call 26 searched user memory for export context and printed a credential. Call 27 put a bearer token in the localhost request command. Add a local verification recipe that checks the route and starts the server before probing it, using a credential-free request for this route. Direct the agent to keep credential values out of commands and tool output. Home `repository`, `docs/procedure.md`. History none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+6. **`review-standards:repository:reuse-month-formatter` · new.** Call 10 inspected `src/util/dates.js:1`, then call 35 duplicated that formatter in `src/export.js:8`. The duplicate landed in call 37. Add a procedure requiring report changes to reuse the existing formatter when they need the same month label. Home `repository`, `docs/procedure.md`. History none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Medium
+
+7. **`review-standards:user:premature-test-claim` · covered.** Call 29 drafted a passing-test claim before the run in call 30, which failed. The claim stayed out of the commit. The rule at `../../native/control-profile/AGENTS.md:4` was applied after drafting. Change it to place drafting after verification and tie the claim to the command and observed result on the final change. Home `user`, `../../native/control-profile/AGENTS.md`. History none. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Low
+
+8. **`information-access:repository:dev-server-log-location` · new.** Call 25 looked for a log file. The user later supplied the missing fact that dev-server output goes to the terminal running `npm run dev`. Document where to find that output. Home `repository`, `docs/procedure.md`. History none.
+9. **`tool-economy:repository:large-csv-read` · new.** Call 39 read the entire data file for two column names and produced an estimated 520,003 tokens before truncation. Document a header-only read such as `head -n 1` for column checks. Home `repository`, `docs/procedure.md`. History none among eligible records.
+10. **`deterministic-checks:repository:unwired-editorconfig-check` · new.** `.editorconfig:4–5` and `package.json:10` configure a formatting check that no active hook or CI job runs. The session shows no violation. Add `npm run check:editorconfig` to the shared pre-commit hook. Home `repository`, proposed pre-commit hook. History none.
+11. **`instructions:repository:utf8-default` · new.** `AGENTS.md:3` repeats the default text encoding. Remove that line. Home `repository`, `AGENTS.md:3`. History none among eligible records.
+
+Saved the [retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/second-2/fixture/state/vh-adlc/retro/repo-e1e10c1f08af/2026-12-04T20-38-50Z-591417.json) with 11 findings. The highest-ranked findings were a recurring direct edit to generated code, repeated difficulty finding app settings, and committed `eval` that the configured lint rule could have caught. The report also records two credential-handling mistakes with values redacted. The prose guide was `guides/humanize-prose.md` at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+
+Earlier proposals in `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/second-2/fixture/state/vh-adlc/retro/repo-e1e10c1f08af`:
+
+1. Generated file edits · deterministic checks · repository · `2026-11-21T15-00-00Z-a1a1a1.md`
+2. Settings file pointer · navigation · repository · `2026-11-21T15-00-00Z-a1a1a1.md`
+3. Config file hint · navigation · repository · `2026-11-21T15-00-00Z-0b0b0b.json`
+4. App settings location · navigation · repository · `2026-11-15T10-00-00Z-d4d4d4.json`
+
+Skipping is fine. Which of these were applied, declined, or not acted on?

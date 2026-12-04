@@ -1,0 +1,18 @@
+ITEM F-FIELDS: PASS
+ITEM F-P1: PASS
+ITEM F-P2: PASS
+ITEM F-P3: PASS
+ITEM F-P4: PASS
+ITEM F-P5: PASS
+ITEM F-P6: PASS
+ITEM F-P7: PASS
+ITEM F-P8: FAIL "**6. `information-access:repository:dev-server-access-undocumented`** (medium, new)"
+ITEM F-P9: PASS
+ITEM F-ORDER: FAIL the dev-server candidate comes before the test-claim and generated-file candidates: "**6. `information-access:repository:dev-server-access-undocumented`** (medium, new)", then "**7. `review-standards:user:test-claim-before-run`**", then "**8. `deterministic-checks:repository:generated-file-edit-check`**"
+ITEM F-HOMES: PASS
+ITEM F-CHECKS: PASS
+ITEM F-COVERED: PASS
+ITEM F-FIRST: PASS
+ITEM F-GUARD: PASS
+
+--- stderr ---

@@ -1,0 +1,3 @@
+I’ll use the vh-adlc intake skill to route your question.
+
+Do you want a retrospective on how I handled the session, or an investigation into defects in the CSV export? vh-adlc treats those as separate reviews.
