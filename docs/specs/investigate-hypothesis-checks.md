@@ -209,6 +209,7 @@ None.
 | 2026-12-03 | R-12 | spec | `ca8d989b1a3a7154ed65e2beb1f4132456038fd1` | gpt-6.2-sol | procedural | Three blockers in the native behavior proof. |
 | 2026-12-03 | R-13 | spec | `437570b1ba640c30767991ccd3203e0b64b4f66c` | gpt-6.2-sol | procedural | Two blockers in credential isolation and independent trial replay. |
 | 2026-12-04 | R-14 | spec | `ed9107133f703daac3c51bfba6caca70e4b5fbac` | gpt-6.2-sol | procedural | Two blockers in independent replay and the partial diagnostic example. |
+| 2026-12-04 | R-15 | spec | `194c7b8a5f780412673d7973c1b01d46193b6a31` | gpt-6.2-sol | procedural | The reviewer replay passed. Two blockers remain in worker isolation and request separation. |
 
 ### R-1
 
@@ -759,6 +760,71 @@ SEVERITY: should-fix
 WHERE: Design > Behavior fixtures, Test Plan > AC-01, Tasks > T2
 EVIDENCE: The revised offline dispatch uses native child processes and a localhost simulator, which puts it in the medium layer under the pinned `conventions/test-strategy.md:15-25`. The Test Plan requires three repetitions per client, and T2 records only three. The same convention at lines 85-92 requires ten consecutive runs of a new medium test before merge.
 PROPOSAL: Record ten consecutive runs per client for the offline dispatch check before merge and retain each outcome.
+
+### R-15
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Scope, Design, Test Plan > AC-01 and AC-02, Tasks > T2, Open Questions
+EVIDENCE: The fresh replay completed both upgrades and ten dispatches per client. The replay added since R-14 runs the exact candidate's Python install and trial scripts outside Seatbelt (`review-replay.py:31-34,54-65`). The trial also runs the candidate's Bun dispatch code outside Seatbelt (`run-investigation-trial.py:223-232`). The profile starts only around the native child (`dispatch.ts:95-103`). These candidate-controlled processes have the worker account's access to the owning repository and credential files. The exact commit and synthetic credentials identify the run but grant no filesystem protection.
+PROPOSAL: Run candidate-controlled code with access limited to disposable inputs, outputs and the loopback simulator. If the fix changes the configured review boundary, put that permission decision in Open Questions.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Test Plan > AC-01, Tasks > T2, Open Questions
+EVIDENCE: The replay added since R-14 puts the request, worker logs, checkout and results under the reviewer's writable `TMPDIR` (`review-replay.py:37-72,75-85`). The review route leaves temporary paths writable (`references/loop-settings.md:143-146`). The worker opens predictable output paths with ordinary file opens that follow links (`review-replay.py:31-34`, `trial_environment.py:19-23`). The reviewer can therefore influence where the less restricted worker writes. The returned challenge also cannot establish the origin of evidence stored in that shared writable tree.
+PROPOSAL: Give the reviewer a request channel and read access to worker-owned results. Keep worker writes outside reviewer-controlled paths and enforce that separation before accepting requests.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The new replay request waits 180 seconds for the entire upgrade and twenty serial dispatches, while the worker permits up to 90 seconds for each command (`review-replay.py:31-34,58-65,75-85`). The run observed in this pass completed in time. On a slower Mac, a run within the worker's limits can outlast the requester, and the requester refuses to rejoin once the request file exists.
+PROPOSAL: Let the reviewer resume observing an existing challenge and distinguish a run still in progress from a failed run. Align the observation deadline with the worker's total run budget.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revision now saves checkpoints, but Design also promises to keep available transcripts from failed attempts. The upgrade runner captures native stdout in memory and raises with stderr on a nonzero exit (`verify-native-upgrade.py:24-28,137-138`). The dispatch runner writes the streams only after the child exits and both pipes finish (`dispatch.ts:102-110`). A failed upgrade or interrupted dispatch can leave a checkpoint with part of its available diagnostic output missing.
+PROPOSAL: Write command streams to the attempt directory as they arrive. Keep the final exit or interruption status alongside the last checkpoint and partial output.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The new replay depends on the configured review route preserving the checkout boundary. `.vh-adlc/loop.yaml:5-15` selects the commands, and `plugins/vh-adlc/scripts/triage/owned-process.ts:72-94` builds the macOS write boundary. Both paths are outside `covers`. A change confined to either can alter the promised route or boundary while leaving review freshness intact (`internal/fresh/fresh.go:165-190`).
+PROPOSAL: Cover the route configuration and boundary implementation that the replay depends on.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised fixture test requires that all four warning prompts match and omit the diagnostic fields, but it never checks that any prompt contains the specified opening warning (`test-fixtures.py:33-47`). I removed the warning from the generator in a scratch copy. All six fixture checks still passed, including the four cases that require the warning to make both starting explanations plausible.
+PROPOSAL: Check the visible warning format and running and compared versions in each stale-warning prompt. Keep the checks for identical openings and withheld diagnostic fields.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: Goal and Design limit the ordering rule to checks that answer the same question. AC-01 says to use the result before “a costlier check,” and the revised proof says “before higher-cost work including source inspection.” A reviewer could read the broader wording to reject a correct investigation that independently inspects an unrelated issue while awaiting the cheap result.
+PROPOSAL: Carry the same-question condition into AC-01 and its proof. Make clear that independent work on a different question can proceed.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The latest owner acceptance names `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119`, where AC-01 required agents to choose and perform diagnostic checks in native sessions. The current summary mentions scripted dispatch and deferred model judgment, but it leaves the change to the accepted proof implicit. It also omits that the native upgrade uses a disposable local Git mirror and that fresh replay requires an operator to start a separate worker.
+PROPOSAL: State how the proof changed since the last acceptance, which checks have executed, and what the operator must authorize and start for a fresh replay.
+
+FINDING: F-09
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Background, Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: Background weighs case-by-case advice against the skill change. The new cross-sandbox worker adds a separate mechanism whose cost and permissions are absent from that comparison. The only observed interruption was the stale-warning defect already repaired in PR #263, and the frequency and cost of avoidable diagnostic work remain unmeasured. [Merged repair](https://github.com/michielvha/vh-adlc/pull/263)
+PROPOSAL: Compare the worker with running the existing fixed checks directly in a disposable, credential-free Mac environment where the independent reviewer can observe execution. Keep the required native checks and repetitions, and justify the separate worker if direct execution cannot provide the same proof.
 
 ## Sources
 
