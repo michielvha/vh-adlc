@@ -96,7 +96,9 @@ def main():
                         help='Local verified vh-adlc binary and pinned knowledge cache.')
     parser.add_argument('--prior-trial', type=Path, help='Baseline preflight trial.json for the same case and repetition.')
     parser.add_argument('--repetition', type=int, choices=range(1, 4), default=1)
-    parser.add_argument('--preflight', action='store_true', required=True, help='Run only checks that need no login.')
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--preflight', action='store_true', help='Run the local setup checks.')
+    mode.add_argument('--dispatch', action='store_true', help='Exercise native tools with a local synthetic provider.')
     args = parser.parse_args()
 
     output = args.output.resolve()
@@ -213,6 +215,20 @@ def verify_preflight(args, output, attempt):
         if prior['source_commit'] != expected_prior['commit'] or prior['skill_sha256'] != expected_prior['skill_sha256']:
             raise RuntimeError('baseline receipt does not identify the prior package from the candidate upgrade')
         metadata['prior_trial_sha256'] = fingerprint(prior_bytes)
+    if args.dispatch:
+        attempt['checkpoint'] = 'synthetic dispatch'
+        config = {
+            'client': args.client, 'launcher': launcher, 'settings': settings, 'env': env,
+            'repo': str(repo), 'package': str(package), 'skill': str(path), 'binary': str(binary),
+            'pin': prepare['PIN'], 'model': args.model, 'fixtureHead': metadata['fixture_commit'], 'output': str(output),
+        }
+        dispatch = Path(__file__).with_name('dispatch.ts')
+        result = subprocess.run(['bun', str(dispatch)], cwd=repo, env=local_environment(),
+                                input=json.dumps(config), text=True, capture_output=True, timeout=30, check=False)
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip())
+        metadata['dispatch'] = json.loads(result.stdout)
+        metadata['dispatch_sha256'] = fingerprint((output / 'dispatch.jsonl').read_bytes())
     metadata['status'] = 'preflight'
     (output / 'trial.json').write_text(json.dumps(metadata, indent=2) + '\n')
     print(f"{args.client} {args.stage} {args.case}: preflight")
