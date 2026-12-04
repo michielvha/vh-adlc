@@ -143,15 +143,17 @@ out the old package settles that question and leaves registry provenance open fo
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The investigation skill directs the investigator to choose the cheapest permitted
+- [x] AC-01: The investigation skill directs the investigator to choose the cheapest permitted
       distinguishing check, record what would rule out each testable explanation before running
       it, and use the result before a costlier check for the same question. The guidance ends
       checks for a settled question, keeps inconclusive explanations open, calls for the next
       permitted check that can provide missing evidence when cheaper checks cannot distinguish
       the causes, and skips predictions for an established cause. The six fixtures contain the
       evidence needed to check those decisions.
-- [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
+      Evidence: The focused suite passed all 99 tests. Both fixture scripts passed, including all six diagnostics and preservation of the sentinel repository. R-20 observed both fixture checks pass ten times and verified the measurement guidance at `62d263a8`.
+- [x] AC-02: Both manifests advertise the same next patch over the verified default branch version.
       Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+      Evidence: R-20 verified both 0.44.4 manifests against hosted main at `6317998d` and observed ten native upgrade pairs at `62d263a8`. All twenty installed skill files matched the reviewed Git blob.
 
 ## Test Plan
 
@@ -164,7 +166,7 @@ out the old package settles that question and leaves registry provenance open fo
 
 - [x] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
        Evidence: The package-version assertion failed with the changed skill and unchanged 0.44.3 manifests. After the bump to 0.44.4, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed all 91 checks. Both manifests are one patch above origin/main. Native evidence is tracked in T2.
-- [ ] T2 `tests/vh-adlc/investigation-trial/` and `docs/specs/investigate-hypothesis-checks.md` - retain fixture and native-upgrade proof. The six cases and Git isolation check pass, and the two native upgrades load the exact candidate skill (AC-01, AC-02).
+- [x] T2 `tests/vh-adlc/investigation-trial/` and `docs/specs/investigate-hypothesis-checks.md` - retain fixture and native-upgrade proof. The six cases and Git isolation check pass, and the two native upgrades load the exact candidate skill (AC-01, AC-02).
        Evidence: At `62d263a82629fd87c7d512389dceb84198f1e376`, local verification and R-20 each ran both fixture checks and both native upgrades ten times. The 99 focused tests passed against hosted `main` at `6317998d141b5c90592025de0b383edd45d1449b`. Both clients upgraded from 0.44.3 to 0.44.4 and loaded skill SHA-256 `c0aff2ab99bfb2099493de56f9916812d6d8ab08cb1c3f1342c0d0fa0e2b453f`. A stale installation and a forced second-client failure each left the aggregate receipt absent. [Exact upgrade and fixture proof](/Users/michielvh/code/vh-adlc-sre-evidence/investigation-narrow-proof-62d263a8.json)
        Evidence: The actual context command emitted the warning from a synthetic install record. Substituting the fixture's running and installed versions matched its opening diagnostic. [Retained warning capture](/Users/michielvh/code/vh-adlc-sre-evidence/investigation-warning-capture-62d263a8.json)
 - [x] T3 `tests/vh-adlc/direct-operation-compatibility.test.ts` - update the investigation-only baseline and retain the full-body equality check (AC-01, AC-02).
