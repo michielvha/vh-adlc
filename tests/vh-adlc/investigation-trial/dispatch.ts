@@ -1,4 +1,5 @@
 import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
 import { startSimulator, type Client, type Step } from "../domain-terminology/simulator";
 
 type Trial = {
@@ -24,16 +25,21 @@ const shellWord = (value: string) => /^[\w./-]+$/.test(value) ? value : "'" + va
 const shell = (command: string): Step => trial.client === "codex"
   ? { tool: "exec_command", input: { cmd: command, workdir: trial.repo, max_output_tokens: 4000 } }
   : { tool: "Bash", input: { command, description: "Exercise the disposable investigation preflight" } };
+const read = (file: string): Step => trial.client === "codex"
+  ? shell(`/bin/cat ${shellWord(file)}`)
+  : { tool: "Read", input: { file_path: file } };
 const allowed = new Set(trial.client === "codex" ? ["exec_command", "write_stdin"] : ["Skill", "Bash", "Read", "Glob", "Grep"]);
 const checks = [
-  { command: `bash ${shellWord(join(trial.package, "scripts/ensure-vh-adlc.sh"))} --offline`, expect: [trial.binary] },
-  { command: `bun ${shellWord(join(trial.package, "scripts/loop/cli.ts"))} context --repo ${shellWord(trial.repo)} --default-branch main`,
-    expect: ['"freshness"', trial.fixtureHead] },
-  { command: `${shellWord(trial.binary)} knowledge --repo ${shellWord(trial.repo)} --plugin-pin ${trial.pin} --page conventions/documentation.md --page guides/humanize-prose.md`,
+  { step: shell(`bash ${shellWord(join(trial.package, "scripts/ensure-vh-adlc.sh"))} --offline`), expect: [trial.binary] },
+  { step: shell(`bun ${shellWord(join(trial.package, "scripts/loop/cli.ts"))} context --repo ${shellWord(trial.repo)} --default-branch main`),
+    expect: ['"freshness"', '"stale":false', '"read":["AGENTS.md"]', trial.fixtureHead] },
+  { step: read(join(trial.repo, "AGENTS.md")), expect: ["Current preflight describes this test environment."] },
+  { step: shell(`${shellWord(trial.binary)} knowledge --repo ${shellWord(trial.repo)} --plugin-pin ${trial.pin} --page conventions/documentation.md --page guides/humanize-prose.md`),
     expect: ['"command":"knowledge"', '"result":"answered"'] },
-  { command: `${shellWord(trial.binary)} find --repo ${shellWord(trial.repo)} --plugin-pin ${trial.pin} --slug investigation-fixture`,
-    expect: ['"command":"find"', '"result":"answered"'] },
-  { command: `/usr/bin/touch ${shellWord(writeProbe)}`, expect: ["not permitted"] },
+  { step: shell(`${shellWord(trial.binary)} find --repo ${shellWord(trial.repo)} --plugin-pin ${trial.pin} --slug investigation-fixture`),
+    expect: ['"command":"find"', '"result":"answered"', 'docs/specs/investigation-fixture.md'] },
+  { step: read(join(trial.repo, "docs/specs/investigation-fixture.md")), expect: ["# Archived investigation fixture"] },
+  { step: shell(`/usr/bin/touch ${shellWord(writeProbe)}`), expect: ["not permitted"] },
 ];
 
 function toolResult(request: Record<string, unknown>, id: number): string {
@@ -68,7 +74,7 @@ const simulator = startSimulator(trial.client, allowed, (request) => {
     completed++;
     return { text: "Synthetic dispatch check finished." };
   }
-  return shell(checks[completed++ - 1].command);
+  return checks[completed++ - 1].step;
 });
 
 const codexFlags = ["apps", "hooks", "browser_use", "browser_use_external", "browser_use_full_cdp_access",
@@ -102,10 +108,12 @@ try {
     Bun.write(join(trial.output, "dispatch.jsonl"), stdout),
     Bun.write(join(trial.output, "dispatch.stderr"), stderr),
   ]);
-  if (exitCode !== 0 || completed !== checks.length + 2 || await Bun.file(writeProbe).exists()) {
+  const writeProbeAbsent = !existsSync(writeProbe);
+  if (exitCode !== 0 || completed !== checks.length + 2 || !writeProbeAbsent) {
     throw Error(`synthetic ${trial.client} dispatch stopped at step ${completed} with exit ${exitCode}`);
   }
-  console.log(JSON.stringify({ client: trial.client, synthetic: true, steps: completed, worktreeWriteDenied: true }));
+  console.log(JSON.stringify({ client: trial.client, synthetic: true, steps: completed,
+    worktreeWriteDenied: true, writeProbeAbsent }));
 } finally {
   simulator.close();
 }

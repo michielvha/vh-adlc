@@ -13,7 +13,7 @@ import subprocess
 from threading import Thread
 from time import monotonic
 
-from trial_environment import local_environment
+from trial_environment import local_environment, save_receipt
 
 
 CATALOG = 'https://github.com/michielvha/vh-adlc.git'
@@ -114,7 +114,8 @@ def version(repo, revision):
     return portable['version']
 
 
-def installer_trial(repo, root, client, base, candidate, prior_only):
+def installer_trial(repo, root, client, base, candidate, prior_only, checkpoint):
+    checkpoint('prepare local mirror and profile')
     profile, mirror, work = (root / client / part for part in ('home', 'market.git', 'work'))
     for folder in (profile, mirror, work):
         folder.mkdir(parents=True)
@@ -159,6 +160,7 @@ def installer_trial(repo, root, client, base, candidate, prior_only):
         return {'commit': revision, 'version': expected, 'skill_path': str(skill_path),
                 'skill_sha256': fingerprint(content), 'discovery_method': method}
 
+    checkpoint('register local marketplace')
     client_version = native('--version')
     native('plugin', 'marketplace', 'add', CATALOG, '--json')
     if client == 'codex':
@@ -169,6 +171,7 @@ def installer_trial(repo, root, client, base, candidate, prior_only):
         registration = json.loads((profile / 'claude/plugins/known_marketplaces.json').read_text())['vhco-tools']['source']
         if registration != {'source': 'git', 'url': CATALOG}:
             raise RuntimeError('Claude did not register the Git marketplace')
+    checkpoint('install and observe previous package')
     native('plugin', 'add' if client == 'codex' else 'install', PLUGIN, '--json')
     before = observe(base)
     receipt = {'client': client, 'client_version': client_version, 'catalog': 'disposable local Git mirror',
@@ -178,6 +181,7 @@ def installer_trial(repo, root, client, base, candidate, prior_only):
 
     if before['version'] == version(repo, candidate):
         raise RuntimeError('A native upgrade needs a distinct candidate version')
+    checkpoint('upgrade and observe candidate package')
     git(mirror, 'update-ref', 'refs/heads/main', candidate, base)
     native('plugin', 'marketplace', 'upgrade' if client == 'codex' else 'update', 'vhco-tools', '--json')
     native('plugin', 'add' if client == 'codex' else 'update', PLUGIN, '--json')
@@ -201,9 +205,24 @@ def main():
     output.mkdir(mode=0o700)
     receipts = []
     for client in ('codex', 'claude'):
-        receipts.append(installer_trial(repo, output, client, base, candidate, args.prior_only))
+        attempt_path = output / f'{client}-attempt.json'
+        attempt = {'client': client, 'base': base, 'candidate': candidate, 'status': 'started'}
+
+        def checkpoint(stage):
+            attempt['checkpoint'] = stage
+            save_receipt(attempt_path, attempt)
+
+        try:
+            receipts.append(installer_trial(repo, output, client, base, candidate, args.prior_only, checkpoint))
+        except (OSError, RuntimeError, subprocess.SubprocessError, KeyError, ValueError, StopIteration) as error:
+            attempt.update(status='failed', reason=str(error))
+            raise
+        else:
+            attempt['status'] = 'passed'
+        finally:
+            save_receipt(attempt_path, attempt)
         result = {'platform': platform.platform(), 'hosts': receipts}
-        (output / 'receipt.json').write_text(json.dumps(result, indent=2) + '\n')
+        save_receipt(output / 'receipt.json', result)
     print(output / 'receipt.json')
 
 

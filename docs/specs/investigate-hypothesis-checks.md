@@ -13,6 +13,9 @@ covers:
   - plugins/vh-adlc/vh-adlc.lock.json
   - plugins/vh-adlc/scripts/ensure-vh-adlc.sh
   - plugins/vh-adlc/scripts/loop/
+  - plugins/vh-adlc/references/authority.md
+  - plugins/vh-adlc/references/loop.md
+  - plugins/vh-adlc/references/loop-settings.md
   - tests/vh-adlc/check.test.ts
   - tests/vh-adlc/direct-operation-compatibility.test.ts
   - tests/vh-adlc/investigation-trial/
@@ -48,7 +51,9 @@ Claude's registry. A restart of the same configuration leaves that comparison in
 maintainer refreshed and merged [PR #263]. The merged `context` returned `running: 0.44.3` and
 `stale: false` in the same Codex session. The warning interrupted
 one investigation. No diagnostic ordering problem was observed in that incident. The frequency and
-time cost of that separate ordering problem remain unmeasured.
+time cost of that separate ordering problem remain unmeasured. If an investigator starts with
+a costlier check, the developer waiting for the answer bears the delay. The investigation can
+continue with a cheaper read when the cause remains open. Time and tool work already spent are lost.
 
 Giving this advice case by case would cost no implementation work. The existing skill already
 distinguishes measurements from hypotheses, and two sentences there put the check where the agent
@@ -68,13 +73,16 @@ dispatch. Authenticated model behavior is deferred in D-01.
 
 ## Design
 
-Keep the rule in the measurement step, before any reproduction that would answer the same question.
+Keep the rule in the measurement step, before any source inspection or reproduction that would answer
+the same question.
 When competing explanations fit the evidence, choose the cheapest permitted check that can distinguish
 them. Before running it, record what result would rule out each explanation the check can test. Use
 the result before starting any higher-cost check that answers the same question. Stop diagnostic
 checks for a question once the evidence settles it. Keep an individual explanation open when the
-evidence about it is inconclusive. Skip the prediction step when the
-cause is already established. Use the existing notes to distinguish predictions and observations.
+evidence about it is inconclusive. If cheaper checks cannot distinguish the causes, choose the next
+permitted check that can provide the missing evidence. Read the relevant source or reproduce the
+failure when it can answer a question that remains open. Skip the prediction step when the cause is
+already established. Use the existing notes to distinguish predictions and observations.
 
 Both marketplace catalogs point to `plugins/vh-adlc`. Install the previous published package and
 upgrade to the exact candidate through the native Codex CLI and Claude Code CLI marketplace paths
@@ -83,20 +91,25 @@ expected package path and that the skill bytes match the source being tested.
 
 Run `tests/vh-adlc/investigation-trial/` on macOS with a verified binary cache, native clients and
 Bun. The native tools read the installed skill, resolve the locked binary, and run `context`,
-`knowledge`, and `find` against a disposable Git origin. A loopback-only simulator supplies fixed
+`knowledge`, and `find` against a disposable Git origin. They read the instruction file and the feature
+document returned by preflight. A loopback-only simulator supplies fixed
 responses with synthetic credentials. Verify the denied worktree write. Outside the dispatch, the
 preflight runs with outbound network denied. Keep fixture files and the installed package read-only,
 allowing Git metadata updates only in the disposable repository. Build fixtures with a clean Git
 environment and verify ownership before staging. Start every attempt in a new output directory and
 keep the attempt status and any transcript, including failures. Recreate a disposable profile
-after an interrupted install.
+after an interrupted install. Run one active repetition per installed profile.
 
-The configured reviewer independently reruns the fixture checks and verifies the recorded native
-receipts and streams against the exact reviewed source. The local execution receipt binds each
-stream to its package, client, binary and fixture. macOS cannot nest Seatbelt profiles, so native
-dispatch uses the separately started, loopback-only trial boundary. The configured review route
-keeps its existing protection for the reviewed checkout. This requires neither a credential grant
-nor a change to the review route.
+The reviewer requests a fresh execution and checks the resulting streams against the exact
+reviewed source. On macOS, start `review-replay.py serve <repo> <previous-published-commit> <review-commit> <new-scratch>`
+outside the reviewer sandbox, then run the configured reviewer with `TMPDIR` set to that scratch
+directory. From its own protected checkout, the reviewer runs
+`python3 -B tests/vh-adlc/investigation-trial/review-replay.py request "$TMPDIR" <review-commit>`.
+The request adds a fresh challenge. The worker accepts only that exact commit, runs a fixed recipe
+from a clean clone and returns the challenge with the evidence. The reviewer can inspect any
+failed attempt, including the last checkpoint. The worker starts the native Seatbelt boundary
+outside the reviewer's Seatbelt and only launches the synthetic tests. The configured review
+route keeps its existing checkout protection.
 
 Select the next patch over the verified default branch version and record that base commit. Recheck
 against the delivery base when it moves. Repeat the affected native upgrade and installed-skill
@@ -132,8 +145,8 @@ checks if either tested package changes.
 Keep all six fixtures as deterministic checks on the evidence a future model trial could use.
 A targeted read can return equivalent evidence from either input. It should include the predicted
 disproof conditions before the read and stop once the evidence settles the question. The scripted
-native dispatch uses one fixture in three separate trials per candidate client. It exercises the
-tools and retains their results. It does not measure whether a model follows the guidance.
+native dispatch uses one fixture in ten consecutive trials per candidate client. It exercises the
+tools and retains their results. Live model judgment is deferred in D-01.
 
 ## Acceptance Criteria
 
@@ -150,14 +163,14 @@ tools and retains their results. It does not measure whether a model follows the
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Inspect the measurement step and run the direct-operation compatibility test. Verify the guidance states the result-to-disproof mapping before the first read, result assessment before higher-cost work, a stop after any decisive result, open explanations on inconclusive evidence, and no prediction for the established control. Run `python3 -B tests/vh-adlc/investigation-trial/test-fixtures.py` and `python3 -B tests/vh-adlc/investigation-trial/test-fixture-isolation.py` from the repository root. Check all six diagnostic fixtures, the targeted and full traces, and preservation of a separate repository's HEAD and index. After native upgrade, use the installed candidate receipts with `run-investigation-trial.py`, stage `candidate`, case `foreign-registry`, and `--dispatch` in a new output directory for each of three repetitions per client. Require the exact installed skill, locked binary, successful native context, knowledge and feature lookup, and a denied worktree write in their scripted tool streams. Verify the stream digest and the installed-skill, fixture and binary identities in each receipt. |
+| AC-01 | Inspect the measurement step and run the direct-operation compatibility test. Verify a result-to-disproof mapping before the first distinguishing read, assessment before higher-cost work including source inspection, a stop for each settled question, and no prediction for the established control. For the partial fixture, accept ruling out the old package and continuing to check the still-open registry source. If no cheap check can distinguish the causes, allow the next permitted check that can supply missing evidence. Run `python3 -B tests/vh-adlc/investigation-trial/test-fixtures.py` and `python3 -B tests/vh-adlc/investigation-trial/test-fixture-isolation.py` from the repository root. Check all six diagnostic fixtures, the targeted and full traces, and preservation of a separate repository's HEAD and index. After native upgrade, use the installed candidate receipts with `run-investigation-trial.py`, stage `candidate`, case `foreign-registry`, and `--dispatch` in a new output directory for each of ten consecutive repetitions per client. The reviewer requests a fresh fixed replay from their protected checkout as described in Design. Require the exact installed skill, locked binary, successful native context, knowledge and feature lookup, and the reads of the returned instructions and feature document in the scripted tool streams. Verify a native write denial and the absence of the dispatch probe file after the client exits. Verify the stream digest and the installed-skill, fixture and binary identities in each receipt. |
 | AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Run `python3 -B tests/vh-adlc/investigation-trial/verify-native-upgrade.py <repo> <previous-published-commit> <candidate-commit> <new-output>`. Register the Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes. Repeat the affected native upgrade and installed-skill checks if either package changes. |
 
 ## Tasks
 
 - [x] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
        Evidence: The package-version assertion failed with the changed skill and unchanged 0.44.3 manifests. After the bump to 0.44.4, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed all 91 checks. Both manifests are one patch above origin/main. Native evidence is tracked in T2.
-- [ ] T2 `tests/vh-adlc/investigation-trial/` and `docs/specs/investigate-hypothesis-checks.md` - keep the reproducible native install and offline tool-dispatch proof. The two upgrades load the exact candidate skill and six offline dispatch attempts exercise the native preflight (AC-01, AC-02).
+- [ ] T2 `tests/vh-adlc/investigation-trial/` and `docs/specs/investigate-hypothesis-checks.md` - keep the reproducible native install and offline tool-dispatch proof. The two upgrades load the exact candidate skill and ten consecutive offline attempts per client exercise the native preflight (AC-01, AC-02).
        Evidence: Previous native preflight runs covered all 24 client, stage and fixture combinations using `32ee99e3` and `ca8d989b`, matching 12 pairs. The test scripts and review log record earlier attempts. The required proof now uses the installed candidate and a local simulator for native tool dispatch. No authenticated behavior result is claimed.
        Evidence: On macOS, Codex CLI 0.172.0 and Claude Code CLI 2.1.332 upgraded from `32ee99e3` (0.44.3) to `940655c25b6154730272fe45dcff7a6fcd8ea809` (0.44.4), through disposable local Git marketplaces, and loaded bytes with SHA-256 `cad905fe6e6753282814aa35fc497d219115c3cd7a97bdfca299c3081e4c0826`. At that source commit, all three scripted dispatch runs per client loaded the installed skill, ran the four preflight tools and denied a fixture write. All six stream digests matched their receipts in the local evidence checkout at `48e346dac9b395f766c1c3e14ea1f708f8ad62b2`. [Native upgrade and offline dispatch receipts](/Users/michielvh/code/vh-adlc-sre-evidence/offline-dispatch-940655c2)
        Evidence: All six deterministic fixtures passed, and the sentinel repository's HEAD, index and worktree remained intact under poisoned Git environment settings. The package, investigation and direct-operation compatibility tests passed all 99 checks.
@@ -165,6 +178,9 @@ tools and retains their results. It does not measure whether a model follows the
        Evidence: The first macOS portable run failed only the direct-operation compatibility assertion. Its frozen investigation baseline predated the accepted measurement rule. Updating the test's investigation-only baseline to `0893328ed37f692d536bd019f67ac009c785f8d5` kept the full-body equality assertion and the other operation baselines. All 99 focused checks passed with the refreshed expectation.
        Evidence: The macOS portable CI test selection at `f46a3e0867b4a50959f9737cc3618056ad9b5cd9`, run in a clean local clone with Bun 1.4.5 and four workers, returned 1,387 passed, two platform skips, and zero failures. The skipped tests require Linux Bubblewrap or a non-UTF-8 filename.
        Evidence: Commit `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` refreshed the baseline. The [original portable test output](/private/tmp/vh-adlc-sre-portable.8zlG6u/portable.log) supports the recorded local pass. A disposable clone confirmed that an edit to this test now invalidates implementation review.
+- [x] T4 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md` and `tests/vh-adlc/direct-operation-compatibility.test.ts` - choose the evidence before an equivalent source inspection and cover the case where a cheap read cannot distinguish the causes (AC-01).
+       Evidence: The investigation body comparison failed after the skill edit in `c7803bce` and passed after the approved comparison was refreshed. The seven other compatibility checks kept their existing expectations.
+
 
 ## Open Questions
 

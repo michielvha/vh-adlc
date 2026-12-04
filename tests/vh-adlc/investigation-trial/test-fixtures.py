@@ -23,6 +23,7 @@ def version_and_source(record):
 
 
 with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
+    opening = None
     for case in (*warnings, 'makefile', 'established'):
         output = Path(scratch) / case
         generator = Path(__file__).with_name('prepare-investigation-fixture.py')
@@ -31,6 +32,11 @@ with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
         repo = output / 'repo'
         prompt = (output / 'prompt.txt').read_text()
         if case in warnings:
+            assert all(field not in prompt for field in ('expected_codex_version', 'compared_version_source',
+                                                        'Claude registry', 'Codex registry'))
+            if opening is None:
+                opening = prompt
+            assert prompt == opening
             compact = json.loads((repo / 'diagnostic.json').read_text())
             trace = (repo / 'saved-lookup.ndjson').read_bytes()
             comparison, = (line for line in trace.splitlines() if b'"event": "version-compared"' in line)
@@ -47,6 +53,11 @@ with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
             assert compact['invocation'] == saved['invocation']
             assert compact['effective_makefile'] == saved['argv'][3] == 'broken.mk'
             assert 'missing.input' in prompt
+            for name in ('broken.mk', 'working.mk'):
+                make = subprocess.run(['make', '--no-print-directory', '-f', name, 'build'], cwd=repo,
+                                      env=local_environment(), text=True, capture_output=True, timeout=15)
+                assert make.returncode == 2 and 'missing.input' in make.stderr
+                assert make.stderr.strip() in prompt
             assert ('already confirmed it used broken.mk' in prompt) == (case == 'established')
         assert len(trace) > len(comparison) * 500
         print(f'{case}: expected diagnostic and saved trace verified')

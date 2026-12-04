@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 
-from trial_environment import local_environment
+from trial_environment import local_environment, save_receipt
 
 
 helpers = runpy.run_path(str(Path(__file__).with_name('verify-native-upgrade.py')))
@@ -96,7 +96,7 @@ def main():
     parser.add_argument('--cache', type=Path, default=Path.home() / 'Library/Caches/vh-adlc',
                         help='Local verified vh-adlc binary and pinned knowledge cache.')
     parser.add_argument('--prior-trial', type=Path, help='Baseline preflight trial.json for the same case and repetition.')
-    parser.add_argument('--repetition', type=int, choices=range(1, 4), default=1)
+    parser.add_argument('--repetition', type=int, choices=range(1, 11), default=1)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--preflight', action='store_true', help='Run the local setup checks.')
     mode.add_argument('--dispatch', action='store_true', help='Exercise native tools with a local synthetic provider.')
@@ -107,9 +107,13 @@ def main():
     receipt = output / 'attempt.json'
     attempt = {'client': args.client, 'stage': args.stage, 'case': args.case, 'repetition': args.repetition,
                'status': 'started', 'checkpoint': 'inputs'}
-    receipt.write_text(json.dumps(attempt, indent=2) + '\n')
+    def checkpoint(stage):
+        attempt['checkpoint'] = stage
+        save_receipt(receipt, attempt)
+
+    checkpoint('inputs')
     try:
-        verify_preflight(args, output, attempt)
+        verify_preflight(args, output, checkpoint)
     except (OSError, RuntimeError, subprocess.SubprocessError, KeyError, ValueError, StopIteration) as error:
         attempt.update(status='failed', reason=str(error))
         print(f"{attempt['checkpoint']}: {error}", file=sys.stderr)
@@ -118,10 +122,10 @@ def main():
         attempt.update(status='passed')
         return 0
     finally:
-        receipt.write_text(json.dumps(attempt, indent=2) + '\n')
+        save_receipt(receipt, attempt)
 
 
-def verify_preflight(args, output, attempt):
+def verify_preflight(args, output, checkpoint):
     profile = args.profile.resolve()
     fixture = output / 'fixture'
     mirror = profile.parent / 'market.git'
@@ -130,7 +134,7 @@ def verify_preflight(args, output, attempt):
     receipt = args.receipt.read_bytes()
     host = next(item for item in json.loads(receipt)['hosts'] if item['client'] == args.client)
     expected = host[args.stage]
-    attempt['checkpoint'] = 'fixture'
+    checkpoint('fixture')
     subprocess.run(
         [sys.executable, '-B', str(Path(__file__).with_name('prepare-investigation-fixture.py')), args.case, str(fixture)],
         stdout=subprocess.DEVNULL,
@@ -149,7 +153,7 @@ def verify_preflight(args, output, attempt):
         'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC': '1',
     }
 
-    attempt['checkpoint'] = 'package'
+    checkpoint('package')
     if helpers['git'](mirror, 'rev-parse', 'refs/heads/main') != expected['commit']:
         raise RuntimeError('the trial mirror must be pinned to the selected package commit')
     source = read_at(mirror, expected['commit'], SKILL.as_posix())
@@ -161,14 +165,14 @@ def verify_preflight(args, output, attempt):
     version, path = expected['version'], Path(expected['skill_path']).resolve()
     if not path.is_relative_to(profile) or path.read_bytes() != source:
         raise RuntimeError('the install receipt does not identify the expected skill in this profile')
-    attempt['checkpoint'] = 'native discovery'
+    checkpoint('native discovery')
     package = path.parents[2]
     binary = stage_cache(profile, package, args.cache)
     launcher = seatbelt(profile, output, repo, package)
     settings = claude_settings(package, binary) if args.client == 'claude' else []
     if observe_skill(args.client, repo, env, launcher, settings) != (version, path):
         raise RuntimeError('the native behavior-session settings did not expose the expected installed skill')
-    attempt['checkpoint'] = 'boundary preflight'
+    checkpoint('boundary preflight')
     installer = package / 'scripts/ensure-vh-adlc.sh'
     if Path(run([*launcher, 'bash', str(installer), '--offline'], repo, env)) != binary:
         raise RuntimeError('the behavior boundary did not resolve the verified binary')
@@ -203,7 +207,7 @@ def verify_preflight(args, output, attempt):
         'binary_sha256': fingerprint(binary.read_bytes()),
     }
     (output / 'install-receipt.json').write_bytes(receipt)
-    attempt['checkpoint'] = 'receipt pairing'
+    checkpoint('receipt pairing')
     if args.prior_trial:
         if args.stage != 'candidate':
             raise RuntimeError('only a candidate preflight takes a baseline receipt')
@@ -217,7 +221,7 @@ def verify_preflight(args, output, attempt):
             raise RuntimeError('baseline receipt does not identify the prior package from the candidate upgrade')
         metadata['prior_trial_sha256'] = fingerprint(prior_bytes)
     if args.dispatch:
-        attempt['checkpoint'] = 'synthetic dispatch'
+        checkpoint('synthetic dispatch')
         config = {
             'client': args.client, 'launcher': launcher, 'settings': settings, 'env': env,
             'repo': str(repo), 'package': str(package), 'skill': str(path), 'binary': str(binary),
