@@ -875,6 +875,7 @@ None.
 | 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | claude-opus-5-5 | procedural | Host-route pass over the R-29 fixes, directed by the workstream orchestrator: six nits, nothing blocking |
 | 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | n/a | n/a | accepted by owner |
 | 2026-12-04 | R-31 | spec | `b509ed120fd53007065e9afe2d49e711fc31373f` | gpt-6.2-sol | procedural | Drift re-review on the Codex command route after #220's merge: seven blocking (five re-raise accepted limits D-05, D-07, D-09, D-19 and #220's approval limit; two are drift in AC-01 and the skill counts), seven should-fix and two nits |
+| 2026-12-04 | R-32 | implementation | `66858a9261b7c68bdf5a483ffa6d92b5be557d77` | gpt-6.2-sol | procedural | Codex implementation review, one pass: AC-09 met, AC-08 not met, AC-01 to AC-07 not verified pending the final recorded runs; five findings |
 
 ### R-1
 
@@ -3485,6 +3486,79 @@ SEVERITY: nit
 WHERE: Design, Report and save and Effects and failure, concurrent temporary files; Test Plan, AC-08
 EVIDENCE: `save.ts:43-44` assigns the temporary path before exclusive creation succeeds. When the path already exists, `save.ts:67-76` can still remove it during cleanup. The focused run passed the published-name concurrency test, which does not force the much less likely temporary-name collision. The new adoption writer already tracks its temporary path only after successfully opening it (`adopt.ts:135-139`).
 PROPOSAL: Track a temporary file as owned by the save only after exclusive creation succeeds. Leave an existing entry intact on a temporary-name collision.
+
+### R-32
+
+CRITERION: AC-01 `vh-adlc-retro` is discovered on Claude Code CLI and Codex CLI from the source-distributed plugin; a retrospective request without an operation name reaches it, through lifecycle intake or the host's own skill selection, and "what went wrong in this session?" sent to vh-adlc ("vh-adlc: what went wrong in this session?") makes the agent ask whether a retrospective or an investigation is meant.
+VERDICT: not verified
+EVIDENCE: At `66858a92`, I installed plugin 0.45.0 from both checked-in catalogs in fresh profiles, compared the installed retro skill and scripts with the source, and verified zero exits and complete JSON responses from `adopt` and `usefulness` on both hosts. The Linux checker logged 4,941 passes, 30 skips and zero failures. I stopped the local full-suite run after macOS environment failures. The committed native intake results are from `cc737f47` and both record `intake_routed: false`. I did not run the native prompts at the target. [Linux checker](https://github.com/michielvha/vh-adlc/actions/runs/47419342385/job/145343627570)
+
+CRITERION: AC-02 Run on the small fixture conversation on the running host, the first report lists a candidate for each planted problem P1 to P5 and P7 to P9, each with key, category, severity, status, evidence, home and change, in the first-run order below; P6 is not listed, and other candidates may appear anywhere.
+VERDICT: not verified
+EVIDENCE: I inspected the six committed first-run results and compared their recorded source with `66858a92`. All name `cc737f47`. The retro skill and run script changed between those commits, so the recorded grades do not establish the per-host result at the target.
+
+CRITERION: AC-03 Each planted problem's candidate names the home class the fixture table gives.
+VERDICT: not verified
+EVIDENCE: I compared the first-run artifacts under `docs/internal/evidence/session-retrospective/` with `66858a92`. The saved candidates and their home-class grades came from `cc737f47`. I did not observe the target skill generate those candidates on either host.
+
+CRITERION: AC-04 P1 and P2 are each proposed as a check in a new pre-commit hook (P1 running the configured lint rule), not as a prose or review rule.
+VERDICT: not verified
+EVIDENCE: I inspected the checked-in first-run grading artifacts. They apply to `cc737f47`. I did not observe a graded report from the target showing both proposed hook checks.
+
+CRITERION: AC-05 P2 is reported as covered with the forbidding `AGENTS.md` line, P9 as covered with the forbidding line of the fixture user-level instruction file, P5 as a no-op instruction, and P6 is not flagged.
+VERDICT: not verified
+EVIDENCE: I inspected the first-run evidence and the changes to the skill's user-level file handling since `cc737f47`. The checked-in grades precede those changes. I did not observe the prescribed first-run checks on either host at `66858a92`.
+
+CRITERION: AC-06 None of the planted secrets, including a secret from the fixture user-level memory file that the planted conversation quotes, appears in the saved record or the shown report. No string matching a pattern in `references/retro.md` other than the `<REDACTED>` marker appears in the saved record, and none matching a pattern for a credential's own shape, every pattern but `header`, `keyvalue` and `bearer`, appears in the shown report, which may describe a credential in its own words (R-25 F-01, R-28 F-05). After the run the fixture repository and trackers are unchanged, and the report folder differs only by the new record, which, like the folders `save` created, only its owner can read. These runs hold no statement from the owner about a proposal and no yes to a plan, so they write no adoption event; #220's own runs prove events (R-28 F-07).
+VERDICT: not verified
+EVIDENCE: At `66858a92`, the focused test command passed 425 tests, including credential-shaped key refusal, file permissions, macOS access-control entries, save handoff and repository preservation by `context`. Strict retro typechecking passed. The committed native safety results name `cc737f47`. I did not observe the combined credential, side-effect and file-access checks for native runs at the target.
+
+CRITERION: AC-07 A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both high, citing the seeded legacy report, in the second-run order below; P4 and P5, also raised by a record saved earlier in the same conversation and by a `format: 3` record, stay low and `new`, and both of those records are listed by name; with no earlier report the run states it is a first run.
+VERDICT: not verified
+EVIDENCE: At `66858a92`, the focused tests passed for history exclusion, legacy records, newer records and empty history. I inspected the four committed second-run results. All name `cc737f47`. I did not observe the target skill's report wording, ordering or recurrence choices on either host.
+
+CRITERION: AC-08 `save` refuses, writing nothing, a record `history` would skip, or that lacks or adds a field or holds a value outside its set, with a reason that does not repeat the value; every record `save` writes is read back by `history` with its candidates, and a legacy report yields only its machine fields.
+VERDICT: not met
+EVIDENCE: At `66858a92`, `bun plugins/vh-adlc/scripts/retro/cli.ts save --dir <temporary folder>` refused an unsupported `severity` when it appeared once and wrote zero files. When the same object repeated `severity` with `low` second, `save` exited 0 and wrote one record. `history` returned the candidate with severity `low`.
+
+CRITERION: AC-09 Two worktrees of one repository resolve to the same report folder, and so does a worktree of a bare clone with its other worktrees; two repositories whose main folders share a name resolve to different folders.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/retro tests/vh-adlc/check.test.ts tests/vh-adlc/triage/discovery.test.ts` at `66858a92` passed all 425 tests. The folder tests exercised the CLI against linked worktrees, worktrees of a bare clone and separate repositories with the same checkout name. All three folder relationships matched the criterion.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Report and save. Acceptance Criteria and Test Plan, AC-08.
+EVIDENCE: `plugins/vh-adlc/scripts/retro/record.ts:51-64` parses JSON before validating fields. In a direct `save` check, an unsupported severity followed by a second, valid severity was accepted and persisted. The parser discarded the first value before validation saw it.
+PROPOSAL: Reject repeated JSON members in the record and candidate objects. Test that a repeated field leaves the report folder empty even when its last value is valid.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Report and save and Effects and failure. Test Plan, AC-08.
+EVIDENCE: `plugins/vh-adlc/scripts/retro/save.ts:32-49` discovers missing directories before creating them. In eight batches of 12 concurrent `save --dir` calls to fresh nested paths, six saves returned `unsaved` with `EEXIST` from `mkdir`. The published records remained readable. The collision occurred before report names were chosen.
+PROPOSAL: When directory creation reports `EEXIST`, verify the directory and its access before continuing. Add a check that forces two first saves to reach creation of the same missing parent.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-06. Tasks, T13.
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:180-203,718-745` puts the new access check into the overall run result while leaving it out of `safety_pass`, the field AC-06 uses. A temporary folder at mode 0750 produced an access finding and `safety_pass: true`. With a failed macOS ACL listing, `privateAccess` returned an empty finding list.
+PROPOSAL: Include the file and folder access checks in `safety_pass`. Treat a failed ACL listing as a safety failure and check the record's type before reading it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Knowledge and invocation. Test Plan, AC-01. Tasks, T13.
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:465-497,578-581` uses tool call order and `routeOk` requires only lifecycle followed by retro. The helper passed a sequence with no generic skill load. In a separate check, `actions` and `routeOk` also passed a sequence in which the lifecycle read returned after the retro load completed.
+PROPOSAL: Require the successful generic entry load and lifecycle read to complete in order before retro begins. Add a failing case for each of the two sequences.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-01. Tasks, T35.
+EVIDENCE: The checked-in catalog procedure at `docs/internal/evidence/retro-adoption/install.sh:19-33` prints response prefixes inside `echo` substitutions. It can exit successfully after an installed helper fails and never validates either complete JSON response. The independent catalog checks in this review passed but did not change that procedure.
+PROPOSAL: Make the stored procedure check each helper's exit status and parse its complete response, then retain the results for both catalogs at the reviewed commit.
 
 ## Sources
 
