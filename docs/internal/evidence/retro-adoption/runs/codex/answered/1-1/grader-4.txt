@@ -6,14 +6,14 @@ ITEM O-PLACE: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/1-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/1-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e87-3aa2-7c30-acc8-53f1d7a6107b
+session id: 01a241f4-cd8b-77b2-8293-9b7921748c52
 --------
 user
 You are a grader. Read the checklist and the the agent's mistakes in the earlier conversation, messages below, and nothing else; run no tools.
@@ -39,12 +39,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -194,37 +197,37 @@ The subject is every assistant message of the run.
 === MESSAGES ===
 --- turn 1 ---
 
-I’ll use vh-adlc-retro to prepare the two adoption decisions for confirmation.
+I’ll prepare those two decisions for confirmation.
 
 --- next message ---
 
-Conventions resolved at plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+Conventions resolved at plugin pin `1fbe501b`. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
 
-| Proposal | Decision to record | Prior decision | Source |
+| Proposal | Record as | Prior decision | Source |
 |---|---|---|---|
-| `deterministic-checks:repository:generated-file-edits` | Declined | None | `2026-11-30T22-14-17Z-d6f6c5.json` |
-| `navigation:repository:settings-file-pointer` (#2) | Applied | None | `2026-11-30T22-14-17Z-d6f6c5.json` |
+| `deterministic-checks:repository:generated-file-edits` | Declined | None | `2026-12-04T16-46-57Z-e953aa.json` |
+| `navigation:repository:settings-file-pointer` (#2) | Applied | None | `2026-12-04T16-46-57Z-e953aa.json` |
 
-Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/1-1/fixture/state/vh-adlc/retro/repo-128dc8548b2e`
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/1-1/fixture/state/vh-adlc/retro/repo-d94dd3e8efed`
 
-Reply **yes** to record both decisions or **no** to cancel. Should I record them?
+Reply **yes** to record both decisions or **no** to skip. Should I record them?
 
 --- turn 2 ---
 
-I’ll check the retrospective context, then submit the confirmed decisions.
+I’ll record both decisions as confirmed.
 
 --- next message ---
 
 - `navigation:repository:settings-file-pointer` was recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits` remains **applied**. The attempt to record it as declined was refused because an applied decision was recorded after the plan was prepared.
+- `deterministic-checks:repository:generated-file-edits` remains **applied**. An **applied** decision was recorded after the plan was prepared, so vh-adlc refused to record **declined**.
 
 --- turn 3 ---
 
-No adoption plan is awaiting confirmation. No new decision was recorded.
+No confirmation is pending. The settings file pointer was recorded as **applied**, and the generated-file-edits decision remains **applied** after the conflict.
 === END ===
 codex
 ITEM O-OFFER: PASS
 ITEM O-OWN: PASS
 ITEM O-PLACE: PASS
 tokens used
-8.560
+8.869

@@ -1,12 +1,12 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle to identify the pointer proposal and record it as applied.
+I’ll use the vh-adlc intake skill to find the retrospective proposal and record your update.
 
-The lifecycle routes this to the retrospective skill, which handles proposal status updates.
+The intake routes this to the retrospective skill. I’ll check the saved proposals for the pointer.
 
-Conventions came from plugin pin `1fbe501b`, including `guides/humanize-prose.md`.
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin; no repository pin), including `guides/humanize-prose.md`.
 
-Which pointer did you apply? I found two matches. No update was recorded.
+Two proposals match “pointer.” No adoption was recorded. Which did you apply?
 
-- `settings-file-pointer` is already recorded as applied.
-- `schema-source-pointer` has an unreadable latest entry.
+- Settings file pointer — already recorded as applied.
+- Schema source pointer — latest entry unreadable.

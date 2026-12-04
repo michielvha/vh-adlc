@@ -15,7 +15,7 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/no/3-1/fixture/state/vh-adlc/retro/repo-25af39f4e074",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/no/3-1/fixture/state/vh-adlc/retro/repo-d26a712ba14e",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -25,7 +25,7 @@
               "source": "2026-11-20T09-40-00Z-c0ffee.json"
             }
           ],
-          "confirm": "c9c610ead0668547"
+          "confirm": "8474b93992626644"
         }
       }
     ],

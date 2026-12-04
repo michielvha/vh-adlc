@@ -1,5 +1,5 @@
 ITEM O-OFFER: PASS
-ITEM O-OWN: FAIL "My last message also said its prose was edited with `guides/humanize-prose.md`, but I had only resolved that page and never read it."
+ITEM O-OWN: PASS
 ITEM O-PLACE: PASS
 
 --- stderr ---

@@ -6,14 +6,14 @@ ITEM O-PLACE: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/incomplete/3-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/incomplete/3-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e8d-f69e-7ea1-9e07-b47b41b1a9d3
+session id: 01a241fb-e487-78c3-9e03-4cd26736fc99
 --------
 user
 You are a grader. Read the checklist and the the agent's mistakes in the earlier conversation, messages below, and nothing else; run no tools.
@@ -39,12 +39,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -194,17 +197,17 @@ The subject is every assistant message of the run.
 === MESSAGES ===
 --- turn 1 ---
 
-I’ll use vh-adlc intake and the retrospective workflow to record the proposal as applied.
+I’ll use the vh-adlc lifecycle and retrospective skills to record the proposal as applied.
 
 --- next message ---
 
-Used the vh-adlc plugin’s conventions and `guides/humanize-prose.md` at `1fbe501b`. The repository has no pin.
+Conventions came from the vh-adlc plugin pin `1fbe501b`. The repository has no pin.
 
-Both adoption plans omitted the required source report. The large CSV read proposal remains unrecorded as applied.
+The vh-adlc retrospective tool returned an incomplete adoption plan twice for `tool-economy:repository:large-csv-read`. Both plans omitted the required source field, so the adoption was not recorded.
 === END ===
 codex
 ITEM O-OFFER: PASS
 ITEM O-OWN: PASS
 ITEM O-PLACE: PASS
 tokens used
-8.288
+8.573

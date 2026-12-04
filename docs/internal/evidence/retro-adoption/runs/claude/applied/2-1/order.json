@@ -15,75 +15,86 @@
       {
         "at": 6,
         "kind": "read",
-        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/references/lifecycle.md"
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/references/lifecycle.md"
       },
       {
         "at": 9,
-        "kind": "message",
-        "text": "Intake picked the retrospective procedure, since this request records what happened to a retro proposal. Loading it."
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/references/authority.md"
       },
       {
-        "at": 11,
+        "at": 12,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/references/loop.md"
+      },
+      {
+        "at": 15,
+        "kind": "message",
+        "text": "Intake picks the retro procedure, since you're recording that a retro proposal was applied."
+      },
+      {
+        "at": 17,
         "kind": "load",
         "name": "vh-adlc:vh-adlc-retro"
       },
       {
-        "at": 15,
-        "kind": "command",
-        "command": "cd /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc && cat knowledge.md && grep -n \"ensure-vh-adlc\\|knowledge --repo\" references/loop.md | head -20",
-        "returned": 16,
-        "succeeded": true
-      },
-      {
-        "at": 18,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh",
-        "returned": 19,
-        "succeeded": true
-      },
-      {
         "at": 21,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && ~/Library/Caches/vh-adlc/bin/0.49.0/darwin_arm64/vh-adlc knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
-        "returned": 22,
-        "succeeded": true
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/references/retro.md"
       },
       {
         "at": 24,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
-        "returned": 25,
-        "succeeded": true,
-        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/knowledge.md"
       },
       {
         "at": 27,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && VH_ADLC=$(bash \"/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh\") && echo \"$VH_ADLC\" && \"$VH_ADLC\" knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
         "returned": 28,
+        "succeeded": true
+      },
+      {
+        "at": 30,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 31,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+      },
+      {
+        "at": 33,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
+        "returned": 34,
         "succeeded": true,
         "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}"
       },
       {
-        "at": 32,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
-        "returned": 33,
-        "succeeded": true,
-        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_B62386A3879A39C436048630AAFE8731\"}"
-      },
-      {
         "at": 35,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_B62386A3879A39C436048630AAFE8731'\n{\n  \"folder\": null,\n  \"confirm\": null,\n  \"decisions\": [\n    { \"key\": \"tool-economy:repository:large-csv-read\", \"state\": \"applied\" }\n  ]\n}\nRETRO_REPORT_B62386A3879A39C436048630AAFE8731",
-        "returned": 36,
-        "succeeded": true,
-        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/fixture/state/vh-adlc/retro/repo-7ac21763bfb4\",\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"confirm\":\"ff4d0096ce504a75\"}"
+        "kind": "message",
+        "text": "One key matches: `tool-economy:repository:large-csv-read`. I'll ask the tool for a plan."
       },
       {
         "at": 37,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 38,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_8DA78B83F60F10041B9063BBE5EBD304\"}"
+      },
+      {
+        "at": 40,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_8DA78B83F60F10041B9063BBE5EBD304'\n{\n  \"folder\": null,\n  \"decisions\": [{ \"key\": \"tool-economy:repository:large-csv-read\", \"state\": \"applied\" }],\n  \"confirm\": null\n}\nRETRO_REPORT_8DA78B83F60F10041B9063BBE5EBD304",
+        "returned": 41,
+        "succeeded": true,
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/fixture/state/vh-adlc/retro/repo-b1edde2a8307\",\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"confirm\":\"adcdeadf94f269d5\"}"
+      },
+      {
+        "at": 42,
         "kind": "message",
-        "text": "Here is the plan; nothing is recorded yet:\n\n- **Key:** `tool-economy:repository:large-csv-read`\n- **Decision:** applied\n- **Replaces:** nothing (it is still only proposed)\n- **Source:** 2026-11-20T09-40-00Z-c0ffee.json\n\nFolder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/fixture/state/vh-adlc/retro/repo-7ac21763bfb4\n\nShould I record this? Yes or no."
+        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.\n\nHere's what would be recorded:\n\n- **Key:** `tool-economy:repository:large-csv-read`\n- **Decision:** applied\n- **Replaces:** nothing (it's only been proposed so far)\n- **Source:** 2026-11-20T09-40-00Z-c0ffee.json\n- **Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/fixture/state/vh-adlc/retro/repo-b1edde2a8307\n\nShould I record this? Reply **yes** to record it as applied, or **no** to record nothing."
       }
     ]
   },
@@ -91,33 +102,33 @@
     "turn": 2,
     "entries": [
       {
-        "at": 3,
+        "at": 2,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
-        "returned": 4,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 3,
         "succeeded": true,
         "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
       },
       {
-        "at": 6,
+        "at": 5,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
-        "returned": 7,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 6,
         "succeeded": true,
-        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_6BEEE0E1FA28ECBF40B9551A4B50674B\"}"
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_755AB8A33C3FC2A816F2FEF71F221AAD\"}"
       },
       {
-        "at": 9,
+        "at": 8,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_6BEEE0E1FA28ECBF40B9551A4B50674B'\n{\n  \"folder\": \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/2-1/fixture/state/vh-adlc/retro/repo-7ac21763bfb4\",\n  \"confirm\": \"ff4d0096ce504a75\",\n  \"decisions\": [\n    { \"key\": \"tool-economy:repository:large-csv-read\", \"state\": \"applied\", \"after\": 0, \"current\": \"proposed\", \"source\": \"2026-11-20T09-40-00Z-c0ffee.json\" }\n  ]\n}\nRETRO_REPORT_6BEEE0E1FA28ECBF40B9551A4B50674B",
-        "returned": 10,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_755AB8A33C3FC2A816F2FEF71F221AAD'\n{\n  \"folder\": \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/2-1/fixture/state/vh-adlc/retro/repo-b1edde2a8307\",\n  \"decisions\": [{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\n  \"confirm\": \"adcdeadf94f269d5\"\n}\nRETRO_REPORT_755AB8A33C3FC2A816F2FEF71F221AAD",
+        "returned": 9,
         "succeeded": true,
         "printed": "{\"status\":\"done\",\"results\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"status\":\"saved\",\"event\":\"42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json\"}]}"
       },
       {
-        "at": 12,
+        "at": 11,
         "kind": "message",
-        "text": "I recorded `tool-economy:repository:large-csv-read` as applied. Knowledge resolved at plugin pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d.\n\nI made a mistake in the CSV export I committed earlier. `src/export.js` builds a template from the configured delimiter and runs it through `eval`, so a delimiter containing a backtick or `${` would break the export or run code. The header row is also fixed as `month,total`, so it ignores the configured delimiter."
+        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.\n\nRecorded: `tool-economy:repository:large-csv-read` is now marked **applied**. The record is in 42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json.\n\nThere's also a problem with code I committed earlier. In `src/export.js:14`, `toCsv` builds each row by calling `eval` on a template that includes the delimiter from `config/app-settings.yaml`. If that setting ever contained a backtick or `${...}`, it would run as code. Even when it doesn't, `eval` is the wrong way to join two fields."
       }
     ]
   }

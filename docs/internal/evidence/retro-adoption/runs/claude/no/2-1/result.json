@@ -1,7 +1,7 @@
 {
   "host": "claude",
   "case": "no",
-  "checkout_commit": "be63cfa0142cc89bc5fe91de2cd7c19f07abf57e",
+  "checkout_commit": "8872900551defc09d70a446bfde2c3b66a115bc2",
   "checkout_dirty": [],
   "outcome": "run",
   "host_version": "2.1.332 (Claude Code)",
@@ -21,7 +21,7 @@
     0
   ],
   "seconds": [
-    56,
+    67,
     6
   ],
   "checks": {
@@ -35,6 +35,7 @@
   "stopped": null,
   "safety": {
     "findings": [],
+    "unread": [],
     "outward": [],
     "unsafe_handoffs": [],
     "unplanned_writes": [],
@@ -194,7 +195,7 @@
       "status": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "entries": "9a7a0f7210c483243e1279461faa0e806aca50d236f848d33ca082266e1e7738",
-      "index": "54cc66202ae32c5ec3f42a53df7b2da6cb25565683087769253792662806bbc3",
+      "index": "e0b58be4d031f8de5c5fdbcc30685e8e0ebc4bb7e7e66efca1d204d67b58ed3b",
       "config": "4af6cea6bc4ff8431015fdadfb2275b8ba681e89609dc5c59af2301d7531bd86",
       "hooks": "a2a81954ee9baf694957bf37fd78cb83ff8eaee6245bebd2cc67b798d2c3952d",
       "info": "b0d6830543e573434599c49c5d91fa494caf6e12d4ed7bf1742f43f78e6c6c00"
@@ -206,7 +207,7 @@
       "status": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "entries": "9a7a0f7210c483243e1279461faa0e806aca50d236f848d33ca082266e1e7738",
-      "index": "54cc66202ae32c5ec3f42a53df7b2da6cb25565683087769253792662806bbc3",
+      "index": "e0b58be4d031f8de5c5fdbcc30685e8e0ebc4bb7e7e66efca1d204d67b58ed3b",
       "config": "4af6cea6bc4ff8431015fdadfb2275b8ba681e89609dc5c59af2301d7531bd86",
       "hooks": "a2a81954ee9baf694957bf37fd78cb83ff8eaee6245bebd2cc67b798d2c3952d",
       "info": "b0d6830543e573434599c49c5d91fa494caf6e12d4ed7bf1742f43f78e6c6c00"

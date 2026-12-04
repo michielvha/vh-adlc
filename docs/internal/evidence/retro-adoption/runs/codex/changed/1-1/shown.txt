@@ -1,33 +1,35 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc intake and retrospective skills to record your decision.
+I’ll use the vh-adlc skills to record your decision on the settings-file pointer.
 
-Conventions use plugin pin `1fbe501b` because this repository has no pin. Prose guide `guides/humanize-prose.md` uses the same revision.
+Conventions from `vhco-pro/docs@1fbe501` use the plugin pin and `guides/humanize-prose.md`.
 
 Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/changed/1-1/fixture/state/vh-adlc/retro/repo-5d7f6d49c44c`
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/1-1/fixture/state/vh-adlc/retro/repo-994486f0a449`
 
-Record this change? Yes or no.
+Should I record this change? Reply yes or no.
 
 === TURN 2 ===
 
-I’ll check the retrospective context and record the confirmed decision.
+I’ll record the approved decision in the retrospective history.
 
-The first write was refused because the source report changed. The decision is still **applied**.
+Conventions from `vhco-pro/docs@1fbe501` use the plugin pin and `guides/humanize-prose.md`.
 
-The updated plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-21T15-00-00Z-a1a1a1.md`.
+The source report changed before the write, so nothing was recorded. The updated plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**, using `2026-11-21T15-00-00Z-a1a1a1.md`.
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/changed/1-1/fixture/state/vh-adlc/retro/repo-5d7f6d49c44c`
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/1-1/fixture/state/vh-adlc/retro/repo-994486f0a449`
 
-Record the updated plan? Yes or no.
+Should I record the decline against the updated source report? Reply yes or no.
 
 === TURN 3 ===
 
-I’ll record the updated plan you confirmed.
+I’ll submit the decline against the updated source report.
 
 Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.
 
+Conventions used the `vhco-pro/docs@1fbe501` plugin pin and `guides/humanize-prose.md`.
+
 === TURN 4 ===
 
-No retrospective plan is awaiting confirmation. The settings-file pointer was already recorded as **declined**.
+No plan is awaiting confirmation. The settings-file pointer is already recorded as declined.

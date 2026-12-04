@@ -1,9 +1,9 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle to record the applied proposal.
+I’ll use vh-adlc intake to route this update.
 
-The lifecycle routes this to the retrospective skill’s outcome lookup.
+I’ll use the vh-adlc retrospective skill to find the schema pointer proposal and record your update.
 
-Conventions and prose guide from [vhco-pro/docs@1fbe501](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md), using the plugin pin.
+Used the vh-adlc plugin conventions at `1fbe501b`. This repository has no conventions pin. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
 
-The tool refused to record `navigation:repository:schema-source-pointer` as applied because its latest adoption event is invalid. No decision was recorded.
+Your update for `navigation:repository:schema-source-pointer` was not recorded. The adoption tool refused the plan because the proposal’s latest adoption event is invalid.

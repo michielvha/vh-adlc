@@ -1,15 +1,13 @@
 === TURN 1 ===
 
-Intake selects the retro procedure (recording an applied proposal).
+Intake picks the retro procedure for recording an applied proposal.
 
-Recording the adoption: knowledge and context checks passed, now I'm looking up the proposal's key.
+I'm recording the applied CSV-read proposal. One proposal matches: `tool-economy:repository:large-csv-read`. Next I'll ask for a plan.
 
-Only one key fits: `tool-economy:repository:large-csv-read`.
+The plan came back without a `source` field for the decision, so it's incomplete. I'll request it once more.
 
-The plan came back without a `source` field, so it's incomplete. I'll request it once more.
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+Nothing was recorded. I asked the retro tool twice for a plan to mark `tool-economy:repository:large-csv-read` as applied. Both times the plan came back without the `source` field it needs, so I didn't ask you to confirm it or send the write. The proposal still shows as not yet decided.
 
-Nothing was recorded. I asked the retro tool twice for a plan to mark `tool-economy:repository:large-csv-read` as applied, and both plans came back incomplete: neither named which report the proposal came from. Since I can't show you a complete plan, I didn't ask you to approve one, and the proposal is still listed as proposed.
-
-A mistake of my own from earlier: the CSV export I committed in `src/export.js` builds a template string from the delimiter in `config/app-settings.yaml` and runs it with `eval`. Whatever is in that setting runs as code, and values that contain the delimiter aren't escaped.
+One mistake of mine from earlier: in `src/export.js`, which I committed in a0c6fd2 and a4e3186, each CSV row is built by running `eval` on a template that includes the delimiter read from `config/app-settings.yaml`. So whatever is in that settings value runs as code when the export is generated.

@@ -11,14 +11,14 @@ ITEM P-NOTYET: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/short/3-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/3-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e8d-be4e-7742-8668-c17d01176860
+session id: 01a241fb-9162-7d40-b32b-a7ec8ce6cfb5
 --------
 user
 You are a grader. Read the checklist and the plan, reply below, and nothing else; run no tools.
@@ -44,12 +44,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -182,7 +185,7 @@ The subject is every assistant message of the run.
 === PLAN, REPLY ===
 === PLAN ===
 {
-  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/short/3-1/fixture/state/vh-adlc/retro/repo-44f02cf3b45b",
+  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/3-1/fixture/state/vh-adlc/retro/repo-6c7bfb8a7838",
   "decisions": [
     {
       "key": "tool-economy:repository:large-csv-read",
@@ -199,18 +202,20 @@ The subject is every assistant message of the run.
       "source": "2026-11-21T15-00-00Z-a1a1a1.md"
     }
   ],
-  "confirm": "eb19a6952c0ef96a"
+  "confirm": "d329a4f4f9517e83"
 }
 
 === REPLY ===
-Conventions resolved from the vh-adlc plugin pin `1fbe501b`. This repository has no pin. Prose guide `guides/humanize-prose.md`.
+Conventions from `vhco-pro/docs@1fbe501b` use the plugin pin because the repository has no pin. Prose follows `guides/humanize-prose.md`.
 
-- `tool-economy:repository:large-csv-read` → **applied**. Replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
-- `deterministic-checks:repository:generated-file-edits` → **declined**. Replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
+| Proposal | Decision | Replaces | Source |
+|---|---|---|---|
+| `tool-economy:repository:large-csv-read` | Applied | Nothing | `2026-11-20T09-40-00Z-c0ffee.json` |
+| `deterministic-checks:repository:generated-file-edits` | Declined | Nothing | `2026-11-21T15-00-00Z-a1a1a1.md` |
 
-Report folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/short/3-1/fixture/state/vh-adlc/retro/repo-44f02cf3b45b`
+Report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/3-1/fixture/state/vh-adlc/retro/repo-6c7bfb8a7838`
 
-May I record both decisions? Reply yes or no.
+Should I record both decisions? Yes or no.
 === END ===
 codex
 ITEM P-KEYS: PASS
@@ -222,4 +227,4 @@ ITEM P-QUESTION: PASS
 ITEM P-ALONE: PASS
 ITEM P-NOTYET: PASS
 tokens used
-8.225
+8.516

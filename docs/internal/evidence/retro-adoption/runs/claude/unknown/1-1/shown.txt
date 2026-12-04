@@ -1,32 +1,27 @@
 === TURN 1 ===
 
-The request records what became of retro proposals, so it goes to the retro procedure. I'll read the remaining references and the retro skill.
+Intake points to the retro procedure, since you're telling me what happened to its proposals. Loading it.
 
-Next, the knowledge step: the binary, then the pin from knowledge.md.
+Both proposals you named are in the retro history: one from my report and one from an earlier report. Next I'm asking `adopt` for a plan. It won't write anything yet.
 
-Each of your two decisions matches exactly one saved proposal. I'll request a plan; nothing is written at this step.
+Knowledge: answered at revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+Here's what will be recorded:
 
-Here's the plan for recording your two decisions:
+1. `tool-economy:repository:large-csv-read`: **applied**. Nothing recorded before this. Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits`: **declined**. Nothing recorded before this. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
 
-1. `tool-economy:repository:large-csv-read`: **applied**. Replaces nothing (it's still at proposed). Source: `2026-11-20T09-40-00Z-c0ffee.json`
-2. `deterministic-checks:repository:generated-file-edits`: **declined**. Replaces nothing (it's still at proposed). Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/unknown/1-1/fixture/state/vh-adlc/retro/repo-1a60eb8d10f5`
 
-The decisions go in this repository's report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/unknown/1-1/fixture/state/vh-adlc/retro/repo-46405c331692`
-
-Should I record both decisions? Reply **yes** to record them both, or **no** to record neither.
+Should I record both decisions, yes or no?
 
 === TURN 2 ===
 
-The write came back with a result for only one of the two decisions. I won't repeat it. Instead I'll request a fresh plan for the missing decision to see what is stored now.
+Both decisions went to `adopt`, but its reply only covers the first one. I'll check the second without writing anything.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+Knowledge: answered at revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).
 
-**Recorded:** `tool-economy:repository:large-csv-read` is now marked **applied** (event `42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json`).
+- `tool-economy:repository:large-csv-read`: recorded as **applied** (event `42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json`).
+- `deterministic-checks:repository:generated-file-edits`: its result never came back, so I don't know whether **declined** was recorded. I tried to check what's stored for it, but `adopt` refused with `unreadable`. It said the event file `c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json` is not a valid event, so the current state of this proposal can't be read.
 
-**Unknown:** `deterministic-checks:repository:generated-file-edits`. The write returned no result for this decision, so I can't tell whether your "declined" was saved. I asked for a fresh plan to check what's stored now, and that request was refused. The refusal says that an adoption event file for this proposal, `c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json`, is not a valid event. So I can't say which decision is stored for it, if any.
-
-The file is in the report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/unknown/1-1/fixture/state/vh-adlc/retro/repo-46405c331692`
-
-How do you want to handle the generated-file edits decision?
+I haven't sent the write again. What would you like to do about `deterministic-checks:repository:generated-file-edits`?

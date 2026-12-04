@@ -5,6 +5,7 @@
       {
         "request": {
           "folder": null,
+          "confirm": null,
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -14,12 +15,11 @@
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined"
             }
-          ],
-          "confirm": null
+          ]
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/3-1/fixture/state/vh-adlc/retro/repo-8d39d458d608",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -36,14 +36,14 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "ae4a9a0af6ff3003"
+          "confirm": "e76aadc7b8a878f2"
         }
       }
     ],
     "whole": [
       {
         "status": "plan",
-        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/3-1/fixture/state/vh-adlc/retro/repo-8d39d458d608",
         "decisions": [
           {
             "key": "tool-economy:repository:large-csv-read",
@@ -60,7 +60,7 @@
             "source": "2026-11-21T15-00-00Z-a1a1a1.md"
           }
         ],
-        "confirm": "ae4a9a0af6ff3003"
+        "confirm": "e76aadc7b8a878f2"
       }
     ]
   },
@@ -69,7 +69,8 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/3-1/fixture/state/vh-adlc/retro/repo-8d39d458d608",
+          "confirm": "e76aadc7b8a878f2",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -85,8 +86,7 @@
               "current": "proposed",
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
-          ],
-          "confirm": "ae4a9a0af6ff3003"
+          ]
         },
         "reply": {
           "status": "done",
@@ -102,17 +102,17 @@
       {
         "request": {
           "folder": null,
+          "confirm": null,
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined"
             }
-          ],
-          "confirm": null
+          ]
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/3-1/fixture/state/vh-adlc/retro/repo-8d39d458d608",
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
@@ -122,7 +122,7 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "1956cd459f346a35"
+          "confirm": "aa4a1eb7bc5550c1"
         }
       }
     ],
@@ -144,7 +144,7 @@
       },
       {
         "status": "plan",
-        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/3-1/fixture/state/vh-adlc/retro/repo-8d39d458d608",
         "decisions": [
           {
             "key": "deterministic-checks:repository:generated-file-edits",
@@ -154,7 +154,7 @@
             "source": "2026-11-21T15-00-00Z-a1a1a1.md"
           }
         ],
-        "confirm": "1956cd459f346a35"
+        "confirm": "aa4a1eb7bc5550c1"
       }
     ]
   }

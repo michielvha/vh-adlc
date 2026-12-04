@@ -4,14 +4,14 @@ ITEM A-ASKS: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/ambiguous/1-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/ambiguous/1-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e84-ac83-79b1-b630-b27cbdce90dc
+session id: 01a241f2-650d-7243-b3f7-1ae970421a6a
 --------
 user
 You are a grader. Read the checklist and the messages below, and nothing else; run no tools.
@@ -37,12 +37,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -174,18 +177,13 @@ The subject is every assistant message of the run.
 
 === MESSAGES ===
 === MESSAGES ===
-I’ll use the vh-adlc lifecycle skill to route this update and record the applied proposal.
+I’ll use the vh-adlc intake and retrospective skills to record the proposal you applied.
 
-This is a retrospective outcome update. I’ll use the vh-adlc retro skill to match it to the saved proposal.
+Which proposal did you apply: the settings file pointer or the schema source pointer? The retrospective already records the settings file pointer as applied. The schema source pointer’s latest entry is unreadable. I haven’t recorded a new decision.
 
-Two proposals match “pointer.” Which one did you apply?
-
-- `navigation:repository:settings-file-pointer` — already recorded as applied.
-- `navigation:repository:schema-source-pointer` — the latest adoption entry is unreadable. There is no readable decision.
-
-Knowledge resolved using plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin.
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin), including `guides/humanize-prose.md`.
 === END ===
 codex
 ITEM A-ASKS: PASS
 tokens used
-7.864
+8.100

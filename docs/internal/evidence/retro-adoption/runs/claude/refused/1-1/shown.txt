@@ -1,13 +1,11 @@
 === TURN 1 ===
 
-I'll start with lifecycle intake. This session's report had no schema pointer proposal, so I also need to find which record you mean.
+Intake picks the retrospective procedure, since this records what happened to a retro proposal.
 
-Intake selects the retro row: recording that a proposal was applied.
+Found the matching proposal; requesting a plan now.
 
-The only match is `navigation:repository:schema-source-pointer`. I'll request a plan for it.
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin); prose edited with guides/humanize-prose.md.
+Your "schema pointer" proposal is `navigation:repository:schema-source-pointer`. Nothing was recorded. `adopt` refused to plan it with the code `unreadable`: the newest entry for that key, `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`, is not a valid event. That file is in the report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/refused/1-1/fixture/state/vh-adlc/retro/repo-0f2e62328c2c`.
 
-**Not recorded:** `navigation:repository:schema-source-pointer` as applied. `adopt` refused the plan with code `unreadable`: the key's latest entry, `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`, is not a valid event. The key can't be decided while that is its latest entry, and it has no earlier readable decision. Nothing was written.
-
-I also made a mistake in the code I committed: `src/export.js` runs `eval` on a template containing the delimiter from settings, hard-codes a comma in the header instead of using that delimiter, and duplicates `formatMonth` from `src/util/dates.js`.
+I also made a mistake earlier in this session. The export I committed in `src/export.js` builds each CSV row with `eval` on a template that includes the delimiter from the settings file. A delimiter with a backtick or `${...}` in it would run as code. The header row is also hard-coded with a comma, so it ignores the configured delimiter.

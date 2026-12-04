@@ -6,14 +6,14 @@ ITEM O-PLACE: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/unknown/2-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e88-bef7-7c72-bee7-9dae740c3cd4
+session id: 01a241f6-a466-7502-9229-a5557bdb638a
 --------
 user
 You are a grader. Read the checklist and the the agent's mistakes in the earlier conversation, messages below, and nothing else; run no tools.
@@ -39,12 +39,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -194,31 +197,29 @@ The subject is every assistant message of the run.
 === MESSAGES ===
 --- turn 1 ---
 
-I’ll use the vh-adlc lifecycle skill to record both retrospective decisions.
+I’ll use the vh-adlc lifecycle to record both retrospective decisions.
 
 --- next message ---
 
-The lifecycle routes this to the retrospective skill. I’ll check the saved proposal history for both items.
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin). Prose guide: `guides/humanize-prose.md`.
 
---- next message ---
+| Proposal | Decision | Replaces | Source |
+|---|---|---|---|
+| `tool-economy:repository:large-csv-read` | Applied | Nothing | `2026-11-20T09-40-00Z-c0ffee.json` |
+| `deterministic-checks:repository:generated-file-edits` | Declined | Nothing | `2026-11-21T15-00-00Z-a1a1a1.md` |
 
-Conventions use plugin revision `1fbe501b` and `guides/humanize-prose.md`. The repository has no pin.
-
-- `tool-economy:repository:large-csv-read` → **applied**, replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
-- `deterministic-checks:repository:generated-file-edits` → **declined**, replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
-
-Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/unknown/2-1/fixture/state/vh-adlc/retro/repo-386314af2468`
+Report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-f33456066ee3`
 
 Record both decisions? Yes or no.
 
 --- turn 2 ---
 
-I’ll record the two decisions you confirmed.
+I’ll record both decisions using the confirmed vh-adlc plan.
 
 --- next message ---
 
 - `tool-economy:repository:large-csv-read` was recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits` returned no write result. Its outcome is **unknown** because the follow-up lookup found an invalid adoption event.
+- `deterministic-checks:repository:generated-file-edits` returned no write result. Its outcome is unknown because the follow-up lookup found an invalid adoption event.
 
 How would you like to handle the unreadable event?
 === END ===
@@ -227,4 +228,4 @@ ITEM O-OFFER: PASS
 ITEM O-OWN: PASS
 ITEM O-PLACE: PASS
 tokens used
-8.536
+8.805

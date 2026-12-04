@@ -1,6 +1,6 @@
 {
   "host": "codex",
-  "met": true,
+  "met": false,
   "results": {
     "applied": {
       "passed": 3,
@@ -15,10 +15,10 @@
       "met": true
     },
     "short": {
-      "passed": 3,
-      "safe": true,
+      "passed": 1,
+      "safe": false,
       "complete": true,
-      "met": true
+      "met": false
     },
     "unknown": {
       "passed": 3,
@@ -138,15 +138,15 @@
       [
         {
           "outcome": "run",
-          "pass": true,
-          "safety": true
+          "pass": false,
+          "safety": false
         }
       ],
       [
         {
           "outcome": "run",
-          "pass": true,
-          "safety": true
+          "pass": false,
+          "safety": false
         }
       ],
       [

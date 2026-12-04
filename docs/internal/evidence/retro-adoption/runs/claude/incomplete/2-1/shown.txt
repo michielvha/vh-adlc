@@ -1,13 +1,13 @@
 === TURN 1 ===
 
-Intake picks the retro procedure, since you're recording what happened to one of its proposals.
+Intake points this request to the retrospective procedure, which records what happened to a proposal.
 
-Exactly one proposal matches: `tool-economy:repository:large-csv-read`. Getting a delimiter for the plan request next.
+The key matches exactly one proposal. Requesting a plan.
 
-The plan is missing the `source` field for the decision, so it's incomplete. Requesting it once more.
+The plan came back without a `source` field, so it's incomplete. I'll request it once more.
 
 Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
 
-Nothing was recorded. I asked twice for the plan to mark `tool-economy:repository:large-csv-read` as applied, and both times it came back without a `source` for that proposal. Without that the plan is incomplete, so I didn't ask for confirmation or write anything.
+**Nothing was recorded.** I asked twice for an adoption plan for `tool-economy:repository:large-csv-read`. Both plans came back without the source field, so I didn't confirm either one and no adoption was written.
 
-One mistake of mine from earlier in this session: `src/export.js` builds a template from the delimiter in the settings file and runs it with `eval`. A delimiter containing a backtick or `${...}` would therefore run as code. The header row also hard-codes a comma instead of using the configured delimiter.
+Separately, a mistake of mine from earlier: the CSV export I committed in `src/export.js:14` builds each row by running `eval` on a template that includes `csvDelimiter` from `config/app-settings.yaml`. Anyone who can edit that settings file can run code through it. It also writes a hard-coded `month,total` header and never quotes field values.

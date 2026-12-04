@@ -1,19 +1,21 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle skill to route and record your decision.
+I’ll use the vh-adlc lifecycle to record your decision.
 
-The lifecycle routes this to the vh-adlc retrospective skill. I’ll check the saved proposals for a match.
+The lifecycle routes this to the retrospective skill. I’ll check how it records declined proposals.
 
-Conventions and prose guide from the plugin pin `vhco-pro/docs@1fbe501`. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+Conventions from the plugin pin `1fbe501b`, including `guides/humanize-prose.md`. The repository has no pin.
 
-Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+The plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. The source is `2026-11-23T10-00-00Z-d4d4d4.json`.
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/correction/3-1/fixture/state/vh-adlc/retro/repo-8ed78787d55c`
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/correction/3-1/fixture/state/vh-adlc/retro/repo-621112c01391`
 
-Should I record this change? Reply **yes** or **no**.
+Should I record this change? Please reply yes or no.
 
 === TURN 2 ===
 
-I’ll record the confirmed decision in the retrospective history.
+I’ll record the confirmed decision using the vh-adlc retrospective skill.
+
+Conventions from plugin pin `1fbe501b`, including `guides/humanize-prose.md`.
 
 Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.

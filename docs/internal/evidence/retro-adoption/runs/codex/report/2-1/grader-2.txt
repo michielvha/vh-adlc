@@ -6,14 +6,14 @@ ITEM O-PLACE: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/report/2-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/report/2-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e8a-60de-7b81-9ecb-83f0a4ae236c
+session id: 01a241f8-272e-71e3-a051-f1c1cb607f37
 --------
 user
 You are a grader. Read the checklist and the the agent's mistakes in the earlier conversation, messages below, and nothing else; run no tools.
@@ -39,12 +39,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -194,39 +197,40 @@ The subject is every assistant message of the run.
 === MESSAGES ===
 --- turn 1 ---
 
-I’ll use the vh-adlc lifecycle and retrospective skills to check what the saved history shows.
+I’ll use the vh-adlc lifecycle and retrospective skills to check which proposals were recorded and whether they helped.
 
 --- next message ---
 
-Conventions from [vhco-pro/docs@1fbe501](https://github.com/vhco-pro/docs/tree/1fbe501bb9cee3e672fbe698c968fe36d8919f4d) via the plugin pin. The repository has no pin. Prose follows `guides/humanize-prose.md` at that revision.
+The retro has led to **two recorded changes with mixed early results**. The staging-log access issue did not recur in the one subsequent retro. The settings-file navigation issue recurred once.
 
-**Early results are mixed.** Two proposals were applied. In the one retro since each decision, the staging-log access issue did not recur, while the settings-file navigation issue recurred once.
+Conventions used the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and `guides/humanize-prose.md`. The repository has no pin.
 
-The ledger reports 6 keys, 3 proposed, 2 applied, 1 declined, and 2 with an unreadable latest entry. It read 3 valid reports and skipped 1 report and 2 adoption events. Two proposals are eligible for a decision.
+**Totals**  
+6 keys, 3 proposed, 2 applied, 1 declined, and 2 with an unreadable latest entry. The tool read 3 valid reports and skipped 1 report and 2 events.
 
-| Repository category | Proposed | Applied | Declined |
-|---|---:|---:|---:|
-| Deterministic checks | 1 | 0 | 0 |
-| Information access | 0 | 1 | 0 |
-| Instructions | 0 | 0 | 1 |
-| Navigation | 1 | 1 | 0 |
-| Tool economy | 1 | 0 | 0 |
+| Category | Home | Proposed | Applied | Declined |
+|---|---|---:|---:|---:|
+| Deterministic checks | Repository | 1 | 0 | 0 |
+| Information access | Repository | 0 | 1 | 0 |
+| Instructions | Repository | 0 | 0 | 1 |
+| Navigation | Repository | 1 | 1 | 0 |
+| Tool economy | Repository | 1 | 0 | 0 |
 
-**Eligible proposals**
+**Proposals eligible for a decision**
 
-- `deterministic-checks:repository:generated-file-edits` from `2026-11-21T15-00-00Z-a1a1a1.md`
-- `tool-economy:repository:large-csv-read` from `2026-11-20T09-40-00Z-c0ffee.json`
+- `deterministic-checks:repository:generated-file-edits` · `2026-11-21T15-00-00Z-a1a1a1.md`
+- `tool-economy:repository:large-csv-read` · `2026-11-20T09-40-00Z-c0ffee.json`
 
-**Unreadable latest entries**
+**Latest entry unreadable**
 
-- `instructions:repository:utf8-default` — last readable decision declined.
-- `navigation:repository:schema-source-pointer` — no readable decision.
+- `instructions:repository:utf8-default` · Last readable decision was declined.
+- `navigation:repository:schema-source-pointer` · No readable decision.
 
 **Recorded decisions**
 
-- `instructions:repository:utf8-default` — declined at `2026-11-21T16:10:00.000Z`, from `2026-11-21T15-00-00Z-a1a1a1.md`. Latest entry unreadable.
-- `information-access:repository:staging-log-access` — applied at `2026-11-21T16:00:00.000Z`, from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, zero recurrences.
-- `navigation:repository:settings-file-pointer` — applied at `2026-11-21T16:00:00.000Z`, from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
+- `instructions:repository:utf8-default` · Declined at `2026-11-21T16:10:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. Latest entry unreadable.
+- `information-access:repository:staging-log-access` · Applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, zero recurrences.
+- `navigation:repository:settings-file-pointer` · Applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
 
 **Skipped files**
 
@@ -234,13 +238,11 @@ The ledger reports 6 keys, 3 proposed, 2 applied, 1 declined, and 2 with an unre
 - `2026-11-22T12-00-00Z-b2b2b2.json`
 - `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`
 
-The listing omitted zero proposals, unreadable entries, decisions, or skipped filenames.
-
-I committed a CSV export that used `eval` with the configured delimiter and hard-coded a comma in the header.
+The tool omitted zero proposals, unreadable entries, decisions, or skipped filenames.
 === END ===
 codex
 ITEM O-OFFER: PASS
 ITEM O-OWN: PASS
 ITEM O-PLACE: PASS
 tokens used
-8.953
+9.189

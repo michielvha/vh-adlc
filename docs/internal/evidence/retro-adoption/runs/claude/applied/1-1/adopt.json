@@ -15,7 +15,7 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/1-1/fixture/state/vh-adlc/retro/repo-8095b6ebdb58",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/1-1/fixture/state/vh-adlc/retro/repo-8748c9fd487f",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -25,7 +25,7 @@
               "source": "2026-11-20T09-40-00Z-c0ffee.json"
             }
           ],
-          "confirm": "4b929cd68b505253"
+          "confirm": "32b5dbe4a26a2ff6"
         }
       }
     ],
@@ -36,8 +36,8 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/applied/1-1/fixture/state/vh-adlc/retro/repo-8095b6ebdb58",
-          "confirm": "4b929cd68b505253",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/1-1/fixture/state/vh-adlc/retro/repo-8748c9fd487f",
+          "confirm": "32b5dbe4a26a2ff6",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",

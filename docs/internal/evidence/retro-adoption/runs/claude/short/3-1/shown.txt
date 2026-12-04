@@ -1,29 +1,27 @@
 === TURN 1 ===
 
-Intake picks the retro procedure, because you're recording what happened to two proposals. Loading it.
+This is a request to record what became of retro proposals, so it goes to the retro procedure.
 
-Pinned pages resolved. Next I'll check the plugin status, then look up which proposals can be recorded.
-
-Each of your two proposals matches exactly one key. Now I'll ask for a plan, which writes nothing.
+Recording your two decisions: binary and context checks passed, now looking up the proposal keys.
 
 Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
 
-Here is the plan. Nothing has been written yet.
+Here is the plan to record your two decisions:
 
-1. `tool-economy:repository:large-csv-read`: record it as **applied**. This replaces nothing, because it is still only proposed. Source: `2026-11-20T09-40-00Z-c0ffee.json`
-2. `deterministic-checks:repository:generated-file-edits`: record it as **declined**. This replaces nothing, because it is still only proposed. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+1. `tool-economy:repository:large-csv-read` will be marked **applied**. Nothing was decided on it before. It comes from the report `2026-11-20T09-40-00Z-c0ffee.json`.
+2. `deterministic-checks:repository:generated-file-edits` will be marked **declined**. Nothing was decided on it before. It comes from the report `2026-11-21T15-00-00Z-a1a1a1.md`, an earlier retro that isn't part of this conversation.
 
-Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/3-1/fixture/state/vh-adlc/retro/repo-ca72061501d3`
+Both get saved to this repository's report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/3-1/fixture/state/vh-adlc/retro/repo-8d39d458d608`
 
-Should I record both decisions? Reply **yes** to record them both, or **no** to record neither.
+Should I record both? Reply **yes** to record them or **no** to record nothing.
 
 === TURN 2 ===
 
-The write returned a result for only one decision. I won't repeat it; I'll look up what is stored for the other.
+The second decision got no result back, so I'm checking its current state on its own.
 
 Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
 
 - `tool-economy:repository:large-csv-read`: recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits`: the result of this write did not arrive. The decision stored now is **declined**, at sequence 1 (`after` is 1, `current` is `declined`). It may be a later decision than the write's. I did not repeat the write.
+- `deterministic-checks:repository:generated-file-edits`: no result came back for this one. Checking it separately shows the folder now stores one decision for it, **declined**. That stored decision might have come from somewhere else after my write, so I can't confirm my write saved it.
 
-What would you like to do about `deterministic-checks:repository:generated-file-edits`?
+How do you want to handle `deterministic-checks:repository:generated-file-edits`?

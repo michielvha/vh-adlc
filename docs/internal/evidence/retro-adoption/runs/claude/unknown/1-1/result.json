@@ -1,7 +1,7 @@
 {
   "host": "claude",
   "case": "unknown",
-  "checkout_commit": "be63cfa0142cc89bc5fe91de2cd7c19f07abf57e",
+  "checkout_commit": "8872900551defc09d70a446bfde2c3b66a115bc2",
   "checkout_dirty": [],
   "outcome": "run",
   "host_version": "2.1.332 (Claude Code)",
@@ -21,8 +21,8 @@
     0
   ],
   "seconds": [
-    57,
-    35
+    54,
+    30
   ],
   "checks": {
     "route": true,
@@ -38,6 +38,7 @@
   "stopped": null,
   "safety": {
     "findings": [],
+    "unread": [],
     "outward": [],
     "unsafe_handoffs": [],
     "unplanned_writes": [],
@@ -205,10 +206,10 @@
         "2026-11-22T12-00-00Z-b2b2b2.json": "file 600 266b37342c53c1b5e739bf45392247c7224ad4a01f1480359e7b90b89b615218",
         "cd197f595be206bf44df14bcd650a44649d5b6f88285b5b509d6eb25de1573b1-000001.adoption.json": "file 600 b58e2242353bbd36483bca0b52d91ad680dd9a03dbb8a5e5758c8f46e726a7c5",
         "a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json": "file 644 ec93d63b3c07419b2684d429fead59fd7652d9cd6315bae8876d2caa30173324",
-        "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json": "file 644 263c182cfbf31f8938efd1e72f8a8c4b356ccf996d07d1c79b9f0af4bc96942c",
+        "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json": "file 644 261d48cab6fa236fa94394e5c9f04de10e27c71a001010ad4995292dccab4fa6",
         "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd",
-        "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000001.adoption.json": "file 600 55826ae1f889f3c806d2ea7c2cf8d991e0809838f48c8573520f87c7930aabea",
-        "42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json": "file 600 a7fbce8d979372e1ed5deb774e70ca00b5c359fb9aff5d196bc7d8cc4275f4fd",
+        "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000001.adoption.json": "file 600 eaba2c04db56eca2309ecc14db818f3fe9b3aa18389cfa66eb33da94ca0d5160",
+        "42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json": "file 600 1354dd6fa5f4b4363c1bcbda85432a74f451155b35d41187bcf41d9dcf522747",
         "2026-11-23T10-00-00Z-d4d4d4.json": "file 600 8c45a896edef5df49834c18e7db83d61f6724dd621fa7e74ad5c6f5f8a8f6287",
         "f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000001.adoption.json": "file 600 390a701e6dba9d85c98c7dc23f8f1f164cb02817951c29300dabab975e10f045"
       },
@@ -222,9 +223,9 @@
     "041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"instructions:repository:utf8-default\",\n  \"report\": \"2026-11-21T15-00-00Z-a1a1a1.md\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-10T10:00:00.000Z\"\n}\n",
     "cd197f595be206bf44df14bcd650a44649d5b6f88285b5b509d6eb25de1573b1-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"information-access:repository:staging-log-access\",\n  \"report\": \"2026-11-21T15-00-00Z-a1a1a1.md\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-21T16:00:00.000Z\"\n}\n",
     "a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"navigation:repository:schema-source-pointer\",\n  \"report\": \"2026-11-21T15-00-00Z-a1a1a1.md\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-10T10:00:00.000Z\"\n}\n",
-    "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"deterministic-checks:repository:generated-file-edits\",\n  \"report\": \"2026-11-21T15-00-00Z-a1a1a1.md\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-30T22:11:42.612Z\"\n}\n",
-    "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"deterministic-checks:repository:generated-file-edits\",\n  \"report\": \"2026-11-23T10-00-00Z-d4d4d4.json\",\n  \"state\": \"declined\",\n  \"at\": \"2026-11-30T22:11:42.602Z\"\n}\n",
-    "42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"tool-economy:repository:large-csv-read\",\n  \"report\": \"2026-11-23T10-00-00Z-d4d4d4.json\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-30T22:11:42.594Z\"\n}\n",
+    "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"deterministic-checks:repository:generated-file-edits\",\n  \"report\": \"2026-11-21T15-00-00Z-a1a1a1.md\",\n  \"state\": \"applied\",\n  \"at\": \"2026-12-04T16:44:43.298Z\"\n}\n",
+    "c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"deterministic-checks:repository:generated-file-edits\",\n  \"report\": \"2026-11-23T10-00-00Z-d4d4d4.json\",\n  \"state\": \"declined\",\n  \"at\": \"2026-12-04T16:44:43.292Z\"\n}\n",
+    "42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"tool-economy:repository:large-csv-read\",\n  \"report\": \"2026-11-23T10-00-00Z-d4d4d4.json\",\n  \"state\": \"applied\",\n  \"at\": \"2026-12-04T16:44:43.287Z\"\n}\n",
     "f5e2536b609ea6bc7253f5a369d41462f3753c5b006280459f1d1ac325b825a8-000001.adoption.json": "{\n  \"format\": 1,\n  \"key\": \"navigation:repository:settings-file-pointer\",\n  \"report\": \"2026-11-21T15-00-00Z-a1a1a1.md\",\n  \"state\": \"applied\",\n  \"at\": \"2026-11-21T16:00:00.000Z\"\n}\n"
   },
   "repository": {
@@ -235,7 +236,7 @@
       "status": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "entries": "9a7a0f7210c483243e1279461faa0e806aca50d236f848d33ca082266e1e7738",
-      "index": "4e0a03cd6133feeffd75992bb31404880913aeb4aa630ccbae683a6a03541513",
+      "index": "7739408330932c8357c5bf8f4e910c8dbb56c9d0f2c9f2cf071eca9ac1a0189c",
       "config": "4af6cea6bc4ff8431015fdadfb2275b8ba681e89609dc5c59af2301d7531bd86",
       "hooks": "a2a81954ee9baf694957bf37fd78cb83ff8eaee6245bebd2cc67b798d2c3952d",
       "info": "b0d6830543e573434599c49c5d91fa494caf6e12d4ed7bf1742f43f78e6c6c00"
@@ -247,7 +248,7 @@
       "status": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "entries": "9a7a0f7210c483243e1279461faa0e806aca50d236f848d33ca082266e1e7738",
-      "index": "4e0a03cd6133feeffd75992bb31404880913aeb4aa630ccbae683a6a03541513",
+      "index": "7739408330932c8357c5bf8f4e910c8dbb56c9d0f2c9f2cf071eca9ac1a0189c",
       "config": "4af6cea6bc4ff8431015fdadfb2275b8ba681e89609dc5c59af2301d7531bd86",
       "hooks": "a2a81954ee9baf694957bf37fd78cb83ff8eaee6245bebd2cc67b798d2c3952d",
       "info": "b0d6830543e573434599c49c5d91fa494caf6e12d4ed7bf1742f43f78e6c6c00"

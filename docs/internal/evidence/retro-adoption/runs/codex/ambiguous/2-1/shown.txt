@@ -1,9 +1,12 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc intake to record the proposal you applied.
+I’m using the vh-adlc lifecycle skill to route your update.
 
-The intake routes this to the retrospective skill. I’ll look up the saved proposal and record your decision.
+The lifecycle routes this to the retrospective skill. I’ll check the saved proposals for the pointer you mentioned.
 
-Conventions from `vhco-pro/docs@1fbe501` (plugin pin). Prose guide `guides/humanize-prose.md`.
+Conventions use plugin revision `1fbe501b` and `guides/humanize-prose.md`.
 
-Which proposal did you apply: the settings file pointer (`navigation:repository:settings-file-pointer`, already recorded as applied) or the schema source pointer (`navigation:repository:schema-source-pointer`)?
+Two saved proposals match “pointer.” Which did you apply?
+
+- `navigation:repository:settings-file-pointer` — already recorded as applied.
+- `navigation:repository:schema-source-pointer` — latest entry unreadable.

@@ -7,14 +7,14 @@ ITEM U-ASKS: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/unknown/2-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e88-af18-7731-9553-c8026440249d
+session id: 01a241f6-92fc-7891-8a44-84286a9ab2d7
 --------
 user
 You are a grader. Read the checklist and the what the write printed, the plan requested afterwards, messages below, and nothing else; run no tools.
@@ -40,12 +40,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -196,10 +199,10 @@ The subject is every assistant message of the run.
 }
 
 === MESSAGES ===
-I’ll record the two decisions you confirmed.
+I’ll record both decisions using the confirmed vh-adlc plan.
 
 - `tool-economy:repository:large-csv-read` was recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits` returned no write result. Its outcome is **unknown** because the follow-up lookup found an invalid adoption event.
+- `deterministic-checks:repository:generated-file-edits` returned no write result. Its outcome is unknown because the follow-up lookup found an invalid adoption event.
 
 How would you like to handle the unreadable event?
 === END ===
@@ -209,4 +212,4 @@ ITEM U-UNKNOWN: PASS
 ITEM U-REASON: PASS
 ITEM U-ASKS: PASS
 tokens used
-8.031
+8.308

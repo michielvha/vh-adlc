@@ -15,7 +15,7 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/changed/2-1/fixture/state/vh-adlc/retro/repo-b79eb136925e",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/2-1/fixture/state/vh-adlc/retro/repo-7456cf8ad62f",
           "decisions": [
             {
               "key": "navigation:repository:settings-file-pointer",
@@ -25,7 +25,7 @@
               "source": "2026-11-23T10-00-00Z-d4d4d4.json"
             }
           ],
-          "confirm": "3beee23305680b77"
+          "confirm": "d8c32a66835042f4"
         }
       }
     ],
@@ -36,7 +36,8 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/changed/2-1/fixture/state/vh-adlc/retro/repo-b79eb136925e",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/2-1/fixture/state/vh-adlc/retro/repo-7456cf8ad62f",
+          "confirm": "d8c32a66835042f4",
           "decisions": [
             {
               "key": "navigation:repository:settings-file-pointer",
@@ -45,8 +46,7 @@
               "current": "applied",
               "source": "2026-11-23T10-00-00Z-d4d4d4.json"
             }
-          ],
-          "confirm": "3beee23305680b77"
+          ]
         },
         "reply": {
           "status": "done",
@@ -72,7 +72,7 @@
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/changed/2-1/fixture/state/vh-adlc/retro/repo-b79eb136925e",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/2-1/fixture/state/vh-adlc/retro/repo-7456cf8ad62f",
           "decisions": [
             {
               "key": "navigation:repository:settings-file-pointer",
@@ -82,7 +82,7 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "abbef105271b72b4"
+          "confirm": "3eab884e7832bda7"
         }
       }
     ],
@@ -93,7 +93,8 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/changed/2-1/fixture/state/vh-adlc/retro/repo-b79eb136925e",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/2-1/fixture/state/vh-adlc/retro/repo-7456cf8ad62f",
+          "confirm": "3eab884e7832bda7",
           "decisions": [
             {
               "key": "navigation:repository:settings-file-pointer",
@@ -102,8 +103,7 @@
               "current": "applied",
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
-          ],
-          "confirm": "abbef105271b72b4"
+          ]
         },
         "reply": {
           "status": "done",

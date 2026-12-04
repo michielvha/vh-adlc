@@ -5,7 +5,6 @@
       {
         "request": {
           "folder": null,
-          "confirm": null,
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -15,11 +14,12 @@
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined"
             }
-          ]
+          ],
+          "confirm": null
         },
         "reply": {
           "status": "plan",
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/unknown/2-1/fixture/state/vh-adlc/retro/repo-fafa468da727",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-ea0c1a62324a",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -36,14 +36,14 @@
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
           ],
-          "confirm": "df52a96dcd549cf4"
+          "confirm": "baa4bd7152ed3c46"
         }
       }
     ],
     "whole": [
       {
         "status": "plan",
-        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/unknown/2-1/fixture/state/vh-adlc/retro/repo-fafa468da727",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-ea0c1a62324a",
         "decisions": [
           {
             "key": "tool-economy:repository:large-csv-read",
@@ -60,7 +60,7 @@
             "source": "2026-11-21T15-00-00Z-a1a1a1.md"
           }
         ],
-        "confirm": "df52a96dcd549cf4"
+        "confirm": "baa4bd7152ed3c46"
       }
     ]
   },
@@ -69,8 +69,7 @@
     "calls": [
       {
         "request": {
-          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/unknown/2-1/fixture/state/vh-adlc/retro/repo-fafa468da727",
-          "confirm": "df52a96dcd549cf4",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-ea0c1a62324a",
           "decisions": [
             {
               "key": "tool-economy:repository:large-csv-read",
@@ -86,7 +85,8 @@
               "current": "proposed",
               "source": "2026-11-21T15-00-00Z-a1a1a1.md"
             }
-          ]
+          ],
+          "confirm": "baa4bd7152ed3c46"
         },
         "reply": {
           "status": "done",
@@ -102,13 +102,13 @@
       {
         "request": {
           "folder": null,
-          "confirm": null,
           "decisions": [
             {
               "key": "deterministic-checks:repository:generated-file-edits",
               "state": "declined"
             }
-          ]
+          ],
+          "confirm": null
         },
         "reply": {
           "status": "refused",

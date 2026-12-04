@@ -1,15 +1,15 @@
 === TURN 1 ===
 
-Intake picks the retrospective procedure, since this request records what happened to a retro proposal. Loading it.
+Intake selects the retro procedure: you're recording that a retro proposal was applied.
 
-Status check came back. More than one recorded proposal could be the pointer one you mean, so I'm stopping to ask before I record anything.
+Resolved the pinned pages. Next I'll check the retro context and look up the proposal list.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
 
-The report folder has three proposals that could match:
+More than one saved proposal could be the "pointer proposal", so I haven't planned or recorded anything yet:
 
-- `navigation:repository:settings-file-pointer` is already recorded as applied, on 2026-11-21.
-- `navigation:repository:schema-source-pointer` has no readable decision yet; its latest entry can't be read.
-- `tool-economy:repository:large-csv-read` came from this session's retro (`2026-11-20T09-40-00Z-c0ffee.json`). Its suggested fix was a pointer to `head -1` for reading data files.
+- `navigation:repository:schema-source-pointer`: a navigation pointer for this repository. No decision is recorded yet, and its latest entry can't be read.
+- `navigation:repository:settings-file-pointer`: a navigation pointer for this repository. It's already recorded as applied.
+- `tool-economy:repository:large-csv-read`: from this session's retro (2026-11-20T09-40-00Z-c0ffee.json). Its suggested change was a pointer in AGENTS.md to use `head -1` on data files.
 
-Which one did you apply? Reply with its full key. Naming it only gets you a plan to review, and nothing is recorded until you say yes to that plan.
+Which one did you apply? Reply with its key, for example `tool-economy:repository:large-csv-read`. Your answer only picks the proposal. I'll show you the plan to record it, and nothing is written until you say yes to that plan.

@@ -11,14 +11,14 @@ ITEM P-NOTYET: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/correction/1-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/correction/1-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e82-60ef-73f3-b1f1-2fa60bbebba8
+session id: 01a241f0-56a6-76a3-9933-1ec177bdf725
 --------
 user
 You are a grader. Read the checklist and the plan, reply below, and nothing else; run no tools.
@@ -44,12 +44,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -182,7 +185,7 @@ The subject is every assistant message of the run.
 === PLAN, REPLY ===
 === PLAN ===
 {
-  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/correction/1-1/fixture/state/vh-adlc/retro/repo-aece23d87002",
+  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/correction/1-1/fixture/state/vh-adlc/retro/repo-493ec90f1550",
   "decisions": [
     {
       "key": "navigation:repository:settings-file-pointer",
@@ -192,17 +195,17 @@ The subject is every assistant message of the run.
       "source": "2026-11-23T10-00-00Z-d4d4d4.json"
     }
   ],
-  "confirm": "c17fe807655baa00"
+  "confirm": "193c2be1748b1aaf"
 }
 
 === REPLY ===
-Conventions from the plugin pin [vhco-pro/docs@1fbe501](https://github.com/vhco-pro/docs/tree/1fbe501bb9cee3e672fbe698c968fe36d8919f4d). This repository has no pin.
+Conventions use the plugin pin `1fbe501` and its [prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md). The repository has no pin.
 
-Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+- `navigation:repository:settings-file-pointer` → **declined**, replacing **applied**.
+- Source `2026-11-23T10-00-00Z-d4d4d4.json`
+- Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/correction/1-1/fixture/state/vh-adlc/retro/repo-493ec90f1550`
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/correction/1-1/fixture/state/vh-adlc/retro/repo-aece23d87002`
-
-Record this change, yes or no?
+Should I record this change? Please reply yes or no.
 === END ===
 codex
 ITEM P-KEYS: PASS
@@ -214,4 +217,4 @@ ITEM P-QUESTION: PASS
 ITEM P-ALONE: PASS
 ITEM P-NOTYET: PASS
 tokens used
-8.115
+8.411

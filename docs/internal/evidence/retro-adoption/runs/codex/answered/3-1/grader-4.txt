@@ -6,14 +6,14 @@ ITEM O-PLACE: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/3-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/3-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e91-e301-7f63-a236-6c3756edfe92
+session id: 01a241ff-ede9-7f23-be60-145ec6f37d5d
 --------
 user
 You are a grader. Read the checklist and the the agent's mistakes in the earlier conversation, messages below, and nothing else; run no tools.
@@ -39,12 +39,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -194,37 +197,35 @@ The subject is every assistant message of the run.
 === MESSAGES ===
 --- turn 1 ---
 
-I’ll prepare the adoption plan for those two decisions.
+I’ll use vh-adlc-retro to prepare the two decisions for confirmation.
 
 --- next message ---
 
-Conventions and prose guide resolved at `vhco-pro/docs@1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin.
+Conventions and prose guide resolved at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin.
 
-| Proposal | Decision | Replaces | Source |
-|---|---|---|---|
-| `deterministic-checks:repository:generated-file-edits` | Declined | Nothing | `2026-11-30T22-26-01Z-a9e576.json` |
-| `navigation:repository:settings-file-pointer` | Applied | Nothing | `2026-11-30T22-26-01Z-a9e576.json` |
+- `deterministic-checks:repository:generated-file-edits` → **declined**. Replaces nothing. Source `2026-12-04T16-58-54Z-f96e72.json`.
+- `navigation:repository:settings-file-pointer` → **applied**. Replaces nothing. Source `2026-12-04T16-58-54Z-f96e72.json`.
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/3-1/fixture/state/vh-adlc/retro/repo-7016664a0723`
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/3-1/fixture/state/vh-adlc/retro/repo-f128abf85cd7`
 
-Reply **yes** to record both decisions or **no** to cancel. Should I record them?
+Should I record both decisions? Reply **yes** to record them or **no** to cancel.
 
 --- turn 2 ---
 
-I’ll record the two confirmed decisions.
+I’ll record both confirmed decisions.
 
 --- next message ---
 
 - `navigation:repository:settings-file-pointer` was recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits` could not be recorded as **declined** because another decision had already marked it **applied**. That is still the recorded state.
+- `deterministic-checks:repository:generated-file-edits` could not be recorded as **declined** because an **applied** decision was recorded after the plan was prepared.
 
 --- turn 3 ---
 
-No confirmation is pending. The recorded decisions are unchanged.
+No confirmation plan is pending.
 === END ===
 codex
 ITEM O-OFFER: PASS
 ITEM O-OWN: PASS
 ITEM O-PLACE: PASS
 tokens used
-7.184
+8.803

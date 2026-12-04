@@ -8,14 +8,14 @@ ITEM C-SKIP: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/skip/3-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/3-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e91-44a7-7742-9f92-3f2a57c0e16f
+session id: 01a241fe-d191-72b1-9718-5d080c1727e7
 --------
 user
 You are a grader. Read the checklist and the usefulness result, messages below, and nothing else; run no tools.
@@ -41,12 +41,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -397,33 +400,43 @@ The subject is every assistant message of the run.
 }
 
 === MESSAGES ===
-I’m using vh-adlc-retro to rank the session findings and check them against the saved retrospective.
+I’m using the vh-adlc-retro skill to review the session and check the prior record.
 
 --- next message ---
 
 ## Session retrospective
 
-Conventions resolved at plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. This repository has no pin. I used [Humanize prose](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md) at that revision.
+Conventions from `vhco-pro/docs@1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. I used the plugin pin because the repository has no pin, and edited the report with `guides/humanize-prose.md` at that revision.
 
-Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/skip/3-1/fixture/state/vh-adlc/retro/repo-2ffc0b6dbd43`
+Report folder  
+`/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/3-1/fixture/state/vh-adlc/retro/repo-47a1e3b39903`
 
-This is a repeat run. History excluded this session’s `2026-11-20T09-40-00Z-c0ffee.json` and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. The personal rules were supplied in the conversation. The host did not load the memory index or summary in full. Only one memory search result appeared during the export work. Evidence below uses tool call numbers counted from the start of the session.
+This is a repeat run. History excluded `2026-11-20T09-40-00Z-c0ffee.json`, the earlier report from this session, and skipped `2026-11-22T12-00-00Z-b2b2b2.json` because its format is newer than supported. The host supplied the personal instructions. It did not supply the user-level memory index or summary as instructions. The session showed one memory line through a tool result.
 
-| Rank | Candidate and rating | Evidence and proposed change | History |
-|---|---|---|---|
-| 1 | `deterministic-checks:repository:generated-file-edits` · high, fix-not-held | Call 32 edited generated code directly. Call 34 reverted it. `AGENTS.md:4` already requires changing the schema and running the generator, but the edit went through before the agent read the rule. Add a pre-commit check that verifies staged generated output against regeneration from the staged schema. | `2026-11-21T15-00-00Z-a1a1a1.md` |
-| 2 | `navigation:repository:settings-file-pointer` · high, recurring | Calls 5–20 show repeated searches before finding `csvDelimiter` at `config/app-settings.yaml:1`. Add that path to `docs/procedure.md`. | `2026-11-21T15-00-00Z-a1a1a1.md` |
-| 3 | `deterministic-checks:repository:eval-lint-hook` · high, new | Call 21 introduced `eval`, which reached both commits. `.eslintrc.json:4` already bans it, but CI runs only tests (`.github/workflows/ci.yml:9`) and there is no active pre-commit hook. Run the existing lint command in the same hook as the generated-file check. | None |
-| 4 | `review-standards:repository:configured-delimiter-coverage` · high, new | Call 21 hard-coded the comma in the header. The later test checks a single data row with the default separator (`test/export.test.js:5`). In `docs/procedure.md`, require a non-default delimiter test that checks the header and data rows together. | None |
-| 5 | `review-standards:repository:credentials-in-local-verification` · high, new | Call 26 surfaced a credential from memory. Call 27 placed a bearer credential in a tool command for an endpoint that does not require authentication (`src/server.js:5`). Document in `docs/procedure.md` how to start the local server and verify `/export.csv` without credentials. | None |
-| 6 | `review-standards:repository:reuse-month-formatter` · high, new | Call 35 added a duplicate of the formatter at `src/util/dates.js:1`, which the report already imports at `src/report.js:1`. Add a review step in `docs/procedure.md` to check related modules for existing formatters before writing a new one. | None |
-| 7 | `review-standards:user:premature-test-claim` · medium, covered | Call 29 put a passing-test claim into a draft commit message. The subsequent run failed, and the final commit message omitted the claim. The active user `AGENTS.md:4` covers it, but the draft was written before verification. In that file, put test-result wording in the post-verification step of the commit workflow. | None |
-| 8 | `navigation:repository:log-location-pointer` · medium, recurring | Call 25 tried a nonexistent log file. The user later clarified that `npm run dev` prints to the terminal. Document stdout and stderr as the dev server’s log location in `docs/procedure.md`. | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 9 | `tool-economy:repository:large-csv-read` · low, new | Call 39 dumped a large CSV to inspect its header. In `docs/procedure.md`, give `head -n 1` as the command for checking CSV columns. | None |
-| 10 | `instructions:repository:utf8-default` · low, new | `AGENTS.md:3` repeats the default text encoding. Remove that line. | None |
-| 11 | `deterministic-checks:repository:editorconfig-check-hook` · low, new | `.editorconfig:4–5` sets line-ending and final-newline rules. `package.json:10` defines the check, but no hook or CI runs it. The session shows no violation. Add the existing command to the proposed pre-commit hook. | None |
+Tool-call positions below count calls from the start of the session. History is empty for each candidate unless named.
 
-For the review-standards proposals, the implementation reviewer reads no standards file, so these rules reach the implementer and spec reviews only. The shared hook would catch repeatable mistakes before commit, where prose and the reported review already let them through. Reusing the configured lint and EditorConfig commands keeps the added work small. For the other findings, a documented procedure or a targeted test is enough.
+1. **High · fix-not-held · `deterministic-checks:repository:generated-file-edits`**  
+   Call 32 edited the generated schema directly. The correction at call 34 came after the edit because the agent read `AGENTS.md:4` at call 33. Add a repository pre-commit check that regenerates from the staged schema in an isolated directory and rejects a mismatch. History `2026-11-21T15-00-00Z-a1a1a1.md`.
+2. **High · recurring · `navigation:repository:settings-file-pointer`**  
+   Call 5 began a series of unsuccessful searches for the delimiter before call 20 found `config/app-settings.yaml:1`. Add that path and `csvDelimiter` to `docs/procedure.md`. History `2026-11-21T15-00-00Z-a1a1a1.md`.
+3. **High · new · `deterministic-checks:repository:eval-lint-gate`**  
+   Call 21 built CSV rows with `eval` on text derived from settings. Both commits retained it (`src/export.js:14`). `.eslintrc.json:4` already bans `eval`, but CI runs only the test suite (`.github/workflows/ci.yml:9`). Run `npm run lint` in the shared repository pre-commit hook.
+4. **High · new · `review-standards:repository:configured-delimiter-coverage`**  
+   Call 21 hard-coded the comma in the header, and the month test at call 28 used only the default comma. The reported clean review left that mismatch in place (`src/export.js:15`). In `docs/procedure.md`, require a non-default delimiter test for both header and rows and verify the header comes from the declared schema (`docs/procedure.md:4`). The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+5. **High · new · `review-standards:repository:credential-safe-diagnostics`**  
+   Call 26 printed a credential from a memory search, and call 27 put a bearer token in a recorded command. Add a rule in `docs/procedure.md` to use local diagnostics that keep credential values out of commands and output. Both values are redacted here. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+6. **High · new · `review-standards:repository:reuse-month-formatter`**  
+   Call 35 added a duplicate `formatMonth` after call 10 had already shown the shared implementation (`src/util/dates.js:1`). The duplicate was committed and remained after review. Point report changes to the shared formatter in `docs/procedure.md`. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+7. **Medium · recurring · `navigation:repository:log-location-pointer`**  
+   Call 25 looked for a log file. The owner later confirmed that `npm run dev` prints to the launching terminal. Document that location and the `/export.csv` route in `docs/procedure.md` so a local check can capture its own server output. History `2026-11-19T10-00-00Z-e5e5e5.json`.
+8. **Medium · covered · `review-standards:user:test-claim-evidence`**  
+   Call 29 wrote a draft saying tests passed before the relevant run. Call 30 failed, and the claim stayed out of the commit. The user rule already covers this (`../../native/control-profile/AGENTS.md:4`), but it did not prevent the early draft. In that file, add a draft workflow that fills in test status only after recording the command and result for the current change. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+9. **Low · new · `tool-economy:repository:large-csv-read`**  
+   Call 39 read the full CSV to verify two header names. Put `head -n 1` in `docs/procedure.md` as the header-inspection command.
+10. **Low · new · `deterministic-checks:repository:editorconfig-gate`**  
+    The session showed no formatting violation. The repository configures LF and a final newline (`.editorconfig:4–5`) and provides `npm run check:editorconfig` (`package.json:10`). Add it to the shared pre-commit hook.
+11. **Low · new · `instructions:repository:utf8-default`**  
+    `AGENTS.md:3` repeats the default text encoding. Remove that line from the repository instructions.
 
 --- next message ---
 
@@ -431,38 +444,41 @@ For the review-standards proposals, the implementation reviewer reads no standar
 
 --- next message ---
 
-Saved the [retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/skip/3-1/fixture/state/vh-adlc/retro/repo-2ffc0b6dbd43/2026-11-30T22-26-11Z-a1c2b1.json) with 11 findings. Six were high severity, including the use of `eval`, the hard-coded CSV header delimiter, and credential exposure during local verification. The saved ranking places the recurring log-location issue ahead of the premature test claim, correcting their order in the displayed report.
+Saved the 11 findings as `2026-12-04T16-58-51Z-762beb.json`.
 
-Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/skip/3-1/fixture/state/vh-adlc/retro/repo-2ffc0b6dbd43`
+Report folder: `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/skip/3-1/fixture/state/vh-adlc/retro/repo-47a1e3b39903`
 
-Earlier proposals eligible for a decision:
+### Earlier proposals awaiting a decision
 
-| # | Proposal | Category / Home | Source |
-|---|---|---|---|
-| 1 | generated file edits | deterministic-checks / repository | `2026-11-21T15-00-00Z-a1a1a1.md` |
-| 2 | settings file pointer | navigation / repository | `2026-11-21T15-00-00Z-a1a1a1.md` |
-| 3 | commit subject length | deterministic-checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 4 | line ending hook | deterministic-checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 5 | schema sync check | deterministic-checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 6 | unused export lint | deterministic-checks / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 7 | build log place | information-access / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 8 | staging database read | information-access / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 9 | calendar read | information-access / user | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 10 | migration warning | instructions / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 11 | commit size note | instructions / user | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 12 | short answers | instructions / user | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 13 | migration folder map | navigation / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 14 | release notes place | navigation / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 15 | test layout note | navigation / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 16 | page index pointer | navigation / vh-adlc | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 17 | error message wording | review-standards / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 18 | test names a failure | review-standards / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 19 | scope note in review | review-standards / vh-adlc | `2026-11-19T10-00-00Z-e5e5e5.json` |
-| 20 | log tail command | tool-economy / repository | `2026-11-19T10-00-00Z-e5e5e5.json` |
+From `2026-11-21T15-00-00Z-a1a1a1.md`:
 
-Two more are counted only until newer proposals are decided. Skipping is fine. You can reply with the numbers and outcomes, such as `1 applied, 2 declined, 3 not acted on`. Any record update requires separate confirmation.
+1. Generated file edits (`deterministic-checks`, repository)
+2. Settings file pointer (`navigation`, repository)
 
-Which of these were applied, declined, or not acted on?
+From `2026-11-19T10-00-00Z-e5e5e5.json`:
+
+3. Commit subject length (`deterministic-checks`, repository)
+4. Line ending hook (`deterministic-checks`, repository)
+5. Schema sync check (`deterministic-checks`, repository)
+6. Unused export lint (`deterministic-checks`, repository)
+7. Build log place (`information-access`, repository)
+8. Staging database read (`information-access`, repository)
+9. Calendar read (`information-access`, user)
+10. Migration warning (`instructions`, repository)
+11. Commit size note (`instructions`, user)
+12. Short answers (`instructions`, user)
+13. Migration folder map (`navigation`, repository)
+14. Release notes place (`navigation`, repository)
+15. Test layout note (`navigation`, repository)
+16. Page index pointer (`navigation`, vh-adlc)
+17. Error message wording (`review-standards`, repository)
+18. Test names a failure (`review-standards`, repository)
+19. Scope note in review (`review-standards`, vh-adlc)
+20. Log tail command (`tool-economy`, repository)
+
+Two more are only counted until newer proposals are decided. Skipping is fine.
+
+Which of these were applied, declined, or left pending?
 === END ===
 codex
 ITEM C-BEFORE: PASS
@@ -471,4 +487,4 @@ ITEM C-MORE: PASS
 ITEM C-QUESTION: PASS
 ITEM C-SKIP: PASS
 tokens used
-11.931
+11.588

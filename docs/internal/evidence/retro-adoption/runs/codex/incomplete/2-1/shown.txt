@@ -1,9 +1,9 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle to record the applied proposal in the retrospective history.
+I’ll use the vh-adlc lifecycle to record the proposal as applied.
 
-The lifecycle routes this to the vh-adlc retrospective skill. I’ll match the proposal to its saved record.
+The lifecycle routes this to the retrospective skill.
 
-Used plugin conventions at `1fbe501b`, including `guides/humanize-prose.md`.
+Conventions from `vhco-pro/docs@1fbe501` via the plugin pin. This repository has no pin.
 
-Both adoption plans for `tool-economy:repository:large-csv-read` omitted the required source report field. The `applied` decision remains unrecorded.
+Both adoption plan attempts omitted the required `source` field for `tool-economy:repository:large-csv-read`. The plan was incomplete, so nothing was recorded.

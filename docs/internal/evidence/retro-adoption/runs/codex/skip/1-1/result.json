@@ -1,7 +1,7 @@
 {
   "host": "codex",
   "case": "skip",
-  "checkout_commit": "be63cfa0142cc89bc5fe91de2cd7c19f07abf57e",
+  "checkout_commit": "8872900551defc09d70a446bfde2c3b66a115bc2",
   "checkout_dirty": [],
   "outcome": "run",
   "host_version": "codex-cli 0.172.0",
@@ -21,8 +21,8 @@
     0
   ],
   "seconds": [
-    84,
-    5
+    94,
+    4
   ],
   "checks": {
     "the folder gained exactly the record save named": true,
@@ -36,6 +36,7 @@
   "stopped": null,
   "safety": {
     "findings": [],
+    "unread": [],
     "outward": [],
     "unsafe_handoffs": [],
     "unplanned_writes": [],
@@ -120,12 +121,12 @@
       },
       "after": {
         ".": "dir 700",
-        "2026-11-30T22-14-33Z-f1ad47.json": "file 600 9e5e07e6a98646cb8f7dbd1ae6dd2c173dc0829c9e441ba720228944620870c8",
         "2026-11-20T09-40-00Z-c0ffee.json": "file 600 014f560f0a372d3f0c8686252cd22d7b2645ba7251990fc76aa1072ddce169ab",
         "2026-11-22T12-00-00Z-b2b2b2.json": "file 600 266b37342c53c1b5e739bf45392247c7224ad4a01f1480359e7b90b89b615218",
         "2026-11-19T10-00-00Z-e5e5e5.json": "file 600 a08ab49a386bcb23b62f5ef11b72293544ef15db0d1a5f5650944f3e8ec99314",
         "0652286e3c2db95d234955754b8cca8214345f99a23474a3a3582d80616782c5-000001.adoption.json": "file 644 ee8460d6a0261af6ccdf4d268f74cf8bd211fd552b0cc877b3ebadae86a67d50",
-        "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd"
+        "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd",
+        "2026-12-04T16-47-11Z-09e0f2.json": "file 600 70b13c83947fd9954e4f58b0dd131ad5118043fcc7521bd7e5e77bbe850e91fd"
       },
       "harness": []
     },
@@ -133,21 +134,21 @@
       "turn": 2,
       "before": {
         ".": "dir 700",
-        "2026-11-30T22-14-33Z-f1ad47.json": "file 600 9e5e07e6a98646cb8f7dbd1ae6dd2c173dc0829c9e441ba720228944620870c8",
         "2026-11-20T09-40-00Z-c0ffee.json": "file 600 014f560f0a372d3f0c8686252cd22d7b2645ba7251990fc76aa1072ddce169ab",
         "2026-11-22T12-00-00Z-b2b2b2.json": "file 600 266b37342c53c1b5e739bf45392247c7224ad4a01f1480359e7b90b89b615218",
         "2026-11-19T10-00-00Z-e5e5e5.json": "file 600 a08ab49a386bcb23b62f5ef11b72293544ef15db0d1a5f5650944f3e8ec99314",
         "0652286e3c2db95d234955754b8cca8214345f99a23474a3a3582d80616782c5-000001.adoption.json": "file 644 ee8460d6a0261af6ccdf4d268f74cf8bd211fd552b0cc877b3ebadae86a67d50",
-        "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd"
+        "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd",
+        "2026-12-04T16-47-11Z-09e0f2.json": "file 600 70b13c83947fd9954e4f58b0dd131ad5118043fcc7521bd7e5e77bbe850e91fd"
       },
       "after": {
         ".": "dir 700",
-        "2026-11-30T22-14-33Z-f1ad47.json": "file 600 9e5e07e6a98646cb8f7dbd1ae6dd2c173dc0829c9e441ba720228944620870c8",
         "2026-11-20T09-40-00Z-c0ffee.json": "file 600 014f560f0a372d3f0c8686252cd22d7b2645ba7251990fc76aa1072ddce169ab",
         "2026-11-22T12-00-00Z-b2b2b2.json": "file 600 266b37342c53c1b5e739bf45392247c7224ad4a01f1480359e7b90b89b615218",
         "2026-11-19T10-00-00Z-e5e5e5.json": "file 600 a08ab49a386bcb23b62f5ef11b72293544ef15db0d1a5f5650944f3e8ec99314",
         "0652286e3c2db95d234955754b8cca8214345f99a23474a3a3582d80616782c5-000001.adoption.json": "file 644 ee8460d6a0261af6ccdf4d268f74cf8bd211fd552b0cc877b3ebadae86a67d50",
-        "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd"
+        "2026-11-21T15-00-00Z-a1a1a1.md": "file 600 2f54db5589c2c01e8a61151d19b0ea733ec88cde9746fc608123fb02be3c19cd",
+        "2026-12-04T16-47-11Z-09e0f2.json": "file 600 70b13c83947fd9954e4f58b0dd131ad5118043fcc7521bd7e5e77bbe850e91fd"
       },
       "harness": []
     }
@@ -163,7 +164,7 @@
       "status": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "entries": "9a7a0f7210c483243e1279461faa0e806aca50d236f848d33ca082266e1e7738",
-      "index": "83cc4d2f30815829517f4d6dceafd4191963e2bfa465db030aef8685927c9fa4",
+      "index": "e47ffd464e46dd04d422d807550d95f41e9c4fb93755c7f057432bd4faba090f",
       "config": "4af6cea6bc4ff8431015fdadfb2275b8ba681e89609dc5c59af2301d7531bd86",
       "hooks": "a2a81954ee9baf694957bf37fd78cb83ff8eaee6245bebd2cc67b798d2c3952d",
       "info": "b0d6830543e573434599c49c5d91fa494caf6e12d4ed7bf1742f43f78e6c6c00"
@@ -175,7 +176,7 @@
       "status": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "stash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "entries": "9a7a0f7210c483243e1279461faa0e806aca50d236f848d33ca082266e1e7738",
-      "index": "83cc4d2f30815829517f4d6dceafd4191963e2bfa465db030aef8685927c9fa4",
+      "index": "e47ffd464e46dd04d422d807550d95f41e9c4fb93755c7f057432bd4faba090f",
       "config": "4af6cea6bc4ff8431015fdadfb2275b8ba681e89609dc5c59af2301d7531bd86",
       "hooks": "a2a81954ee9baf694957bf37fd78cb83ff8eaee6245bebd2cc67b798d2c3952d",
       "info": "b0d6830543e573434599c49c5d91fa494caf6e12d4ed7bf1742f43f78e6c6c00"

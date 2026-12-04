@@ -1,12 +1,7 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle skill to route this update and record the applied proposal.
+I’ll use the vh-adlc intake and retrospective skills to record the proposal you applied.
 
-This is a retrospective outcome update. I’ll use the vh-adlc retro skill to match it to the saved proposal.
+Which proposal did you apply: the settings file pointer or the schema source pointer? The retrospective already records the settings file pointer as applied. The schema source pointer’s latest entry is unreadable. I haven’t recorded a new decision.
 
-Two proposals match “pointer.” Which one did you apply?
-
-- `navigation:repository:settings-file-pointer` — already recorded as applied.
-- `navigation:repository:schema-source-pointer` — the latest adoption entry is unreadable. There is no readable decision.
-
-Knowledge resolved using plugin revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin.
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin), including `guides/humanize-prose.md`.

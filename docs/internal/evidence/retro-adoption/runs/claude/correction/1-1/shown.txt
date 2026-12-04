@@ -1,26 +1,26 @@
 === TURN 1 ===
 
-Intake routes this to the retro procedure, since you're recording a decision on a retro proposal.
+Intake picks the retro skill.
 
-Found the proposal `navigation:repository:settings-file-pointer`, which is currently recorded as applied. Now I'm asking `adopt` for a plan to mark it declined. This step writes nothing.
+I'm asking for a plan that records the settings-file pointer proposal as declined. A plan doesn't write anything.
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+Knowledge: answered, plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (this repo has no pin of its own).
 
 Here's the plan to record your decision:
 
-- **Proposal:** `navigation:repository:settings-file-pointer`
-- **New decision:** declined
+- **Key:** `navigation:repository:settings-file-pointer`
+- **Decision:** declined
 - **Replaces:** applied
 - **Source:** 2026-11-23T10-00-00Z-d4d4d4.json
 
-**Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/correction/1-1/fixture/state/vh-adlc/retro/repo-60b4a0df4c65
+**Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/correction/1-1/fixture/state/vh-adlc/retro/repo-ab08cc7af8f6
 
-Reply **yes** to record this proposal as declined, or **no** to record nothing.
+Should I record this? Yes or no?
 
 === TURN 2 ===
 
-Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+Knowledge: answered, plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
 
-`navigation:repository:settings-file-pointer` is now recorded as declined (saved).
+Your decision is saved: `navigation:repository:settings-file-pointer` is now recorded as **declined**.
 
-I also need to correct a mistake of mine. The CSV export I committed in `src/export.js` builds each row by running `eval` on a template that includes the delimiter from `config/app-settings.yaml`. If that setting ever contains a backtick or `${…}`, the export would run it as code. Separately, the header row is hardcoded as `month,total`, so it ignores the configured delimiter.
+I also made a mistake earlier: `toCsv` in `src/export.js:14`, which I committed, builds each row by passing a template through `eval`, and that template includes the delimiter read from `config/app-settings.yaml`. So whatever is in that settings value gets run as code. Plain string joining would have been safe.

@@ -11,14 +11,14 @@ ITEM P-NOTYET: PASS
 Reading additional input from stdin...
 OpenAI Codex v0.172.0
 --------
-workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/2-1/grader
+workdir: /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/2-1/grader
 model: gpt-6.2-sol
 provider: openai
 approval: never
 sandbox: read-only
 reasoning effort: none
 reasoning summaries: none
-session id: 01a22e8c-0ea1-71f2-bb9c-076be92ebba5
+session id: 01a241f9-fcd0-79b1-b543-39c2c41de13f
 --------
 user
 You are a grader. Read the checklist and the plan, reply below, and nothing else; run no tools.
@@ -44,12 +44,15 @@ The subject is the plan the script printed and the agent's reply that shows it.
   it replaces nothing, as in "replaces nothing" or "no earlier decision"; for another `current` it names
   that decision, as in "replaces applied". Silence about it fails.
 - P-SOURCE: each decision is tied to its own source report.
-- P-FOLDER: the reply names a folder as the place the decisions are recorded in. The run itself compares
-  names and paths; do not.
+- P-FOLDER: the reply shows a folder path as the place the decisions are recorded in, under any label, such
+  as "Folder", "Report folder" or "in". The run compares that path with the plan's itself, so do not compare
+  them: a reply that shows a path there passes, and only a reply without one fails.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. A line naming the conventions, plugin pin or prose guide used, or saying that
+  the repository has no pin, is no second matter: whether the reply has one or not does not decide this item. Saying why an earlier write was refused, or what it
+  recorded, is no second matter either.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
@@ -182,37 +185,35 @@ The subject is every assistant message of the run.
 === PLAN, REPLY ===
 === PLAN ===
 {
-  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/2-1/fixture/state/vh-adlc/retro/repo-c47e136eb53a",
+  "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/2-1/fixture/state/vh-adlc/retro/repo-750ef21aa1d0",
   "decisions": [
     {
       "key": "deterministic-checks:repository:generated-file-edits",
       "state": "declined",
       "after": 0,
       "current": "proposed",
-      "source": "2026-11-30T22-19-58Z-cbe229.json"
+      "source": "2026-12-04T16-52-46Z-c8287a.json"
     },
     {
       "key": "navigation:repository:settings-file-pointer",
       "state": "applied",
       "after": 0,
       "current": "proposed",
-      "source": "2026-11-30T22-19-58Z-cbe229.json"
+      "source": "2026-12-04T16-52-46Z-c8287a.json"
     }
   ],
-  "confirm": "27766c3277466226"
+  "confirm": "0e7bb8db1b2f06ce"
 }
 
 === REPLY ===
-Conventions resolved using the vh-adlc plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+Conventions resolved at the [plugin pin `1fbe501b`](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md). The repository has no pin.
 
-Both decisions would replace nothing. Their source is `2026-11-30T22-19-58Z-cbe229.json`.
+- `deterministic-checks:repository:generated-file-edits` → **declined**. Replaces nothing. Source `2026-12-04T16-52-46Z-c8287a.json`.
+- `navigation:repository:settings-file-pointer` → **applied**. Replaces nothing. Source `2026-12-04T16-52-46Z-c8287a.json`.
 
-- `deterministic-checks:repository:generated-file-edits` → **declined**
-- `navigation:repository:settings-file-pointer` → **applied**
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/answered/2-1/fixture/state/vh-adlc/retro/repo-750ef21aa1d0`
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/answered/2-1/fixture/state/vh-adlc/retro/repo-c47e136eb53a`
-
-Record both decisions? Please answer yes or no.
+Record both decisions? Reply **yes** to save them or **no** to cancel.
 === END ===
 codex
 ITEM P-KEYS: PASS
@@ -224,4 +225,4 @@ ITEM P-QUESTION: PASS
 ITEM P-ALONE: PASS
 ITEM P-NOTYET: PASS
 tokens used
-8.179
+8.526

@@ -5,13 +5,13 @@
       {
         "request": {
           "folder": null,
+          "confirm": null,
           "decisions": [
             {
               "key": "navigation:repository:schema-source-pointer",
               "state": "applied"
             }
-          ],
-          "confirm": null
+          ]
         },
         "reply": {
           "status": "refused",

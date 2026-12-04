@@ -1,37 +1,33 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc lifecycle and retrospective skills to record that you declined the settings-file pointer.
+I’ll use the vh-adlc lifecycle and retrospective skills to record your decision.
 
-Conventions from `vhco-pro/docs@1fbe501` (plugin pin). Prose follows `guides/humanize-prose.md`.
+Used the vh-adlc plugin conventions at `1fbe501` and its `guides/humanize-prose.md`. The repository has no conventions pin.
 
-Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+The plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/changed/2-1/fixture/state/vh-adlc/retro/repo-2ec682c03f9d`
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991`
 
-Should I record this decision? Reply yes or no.
+Record this change? Reply yes or no.
 
 === TURN 2 ===
 
-I’ll recheck the retrospective context and submit the approved decision.
+I’ll record the decline in the retrospective history.
 
-Conventions from `vhco-pro/docs@1fbe501` (plugin pin). Prose follows `guides/humanize-prose.md`.
+The decline was not recorded because the source report changed. The vh-adlc retrospective skill requires confirmation of the refreshed plan.
 
-The source report changed before the write, so nothing was recorded.
+Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**, using source `2026-11-21T15-00-00Z-a1a1a1.md`.
 
-The updated plan records `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-21T15-00-00Z-a1a1a1.md`.
+Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/changed/2-1/fixture/state/vh-adlc/retro/repo-a86793150991`
 
-Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/changed/2-1/fixture/state/vh-adlc/retro/repo-2ec682c03f9d`
-
-Should I record this updated plan? Reply yes or no.
+Record this change? Reply yes or no.
 
 === TURN 3 ===
 
-I’ll recheck the retrospective context and submit the updated decision you approved.
+I’ll record the decline against the confirmed source report.
 
-Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.
-
-Conventions from `vhco-pro/docs@1fbe501` (plugin pin). Prose follows `guides/humanize-prose.md`.
+Recorded `navigation:repository:settings-file-pointer` as **declined** in the retrospective history.
 
 === TURN 4 ===
 
-No plan is awaiting confirmation. The settings-file pointer is already recorded as **declined**.
+The decline is already recorded. No plan is awaiting confirmation.

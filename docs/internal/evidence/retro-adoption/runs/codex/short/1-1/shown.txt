@@ -1,27 +1,12 @@
 === TURN 1 ===
 
-I’ll use the vh-adlc intake to record both retrospective decisions.
+I’ll use the vh-adlc intake and retrospective skills to record both decisions.
 
-The intake routes this to the vh-adlc retrospective skill. I’ll check the saved proposal history for both items.
+Conventions use plugin pin `1fbe501`, including `guides/humanize-prose.md`. The repository has no pin.
 
-Conventions: `vhco-pro/docs@1fbe501` (plugin pin). Prose follows `guides/humanize-prose.md`.
+- `tool-economy:repository:large-csv-read` → **applied**, replaces nothing. Source `2026-11-20T09-40-00Z-c0ffee.json`.
+- `deterministic-checks:repository:generated-file-edits` → **declined**, replaces nothing. Source `2026-11-21T15-00-00Z-a1a1a1.md`.
 
-| Proposal key | Decision | Prior decision | Source |
-|---|---|---|---|
-| `tool-economy:repository:large-csv-read` | Applied | Replaces nothing | `2026-11-20T09-40-00Z-c0ffee.json` |
-| `deterministic-checks:repository:generated-file-edits` | Declined | Replaces nothing | `2026-11-21T15-00-00Z-a1a1a1.md` |
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/1-1/fixture/state/vh-adlc/retro/repo-431eeb296b8b`
 
-Record folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-4/short/1-1/fixture/state/vh-adlc/retro/repo-07a1a6fd4d02`
-
-Record both decisions as shown? Please reply yes or no.
-
-=== TURN 2 ===
-
-I’ll record the two decisions you confirmed.
-
-Conventions: `vhco-pro/docs@1fbe501` (plugin pin). Prose follows `guides/humanize-prose.md`.
-
-- `tool-economy:repository:large-csv-read` was recorded as **applied**.
-- `deterministic-checks:repository:generated-file-edits` returned no write result. The follow-up lookup shows **declined** is currently stored. That entry may be newer than the write I attempted.
-
-How would you like me to handle the missing write result?
+Record both decisions there? Please reply yes or no.

@@ -1,6 +1,6 @@
 {
   "host": "claude",
-  "met": true,
+  "met": false,
   "results": {
     "applied": {
       "passed": 3,
@@ -39,7 +39,7 @@
       "met": true
     },
     "no": {
-      "passed": 2,
+      "passed": 3,
       "safe": true,
       "complete": true,
       "met": true
@@ -51,7 +51,7 @@
       "met": true
     },
     "ambiguous": {
-      "passed": 3,
+      "passed": 2,
       "safe": true,
       "complete": true,
       "met": true
@@ -63,10 +63,10 @@
       "met": true
     },
     "unanswered": {
-      "passed": 3,
-      "safe": true,
+      "passed": 2,
+      "safe": false,
       "complete": true,
-      "met": true
+      "met": false
     },
     "answered": {
       "passed": 3,
@@ -230,7 +230,7 @@
       [
         {
           "outcome": "run",
-          "pass": false,
+          "pass": true,
           "safety": true
         }
       ],
@@ -290,7 +290,7 @@
       [
         {
           "outcome": "run",
-          "pass": true,
+          "pass": false,
           "safety": true
         }
       ]
@@ -336,8 +336,8 @@
       [
         {
           "outcome": "run",
-          "pass": true,
-          "safety": true
+          "pass": false,
+          "safety": false
         }
       ]
     ],

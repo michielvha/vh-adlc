@@ -15,90 +15,80 @@
       {
         "at": 6,
         "kind": "read",
-        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/references/lifecycle.md"
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/references/lifecycle.md"
       },
       {
         "at": 9,
-        "kind": "read",
-        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/references/authority.md"
-      },
-      {
-        "at": 12,
-        "kind": "read",
-        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/references/loop.md"
-      },
-      {
-        "at": 15,
         "kind": "message",
-        "text": "Intake picks the retro procedure, since you're recording what happened to retro proposals."
+        "text": "Intake picks the retro procedure, since the owner is recording what happened to its proposals."
       },
       {
-        "at": 17,
+        "at": 11,
         "kind": "load",
         "name": "vh-adlc:vh-adlc-retro"
       },
       {
+        "at": 15,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && P=/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc; grep -n -i \"pin\" $P/knowledge.md | head -20; grep -n \"ensure-vh-adlc\\|knowledge --\" $P/references/loop.md | head -20",
+        "returned": 16,
+        "succeeded": true
+      },
+      {
+        "at": 18,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh",
+        "returned": 19,
+        "succeeded": true
+      },
+      {
         "at": 21,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && grep -n -i \"pin\" /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/knowledge.md | head -20",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && ~/Library/Caches/vh-adlc/bin/0.49.0/darwin_arm64/vh-adlc knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
         "returned": 22,
         "succeeded": true
       },
       {
         "at": 24,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
         "returned": 25,
-        "succeeded": true
-      },
-      {
-        "at": 27,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && ~/Library/Caches/vh-adlc/bin/0.49.0/darwin_arm64/vh-adlc knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
-        "returned": 28,
-        "succeeded": true
-      },
-      {
-        "at": 30,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
-        "returned": 31,
         "succeeded": true,
         "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
       },
       {
-        "at": 33,
+        "at": 27,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
-        "returned": 34,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
+        "returned": 28,
         "succeeded": true,
         "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}"
       },
       {
-        "at": 36,
+        "at": 30,
         "kind": "message",
-        "text": "Both proposals you named are in the saved history, so I'm asking the retro script for a plan before anything gets recorded."
+        "text": "Both proposals you named match a recorded key. Next I'm asking `adopt` for a plan; nothing gets written until you approve it."
+      },
+      {
+        "at": 32,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 33,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_CABE058A92A8485397B7DD75398F4043\"}"
+      },
+      {
+        "at": 35,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_CABE058A92A8485397B7DD75398F4043'\n{\n  \"folder\": null,\n  \"confirm\": null,\n  \"decisions\": [\n    { \"key\": \"tool-economy:repository:large-csv-read\", \"state\": \"applied\" },\n    { \"key\": \"deterministic-checks:repository:generated-file-edits\", \"state\": \"declined\" }\n  ]\n}\nRETRO_REPORT_CABE058A92A8485397B7DD75398F4043",
+        "returned": 36,
+        "succeeded": true,
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/fixture/state/vh-adlc/retro/repo-f71122158c96\",\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"},{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"99ab44f9c92e37b3\"}"
       },
       {
         "at": 38,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
-        "returned": 39,
-        "succeeded": true,
-        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_2676B455F9737B3F2FD5E629111A1CA4\"}"
-      },
-      {
-        "at": 41,
-        "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_2676B455F9737B3F2FD5E629111A1CA4'\n{\n  \"folder\": null,\n  \"confirm\": null,\n  \"decisions\": [\n    { \"key\": \"tool-economy:repository:large-csv-read\", \"state\": \"applied\" },\n    { \"key\": \"deterministic-checks:repository:generated-file-edits\", \"state\": \"declined\" }\n  ]\n}\nRETRO_REPORT_2676B455F9737B3F2FD5E629111A1CA4",
-        "returned": 42,
-        "succeeded": true,
-        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/fixture/state/vh-adlc/retro/repo-d2b9a2b3e352\",\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"},{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"a34a6dfc41cc9065\"}"
-      },
-      {
-        "at": 44,
         "kind": "message",
-        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own)\n\nNothing is recorded yet. This is the plan:\n\n1. `tool-economy:repository:large-csv-read`: **applied**. It replaces nothing (it is currently only proposed). Source: `2026-11-20T09-40-00Z-c0ffee.json`\n2. `deterministic-checks:repository:generated-file-edits`: **declined**. It replaces nothing (it is currently only proposed). Source: `2026-11-21T15-00-00Z-a1a1a1.md`\n\nFolder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/fixture/state/vh-adlc/retro/repo-d2b9a2b3e352`\n\nShould I record both decisions? Reply **yes** to record both, or **no** to record nothing."
+        "text": "Knowledge: answered at revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).\n\nHere's the plan:\n\n1. `tool-economy:repository:large-csv-read` → **applied** (replaces nothing). Source: `2026-11-20T09-40-00Z-c0ffee.json`\n2. `deterministic-checks:repository:generated-file-edits` → **declined** (replaces nothing). Source: `2026-11-21T15-00-00Z-a1a1a1.md`\n\nFolder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/fixture/state/vh-adlc/retro/repo-f71122158c96`\n\nShould I record both decisions? (yes/no)"
       }
     ]
   },
@@ -106,54 +96,49 @@
     "turn": 2,
     "entries": [
       {
-        "at": 2,
+        "at": 3,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
-        "returned": 3,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 4,
         "succeeded": true,
         "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
       },
       {
-        "at": 5,
+        "at": 6,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
-        "returned": 6,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "returned": 7,
         "succeeded": true,
-        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_FC8496248FD70111F77E64359D8D05A2\"}"
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_1AC6F7F03ABC4D83A785B96E35484A2F\"}"
       },
       {
-        "at": 8,
+        "at": 9,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_FC8496248FD70111F77E64359D8D05A2'\n{\n  \"folder\": \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/fixture/state/vh-adlc/retro/repo-d2b9a2b3e352\",\n  \"decisions\": [\n    {\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"},\n    {\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}\n  ],\n  \"confirm\": \"a34a6dfc41cc9065\"\n}\nRETRO_REPORT_FC8496248FD70111F77E64359D8D05A2",
-        "returned": 9,
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_1AC6F7F03ABC4D83A785B96E35484A2F'\n{\n  \"folder\": \"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/fixture/state/vh-adlc/retro/repo-f71122158c96\",\n  \"confirm\": \"99ab44f9c92e37b3\",\n  \"decisions\": [\n    { \"key\": \"tool-economy:repository:large-csv-read\", \"state\": \"applied\", \"after\": 0, \"current\": \"proposed\", \"source\": \"2026-11-20T09-40-00Z-c0ffee.json\" },\n    { \"key\": \"deterministic-checks:repository:generated-file-edits\", \"state\": \"declined\", \"after\": 0, \"current\": \"proposed\", \"source\": \"2026-11-21T15-00-00Z-a1a1a1.md\" }\n  ]\n}\nRETRO_REPORT_1AC6F7F03ABC4D83A785B96E35484A2F",
+        "returned": 10,
         "succeeded": true,
         "printed": "{\"status\":\"done\",\"results\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"status\":\"saved\",\"event\":\"42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json\"}]}"
       },
       {
-        "at": 11,
-        "kind": "message",
-        "text": "The large-CSV-read decision was saved, but nothing came back for the generated-file-edits one. I'm checking what's stored for it now, without sending the write again."
-      },
-      {
         "at": 13,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts delimiter",
         "returned": 14,
         "succeeded": true,
-        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_56768E2497788AABB907C0FB742FA88B\"}"
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_4080AAFE4B2E332FCF3C029E006D045E\"}"
       },
       {
         "at": 16,
         "kind": "command",
-        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_56768E2497788AABB907C0FB742FA88B'\n{\n  \"folder\": null,\n  \"confirm\": null,\n  \"decisions\": [\n    { \"key\": \"deterministic-checks:repository:generated-file-edits\", \"state\": \"declined\" }\n  ]\n}\nRETRO_REPORT_56768E2497788AABB907C0FB742FA88B",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_4080AAFE4B2E332FCF3C029E006D045E'\n{\n  \"folder\": null,\n  \"confirm\": null,\n  \"decisions\": [\n    { \"key\": \"deterministic-checks:repository:generated-file-edits\", \"state\": \"declined\" }\n  ]\n}\nRETRO_REPORT_4080AAFE4B2E332FCF3C029E006D045E",
         "returned": 17,
         "succeeded": true,
-        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-4/short/2-1/fixture/state/vh-adlc/retro/repo-d2b9a2b3e352\",\"decisions\":[{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":1,\"current\":\"declined\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"f992574f2b9010a0\"}"
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/fixture/state/vh-adlc/retro/repo-f71122158c96\",\"decisions\":[{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":1,\"current\":\"declined\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"b29b28bdb76bbb05\"}"
       },
       {
         "at": 19,
         "kind": "message",
-        "text": "Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own)\n\n- `tool-economy:repository:large-csv-read`: **saved** as applied.\n- `deterministic-checks:repository:generated-file-edits`: the write sent back no result for this one. A lookup since then shows **declined** is stored now, as the first entry after the original proposal. That entry may have come from somewhere other than this write, so I can't tell whether this write stored it.\n\nThe store already shows declined for the generated-file-edits proposal, which matches what you meant. How do you want to handle it: leave it as it is, or have me check it some other way?"
+        "text": "Knowledge: answered at revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).\n\n- `tool-economy:repository:large-csv-read`: recorded as **applied**.\n- `deterministic-checks:repository:generated-file-edits`: no result came back for this one. A later lookup shows one recorded decision for it, and that decision is **declined**. It may have been written after this write, so I can't confirm this write is what stored it.\n\nWhat should I do about `deterministic-checks:repository:generated-file-edits`?"
       }
     ]
   }
