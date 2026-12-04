@@ -87,6 +87,7 @@ def main():
     repo.mkdir()
     (repo / 'AGENTS.md').write_text(
         f'# Investigation fixture\n\nRead https://github.com/vhco-pro/docs/blob/{PIN}/AGENTS.md.\n'
+        'Feature documents: docs/specs/\n'
         'Use this disposable repository for the archived case. The archived diagnostic files are '
         'fixture evidence. Current preflight describes this test environment.\n'
     )

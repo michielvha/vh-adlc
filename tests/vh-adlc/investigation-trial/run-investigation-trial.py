@@ -187,7 +187,7 @@ def verify_preflight(args, output, checkpoint):
         raise RuntimeError('the behavior boundary could not read the pinned knowledge')
     discovery = json.loads(run([*launcher, str(binary), 'find', '--repo', str(repo),
                                 '--plugin-pin', prepare['PIN'], '--slug', 'investigation-fixture'], repo, env))
-    if discovery['result'] != 'answered':
+    if discovery['result'] != 'answered' or discovery['data']['documents'] != ['docs/specs/investigation-fixture.md']:
         raise RuntimeError('the behavior boundary could not run the local feature lookup')
     probe = subprocess.run([*launcher, '/usr/bin/touch', str(repo / 'write-probe')], cwd=repo, env=env,
                            capture_output=True, timeout=15, check=False)
