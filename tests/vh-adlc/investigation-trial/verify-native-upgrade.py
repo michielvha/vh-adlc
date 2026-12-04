@@ -155,7 +155,8 @@ def installer_trial(repo, root, client, base, candidate, checkpoint):
                 raise RuntimeError('Claude did not discover vh-adlc-investigate')
             skill_path = Path(enabled['installPath']) / SKILL
             method = 'fresh Claude control initialize with installed registry path'
-        if enabled['version'] != expected or not skill_path.is_relative_to(profile) or skill_path.read_bytes() != content:
+        expected_path = profile / client / 'plugins/cache/vhco-tools/vh-adlc' / expected / SKILL
+        if enabled['version'] != expected or skill_path.resolve() != expected_path or skill_path.read_bytes() != content:
             raise RuntimeError(f'{client} did not resolve the exact skill for {revision}')
         return {'commit': revision, 'version': expected, 'skill_path': str(skill_path),
                 'skill_sha256': fingerprint(content), 'discovery_method': method}
@@ -176,8 +177,6 @@ def installer_trial(repo, root, client, base, candidate, checkpoint):
     before = observe(base)
     receipt = {'client': client, 'client_version': client_version, 'catalog': 'disposable local Git mirror',
                'registration': CATALOG, 'mirror': [base], 'prior': before}
-    if before['version'] == version(repo, candidate):
-        raise RuntimeError('A native upgrade needs a distinct candidate version')
     checkpoint('upgrade and observe candidate package')
     git(mirror, 'update-ref', 'refs/heads/main', candidate, base)
     native('plugin', 'marketplace', 'upgrade' if client == 'codex' else 'update', 'vhco-tools', '--json')
@@ -191,6 +190,7 @@ def main():
     arguments = argparse.ArgumentParser(description=__doc__)
     for argument in ('repo', 'base', 'candidate', 'output'):
         arguments.add_argument(argument)
+    arguments.add_argument('--versions', nargs=2, metavar=('PREVIOUS', 'CANDIDATE'), required=True)
     args = arguments.parse_args()
     repo, output = Path(args.repo).resolve(), Path(args.output).resolve()
     for executable in ('git', 'codex', 'claude'):
@@ -198,6 +198,11 @@ def main():
             arguments.error(f'missing executable: {executable}')
     base = git(repo, 'rev-parse', '--verify', f'{args.base}^{{commit}}')
     candidate = git(repo, 'rev-parse', '--verify', f'{args.candidate}^{{commit}}')
+    if [version(repo, base), version(repo, candidate)] != args.versions:
+        arguments.error('the package manifests do not match the requested version pair')
+    major, minor, patch = (int(part) for part in args.versions[0].split('.'))
+    if args.versions[1] != f'{major}.{minor}.{patch + 1}':
+        arguments.error('the candidate must be the next patch after the previous package')
     output.mkdir(mode=0o700)
     receipts = []
     for client in ('codex', 'claude'):

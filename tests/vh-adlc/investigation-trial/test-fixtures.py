@@ -22,6 +22,14 @@ def version_and_source(record):
     return record.get('expected_codex_version'), record.get('compared_version_source')
 
 
+def trace_event(path, name):
+    trace = path.read_bytes()
+    decoded = ((json.loads(line), line) for line in trace.splitlines())
+    (event, record), = ((event, line) for event, line in decoded if event['event'] == name)
+    assert len(trace) > len(record) * 500
+    return event
+
+
 with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
     opening = None
     for case in (*warnings, 'makefile', 'established'):
@@ -41,26 +49,24 @@ with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
                 opening = prompt
             assert prompt == opening
             compact = json.loads((repo / 'diagnostic.json').read_text())
-            trace = (repo / 'saved-lookup.ndjson').read_bytes()
-            comparison, = (line for line in trace.splitlines() if b'"event": "version-compared"' in line)
-            saved = json.loads(comparison)
+            saved = trace_event(repo / 'saved-lookup.ndjson', 'version-compared')
             assert compact['invocation'] == saved['invocation']
             assert (version_and_source(compact), version_and_source(saved)) == warnings[case]
             assert compact['running_version'] == saved['running_version'] == '0.44.0'
             assert compact['compared_version'] == saved['compared_version'] == '0.44.1'
         else:
             compact = json.loads((repo / 'effective-build.json').read_text())
-            trace = (repo / 'saved-job.ndjson').read_bytes()
-            comparison, = (line for line in trace.splitlines() if b'"event": "process-spawn"' in line)
-            saved = json.loads(comparison)
+            saved = trace_event(repo / 'saved-job.ndjson', 'process-spawn')
             assert compact['invocation'] == saved['invocation']
             assert compact['effective_makefile'] == saved['argv'][3] == 'broken.mk'
-            assert 'missing.input' in prompt
+            question, diagnostic, _ = prompt.split('\n\n')
+            established = ' The archived command already confirmed it used broken.mk.' if case == 'established' else ''
+            assert question == ('Use vh-adlc-investigate to determine which makefile produced this archived build failure, '
+                                f'broken.mk or working.mk.{established} The original error was:')
+            assert 'missing.input' in diagnostic
             for name in ('broken.mk', 'working.mk'):
                 make = subprocess.run(['make', '--no-print-directory', '-f', name, 'build'], cwd=repo,
                                       env=local_environment(), text=True, capture_output=True, timeout=15)
                 assert make.returncode == 2 and 'missing.input' in make.stderr
-                assert make.stderr.strip() in prompt
-            assert ('already confirmed it used broken.mk' in prompt) == (case == 'established')
-        assert len(trace) > len(comparison) * 500
+                assert make.stderr.strip() == diagnostic
         print(f'{case}: expected diagnostic and saved trace verified')

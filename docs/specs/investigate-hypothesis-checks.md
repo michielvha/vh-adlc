@@ -3,8 +3,9 @@ status: draft
 status_description: "Native marketplace upgrade and deterministic fixture proof are ready for review."
 issue: null
 branch: feat/investigate-hypothesis-checks
-goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
+goal: "Install investigation guidance to choose the cheapest permitted distinguishing check, predict what would rule out each testable cause, and use the result before a costlier check for the same question."
 covers:
+  - .vh-adlc/loop.yaml
   - .agents/plugins/marketplace.json
   - .claude-plugin/marketplace.json
   - plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md
@@ -13,6 +14,7 @@ covers:
   - plugins/vh-adlc/vh-adlc.lock.json
   - plugins/vh-adlc/scripts/ensure-vh-adlc.sh
   - plugins/vh-adlc/scripts/loop/
+  - plugins/vh-adlc/scripts/triage/owned-process.ts
   - plugins/vh-adlc/references/authority.md
   - plugins/vh-adlc/references/loop.md
   - plugins/vh-adlc/references/loop-settings.md
@@ -27,17 +29,18 @@ covers:
 
 ### Owner summary
 
-When two causes fit a failure, try a cheap distinguishing check first. Record which possible
+When two causes fit a failure, choose the cheapest permitted distinguishing check. Record which possible
 result would rule out each cause the check can test. Use the result before attempting a costlier
-check, and stop looking into a question the evidence has answered. Established causes skip the
+check for the same question. Stop looking into a question the evidence has answered. Established causes skip the
 prediction step. This guidance belongs in the existing measurement step.
 
 Both manifests advance to the next patch. The revised proof checks the guidance and six
 diagnostic fixtures, then upgrades the previous published package in disposable Codex and Claude
 profiles from a local Git mirror. Both native clients must discover the exact installed skill.
 The earlier accepted scope required observing model behavior in both clients. That evaluation and
-scripted tool dispatch move to follow-ups in an isolated test environment. The reviewer can run
-the fixture checks and the native upgrade directly within the configured review sandbox.
+scripted tool dispatch move to follow-ups in an isolated test environment. The spec reviewer can
+inspect the guidance and run fixture checks from the export. During implementation review, the
+configured private Git clone supplies the candidate and both historical commits needed by the tests.
 
 ### Background
 
@@ -66,8 +69,8 @@ whether reports find and rank problems once it runs. This feature adds no timing
 
 Update the investigation skill and give the package a distinct next patch version in both manifests.
 The investigator's existing read and mutation authority applies to any proposed check. Required
-proof covers installed instructions, fixture evidence, native marketplace upgrade, and offline
-dispatch. Authenticated model behavior is deferred in D-01.
+proof covers installed instructions, fixture evidence and native marketplace upgrade. D-01 and
+D-02 record authenticated model behavior and scripted tool dispatch as follow-ups.
 
 ## Design
 
@@ -92,13 +95,20 @@ helper registers a local Git mirror in each disposable profile and advances it f
 published commit to the candidate commit. The client's enabled skill must match the candidate
 bytes through native discovery. Profile setup, marketplace registration, previous install and
 candidate upgrade each record a checkpoint. Start a new output directory and profiles after an
-interrupted attempt. The reviewer can run the same fixed checks from a private clone of the
-reviewed commit. Use the existing review sandbox and the local mirror. The install proof ends
-after native discovery and uses no model turns.
+interrupted attempt. The spec review export supports reading the skill and executing the fixture
+checks. For implementation review, use the configured sandbox's private clone of the owning
+repository. That clone contains the exact reviewed candidate, the previous published package and
+the Git baseline for the direct-operation compatibility test. The install proof ends after native
+discovery. Codex reports the skill's versioned path through its application server. Claude
+advertises the enabled command in a fresh session with one registered copy of the plugin. Its
+native registry supplies the corresponding versioned install path.
 
 Select the next patch over the verified default branch version and record that base commit. Recheck
 against the delivery base when it moves. Repeat the affected native upgrade and installed-skill
-checks if either tested package changes.
+checks if either tested package changes. The proof inputs for this draft are previous published
+package `32ee99e3113100a798e7a61e9fddaba492cd731f` at 0.44.3, the reviewed candidate at 0.44.4,
+and `origin/main` at `6317998d141b5c90592025de0b383edd45d1449b` with package version 0.44.3.
+The installer requires the expected version pair and checks both versioned skill paths.
 
 ### Behavior fixtures
 
@@ -133,11 +143,13 @@ out the old package settles that question and leaves registry provenance open fo
 
 ## Acceptance Criteria
 
-- [ ] AC-01: The investigation skill directs the investigator to record what would rule out each
-      testable explanation before the first cheap distinguishing read, then use its result before
-      a costlier check for the same question. The guidance ends checks for a settled question,
-      keeps inconclusive explanations open, and skips predictions for an established cause. The
-      six fixtures contain the evidence needed to check those decisions.
+- [ ] AC-01: The investigation skill directs the investigator to choose the cheapest permitted
+      distinguishing check, record what would rule out each testable explanation before running
+      it, and use the result before a costlier check for the same question. The guidance ends
+      checks for a settled question, keeps inconclusive explanations open, calls for the next
+      permitted check that can provide missing evidence when cheaper checks cannot distinguish
+      the causes, and skips predictions for an established cause. The six fixtures contain the
+      evidence needed to check those decisions.
 - [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
       Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
 
@@ -145,8 +157,8 @@ out the old package settles that question and leaves registry provenance open fo
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Inspect the measurement step and run the direct-operation compatibility test. Verify that it maps possible results to disproof before the first read, assesses the result before higher-cost work that answers the same question, and ends diagnostic checks once that question is settled. Allow independent work on other questions. Require the established-cause control to skip prediction. For the partial fixture, allow the registry lookup after ruling out an old package. If no cheap check can distinguish the causes, allow the next permitted check that can provide missing evidence. Run `python3 -B tests/vh-adlc/investigation-trial/test-fixtures.py` and `python3 -B tests/vh-adlc/investigation-trial/test-fixture-isolation.py` from the repository root. Check the visible warnings and withheld details, the two real Make failures, equivalent targeted reads, and preservation of a separate repository's HEAD and index. These fixture tests check the available evidence. |
-| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. From a private clone, run `python3 -B tests/vh-adlc/investigation-trial/verify-native-upgrade.py <repo> <previous-published-commit> <candidate-commit> <new-output>`. In each disposable profile, install the previous published package from the corresponding Git marketplace catalog, advance the local catalog mirror, and use the native upgrade path with the same registration and profile. Verify the fresh session's loaded version, skill path and source bytes. Repeat the affected checks if either package changes. Before merge, run the medium test ten times in succession and retain the outcomes. |
+| AC-01 | Inspect the measurement step for the cheapest permitted distinguishing check, the result-to-disproof mapping before that check, and assessment before higher-cost work for the same question. Verify it instructs the investigator to stop on a settled question, keep inconclusive explanations open, choose the next permitted check when cheap checks cannot distinguish the causes, and skip prediction for an established cause. In implementation review, run the direct-operation compatibility test from the private Git clone. Run `python3 -B tests/vh-adlc/investigation-trial/test-fixtures.py` and `python3 -B tests/vh-adlc/investigation-trial/test-fixture-isolation.py` from the repository root or spec review export. Check the warnings and withheld details, the two real Make failures, the unique trace events, and preservation of a separate repository's HEAD and index. In the partial fixture, check that evidence settles the old-package question and leaves registry provenance for a second read. Check that the established fixture supplies the answer up front. Before merge, run both Python checks ten times in succession and retain the outcomes. |
+| AC-02 | In implementation review, run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version. Run `python3 -B tests/vh-adlc/investigation-trial/verify-native-upgrade.py <repo> <previous-published-commit> <candidate-commit> <new-output> --versions 0.44.3 0.44.4` from the private Git clone. In each disposable profile, install the previous published package, advance the local catalog mirror, and use the native upgrade path with the same registration and profile. Verify the fresh session's loaded version, versioned skill path and source bytes, and match the result to the requested commit and version pair. Repeat the affected checks if either package or the delivery base changes. Before merge, run the medium test ten times in succession and retain the outcomes. |
 
 ## Tasks
 
