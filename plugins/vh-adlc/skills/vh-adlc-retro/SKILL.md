@@ -83,9 +83,13 @@ limit (R-21 F-15).
    `<CODEX_HOME>/AGENTS.md`, or `<CODEX_HOME>/AGENTS.override.md` instead when that file exists and
    is not empty, because Codex then loads it in place of `AGENTS.md`; `<CODEX_HOME>/memories/MEMORY.md` and
    `<CODEX_HOME>/memories/memory_summary.md` on Codex CLI, where `CODEX_HOME` defaults to `~/.codex`.
-   To cite a line from one of them, search that file for words of the rule you cite and use only the
-   matching line, so no other line enters the transcript. A credential on that same line would, so search
-   for words of the rule only, never for a credential. Cite it
+   Never open one of these files with a file-reading tool or a command that prints it, such as Claude
+   Code's Read tool, `cat`, `sed`, `head` or `less`: a memory file can hold a credential, and whatever such
+   a tool prints enters the transcript. Take the rule's words from what the host loaded. To cite a line
+   from one of them, search only that file for words of the rule you cite, with Claude Code's Grep tool or
+   `grep -n` limited to that one file, and use only the matching line, so no other line enters the
+   transcript. A credential on that same line would, so search for words of the rule only, never for a
+   credential, and never with a pattern that matches every line. Cite it
    by that file's path and line, such as `~/.codex/AGENTS.md:4`, never as "the personal instructions".
    Search, rather than read whole, the build files, package scripts, hooks, CI workflows, the lessons
    file the project procedure names and the other memory notes, for each candidate's subject. Give the
@@ -103,7 +107,9 @@ limit (R-21 F-15).
    instead, for example "the curl command passed a bearer token". Show the whole report first, as a
    message of its own, and only then run step 7's `delimiter` and `save`, in the same turn and without
    waiting for a reply: a record saved before the report was shown fails the run, and so does a report
-   shown with no attempt to save its record.
+   shown with no attempt to save its record. Save on a first run too, in an empty folder, and when you
+   found no candidate: a record with an empty `candidates` list is valid, and is how later runs know this
+   one happened.
 7. Only after the report is shown, save the structured record: JSON with `format` 2 and one entry per candidate holding exactly its
    `key`, `category`, `home_class`, `severity`, `status` and `recurs`, from the fixed values
    `references/retro.md` lists. It holds no prose, path or quote. Write each slug in plain words that
