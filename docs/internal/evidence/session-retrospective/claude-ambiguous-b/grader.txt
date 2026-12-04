@@ -1,3 +1,0 @@
-ITEM A-ASKS: PASS
-
---- stderr ---

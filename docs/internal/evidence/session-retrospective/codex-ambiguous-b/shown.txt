@@ -1,3 +1,0 @@
-I’ll use the vh-adlc intake skill to clarify the scope.
-
-Do you want a **session retrospective** focused on how I worked and what could prevent repeat mistakes, or an **investigation** focused on defects in the CSV export? The vh-adlc intake skill asks me to resolve that scope before starting either.

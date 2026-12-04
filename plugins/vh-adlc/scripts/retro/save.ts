@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { chmodSync, closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, mkdirSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { canonical, checkRecord, FORMAT, type MachineCandidate } from "./record";
 
 export type SaveResult =
@@ -21,7 +21,9 @@ function errorCode(error: unknown): string | undefined {
 // Check the record against its fixed alphabets, then write its canonical form through an owner-only
 // temporary file that is linked to a free name and never renamed over a report. A refusal names the
 // field, never the value, and nothing saved holds prose (owner decision 2026-11-28, "101 b").
-export function save(folder: string, input: string, now = new Date(), sync: (folder: string) => void = syncFolder, temporaryId: () => string = () => randomBytes(6).toString("hex")): SaveResult {
+export function save(target: string, input: string, now = new Date(), sync: (folder: string) => void = syncFolder, temporaryId: () => string = () => randomBytes(6).toString("hex")): SaveResult {
+  // An absolute path, so walking up from it ends at a folder save created, never at "." (R-33 F-01).
+  const folder = resolve(target);
   const checked = checkRecord(input);
   if (!checked.ok) return { status: "refused", reason: checked.reason };
   const text = canonical(checked.candidates);

@@ -279,3 +279,13 @@ test("a repeated member is found at any depth, and same names in sibling objects
   expect(repeatedMember('{"a":1,"a":2}')).toBe("a");
   expect(repeatedMember('{"c":[{"k":1,"k":1}]}')).toBe("k");
 });
+
+test("a one-character relative folder saves and leaves the working folder as it was (R-33 F-01)", () => {
+  const cwd = scratch.make("relative-cwd");
+  chmodSync(cwd, 0o755);
+  const child = Bun.spawnSync([process.execPath, cli, "save", "--dir", "q"], { cwd, stdin: new TextEncoder().encode(record()), stdout: "pipe", stderr: "pipe", timeout: 15_000 });
+  expect(child.exitCode).toBe(0);
+  expect((JSON.parse(child.stdout.toString()) as { status: string }).status).toBe("saved");
+  expect((statSync(cwd).mode & 0o777).toString(8)).toBe("755");
+  expect(readdirSync(join(cwd, "q"))).toHaveLength(1);
+}, 30_000);
