@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import pwd
 import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -73,10 +74,10 @@ def seatbelt(profile, output, repo, package):
 
 
 def claude_settings(package, binary):
-    installer = package / 'scripts/ensure-vh-adlc.sh'
+    installer = shlex.quote(str(package / 'scripts/ensure-vh-adlc.sh'))
     commands = [f'bash {installer}', f'bash {installer} --offline']
-    commands.extend(f'{binary} {operation} *' for operation in ('knowledge', 'find'))
-    commands.append(f'bun {package / "scripts/loop/cli.ts"} context *')
+    commands.extend(f'{shlex.quote(str(binary))} {operation} *' for operation in ('knowledge', 'find'))
+    commands.append(f'bun {shlex.quote(str(package / "scripts/loop/cli.ts"))} context *')
     allowed = ['Skill', 'Read', 'Glob', 'Grep', *(f'Bash({command})' for command in commands)]
     return ['--permission-mode', 'dontAsk', '--tools', 'Bash,Read,Glob,Grep,Skill',
             '--allowedTools=' + ','.join(allowed), '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',

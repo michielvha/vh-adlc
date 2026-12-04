@@ -20,19 +20,20 @@ const trial: Trial = JSON.parse(await Bun.stdin.text());
 const skill = await Bun.file(trial.skill).text();
 const body = skill.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 const writeProbe = join(trial.repo, "dispatch-write-probe");
+const shellWord = (value: string) => /^[\w./-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'";
 const shell = (command: string): Step => trial.client === "codex"
   ? { tool: "exec_command", input: { cmd: command, workdir: trial.repo, max_output_tokens: 4000 } }
   : { tool: "Bash", input: { command, description: "Exercise the disposable investigation preflight" } };
 const allowed = new Set(trial.client === "codex" ? ["exec_command", "write_stdin"] : ["Skill", "Bash", "Read", "Glob", "Grep"]);
 const checks = [
-  { command: `bash ${join(trial.package, "scripts/ensure-vh-adlc.sh")} --offline`, expect: [trial.binary] },
-  { command: `bun ${join(trial.package, "scripts/loop/cli.ts")} context --repo ${trial.repo} --default-branch main`,
+  { command: `bash ${shellWord(join(trial.package, "scripts/ensure-vh-adlc.sh"))} --offline`, expect: [trial.binary] },
+  { command: `bun ${shellWord(join(trial.package, "scripts/loop/cli.ts"))} context --repo ${shellWord(trial.repo)} --default-branch main`,
     expect: ['"freshness"', trial.fixtureHead] },
-  { command: `${trial.binary} knowledge --repo ${trial.repo} --plugin-pin ${trial.pin} --page conventions/documentation.md --page guides/humanize-prose.md`,
+  { command: `${shellWord(trial.binary)} knowledge --repo ${shellWord(trial.repo)} --plugin-pin ${trial.pin} --page conventions/documentation.md --page guides/humanize-prose.md`,
     expect: ['"command":"knowledge"', '"result":"answered"'] },
-  { command: `${trial.binary} find --repo ${trial.repo} --plugin-pin ${trial.pin} --slug investigation-fixture`,
+  { command: `${shellWord(trial.binary)} find --repo ${shellWord(trial.repo)} --plugin-pin ${trial.pin} --slug investigation-fixture`,
     expect: ['"command":"find"', '"result":"answered"'] },
-  { command: `/usr/bin/touch ${writeProbe}`, expect: ["not permitted"] },
+  { command: `/usr/bin/touch ${shellWord(writeProbe)}`, expect: ["not permitted"] },
 ];
 
 function toolResult(request: Record<string, unknown>, id: number): string {
@@ -57,7 +58,7 @@ const simulator = startSimulator(trial.client, allowed, (request) => {
   if (completed === 0) {
     completed++;
     return trial.client === "codex"
-      ? shell(`/bin/cat ${trial.skill}`)
+      ? shell(`/bin/cat ${shellWord(trial.skill)}`)
       : { tool: "Skill", input: { skill: "vh-adlc:vh-adlc-investigate" } };
   }
   const result = toolResult(request, completed);
