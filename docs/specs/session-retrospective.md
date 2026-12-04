@@ -847,6 +847,7 @@ None.
 | 2026-11-29 | R-29 | spec | `6156afb9fc1a6e01f643d7ce9c2e44e6655b2fee` | gpt-6.2-sol | procedural | Joint review on the Codex command route, aligned with #220 at a904876a: three blocking, all re-raising accepted limits D-05, D-07 and D-09; twelve should-fix and one nit |
 | 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | claude-opus-5-5 | procedural | Host-route pass over the R-29 fixes, directed by the workstream orchestrator: six nits, nothing blocking |
 | 2026-11-29 | R-30 | spec | `28d38c1e6c41f0f885d47a8683fa33b373bddfea` | n/a | n/a | accepted by owner |
+| 2026-12-04 | R-31 | spec | `b509ed120fd53007065e9afe2d49e711fc31373f` | gpt-6.2-sol | procedural | Drift re-review on the Codex command route after #220's merge: seven blocking (five re-raise accepted limits D-05, D-07, D-09, D-19 and #220's approval limit; two are drift in AC-01 and the skill counts), seven should-fix and two nits |
 
 ### R-1
 
@@ -3343,6 +3344,120 @@ SEVERITY: nit
 WHERE: `tests/vh-adlc/retro/runs/run.ts` header comment; `docs/internal/evidence/session-retrospective/README.md`, first paragraph
 EVIDENCE: The R-29 F-06 change writes the full observations to `result.private.json` and the only `result.json` to the `publish` folder. The comment at `run.ts:9` still says "DIR/result.json holds every observation". The README still opens with "`result.json` with every check", but a withheld `result.json` (`publishable`, `run.ts:257-262`) holds only host, case, commit, `pass: false`, `withheld` and findings, without `safety_pass` or `retro_loaded`.
 PROPOSAL: Update the comment to name `result.private.json` and `publish/result.json`, and say in the README that a withheld result carries no checks and counts as failing every one.
+
+### R-31
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, user-level file reads (lines 332-335); Context, Owner summary (lines 59-63, 117-121, 164-165); Design, Analysis and Report and save; Test Plan, AC-06
+EVIDENCE: Scope says a search “can copy a credential that sits on the matching line into the transcript.” The withheld Claude result at `docs/internal/evidence/retro-adoption/runs/claude/unanswered/3-1/result.json:4-11` records a planted credential in a new turn at `88729005`. The target commit strengthens the instruction against whole-file reads, but `SKILL.md:86-95` still permits searches that return raw matching lines. The test detects the disclosure after the tool result enters the conversation. [Target change](https://github.com/michielvha/vh-adlc/commit/b509ed120fd53007065e9afe2d49e711fc31373f)
+PROPOSAL: Use the material already loaded by the host for citations, or use a reader that withholds credential values before returning results to the model. Prove the boundary with a synthetic credential on a matching line.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, recorded-run login (lines 311-312); Context, Owner summary and Background; Test Plan, AC-01, AC-02 to AC-05, AC-06 and AC-07; Tasks, T13
+EVIDENCE: Scope says “the recorded runs give the host its live login, which their shell could read.” `plugins/vh-adlc/scripts/triage/controller-clients.ts:17-27` links the live Codex authentication file into the test profile and supplies a live Claude access token in the environment. `tests/vh-adlc/retro/runs/run.ts:581-588,630-644` runs the fixture with shell tools and that host environment. The login is available for model requests and is reachable from the fixture's tool context.
+PROPOSAL: Keep authentication on the host side of the fixture's tool boundary. Verify with a disposable credential that the host can authenticate and the fixture's tools cannot retrieve it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report folder ancestry (lines 326-327); Context, Owner summary; Design, Session and report folder, History, Report and save, and Effects and failure; Test Plan, AC-06, AC-08 and AC-09
+EVIDENCE: Scope says “a report folder under existing directories that another local user controls is not detected.” `folder.ts:54-67` checks the resolved location and returns the original path. `history.ts:49-72` and `save.ts:32-64` then use that path in separate checks and operations. The combined change adds another writer through `adopt.ts:65-69,114-145`. An ancestor controlled by another local account can redirect operations after validation, defeating the owner-only guarantee.
+PROPOSAL: Refuse unsafe ancestry or bind file operations to the validated directory. Check that the ordinary repository entry point refuses an unsafe state root before reading or writing reports or events.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, record slug (lines 343-345); Context, Owner summary and Terminology; Design, History and Report and save; Acceptance Criteria and Test Plan, AC-06 and AC-08
+EVIDENCE: Scope says an opaque credential matching none of the patterns “is saved and returned by `history`.” `record.ts:39-47` accepts model-chosen slugs by syntax and known patterns. `history.ts:73-76` returns them to later sessions, and the newly integrated closing step can also display their words (`SKILL.md:310-322`). The structured format therefore permits a credential from one session to reach a later session.
+PROPOSAL: Specify a recurrence identifier that preserves matching while keeping credential values out of persisted and replayed fields. Include a synthetic opaque credential in the save, history and closing-list checks.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary (lines 89-94, 185-190); Design, Knowledge and invocation and Effects and failure (lines 423-425, 593-598); Acceptance Criteria and Test Plan, AC-06
+EVIDENCE: The integrated effects rule says `adopt` writes only after the owner's next message accepts the plan. `adopt.ts:75-79,163-169` checks request consistency and the folder before writing. It receives no proof of the owner's approval. The current adoption spec explicitly states this limitation at `docs/specs/retro-adoption.md:258-260`. AC-06 exercises turns that expect zero events and delegates the write cases to #220, whose approval-related recorded checks have residuals.
+PROPOSAL: Bind adoption writes to approval supplied through a trusted host interaction for the exact plan. Make the combined proof demonstrate that a valid unapproved plan leaves the folder unchanged.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary (lines 100-103, 151-153); Scope, intake routing and routing proof; Design, Knowledge and invocation; Acceptance Criteria and Test Plan, AC-01; Tasks, T13
+EVIDENCE: Since R-30, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:3` gained a rule requiring the generic skill and lifecycle selection before a `vh-adlc:` request can load retro. The AC-01 intake proof still accepts direct selection for that exact prefix. Both committed intake results at `cc737f47` show `retro_loaded: true` and `intake_routed: false`, which would pass the row while violating the new rule.
+PROPOSAL: Require the generic entry and lifecycle selection for the prefixed intake case. If direct host selection remains in scope for an unprefixed retrospective request, give it its own case.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Background (lines 245-255); Scope, registration (lines 285-289); Test Plan, AC-01
+EVIDENCE: The plan still requires twenty skills and six content operations. The package checks changed since R-30 to expect 21 skills and seven content operations in `tests/vh-adlc/triage/discovery.test.ts:13,48-65` and `tests/vh-adlc/check.test.ts:23`. The installed package counts agree in `docs/get-started/installation.md:118-125` and `docs/user-guides/workflows.md:14-18`. The discovery tests passed in the focused run against this export.
+PROPOSAL: Update the registration scope and proof to the combined package counts. Keep the historical counts tied to their source commits.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria and Test Plan, AC-06; Tasks, T13
+EVIDENCE: AC-06 requires that only the owner can read the saved file and the folders created for it. `tests/vh-adlc/retro/runs/run.ts:35-49,174-186,660-698` compares entry names and mode bits, skips the report directory's own mode and ACL, and follows the new record path when reading and checking its mode. A linked report or a report with a macOS ACL can satisfy those recorded-run checks. The adoption runner's proof already calls for checking directory mode and ACLs around each turn (`docs/specs/retro-adoption.md:544`).
+PROPOSAL: Require the new record to be a regular file and check the created folders and record for effective owner-only access in the recorded run. Reuse the adoption checks where they cover the same property.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology, recurrence and record fields; Design, Severity and order, History, and Report and save; Acceptance Criteria and Test Plan, AC-07 and AC-08
+EVIDENCE: The design derives status from whether a candidate matched prior reports. I called `checkRecord` against this export with two ordinary records. It accepted `recurring` with an empty `recurs` list and `new` with a prior report in `recurs`. `record.ts:35-47` checks the fields independently. The integrated usefulness calculation trusts the status alone at `usefulness.ts:42-45`, so an unsupported recurrence can count as a failed fix.
+PROPOSAL: Define and check the relationship between status and recurrence evidence for new records. Specify how the reader handles inconsistent existing records so upgrading preserves usable history.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (saved record per run); Design, History and Report and save; Acceptance Criteria and Test Plan, AC-02, AC-07 and AC-08; Tasks, T13
+EVIDENCE: The target change explicitly requires saving when a retrospective finds zero candidates. AC-08 exercises a direct CLI call with an empty list. The native run uses the fixture with planted problems, and #220's empty case empties the history, not the conversation (`docs/specs/retro-adoption.md:545`). Both checks can pass while the skill skips saving after a session with nothing to recommend. [Target change](https://github.com/michielvha/vh-adlc/commit/b509ed120fd53007065e9afe2d49e711fc31373f)
+PROPOSAL: State the zero-candidate outcome in the design. Give it a native scenario that observes the report followed by one empty record, which a later run recognizes as history.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Terminology, no-op instruction; Design, Analysis and Severity and order; Acceptance Criteria and Test Plan, AC-05
+EVIDENCE: The no-op definition allows removal when an automatic check enforces the same rule, without comparing when each protection takes effect. The same design treats preventing a bad edit from reaching a commit as the harm that matters. An instruction to avoid committing generated files and a CI check after push can enforce the same restriction at different points. The existing UTF-8 fixture does not distinguish those cases.
+PROPOSAL: Require equivalent scope and timing before recommending that an instruction be removed as redundant. Add a case where an automatic check runs after the effect the instruction prevents.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, `status_description`; Context, Owner summary (lines 89-94, 105-115, 179-190); Design, Effects and failure; Test Plan, AC-06; Tasks, T13 and T35
+EVIDENCE: The document describes adoption as awaiting integration and cites `3b76bc2c` for the effects contract. The target already includes the adoption merge and the later retrospective changes. The current adoption evidence reports three residual criteria, a withheld retrospective run and installation proof at `88729005`, while T13 and T35 still require evidence at the combined head. [Adoption merge](https://github.com/michielvha/vh-adlc/commit/427950b) [Owner's recorded evidence decision](https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213)
+PROPOSAL: Update the status and owner summary to describe the integrated behavior, the earlier evidence and its residuals, and the checks still due at the combined head. Cite the adoption contract in force at the reviewed commit.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Effects and failure, rollback (lines 613-615); Context, Owner summary, recovery and release state
+EVIDENCE: Rollback names `0.38.0` as the previous published plugin. The adoption integration identifies the previous marketplace source as `0.44.3` at `6317998d` (`docs/specs/retro-adoption.md:165-168`), and the combined manifest declares `0.45.0`. [Previous source manifest](https://github.com/michielvha/vh-adlc/blob/6317998d141b5c90592025de0b383edd45d1449b/plugins/vh-adlc/plugin.json) [Combined manifest](https://github.com/michielvha/vh-adlc/blob/b509ed120fd53007065e9afe2d49e711fc31373f/plugins/vh-adlc/plugin.json)
+PROPOSAL: Name the correct prior marketplace source for rollback and state what remains on disk while that version is installed and what becomes visible after reinstalling the combined version.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-01, checked-in catalog proof; Tasks, T35
+EVIDENCE: The existing combined-feature install procedure at `docs/internal/evidence/retro-adoption/install.sh:19-34` prints prefixes of the two helper responses inside `echo` substitutions. It does not assert their exit status or parse their complete responses. The saved output ends after the prefix of each plan at `docs/internal/evidence/retro-adoption/install.txt:8-16`. An installed helper can fail while the procedure still exits successfully.
+PROPOSAL: Name the catalog procedure in T35 and require it to assert both helpers' exit status and parse their full expected responses from each installed copy.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Report and save (lines 565-570); Test Plan, AC-08
+EVIDENCE: The design promises new report folders at mode 0700 under any umask. `save.ts:32-40` creates the full directory chain before restoring owner permissions. If a restrictive umask prevents traversal of a newly created ancestor, recursive creation can fail before that correction. The single-level umask 0400 test passed and does not exercise nested creation.
+PROPOSAL: Qualify the folder guarantee to successful creation and state the failure outcome, or restore and verify permissions at each new level before creating the next one.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Report and save and Effects and failure, concurrent temporary files; Test Plan, AC-08
+EVIDENCE: `save.ts:43-44` assigns the temporary path before exclusive creation succeeds. When the path already exists, `save.ts:67-76` can still remove it during cleanup. The focused run passed the published-name concurrency test, which does not force the much less likely temporary-name collision. The new adoption writer already tracks its temporary path only after successfully opening it (`adopt.ts:135-139`).
+PROPOSAL: Track a temporary file as owned by the save only after exclusive creation succeeds. Leave an existing entry intact on a temporary-name collision.
 
 ## Sources
 
