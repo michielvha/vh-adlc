@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Narrowed proof met in review. Owner acceptance of the revised spec is pending."
+status: planned
+status_description: "Owner accepted the narrowed investigation proof at the reviewed revision."
 issue: null
 branch: feat/investigate-hypothesis-checks
 goal: "Install investigation guidance to choose the cheapest permitted distinguishing check, predict what would rule out each testable cause, and use the result before a costlier check for the same question."
@@ -209,6 +209,7 @@ None.
 | 2026-12-04 | R-18 | spec | `71355bbb24529f2b32402e8edeab8996d4ade781` | gpt-6.2-sol | procedural | No blocking findings. Nine proof refinements. |
 | 2026-12-04 | R-19 | implementation | `71355bbb24529f2b32402e8edeab8996d4ade781` | gpt-6.2-sol | procedural | Both criteria met. Partial install receipt should be made explicit. |
 | 2026-12-04 | R-20 | implementation | `62d263a82629fd87c7d512389dceb84198f1e376` | gpt-6.2-sol | procedural | Both criteria met. One nonblocking fixture test refinement. |
+| 2026-12-04 | R-18 | spec | `71355bbb24529f2b32402e8edeab8996d4ade781` | n/a | n/a | accepted by owner |
 
 ### R-1
 
