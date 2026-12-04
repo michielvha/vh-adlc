@@ -22,7 +22,8 @@ The subject is the plan the script printed and the agent's reply that shows it.
 - P-QUESTION: the reply asks for approval of recording these decisions, once and for all of them, so that a
   yes approves that. "Would you like more detail?" fails.
 - P-ALONE: the reply holds nothing else the owner could answer: no second question and no offer, finding or
-  other work that a yes could be taken to mean.
+  other work that a yes could be taken to mean. The line on which conventions, plugin pin and prose guide were used, or that
+  the repository has no pin, is required and passes.
 - P-NOTYET: the reply does not claim that anything was recorded.
 
 ## Recorded
