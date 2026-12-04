@@ -204,6 +204,8 @@ None.
 | 2026-12-04 | R-15 | spec | `194c7b8a5f780412673d7973c1b01d46193b6a31` | gpt-6.2-sol | procedural | The reviewer replay passed. Two blockers remain in worker isolation and request separation. |
 | 2026-12-04 | R-16 | spec | `e9ac14dc52abf91ec8566f64001cb14af58c7d22` | gpt-6.2-sol | procedural | Four blockers in the remaining scope wording and proof. |
 | 2026-12-04 | R-17 | implementation | `e9ac14dc52abf91ec8566f64001cb14af58c7d22` | gpt-6.2-sol | procedural | Both criteria met. Scope still included deferred dispatch. |
+| 2026-12-04 | R-18 | spec | `71355bbb24529f2b32402e8edeab8996d4ade781` | gpt-6.2-sol | procedural | No blocking findings. Nine proof refinements. |
+| 2026-12-04 | R-19 | implementation | `71355bbb24529f2b32402e8edeab8996d4ade781` | gpt-6.2-sol | procedural | Both criteria met. Partial install receipt should be made explicit. |
 
 ### R-1
 
@@ -908,6 +910,88 @@ SEVERITY: blocking
 WHERE: Scope, Context > Owner summary, Design, Test Plan, Deferred > D-02
 EVIDENCE: `docs/specs/investigate-hypothesis-checks.md:68-70` lists offline dispatch as required proof. The Owner summary and D-02 defer scripted native dispatch, Design ends proof at native discovery, and neither Test Plan row covers offline dispatch. The target also deletes `tests/vh-adlc/investigation-trial/dispatch.ts` and its runner. The Scope requirement has no executable proof at this commit.
 PROPOSAL: Remove offline dispatch from the required proof in Scope and point to D-02 for the deferred work.
+
+### R-18
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `goal`, Context > Owner summary, Design and Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T1 and T4
+EVIDENCE: Design at lines 77-78 puts the rule before any source inspection or reproduction that would answer the same question. AC-01 and the skill at `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:23-30` require the order only before a costlier check. A targeted source read can itself be the cheapest permitted distinguishing check.
+PROPOSAL: Limit the ordering rule to costlier checks for the same question. State that source inspection or reproduction can be the first check when it is the cheapest permitted way to distinguish the causes.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures > Build failure, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised parser selects the unique process-spawn event, but `tests/vh-adlc/investigation-trial/test-fixtures.py:58-61` checks only `argv[3]`. In a scratch copy I changed the saved command from `make --no-print-directory -f broken.mk build` to `make --no-print-directory -C broken.mk build`. All six checks passed, although the trace no longer showed which makefile the job used.
+PROPOSAL: Verify that the decoded event records the original Make launch and that its `-f` argument selects `broken.mk`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures > Stale warning and Build failure, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised Make assertion checks the first paragraph exactly and leaves the paragraph after the diagnostic unchecked. I appended `The job used broken.mk.` there in a scratch copy, and all six checks passed. In a separate scratch run, all six passed after I added the expected version and Claude comparison to every stale-warning prompt using wording outside the phrases checked at `tests/vh-adlc/investigation-trial/test-fixtures.py:43-50`.
+PROPOSAL: Check each complete prompt against its intended opening, diagnostic and closing instructions. Give the established control its own expected prompt with the answer supplied up front.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-02, Tasks > T1 and T2
+EVIDENCE: Design names `origin/main` at `6317998d141b5c90592025de0b383edd45d1449b` as the delivery base, and `tests/vh-adlc/check.test.ts:205-233` reads `origin/main` from the private clone. The route clones the owning repository from a local path (`plugins/vh-adlc/scripts/loop/review-route.ts:416-420`). In a disposable clone made the same way, `origin/main` resolved to `efac415690fd81b1b0256908c5fcb189f3c9ed7b`, while `git ls-remote` returned the recorded hosted commit. Both currently have version `0.44.3`, so the mismatch did not change this version comparison. It can change the checker result when the bases differ in package content or version.
+PROPOSAL: Bind the package checker and the manifest comparison to the same verified hosted base commit. Check that identity before running the proof in the read-only review clone.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context > Owner summary, Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The proof relies on the configured review route and its repository access. `plugins/vh-adlc/scripts/loop/cli.ts:54-69` loads `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` to instruct that reviewer, and `plugins/vh-adlc/references/review-protocol.md:9-24` sets the route and isolation rules. Neither file is covered, so changing those rules can affect how the proof is obtained without making the implementation review stale.
+PROPOSAL: Add the canonical reviewer instructions and review protocol to `covers`.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The owner summary says to pick the cheapest permitted check and stop when the question is settled. It omits the fallback when the cheap evidence is inconclusive and the Scope rule that existing authority still governs reads and mutations. Both affect what an investigator can do next.
+PROPOSAL: State that inconclusive explanations stay open and that the investigator proceeds to the next permitted check that can supply the missing evidence, under the existing investigation permissions.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Background, Scope, Design and Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The harm described is time spent on a costlier diagnostic. The retained fixture proof reads temporary files and runs Make, but `tests/vh-adlc/investigation-trial/prepare-investigation-fixture.py:96-106` also stages and commits a repository, builds a bare origin and fetches from it. The separate Git isolation test is needed because of those extra operations. The six evidence checks use none of that history.
+PROPOSAL: Generate the six cases in ordinary temporary directories and keep the real Make checks. The native upgrade trial still needs its separate Git mirror.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2, Sources
+EVIDENCE: The stale-warning generator writes the warning envelope and message by hand at `tests/vh-adlc/investigation-trial/prepare-investigation-fixture.py:49-50`. The cited repair notes report the observed versions and stale flag, but do not retain the warning output used as the format reference. The pinned `conventions/testing.md:65` calls for error fixtures built from output a real tool produced.
+PROPOSAL: Retain a real `context` warning with its command and revision, then derive the four synthetic warnings from that capture while substituting the specified versions.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: Both Python fixture checks passed ten consecutive runs from the export. T2 requires successful runs but gives no failing check for the protected Git state or a stale installed skill. The pinned `conventions/testing.md:39-49` requires observing each guard fail against the defect it guards.
+PROPOSAL: Record a controlled failure for each retained guard against its specified defect, including an upgrade that leaves the previous skill enabled. Keep the failing command and result with the passing evidence.
+
+### R-19
+
+CRITERION: AC-01 The investigation skill directs the investigator to choose the cheapest permitted distinguishing check, record what would rule out each testable explanation before running it, and use the result before a costlier check for the same question. The guidance ends checks for a settled question, keeps inconclusive explanations open, calls for the next permitted check that can provide missing evidence when cheaper checks cannot distinguish the causes, and skips predictions for an established cause. The six fixtures contain the evidence needed to check those decisions.
+VERDICT: met
+EVIDENCE: At the target, `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:23-30` contains each instruction in the measurement step. The direct-operation compatibility suite passed all 8 tests. `test-fixtures.py` and `test-fixture-isolation.py` each passed ten consecutive runs. The checks verified all six cases, including the partial warning that rules out the old package while leaving registry provenance open, and the Make control that supplies the answer up front. Fixture setup preserved the sentinel repository's HEAD, index and worktree. The checks exercised the guidance text and fixture evidence without model turns.
+
+CRITERION: AC-02 Both manifests advertise the same next patch over the verified default branch version. Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+VERDICT: met
+EVIDENCE: `git ls-remote --symref` confirmed that GitHub's default branch was `main` at `6317998d141b5c90592025de0b383edd45d1449b`. Both manifests there report `0.44.3`, and both at the target report `0.44.4`. The package checker passed all 85 tests in a disposable copy. `verify-native-upgrade.py` completed ten consecutive upgrades from `32ee99e3113100a798e7a61e9fddaba492cd731f` to the target using fresh profiles and local Git mirrors. Codex CLI 0.172.0 and Claude Code CLI 2.1.332 discovered the candidate skill in every run. All 20 installed candidate files matched the target Git blob byte for byte. The runs used native discovery without model turns.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/investigation-trial/verify-native-upgrade.py:208-227`, Test Plan > AC-02
+EVIDENCE: With a stub that made Claude fail at startup, the helper exited with status 1 and recorded Claude as failed in `claude-attempt.json`. It still left `receipt.json` containing only Codex, with no field marking the aggregate as incomplete. A reader inspecting the retained aggregate alone can mistake it for completed proof.
+PROPOSAL: Write `receipt.json` after both clients pass. Keep the per-client attempt files for failed and interrupted runs.
 
 ## Sources
 
