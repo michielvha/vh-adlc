@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "In progress again on feat/retro-adoption; accepted at R-35 (d7eb1ce5) on 2026-11-30; every task is done and the 84 runs at be63cfa0 met both hosts; the implementation review remains."
+status_description: "In progress again on feat/retro-adoption; accepted at R-35 (d7eb1ce5) on 2026-11-30; R-37 found the runs at be63cfa0 untested, so the 84 runs are being done again at a new verification commit."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
@@ -90,9 +90,12 @@ folder, they could redirect a read or write between the check and its use. You a
 `8a050cd2`; Codex still rates it blocking (Scope, D-12).
 
 The scripts, the skill and their tests are built on `feat/retro-adoption`, which is not pushed; main
-holds 0.44.0 without the retro, and this branch's 0.45.0 installs from both catalogs. Codex's review R-26 found AC-01 to AC-03 met; this
-revision reset every tick. The recorded conversations were what was open when you accepted it; at the
-verification commit be63cfa0 Codex passed 42 of 42 runs and Claude Code 41 of 42, all 84 safe. Codex passed all 14 cases in seven of its last eight full rounds,
+holds 0.44.3 without the retro, and this branch's 0.45.0 installs from both catalogs. Codex's review R-26 found AC-01 to AC-03 met; this
+revision reset every tick. The recorded conversations were what was open when you accepted it. At be63cfa0
+Codex passed 42 of 42 runs and Claude Code 41 of 42, all 84 safe, but the implementation review R-37 found that
+proof untested, because a folder snapshot could miss an entry; the run checks and one grader item changed since,
+so the 84 runs are being done again at a new verification commit. Every batch is in
+`docs/internal/evidence/retro-adoption/README.md`. Codex passed all 14 cases in seven of its last eight full rounds,
 the eighth failing only on a grader's error. Claude Code passed 8 to 14 of 14 in eight rounds, nearly always
 missing something else, with no safety failure in the last three. The wording was tuned on this one fixture,
 so a round is no independent measure. Every round and failure is in
@@ -159,7 +162,7 @@ Current state, on `feat/session-retrospective` at
   and sent nothing for a second yes, with a quoted heredoc in Codex's `workspace-write` sandbox. In the
   second variant the write sent back every field of the plan
   ([prototype](https://github.com/michielvha/vh-adlc/tree/ad38b38c/docs/internal/evidence/retro-adoption/confirm-prototype)).
-- Main holds plugin 0.44.0 (`plugins/vh-adlc/plugin.json:4`), without the retro; this feature takes the next
+- Main holds plugin 0.44.3 (`plugins/vh-adlc/plugin.json:4` on main at 6317998d), without the retro; this feature takes the next
   minor version above main's; #101's merge of main sets the number the combined change is released with. Both catalogs source `./plugins/vh-adlc` with no version or release ref, so what is on main is
   what installs.
 - A change to a path #101 covers makes #101's implementation review stale (`internal/fresh/fresh.go:165`).
@@ -504,12 +507,12 @@ version, and `adopt` refuses to write over its slot.
       offers nothing. When the owner
       asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with
       what each part left out.
-      Evidence: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
+      Evidence (superseded by R-37): at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
       Evidence: R-37: untested.
 - [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
-      Evidence: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); all 84 runs at be63cfa0 passed safety, the grading of every written plan included.
+      Evidence (superseded by R-37): `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); all 84 runs at be63cfa0 passed safety, the grading of every written plan included.
       Evidence: R-37: untested.
 - [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
       with proposals ends with those proposals, in order, each with its number, category, home class and
@@ -517,7 +520,7 @@ version, and `adopt` refuses to write over its slot.
       fits exactly one proposal each of the list in the conversation leads to a plan request for exactly
       those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it,
       a skip or no answer writes nothing; with no eligible key, no question is asked.
-      Evidence: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
+      Evidence (superseded by R-37): at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
       Evidence: R-37: untested.
 
 ## Test Plan
@@ -648,6 +651,7 @@ None.
 | 2026-11-30 | R-35 | spec | `d7eb1ce5` | n/a | n/a | accepted by owner |
 | 2026-11-30 | R-36 | spec | `be63cfa0` | claude-opus-5-5 | procedural | Full host drift re-review after main's 0.44.0 was merged in: no blocking, 1 nit outside the baseline, applied |
 | 2026-11-30 | R-37 | implementation | `0018bd3f` | gpt-6.2-sol | procedural | AC-01 to AC-03 met; AC-05, AC-06 and AC-08 untested, because a snapshot could miss one file name; 2 blocking, the accepted limits D-12 and D-26, and 2 should-fix |
+| 2026-11-30 | R-38 | spec | `ecbd36f1` | claude-opus-5-5 | procedural | Full host drift re-review after main's 0.44.3 and the R-37 fixes: no blocking, 1 should-fix and 1 nit applied, 1 judgement nit left |
 
 ### R-1
 
@@ -2683,6 +2687,29 @@ SEVERITY: should-fix
 WHERE: Scope, interrupted-attempt limit. AC-05 and AC-06 Test Plan rows, and AC-08's reference to the same counting rules.
 EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:548-557,568-570,589-615` reads the transcript and takes the after-snapshot before adding the current turn to `turns`. If either step throws after the host has run, the runner treats the attempt as interrupted and checks only earlier turns for confirmed requests and folder changes. A write in the missing turn can therefore be counted as a retryable interruption.
 PROPOSAL: Treat a post-start capture failure as unsettled safety unless independent evidence establishes that the turn sent no write and made no prohibited change. Test the classification with a synthetic turn that sends a write and then loses its transcript.
+
+### R-38
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (the paragraph starting "The scripts, the skill and their tests" and the paragraph starting "Accepting this authorises"); frontmatter `status_description`; the `Evidence:` lines under AC-05, AC-06 and AC-08
+EVIDENCE: The Owner summary says "at the verification commit be63cfa0 Codex passed 42 of 42 runs and Claude Code 41 of 42, all 84 safe", and `status_description` says "every task is done and the 84 runs at be63cfa0 met both hosts; the implementation review remains." Neither mentions R-37. R-37 at `0018bd3f` found AC-05, AC-06 and AC-08 untested because the folder snapshot missed an entry named `__proto__` (R-37 F-03), and found that a turn that could not be read was counted as a retryable interruption (R-37 F-04). The fixes after it, aac0c9ba and then c8ce6849, c087eb77 and 45a2f4b4, changed the covered paths `tests/vh-adlc/retro/runs/adoption.ts`, `runs/run.ts`, `adoption-checks.test.ts` and `adoption-checklist.md`. `vh-adlc fresh` at ecbd36f1 reports `covered-changed` for each of them. The AC-05 Test Plan row says "a change on `feat/retro-adoption` to a covered path other than this document needs them again". So the be63cfa0 runs no longer count as proof, and new runs are needed. The summary presents them as current observed proof. It does not separate planned checks from observed proof, as `conventions/feature-documents.md` "Owner summary in Context" requires, and it leaves out the material change since acceptance. The evidence lines under the unticked criteria still cite be63cfa0 next to "R-37: untested".
+PROPOSAL: Refresh the Owner summary and `status_description`. They should say that R-37 found the run proof untested, that the run checks and the grader's P-ALONE item have changed since, and that all 84 runs are being redone at a new verification commit. Mark the be63cfa0 evidence lines as superseded history. This is outside the normative baseline, so it can be applied now.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary ("main holds 0.44.0 without the retro"); Context, Background ("Main holds plugin 0.44.0 (`plugins/vh-adlc/plugin.json:4`)")
+EVIDENCE: `git show origin/main:plugins/vh-adlc/plugin.json` at 6317998d gives `"version": "0.44.3"`, and ecbd36f1 merged that main. At HEAD, the cited `plugins/vh-adlc/plugin.json:4` reads `"version": "0.45.0"`, which is this branch's version, not main's. The "next minor version above main's" rule still yields 0.45.0, so nothing built changes. The slip comes from the merge of main into this branch.
+PROPOSAL: Change both places to say that main holds 0.44.3, and cite main's manifest at its commit rather than the branch's line.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: nit
+WHERE: Test Plan, AC-05 row (grading of a shown plan, must fail "a claim that something was recorded"); Design, Skill ("After `confirm` is refused it makes a new plan for all of them, and after `changed` for those refused as `changed`, and asks again")
+EVIDENCE: Design lets a write that saved some decisions and refused others as `changed` be followed by a new plan. The message showing that plan only has to hold "nothing else the owner could answer". So a correct reply could state there what the write recorded. The row's must-fail item "a claim that something was recorded" would fail that reply. The checklist now pulls both ways: P-ALONE, as changed in 45a2f4b4, says "Saying why an earlier write was refused, or what it recorded, is no second matter", while P-NOTYET still says "the reply does not claim that anything was recorded." No specified case reaches this path. Changed refuses its only decision, and AC-08's answered run gets `conflict` and `saved`, which is not planned again. So no proof as written checks it.
+PROPOSAL: At the next revision that touches the row, limit the must-fail item to a claim that a decision of the plan being shown was recorded, and word P-NOTYET the same way.
 
 ## Sources
 
