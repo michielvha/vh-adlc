@@ -65,6 +65,26 @@ It is a possible manual sample for the existing
 [retro usefulness follow-up], alongside recurrence. The held-out [retro quality evaluation] answers
 whether reports find and rank problems once it runs. This feature adds no timing field or instrumentation.
 
+### Follow-up handoff
+
+The investigation feature completed locally at `335eb9cc`. R-20 reviewed the implementation at
+`62d263a8`. The two Python fixture checks and the native upgrade command in the Test Plan are
+reproducible from this branch. Both clients passed ten upgrades from 0.44.3 to 0.44.4 using local
+Git mirrors. The six cases cover the archived warning and Make evidence used in a future behavior
+trial.
+
+- **D-01, live behavior.** Use disposable native profiles with a separately authorized trial
+  identity. Prove that model tools cannot read credential stores or the maintainer checkout before
+  sending a turn. In the retained traces, check when predictions appear, whether the agent uses the
+  first result before costlier work on the same question, and whether unresolved causes stay open.
+- **D-02, scripted dispatch.** Use a credential-free test environment where the independent reviewer
+  can observe native tool dispatch. Keep execution and result storage inside the verified boundary.
+  Use the isolation findings in R-15 to assess the setup before running it.
+
+The related release checklist was completed on the separate local branch
+`docs/native-upgrade-recovery-rehearsal` at `ce8686d7`. Retro toil measurement is tracked in the
+[retro usefulness follow-up].
+
 ## Scope
 
 Update the investigation skill and give the package a distinct next patch version in both manifests.
