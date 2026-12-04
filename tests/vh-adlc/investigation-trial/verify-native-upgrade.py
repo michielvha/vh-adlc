@@ -222,8 +222,9 @@ def main():
             attempt['status'] = 'passed'
         finally:
             save_receipt(attempt_path, attempt)
-        result = {'platform': platform.platform(), 'hosts': receipts}
-        save_receipt(output / 'receipt.json', result)
+        save_receipt(output / f'{client}-receipt.json', receipts[-1])
+    result = {'platform': platform.platform(), 'hosts': receipts}
+    save_receipt(output / 'receipt.json', result)
     print(output / 'receipt.json')
 
 

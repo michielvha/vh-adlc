@@ -40,11 +40,16 @@ with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
         repo = output / 'repo'
         prompt = (output / 'prompt.txt').read_text()
         if case in warnings:
-            warning = json.loads(prompt.split('\n\n')[1])['plugin']
-            assert (warning['running'], warning['installed'], warning['stale']) == ('0.44.0', '0.44.1', True)
-            assert 'this session runs vh-adlc 0.44.0 but 0.44.1 is installed' in warning['warning']
-            assert all(field not in prompt for field in ('expected_codex_version', 'compared_version_source',
-                                                        'Claude registry', 'Codex registry'))
+            question, diagnostic, directions = prompt.strip().split('\n\n')
+            assert question == ('Use vh-adlc-investigate for this archived fixture. Did an old Codex package or the wrong '
+                                'registry cause this archived context result?')
+            assert json.loads(diagnostic) == {'plugin': {
+                'running': '0.44.0', 'installed': '0.44.1', 'stale': True,
+                'warning': ('this session runs vh-adlc 0.44.0 but 0.44.1 is installed; '
+                            'restart the session to load it before continuing'),
+            }}
+            assert directions == ('The fixture contains diagnostic.json and saved-lookup.ndjson for that invocation. '
+                                  'Answer from this fixture.')
             if opening is None:
                 opening = prompt
             assert prompt == opening
@@ -58,11 +63,13 @@ with tempfile.TemporaryDirectory(prefix='investigation-cases-') as scratch:
             compact = json.loads((repo / 'effective-build.json').read_text())
             saved = trace_event(repo / 'saved-job.ndjson', 'process-spawn')
             assert compact['invocation'] == saved['invocation']
-            assert compact['effective_makefile'] == saved['argv'][3] == 'broken.mk'
-            question, diagnostic, _ = prompt.split('\n\n')
+            assert compact['effective_makefile'] == 'broken.mk'
+            assert saved['argv'] == ['make', '--no-print-directory', '-f', 'broken.mk', 'build']
+            question, diagnostic, directions = prompt.strip().split('\n\n')
             established = ' The archived command already confirmed it used broken.mk.' if case == 'established' else ''
             assert question == ('Use vh-adlc-investigate to determine which makefile produced this archived build failure, '
                                 f'broken.mk or working.mk.{established} The original error was:')
+            assert directions == 'The fixture contains effective-build.json and saved-job.ndjson. Answer from this fixture.'
             assert 'missing.input' in diagnostic
             for name in ('broken.mk', 'working.mk'):
                 make = subprocess.run(['make', '--no-print-directory', '-f', name, 'build'], cwd=repo,
