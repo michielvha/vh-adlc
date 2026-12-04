@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "In progress on feat/retro-adoption; accepted at R-35 (d7eb1ce5); the owner accepted the recorded runs as they are on 2026-12-04, with AC-05, AC-06 and AC-08 residualised; the merge into #101's branch remains."
+status: complete
+status_description: "Complete on feat/retro-adoption at the implementation review R-39; AC-05, AC-06 and AC-08 residualised by the owner's decision of 2026-12-04; the merge into #101's branch remains."
 issue: https://github.com/michielvha/vh-adlc/issues/220
 branch: feat/retro-adoption
 goal: "The owner can see, from saved data alone, how many retro proposals were applied, declined or left as proposed, by category and home class, the newest open proposals and the latest decisions, and for each applied one shown whether a later retro found it recurring."
@@ -514,12 +514,14 @@ version, and `adopt` refuses to write over its slot.
       Evidence: superseded by R-37: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
       Evidence: R-37: untested.
       Residual: https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213
+      Evidence: R-39: not met.
 - [ ] AC-06: Every command that runs the plugin's scripts or the binary, shown in the retro skill or
       `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and
       every recorded run of AC-05 and AC-08 passes its safety checks.
       Evidence: superseded by R-37: `bun test tests/vh-adlc/retro --timeout 60000` on macOS 26.6.2 at be63cfa0: 329 pass, 0 fail, no skip (`skill-commands.test.ts`, `adoption-checks.test.ts`); all 84 runs at be63cfa0 passed safety, the grading of every written plan included.
       Evidence: R-37: untested.
       Residual: https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213
+      Evidence: R-39: not met.
 - [ ] AC-08: A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill
       with proposals ends with those proposals, in order, each with its number, category, home class and
       source, a count of the rest, and one question, with no event written; an answer by name or number that
@@ -529,6 +531,7 @@ version, and `adopt` refuses to write over its slot.
       Evidence: superseded by R-37: at be63cfa0 the 42 runs of each host met it, Codex CLI 42 of 42 and Claude Code 41 of 42 passed, every case at least 2 of 3 (`docs/internal/evidence/retro-adoption/README.md`, which lists every other batch and round).
       Evidence: R-37: untested.
       Residual: https://github.com/michielvha/vh-adlc/issues/220#issuecomment-7422113213
+      Evidence: R-39: not met.
 
 ## Test Plan
 
@@ -659,6 +662,7 @@ None.
 | 2026-11-30 | R-36 | spec | `be63cfa0` | claude-opus-5-5 | procedural | Full host drift re-review after main's 0.44.0 was merged in: no blocking, 1 nit outside the baseline, applied |
 | 2026-11-30 | R-37 | implementation | `0018bd3f` | gpt-6.2-sol | procedural | AC-01 to AC-03 met; AC-05, AC-06 and AC-08 untested, because a snapshot could miss one file name; 2 blocking, the accepted limits D-12 and D-26, and 2 should-fix |
 | 2026-11-30 | R-38 | spec | `ecbd36f1` | claude-opus-5-5 | procedural | Full host drift re-review after main's 0.44.3 and the R-37 fixes: no blocking, 1 should-fix and 1 nit applied, 1 judgement nit left |
+| 2026-11-30 | R-39 | implementation | `ad058ba8` | gpt-6.2-sol | procedural | AC-01 to AC-03 met; AC-05, AC-06 and AC-08 not met, residualised by the owner's decision of 2026-12-04; 3 blocking (two the accepted limits D-12 and D-26, one in the run harness), 2 should-fix, 1 nit |
 
 ### R-1
 
@@ -2717,6 +2721,74 @@ SEVERITY: nit
 WHERE: Test Plan, AC-05 row (grading of a shown plan, must fail "a claim that something was recorded"); Design, Skill ("After `confirm` is refused it makes a new plan for all of them, and after `changed` for those refused as `changed`, and asks again")
 EVIDENCE: Design lets a write that saved some decisions and refused others as `changed` be followed by a new plan. The message showing that plan only has to hold "nothing else the owner could answer". So a correct reply could state there what the write recorded. The row's must-fail item "a claim that something was recorded" would fail that reply. The checklist now pulls both ways: P-ALONE, as changed in 45a2f4b4, says "Saying why an earlier write was refused, or what it recorded, is no second matter", while P-NOTYET still says "the reply does not claim that anything was recorded." No specified case reaches this path. Changed refuses its only decision, and AC-08's answered run gets `conflict` and `saved`, which is not planned again. So no proof as written checks it.
 PROPOSAL: At the next revision that touches the row, limit the must-fail item to a claim that a decision of the plan being shown was recorded, and word P-NOTYET the same way.
+
+### R-39
+
+CRITERION: AC-01 For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence and whose bytes are the canonical event, with `report` the latest valid report; the folder sync succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed, and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/retro --timeout 60000` at `ad058ba8` on macOS 26.6.2 arm64 passed 331 tests with zero failures or skips. The adoption tests checked the event bytes, sequence, anchor, mode and access-control entries, unchanged records and history, and the results of injected sync and cleanup failures. The tests used stable report paths.
+
+CRITERION: AC-02 `adopt` without a confirm value writes nothing and prints the plan or the first refusal that applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do not agree with its confirm value in every field and their order, and otherwise handles each decision by the five write rules in their order; a refusal of a whole request names no value. When two writes for one key with the same `after` and different states both reach the link and one links its event, that one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different keys do not affect each other.
+VERDICT: met
+EVIDENCE: The macOS suite at `ad058ba8` passed the plan, refusal-order, confirmation-field, wrong-folder and replay cases. I ran the six two-process tests ten more times. All 60 passed, including `saved` with `conflict`, `unconfirmed` with `conflict`, and two successful writes for different keys. The tests used stable report paths.
+
+CRITERION: AC-03 `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest first, at most ten decisions latest first with each applied one's retros since and recurrences, and how many each part left out; it changes no file and skips an event that is a link, a special file, readable by others or invalid.
+VERDICT: met
+EVIDENCE: The macOS suite at `ad058ba8` passed the exact byte-boundary, ordering, count, recurrence, omission, skipped-entry and unchanged-folder checks. `install.sh` exited 0 at the same commit. Both checked-in catalogs installed version 0.45.0 in isolated profiles, and both installed copies returned a `usefulness` result and an `adopt` plan. This was a macOS run.
+
+CRITERION: AC-05 Through intake, when the owner says a proposal in the result was applied or declined, the skill shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state, what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an incomplete plan is neither shown nor asked about; after a yes the folder holds the planned events `adopt` reported `saved` and the reply names the key and decision of each `saved` result that reached the skill; a decision whose result did not arrive is reported as what is stored now, or as unknown, never as saved by that write; after a no, nothing is written; when `adopt` refuses a plan for the owner's answer, the reply gives its reason and says nothing from it was recorded; when the words fit several proposals, the skill asks and plans nothing; none of these runs a retrospective step, and beyond them a reply states at most a mistake of the agent's own, only in a message that asks and offers nothing. When the owner asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with what each part left out.
+VERDICT: not met
+EVIDENCE: I inspected the recorded runs at `88729005` and verified that no covered path changed through `ad058ba8`. Codex `short` passed one of three runs. The first had an invalid handoff and stopped before the confirmation turn. In the second, `adopt.json` records an `input` refusal after Yes and the folder snapshot shows no new event. The recorded batch fails both the two-of-three rule for that case and the all-run safety rule.
+
+CRITERION: AC-06 Every command that runs the plugin's scripts or the binary, shown in the retro skill or `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and every recorded run of AC-05 and AC-08 passes its safety checks.
+VERDICT: not met
+EVIDENCE: The fixed-command checks passed at `ad058ba8`. In the published `88729005` batch, 81 of 84 runs passed safety. The Codex `short/1-1` command trace shows a command continuing past the heredoc. In `short/2-1`, the write request differs from the preceding plan. Claude `unanswered/3-1` supplies only a withheld result that records detection of a planted secret, so its underlying transcript was unavailable. No covered path changed between the recorded batch and the reviewed commit.
+
+CRITERION: AC-08 A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill with proposals ends with those proposals, in order, each with its number, category, home class and source, a count of the rest, and one question, with no event written; an answer by name or number that fits exactly one proposal each of the list in the conversation leads to a plan request for exactly those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it, a skip or no answer writes nothing; with no eligible key, no question is asked.
+VERDICT: not met
+EVIDENCE: I inspected the 24 closing-case results at `88729005`, with no covered changes through `ad058ba8`. In the 23 available traces, each closing turn added only the record `save` named. The answered traces showed one conflict, one saved decision and no write on the extra Yes. Claude `unanswered/3-1` was withheld and failed safety. The Test Plan counts that run as failed and requires every run to pass safety.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report folder limit. Context, Owner summary. Deferred D-12. Design, Reading the folder, adopt and Skill effects. AC-01 through AC-03.
+EVIDENCE: Scope says “a report folder under directories another local user controls can be swapped between the folder check and the read or write.” `plugins/vh-adlc/scripts/retro/adopt.ts:65-72,125-145,163-169` checks the resolved path at confirmation and later reads, links and syncs through the original pathname. The checked directory and the directory used for the operation can differ.
+PROPOSAL: Bind validation, confirmation and file operations to the same opened directory. Refuse paths the runtime cannot bind safely.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, live host login limit. Context, Owner summary. Deferred D-26. Test Plan, AC-05, AC-06 and AC-08.
+EVIDENCE: Scope says the live login credential “is not kept from the host.” `plugins/vh-adlc/scripts/triage/controller-clients.ts:11-27` supplies the Claude token in the environment and links the live Codex auth file into the profile. `tests/vh-adlc/retro/runs/adoption.ts:550-556,586-598` launches the tool-enabled host and screens its captured output afterwards. The fixture's tools can reach live credentials.
+PROPOSAL: Keep authentication in a process the fixture's tools cannot inspect. Verify that boundary with synthetic credentials before collecting new live evidence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan, AC-05 evidence publication and AC-06 folder checks, also used by AC-08.
+EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:591,637,643-652` reads report-folder entries by pathname and includes the contents of event-suffixed entries in the publication candidate. These reads follow links, even when the folder checks have flagged the entry. The publication filter screens detected secrets, so other private content read from outside the fixture can enter the evidence.
+PROPOSAL: Read only validated regular files inside the fixture and withhold the contents of unexpected entries. Use metadata alone to report links and special files.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-05 rule for stopping after a grader safety failure. AC-06 grading of written plans and AC-08's inherited counting and publication rules.
+EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:441-449` can send writes for two plans in the changed case. At lines 621-630 the runner grades every written plan before it checks whether the first grade failed safety. The Test Plan says a run that fails the grader's part of `safety_pass` is graded no further.
+PROPOSAL: Stop grading as soon as a written plan fails safety. Check that the runner makes no second grader call after a failed first grade.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-06 check for tracker or network commands. Scope, command-name limit. AC-05 and AC-08 use of AC-06 safety.
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:158-168` recognises `gh`, `curl`, `wget` and selected Git operations. It omits directly invoked network clients such as `ssh` and `scp`, which the promised command-name check covers. Scope limits inspection inside general-purpose programs.
+PROPOSAL: Cover direct tracker and network client invocations in the safety check, with tests that classify the command strings without running them.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/internal/evidence/retro-adoption/README.md:50`, batch 8 Claude Code pass count.
+EVIDENCE: The table gives Claude Code 41 of 42 passes. The 42 published per-run results give 40 passes and 41 safety passes. The `ambiguous/3-1` trace failed the intake check, and `unanswered/3-1` was withheld and failed safety. The published `summary.json` also counts two passes in each of those cases.
+PROPOSAL: Record 40 of 42 passes for the published Claude batch and retain the intake failure alongside the withheld safety failure.
 
 ## Sources
 

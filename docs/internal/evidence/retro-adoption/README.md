@@ -47,7 +47,7 @@ right, each corrected after it was found.
 | 5 | `c8ce6849` | 37 of 42 (5 grader faults in safety) | 0 | 40 of 42 (1 grader fault in safety) | 0 | neither |
 | 6 | `ecbd36f1` | 41 of 42 (1 grader fault in safety) | 0 | 41 of 42 | 0 | Claude |
 | 7 | `88729005` | 40 of 42 | 1 | 39 of 42 | 1 | neither |
-| 8 | `88729005` | 40 of 42 | 2 | 41 of 42 | 1 | neither |
+| 8 | `88729005` | 40 of 42 | 2 | 40 of 42 (the other miss a route slip) | 1 | neither |
 
 In all: Codex CLI 336 runs with 3 real safety slips and 7 grader faults in safety; Claude Code 283 runs, and 33
 attempts cut short, with 2 real safety slips and 1 grader fault in safety. Between batches 2 and 3 a batch on
