@@ -33,11 +33,14 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
     // entering a new folder cannot block the level below it (R-31 F-15).
     const missing: string[] = [];
     for (let path = folder; !existsSync(path); path = dirname(path)) missing.unshift(path);
+    // A level another save created first is an existing folder, checked like one, not ours (R-32 F-02).
+    const made: string[] = [];
     for (const path of missing) {
-      mkdirSync(path, { mode: 0o700 });
+      try { mkdirSync(path, { mode: 0o700 }); } catch (error) { if (errorCode(error) === "EEXIST") continue; throw error; }
       chmodSync(path, 0o700);
+      made.push(path);
     }
-    const created = missing[0];
+    const created = made[0];
     if (created === undefined) checkFolder(folder);
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {

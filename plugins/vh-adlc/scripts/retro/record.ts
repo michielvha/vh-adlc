@@ -48,10 +48,38 @@ export function checkCandidate(entry: unknown, where: string, options: { extraFi
 }
 
 // A new record, as JSON text: an object with exactly `format` and `candidates`.
+// The first repeated member name in any object of a JSON text, or undefined. JSON.parse keeps the last of
+// repeated members, so a value the checks would refuse could hide behind a valid one (R-32 F-01).
+export function repeatedMember(text: string): string | undefined {
+  const stack: { object: boolean; keys: Set<string>; expectKey: boolean }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      const top = stack.at(-1);
+      if (top?.object && top.expectKey) {
+        let name: string;
+        try { name = JSON.parse(text.slice(i, j + 1)) as string; } catch { return undefined; }
+        if (top.keys.has(name)) return name;
+        top.keys.add(name);
+        top.expectKey = false;
+      }
+      i = j;
+    } else if (c === "{") stack.push({ object: true, keys: new Set(), expectKey: true });
+    else if (c === "[") stack.push({ object: false, keys: new Set(), expectKey: false });
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === ",") { const top = stack.at(-1); if (top?.object) top.expectKey = true; }
+  }
+  return undefined;
+}
+
 export function checkRecord(text: string): Checked {
   let data: unknown;
   try { data = JSON.parse(text); } catch { return refuse("the record is not JSON"); }
   if (typeof data !== "object" || data === null || Array.isArray(data)) return refuse("the record is not a JSON object");
+  // A member named twice is refused, never resolved to its last value (R-32 F-01).
+  if (repeatedMember(text) !== undefined) return refuse("the record names a field twice");
   const top = data as Record<string, unknown>;
   if (Object.keys(top).some((field) => field !== "format" && field !== "candidates")) return refuse("the record has a field outside format and candidates");
   if (typeof top.format === "number" && top.format > FORMAT) return refuse(`the record's format is newer than ${FORMAT}`, true);

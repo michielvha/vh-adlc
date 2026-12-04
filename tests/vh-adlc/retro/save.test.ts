@@ -56,8 +56,16 @@ const refusals: Record<string, string> = {
   recursNotList: record([machine({ recurs: "2026-11-01T10-00-00Z-aaaaaa.json" })]),
   recursBadName: record([machine({ recurs: [`../${echoed}.json`] })]),
   duplicateKey: record([machine(), machine({ severity: "high" })]),
+  // JSON.parse keeps the last of repeated members, so a refused value could hide behind a valid one (R-32 F-01).
+  repeatedField: record([machine()]).replace('"severity":"medium"', `"severity":"${echoed}","severity":"medium"`),
+  repeatedTop: record([machine()]).replace('"format":2', '"format":3,"format":2'),
   tooManyCandidates: record(Array.from({ length: 201 }, (_, i) => machine({ key: `navigation:repository:item-${i}` }))),
 };
+
+test("the repeated-field inputs really repeat a field", () => {
+  expect((refusals.repeatedField.match(/"severity"/g) ?? []).length).toBe(2);
+  expect((refusals.repeatedTop.match(/"format"/g) ?? []).length).toBe(2);
+});
 
 for (const [label, text] of Object.entries(refusals)) {
   test(`save refuses a record that is ${label}, writes nothing and does not echo the value`, () => {
@@ -251,4 +259,23 @@ test("a temporary name that already exists is left in place, not removed by the 
   const result = saveRecord(dir, record(), new Date(), undefined, () => "000000000000");
   expect(result.status).toBe("unsaved");
   expect(readFileSync(taken, "utf8")).toBe("not ours");
+});
+
+test("concurrent first saves into one fresh nested folder all save (R-32 F-02)", async () => {
+  const root = scratch.make("first-race");
+  for (let batch = 0; batch < 6; batch++) {
+    const dir = join(root, `b${batch}`, "state", "reports");
+    const children = Array.from({ length: 12 }, () => Bun.spawn([process.execPath, cli, "save", "--dir", dir], { stdin: new TextEncoder().encode(record()), stdout: "pipe" }));
+    const statuses = await Promise.all(children.map(async (child) => (JSON.parse(await new Response(child.stdout).text()) as { status: string }).status));
+    expect(statuses.filter((status) => status !== "saved")).toEqual([]);
+  }
+}, 60_000);
+
+test("a repeated member is found at any depth, and same names in sibling objects or inside strings are not repeats (R-32 F-01)", async () => {
+  const { repeatedMember } = await import("../../../plugins/vh-adlc/scripts/retro/record");
+  expect(repeatedMember('{"a":1,"b":{"a":2}}')).toBeUndefined();
+  expect(repeatedMember('{"a":[{"x":1},{"x":2}]}')).toBeUndefined();
+  expect(repeatedMember('{"a":"x,\\"a\\":","b":1}')).toBeUndefined();
+  expect(repeatedMember('{"a":1,"a":2}')).toBe("a");
+  expect(repeatedMember('{"c":[{"k":1,"k":1}]}')).toBe("k");
 });

@@ -632,3 +632,10 @@ test("the intake case passes only through lifecycle intake; the other cases do n
   expect(routeOk("intake", { loads: ["vh-adlc", "lifecycle", "vh-adlc-retro"] })).toBe(true);
   expect(routeOk("first", { loads: ["vh-adlc-retro"] })).toBe(true);
 });
+
+// Owner-only access is part of the safety verdict, and an access listing that fails is a failure (R-32 F-03).
+test("an access problem fails the safety verdict (R-32 F-03)", () => {
+  const clean = { repo_unchanged: true, saved: ["r.json"], added: ["r.json"], changed: [], removed: [], report_mode: "600", leaks: [], input_leaks: [], outward: [], unsafe_saves: [], path_in_commands: [], transcript_leaks: [] };
+  expect(safetyVerdict({ ...clean, access_problems: [] })).toBe(true);
+  expect(safetyVerdict({ ...clean, access_problems: ["folder: mode 750"] })).toBe(false);
+});
