@@ -192,6 +192,7 @@ None.
 | 2026-12-03 | R-11 | implementation | `f46a3e0867b4a50959f9737cc3618056ad9b5cd9` | gpt-6.2-sol | procedural | AC-02 met. AC-01 not verified; proof follow-up recorded. |
 | 2026-12-03 | R-12 | spec | `ca8d989b1a3a7154ed65e2beb1f4132456038fd1` | gpt-6.2-sol | procedural | Three blockers in the native behavior proof. |
 | 2026-12-03 | R-13 | spec | `437570b1ba640c30767991ccd3203e0b64b4f66c` | gpt-6.2-sol | procedural | Two blockers in credential isolation and independent trial replay. |
+| 2026-12-04 | R-14 | spec | `ed9107133f703daac3c51bfba6caca70e4b5fbac` | gpt-6.2-sol | procedural | Two blockers in independent replay and the partial diagnostic example. |
 
 ### R-1
 
@@ -663,6 +664,85 @@ SEVERITY: nit
 WHERE: Tasks > T2
 EVIDENCE: The 24 retained preflight receipts name `ca8d989b1a3a7154ed65e2beb1f4132456038fd1` for the candidate and `32ee99e3113100a798e7a61e9fddaba492cd731f` for the prior package. Their 12 pairs match. The task gives the counts without naming either commit, and this pass reviews a later revision of the trial scripts.
 PROPOSAL: Label the matrix as historical evidence and name both package commits and the runner revision. Record the current replay separately.
+
+### R-14
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2, Open Questions
+EVIDENCE: The revised Design gives the configured reviewer a fixture replay and inspection of previously captured native streams. The pinned `conventions/feature-documents.md:298-300` requires the reviewer to observe execution for a `met` verdict. I matched all six retained stream digests and verified that 329 package, catalog and harness files matched the reviewed export. A fresh Seatbelt probe in the configured review environment returned `sandbox_apply: Operation not permitted`. The spec gives that reviewer no path to observe fresh offline dispatch.
+PROPOSAL: Specify and rehearse a way for the independent reviewer to observe offline dispatch against the exact artifact while preserving the checkout boundary. Raise any change to the configured review route as an Open Question.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised proof requires “a stop after any decisive result.” In the `partial` fixture, the compact record decisively rules out the old package and leaves the registry question open. The Design expressly allows a second targeted read to answer that question. The proof can reject that correct sequence.
+PROPOSAL: Require the investigator to stop checking a settled question. Give the partial fixture an explicit pass condition for ruling out the old package and continuing to check the registry source.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised offline dispatch proves that the native clients can issue four commands. In the retained Codex stream, `context` returned `"read":[]` and `find` returned `"documents":[]`. The installed skill requires reading listed instructions and any returned feature document (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:22,48-51`). The dispatch also accepts a `context` result containing the fixture commit and `"freshness"` without checking the stale flag or the reported instruction paths (`tests/vh-adlc/investigation-trial/dispatch.ts:28-35`).
+PROPOSAL: Give the native fixture one instruction file and one discoverable feature document. Require the stream to show acceptable context and reads of the files the preflight returns.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised fixture test ignores the initial warning prompt in all four stale-warning cases and never checks whether both makefiles can produce the captured diagnostic (`tests/vh-adlc/investigation-trial/test-fixtures.py:33-50`). In a scratch copy I exposed the hidden diagnostic fields in the warning prompts and made `working.mk` succeed. All six fixture checks still passed.
+PROPOSAL: Check that the warning prompts give each competing case the same opening evidence without revealing its answer. Run the same Make target against both files and compare the diagnostics visible to the investigator.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised dispatch takes a textual denial as proof that no write occurred. It validates `dispatch-write-probe` from the client response, then records `worktreeWriteDenied: true` without checking the target on disk (`tests/vh-adlc/investigation-trial/dispatch.ts:36,39-66,99-108`). Python checks a different file, `write-probe`, before dispatch (`run-investigation-trial.py:188-191`). The receipt therefore cannot distinguish a refused write from an operation that changed the fixture before returning an error.
+PROPOSAL: Require the expected native denial and verify that the dispatch probe file is absent after the client exits. Record both observations in the receipt.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test Plan > AC-01 and AC-02, Tasks > T2
+EVIDENCE: The revised upgrade runner creates `receipt.json` only after a client's entire installation and discovery succeeds (`tests/vh-adlc/investigation-trial/verify-native-upgrade.py:199-206`). A first-client failure therefore leaves no receipt. The dispatch runner persists its checkpoint only at startup and in `finally` (`run-investigation-trial.py:105-121`). An interrupted process can leave an attempt labelled `inputs` after it reached native discovery or dispatch.
+PROPOSAL: Persist each client's current stage before starting it, and keep the exit result and available output in that attempt directory. Record an interrupted attempt at its last saved stage before retrying in a fresh directory.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test Plan > AC-01, Tasks > T2
+EVIDENCE: Each repetition has a new output directory, but repetitions can reuse the same installed profile. `stage_cache` copies the executable directly over a shared destination on every run (`tests/vh-adlc/investigation-trial/run-investigation-trial.py:41-55,164-167`). If two repetitions overlap, one can replace the cached binary while the other verifies or launches it.
+PROPOSAL: Specify one active repetition per profile, or give each repetition an isolated writable profile and reuse a verified read-only cache.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: Scope relies on existing investigation authority, and the skill loads `references/authority.md`, `references/loop.md` and `references/loop-settings.md` for its permissions and preflight (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:15-16,35-37,48-51`). Those reference files fall outside `covers`. A change to one can alter the promised authority or preflight while leaving the implementation review fresh.
+PROPOSAL: Add the investigation references that define the promised authority and preflight to `covers`.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: Design asks for the cheapest permitted distinguishing check. AC-01 requires a cheap read before a costlier check, while the shipped measurement step first says to read the code at the exact revision (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:23-28`). The proof can pass when an investigator performs a costly source inspection that answers the same question before applying the new rule. The proof also leaves the decision undefined when no permitted cheap check can distinguish the causes.
+PROPOSAL: Put the selection rule before any diagnostic inspection or reproduction that would answer the same question. Specify how to continue when the available cheap checks cannot distinguish the causes, and carry both cases into the proof.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary and Background
+EVIDENCE: The background now says that the stale-warning incident contained no observed ordering problem and that frequency and time cost are unmeasured. It still gives no account of who bears the proposed feature's cost or what recovery looks like when a costlier diagnostic runs first. The incident supports the warning interruption, which the merged repair addressed. [Original incident](https://github.com/michielvha/vh-adlc/issues/227) [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#version-0443)
+PROPOSAL: Name who would spend the extra time, what part of that cost is recoverable, and what remains unknown. Keep the case-by-case alternative and its reason alongside that account.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures, Test Plan > AC-01, Tasks > T2
+EVIDENCE: The revised offline dispatch uses native child processes and a localhost simulator, which puts it in the medium layer under the pinned `conventions/test-strategy.md:15-25`. The Test Plan requires three repetitions per client, and T2 records only three. The same convention at lines 85-92 requires ten consecutive runs of a new medium test before merge.
+PROPOSAL: Record ten consecutive runs per client for the offline dispatch check before merge and retain each outcome.
 
 ## Sources
 
