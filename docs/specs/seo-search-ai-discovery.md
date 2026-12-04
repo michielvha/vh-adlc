@@ -1,7 +1,7 @@
 ---
 status: planned
 status_description: "Owner accepted R-3 and eighteen implementation tasks are written. Implementation waits for the base SEO assessment feature to finish and land."
-issue: null
+issue: https://github.com/michielvha/vh-adlc/issues/267
 goal: "An adopter can identify and prepare verified repository repairs for conventional search and AI-search discovery while measuring visibility separately from technical readiness."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-seo/
