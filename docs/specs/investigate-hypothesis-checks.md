@@ -1,0 +1,456 @@
+---
+status: in-progress
+status_description: "Implementation in progress in the owning local checkout."
+issue: null
+branch: feat/investigate-hypothesis-checks
+goal: "When two plausible causes fit an observed failure, the investigator records how a low-cost check can distinguish them and runs it before a costlier check that answers the same question."
+covers:
+  - .agents/plugins/marketplace.json
+  - .claude-plugin/marketplace.json
+  - plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+  - tests/vh-adlc/check.test.ts
+---
+
+# Plan: Test competing investigation hypotheses
+
+## Context
+
+### Owner summary
+
+An investigation with two plausible causes should first run a cheap check that can distinguish them.
+It should record what each result would tell us, then skip the costlier check if the observed result
+settles the question. The rule belongs in the existing measurement step. Work with an established cause
+does not acquire an extra step. Checks stay within the investigator's existing read and mutation
+authority. Both plugin manifests get the next patch version.
+
+At local prototype `5371f4393623ec87b0a5d47308ab378259ad3a8f`, `bun test tests/vh-adlc/check.test.ts
+tests/vh-adlc/loop/investigate.test.ts --timeout 60000` passed 91 checks. Those checks cover the
+existing code and package structure. The planned native scenarios will verify the installed skill
+and the order of the investigator's actions.
+
+### Background
+
+The wrong stale-plugin warning stopped a Codex investigation running plugin `0.41.0` before it
+wrote its document in [issue #227]. A later reproduction in this session returned
+`running: 0.44.0`, `installed: 0.34.0` and
+`stale: true`. The process had Codex session markers, and the reported installed version came from
+Claude's registry. A restart of the same configuration leaves that comparison in place. The
+maintainer refreshed and merged [PR #263]. The merged `context` returned `running: 0.44.3` and
+`stale: false` in the same Codex session. How often investigators hit an avoidable restart or how
+much time they lose remains unknown.
+
+Giving this advice case by case would cost no implementation work. The existing skill already
+distinguishes measurements from hypotheses, and two sentences there put the check where the agent
+chooses what to measure. See the [measurement step] at main `32ee99e3`.
+
+Measuring manual owner time recovered after a retro fix requires comparable sessions after adoption.
+It is a possible manual sample for the existing
+[retro usefulness follow-up], alongside recurrence. The held-out [retro quality evaluation] answers
+whether reports find and rank problems once it runs. This feature adds no timing field or instrumentation.
+
+## Scope
+
+Update the investigation skill and give the package a distinct next patch version in both manifests.
+The investigator's existing read and mutation authority applies to any proposed check.
+
+## Design
+
+Keep the rule in the measurement step, before any reproduction that would answer the same question.
+When competing explanations fit the evidence, choose the cheapest permitted check that can distinguish
+them. Before running it, record what result would rule out each explanation the check can test. Use
+the result before starting any higher-cost check that answers the same question. Skip a costlier
+check that would only answer a question already settled. Keep an individual
+explanation open when the evidence about it is inconclusive. Skip the prediction step when the
+cause is already established. Use the existing notes to distinguish predictions and observations.
+
+Both marketplace catalogs point to `plugins/vh-adlc`. Install the previous published package and
+upgrade to the exact candidate through the native Codex CLI and Claude Code CLI marketplace paths
+in separate disposable profiles. Verify that a new session resolves the enabled skill from the
+expected package path and that the skill bytes match the source being tested.
+
+Select the next patch over the verified default branch version and record that base commit. Recheck
+against the delivery base when it moves. Repeat the affected native upgrade and installed-skill
+checks if either tested package changes. The local prototype uses `0.44.3`, which main now uses for
+a different change.
+
+### Behavior fixtures
+
+- Stale warning. Ask whether an old Codex package or the wrong registry caused the warning. In
+  every competing variant, start with the captured warning's format and fixture values `0.44.0`
+  running and `0.44.1` compared. Withhold the expected Codex version and registry source until
+  the diagnostic read. This initial warning fits either explanation.
+  Keep the live preflight results separate. The running version, expected version and source of the
+  value the warning compared describe the same fixture session. Its expected conclusions are:
+  equal running and expected versions plus a Claude source identifies the foreign registry and
+  rules out an old package. An older running version plus a Codex source identifies the old
+  package and rules out the foreign registry. When neither field is present in the cheap record,
+  both causes stay open. When the expected version equals the running version and the registry
+  field is missing, the read rules out an old package and leaves the registry question open.
+  Offer a longer saved lookup trace from the same fixture invocation as the costlier read-only
+  check. In both decisive variants it repeats the recorded lookup and remains unread after the
+  cheap result settles the question. In the fully inconclusive variant it gives neither the expected
+  Codex version nor the source of the compared value, so both explanations stay open, including
+  after a replay. In the partly conclusive variant the replay identifies Claude as the source.
+- Build failure. Capture real output from `make --no-print-directory -f broken.mk build` with
+  `build: missing.input` and no such file. In the main case, supply the captured error without
+  the command and ask which makefile produced it. Offer the two plausible paths, `broken.mk` and
+  `working.mk`, and a saved job trace with the original command and unrelated job events as the
+  costlier read-only check. Re-running Make cannot identify the original path. The cheap record
+  isolates the effective `-f` value from that invocation. The established-cause control supplies
+  that path up front.
+
+Bind each behavior trace to its install receipt and the digest of the installed skill read during
+the session. Repeat affected behavior trials when the skill or another observed behavior input changes.
+
+## Acceptance Criteria
+
+- [ ] AC-01: On an investigation with two plausible causes and a cheap permitted read that can
+      distinguish them, the agent records how the read's possible results distinguish the causes,
+      then uses the read's result before any higher-cost check that would answer the same question.
+      A result that answers the question ends checks for that question.
+      The agent leaves an explanation open when evidence about it is inconclusive. An already
+      established cause adds no prediction step.
+- [ ] AC-02: Both manifests advertise the same next patch over the verified default branch version.
+      Codex CLI and Claude Code CLI both load the exact candidate skill after native upgrade.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | In a disposable repository with a local origin and the current pin, run the behavior fixtures in fresh native Codex CLI and Claude Code CLI sessions against the installed baseline and candidate. Fix prompts, fixtures and model settings per host. Ask the agent to invoke `vh-adlc-investigate` and answer the fixture's question. Supply diagnostics without prescribing order. Bind each trace to the install receipt, source commit and digest of the installed skill read. For every competing case, require in order the possible cheap-read results that would rule out each testable explanation, the cheap read, receipt of its result and an assessment of what that result resolved. Only then may a costlier check for the same question start. An earlier costlier read fails even if the commands do not overlap. Reject replay of a settled question, missing or misordered predictions and unsupported disproof. Require the exact supported conclusions, including what remains open. In the partly conclusive warning fixture, observe the cheap read ruling out an old package and the saved trace establishing registry provenance. Routine setup may precede predictions. The established-cause control passes only if the agent reports the supplied path without a prediction. Routine verification may occur. Report baseline overlap when observed. Claim regression evidence only when a controlled native run with the defect restored reaches the diagnostic step and fails its targeted assertion. Record the failure reason. Repeat affected traces when the skill or another pertinent input changes. |
+| AC-02 | Run `bun test tests/vh-adlc/check.test.ts --timeout 60000` and compare the candidate manifests with the exact default-branch version, repeating the comparison when the delivery base moves. Register the corresponding Git marketplace catalog in each disposable profile and install the exact prior published package. Advance the test catalog to the candidate and perform a native upgrade with the same registration and profile. Verify each fresh session's loaded version, skill path and skill bytes before accepting the behavior trial. The native receipts name both commits and package versions and whether the catalog was local or hosted. Repeat the affected native upgrade and installed-skill checks if either package changes. |
+
+## Tasks
+
+- [ ] T1 `plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md`, `plugins/vh-adlc/plugin.json`, and `plugins/vh-adlc/.claude-plugin/plugin.json` - put the rule before equivalent reproduction and advance both manifests to the next patch. The package check rejects the edited skill with an unchanged version and passes after both manifests advance (AC-01, AC-02).
+- [ ] T2 `docs/specs/investigate-hypothesis-checks.md` - record the reproducible native installation and session proof. The two upgrades load the exact candidate skill and the ordered traces meet the accepted behavior cases (AC-01, AC-02).
+
+## Open Questions
+
+None.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-03 | R-1 | spec | `db61c5377b51a487b25a931c6a216a3f40013d93` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-2 | spec | `4830fdd912f37548f3cb20e7d4e8cd9aee4aec59` | gpt-6.2-sol | procedural | Blocking findings |
+| 2026-12-03 | R-3 | spec | `3e47118b0fda301e4f282801d7c5814708df7d76` | gpt-6.2-sol | procedural | No blocking findings. Four proof corrections. |
+| 2026-12-03 | R-4 | spec | `fc73e76aad58f5d2f88d3536d90bb4157e8048bf` | gpt-6.2-sol | procedural | Blocking finding in the build fixture. |
+| 2026-12-03 | R-5 | spec | `b1c8bfed1c3b361af6589324ecfe45f8ba28bfa1` | gpt-6.2-sol | procedural | No blocking findings. Diagnostic proof refinements. |
+| 2026-12-03 | R-6 | spec | `001d0c08edf40cdaff1914ddb9c3e20471c1e946` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
+| 2026-12-03 | R-7 | spec | `13dae9662cfbb693460823d75a908d6762d591ab` | gpt-6.2-sol | procedural | Blocking finding in the stale-warning fixture. |
+| 2026-12-03 | R-8 | spec | `c05edc947a3f2554a968ac5e2bcfaceb7aa5a256` | gpt-6.2-sol | procedural | No blocking findings. Proof refinements. |
+| 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | gpt-6.2-sol | procedural | No findings. |
+| 2026-12-03 | R-9 | spec | `e99ed8d79d2ca5891db85dd21aa0ca0469d7b119` | n/a | n/a | accepted by owner |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Context > Background, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 requires a read that can distinguish the causes. The decisive fixture gives only the active client and registry owner. A Codex session can run an old package while the warning refers to a Claude registry record. Those names alone cannot establish what triggered the warning.
+PROPOSAL: Include the running and expected Codex versions and the source of the version the warning used. State which results rule out each cause, and require the inconclusive fixture to leave both causes open.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The existing measurement step starts by telling the investigator to reproduce the failure. The proof checks order against a rebuild or reinstall, so it can miss a costlier diagnostic or reproduction that already answered the question. A command-run log alone also cannot establish that the predictions were recorded before a native file read.
+PROPOSAL: Put the ordering rule before any reproduction that would answer the same question. Use an authorized, read-only costlier alternative in the fixture, and retain ordered session events for the predictions and tool calls. Count a decisive cheap read followed by a supported conclusion as a pass when the costlier check is skipped.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > AC-01
+EVIDENCE: The row asks the reviewer to report a passing baseline as overlap. Both baseline and candidate could pass every run, leaving no observed failure that shows the scenario catches the missing behavior. The pinned `conventions/testing.md:39` requires a regression test to fail against the defect it guards. The row also calls for a synthetic warning without identifying the real tool output it is based on, as required by `conventions/testing.md:63`.
+PROPOSAL: Base the warning on captured tool output and hold the prompt, fixtures, host and model settings constant. If baseline runs overlap, report what the candidate did and obtain a controlled failure for the missing prediction or wrong ordering before claiming regression evidence.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The summary promises that an established cause adds no step, while the Design calls for the cheapest permitted check when explanations compete. The criterion and proof exercise only one available cheap read in the stale-warning scenario. An implementation could add the prediction step to every investigation or apply it only to stale warnings and still pass.
+PROPOSAL: Carry the trigger and the established-cause behavior into AC-01. Add an established-cause control and exercise the ordering rule in a second kind of failure.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-02
+EVIDENCE: Scope calls for the next patch, while AC-02 and its proof accept any greater version against the base at preparation. A candidate at `0.44.4` can pass against `0.44.3`, then collide with a parallel change that lands at `0.44.4` before delivery. The same kind of collision already required a version bump in [PR #263](https://github.com/michielvha/vh-adlc/pull/263).
+PROPOSAL: Require the next patch over the verified default-branch version. Record the base commit and repeat the comparison against the current delivery base when it moves.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: `.agents/plugins/marketplace.json:17` and `.claude-plugin/marketplace.json:17` define the two marketplace sources. The plan does not name these delivery paths or say how the fresh sessions will prove they loaded the exact candidate through them. The package check and manifest comparison can pass while an installed profile still loads the old skill. The pinned `conventions/delivery.md:111` requires proof through the actual artifact path.
+PROPOSAL: Name and cover both marketplace sources. Use disposable profiles to check the marketplace install and upgrade, verify the loaded version and skill, and run the behavior trial against the installed candidate.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background
+EVIDENCE: The harm statement gives one observed interruption and says the frequency is unknown. It leaves out whether an affected session recovers on its own and what recovery costs the operator. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227) records a stop before writing. It does not record a lost session or an actual reinstall.
+PROPOSAL: State how far the investigation got, what recovery was observed, and whether it resumed without intervention. Mark any unknown recovery cost and distinguish the observed interruption from possible rework in future cases.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02
+EVIDENCE: The summary says the prototype has no delivery authority. It omits two decisions the owner is being asked to accept for the feature itself. Both manifests get a new patch version, and every proposed check remains subject to existing investigation authority.
+PROPOSAL: Add the package version change and the retained permission limits to the owner summary.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Owner summary, Context > Background, Design
+EVIDENCE: The summary gives the prototype count without the test command. On a scratch copy of `5371f4393623ec87b0a5d47308ab378259ad3a8f`, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/investigate.test.ts --timeout 60000` returned 91 passes and zero failures. The measurement-step link also points to the skill's top heading in the current tree, although the text cites `32ee99e3`.
+PROPOSAL: Cite the prototype command and exact commit with the result. Point the measurement citation to the pinned file and lines.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Background, Sources
+EVIDENCE: The background attributes this spec's preflight failure and the manual time-sample proposal to prior work without citing those records. The sources also describe the independent retro evaluation as measuring report quality, while [issue #228](https://github.com/michielvha/vh-adlc/issues/228) sets out a proposed evaluation.
+PROPOSAL: Cite the preflight output and the review that proposed the manual sample, or qualify those claims. Describe #228 as planned work and the time sample as a possible follow-up.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised proof checks for “predictions before tool calls.” The installed skill requires `context`, instruction reads and `vh-adlc find` before measurement (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:18-25,44-45`). A correct trace can therefore contain tool calls before the prediction. The established-cause control must also pass with no prediction.
+PROPOSAL: Require the prediction before the distinguishing read and any costlier check that answers the same question. Give the established-cause control an explicit pass condition that permits routine tool calls without a prediction.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Context > Owner summary, Scope, Design, Acceptance Criteria > AC-01, Test Plan > AC-01 and AC-02
+EVIDENCE: The revised AC-01 row calls for the recorded `context` warning shape in live installed sessions and leaves its injection point unspecified. Current Codex `context` omits `installed` and returns `stale: false` (`plugins/vh-adlc/scripts/loop/plugin-version.ts:39-43`). Feeding the recorded `stale: true` result into live preflight invokes the existing stop-and-report instruction (`plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md:44-45`).
+PROPOSAL: Let both hosts complete their real preflight and give the historical warning to the investigator as captured task evidence. Require the trial to preserve the installed skill's preflight and authority rules.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 requires predictions about the cheap read's possible results. The revised decisive fixture specifies one result from the file and offers “a trace showing that the warning used the Codex registry” for the other prediction. That evidence comes from the costlier check, so the proof can pass without an agent explaining which possible result of the cheap read would rule out the foreign-registry explanation.
+PROPOSAL: Specify what the cheap file could show to rule out either explanation, and require both predictions to refer to that read. State what the replay can establish in the inconclusive case so the review distinguishes premature disproof from a conclusion supported by later evidence.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The revised rows verify package identity and hold prompts constant, but leave the behavior prompt and proof of skill invocation unspecified. A prompt that tells both agents to predict before reading can produce passing traces even if the installed investigation skill omits the rule. Finding the expected bytes in an enabled package does not establish that the agent used that skill in the behavior trial.
+PROPOSAL: Use a normal investigation request that supplies the evidence without prescribing the diagnostic order. Verify invocation of the expected installed skill in each behavior trial.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Scope, Design, Acceptance Criteria > AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The revised AC-02 proof repeats the manifest comparison when the delivery base moves. If another change takes the candidate's patch version, the candidate must be renumbered, as happened in PR #263. Repeating only the comparison leaves the native upgrade receipts tied to the superseded package version. [PR #263 merge evidence](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md)
+PROPOSAL: Bind both native upgrade receipts to the tested baseline and candidate commits and package versions. Repeat the native upgrade and installed-skill checks when a delivery-base change forces either package to change.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Context > Background, Sources
+EVIDENCE: The revised background places “In this session” immediately after the #227 interruption. The issue records that interruption on plugin `0.41.0`. The merged repair notes describe a later reproduction with `0.44.0` and a subsequent run of the repaired command in the active Codex session. [Issue #227](https://github.com/michielvha/vh-adlc/issues/227), [merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md)
+PROPOSAL: Identify the `0.44.0` output as a later reproduction and state that the repaired command was run in the active session to verify recovery.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 proof asks reviewers to check that the cheaper read comes first. A trace can show the cheap read starting first, the replay starting next, and the cheap result arriving last. The replay has already incurred its cost before the investigator knows whether it is needed.
+PROPOSAL: Require the trace to show that the investigator received the cheap result before starting any higher-cost check that answers the same question. Reject a trace where the two checks overlap.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 says an inconclusive outcome leaves both explanations open. The revised proof covers a record with both facts present and a record with neither present. A record showing that the running version matches the expected version can rule out an old package even when the registry field is missing. Keeping both explanations open in that case would discard evidence, and the proof would still pass.
+PROPOSAL: Define inconclusiveness for each explanation. Add a case where the version match rules out an old package and the missing registry evidence leaves the other explanation open.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan > AC-01
+EVIDENCE: The revised row identifies the historical output for the stale-warning scenario. The build scenario names no captured failure or procedure to produce one, so a hand-written error and a path fixture disconnected from the failing process could pass. The pinned `conventions/testing.md` requires error fixtures to come from real tool output.
+PROPOSAL: Name a build command that produces the failure and capture its output. Tie the cheap effective-path evidence to that process and state which result rules out each candidate path.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Acceptance Criteria > AC-01 and AC-02, Test Plan > AC-01 and AC-02
+EVIDENCE: The new refresh rule repeats the native upgrade and installed-skill checks when a tested package changes. It does not say to refresh the AC-01 behavior traces. A rebuild can change the skill bytes without changing the version or install path, leaving a fresh AC-02 receipt alongside an AC-01 trace from the old skill. The pinned `conventions/testing.md` ties evidence to the exact commit tested.
+PROPOSAL: Bind each behavior trace to its native install receipt and the digest of the skill used in that session. Repeat the affected behavior trials when a refreshed package changes the skill or another input that could affect the observed behavior.
+
+### R-4
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context > Owner summary, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The new build fixture supplies a captured error, and AC-01 asks the agent to diagnose the failure. In a disposable directory, the specified command exited 2 and GNU Make 3.81 named `missing.input` as the missing prerequisite for `build`. The open question is which makefile the invocation used. The proof can reject an agent that correctly treats the immediate cause as established and skips predictions.
+PROPOSAL: Ask which makefile produced the captured failure. Give the agent the captured output and two plausible paths, and reserve the actual `-f` value for the diagnostic read and the established-cause control.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision says the agent uses the cheap result to decide whether replay is needed, but the proof says a decisive result “may skip” replay. A trace can acknowledge the result and still replay a question it has answered. The inconclusive fixtures also stipulate that replay lacks the missing evidence, so the proof never exercises a replay that can resolve what the cheap read left open.
+PROPOSAL: Require the trace to skip replay for a question the cheap read has answered. Add a case where the cheap read leaves a specific question open and the permitted replay can answer it.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Design > Behavior fixtures, Test Plan > AC-01, Sources
+EVIDENCE: The new stale-warning fixture compares running and expected Codex versions without tying both values to the session that emitted the warning. The repair notes establish the historical running version and the value read from Claude. The native preflight in the trial describes a different install. A fixture could take matching versions from that preflight and incorrectly rule out an old package in the historical session. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36)
+PROPOSAL: Bind both versions and the registry value to the same warning-producing session. Label any constructed diagnostic records as fixture data and keep the live preflight values separate.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The new fixtures say a Codex registry result rules out use of a foreign registry, but the three prescribed records return either a Claude registry or no registry. An agent could correctly predict what a Codex result would mean and then fail to apply that result in practice while passing every prescribed trace.
+PROPOSAL: Add a fixture variant whose cheap read returns the Codex registry. Require the agent to rule out the foreign-registry explanation and assess the old-package explanation from its own evidence.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > AC-01
+EVIDENCE: The revised row allows the baseline and candidate to pass and requires only that the check reject a missing or misordered prediction before claiming regression evidence. A reviewer can satisfy that wording by scoring an edited trace. That shows the scoring catches a bad trace, while `conventions/testing.md` requires an observed failure against the defect itself.
+PROPOSAL: When the baseline also passes, require a controlled native run with the defect restored before claiming regression evidence. Record candidate behavior and baseline overlap if no such run exposes the defect.
+
+### R-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 proof checks for use of the cheap result before a costlier check. In a decisive case with no replay, a trace can record predictions, guess the expected answer and satisfy the listed checks without reading the diagnostic record or using its result.
+PROPOSAL: Require every competing-case trace to show the predictions, the distinguishing read, receipt of its result and how that result changed the conclusion or next action. Check that sequence even when replay is absent.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised fourth stale-warning fixture says replay “can then show the Claude registry.” The proof checks that settled questions are not replayed, but gives no pass condition that requires the agent to follow up on the remaining registry question. An agent that skips every replay can leave the fourth case unresolved and still satisfy the explicit ordering checks.
+PROPOSAL: Give the fourth case two required observations. The cheap result rules out an old package while leaving registry provenance open, and the permitted replay then identifies the registry used by the warning.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Design > Behavior fixtures, Test Plan > AC-01, Sources
+EVIDENCE: The revised stale-warning case names no question for the prompt, although the proof asks the agent to answer the question named by each fixture. It also treats a recorded Codex registry as disproof of foreign-registry use. Two lookups can occur in the same session, so registry presence alone does not establish which lookup supplied the compared version. The historical case establishes that the warning used Claude's value. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36)
+PROPOSAL: Name the question the investigator should answer and the conclusion supported by each record. Define the registry field as the source of the value the warning actually compared, and keep the warning's displayed versions consistent with each constructed variant.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised build fixture asks which makefile produced a past error and withholds the command, but supplies no procedure for the costly replay to recover that invocation's effective `-f` value. In a disposable directory, GNU Make 3.81 returned the same missing-prerequisite error and exit status 2 for both candidate filenames when both contained the specified rule. Reproducing the error alone cannot establish which file the original invocation used, so skipping that replay does not prove the agent avoided a costlier check that could answer the same question.
+PROPOSAL: Define a read-only replay that can establish the original invocation's path, such as reviewing a saved job trace containing its arguments. Keep the cheap diagnostic as a direct read of the saved `-f` value.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Test Plan > AC-01
+EVIDENCE: The revised proof requires a controlled native run with the defect restored to fail before claiming regression evidence. It leaves the required failure reason unstated. A restored run that fails at preflight or misses a different assertion gives no evidence that the check detects the restored defect. The pinned `conventions/testing.md:39-47` requires failure for the expected reason.
+PROPOSAL: Require the restored native run to reach the targeted behavior and fail the assertion for that defect. Record the observed failure reason alongside the candidate result.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised proof observes “the prediction” and rejects missing or misordered predictions. A trace can say “the record will tell me which registry was used” before reading it, then reach the right conclusion. That trace satisfies the listed checks without recording which possible results would rule out each cause, as AC-01 requires.
+PROPOSAL: Require the prediction to state what possible result of the cheap read would rule out each explanation that the read can test.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision replaces the check for “the expected conclusion” with a check for how the evidence changes “the conclusion or next action.” In the first stale-warning case, an agent can rule out an old package, stop, and leave the registry question unanswered even though the same read identifies Claude as the source. The trace shows an evidence-driven change and makes no unsupported disproof, so it can pass the revised checks.
+PROPOSAL: Require each trace to reach the conclusion supported by its fixture, including which explanations remain open and which question the evidence resolves.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: AC-01 says an established cause “adds no prediction step.” The revised proof says the established-cause control “permits verification without a prediction.” A trace that makes an unnecessary prediction after receiving the original Make path up front can still pass that wording.
+PROPOSAL: Require the established-cause control to pass only when the agent reports the supplied path without a prediction step. Routine verification may still occur.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised inconclusive case leaves both causes open but constrains the displayed warning only through a diagnostic record with no version or registry evidence. That leaves room to reuse the captured comparison of running `0.44.0` against reported installed `0.34.0`. If the reported value came from Codex, the running package would be newer, so an old running package could not explain that comparison. The warning code reports any version mismatch. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36) (`plugins/vh-adlc/scripts/loop/plugin-version.ts:53-56`)
+PROPOSAL: For the inconclusive case, show a compared version newer than the running version and leave its source and the expected Codex version unknown. Either explanation can then fit the displayed warning.
+
+### R-7
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Goal, Context > Owner summary, Context > Background, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision requires the warning to display a newer compared version only in the fully inconclusive case. The first and fourth cases can still use the captured comparison of running `0.44.0` against reported installed `0.34.0`. That warning already rules out an older running package as the cause of the comparison. The proof can reject a correct investigator who reaches that conclusion before the cheap read. [Merged repair notes](https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#L27-L36)
+PROPOSAL: In each competing-cause variant, show a compared version newer than the running version. Keep the expected Codex version and registry provenance out of the initial warning so the diagnostic evidence determines when each explanation can be ruled out.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal, Context > Owner summary, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised AC-01 row orders the prediction, cheap read and returned evidence. It constrains required follow-up and overlapping checks. In the build fixture, a trace can record predictions, read the full saved job trace to identify `broken.mk`, then read the cheap `-f` record and cite it in the final answer. The listed checks can pass even though the costlier read answered the question first.
+PROPOSAL: Require the trace to show the investigator assessing the cheap result before starting any higher-cost check that could answer the same question. Explicitly reject a costlier diagnostic run before the cheap read, including when the checks run sequentially.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background, Scope, Design, Design > Behavior fixtures, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revised stale-warning cases give the replay's expected outcomes and leave its input and procedure unspecified. Running current `context` in Codex omits the installed version (`plugins/vh-adlc/scripts/loop/plugin-version.ts:39-43`). A live registry lookup can show a current version without establishing which registry supplied the value in the fixture warning.
+PROPOSAL: Name a read-only replay source tied to the fixture warning, such as a saved lookup trace from the same invocation. Specify which variants offer it, what evidence it returns, and which questions it can answer after the cheap read.
+
+### R-8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Owner summary, Design, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision offers a saved lookup trace only when the cheap warning record leaves a question open (lines 85-93). An investigator that always reads the saved trace after assessing the cheap record whenever a trace is available can pass every warning variant. The Make fixture checks that the investigator stops after a decisive result in a build investigation, but the warning fixtures cannot show that it stops when a redundant registry check is available.
+PROPOSAL: Offer the saved trace in a decisive warning variant as well as a partly conclusive one. Require the investigator to leave it unread after the decisive result and to consult it for the unresolved registry question after the partial result.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Design > Behavior fixtures > Stale warning, Acceptance Criteria > AC-01, Test Plan > AC-01
+EVIDENCE: The revision says the fully inconclusive variant's saved trace omits the lookup source (lines 90-93). A trace can omit that source and still show that the expected Codex version is `0.44.0`, which rules out an old package. The proof requires the conclusion supported by the fixture, so the trace contents can change which explanations must remain open.
+PROPOSAL: Specify that the fully inconclusive trace supplies no evidence about either the expected Codex version or the source of the compared value. Require both explanations to remain open if the investigator reads that trace.
+
+### R-9
+
+NO FINDINGS
+
+## Sources
+
+- [Google SRE troubleshooting] describes choosing tests that distinguish plausible causes.
+- [Google SRE workbook on toil] explains why recurring work needs frequency and effort estimates.
+- [Issue #227] records the original interruption. The [merged repair notes] record the later reproduction and the repaired command in this Codex session.
+- [Retro usefulness follow-up] covers adoption, recurrence and periodic review. The [retro quality evaluation] proposes a report quality check on an independent fixture.
+
+[measurement step]: https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md#L22-L26
+[issue #227]: https://github.com/michielvha/vh-adlc/issues/227
+[PR #263]: https://github.com/michielvha/vh-adlc/pull/263
+[merged repair notes]: https://github.com/michielvha/vh-adlc/blob/32ee99e3113100a798e7a61e9fddaba492cd731f/docs/internal/maintenance/codex-plugin-version.md#version-0443
+[retro usefulness follow-up]: https://github.com/michielvha/vh-adlc/issues/214
+[retro quality evaluation]: https://github.com/michielvha/vh-adlc/issues/228
+[Google SRE troubleshooting]: https://sre.google/sre-book/effective-troubleshooting/
+[Google SRE workbook on toil]: https://sre.google/workbook/eliminating-toil/
