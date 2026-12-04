@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { aclProblem, save as saveRecord } from "../../../plugins/vh-adlc/scripts/retro/save";
 import { cli, machine, record, run, scratchRoots } from "./report";
@@ -230,4 +230,25 @@ test("recurs takes 50 report names and refuses 51 (R-29 F-14)", () => {
   const dir = join(scratch.make("recurs-limit"), "reports");
   expect(save(dir, record([machine({ status: "recurring", recurs: names(50) })])).body.status).toBe("saved");
   expect(save(dir, record([machine({ status: "recurring", recurs: names(51) })])).body.status).toBe("refused");
+});
+
+test("under a umask that blocks nested creation, each level is made owner-only before the next (R-31 F-15)", () => {
+  const root = scratch.make("nested-umask"), dir = join(root, "a", "b", "reports");
+  try {
+    const result = save(dir, record(), "0300");
+    expect(result.body.status).toBe("saved");
+    for (const folder of [join(root, "a"), join(root, "a", "b"), dir]) expect((statSync(folder).mode & 0o777).toString(8)).toBe("700");
+  } finally {
+    for (const folder of [join(root, "a"), join(root, "a", "b"), dir]) if (existsSync(folder)) chmodSync(folder, 0o700);
+  }
+});
+
+test("a temporary name that already exists is left in place, not removed by the cleanup (R-31 F-16)", () => {
+  const dir = join(scratch.make("tmp-collision"), "reports");
+  mkdirSync(dir, { mode: 0o700 });
+  const taken = join(dir, ".000000000000.tmp");
+  writeFileSync(taken, "not ours", { mode: 0o600 });
+  const result = saveRecord(dir, record(), new Date(), undefined, () => "000000000000");
+  expect(result.status).toBe("unsaved");
+  expect(readFileSync(taken, "utf8")).toBe("not ours");
 });

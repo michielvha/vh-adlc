@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, closeSync, fchmodSync, fstatSync, fsyncSync, linkSync, mkdirSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, mkdirSync, openSync, realpathSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { canonical, checkRecord, FORMAT, type MachineCandidate } from "./record";
 
@@ -21,7 +21,7 @@ function errorCode(error: unknown): string | undefined {
 // Check the record against its fixed alphabets, then write its canonical form through an owner-only
 // temporary file that is linked to a free name and never renamed over a report. A refusal names the
 // field, never the value, and nothing saved holds prose (owner decision 2026-11-28, "101 b").
-export function save(folder: string, input: string, now = new Date(), sync: (folder: string) => void = syncFolder): SaveResult {
+export function save(folder: string, input: string, now = new Date(), sync: (folder: string) => void = syncFolder, temporaryId: () => string = () => randomBytes(6).toString("hex")): SaveResult {
   const checked = checkRecord(input);
   if (!checked.ok) return { status: "refused", reason: checked.reason };
   const text = canonical(checked.candidates);
@@ -29,7 +29,15 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
   let temporary: string | undefined;
   let result: SaveResult;
   try {
-    const created = mkdirSync(folder, { recursive: true, mode: 0o700 });
+    // One level at a time, each made owner-only before the next, so a umask that would stop the owner
+    // entering a new folder cannot block the level below it (R-31 F-15).
+    const missing: string[] = [];
+    for (let path = folder; !existsSync(path); path = dirname(path)) missing.unshift(path);
+    for (const path of missing) {
+      mkdirSync(path, { mode: 0o700 });
+      chmodSync(path, 0o700);
+    }
+    const created = missing[0];
     if (created === undefined) checkFolder(folder);
     // Every folder save made, and the report folder itself, lose any inherited access-control entries.
     if (created !== undefined) {
@@ -40,8 +48,10 @@ export function save(folder: string, input: string, now = new Date(), sync: (fol
         ownerOnly(path);
       }
     }
-    temporary = join(folder, `.${randomBytes(6).toString("hex")}.tmp`);
-    const handle = openSync(temporary, "wx", 0o600);
+    // The temporary file is ours to remove only once our exclusive creation succeeded (R-31 F-16).
+    const candidate = join(folder, `.${temporaryId()}.tmp`);
+    const handle = openSync(candidate, "wx", 0o600);
+    temporary = candidate;
     try {
       // Whatever the umask, the record is readable and writable by its owner and no one else (R-29 F-07).
       fchmodSync(handle, 0o600);

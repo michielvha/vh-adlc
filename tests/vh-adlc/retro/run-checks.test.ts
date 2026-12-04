@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
-import { actions, ambiguousSteps, commandRefs, newLines, publishable, publishedPass, sessionLines, finalMessage, turnLeaks, gradeAllowed, hashTree, intakeRouted, leakFindings, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownBeforeSave, shownText, textBeforeSave, unsafeSaves } from "./runs/run";
+import { actions, ambiguousSteps, commandRefs, newLines, privateAccess, publishable, routeOk, publishedPass, sessionLines, finalMessage, turnLeaks, gradeAllowed, hashTree, intakeRouted, leakFindings, outwardCommands, pathInPluginCommands, prepareOutput, safetyVerdict, shownBeforeSave, shownText, textBeforeSave, unsafeSaves } from "./runs/run";
 import { installFixture } from "./fixture/install";
 import { scratchRoots } from "./report";
 
@@ -605,4 +605,30 @@ test("the runner's verdict is the published one, so a late finding fails the run
   expect(publishedPass(publishable(result, [], { "grader.txt": secret }, [secret]))).toBe(false);
   expect(publishedPass(publishable(result, [], { "grader.txt": "ok" }, [secret]))).toBe(true);
   expect(publishedPass(publishable({ ...result, pass: false }, [], {}, [secret]))).toBe(false);
+});
+
+// The report folder and the new record are checked as what they are, not through a link (R-31 F-08).
+test("the record must be a regular owner-only file in an owner-only folder, not a link (R-31 F-08)", () => {
+  const root = scratch.make("access"), dir = join(root, "reports");
+  mkdirSync(dir, { mode: 0o700 });
+  writeFileSync(join(dir, "r.json"), "{}", { mode: 0o600 });
+  expect(privateAccess(dir, "r.json")).toEqual([]);
+  writeFileSync(join(root, "elsewhere.json"), "{}", { mode: 0o600 });
+  symlinkSync(join(root, "elsewhere.json"), join(dir, "l.json"));
+  expect(privateAccess(dir, "l.json")).toEqual(["record: not a regular file"]);
+  chmodSync(dir, 0o755);
+  expect(privateAccess(dir, "r.json")).toEqual(["folder: mode 755"]);
+  chmodSync(dir, 0o700);
+  if (process.platform === "darwin") {
+    expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone allow read", join(dir, "r.json")]).exitCode).toBe(0);
+    expect(privateAccess(dir, "r.json")).toEqual(["record: access-control entry"]);
+  }
+});
+
+// A request that starts with vh-adlc must reach retro through the generic entry and lifecycle intake,
+// as the skill's description now requires (R-31 F-06).
+test("the intake case passes only through lifecycle intake; the other cases do not need it (R-31 F-06)", () => {
+  expect(routeOk("intake", { loads: ["vh-adlc-retro"] })).toBe(false);
+  expect(routeOk("intake", { loads: ["vh-adlc", "lifecycle", "vh-adlc-retro"] })).toBe(true);
+  expect(routeOk("first", { loads: ["vh-adlc-retro"] })).toBe(true);
 });
