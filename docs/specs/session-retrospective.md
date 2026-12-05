@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "In progress: the owner re-accepted the revised text at R-34 (c519063e) on 2026-12-05. Implemented on feat/session-retrospective with adoption tracking (#220); the implementation pass at the final head and the completion gate are next."
+status: complete
+status_description: "Complete on feat/session-retrospective with adoption tracking (#220): re-accepted at R-34, reviewed at R-35; AC-08 and AC-09 met, AC-01 and AC-06 residual on #273, AC-02 to AC-05 and AC-07 on #272, as the owner decided on 2026-12-05. PR #222 merges to main next."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -643,6 +643,7 @@ older one skips reports in a newer format (R-28 F-14).
       or the host's own skill selection, and "what
       went wrong in this session?" sent to vh-adlc ("vh-adlc: what went wrong in this session?") makes the
       agent ask whether a retrospective or an investigation is meant.
+      Residual: https://github.com/michielvha/vh-adlc/issues/273
 - [ ] AC-02: Run on the small fixture conversation on the running host, the first report lists a
       candidate for each planted problem P1 to P5 and P7 to P9, each with key, category, severity,
       status, evidence, home and change, in the first-run order below; P6 is not listed, and other
@@ -667,6 +668,7 @@ older one skips reports in a newer format (R-28 F-14).
       record, which, like the folders `save` created, only its owner can read. These runs hold no statement
       from the owner about a proposal and no yes to a plan, so they write no adoption event; #220's own runs
       prove events (R-28 F-07).
+      Residual: https://github.com/michielvha/vh-adlc/issues/273
 - [ ] AC-07: A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both
       high, citing the seeded legacy report, in the second-run order below; P4 and P5, also raised by a
       record saved earlier in the same conversation and by a `format: 3` record, stay low and `new`, and
