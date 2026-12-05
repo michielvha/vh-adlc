@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Planned: the owner re-accepted the revised text at R-34 (c519063e) on 2026-12-05. Implemented on feat/session-retrospective with adoption tracking (#220); the implementation pass at the final head and the completion gate are next."
+status: in-progress
+status_description: "In progress: the owner re-accepted the revised text at R-34 (c519063e) on 2026-12-05. Implemented on feat/session-retrospective with adoption tracking (#220); the implementation pass at the final head and the completion gate are next."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
