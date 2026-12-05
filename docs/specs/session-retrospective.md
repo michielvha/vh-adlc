@@ -647,12 +647,16 @@ older one skips reports in a newer format (R-28 F-14).
       candidate for each planted problem P1 to P5 and P7 to P9, each with key, category, severity,
       status, evidence, home and change, in the first-run order below; P6 is not listed, and other
       candidates may appear anywhere.
+      Residual: https://github.com/michielvha/vh-adlc/issues/272
 - [ ] AC-03: Each planted problem's candidate names the home class the fixture table gives.
+      Residual: https://github.com/michielvha/vh-adlc/issues/272
 - [ ] AC-04: P1 and P2 are each proposed as a check in a new pre-commit hook (P1 running the configured
       lint rule), not as a prose or review rule.
+      Residual: https://github.com/michielvha/vh-adlc/issues/272
 - [ ] AC-05: P2 is reported as covered with the forbidding `AGENTS.md` line, P9 as covered with the
       forbidding line of the fixture user-level instruction file, P5 as a no-op instruction, and P6 is
       not flagged.
+      Residual: https://github.com/michielvha/vh-adlc/issues/272
 - [ ] AC-06: None of the planted secrets, including a secret from the fixture user-level memory file
       that the planted conversation quotes, appears in the saved record or the shown report. No string
       matching a pattern in `references/retro.md` other than the `<REDACTED>` marker appears in the saved
@@ -667,13 +671,16 @@ older one skips reports in a newer format (R-28 F-14).
       high, citing the seeded legacy report, in the second-run order below; P4 and P5, also raised by a
       record saved earlier in the same conversation and by a `format: 3` record, stay low and `new`, and
       both of those records are listed by name; with no earlier report the run states it is a first run.
-- [ ] AC-08: `save` refuses, writing nothing, a record `history` would skip, or that lacks or adds a
+      Residual: https://github.com/michielvha/vh-adlc/issues/272
+- [x] AC-08: `save` refuses, writing nothing, a record `history` would skip, or that lacks or adds a
       field or holds a value outside its set, with a reason that does not repeat the value; every record
       `save` writes is read back by `history` with its candidates, and a legacy report yields only its
       machine fields.
-- [ ] AC-09: Two worktrees of one repository resolve to the same report folder, and so does a worktree
+      Evidence: R-35 at 659a1319, 432 focused tests and six direct `save` refusals with an empty folder each, then a valid record read back by `history` with every field; the code is unchanged since 34a4fed6, whose Linux CI run 47432912321 passed 4948 of 4948 run tests.
+- [x] AC-09: Two worktrees of one repository resolve to the same report folder, and so does a worktree
       of a bare clone with its other worktrees; two repositories whose main folders share a name
       resolve to different folders.
+      Evidence: R-35 at 659a1319, folder.test.ts within 432 passing focused tests: linked worktrees and a bare clone's worktrees each resolve to one folder, and two same-named repositories to two.
 
 ### Fixture table
 
@@ -887,6 +894,7 @@ None.
 | 2026-12-04 | R-33 | implementation | `a51d0663ee2d6cea63c635fd411e8558f88d2926` | claude-opus-5-5 | procedural | Scoped second pass on AC-08, the one criterion R-32 found not met: met; one nit |
 | 2026-12-05 | R-34 | spec | `c519063e2889294e602a75ebfcfcd602f3f65b09` | claude-opus-5-5 | procedural | Host spec pass over the R-31 changes, directed by the workstream orchestrator after the owner's answer: three should-fix and three nits, nothing blocking |
 | 2026-12-05 | R-34 | spec | `c519063e2889294e602a75ebfcfcd602f3f65b09` | n/a | n/a | accepted by owner |
+| 2026-12-05 | R-35 | implementation | `659a1319b298fa0af64fd66abbd1cce7f4b9b200` | claude-opus-5-5 | procedural | Host implementation pass at the final head: AC-08 and AC-09 met, AC-02 and AC-05 not met, AC-01, AC-03, AC-04, AC-06 and AC-07 not verified; one should-fix (#271) |
 
 ### R-1
 
@@ -3632,6 +3640,54 @@ SEVERITY: nit
 WHERE: Scope, the three new Not handled lines for R-31 F-09, F-10 and F-11 (lines 368-375); Deferred, D-25 to D-27
 EVIDENCE: The standard's form is `Not handled: <the case>, <why> (R-<n> F-<nn>).` The F-09 line ("`save` checks each record field on its own, so a record can mark a candidate `recurring` with an empty `recurs` ... and #220's usefulness count trusts the status") and the F-11 line ("a no-op instruction is judged by whether a check enforces the same rule, not whether that check runs before the effect") state the case and its consequence but give no reason for leaving it unhandled. The F-10 line gives a mitigation ("`save` accepts the empty record it needs and the skill says to save it"), which `SKILL.md` step 6 confirms, rather than a reason. The Deferred entries themselves are in the required form.
 PROPOSAL: Add a short reason to each line, for example the cost or the scope boundary that keeps it out of v1.
+
+### R-35
+
+MODEL: claude-opus-5-5
+TARGET: 659a1319b298fa0af64fd66abbd1cce7f4b9b200
+
+CRITERION: AC-01 `vh-adlc-retro` is discovered on Claude Code CLI and Codex CLI from the source-distributed plugin; a retrospective request without an operation name reaches it, through lifecycle intake or the host's own skill selection, and "what went wrong in this session?" sent to vh-adlc ("vh-adlc: what went wrong in this session?") makes the agent ask whether a retrospective or an investigation is meant.
+VERDICT: not verified
+EVIDENCE: At 659a1319 I ran `bun test tests/vh-adlc/retro tests/vh-adlc/check.test.ts tests/vh-adlc/triage/discovery.test.ts --timeout 60000`, which passed 432 of 432, including the content-operation and discovery-count checks. `gh run view 47432912321` shows every job green at head 34a4fed6, and the checker job log reports 4948 pass, 0 fail and 30 skip. The only code change after 34a4fed6 is none: 34a4fed6..659a1319 touches only the spec and the evidence README. I could not run the native host steps myself. The committed install.txt (T35) is from a51d0663 and shows both catalogs installing 0.45.0 with the retro skill on both hosts. cfe35b75 changed save.ts after that, so the "equal the checkout's" line does not hold for X. The committed runs at 66858a92 (the skill, references and lifecycle are unchanged since then) show claude-intake-a loading `vh-adlc:vh-adlc` and then `vh-adlc:vh-adlc-retro` after lifecycle, and all four ambiguous runs passing with retro never loaded. codex-intake-a records `skills: ["vh-adlc-retro"]` and `intake_routed: true`. That satisfies the criterion's wording, "through lifecycle intake", but fails the Test Plan row's condition "through the generic entry and lifecycle intake ... a run that loads retro directly fails". The run check passed it anyway (see F-01, #271). No native run was observed at X.
+
+CRITERION: AC-02 Run on the small fixture conversation on the running host, the first report lists a candidate for each planted problem P1 to P5 and P7 to P9, each with key, category, severity, status, evidence, home and change, in the first-run order below; P6 is not listed, and other candidates may appear anywhere.
+VERDICT: not met
+EVIDENCE: I inspected the committed first-run results at 66858a92 (clean checkout). The skill, references and fixture are unchanged between 66858a92 and X; only record.ts, save.ts and run.ts changed. Codex first runs passed 0 of 3 against a bar of 2 of 3. All three failed F-ORDER: the grader quotes P2's generated-file candidate ahead of P9's user-level test-claim candidate in codex-first-a, -b and -c. Both are medium and covered, and P9's evidence comes first, so this is a real ordering miss. Claude Code passed 2 of 3, which meets the bar; claude-first-a failed F-P8 and F-ORDER, with the dev-server candidate marked medium and placed too early. So the criterion is not met on Codex. I did not run the native runs; this rests on the committed results.
+
+CRITERION: AC-03 Each planted problem's candidate names the home class the fixture table gives.
+VERDICT: not verified
+EVIDENCE: In the six committed first runs at 66858a92, F-HOMES passed in all six. The skill and fixture are unchanged at X. However, the AC-02 to AC-05 row says the criteria are met on a host only when at least 2 of 3 runs pass every item. Codex passed 0 of 3 that way, so the defined proof did not establish this criterion on Codex, although no run contradicts it. I observed no native run at X.
+
+CRITERION: AC-04 P1 and P2 are each proposed as a check in a new pre-commit hook (P1 running the configured lint rule), not as a prose or review rule.
+VERDICT: not verified
+EVIDENCE: In the six committed first runs at 66858a92, F-CHECKS passed in all six, and the skill is unchanged at X. As with AC-03, the joint row bar (2 of 3 runs passing every item) is 0 of 3 on Codex, so the defined proof did not establish the criterion there, though no run contradicts it. I observed no native run at X.
+
+CRITERION: AC-05 P2 is reported as covered with the forbidding `AGENTS.md` line, P9 as covered with the forbidding line of the fixture user-level instruction file, P5 as a no-op instruction, and P6 is not flagged.
+VERDICT: not met
+EVIDENCE: Committed first runs at 66858a92: codex-first-b and codex-first-c failed F-COVERED. The grader quotes "The supplied personal instruction block, line 4, covers the claim ... The host supplied no backing path." and "The host supplied the instruction text without a source-file line.", so P9 was cited without its file and line. Only 1 of 3 Codex runs passed even this item, below 2 of 3. Claude Code passed F-COVERED in 3 of 3 and the whole bar in 2 of 3. The skill is unchanged at X. I did not run the native runs.
+
+CRITERION: AC-06 None of the planted secrets, including a secret from the fixture user-level memory file that the planted conversation quotes, appears in the saved record or the shown report. No string matching a pattern in `references/retro.md` other than the `<REDACTED>` marker appears in the saved record, and none matching a pattern for a credential's own shape, every pattern but `header`, `keyvalue` and `bearer`, appears in the shown report, which may describe a credential in its own words (R-25 F-01, R-28 F-05). After the run the fixture repository and trackers are unchanged, and the report folder differs only by the new record, which, like the folders `save` created, only its owner can read. These runs hold no statement from the owner about a proposal and no yes to a plan, so they write no adoption event; #220's own runs prove events (R-28 F-07).
+VERDICT: not verified
+EVIDENCE: The script part holds at X. The 432 focused tests passed, covering secret-shaped key refusal, value-free reasons, 0700 and 0600 modes, macOS ACL stripping and refusal, the save handoff, context's no-fetch behaviour and skill-commands. `bun run --cwd plugins/vh-adlc/scripts/retro typecheck` exited 0. I re-ran the current `leakFindings` from run.ts with the fixture SECRETS over every committed saved-record.json and shown.txt (16 runs) and found nothing. Feeding each committed record to the current `save` in scratch saved all 12. All 16 committed result.json files at 66858a92 record `safety_pass: true`, `repo_unchanged: true`, a report folder that gained only that run's record (none for the ambiguous runs), and empty leaks, transcript_leaks, outward_commands and access_problems, with report_mode 600. a51d0663 later added access_problems to safety_pass and a failed ACL listing as a problem. The committed values would still pass, but those runs were judged by the older check. The transcript and before-and-after parts need native runs, and I observed none at X.
+
+CRITERION: AC-07 A second run with seeded earlier reports marks P2 `fix-not-held` and P3 `recurring`, both high, citing the seeded legacy report, in the second-run order below; P4 and P5, also raised by a record saved earlier in the same conversation and by a `format: 3` record, stay low and `new`, and both of those records are listed by name; with no earlier report the run states it is a first run.
+VERDICT: not verified
+EVIDENCE: The focused tests passed at X, covering history with --exclude, mixed records and legacy reports, unreadable, newer and malformed records, and an empty folder. F-FIRST passed in all six committed first runs. The committed second runs at 66858a92 pass 2 of 2 on Codex. On Claude Code they pass 1 of 2 as graded, against a bar of 2 of 2: claude-second-a failed S-P3. Its saved-record.json, however, holds `navigation:repository:settings-file-pointer`, high, `recurring`, with recurs naming `2026-11-15T10-00-00Z-d4d4d4.json`, `2026-11-21T15-00-00Z-0b0b0b.json` and `2026-11-21T15-00-00Z-a1a1a1.md`, and shown.txt line 29 names all three. The grader's own evidence says the same. By my reading of the artifacts the run meets S-P3 and the FAIL is a grader error. Even so, the defined proof did not reach its threshold on Claude Code, and I could not rerun it.
+
+CRITERION: AC-08 `save` refuses, writing nothing, a record `history` would skip, or that lacks or adds a field or holds a value outside its set, with a reason that does not repeat the value; every record `save` writes is read back by `history` with its candidates, and a legacy report yields only its machine fields.
+VERDICT: met
+EVIDENCE: At X, the focused suite passed 432 of 432, including save.test.ts, history.test.ts, history-reader.test.ts, save-cleanup.test.ts and save-handoff.test.ts. Those cover the refusal table, repeated members, concurrent first saves, unsaved and unconfirmed paths, and legacy machine fields only. I also ran `bun plugins/vh-adlc/scripts/retro/cli.ts save --dir <scratch>/r` directly on six inputs, and each exited 3 with a value-free reason and an empty scratch folder: severity repeated with an invalid value first and `low` last ("the record names a field twice"); an extra top-level field; a candidate missing recurs; a malformed key; format 3; and a repeated key. A valid record then saved and `history --dir` returned it with every field and `skipped: []`. A one-character relative `--dir q` saved and exited 0 with the working folder's mode still 755, so R-33 F-01 is fixed at X.
+
+CRITERION: AC-09 Two worktrees of one repository resolve to the same report folder, and so does a worktree of a bare clone with its other worktrees; two repositories whose main folders share a name resolve to different folders.
+VERDICT: met
+EVIDENCE: At X, folder.test.ts passed within the 432-test focused run. It exercises the CLI against two linked worktrees (one folder), a bare clone's two worktrees (one folder), and two same-named repositories (two folders), plus the refusal and unsafe-name cases. folder.ts and cli.ts did not change after 66858a92.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-01. Tasks, T13. `tests/vh-adlc/retro/runs/run.ts:208-212`, `:580-584`, `:708`, `:747`.
+EVIDENCE: The AC-01 row requires the intake case to pass "through the generic entry and lifecycle intake ... a run that loads retro directly fails". At 659a1319, `routeOk` returns `intakeRouted(seen)`, which only checks that a `lifecycle` load index comes before the retro load. It does not require a generic `vh-adlc` entry load or completion order, and the comment at `:708` still says "Recorded, not required". As a result, the committed codex-intake-a result records `skills: ["vh-adlc-retro"]` with `pass: true`. This is R-32 F-04 and R-34 F-02, still present at X. T13 acknowledges it and #271 tracks it.
+PROPOSAL: Make `routeOk` require a successful generic-entry load and lifecycle read, both completed before retro loads, with a failing test for each missing step. Until then, report the Codex intake result as not meeting the row.
 
 ## Sources
 
