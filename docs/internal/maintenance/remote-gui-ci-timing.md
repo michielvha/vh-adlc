@@ -32,8 +32,10 @@ Affected paths:
 - `plugins/remote-gui/internal/session/tailnet_integration_test.go`
 - this record
 
-Verification inputs: those files, `plugins/remote-gui/go.mod`, `plugins/remote-gui/.golangci.yml`,
-`tests/remote-gui/bun.lock` and `.github/workflows/ci.yml`.
+Verification inputs: everything under `plugins/remote-gui/` and `tests/remote-gui/` (among them
+`go.mod`, `.golangci.yml`, `package.json`, `bun.lock` and the viewer source the tests load), the catalog
+manifests `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json` that the package test
+reads, and `.github/workflows/ci.yml`. R-1's F-01 widened this list after the review; no source changed.
 
 Proposed change:
 
@@ -153,10 +155,56 @@ A replay of every step of the CI remote-gui job ran at `7a31b69d` in the contain
   [#276](https://github.com/michielvha/vh-adlc/issues/276).
   With `-timeout 20m` the package passed in 622.0 s.
 
-The remote-gui CI job on the pushed commit: pending.
+CI run [47575413345](https://github.com/michielvha/vh-adlc/actions/runs/47575413345) at `ad84e96d`: every job passed,
+among them remote-gui.
 
 ## Reviews
 
+### R-1
+
+Target: `ad84e96d2cd1ffbc954d7ba1958343a48c7cb81e`
+Model: gpt-6.2-sol (Codex CLI 0.172.0, `codex exec -m gpt-6.2-sol`, self-reported)
+Isolation: procedural. A private clone on sw-dev, read only, with its own scratch directory; the
+reviewer ran its checks in the CI-matched container image.
+Scope: one verdict per issue from the reviewer's own runs, as the workstream orchestrator directed.
+
+```text
+ISSUE #246: fixed
+
+The original click assertion failed in 4 of 7 base runs and 0 of 7 reviewed runs. In three traced base failures, the click was sent before the bootstrap frame signal. The page reported focus without a pointer-down or click. All four reviewed traces recorded `/bootstrap-ready` before the click and `/bootstrap-click` afterward. The original click assertion still runs. [Base trace](/home/m/rg-flakes/ci2604/review/scratch/out-base/phone-trace/1.log) · [Reviewed trace](/home/m/rg-flakes/ci2604/review/scratch/out-final/phone-trace/1.log)
+
+ISSUE #251: fixed
+
+Chromium missed request 2 in 2 of 12 base runs and 0 of 12 reviewed runs. A traced base failure recorded the final native resize 149 ms into the paused clock, restarting the 150 ms debounce with only 1 ms left to advance. The reviewed test waited for the final resize and kept the timing, geometry, and in-flight assertions. The targeted Firefox test also passed. [Failing resize trace](/home/m/rg-flakes/ci2604/review/scratch/out-base/sizing-short/7.log) · [Reviewed results](/home/m/rg-flakes/ci2604/review/scratch/out-final/driver.log)
+
+ISSUE #250: fixed
+
+With roughly half the candidate ports occupied on `127.0.0.1`, the base supervisor subtest failed 6 of 8 runs and the reviewed subtest passed all 8. The base probe recorded `bind: address already in use` immediately before `tailscale-localapi-failed`. The reviewed fixture served HTTPS on the chosen port at `127.0.0.77` and retained the cleanup and port-reservation assertions. [Base bind trace](/home/m/rg-flakes/ci2604/review/scratch/out-base/go-probe.log) · [Reviewed Go results](/home/m/rg-flakes/ci2604/review/scratch/out-final/go250.log)
+
+The hosted `remote-gui` job passed at `ad84e96d2cd1ffbc954d7ba1958343a48c7cb81e`. My initial `git status` refreshed the clone’s index stat cache. I verified that the staged contents and HEAD still match the reviewed commit. [Hosted job](https://github.com/michielvha/vh-adlc/actions/runs/47575413345/job/145847486041)
+
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `docs/internal/maintenance/remote-gui-ci-timing.md:35`, Definition  
+EVIDENCE: The verification inputs omit `tests/remote-gui/package.json`, which controls the frozen Playwright install and is read directly by `package.test.ts:97`. The list also omits viewer source and catalog manifests exercised by the required checks. A later change to those inputs could leave the record looking current.  
+PROPOSAL: Bind the remote-gui module and test trees, the catalog manifests read by the package suite, and the CI workflow as verification inputs.
+
+FOLLOW-UP: Two reviewed phone runs got past the bootstrap click and timed out tapping the address-bar prompt. One logged the noVNC canvas intercepting the tap. [Tap log](/home/m/rg-flakes/ci2604/review/scratch/out-final/phone/6.log)
+
+FOLLOW-UP: One traced reviewed phone run received the bootstrap click and later failed with `old lease expired before the phase-race assertion`. [Lease log](/home/m/rg-flakes/ci2604/review/scratch/out-final/phone-trace/3.log)
+
+FOLLOW-UP: One traced base phone run timed out before bootstrap while waiting for the noVNC canvas to reach width 390. [Canvas log](/home/m/rg-flakes/ci2604/review/scratch/out-base/phone-trace/2.log)
+```
+
+Disposition: all three issues were found fixed. F-01 is applied to the Verification inputs above, and
+no source changed. The three follow-ups are filed together as
+[#278](https://github.com/michielvha/vh-adlc/issues/278). They appeared while a second container ran the
+same test. The same commit's phone test then passed 40 of 40 runs alone in the container.
+
 ## State
 
-Review pending.
+Locally complete. The required checks were observed, and R-1 found all three issues fixed. Its one
+finding, F-01, changed only the Verification inputs list. That is a Definition change after the review.
+Under the workstream's one-review-per-step direction (#270) it is applied without a second review.
+Source and tests are unchanged since `ad84e96d`.
