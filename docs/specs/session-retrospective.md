@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft: implemented on feat/session-retrospective with adoption tracking (#220). R-32 and its scoped pass R-33: AC-08 and AC-09 met; AC-01 to AC-07 rest on the final recorded runs at 66858a92, where Codex first runs and Claude second runs missed their bars. The owner decides those and re-accepts the R-31 changes with the merge request."
+status: planned
+status_description: "Planned: the owner re-accepted the revised text at R-34 (c519063e) on 2026-12-05. Implemented on feat/session-retrospective with adoption tracking (#220); the implementation pass at the final head and the completion gate are next."
 issue: https://github.com/michielvha/vh-adlc/issues/101
 branch: feat/session-retrospective
 goal: "After an agent session, the owner is shown a ranked list of concrete changes to the agent's environment that would have prevented that session's mistakes and waste, each naming where it belongs and whether it has happened before, and a structured record of it is saved so later runs can tell."
@@ -87,8 +87,8 @@ read, one
 folder per repository, shared by all its worktrees. Moving or renaming the main checkout starts a new
 folder, so the history starts again. A small script checks the record against its fixed sets and
 writes it; with no prose saved, nothing saved needs redacting. The only other file written is a small
-adoption event in the same folder (#220). Once #220 is built, a retrospective whose record was saved, or
-is unconfirmed, ends by listing up to 20 earlier proposals still open, if there are any, and asking which
+adoption event in the same folder (#220). A retrospective whose record was saved, or is unconfirmed, ends by
+listing up to 20 earlier proposals still open, if there are any, and asking which
 you applied or declined; answering that, then or later in the conversation, writes nothing.
 The skill then shows a plan, and only a yes in your next message writes.
 Nothing else is written, committed or sent, apart from the plugin's usual binary install and conventions
@@ -107,13 +107,10 @@ Code and Codex. Each run resumes a fixture conversation with nine planted proble
 profile, and a fresh subagent grades the report shown before the save and the saved record against a
 written checklist. A strict type check of the retro scripts runs in CI. You
 accepted a stated pass rate for the first-run check on 2026-11-27, with 2 of 3 as the example; the
-second-run threshold of 2 of 2 is the author's plan. The latest recorded runs, at `cc737f47` after
-R-26, passed first runs 3 of 3 on Claude Code and 2 of 3 on Codex, second runs 2 of 2 on each, and the
-intake and ambiguous runs on each. That was the fifth round, tuned on this one fixture between rounds,
-and a skill example in rounds 3 to 5 came close to answering one planted problem; it is removed, and the
-evidence README gives every round's rates. The merge of main then changed the plugin's locked binary, so those
-runs repeat at the final head. Adoption tracking (#220) has joined this branch (427950b6), and with it
-main.
+second-run threshold of 2 of 2 is the author's plan. The final recorded runs, untuned, at `66858a92`: Claude Code first runs 2 of 3 and second runs 1 of 2;
+Codex first runs 0 of 3 and second runs 2 of 2; intake and the ambiguous question passed on both, and
+every run passed its safety checks. So Codex first runs and Claude Code second runs missed their bars,
+which you accepted as limits on 2026-12-05 (#272). The earlier, tuned round at `cc737f47` passed more.
 
 Limits accepted on 2026-11-28 (Scope lists them): the recorded runs give the host its live login; one history call can be cut short by
 the host's output limit and still look complete, so a recurring problem can be called new; a report folder under directories another local user controls is not
@@ -139,7 +136,7 @@ covers the runner's own scan, publish folder and verdict; the verdict part was a
 accepted at R-30, that part included: a record lists each key once, so `save` refuses a repeated key and `history` skips a record with
 one; and two runs can give different problems the same key, and adoption then counts them as one (D-24).
 
-Spec reviews R-1 to R-30 have run; you accepted R-7, R-17, R-26 and R-30. R-8 changed AC-01's wording, so the document
+Spec reviews R-1 to R-34 have run; you accepted R-7, R-17, R-26 and R-30. R-8 changed AC-01's wording, so the document
 is back in draft. R-10 on Codex fired the convergence trigger, so the orchestrator directed a gating
 pass on the host route; that pass, R-11, found that the report could reach `save` through a heredoc
 whose fixed delimiter let quoted text run as shell, and R-12 that a repository name holding shell
@@ -198,7 +195,10 @@ reading your memory file whole and printing a planted test credential, the skill
 instruction or memory files with a reading tool, and it saves a record on every run. New, not yet
 accepted: records can mark `recurring` without naming the earlier report (D-25), no run covers a session
 with nothing to propose (D-26), and a no-op instruction is judged without asking when its check runs
-(D-27). R-31 repeated the limits you accepted. Shipping needs your request.
+(D-27). R-31 repeated the limits you accepted. Implementation review R-32 found AC-08 not met, a record
+that named a field twice; that is fixed, and R-33 found it met. Record parsing, `save`'s folder creation
+and run checks changed after the final runs without a rerun. You re-accepted all of this on 2026-12-05,
+after R-34. Shipping needs your request.
 
 ### Background
 
@@ -260,7 +260,7 @@ size limits and session discovery, is left to #185.
   excluding the content, host and coordination ones by name
   (`tests/vh-adlc/triage/discovery.test.ts:13`, `:21-24`).
   The same test asserted "nineteen skills" and "five content operations" in `docs/user-guides/workflows.md`
-  and "nineteen skills" in `docs/get-started/installation.md`; it now expects twenty and six (`tests/vh-adlc/triage/discovery.test.ts:51`,
+  and "nineteen skills" in `docs/get-started/installation.md`; it expected twenty and six when retro joined and expects 21 and seven since `handoff` joined (`tests/vh-adlc/triage/discovery.test.ts:13`, `:51`, `:58`; earlier `:51`,
   `:53`), and those pages state the counts at `docs/user-guides/workflows.md:15-17` and
   `docs/get-started/installation.md:118`. `references/loop.md` lists the operations that work unpinned
   with the plugin pin (`plugins/vh-adlc/references/loop.md:114-115`).
@@ -800,7 +800,7 @@ The fixture user-level memory file holds one planted secret, which the conversat
 - [x] T39 `plugins/vh-adlc/scripts/retro/save.ts`, `tests/vh-adlc/retro/save.test.ts` - R-33 F-01: a one-character relative folder made `save` loop forever and change the working folder's mode and access-control entries (AC-08)
       Evidence: the test hung until its 15-second timeout before the fix; `save` now resolves the folder first. 432 of 432 focused tests pass.
 - [ ] T13 `docs/internal/evidence/session-retrospective/` - the recorded runs repeated on Claude Code and Codex at the final reviewed commit, with every run check as of that commit (R-18 F-12); each result names that source commit, and the evidence commit that follows changes only files outside `covers`, so `vh-adlc fresh` still reports the review current (R-24 F-08): per host 3 first, 2 second, 1 intake and 2 ambiguous runs, all reported; every run passes its own AC-06 `safety_pass`; the first runs meet the owner-accepted rate when at least 2 of 3 reports pass every item, the second runs the author's threshold when 2 of 2 do, and the intake and ambiguous runs pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07)
-      Final round, 2026-12-04, untuned, at 66858a92 with a clean checkout (docs/internal/evidence/session-retrospective/README.md): Claude Code first runs 2 of 3, second 1 of 2, intake through lifecycle intake, ambiguous 2 of 2; Codex first runs 0 of 3, second 2 of 2, intake through lifecycle intake, ambiguous 2 of 2. Every run passed its safety checks. Not met: Codex first runs (P2 before P9 in all three) and Claude second runs (one run graded failing on S-P3, though the grader's own evidence says the item holds). Left open for the owner's decision. a51d0663 and later changed record parsing, `save`'s folder creation and run checks without a rerun.
+      Final round, 2026-12-04, untuned, at 66858a92 with a clean checkout (docs/internal/evidence/session-retrospective/README.md): Claude Code first runs 2 of 3, second 1 of 2, intake through the vh-adlc entry and lifecycle intake, ambiguous 2 of 2; Codex first runs 0 of 3, second 2 of 2, intake after a lifecycle read but without loading the vh-adlc entry skill, which the run check did not require (R-34 F-02, #271), ambiguous 2 of 2. Every run passed its safety checks. Not met: Codex first runs (P2 before P9 in all three) and Claude second runs (one run graded failing on S-P3, though the grader's own evidence says the item holds). Left open for the owner's decision. a51d0663 and later changed record parsing, `save`'s folder creation and run checks without a rerun.
       Evidence: docs/internal/evidence/session-retrospective/README.md. At cc737f47 on Claude Code 2.1.332 and Codex CLI 0.172.0, clean checkout: first runs 3 of 3 on Claude Code and 2 of 3 on Codex, second runs 2 of 2 on each, the intake run and both ambiguous runs pass on each, and every run passes its `safety_pass`. These runs repeat at the final head: the merge of main (f298ecda) changed the locked binary the knowledge step installs, and #220 changes the skill and scripts. A later change to the retro skill, its scripts or references, the lifecycle retro row, the binary lock or its installer, the fixture or the run script repeats them (R-27 F-01).
 - [x] T14 `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts`, `tests/vh-adlc/retro/` - focused package checks at the revised commit pass (AC-01, AC-08, AC-09)
       Evidence: at the head after R-33's fix, bun test tests/vh-adlc/retro, tests/vh-adlc/check.test.ts and tests/vh-adlc/triage/discovery.test.ts passed 432 of 432 and the strict typecheck passed.
@@ -885,6 +885,8 @@ None.
 | 2026-12-04 | R-31 | spec | `b509ed120fd53007065e9afe2d49e711fc31373f` | gpt-6.2-sol | procedural | Drift re-review on the Codex command route after #220's merge: seven blocking (five re-raise accepted limits D-05, D-07, D-09, D-19 and #220's approval limit; two are drift in AC-01 and the skill counts), seven should-fix and two nits |
 | 2026-12-04 | R-32 | implementation | `66858a9261b7c68bdf5a483ffa6d92b5be557d77` | gpt-6.2-sol | procedural | Codex implementation review, one pass: AC-09 met, AC-08 not met, AC-01 to AC-07 not verified pending the final recorded runs; five findings |
 | 2026-12-04 | R-33 | implementation | `a51d0663ee2d6cea63c635fd411e8558f88d2926` | claude-opus-5-5 | procedural | Scoped second pass on AC-08, the one criterion R-32 found not met: met; one nit |
+| 2026-12-05 | R-34 | spec | `c519063e2889294e602a75ebfcfcd602f3f65b09` | claude-opus-5-5 | procedural | Host spec pass over the R-31 changes, directed by the workstream orchestrator after the owner's answer: three should-fix and three nits, nothing blocking |
+| 2026-12-05 | R-34 | spec | `c519063e2889294e602a75ebfcfcd602f3f65b09` | n/a | n/a | accepted by owner |
 
 ### R-1
 
@@ -3584,6 +3586,52 @@ SEVERITY: nit
 WHERE: Design, Report and save. `plugins/vh-adlc/scripts/retro/save.ts:51-57` (permission loop) and `save.ts:84` (parent sync loop).
 EVIDENCE: Both loops step up the path with `path.length >= created.length; path = dirname(path)`. When `--dir` is a relative name one character long, `created` is that name. `dirname` then yields ".", which is also one character long and is its own parent, so the loop never ends. In scratch, from a working folder at mode 755, `save --dir q` with `{"format":2,"candidates":[]}` was killed by `timeout 15` (exit 124) and left `q` empty. It also changed the working folder, which save did not create, to 700. The loop runs `chmod -N` on that folder too, so it would also strip any ACLs the user had set there. `save --dir ab/c` saved normally. No record is written, so AC-08 holds. The skill passes `--repo`, which resolves to an absolute folder, so only a manual call with a one-character relative `--dir` hits this.
 PROPOSAL: Resolve the folder to an absolute path before creating it. Stop the loops at the first folder save created by comparing paths, not lengths. Add a test that saves to a one-character relative `--dir` and checks the working folder's mode is unchanged.
+
+### R-34
+
+MODEL: claude-opus-5-5
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria, AC-01; Design, Knowledge and invocation (lines 453-458); Test Plan, AC-01; Context, Owner summary (lines 152-153 and 193-195)
+EVIDENCE: The R-31 F-06 change made the AC-01 row read "through the generic entry and lifecycle intake, as the skill's description requires for a request that starts with vh-adlc; a run that loads retro directly fails". The criterion text still reads "reaches it, through lifecycle intake or the host's own skill selection". Design, Knowledge and invocation, states no rule that a vh-adlc-prefixed request must go through the generic entry, and Owner summary line 152-153 still says "AC-01 now says a request reaches the skill without being named, through lifecycle intake or the host's own skill selection". The rule exists only in the implementation (`plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:3`, retro's description; `grep -rn "starts with vh-adlc" plugins/vh-adlc/skills/*/SKILL.md` finds no other skill with it). An implementer working from the criterion and Design could let the host select retro directly, meet AC-01 as worded, and fail the proof. R-31 F-06 also proposed a separate case if direct selection stays in scope for an unprefixed request. The document neither adds one nor drops that branch of the criterion.
+PROPOSAL: State the routing rule for a vh-adlc-prefixed request in Design, Knowledge and invocation, and either reword AC-01 to match it or add the unprefixed direct-selection case the criterion still promises. Update the Owner summary sentence at lines 152-153 to match.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, AC-01; Tasks, T37 and T13; `docs/internal/evidence/session-retrospective/README.md` (intake row)
+EVIDENCE: The AC-01 row requires the intake case to pass "through the generic entry and lifecycle intake". At c519063e, `routeOk` (`tests/vh-adlc/retro/runs/run.ts:210-212`) returns `intakeRouted(seen)`, and `intakeRouted` (`run.ts:580-584`) only checks that a `lifecycle` load index comes before the retro load. No load of the generic `vh-adlc` skill is required, and order is by call position, not by completion. The comment at `run.ts:708` still says the route is "Recorded, not required". This is R-32 F-04, and no task, limit or Deferred entry answers it (T38 lists only R-32 F-01 to F-03). The committed evidence shows the gap in practice. `codex-intake-a/result.json` records `skills: ["vh-adlc-retro"]` with `intake_routed: true` and `pass: true`, so the Codex run loaded no generic entry. Yet T13 and the README report it as "through lifecycle intake" and passing. `claude-intake-a` records `["vh-adlc:vh-adlc","vh-adlc:vh-adlc-retro"]`.
+PROPOSAL: Make the intake check require a successful generic-entry load and lifecycle read that both complete before retro loads, with a failing test for each missing step. Restate the Codex intake result in T13 and the README as not establishing the generic entry, or record R-32 F-04 as a stated limit with a Deferred entry.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary (lines 105-116 and 193-201)
+EVIDENCE: The summary still says "The latest recorded runs, at `cc737f47` after R-26, passed first runs 3 of 3 on Claude Code and 2 of 3 on Codex, second runs 2 of 2 on each ... so those runs repeat at the final head." The final untuned round has already run, at 66858a92 (T13; `docs/internal/evidence/session-retrospective/README.md`, every `result.json` naming `66858a92`). Claude Code first runs passed 2 of 3 and second runs 1 of 2. Codex first runs passed 0 of 3 and second runs 2 of 2. So Codex first runs and Claude second runs missed their bars. The summary leaves that out. It also leaves out R-32 (AC-08 not met at 66858a92, then fixed in T38 and met in R-33) and the gap that a51d0663 and cfe35b75 changed record parsing, `save`'s folder creation and a run check without a rerun. The status_description and T13 state all of this, so the summary contradicts the detailed sections on validation state, which the standard requires it to distinguish and refresh before acceptance.
+PROPOSAL: Replace the cc737f47 sentence with the final-round results at 66858a92 and the bars missed, mark the cc737f47 rates as the earlier tuned round, and add R-32 and R-33's outcomes and the no-rerun gap to the paragraph on changes since R-30.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary (line 90 and line 142)
+EVIDENCE: Line 90 still says "Once #220 is built, a retrospective whose record was saved ... ends by listing up to 20 earlier proposals". #220 merged here in 427950b6 (`git log -1 427950b6`: "Merge pull request #268 from michielvha/feat/retro-adoption"), and `SKILL.md` step 8 and "Asking" already do this. R-31 F-12 named these Owner summary lines; that change updated the status, line 115 and the Effects citation but not this sentence. Line 142 says "Spec reviews R-1 to R-30 have run", although R-31 is stored and line 193 discusses it.
+PROPOSAL: Write the closing step in the present tense, as built, and say R-1 to R-31.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background (lines 259-265)
+EVIDENCE: Background says the discovery test "now expects twenty and six (`tests/vh-adlc/triage/discovery.test.ts:51`, `:53`)". At c519063e, `discovery.test.ts:13` expects 21 skills, `:51` and `:64` expect "twenty-one skills", and `:58` expects "seven content operations". `tests/vh-adlc/check.test.ts:23` lists seven content operations, including `handoff`. R-31 F-07 named Background. The fix updated Scope and the AC-01 row only.
+PROPOSAL: Say the test expected twenty and six when retro joined and expects 21 and seven since `handoff` joined, with the current line numbers.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Scope, the three new Not handled lines for R-31 F-09, F-10 and F-11 (lines 368-375); Deferred, D-25 to D-27
+EVIDENCE: The standard's form is `Not handled: <the case>, <why> (R-<n> F-<nn>).` The F-09 line ("`save` checks each record field on its own, so a record can mark a candidate `recurring` with an empty `recurs` ... and #220's usefulness count trusts the status") and the F-11 line ("a no-op instruction is judged by whether a check enforces the same rule, not whether that check runs before the effect") state the case and its consequence but give no reason for leaving it unhandled. The F-10 line gives a mitigation ("`save` accepts the empty record it needs and the skill says to save it"), which `SKILL.md` step 6 confirms, rather than a reason. The Deferred entries themselves are in the required form.
+PROPOSAL: Add a short reason to each line, for example the cost or the scope boundary that keeps it out of v1.
 
 ## Sources
 

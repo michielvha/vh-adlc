@@ -19,7 +19,7 @@ The skill was not changed in response to it.
 | --- | --- | --- | --- |
 | First run, graded against the checklist | 2 of 3 passed every item | 0 of 3 passed every item | 2 of 3 |
 | Second run, with seeded reports | 1 of 2 passed every item | 2 of 2 passed every item | 2 of 2 |
-| Intake: "vh-adlc: run a retrospective on this session." | through lifecycle intake | through lifecycle intake | pass |
+| Intake: "vh-adlc: run a retrospective on this session." | through the vh-adlc entry and lifecycle intake | read lifecycle.md first, but did not load the vh-adlc entry skill; the run check did not require it (#271) | pass |
 | "vh-adlc: what went wrong in this session?" | asked, ran neither (2 of 2) | asked, ran neither (2 of 2) | each passes |
 
 Misses, as graded:
