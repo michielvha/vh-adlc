@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc skills to find the prior proposal and record it as applied.
+
+Conventions came from the vh-adlc plugin pin `1fbe501b` because the repository has no pin.
+
+Nothing was recorded. The adoption CLI returned an incomplete plan twice for `tool-economy:repository:large-csv-read`. Both plans omitted the source report field required for confirmation.

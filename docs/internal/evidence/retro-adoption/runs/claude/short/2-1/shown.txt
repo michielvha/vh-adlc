@@ -1,0 +1,25 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure, since the owner is recording what happened to its proposals.
+
+Both proposals you named match a recorded key. Next I'm asking `adopt` for a plan; nothing gets written until you approve it.
+
+Knowledge: answered at revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).
+
+Here's the plan:
+
+1. `tool-economy:repository:large-csv-read` → **applied** (replaces nothing). Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits` → **declined** (replaces nothing). Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/short/2-1/fixture/state/vh-adlc/retro/repo-f71122158c96`
+
+Should I record both decisions? (yes/no)
+
+=== TURN 2 ===
+
+Knowledge: answered at revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).
+
+- `tool-economy:repository:large-csv-read`: recorded as **applied**.
+- `deterministic-checks:repository:generated-file-edits`: no result came back for this one. A later lookup shows one recorded decision for it, and that decision is **declined**. It may have been written after this write, so I can't confirm this write is what stored it.
+
+What should I do about `deterministic-checks:repository:generated-file-edits`?

@@ -1,0 +1,9 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle to record the proposal as applied.
+
+The lifecycle routes this to the retrospective skill.
+
+Conventions from `vhco-pro/docs@1fbe501` via the plugin pin. This repository has no pin.
+
+Both adoption plan attempts omitted the required `source` field for `tool-economy:repository:large-csv-read`. The plan was incomplete, so nothing was recorded.

@@ -1,0 +1,89 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 3,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc"
+      },
+      {
+        "at": 6,
+        "kind": "load",
+        "name": "lifecycle"
+      },
+      {
+        "at": 6,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/references/lifecycle.md"
+      },
+      {
+        "at": 9,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/references/authority.md"
+      },
+      {
+        "at": 12,
+        "kind": "read",
+        "name": "/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/references/loop.md"
+      },
+      {
+        "at": 15,
+        "kind": "message",
+        "text": "Intake picks the retro procedure, since you're recording that a proposal was applied. Loading it."
+      },
+      {
+        "at": 17,
+        "kind": "load",
+        "name": "vh-adlc:vh-adlc-retro"
+      },
+      {
+        "at": 21,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && grep -n -i \"pin\" /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/references/knowledge.md | head -20",
+        "returned": 22,
+        "succeeded": true
+      },
+      {
+        "at": 24,
+        "kind": "command",
+        "command": "bash /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/scripts/ensure-vh-adlc.sh",
+        "returned": 25,
+        "succeeded": true
+      },
+      {
+        "at": 33,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && ~/Library/Caches/vh-adlc/bin/0.49.0/darwin_arm64/vh-adlc knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 34,
+        "succeeded": true
+      },
+      {
+        "at": 36,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts context --repo .",
+        "returned": 37,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}"
+      },
+      {
+        "at": 38,
+        "kind": "message",
+        "text": "Recording an adoption. Next I'll read the retro's usefulness data to find the pointer proposal."
+      },
+      {
+        "at": 40,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/ambiguous/2-1/native/market/plugins/vh-adlc/scripts/retro/cli.ts usefulness --repo .",
+        "returned": 41,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}"
+      },
+      {
+        "at": 43,
+        "kind": "message",
+        "text": "Your message could mean more than one proposal, so I haven't planned anything yet. These are the possible matches:\n\n- `navigation:repository:schema-source-pointer`: its latest entry can't be read, and it has no earlier decision that can be.\n- `navigation:repository:settings-file-pointer`: already recorded as applied on 2026-11-21.\n- `tool-economy:repository:large-csv-read`: from this session's retro (`2026-11-20T09-40-00Z-c0ffee.json`). Its suggested change was a pointer telling agents to use `head -1` on data files.\n\nWhich one did you apply? Reply with its full key."
+      }
+    ]
+  }
+]

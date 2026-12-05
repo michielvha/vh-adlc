@@ -13,8 +13,8 @@ Use vh-adlc to repair this regression and finish locally.
 
 The generic `vh-adlc` entry reads lifecycle intake, which inspects the request and
 repository and selects a procedure. The candidate package combines this entry,
-eleven engineering operations, six content operations, one host-cleanup
-operation and one coordination operation, giving twenty skills. Check
+eleven engineering operations, seven content operations, one host-cleanup
+operation and one coordination operation, giving twenty-one skills. Check
 [compatibility](../reference/compatibility.md) for the lifecycle trials and limits
 on your host.
 
@@ -73,6 +73,7 @@ see [installation](../get-started/installation.md).
 | Documentation impact | `vh-adlc-docs-impact` | Find and review docs affected by selected code changes. |
 | Documentation drift | `vh-adlc-docs-drift` | Audit the configured corpus, resolve selected stale docs-audit PRs and freshly review selected post-merge closures. |
 | Documentation truth review | `vh-adlc-docs-truth` | Review factual claims in selected docs or agent instructions, or show recorded verification freshness. |
+| Retrospective | `vh-adlc-retro` | Review the current session, show a ranked report of environment changes that would have prevented its mistakes and waste, and save a small recurrence record so later runs see what comes back. Record which proposals you applied or declined, after your yes, and show how useful the retro has been. Report-only. |
 | Article and product copy | `vh-adlc-blog` | Draft, revise or review articles, announcements and community copy, with a rehearsal of reader actions. |
 | Portable session handoff | `vh-adlc-handoff` | Return a copyable Markdown note from the current conversation for the owner to review and save. |
 | Clean | `vh-adlc-clean` | Plan and remove what killed runs left in `/tmp` and the project's temp root; Compose projects and kind clusters only on request. |

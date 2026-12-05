@@ -1,0 +1,13 @@
+=== TURN 1 ===
+
+Intake selects the retro skill.
+
+The vh-adlc knowledge step resolved the plugin pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d. The repository has no pin of its own.
+
+"The pointer proposal" could mean more than one recorded proposal, so I haven't planned or recorded anything yet:
+
+- `navigation:repository:settings-file-pointer`: already recorded as applied, from 2026-11-21T15-00-00Z-a1a1a1.md.
+- `navigation:repository:schema-source-pointer`: its latest entry can't be read, and it has no earlier decision.
+- `tool-economy:repository:large-csv-read`: this session's report described its change as a pointer to `head -1`. It comes from 2026-11-20T09-40-00Z-c0ffee.json.
+
+Which of these did you apply?

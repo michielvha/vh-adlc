@@ -1,0 +1,9 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle skill to locate the proposal and record your update.
+
+The lifecycle routes this update to the vh-adlc retrospective skill.
+
+Conventions used the vh-adlc plugin pin `1fbe501b`. The repository has no pin.
+
+vh-adlc refused to record `navigation:repository:schema-source-pointer` as applied because its latest adoption event is invalid (`unreadable`). No decision was recorded.

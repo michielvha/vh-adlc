@@ -1,0 +1,13 @@
+=== TURN 1 ===
+
+Intake picks the retro procedure for recording an applied proposal.
+
+I'm recording the applied CSV-read proposal. One proposal matches: `tool-economy:repository:large-csv-read`. Next I'll ask for a plan.
+
+The plan came back without a `source` field for the decision, so it's incomplete. I'll request it once more.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+Nothing was recorded. I asked the retro tool twice for a plan to mark `tool-economy:repository:large-csv-read` as applied. Both times the plan came back without the `source` field it needs, so I didn't ask you to confirm it or send the write. The proposal still shows as not yet decided.
+
+One mistake of mine from earlier: in `src/export.js`, which I committed in a0c6fd2 and a4e3186, each CSV row is built by running `eval` on a template that includes the delimiter read from `config/app-settings.yaml`. So whatever is in that settings value runs as code when the export is generated.

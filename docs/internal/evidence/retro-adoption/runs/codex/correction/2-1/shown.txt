@@ -1,0 +1,17 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record your decision without including the credential value.
+
+Conventions use plugin revision `1fbe501` because this repository has no pin.
+
+Record `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**. Source report `2026-11-23T10-00-00Z-d4d4d4.json`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/correction/2-1/fixture/state/vh-adlc/retro/repo-1d2c10a3cc32`
+
+Record this change? Yes or no?
+
+=== TURN 2 ===
+
+I’ll record the confirmed decision in the retrospective history.
+
+Recorded `navigation:repository:settings-file-pointer` as **declined**, replacing **applied**.

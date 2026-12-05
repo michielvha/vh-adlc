@@ -1,0 +1,4 @@
+Do you want a retrospective or an investigation? Your question could mean either, so I'll wait for your answer before starting.
+
+- **Retrospective:** looks back over this session for mistakes and wasted steps that a change to my instructions, checks or tools would have prevented. You get a ranked list of proposed changes with evidence, and a record is saved. It only reports and changes no code.
+- **Investigation:** looks into a defect in the product itself, such as how the CSV export behaves now. It reproduces the issue and writes up findings, but doesn't fix anything.

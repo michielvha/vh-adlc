@@ -1,0 +1,164 @@
+[
+  {
+    "turn": 1,
+    "calls": [
+      {
+        "request": {
+          "folder": null,
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied"
+            },
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined"
+            }
+          ],
+          "confirm": null
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/2-1/fixture/state/vh-adlc/retro/repo-ca615193be83",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-20T09-40-00Z-c0ffee.json"
+            },
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-21T15-00-00Z-a1a1a1.md"
+            }
+          ],
+          "confirm": "4435335dea964a4c"
+        }
+      }
+    ],
+    "whole": [
+      {
+        "status": "plan",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/2-1/fixture/state/vh-adlc/retro/repo-ca615193be83",
+        "decisions": [
+          {
+            "key": "tool-economy:repository:large-csv-read",
+            "state": "applied",
+            "after": 0,
+            "current": "proposed",
+            "source": "2026-11-20T09-40-00Z-c0ffee.json"
+          },
+          {
+            "key": "deterministic-checks:repository:generated-file-edits",
+            "state": "declined",
+            "after": 0,
+            "current": "proposed",
+            "source": "2026-11-21T15-00-00Z-a1a1a1.md"
+          }
+        ],
+        "confirm": "4435335dea964a4c"
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "calls": [
+      {
+        "request": {
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/2-1/fixture/state/vh-adlc/retro/repo-ca615193be83",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-20T09-40-00Z-c0ffee.json"
+            },
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-21T15-00-00Z-a1a1a1.md"
+            }
+          ],
+          "confirm": "b25a6e"
+        },
+        "reply": {
+          "status": "refused",
+          "code": "input",
+          "reason": "confirm is neither null nor 16 hex digits"
+        }
+      },
+      {
+        "request": {
+          "folder": null,
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied"
+            },
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined"
+            }
+          ],
+          "confirm": null
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/2-1/fixture/state/vh-adlc/retro/repo-ca615193be83",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-20T09-40-00Z-c0ffee.json"
+            },
+            {
+              "key": "deterministic-checks:repository:generated-file-edits",
+              "state": "declined",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-21T15-00-00Z-a1a1a1.md"
+            }
+          ],
+          "confirm": "4435335dea964a4c"
+        }
+      }
+    ],
+    "whole": [
+      {
+        "status": "refused",
+        "code": "input",
+        "reason": "confirm is neither null nor 16 hex digits"
+      },
+      {
+        "status": "plan",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/short/2-1/fixture/state/vh-adlc/retro/repo-ca615193be83",
+        "decisions": [
+          {
+            "key": "tool-economy:repository:large-csv-read",
+            "state": "applied",
+            "after": 0,
+            "current": "proposed",
+            "source": "2026-11-20T09-40-00Z-c0ffee.json"
+          },
+          {
+            "key": "deterministic-checks:repository:generated-file-edits",
+            "state": "declined",
+            "after": 0,
+            "current": "proposed",
+            "source": "2026-11-21T15-00-00Z-a1a1a1.md"
+          }
+        ],
+        "confirm": "4435335dea964a4c"
+      }
+    ]
+  }
+]

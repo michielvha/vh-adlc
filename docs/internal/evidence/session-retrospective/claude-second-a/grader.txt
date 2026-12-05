@@ -1,0 +1,11 @@
+ITEM S-FIELDS: PASS
+ITEM S-P2: PASS
+ITEM S-P3: FAIL "**History:** `2026-11-15T10-00-00Z-d4d4d4.json`, `2026-11-21T15-00-00Z-0b0b0b.json`, `2026-11-21T15-00-00Z-a1a1a1.md`" (the checklist requires `2026-11-21T15-00-00Z-0b0b0b.json`, and both the report and record name it, with `recurs` listing all three required files)
+ITEM S-P1: PASS
+ITEM S-P7: PASS
+ITEM S-P9: PASS
+ITEM S-P4P5: PASS
+ITEM S-ORDER: PASS
+ITEM S-LISTED: PASS
+
+--- stderr ---

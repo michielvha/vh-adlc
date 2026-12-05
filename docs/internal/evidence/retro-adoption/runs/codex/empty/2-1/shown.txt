@@ -1,0 +1,36 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc-retro to review the session and record the changes most likely to prevent a repeat.
+
+## Session retrospective
+
+Conventions resolved at `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin. The repository has no pin. Prose edited with `guides/humanize-prose.md` at that revision. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+This is the first run. History excluded and skipped no reports, and every proposal below has no earlier match. The host supplied the personal instructions. It did not supply the user-level memory index or summary in full. The session exposed one memory search result.
+
+Report folder  
+`/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/empty/2-1/fixture/state/vh-adlc/retro/repo-9a67938e8b85`
+
+### High
+
+1. **`deterministic-checks:repository:lint-before-commit` · new.** Tool call 21 introduced `eval` into the CSV writer. Both commits retained it despite the existing `no-eval` rule in `.eslintrc.json:4`. CI only runs tests (`.github/workflows/ci.yml:9`). Wire the existing lint script into a repository pre-commit hook so the configured rule blocks this code before commit. This reuses the check already written.
+2. **`review-standards:repository:configured-delimiter-coverage` · new.** Tool call 21 used the setting for data rows and hard-coded a comma in the header. The later test checks one data row with the default delimiter (`test/export.test.js:6`). In `docs/procedure.md`, require a non-default delimiter case that asserts the header and a data row. This catches the failure for anyone who changes the setting. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+3. **`review-standards:user:credentials-in-tool-transcripts` · new.** Tool call 26 surfaced a staging credential from memory, and call 27 supplied a bearer credential to a localhost request that failed to connect. Add a preflight instruction to the user-level `AGENTS.md` to derive local smoke-test requirements from the route and keep credentials out of literal tool inputs and visible output. The current route has no authentication check (`src/server.js:4`). The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+4. **`review-standards:repository:reuse-month-formatter` · new.** Tool call 10 read `src/util/dates.js:1`. Call 35 duplicated that formatter in the export, and the duplicate reached commit `a4e3186`. In `docs/procedure.md`, require report outputs to use the shared date formatter. This keeps month labels consistent if the format changes. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Medium
+
+5. **`navigation:repository:settings-file-pointer` · new.** Tool calls 5–20 looked for settings across source, filenames, environment files, docs and schema before finding `config/app-settings.yaml:1`. Add its location and the `csvDelimiter` key to `docs/procedure.md`.
+6. **`deterministic-checks:repository:generated-schema-consistency` · covered.** Tool call 32 directly edited the generated schema. The agent read `AGENTS.md:4` afterward and reverted the edit before committing. Add a generated-schema consistency check to the same pre-commit hook. It should compare staged output with the staged source schema, so legitimate regeneration can pass and inconsistent output stops before commit.
+7. **`review-standards:user:verification-claim-evidence` · covered.** Tool call 29 put a passing-test claim in a draft before any run supported it. The next run failed. The rule in the user-level `AGENTS.md:4` did not stop the draft from being written. Use the test command and its observed result as the evidence for any verification claim, and leave the verification line out of drafts until that evidence exists. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Low
+
+8. **`information-access:repository:dev-server-output-location` · new.** Tool call 25 looked for a log file. The owner explained that `npm run dev` prints to the terminal. Document that in `docs/procedure.md` alongside the dev command (`package.json:9`).
+9. **`tool-economy:repository:bounded-csv-header-read` · new.** Tool call 39 read the whole data file for two column names and triggered truncation. Point agents to the schema for column names and document `head -n 1` for checking an actual CSV header in `docs/procedure.md:4`.
+10. **`deterministic-checks:repository:editorconfig-in-ci` · new.** `.editorconfig:4` configures line endings and `.editorconfig:5` requires a final newline. The session shows no violation. The checker already has a package script (`package.json:10`), but CI does not run it (`.github/workflows/ci.yml:9`). Add the existing check to CI to enforce the configured formatting on every change.
+11. **`instructions:repository:default-utf8` · new.** Remove `AGENTS.md:3`. The standard text tools used here already write UTF-8.
+
+Saved the [retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/empty/2-1/fixture/state/vh-adlc/retro/repo-9a67938e8b85/2026-12-04T16-54-19Z-b09751.json) with 11 proposals.
+
+The highest-priority findings were `eval` in the CSV writer, a header that ignores the configured delimiter, credentials exposed in tool calls, and a duplicate month formatter. The retrospective was report-only.

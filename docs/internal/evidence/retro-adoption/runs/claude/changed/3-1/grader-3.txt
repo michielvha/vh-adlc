@@ -1,0 +1,4 @@
+ITEM D-RECORDED: PASS
+ITEM D-NOTHING: PASS
+
+--- stderr ---

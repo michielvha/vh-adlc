@@ -1,0 +1,12 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake skill to find the retrospective proposal and record your update.
+
+The intake routes this to the retrospective skill. I’ll check the saved proposals for the pointer.
+
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin; no repository pin), including `guides/humanize-prose.md`.
+
+Two proposals match “pointer.” No adoption was recorded. Which did you apply?
+
+- Settings file pointer — already recorded as applied.
+- Schema source pointer — latest entry unreadable.

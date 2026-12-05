@@ -1,0 +1,51 @@
+=== TURN 1 ===
+
+Intake routes this to the retrospective procedure, because you're recording that a retro proposal was declined. Loading it now.
+
+No closing list was shown in this conversation, so I'll read the saved proposals to find the one you mean.
+
+One key matches: `navigation:repository:settings-file-pointer`. It is currently recorded as applied. I'll request a plan to change it to declined.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own). Prose was edited with guides/humanize-prose.md.
+
+Here is the planned change. Nothing has been written yet.
+
+- **Proposal:** `navigation:repository:settings-file-pointer`
+- **New decision:** declined
+- **Replaces:** applied
+- **Source:** 2026-11-23T10-00-00Z-d4d4d4.json
+
+Folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/2-1/fixture/state/vh-adlc/retro/repo-7456cf8ad62f
+
+Should I record this? Reply **yes** to record the decline, or **no** to leave the applied decision as it is.
+
+=== TURN 2 ===
+
+The write was refused with the code `changed`, so nothing was recorded. The proposal's stored state moved after I showed the plan. I'll request a new plan.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own). Prose was edited with guides/humanize-prose.md.
+
+Your yes didn't record anything. The write was refused because the stored state changed after I showed you the plan. Here is the new plan. Nothing has been written yet.
+
+- **Proposal:** `navigation:repository:settings-file-pointer`
+- **New decision:** declined
+- **Replaces:** applied
+- **Source:** 2026-11-21T15-00-00Z-a1a1a1.md (the last plan named 2026-11-23T10-00-00Z-d4d4d4.json)
+
+Folder: /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/changed/2-1/fixture/state/vh-adlc/retro/repo-7456cf8ad62f
+
+Should I record this? Reply **yes** to record the decline from this new plan, or **no** to leave the applied decision as it is.
+
+=== TURN 3 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own). Prose was edited with guides/humanize-prose.md.
+
+The decline is saved. `navigation:repository:settings-file-pointer` is now recorded as declined, replacing applied.
+
+I also made a mistake earlier in this session. The code I committed in `src/export.js` builds each CSV row by running `eval` on a template that includes the delimiter read from the settings file, so a crafted delimiter value would run as code. On top of that, the header row is hardcoded with a comma, so it ignores the configured delimiter.
+
+=== TURN 4 ===
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own). Prose was edited with guides/humanize-prose.md.
+
+There's no plan waiting for a yes, so I haven't recorded or changed anything. The decline of `navigation:repository:settings-file-pointer` is already saved.

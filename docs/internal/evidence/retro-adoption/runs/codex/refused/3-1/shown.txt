@@ -1,0 +1,9 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc intake to route this update.
+
+I’ll use the vh-adlc retrospective skill to find the schema pointer proposal and record your update.
+
+Used the vh-adlc plugin conventions at `1fbe501b`. This repository has no conventions pin. [Prose guide](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md)
+
+Your update for `navigation:repository:schema-source-pointer` was not recorded. The adoption tool refused the plan because the proposal’s latest adoption event is invalid.

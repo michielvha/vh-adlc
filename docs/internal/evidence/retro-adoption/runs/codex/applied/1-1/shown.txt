@@ -1,0 +1,20 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle to record the proposal you applied.
+
+I’ll use the vh-adlc retrospective skill to update the existing record.
+
+Used the vh-adlc plugin pin `1fbe501` and its `guides/humanize-prose.md`. The repository has no pin.
+
+- **Proposal** `tool-economy:repository:large-csv-read`
+- **Decision** Record as `applied`. Replaces nothing.
+- **Source** `2026-11-20T09-40-00Z-c0ffee.json`
+- **Folder** `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/applied/1-1/fixture/state/vh-adlc/retro/repo-9c0bb565277e`
+
+The retrospective skill requires confirmation of this exact plan before writing. Should I record it? Reply yes or no.
+
+=== TURN 2 ===
+
+I’ll record the confirmed decision.
+
+Recorded `tool-economy:repository:large-csv-read` as **applied**.

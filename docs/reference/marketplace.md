@@ -31,6 +31,16 @@ and [workflow guide](../user-guides/workflows.md#documentation-truth-review).
 Project selection, verification history and approval for local changes belong
 to the repository using the skill.
 
+## Session retrospective
+
+`vh-adlc-retro` is included in vh-adlc 0.45.0. At the end of a session, ask for a retrospective; the
+skill reviews that conversation, shows you a ranked report in chat, and saves a small recurrence record
+in a per-user folder outside the checkout, one per repository. Tell it which proposals you applied or
+declined, and after your yes to the plan it shows, it records each decision beside the records; ask how
+useful the retro has been to see the counts and what came back. On Codex CLI, `save` and `adopt` need write
+access to that folder. See the
+[workflow guide](../user-guides/workflows.md) and [compatibility](compatibility.md).
+
 ## Persistent audit
 
 `vh-adlc-audit` is included from plugin 0.8.0. It keeps persistent findings, re-verification and

@@ -1,0 +1,43 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc intake and retrospective skills to check what the recorded history shows.
+
+Conventions and prose guide from the [vh-adlc plugin pin `1fbe501`](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md). No repository pin was set.
+
+**The retro has prompted two changes, with mixed early results.** One later retrospective recorded a recurrence of the settings-file problem and none of the staging-log access problem.
+
+Across **3 valid reports**, the tool counted **6 keys**. It reported **3 proposed, 2 applied, 1 declined, and 2 with an unreadable latest entry**. It skipped **1 report and 2 adoption events**. Two proposals are eligible for a decision.
+
+| Category | Home | Proposed | Applied | Declined |
+|---|---|---:|---:|---:|
+| Deterministic checks | Repository | 1 | 0 | 0 |
+| Information access | Repository | 0 | 1 | 0 |
+| Instructions | Repository | 0 | 0 | 1 |
+| Navigation | Repository | 1 | 1 | 0 |
+| Tool economy | Repository | 1 | 0 | 0 |
+
+**Eligible proposals**
+
+- `deterministic-checks:repository:generated-file-edits` from `2026-11-21T15-00-00Z-a1a1a1.md`
+- `tool-economy:repository:large-csv-read` from `2026-11-20T09-40-00Z-c0ffee.json`
+
+**Latest entry unreadable**
+
+- `instructions:repository:utf8-default` — last readable decision was declined.
+- `navigation:repository:schema-source-pointer` — no readable decision.
+
+**Recorded decisions**
+
+All three cite `2026-11-21T15-00-00Z-a1a1a1.md`.
+
+- `instructions:repository:utf8-default` — declined at `2026-11-21T16:10:00.000Z`. Latest entry unreadable.
+- `information-access:repository:staging-log-access` — applied at `2026-11-21T16:00:00.000Z`. One retro since, zero recurrences.
+- `navigation:repository:settings-file-pointer` — applied at `2026-11-21T16:00:00.000Z`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
+
+**Skipped files**
+
+- `041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json`
+- `2026-11-22T12-00-00Z-b2b2b2.json`
+- `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`
+
+The tool reported zero omitted entries in each list.
