@@ -2,11 +2,17 @@ package session
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +30,38 @@ import (
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/state"
 )
 
+// tailnetAddress stands in for the node's tailnet address. The client picks a
+// random port from 10000 to 59999 for every forward. Real tailscaled serves it
+// on the tailnet address, where nothing else listens, so this fixture uses a
+// loopback address of its own instead of 127.0.0.1, whose ports other sockets
+// on the host take.
+const tailnetAddress = "127.0.0.77"
+
+// The process caches the system pool after its first read, so every fixture
+// shares one authority, as httptest's fixed certificate did.
+var tailnetAuthority = sync.OnceValues(func() (tls.Certificate, error) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: tailnetAddress},
+		IPAddresses:           []net.IP{net.ParseIP(tailnetAddress)},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	raw, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.Certificate{Certificate: [][]byte{raw}, PrivateKey: key}, nil
+})
+
 // This fixture uses a private Unix LocalAPI and a trusted disposable HTTPS
 // reverse proxy. It never contacts tailscaled or changes host Serve mappings.
 func fakeTailnet(t *testing.T, home string) *atomic.Bool {
@@ -33,10 +71,11 @@ func fakeTailnet(t *testing.T, home string) *atomic.Bool {
 	doc := map[string]json.RawMessage{"future": json.RawMessage(`{"sentinel":12345678901234567890}`)}
 	version := 1
 	var exposed *http.Server
-	bootstrap := httptest.NewTLSServer(http.NotFoundHandler())
-	cert := bootstrap.TLS.Certificates[0]
-	rawCert := bootstrap.Certificate().Raw
-	bootstrap.Close()
+	cert, err := tailnetAuthority()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawCert := cert.Certificate[0]
 	authority := filepath.Join(filepath.Dir(home), "authority.pem")
 	if err := os.WriteFile(authority, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rawCert}), 0o600); err != nil {
 		t.Fatal(err)
@@ -52,7 +91,7 @@ func fakeTailnet(t *testing.T, home string) *atomic.Bool {
 		mu.Lock()
 		defer mu.Unlock()
 		if r.URL.Path == "/localapi/v0/status" {
-			_, _ = io.WriteString(w, `{"BackendState":"Running","Self":{"DNSName":"127.0.0.1","UserID":7},"User":{"7":{"LoginName":"owner@example.test"}},"CertDomains":["127.0.0.1"]}`)
+			_, _ = io.WriteString(w, `{"BackendState":"Running","Self":{"DNSName":"`+tailnetAddress+`","UserID":7},"User":{"7":{"LoginName":"owner@example.test"}},"CertDomains":["`+tailnetAddress+`"]}`)
 			return
 		}
 		if r.URL.Path != "/localapi/v0/serve-config" {
@@ -116,7 +155,7 @@ func fakeTailnet(t *testing.T, home string) *atomic.Bool {
 				w.WriteHeader(400)
 				return
 			}
-			bound, err := net.Listen("tcp", "127.0.0.1:"+port)
+			bound, err := net.Listen("tcp", net.JoinHostPort(tailnetAddress, port))
 			if err != nil {
 				w.WriteHeader(503)
 				return
