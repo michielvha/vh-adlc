@@ -29,7 +29,7 @@ const fields = [
 test.skipIf(!enabled)('two inline taps edit a URL and a field through stock Chromium and noVNC', async () => {
     const { chromium } = requireModule(process.env.REMOTE_GUI_PLAYWRIGHT_MODULE);
     const root = mkdtempSync(join(tmpdir(), 'rg-mobile-e2e-'));
-    const observations = { bootstrap: false, bootstrapClicked: false, geometry: null, edit: null, cover: null, mode: null, value: null, layout: null, caret: null };
+    const observations = { bootstrap: false, bootstrapReady: false, bootstrapClicked: false, geometry: null, edit: null, cover: null, mode: null, value: null, layout: null, caret: null };
     const fixtureReads = [];
     let entryLeft = 35;
     const fixture = createServer(async (request, response) => {
@@ -54,7 +54,17 @@ test.skipIf(!enabled)('two inline taps edit a URL and a field through stock Chro
             observations.bootstrap = true;
             response.setHeader('Content-Type', 'text/html');
             response.end(`<!doctype html><meta charset="utf-8"><title>Remote URL bootstrap</title>
-<script>document.addEventListener('click',()=>void fetch('/bootstrap-click'));</script>`);
+<script>
+document.addEventListener('click',()=>void fetch('/bootstrap-click'));
+// A click that lands before the new page has rendered reaches the window but
+// not the page. Report readiness once load has run and a frame followed it.
+addEventListener('load',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>void fetch('/bootstrap-ready'))));
+</script>`);
+            return;
+        }
+        if (request.method === 'GET' && path === '/bootstrap-ready') {
+            observations.bootstrapReady = true;
+            response.writeHead(204).end();
             return;
         }
         if (request.method === 'GET' && path === '/bootstrap-click') {
@@ -187,8 +197,10 @@ setInterval(async ()=>{
         // Start the address-bar interaction on a page the test controls.
         await page.keyboard.type('http://127.0.0.1:' + fixture.address().port + '/bootstrap');
         await page.keyboard.press('Enter');
-        for (let attempt = 0; attempt < 40 && !observations.bootstrap; attempt++) await delay(100);
+        // The fixture serving the page does not mean the page can take a click yet.
+        for (let attempt = 0; attempt < 40 && !observations.bootstrapReady; attempt++) await delay(100);
         assert.equal(observations.bootstrap, true, 'the remote tab did not load the local bootstrap');
+        assert.equal(observations.bootstrapReady, true, 'the remote tab loaded the local bootstrap but did not render it');
         await page.keyboard.press('Control+l');
         // Read the focused native entry once to place the tap at its actual
         // position. Chromium's toolbar dimensions vary with runner builds.

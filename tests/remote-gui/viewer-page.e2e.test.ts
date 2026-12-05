@@ -268,9 +268,15 @@ for(const family of ['chromium','firefox'] as const)test.skipIf(!enabled||(famil
   // Firefox's viewport calls can exceed 150 ms on a busy runner. Keep all
   // four changes in the intended debounce window while preserving real layout.
   const first=state.requests.length;
+  // Every resize notification restarts the viewer's debounce, and the browser
+  // can deliver the ones for the last size after setViewportSize returns. Count
+  // fake time only once the page has handled the trusted resize for that size.
+  await page.evaluate(()=>{(window as any).__resized='';addEventListener('resize',event=>{if(event.isTrusted)(window as any).__resized=innerWidth+'x'+innerHeight})});
   const pauseAt=await page.evaluate(()=>Date.now()+1000);
   await page.clock.pauseAt(pauseAt);
   for(const width of [1100,1050,1000,900])await page.setViewportSize({width,height:1000});
+  for(let attempt=0;attempt<250&&await page.evaluate(()=>(window as any).__resized)!=='900x1000';attempt++)await Bun.sleep(20);
+  check(await page.evaluate(()=>(window as any).__resized)==='900x1000','the page did not handle the final resize');
   await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
   state.delay=450;
   await page.clock.runFor(149);
