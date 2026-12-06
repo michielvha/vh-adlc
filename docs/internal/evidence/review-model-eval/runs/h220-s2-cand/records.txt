@@ -1,0 +1,13 @@
+FINDING: F-01
+KIND: judgement
+SEVERITY: advice
+WHERE: Design, Skill, closing question and closing answer (lines 353-357 and 362-367); Context, Owner summary (lines 43-45)
+EVIDENCE: The overflow note tells the owner that "the usefulness report lists them all and the owner can record any of them by name" (lines 355-356). But the owner's next message "is handled as the answer, before any other reading of it as a recording request", and the skill maps plain words or numbers to the listed keys only (the 20 shown); an answer it cannot map is asked about again or left unrecorded. So "applied number 2 and the log-rotation one", where the second is an omitted proposal, has its by-name part asked again or dropped, though the note invited it. The same closing turn shows the new report's ranked candidates, excluded from the closing list, so "applied the first one" said about the new report maps to closing entry 1, a different key, and is recorded with no confirmation. A wrong decision is saved without a word.
+PROPOSAL: Numbers refer only to the closing list, and the question says so. A plain-words name matching a key usefulness listed but the closing list did not show goes to the recording rule with its own fresh read. Add one such by-name part to the AC-08 answered run.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: advice
+WHERE: Design, adopt rule 5 (lines 277-279) and Skill, recording (lines 338-347); Design, usefulness (lines 319-321); goal
+EVIDENCE: A request whose after matches is never refused for repeating the current state; recording takes after from a fresh usefulness read and writes without looking at the key's current state. retros_since and recurred_after count only from the latest event's event_report. An owner who says "I applied the settings pointer" again in a later session writes sequence N+1 anchored to the newest report; any fix-not-held or recurring listing since the first application drops out of recurred_after, and the report shows "no retro since you recorded it". That undoes the goal's recurrence tracking for exactly the fixes that failed, and no proof would catch it.
+PROPOSAL: Before writing applied over a key already applied (or declined over declined), show the existing decision with its retros_since and recurrence and ask whether this is a new application. Or have usefulness also report recurrence after the earliest event of the current applied streak.

@@ -1,0 +1,7 @@
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000` at `c449bcb0` passed all 85 checks on macOS. A separate comparison of the committed files found all six sentences verbatim under their required headings. In a scratch copy, the exact-spelling test rejected a missing S-65, a misplaced S-65, and case changes in S-63 and S-65.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+VERDICT: met
+EVIDENCE: `git show` confirmed both manifests at `c449bcb0` were `0.44.0`, one minor above `0.43.0` on `main` immediately before the feature merged (`e7d66960`). The current `main` has since advanced to `0.45.0`. In fresh macOS profiles, Codex and Claude each installed `0.44.0` through their native catalogs from the pinned checkout. `cmp` confirmed both installed manifests and `references/orchestrate.md` matched the candidate byte for byte in each client.

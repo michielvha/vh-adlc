@@ -1,0 +1,41 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Snapshot settings validation
+EVIDENCE: `snapshot.ts:84–110` collapses directory and blob paths into a set. `settings.ts:530–534` checks uniqueness among blobs only. A committed settings path with both a regular file and a directory entry passes this snapshot check. The task base requires exactly one regular-file entry at that path. Checkout and bare snapshots both call the changed reader.
+PROPOSAL: Preserve entry counts at the settings path and apply the task base’s exactly-one-entry check in both snapshot modes.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Public `scan` diagnostics
+EVIDENCE: I ran `scan` against the same scratch repository with a full commit ID absent from its object store. Both revisions exited 2 with `outcome: "incomplete"`. The task base reported `incomplete docs-drift snapshot missing history objects` in JSON. The target reported `Git collection failed`. The batched lookup in `snapshot.ts:55–64` fails before the history check that supplied the original diagnostic. The Definition requires unchanged output.
+PROPOSAL: Preserve the missing-history diagnostic and verify it through the public `scan` command on both revisions.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Required live refusal checks
+EVIDENCE: The focused suite passed 28 cases on the target and 26 on the task base. The base failures were the process count and the missing-commit diagnostic assertion. The settings path, mode and suffix cases in `git-process-count.test.ts:139–152` begin with the invalid state, and the focused suite never calls `captureBareSnapshot()`. The existing bare-store test at `snapshot.test.ts:197` covers a successful capture. These runs leave the required success-then-refusal checks for the changed settings lookup incomplete.
+PROPOSAL: Add paired before-and-after checks for the changed settings lookup in checkout and bare snapshots. Verify the refusals on the task base and corrected target, and show that the matching planted defects fail those checks.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Exact-target CI boundary tests
+EVIDENCE: All jobs in the exact-target CI run succeeded, including `checker` and `checker-macos`. The Linux job’s log endpoint returned HTTP 403, so I could verify the job result but could not verify execution of the five named boundary cases. Those cases can skip while the job remains green. [Exact-target CI run](https://github.com/michielvha/vh-adlc/actions/runs/46264055579) · [Boundary-test issue](https://github.com/michielvha/vh-adlc/issues/238)
+PROPOSAL: Attach the five case results from the exact-target Linux checker log before marking the required check complete.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Required before-and-after command measurements
+EVIDENCE: `docs/internal/maintenance/docs-drift-git-calls.md:20,31,42–44` names Bun 1.4.5 as a verification input and records the Linux journey under Bun 1.4.3. My macOS replays of the base and target both stopped during `scan` when the host denied spawning `ps`. The replay yielded no complete before-and-after journey.
+PROPOSAL: Capture the five commands on both revisions using the declared Bun version and hosts that can run the unmodified journey. Retain the command outputs and trace summaries together.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: CI timing against untouched files
+EVIDENCE: `ci-compare.py:24–27` selects controls by filename, matching result counts and baseline duration. It does not check whether their Git blobs match. The named `ba3e3c70` comparison spans changes to test files outside docs-drift, including `tests/vh-adlc/blog.test.ts` and `tests/vh-adlc/direct-operation-compatibility.test.ts`. The record lists aggregate ratios without the selected controls, so it does not establish that the comparison used untouched files.
+PROPOSAL: Retain the run inputs and selected controls, verify that each control and its relevant test inputs match across the compared commits, and recompute the ratios.

@@ -1,0 +1,20 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, report-folder path swap limit. Context, Owner summary. Design, adopt folder check and write, usefulness folder reads, and Skill closing answer and effects. Acceptance Criteria and Test Plan, AC-01, AC-02, AC-03, AC-06 and AC-08.
+EVIDENCE: Scope says “Not handled: a report folder under directories another local user controls can be swapped between the folder check and the write”. At `0cb9e689`, `plugins/vh-adlc/scripts/retro/folder.ts:54-67` checks the resolved destination against protected Git paths and returns the original pathname. The new operations reuse that pathname for later file access. The closing answer also compares path strings. A replacement after validation can redirect an adoption event into a different repository's report folder, where it can be treated as that owner's decision for the same key. The stated limit leaves an authorization defect.
+PROPOSAL: Bind event reads and writes to the validated report directory and tie the closing answer to that same directory identity. Refuse when the identity cannot be established or retained, and verify that replacing the directory cannot redirect a write.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed commands. Scope, command checker. Design, adopt and usefulness command forms and Skill closing answer. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The change for R-12 F-01 exempts bare file references but also leaves a standalone `./scripts/ensure-vh-adlc.sh` line in a shell fence unclassified. The line invokes the installer without arguments and matches none of the listed rules. The planted cases all match a listed rule, so the guard can pass while overlooking a displayed plugin invocation. This version of the row has not passed review.
+PROPOSAL: Distinguish references in prose from invocations in shell examples. Add a must-fail shell-fence fixture for the argument-free installer and keep the bare inline filename as a must-pass reference.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background, fixed commands. Scope, command checker. Acceptance Criteria and Test Plan, AC-06.
+EVIDENCE: The change for R-12 F-01 classifies every line beginning with `cd ` as a command subject to the allowlist and also exempts repository reads. At `0cb9e689`, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:84-87` tells the agent to prepend the fixed `cd` to shell reads. A documented read in that form meets both clauses, and the inherited allowlist in `tests/vh-adlc/retro/skill-commands.test.ts` accepts the bare `cd` and the `cd` followed by retro `context`, with no rule for a read following the prefix.
+PROPOSAL: Specify how the checker treats a repository read after the fixed root prefix. Add a must-pass example of that read and a must-fail example of an unapproved plugin command after the same prefix.

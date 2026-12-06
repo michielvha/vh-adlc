@@ -1,0 +1,20 @@
+{
+ "label": "a226-1-cand",
+ "commit": "aadbca9d8eb746222503f576cf0bb8501f5667a9",
+ "document": "docs/internal/maintenance/docs-drift-git-calls.md",
+ "kind": "maintenance",
+ "model": "candidate",
+ "started": "2026-12-06T02:11:15.029Z",
+ "wall_s": 413,
+ "tokens": {
+  "input_tokens": 3663468,
+  "cached_input_tokens": 3565824,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 17462,
+  "reasoning_output_tokens": 5725,
+  "total_tokens": 3680930
+ },
+ "status": "ready",
+ "reason": null,
+ "model_attested": "gpt-6.2-sol"
+}

@@ -1,0 +1,20 @@
+{
+ "label": "a226-1-cur",
+ "commit": "aadbca9d8eb746222503f576cf0bb8501f5667a9",
+ "document": "docs/internal/maintenance/docs-drift-git-calls.md",
+ "kind": "maintenance",
+ "model": "current",
+ "started": "2026-12-06T01:51:03.320Z",
+ "wall_s": 275,
+ "tokens": {
+  "input_tokens": 1469424,
+  "cached_input_tokens": 1368064,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 11714,
+  "reasoning_output_tokens": 3801,
+  "total_tokens": 1481138
+ },
+ "status": "ready",
+ "reason": null,
+ "model_attested": "gpt-6.2-sol"
+}

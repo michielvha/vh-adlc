@@ -1,0 +1,31 @@
+CRITERION: PC-1 each command still refuses when an object, the history or the repository it needs is missing or changed.
+VERDICT: not met
+EVIDENCE: In a scratch repository, I read committed settings, then moved the `.vh-adlc` tree object aside while leaving the commit and settings blob present. A second read in the same operation refused on the base and succeeded on the target. The target's standalone read also refused. The cache-hit check in `settings.ts:532` verifies the commit and blob but skips the tree that connects them.
+
+CRITERION: PC-2 No option, output, stored format, permission or trust boundary changes.
+VERDICT: not met
+EVIDENCE: I ran the public `scan` command on both revisions and removed the settings blob immediately after the second history traversal. Both exited 2. The base reported `incomplete` with `Git collection failed`. The target reported `setup-required` with `invalid docs-drift settings field committed settings file`.
+
+CRITERION: PC-3 The #157 decision stands: the caller's worktree scope is read once per command and standalone calls stay live.
+VERDICT: met
+EVIDENCE: The worktree-scope and standalone caller tests in `snapshot.test.ts` passed on both revisions. They observed one worktree-list read during the command, a fresh read at completion, and one read per standalone call.
+
+CRITERION: PC-4 The verified binary is still hashed before every use.
+VERDICT: met
+EVIDENCE: In a private cache, the target accepted the verified reader on its first invocation. After I replaced its bytes, a settings read for a second commit refused before executing the replacement. A cache hit for the first commit reused the parsed settings without invoking a binary.
+
+CRITERION: RC-1 Counts and elapsed time of the same user-run scan, prepare, verify, publish and resume, before and after.
+VERDICT: not verified
+EVIDENCE: I ran the traced `normal-preparation` fixture on both revisions. The review host denied spawning `ps` during scan, so neither run reached prepare, verify, publish or resume. The partial scan traces recorded 124 Git calls in 2.314 s on the base and 86 in 1.501 s on the target. A host that permits the fixture's process inspection is needed for the full comparison.
+
+CRITERION: RC-2 Tests for each live check, each failing on its planted defect.
+VERDICT: not met
+EVIDENCE: The supplied mutation script rejected 22 of 25 mutants. I also planted a defect that omitted the Git objects directory from the protected paths. The target refused a path in a separately located objects directory, and the mutant accepted it. All 51 runnable tests in `immutable-reads.test.ts` and `snapshot.test.ts` passed with that defect. One unrelated snapshot test was excluded after fixture setup failed with `EILSEQ` on both revisions.
+
+CRITERION: RC-3 The docs-drift typecheck and the full CI run on the final head, on Linux and macOS.
+VERDICT: not verified
+EVIDENCE: The target typecheck and ZIP check passed locally. The macOS checker passed on the exact head, and the Linux typecheck step passed. The Linux checker and `remote-gui` were cancelled in the only CI run for the target. [Exact-head CI](https://github.com/michielvha/vh-adlc/actions/runs/46259155827)
+
+CRITERION: RC-4 CI timing of files this reaches, against untouched files in the same runs.
+VERDICT: not verified
+EVIDENCE: I compared the actual Linux job logs. `native-controller.test.ts` fell from 349.6 s to 249.7 s of summed test time, while four untouched maintenance files together went from 42.4 s to 42.1 s. The exact-head run was cancelled before it logged `normal-preparation.test.ts` or `closure-api-budget.test.ts`, leaving the comparison incomplete. [Base checker](https://github.com/michielvha/vh-adlc/actions/runs/46255408391) · [Target checker](https://github.com/michielvha/vh-adlc/actions/runs/46259155827/job/141334673226)

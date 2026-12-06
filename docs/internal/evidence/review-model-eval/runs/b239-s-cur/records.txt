@@ -1,0 +1,125 @@
+FINDING: F-01
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Scope, Design S-02 and S-23 through S-66, Design / Authority row, AC-02, Test Plan AC-02, Open Questions
+EVIDENCE: The draft turns a request to recover one session into standing authority to stop and resume any matching workstream session. `plugins/vh-adlc/references/authority.md:31` requires approval for the exact action when ending a live session. The incident record describes approval for one restart. The linked issue subsequently records the owner's choice to keep restarts case by case. [Incident record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278), [Owner decision](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7262468666)
+PROPOSAL: Require the status pass to report the blocked session and ask the owner before each restart. If a standing exception is still proposed, put that permission change in an Open Question and make the general authority row, the orchestration row and the stop rules agree with the resulting decision.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Design S-60, AC-01, Test Plan AC-01
+EVIDENCE: S-60 supplies a launch command with an unconstrained `<name>`. S-15 still requires a fresh worktree at the up-to-date default branch. Claude Code can reopen an existing worktree when the name is reused, and its base can come from a cached ref or local HEAD. The command can therefore launch in an occupied or stale checkout while every planned sentence check passes. [Claude Code worktree bases](https://code.claude.com/docs/en/worktrees#choose-the-base-branch), [Worktree name reuse](https://code.claude.com/docs/en/worktrees#reuse-a-worktree-name)
+PROPOSAL: Require a fresh name and a verified default-branch tip before dispatch, and specify when to use existing project provisioning or hold the item if the host cannot establish those conditions.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Design S-60 and S-61, AC-01, Test Plan AC-01
+EVIDENCE: The implement skill can make the current checkout the owning worktree (`plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:95-105`), and the shared isolation setting allows the primary checkout (`plugins/vh-adlc/scripts/loop/claim.ts:73-79`). S-60 sends a claimed feature there without `--worktree`. Claude Code can then attempt to move the background session before its first edit, reproducing the late move the feature is meant to prevent. [Claude Code background isolation](https://code.claude.com/docs/en/agent-view#how-file-edits-are-isolated)
+PROPOSAL: Add an admission branch for a claim in the primary checkout or with no verified owning checkout. Hold it for an owner-approved move that preserves the branch and working state, then start the sub-session in the resulting linked worktree.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary, Scope, Design S-60, S-62 and S-64, AC-01, Test Plan AC-01
+EVIDENCE: S-60 makes host-created worktrees the normal Claude Code path. S-64 protects the worktree during restart, while normal Close-out still archives finished sessions after cleanup confirmation (`plugins/vh-adlc/references/orchestrate.md:204-208`). Claude Code documents that its session deletion and worktree cleanup can remove worktree contents and that ignored files do not count as work in its cleanup checks. The draft adds no check that irreplaceable local files survive those paths. [Claude Code worktree cleanup](https://code.claude.com/docs/en/worktrees#clean-up-subagent-and-background-session-worktrees), [Session deletion](https://code.claude.com/docs/en/agent-view#what-deleting-a-session-removes)
+PROPOSAL: Require preservation of needed local files, including ignored files, before a host action can remove the worktree. Leave the session and worktree in place if preservation cannot be verified.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Design S-60, AC-01, Test Plan AC-01
+EVIDENCE: S-60 presents a shell command template with the title and brief interpolated inside double quotes. The brief carries work-item content under S-16 (`plugins/vh-adlc/references/orchestrate.md:99`). Double quotes alone do not prevent shell evaluation when arbitrary text is substituted into command source, so a work-item value can execute outside the session being launched.
+PROPOSAL: Specify that the launcher passes the worktree name, title and brief as literal arguments. Add a check that a brief containing shell metacharacters reaches Claude as data.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Owner summary proof, Design / Required sentences and Test changes, Acceptance Criteria AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: All three criteria can pass by checking text placement, authority wording and manifest versions. None observes the initial working directory or a status pass finding a blocked session and continuing the same conversation. `conventions/testing.md` requires an integration proof through the real tool to the state the user sees. The two planned S-64 and S-23 mutations only exercise the sentence checker.
+PROPOSAL: Keep the text checks and add observable criteria with a disposable native-host scenario. Verify the first-turn directory and branch, exact blocked-session reporting, and any authorized restart's conversation, directory and Remote Control connection.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary, Design S-60, S-62 and S-63, AC-01, Test Plan AC-01
+EVIDENCE: S-62 sends a move through admission but gives no order for retiring the old writer and handing off open work. Admission checks capacity and sequencing, while `plugins/vh-adlc/references/authority.md:94-101,213-219` requires the earlier writer to stop and the owner to hand over the feature before another session writes. S-63 also leaves it unclear when working by absolute path in an auxiliary worktree becomes a move of the work item.
+PROPOSAL: State how to distinguish auxiliary work from moving the item. For a move, preserve the old checkout and handoff, confirm its writer has stopped, and apply the existing owner handoff before the new session writes.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Design S-02 and S-64 through S-66, AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: `claude agents --json` lists interactive and background sessions. Claude documents a short stop ID only for background sessions. S-65 directs the orchestrator to handle every matching sub-session, while S-64 gives no way to match a row to the ledger by stable identity or to handle a supported status row with no supported stop operation. [Claude Code session JSON fields](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)
+PROPOSAL: Bind each actionable row to a recorded work item, host and session ID. Report interactive, ambiguous and unsupported cases to the owner, and use the same verified identity when re-reading or proposing a restart.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Design S-23, S-64 through S-66 and the paragraph after S-66, AC-01 and AC-02, Test Plan AC-01 and AC-02
+EVIDENCE: Claude Code 2.1.332 `--help` says `--bg --resume` copies the conversation if it is still running. The draft says stopping first avoids a copy, but gives no explicit restart command or post-stop observation that proves the original worker has exited, and no success check for the same conversation, cwd and Remote Control connection. The incident record describes a restart from the original directory using the full conversation ID and a new instruction. [Incident record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278)
+PROPOSAL: Specify the supported stop and resume steps and the observations required between them and after them. Treat an unverified exit or an unmatched resumed session as an unknown outcome and retain it for owner reconciliation.
+
+FINDING: F-10
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Owner summary, Design S-64 through S-66 and Upgrade, rollback and concurrency, AC-01, Test Plan AC-01
+EVIDENCE: S-66 prohibits a retry after failure or an unknown outcome. A restart can succeed and immediately present the same unresolved prompt, so the next pass can meet S-64's two-read condition again. The ledger record has no specified use for recognizing that repeat or for a replacement orchestrator to reconcile a stop or resume already in progress.
+PROPOSAL: Record the restart and its outcome against the session before another status pass can act. Route a repeated prompt or an unresolved prior attempt to the owner, with the original permission decision still pending.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Owner summary, Design S-64 through S-66 and Upgrade, rollback and concurrency, AC-01, Test Plan AC-01
+EVIDENCE: Upgrade and rollback describes release and source reversion only. The existing upgrade rules make already-started sessions stale and require a separate handoff for their replacement (`plugins/vh-adlc/references/orchestrate.md:160-180`). S-65 can encounter a blocked session from the old version that cannot send the state report the upgrade procedure expects. A same-conversation resume alone does not establish that it has loaded the current plugin instructions or retained its effective permission restrictions.
+PROPOSAL: State which installed version and authority govern an in-flight recovery, how stale and unverified sessions are escalated, and what the operator must verify after updating or rolling back the installed plugin.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction, Scope, Design / Required sentences and Test changes, AC-01, Test Plan AC-01
+EVIDENCE: `tests/vh-adlc/check.test.ts:588-592` uses a normalized substring check. It can pass with both the new and old S-23 in the section. The proposed mutation replaces the new sentence with the old one and does not check that the old one was absent in the first place. Existing explanatory prose at `plugins/vh-adlc/references/orchestrate.md:142-144` also directs the orchestrator to steer every non-emergency case by message.
+PROPOSAL: Require the superseded S-02 and S-23 text to be absent and reconcile the adjacent explanation with the owner-approved rule. Add a negative case with the old and new rules present together.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Design / Authority row and Test changes, AC-02, Test Plan AC-02
+EVIDENCE: `tests/vh-adlc/check.test.ts:739-762` checks grant fragments anywhere in the whole row. It can pass when the phrase appears only in the conditions cell or when the grant is qualified for the wrong session. The removal case verifies deletion of a substring, so it does not demonstrate that the stop and resume grant is limited to the approved case.
+PROPOSAL: Check each cell for its own rule. Include a negative case where the stop and resume wording is present but its eligibility is broader than the approved case.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, AC-03, Test Plan AC-03
+EVIDENCE: `tests/vh-adlc/check.test.ts:226-233` checks inequality and returns early if it cannot read the base manifest. In a scratch copy of the exact review commit, both named tests passed with both manifests set to `0.42.0` and the historical base at `0.43.0`. AC-03 requires a higher version, and the Owner summary names `0.44.0`.
+PROPOSAL: Require a readable base and compare versions numerically. State in the criterion whether `0.44.0` is binding or the expected bump from the reviewed base.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers, Introduction, Design / Required sentences and Test changes, Test Plan AC-01
+EVIDENCE: The proposed checker reads both `docs/specs/workstream-orchestration.md` and `docs/specs/orchestration-archive-rules.md` as executable inputs to the merged rule list. Neither is in `covers`. A change to either can change what must appear in the reference without triggering the full review pass that the pinned feature-document convention requires for changed covered inputs.
+PROPOSAL: Add the two input documents to `covers` and check for other direct dependencies of the new rules.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Background, Owner summary, Open Questions
+EVIDENCE: Context says the simplest alternative is rule text and then adopts rule text. It gives no reason for rejecting the smaller operational change of showing the stuck session to the owner and leaving restart approval case by case. The one observed incident and its hours of delay establish the harm, but do not distinguish those two designs.
+PROPOSAL: Compare the two rule-only options against the incident and explain why the selected one covers the harm. Record the owner's decision about restart authority.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary proof and version, Scope, Design / Upgrade, rollback and concurrency, AC-03, Test Plan AC-03
+EVIDENCE: The draft names both manifests and a package check, but omits the Codex and Claude marketplace publication paths documented in `docs/reference/marketplace.md:13-22`. `conventions/delivery.md:111-117` requires the spec to name the affected artifact paths and plan proof through the real delivery path. The manifest tests only inspect files in the checkout.
+PROPOSAL: Name both marketplace paths and add a pre-merge candidate package check that verifies each host can load the changed reference and authority rules. State what published installation establishes delivery.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: nit
+WHERE: Context / Background, Design / Required sentences, Sources
+EVIDENCE: `plugins/vh-adlc/references/orchestrate.md:95` already says that a new work item starts in a fresh worktree. The gap is how the host launches it there from the first turn. The draft also cites the issue and refers to CLI help and an incident account without a Sources section that identifies which claim each supports.
+PROPOSAL: Describe the existing requirement accurately and add the issue, incident comment and versioned CLI observations as sources for the new launch and recovery rules.

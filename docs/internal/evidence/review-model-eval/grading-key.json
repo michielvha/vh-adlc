@@ -1,0 +1,18 @@
+{
+ "226-aadbca9d/P": "a226-1-cur",
+ "226-aadbca9d/Q": "a226-1-cand",
+ "226-53c8f57f/P": "a226-2-cur",
+ "226-53c8f57f/Q": "a226-2-cand",
+ "239-spec-54174540/P": "b239-s-cand",
+ "239-spec-54174540/Q": "b239-s-cur",
+ "239-impl-c449bcb0/P": "b239-i-cur",
+ "239-impl-c449bcb0/Q": "b239-i-cand",
+ "220-spec-fc4a6efe/P": "c220-s1-cur",
+ "220-spec-fc4a6efe/Q": "c220-s1-cand",
+ "220-spec-8a050cd2/P": "c220-s2-cur",
+ "220-spec-8a050cd2/Q": "c220-s2-cand",
+ "220-spec-8a050cd2/R": "h220-s2-cur",
+ "220-spec-8a050cd2/S": "h220-s2-cand",
+ "220-impl-4f72fa4d/P": "c220-i-cand",
+ "220-impl-4f72fa4d/Q": "c220-i-cur"
+}

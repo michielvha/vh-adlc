@@ -1,0 +1,20 @@
+{
+ "label": "c220-s1-cand",
+ "commit": "fc4a6efe9ab545f28c77b7befc56f4a5f97b66c4",
+ "document": "docs/specs/retro-adoption.md",
+ "kind": "spec",
+ "model": "candidate",
+ "started": "2026-12-06T01:55:43.308Z",
+ "wall_s": 212,
+ "tokens": {
+  "input_tokens": 1405723,
+  "cached_input_tokens": 1293696,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 9429,
+  "reasoning_output_tokens": 4783,
+  "total_tokens": 1415152
+ },
+ "status": "ready",
+ "reason": null,
+ "model_attested": "gpt-6.2-sol"
+}

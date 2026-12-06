@@ -1,0 +1,27 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: advice
+WHERE: Design, Skill, standalone recording, lines 338-347. Test Plan, AC-05.
+EVIDENCE: Standalone recording can resolve a request against any report shown in the conversation, but `adopt --repo .` writes to the current repository's report folder. The same key can exist in two repositories because it contains only category, home class and slug (`0cb9e689`, `record.ts:39-43`, `folder.ts:41-54`). With no closing question pending, an owner who switches from repository A to B and says “I applied the settings-file proposal from that last retro” can record the decision in B even though the referenced report was from A.
+PROPOSAL: Bind a standalone request that refers to a shown report to that report's repository. If it differs from the current repository or cannot be established, ask which repository the owner means before writing.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: advice
+WHERE: Design, Skill, closing answer, lines 362-378. Acceptance Criteria and Test Plan, AC-08.
+EVIDENCE: The closing question stays active until a later retro asks another one. Once the owner answers “I applied the settings-file pointer,” that key is no longer eligible for another closing list. If a later retro finds it recurring and the owner reapplies the fix, the same words can still be treated as a replay with `after: 0`. That returns `unchanged` and leaves the old follow-up boundary in place, even though lines 277-279 explicitly allow recording a new application after recurrence. The stated exception covers only a confirmed override after a conflicting decision.
+PROPOSAL: Define how the owner can explicitly record a new application while an old answer remains replayable. Extend AC-08's replay case to show that an explicit reapplication writes a new event using a fresh sequence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: advice
+WHERE: Design, adopt retry and conflict, lines 272-279, and Skill, recording, lines 341-347.
+EVIDENCE: The first `adopt` can save sequence 1 and lose its reply. Another session can then save a correction at sequence 2. Retrying with `after: 0` correctly returns `refused`, but the skill's prescribed message says nothing was recorded. That describes the retry and can mislead the owner about the first attempt, which did record their decision.
+PROPOSAL: When a retry after a lost reply hits a newer decision, say that the retry added no event and that its result cannot establish what the first attempt recorded. Show the current decision from the fresh `usefulness` read before asking whether to change it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: advice
+WHERE: Design, Skill, showing, lines 383-388. Test Plan, AC-05.
+EVIDENCE: The showing rule requires a follow-up count and whether the key recurred. The recorded proof requires the recurrence report's exact filename, which the showing rule does not require, and never checks the follow-up count. A reply can therefore fail for omitting the filename while a reply that omits how many retros ran can pass.
+PROPOSAL: Decide whether the chat report names the recurrence files and make the showing rule and proof agree. Check the follow-up count for the seeded applied key and exercise an applied key with zero later retros.

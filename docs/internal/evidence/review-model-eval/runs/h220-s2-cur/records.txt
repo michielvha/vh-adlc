@@ -1,0 +1,6 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria, AC-06 (line 444); Test Plan, AC-06 (line 464); Context, Owner summary (lines 63-64); Context, Background (lines 125-127)
+EVIDENCE: The revision made for R-12 F-01 narrows the checker's subject at line 464 ("commands outside the plugin's scripts and the binary, such as a repository read, are not its subject"). AC-06 still says "Every command the retro skill and references/retro.md show is fixed text from the allowed set"; the Owner summary and Background say the same. The skill's read step builds repository reads from a path, so those are commands the skill shows that are not fixed text. Read literally, AC-06 claims more than its proof checks. Checked the definition against 0cb9e689 and main: all command spans match the allowed set; R-12 F-01 is resolved; this wording gap changes nothing an implementer builds.
+PROPOSAL: Word AC-06 and the two Context sentences as "every command that runs the plugin's scripts or the binary" to match the Test Plan row.

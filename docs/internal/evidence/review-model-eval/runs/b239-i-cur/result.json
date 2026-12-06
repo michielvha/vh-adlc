@@ -1,0 +1,20 @@
+{
+ "label": "b239-i-cur",
+ "commit": "c449bcb0ec123149d59221a305a1af283cc03baa",
+ "document": "docs/specs/orchestration-worktree-start.md",
+ "kind": "implementation",
+ "model": "current",
+ "started": "2026-12-06T01:58:18.282Z",
+ "wall_s": 158,
+ "tokens": {
+  "input_tokens": 847784,
+  "cached_input_tokens": 762112,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 6858,
+  "reasoning_output_tokens": 2170,
+  "total_tokens": 854642
+ },
+ "status": "ready",
+ "reason": null,
+ "model_attested": "gpt-6.2-sol"
+}
