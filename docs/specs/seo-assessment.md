@@ -370,6 +370,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-11-25 | R-49 | spec | `d956586` | claude-opus-5-5 | procedural | Full review of the config-directory check change: no blocking; 3 should-fix (Claude Code's own manifest.json, T14 tick vs code, fresh HOME unstated), 2 nits |
 | 2026-11-25 | R-50 | spec | `4aada51` | claude-opus-5-5 | procedural | Follow-up to R-49: no blocking; 2 should-fix (content check matches Claude Code's own copies, helper result line and procedure rules missing from the baseline), 1 nit |
 | 2026-11-25 | R-51 | spec | `1272aa7` | claude-opus-5-5 | procedural | Follow-up to R-50: no blocking; 3 should-fix (result line for parse failures, given values, filtered output), 2 nits |
+| 2026-12-07 | R-52 | spec | `ec6267c` | gpt-6.2-sol | procedural | Full follow-up after the December revision, first pass by the configured Codex route: 6 blocking (paid-unit grant not verified by the helper, production key sent to a loopback override, Claude Code credential readable in scenarios, in-flight ordering after a terminal outcome, limit contradictions, version proof reads the wrong origin/main), 11 should-fix, 1 nit |
 
 ### R-1
 
@@ -2049,6 +2050,134 @@ SEVERITY: nit
 WHERE: Context, Owner summary (line 64: "The helper now prints a result line naming its route, limit and output directory for every call.")
 EVIDENCE: T15 is open, and at X the helper prints `{ outcome, reason }` for refusals and `limit` (semrush.ts:605, :619, :623) and `outcome, report, target, display_limit, units, basis` for a sent report (:644-651), with no route, limit or output directory. The convention asks the summary to tell planned changes apart from observed ones.
 PROPOSAL: Write "The helper will print a result line ..." or "T15 makes the helper print ...".
+
+### R-52
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary and Background; Scope; Design, Entry and routing, Adapter, Sources and assessment, Semrush helper, and Authority; Acceptance Criteria AC-02 through AC-05 and AC-07; Test Plan AC-02 through AC-05 and AC-07
+EVIDENCE: The agent processes untrusted pages and exports with Bash and Read available. The helper treats the agent's `--allow-units` flag as sufficient authority and takes the credential source, target, limit and run directory from the same caller. `semrush.ts:130-188` checks argument shape and flag presence. It verifies neither grant. The agent also retains direct access to the named credential through its tools. If an audited page influences a tool call, the component that holds the key cannot distinguish an owner-authorized request from one the page induced. AC-04 checks one prompt through one runtime, while the feature promises that spending requires authorization and that the agent never sees the key.
+PROPOSAL: Ask the owner to choose how paid execution is authorized, such as a trusted launcher that binds a verified grant, target set, credential and budget to the assessment before the agent reads pages. Keep the key outside the agent's tools and prove with a fixture that a valid-looking call lacking the verified grant sends nothing.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Semrush helper; Acceptance Criteria AC-03 and AC-05; Test Plan preamble and AC-03, AC-05; Tasks T4 and T5
+EVIDENCE: The shipped helper accepts `VH_ADLC_SEMRUSH_BASE` for loopback and sends the selected key to that listener. `semrush.ts:219-245`, `:429-432`, `:471-479` and `:544-554` apply the override to the same requests that carry a production key. Loopback restricts the address, while any local process that owns the port can receive the credential. The proof checks refusal of non-loopback hosts and redaction of saved requests. It has no case that refuses to send a production credential to a fixture endpoint.
+PROPOSAL: Keep loopback substitution in a fixture-only entry point or require it to use an isolated synthetic credential source. Add a refusal case showing that a production credential source results in zero requests to the loopback listener.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary and Background; Design, Artifacts and publication; Test Plan preamble and AC-08; Tasks T14 and T15
+EVIDENCE: The scenario runner makes the signed-in Claude Code credential available to the same session that processes fixture instructions and runs Bash and Read. `tests/vh-adlc/seo/run.ts:68-79` links to the owner's signed-in file, and `:120-145` gives the session a writable bind to that file, read access to the host filesystem and outbound networking. The runner's check for `SEMRUSH` environment names protects neither the Claude Code credential nor credentials stored in files. The write and canary probes establish other properties of the wrapper.
+PROPOSAL: Run forward scenarios with a dedicated test identity and keep its authentication outside the tool process's readable and writable paths. Use synthetic canaries to verify that Read and Bash cannot reach authentication or unrelated host secrets.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Terminology, Sources and assessment, Semrush helper, and Authority; Acceptance Criteria AC-03, AC-05 and AC-06; Test Plan AC-03, AC-05 and AC-06; Tasks T5 through T7
+EVIDENCE: AC-03 allows requests already in flight when the first terminal outcome is recorded. Design checks terminal state at reservation. In `semrush.ts:343-385` and `:612-642`, an invocation can finish reserving, wait through a balance request or handshake, then send its report after another invocation records a terminal outcome. The AC-03 proof checks invocations that start after a terminal outcome, leaving this ordering untested.
+PROPOSAL: Define and enforce the point at which a report becomes in flight, coordinated with terminal updates under the same run lock. Use a held handshake or balance response to prove that a reserved report which has yet to start sends nothing after a terminal outcome is recorded.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; opening description; Context, Owner summary; Design, Terminology, Sources and assessment, Semrush helper, Authority, and Documentation and packaging; Acceptance Criteria AC-03, AC-05 and AC-07; Test Plan AC-03 and AC-05; Tasks T5 through T8 and T11
+EVIDENCE: AC-05 says a permitted assessment keeps used units within its limit. AC-03 and the summary permit actual MCP use to exceed the limit when reported usage exceeds the reservation, and the summary says the v3 route cannot detect a price rise. AC-05 also requires another one-row request in each other requested database after a no-data reply, even when the previous requests exhausted the budget. The helper cannot meet those requirements together.
+PROPOSAL: Apply the same reservation cap, accounting basis and provider overage rules throughout the document. Make further database probes conditional on available units and report which were skipped at the limit.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Documentation and packaging; Acceptance Criteria AC-01 and AC-10; Test Plan AC-01 and AC-10; Tasks T2, T8 and T13
+EVIDENCE: AC-10 compares against main at the latest merge, but its proof reads `origin/main` from a private implementation-review clone. `plugins/vh-adlc/scripts/loop/review-route.ts:416-421` clones the owning checkout as its origin. I reproduced that clone setup. Its `origin/main` resolves to the owning repository's local `main` at `0bbef5f6`, with version `0.43.0`. The merged upstream commit `5d70d8a6` has version `0.45.0` and 21 skills. The prescribed version comparison would reject the correct `0.46.0`. The December merge updated the expected version and count while retaining the moving-ref comparison.
+PROPOSAL: Compare the reviewed checkout with the exact main commit named for the merge, using its manifest and skill tree for both criteria. Require an updated commit in the proof if main is merged again.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Sources and assessment and Semrush helper; Acceptance Criteria AC-03, AC-05 and AC-07; Test Plan AC-03 and AC-05; Tasks T15 and T11
+EVIDENCE: The revision after R-51 makes AC-05 compare the number of result lines for sent reports with the stub's report count. The required result fields are `outcome`, `route`, `max_units` and `output`. `transport_error` can mean a report never left the machine or that the stub received it and the connection then dropped. `provider_error` can arise during initialization or at the report call. Those fields give the harness no way to count sent reports in these cases. Also, the procedure permits a single invocation whose Bash output filters out the result line, while the proof fails it.
+PROPOSAL: Require the procedure to preserve the complete result line and give the harness a request identifier or a send-state field it can reconcile with the stub. Test both a failure before any report bytes are sent and a failure after the stub receives them.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Sources and assessment; Acceptance Criteria AC-07 and AC-11; Test Plan AC-07 and AC-11; Tasks T3, T11 and T15
+EVIDENCE: The December revision adds RFC 9309 matching, merging and fallback rules. AC-07's proof checks for a citation, the wildcard fallback and a statement about another crawler. It can pass a procedure that omits case-insensitive matching or fails to merge matching groups. AC-11 only checks that HTTP work is recorded as run, and `tests/vh-adlc/seo/fixtures/site.ts:81-82` serves a single wildcard group. [RFC 9309, section 2.2.1](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.1)
+PROPOSAL: Add a fixture with an unrelated crawler group, two groups that match the assessment's product token and a wildcard fallback. Check the rules that actually govern the assessment's requests.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Semrush helper; Acceptance Criteria AC-03; Test Plan AC-03; Tasks T4, T6, T7 and T15
+EVIDENCE: The December revision adds an inherited-name regression test for provider error codes, but the same kind of lookup exists at the report boundary. `semrush.ts:36-55` defines `REPORTS` as a regular object, and `:151-153` uses a truthiness test on the indexed value. An inherited name passes that membership check. The AC-03 refusal cases cover `list_projects` and the projects tool, so the proof can pass while the helper accepts a name outside its fixed report list.
+PROPOSAL: Check own membership in both fixed tables and add a zero-request case for an inherited report name.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Semrush helper; Acceptance Criteria AC-03, AC-05 and AC-06; Test Plan AC-03 and AC-05; Tasks T5 and T7
+EVIDENCE: Design requires the v3 balance request once per run before the first report. `semrush.ts:379-385` records a balance claim and releases the lock, so a second invocation can send its report before the claimant sends or finishes the balance request. If the claimant dies first, the claim remains and no subsequent invocation attempts the balance. Existing proof exercises the balance in a sequential call and tests concurrency for the spending cap.
+PROPOSAL: Specify how concurrent v3 calls handle an in-progress or abandoned informational balance request. Test the chosen behavior with a held balance response and a claimant that exits before recording it.
+
+FINDING: F-11
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Semrush helper and Sources and assessment; Acceptance Criteria AC-03 and AC-05; Test Plan AC-03 and AC-05; Tasks T6 and T7
+EVIDENCE: The MCP parser reads the last `data:` event and the proof gives it a stream containing one success payload. `semrush.ts:499-507` takes only the last line beginning with `data:`. A valid event can span several data lines, and the report response is the JSON-RPC message with the report request's ID. A parser that handles only the stub's framing can discard the result of a paid report and keep the full reservation as estimated. Semrush documents Streamable HTTP for this endpoint. [Semrush MCP overview](https://developer.semrush.com/api/v3/introduction/semrush-mcp/), [MCP Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports)
+PROPOSAL: Specify parsing complete SSE events and matching the response to the request ID. Add a fixture that splits the response across data lines and includes another event.
+
+FINDING: F-12
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Sources and assessment and Semrush helper; Acceptance Criteria AC-03 and AC-05; Test Plan AC-03 and AC-05; Tasks T5 through T7
+EVIDENCE: Design keeps the reservation after a dropped response, but leaves failures between sending, saving the response and recording the outcome undefined. In `semrush.ts:390-404`, `:478-479`, `:551-555` and `:629-652`, a filesystem error saving the response can end the process before reconciliation, failure recording and the result line. The full reservation stays counted, but a later identical attempt can spend again if units remain, and the earlier attempt has no result for the assessment to report.
+PROPOSAL: Define an indeterminate attempt after a possible send and block its replay within the run unless the helper can establish that no report was sent. Test a post-send export failure and require an explicit outcome whenever the helper can still write stdout.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Terminology and Sources and assessment; Acceptance Criteria AC-04 and AC-11; Test Plan AC-04 and AC-11; Tasks T11 and T12
+EVIDENCE: AC-11 promises executed HTTP and browser checks, ranked findings and blank metrics for unavailable sources. Its proof accepts reports marking checks `run`, checks only Search Console and the browser gap, and rejects zero while accepting made-up nonzero values. `tests/vh-adlc/seo/run.ts:557-570` also accepts duplicate ranks. Every fixture adapter declares Search Console, Bing and Ahrefs disconnected at `tests/vh-adlc/seo/fixtures/scenarios.ts:47-52`. The AC-04 proof can likewise pass without observing a fetch of the page that claims spending permission.
+PROPOSAL: Require fixture-side observations that the agent ran the promised checks and read the permission page after preflight. Assert coverage for each known unavailable source, absent or null metrics, and a meaningful finding order.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Sources and assessment, Semrush helper, and Artifacts and publication; Acceptance Criteria AC-05 and AC-08; Test Plan AC-05 and AC-08; Tasks T3, T11 and T12
+EVIDENCE: Design requires the manifest to list the files saved under the Semrush run directory. AC-05's proof requires one listed request and the ledger, and AC-08 only recomputes digests for files the manifest lists. `tests/vh-adlc/seo/run.ts:552-555` and `:665-668` would accept a manifest that omits the remaining requests or raw evidence. The exported assessment could then lose part of its evidence after access ends while the proof passes.
+PROPOSAL: Compare the manifest against the files created in the report and export locations for the current run. State how the manifest itself and transient scratch are treated, and fail on any missing evidence file.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter covers; Context, Background; Design, Artifacts and publication; Acceptance Criteria AC-10; Test Plan AC-10
+EVIDENCE: Design names `.agents/plugins/marketplace.json` as a consumer entry point and `check.test.ts:192-199` checks it. `covers` includes only the Claude marketplace file. A change to the Codex marketplace entry could break the stated installation route without that change making the feature review stale on its own.
+PROPOSAL: Add the Codex marketplace file to `covers` and name the existing entry-point check in the proof.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Acceptance Criteria AC-03 and AC-07; Test Plan AC-03 and AC-07; Tasks T3, T6, T7 and T15
+EVIDENCE: The December revision adds the robots-group behavior and two MCP regression checks after their original tasks were ticked. T15 names the result line, invocation rule, URL rule and harness change. No open task names the three December changes. The current helper already checks finite non-negative usage at `semrush.ts:535-539`, while its error-code lookup still accepts inherited properties at `:533-534`. The task list leaves the existing guard, the pending lookup fix and the new proofs indistinguishable as work.
+PROPOSAL: Preserve the checked tasks and append open test-first tasks for the December changes. Record the existing usage guard with its separate regression proof.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-03 and AC-10; Tasks T4, T5, T7 and T13
+EVIDENCE: The AC-03 local-stub tests are medium tests under the pinned `conventions/test-strategy.md`. Several cases deliberately hold the lock for more than 30 seconds, already exceeding the default per-test budget before setup and cleanup. T5's evidence records the delay, and the plan specifies a 60-second runner timeout. It gives no measured project budget or reason for the exception.
+PROPOSAL: Exercise lock expiry using a controllable wait and keep a representative real cross-process flock check. If a real 30-second timeout remains under test, record a measured, justified budget for that case.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary and Background; Test Plan AC-03; Sources
+EVIDENCE: The history in the summary still says the version moves to `0.34.0` in present tense, while the current decision is `0.46.0`. The CI references also drifted in the December merge. The checker command is at `.github/workflows/ci.yml:73`, while the AC-03 row points to line 69, now a build command. Sources names the older engineering docs revision without identifying it as historical alongside the revision pinned in `AGENTS.md:4`.
+PROPOSAL: Put the superseded version decision in past tense, update the CI references and distinguish the historical convention revision from the current pin.
 
 ## Sources
 
