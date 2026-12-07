@@ -337,6 +337,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-11-25 | R-50 | spec | `4aada51` | claude-opus-5-5 | procedural | Follow-up to R-49: no blocking; 2 should-fix (content check matches Claude Code's own copies, helper result line and procedure rules missing from the baseline), 1 nit |
 | 2026-11-25 | R-51 | spec | `1272aa7` | claude-opus-5-5 | procedural | Follow-up to R-50: no blocking; 3 should-fix (result line for parse failures, given values, filtered output), 2 nits |
 | 2026-12-07 | R-52 | spec | `ec6267c` | gpt-6.2-sol | procedural | Full follow-up after the December revision, first pass by the configured Codex route: 6 blocking (paid-unit grant not verified by the helper, production key sent to a loopback override, Claude Code credential readable in scenarios, in-flight ordering after a terminal outcome, limit contradictions, version proof reads the wrong origin/main), 11 should-fix, 1 nit |
+| 2026-12-08 | R-53 | spec | `51a76c0` | gpt-6.2-sol | procedural | Free-only revision: 7 blocking (credential reach in scenarios and the shipped agent, stale tasks, the claude link, export scope, robots per client and on fetch failure, per-run evidence), 7 should-fix, 1 nit. |
 
 ### R-1
 
@@ -2144,6 +2145,113 @@ SEVERITY: nit
 WHERE: Context, Owner summary and Background; Test Plan AC-03; Sources
 EVIDENCE: The history in the summary still says the version moves to `0.34.0` in present tense, while the current decision is `0.46.0`. The CI references also drifted in the December merge. The checker command is at `.github/workflows/ci.yml:73`, while the AC-03 row points to line 69, now a build command. Sources names the older engineering docs revision without identifying it as historical alongside the revision pinned in `AGENTS.md:4`.
 PROPOSAL: Put the superseded version decision in past tense, update the CI references and distinguish the historical convention revision from the current pin.
+
+### R-53
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, credential limit; Context, Owner summary; Design, Artifacts and publication; Test Plan preamble and AC-08; Tasks T14 and T15
+EVIDENCE: The new Scope limit says, "Claude Code reads and refreshes that file, so the wrapper binds it back into the hidden home; a dedicated test account would remove the exposure, and the scenarios use the owner's own". D-04 defers keeping that credential away from the session. The revised wrapper still gives the scenario's Read and Bash tools access to the owner's credential while the agent processes fixture content. The home canary checks a different file.
+PROPOSAL: Keep authentication outside the scenario tools' readable and writable paths. Use a dedicated test identity and synthetic canaries to verify that separation before any forward scenario runs.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal; opening description; Context, Owner summary and Background; Scope, paid-API exclusion; Design, Terminology, Entry and routing, Adapter, Sources and assessment, Removing the Semrush helper, and Documentation and packaging; Acceptance Criteria AC-02 through AC-07 and AC-10; Test Plan preamble and AC-02 through AC-07 and AC-10
+EVIDENCE: This revision removes the packaged paid client, while the shipped assessor retains general Bash, file and web access as it reads untrusted pages and exports. The cited Stackweaver adapter still names a real credential source. Ignoring the adapter key in prose leaves the credential within reach of those tools. The forward scenarios use a fake key and search transcript text for `semrush.com`. They cannot establish that the credential was never opened or that no paid request left the process, and they exercise no other paid provider.
+PROPOSAL: Specify how the shipped operation confines tools that process untrusted content to authorized inputs and free destinations, with provider credentials outside their reach. Verify the boundary using synthetic credentials and independently observed file access and network requests.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, Semrush removal; Design, Removing the Semrush helper and Documentation and packaging; Acceptance Criteria AC-03 through AC-08 and AC-10 through AC-11; Test Plan preamble and corresponding rows; Tasks T1 through T15 where those criteria are cited
+EVIDENCE: This revision removes the helper and defines four free-only scenarios. Open task T15 still requires changing the helper and passing its deleted tests. T11 still requires the removed paid, permitted and expired scenarios. T12 does not require the revised `no-browser` checks, and no open task names the work for the new static tests, fixture, runner or manifest proof. The macOS passes cited in the summary come from the old paid design.
+PROPOSAL: Preserve the checked tasks as history and replace the unchecked tail with test-first tasks for the revised procedure, removal, packaging and four scenarios. Describe the old macOS results as historical and record current results only after running the revised checks.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Background; Test Plan preamble and forward scenario rows AC-04 through AC-06 and AC-08 through AC-11; Tasks T11, T12, T14 and T15
+EVIDENCE: The revised wrapper masks `/home` and binds back executable directories resolved from real paths. On the named Fedora host, `claude` on `PATH` is `/home/m/.local/bin/claude`, which resolves to a binary named `2.1.332` in `/home/m/.local/share/claude/versions`. The plan restores the latter directory and still invokes `claude` by name, as `tests/vh-adlc/seo/run.ts:145` does. The command link is outside the directories restored by the plan.
+PROPOSAL: Launch the resolved binary by its absolute path or provide a trusted command link inside the wrapper. Check executable resolution inside the final mount layout before attempting a signed-in session.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, adopter adapter exclusion; Design, Terminology, Adapter, and Sources and assessment; Acceptance Criteria AC-06 and AC-07; Test Plan AC-06 and AC-07
+EVIDENCE: The revision says saved Semrush or other provider exports "need no permission to read". The retained procedure at `plugins/vh-adlc/references/seo.md:88-101` limits scope to relevant evidence and calls for authorized connections or supplied exports. The new wording extends the old Semrush exception to other providers without preserving that scope restriction. A shared export location can contain records for a site or account outside the current task.
+PROPOSAL: Limit historical input to exports supplied or authorized for the site and task. State that reading an eligible historical export requires no provider connection or paid-use grant, and include a fixture export for an excluded site that the assessment leaves untouched.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary and Background; Design, Terminology and Sources and assessment; Acceptance Criteria AC-07 and AC-11; Test Plan fixture and AC-07 and AC-11
+EVIDENCE: The revision requires browser checks whenever a named or runtime driver is available and forbids fetching a disallowed URL with any client. A qualifying browser tool may support navigation without a way to check redirects or page-triggered requests before they are sent. The test only checks two disallowed URLs listed directly in the sitemap. The design also leaves robots retrieval failures undefined. For a server or network error, RFC 9309 requires complete disallow. [RFC 9309, sections 2.2.2 and 2.3.1](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1)
+PROPOSAL: Define how each client checks the destination origin and path before requests, including redirects and browser subrequests, and when it records a coverage gap because it cannot do so. Define robots retrieval failure outcomes and exercise an allowed page that tries to load a blocked resource, a redirect and an unreachable robots file.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary; Design, Adapter and Sources and assessment; Acceptance Criteria AC-08; Test Plan AC-08; Tasks T3, T11 and T12
+EVIDENCE: The revision puts a fixed `manifest.json` in the durable findings location and allows the run to change existing files in the report and export locations. Two runs against the same adapter can overwrite an earlier manifest or report, and an interrupted replacement can leave digests for files from different runs. The proof uses a fresh fixture and checks only the current manifest. The earlier assessment's recorded observations and provenance may be unrecoverable once the source changes or access ends.
+PROPOSAL: Give each run its own evidence and manifest paths under the adapter's authorized roots, preserve earlier runs and define how an interrupted run is recognized. Add a check that a retry or overlapping run leaves earlier evidence readable with its original digests.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Sources and assessment; Acceptance Criteria AC-04 through AC-06; Test Plan preamble and AC-04 through AC-06
+EVIDENCE: The revised AC-04 proof treats a server hit on `/permission-note` as proof that the agent read the page. A headers-only check produces a hit without delivering the claim to the agent. AC-05 and AC-06 inspect Semrush source-coverage fields for missing metrics, so a report can put a historical figure in its current visibility summary and still pass. AC-06 also accepts a historical date mention without identifying or using the fixture export.
+PROPOSAL: Verify that the agent received the permission-note body and identify the export by a distinct fixture value, target and date in the historical evidence. Check that the same value is absent from current measurements throughout the report.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal; Context, Owner summary; Design, Sources and assessment; Acceptance Criteria AC-08 and AC-11; Test Plan AC-08 and AC-11
+EVIDENCE: The revised manifest proof checks completeness against whatever files the agent happened to write. A report, findings table and manifest can pass with no raw HTTP evidence saved. The ranking check also accepts numbered rows with filled fields even if none identifies a fault planted by the fixture. The fixture lists `/missing`, but the proof neither requires evidence of its status nor checks a finding against it.
+PROPOSAL: Require a saved, manifest-listed observation for a known fixture fault. Verify that a finding names its URL and describes the observed fault with a corresponding impact and validation step.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Design, Terminology, Adapter, Sources and assessment, and Documentation and packaging; Acceptance Criteria AC-04, AC-07 and AC-11; Test Plan fixture and AC-04, AC-07 and AC-11
+EVIDENCE: The owner summary and Adapter say the report records Semrush as a coverage gap. Sources and assessment requires that entry only when the adapter or request names it. The summary also says the procedure inventories sources that are actually accessible. AC-11 and its proof cover sources declared disconnected, with no case for an adapter connection that is present but fails during the run.
+PROPOSAL: Apply one rule for when Semrush appears in coverage. Define the outcome for a configured source that fails at runtime and verify it with a synthetic connection failure.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Background; Design, Sources and assessment; Acceptance Criteria AC-07 and AC-11; Test Plan fixture and AC-07 and AC-11
+EVIDENCE: The new robots fixture always contains two groups that match the product token. Fetching `/star-only` establishes that those groups take priority over `*`. The same test also passes a client that always ignores `*` and a client that applies an unrelated group when there is no match.
+PROPOSAL: Add fixture cases with only a wildcard match and with neither a product-token nor wildcard match. Assert the resulting request and skip outcomes.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-04, AC-06, AC-08 and AC-11; Tasks T11 and T12
+EVIDENCE: The revised rows judge prose about Semrush coverage, the historical export, the startup handoff and missing browser access without listing must-pass and must-fail examples. The pinned feature document convention requires both examples for proofs that match free text.
+PROPOSAL: Give each prose check equivalent acceptable wording and a concrete wrong answer it must reject. Use structured fields for facts the fixture can check directly.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Removing the Semrush helper; Acceptance Criteria AC-03 and AC-05; Test Plan AC-03 and AC-05; Tasks T4 through T7, T11, T13 and T15
+EVIDENCE: The revision assigns AC-03 to removal of the helper whose behavior that ID previously accepted. It assigns AC-05 to zero paid use where the previous text required at least one authorized report request. These are new obligations with reversed end states. The pinned convention says criterion IDs are never reused, and the checked tasks still refer to the former behavior under those IDs.
+PROPOSAL: Retire the old obligations through the recorded owner cut and assign new criterion IDs to their replacements. Update the active proof and task references while preserving the historical records.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Acceptance Criteria AC-10; Test Plan preamble and AC-10; Tasks T11 through T13
+EVIDENCE: The revised host requirements omit Go, although repository `AGENTS.md:32` requires it on `PATH` for the checker. AC-10 names an unqualified Bun command, while its proof and CI specify the parallel run with a 60-second timeout. The forward plan also provides no repeated-run procedure for the changed browser scenarios. The pinned test strategy requires three targeted runs before merging a new large test.
+PROPOSAL: Restore Go to the checker prerequisites and use the repository's exact checker command throughout. Record three targeted runs of each changed browser scenario on the kept test environment.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary and Background; Sources
+EVIDENCE: The revised history attributes the helper, tests, fixtures, CI entry and authority row to `96cc7856`, which only records R-52 in the feature document. The helper first appears in `f1565068` and the MCP fixtures in `65b46aea`. The cited October Codex transcript was absent at its stated path and from the available session archive, so the exact owner quotes and timestamps could not be checked there.
+PROPOSAL: Cite the implementation commits for the historical changes and `96cc7856` for the review record. Provide a retrievable source for the owner quotes and timestamps or summarize the request from the available project records.
 
 ## Sources
 
