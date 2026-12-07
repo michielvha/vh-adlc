@@ -15,6 +15,22 @@ description: Author or review a vh-adlc feature document, the single document th
 - Keep the conversation summary below even when the document already contains its saved summary.
   Untouched historical documents need no summary backfill; preserve returned review records exactly.
 
+### Shared domain terminology
+
+- **Authoring.** Apply this step after the entry and writer checks in author mode, including during an authorized normative revision.
+- **When to check.** Check a shared user-facing term the feature uses or changes. Check any user-facing term whose competing meanings affect the feature's behavior.
+- **Sources.** Read the relevant code, examples and any existing glossary or domain documentation. Cite conflicting evidence and state what each relevant source says.
+- **Domain.** Identify the intended domain when a name has valid meanings in more than one domain.
+- **Supersession.** Follow a recorded owner rule or a settled Design answer while it applies. A later owner instruction that explicitly supersedes the answer governs the revision. Follow the gated return to draft below before changing normative text. On resume, use the recorded transition and its normative baseline to identify an unfinished revision and reset superseded implementation evidence with the normative edit.
+- **Open question.** When a material choice remains open, use Open Questions and illustrate what users would observe under each meaning. Use the ordinary flow for ambiguous feature-local terms.
+- **Settled decision.** Record the answer in Design and remove the resolved question. Use the settled meaning in the feature's behavior, examples and criteria. An applicable settled meaning needs no extra question.
+- **Agreeing definition.** Link an applicable agreeing definition from the feature glossary. Apply the existing criterion rule for new or changed user-facing glossary terms.
+- **Feature glossary.** If no applicable definition agrees, write the settled meaning in the feature glossary and cite the evidence that disagrees.
+- **Coverage.** Add applicable tracked sources to `covers` where a change could affect the decision, including a disagreeing tracked source when the owner declines an edit. Cite external sources separately.
+- **Implementation.** When the owner agrees to change shared wording, record the target path and wording, add the path to `covers` and plan ordinary feature verification for the change.
+- **Draft scope.** During authoring, edit only the feature draft. Shared wording changes land during the authorized implementation.
+- **Resume.** Keep the settled decision and glossary entry while they still apply.
+
 ## Generic intake
 
 For generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.
@@ -36,7 +52,7 @@ recovery steps in the same reference before retrying or continuing the draft.
 
 This operation's loop role and route come from `.vh-adlc/loop.yaml` through
 `bun scripts/loop/cli.ts route` (`references/loop-settings.md`); without the file, every role keeps the
-host default. Before acting, read every file `bun scripts/loop/cli.ts context` lists: the repository's instruction
+host default. Before acting, run `bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
 files and its project procedure, whose local rules apply alongside this procedure. If its `plugin.stale` is true, stop before any write and report its `warning`: the session runs an older plugin than the host has installed. If it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH. A spec review also passes the declared lenses to the reviewer. A reviewer role's `command` route runs through `bun scripts/loop/cli.ts review` in place
 of the host dispatch described below, as `references/review-protocol.md` (Routes) describes: a `ready`
 outcome is stored like a host reviewer's records, and a `pending` outcome leaves the review pending. A
@@ -147,8 +163,7 @@ reports missing labels, create nothing and give its next step.
    them as that section says. When the resolved page does not state it, apply a factual nit like any other factual
    finding and turn a judgement nit into an Open Question, as before the rule, and say in the report that
    the nit rule needs the plugin's own pin from `knowledge.md`.
-5. When a clean review at X exists, Open Questions is empty and acceptance is needed, present the
-   owner-facing summary below, then ask the owner to accept. On acceptance in session, append the
+5. When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and place the acceptance item that section describes after it, followed only by any `All unapplied nits` section. On acceptance in session, append the
    acceptance row at X, run `vh-adlc gate planned`, and on a pass move the status and commit with the
    gate's line.
 
@@ -232,6 +247,8 @@ For a revised spec, explain what changed since the last accepted version. Distin
 from executed checks and spec review from implementation verification. Link the full document for
 details; a link, review verdict or list of criterion IDs does not replace the summary. The document
 remains the canonical scope and the existing acceptance and status gates still apply.
+
+Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature>: <reason>`.
 
 ## Revising a planned or in-progress document
 

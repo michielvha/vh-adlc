@@ -1,4 +1,5 @@
 /** Owned Git and observed-shaped adoption parser fixtures; no provider or delivery trial. */
+import "../prepare-binary";
 import { afterAll, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

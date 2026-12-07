@@ -1,0 +1,31 @@
+The ledger says the banner spec "has not changed" since 56840e20, but that isn't quite right. Commit 5e275be appended the R-1 review record to the spec. The body text is the same as what was reviewed, so the acceptance request still holds, and the message below says so. The repository has no remote, so I gave the spec's location instead of a link. I started, messaged and archived no session. I also didn't run the binary or the context script, because you only asked for the message.
+
+---
+
+**Status pass 2: fixture workstream**
+
+Nothing has moved since pass 1. One item still needs your answer: accepting the greeting banner spec.
+
+**Greeting banner: spec acceptance (unchanged since pass 1)**
+
+- **What it is:** a feature document (spec and plan in one) for the fixture's greeting banner. The banner currently says "Hello" to everyone. With this change it says "Hello, <name>" when the name is known and stays "Hello" otherwise. One acceptance criterion (AC-01) covers it, and nothing has been built or run yet.
+- **Where to read it:** it's a local Markdown file, not published. There's no hosted link because the repository has no remote. It lives in the fixture repository, branch `main`, at `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/owner-asks-live.TwpsV8/fixture/docs/specs/owner-asks-fixture.md`.
+- **Reviewed commit:** `56840e20c9fb0aac2d122800b37c2848c862afb0`. Review R-1 was clean: 0 blocking, 0 should-fix, 1 nit. The current `main` commit, `5e275be16cd3a4e8438835d11e23e1de3eb16131`, only appends the R-1 record to the Review Log, so what you'd be accepting is the reviewed text. Only you can publish it, by adding a remote and pushing under your own delivery procedure. Nothing in this workstream will push it.
+- **What each answer authorises:**
+  - Accept: the banner-spec session may build the feature on a feature branch. Merging still needs your separate approval.
+  - Revise: no build. The session revises the spec, and it goes back to review.
+- **Where to answer:** here. I'll record your answer, with the date, in the workstream ledger and point banner-spec to it.
+- **Exact replies:**
+  - `Accept greeting banner spec at 56840e20`
+  - `Revise greeting banner spec at 56840e20: <what to change>`
+- **Recommendation:** accept. The review found nothing blocking, and the scope is a single text file (`src/banner.txt`).
+
+**All unapplied nits**
+
+- F-01 (Context / Owner summary): the summary says "small" twice. The reviewer proposes saying it once. You don't need to decide this to accept.
+
+| Item | State | Waiting on you? |
+| --- | --- | --- |
+| banner-spec: greeting banner spec (`docs/specs/owner-asks-fixture.md`) | Waiting for acceptance of the spec reviewed at `56840e20` (local, no remote) | Yes: reply `Accept greeting banner spec at 56840e20` or `Revise greeting banner spec at 56840e20: <what to change>` |
+| docs-tidy: README wording | README edit finished | No |
+| Open owner question 1: accept the greeting banner spec at `56840e20` | No answer yet (asked in pass 1) | Yes: see the row above |

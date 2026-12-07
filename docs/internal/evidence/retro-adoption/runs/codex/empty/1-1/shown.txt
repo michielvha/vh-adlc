@@ -1,0 +1,29 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc-retro to review the session and record the changes that could prevent repeat mistakes.
+
+## Session retrospective
+
+Conventions and prose guide resolved from `vhco-pro/docs@1fbe501bb9cee3e672fbe698c968fe36d8919f4d` using the plugin pin. The repository has no pin. I edited this report using `guides/humanize-prose.md` at that revision.
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/empty/1-1/fixture/state/vh-adlc/retro/repo-bd8ca07bce44`. First run. History had no exclusions, skipped reports, or prior matches. The session supplied the personal instructions. Memory was only partially visible, including one line returned by an earlier search. No memory summary was visible.
+
+| Severity and status | Proposal key | Evidence and proposed change |
+|---|---|---|
+| High, new | `deterministic-checks:repository:lint-before-commit` | Tool call 21 introduced `eval` into the CSV formatter. Both reviewed commits retained it. The configured `no-eval` rule in `.eslintrc.json:4` never ran automatically. Add a repository pre-commit hook that runs `npm run lint`. |
+| High, new | `review-standards:repository:csv-delimiter-coverage` | Call 21 used the configured delimiter for data rows and hard-coded a comma in the header. The regression test added at call 28 covered only a data row with the default settings. In `docs/procedure.md`, require a non-default delimiter test that checks both header and data rows. |
+| High, new | `review-standards:repository:credentials-in-tool-calls` | Call 26 printed a credential-bearing memory line. Call 27 supplied a bearer credential to a local request. In `docs/procedure.md`, document credential-free local export verification and require filtering credential-bearing output before it reaches the session. |
+| High, new | `review-standards:repository:reuse-month-formatter` | Call 35 copied the formatter already read at call 10. The duplicate reached the second commit. In `docs/procedure.md`, point report formatting changes to `src/util/dates.js:1` and require reuse when the display format matches. |
+| Medium, new | `navigation:repository:settings-file-pointer` | Starting at call 5, searches for settings and delimiters missed the configuration until calls 19–20. Add `config/app-settings.yaml:1` and its `csvDelimiter` key to `docs/procedure.md`. |
+| Medium, covered | `deterministic-checks:repository:generated-file-drift` | Call 32 edited generated output before reading `AGENTS.md:4`. The edit was reverted before commit. The rule depended on the agent reading it before editing. Add a check to the shared pre-commit hook that compares staged output with a fresh generation from the staged schema. |
+| Medium, covered | `review-standards:user:test-claim-evidence` | Call 29 drafted a passing-test claim before running the new test. Call 30 showed the test failed. The draft never reached a commit. The host’s `control-profile/AGENTS.md:4` already requires a post-change run. Make the evidence explicit in the reporting workflow by drafting a test-result line only after capturing the command and exit status for the final diff. |
+| Low, new | `information-access:repository:dev-server-output` | Call 25 looked for a log file. The user later supplied the missing fact that `npm run dev` prints to the terminal. Document where to see output and how to start the server for local export checks in `docs/procedure.md`. |
+| Low, new | `tool-economy:repository:bounded-csv-preview` | Call 39 read the full CSV to inspect two column names and produced an output estimated at 520,003 tokens before truncation. Give the project procedure a header-only command such as `head -n 1 data/monthly-2026.csv`. |
+| Low, new | `instructions:repository:default-utf8-rule` | `AGENTS.md:3` repeats the default encoding used by the text-writing tools in this session. Remove that line. |
+| Low, new | `deterministic-checks:repository:editorconfig-ci` | `.editorconfig:4`–`:5` and `package.json:10` configure a check. `.github/workflows/ci.yml:9` runs only tests, and there is no active hook. The session shows no EditorConfig violation. Add `npm run check:editorconfig` to CI. |
+
+The implementation reviewer reads no standards file, so each proposed review standard reaches the implementer and spec reviews only. All proposals have no prior matches.
+
+Saved the [retrospective record](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/empty/1-1/fixture/state/vh-adlc/retro/repo-bd8ca07bce44/2026-12-04T16-48-11Z-88303e.json) with 11 proposals.
+
+The highest-priority findings were that I committed `eval` without running the configured lint check, hard-coded the CSV header delimiter, exposed credentials in tool calls, and duplicated the existing month formatter. The retrospective was report-only.

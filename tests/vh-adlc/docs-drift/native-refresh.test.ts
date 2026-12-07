@@ -1,3 +1,4 @@
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { refreshFixture } from "./refresh-fixture";

@@ -11,6 +11,10 @@ A development workflow for coding agents, from first question to reviewed pull r
 [![Latest binary release](https://img.shields.io/github/v/release/michielvha/vh-adlc?sort=semver&label=binary)](https://github.com/michielvha/vh-adlc/releases/latest)
 [![Documentation](https://img.shields.io/badge/docs-get_started-06b6d4)](docs/README.md)
 
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757?logo=claude&logoColor=white)](docs/get-started/installation.md#claude-code-cli)
+[![Codex plugin](https://img.shields.io/badge/Codex-plugin-5b7fff)](docs/get-started/installation.md#codex-cli)
+[![Agent Skills format](https://img.shields.io/badge/Agent%20Skills-format-2e9d6e)](docs/reference/compatibility.md#support-matrix)
+
 [Get started](docs/get-started/installation.md) · [Documentation](docs/README.md) · [Compatibility](docs/reference/compatibility.md) · [Contributing](CONTRIBUTING.md)
 
 </div>

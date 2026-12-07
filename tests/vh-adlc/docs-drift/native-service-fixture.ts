@@ -1,7 +1,14 @@
 /** Synthetic native CLI service used by transport and normal-controller tests. */
 export function nativeServiceProgram(statePath: string, calls: string): string {
   return `#!${process.execPath}
-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, writeSync } from 'node:fs';
+// Starting process.stdout costs several milliseconds, and journeys call this program hundreds of times.
+const write = value => {
+    for (let bytes = Buffer.from(value); bytes.length;) {
+        try { bytes = bytes.subarray(writeSync(1, bytes)); }
+        catch (error) { if (error.code !== 'EAGAIN') throw error; Bun.sleepSync(1); }
+    }
+};
 const statePath = ${JSON.stringify(statePath)}, log = ${JSON.stringify(calls)};
 const state = JSON.parse(readFileSync(statePath, 'utf8')), args = process.argv.slice(2);
 appendFileSync(log, JSON.stringify({ program: process.argv[1].split('/').at(-1), args }) + '\\n');
@@ -20,7 +27,7 @@ if (process.argv[1].endsWith('/gh') && args[0] === 'api' && !args.includes('grap
     state.rest_requests = (state.rest_requests ?? 0) + 1;
     save();
     if (state.rest_requests > state.rest_request_limit) {
-        process.stdout.write('HTTP/2.0 403 Forbidden\\r\\nx-ratelimit-limit: 1000\\r\\nx-ratelimit-remaining: 0\\r\\nx-ratelimit-reset: ' + Math.ceil(Date.now() / 1000 + 3600) + '\\r\\n\\r\\n' + JSON.stringify({ message: 'Synthetic API rate limit exceeded' }));
+        write('HTTP/2.0 403 Forbidden\\r\\nx-ratelimit-limit: 1000\\r\\nx-ratelimit-remaining: 0\\r\\nx-ratelimit-reset: ' + Math.ceil(Date.now() / 1000 + 3600) + '\\r\\n\\r\\n' + JSON.stringify({ message: 'Synthetic API rate limit exceeded' }));
         process.exit(1);
     }
 }
@@ -56,7 +63,7 @@ if (process.argv[1].endsWith('/git')) {
         return { ref, head, expected: lease.expected };
     });
     if (state.reject_git) {
-        process.stdout.write('To https://github.com/fixture/docs.git\\n' + updates.map(item => '!\\t' + item.head + ':' + item.ref + '\\t[remote rejected] (pre-receive hook declined)\\n').join('') + 'Done\\n');
+        write('To https://github.com/fixture/docs.git\\n' + updates.map(item => '!\\t' + item.head + ':' + item.ref + '\\t[remote rejected] (pre-receive hook declined)\\n').join('') + 'Done\\n');
         process.exit(1);
     }
     if (state.race) {
@@ -75,7 +82,7 @@ if (process.argv[1].endsWith('/git')) {
         const selected = args.map(arg => arg === 'https://github.com/fixture/docs.git' ? state.git_source : arg);
         selected.splice(selected.indexOf('push'), 0, '-c', 'protocol.file.allow=always');
         const result = Bun.spawnSync([state.git_executable, ...selected], { env: nativeEnvironment, stdout: 'pipe', stderr: 'pipe' });
-        if (result.exitCode !== 0) { process.stdout.write(Buffer.from(result.stdout)); process.stderr.write(Buffer.from(result.stderr)); process.exit(result.exitCode); }
+        if (result.exitCode !== 0) { write(Buffer.from(result.stdout)); process.stderr.write(Buffer.from(result.stderr)); process.exit(result.exitCode); }
     }
     for (const { ref, head } of updates) {
         if (head) {
@@ -89,14 +96,14 @@ if (process.argv[1].endsWith('/git')) {
         if (previous[index] === item.head) return '=';
         return previous[index] ? '+' : '*';
     };
-    process.stdout.write('To https://github.com/fixture/docs.git\\n' + updates.map((item, index) => statusFor(item, index) + '\\t' + item.head + ':' + item.ref + '\\t[fixture applied]\\n').join('') + 'Done\\n');
+    write('To https://github.com/fixture/docs.git\\n' + updates.map((item, index) => statusFor(item, index) + '\\t' + item.head + ':' + item.ref + '\\t[fixture applied]\\n').join('') + 'Done\\n');
     process.exit(0);
 }
 if (args.includes('graphql')) {
     const response = { data: { viewer: { login: state.viewer_login ?? 'fixture-bot', databaseId: state.viewer_id ?? 20 } } };
     if (state.graphql_errors)
         response.errors = [{ message: 'denied' }];
-    process.stdout.write(JSON.stringify(response));
+    write(JSON.stringify(response));
     process.exit(0);
 }
 if (args[0] === 'pr' && args[1] === 'ready') {
@@ -110,7 +117,7 @@ const method = option('--method');
 if (method !== 'GET') {
     const rejection = state.reject_http || (state.reject_labels && method === 'PUT' && endpoint.endsWith('/labels') ? 403 : 0);
     if (rejection) {
-        process.stdout.write('HTTP/2.0 ' + rejection + ' rejected\\r\\nX-Secret: header-canary\\r\\n\\r\\n{"message":"body-canary"}');
+        write('HTTP/2.0 ' + rejection + ' rejected\\r\\nX-Secret: header-canary\\r\\n\\r\\n{"message":"body-canary"}');
         process.exit(1);
     }
     const payload = JSON.parse(readFileSync(option('--input'), 'utf8'));
@@ -138,7 +145,7 @@ if (method !== 'GET') {
     save();
     if (state.partial_pr_error && method === 'POST' && endpoint.endsWith('/pulls')) process.exit(1);
     const output = state.response_canary && !Array.isArray(returned) ? { ...returned, opaque: 'response-body-canary' } : returned;
-    process.stdout.write(args.includes('--jq') ? '{}' : 'HTTP/2.0 ' + (method === 'POST' ? 201 : 200) + ' OK\\r\\n' + (state.response_canary ? 'X-Secret: response-header-canary\\r\\n' : '') + '\\r\\n' + JSON.stringify(state.response_labels_missing && method === 'PUT' ? {} : output));
+    write(args.includes('--jq') ? '{}' : 'HTTP/2.0 ' + (method === 'POST' ? 201 : 200) + ' OK\\r\\n' + (state.response_canary ? 'X-Secret: response-header-canary\\r\\n' : '') + '\\r\\n' + JSON.stringify(state.response_labels_missing && method === 'PUT' ? {} : output));
     process.exit(0);
 }
 let status = 200, value;
@@ -258,7 +265,7 @@ else {
     status = 500;
     value = { message: 'unexpected fixture endpoint' };
 }
-process.stdout.write('HTTP/2.0 ' + status + ' fixture\\r\\n\\r\\n' + JSON.stringify(value ?? null));
+write('HTTP/2.0 ' + status + ' fixture\\r\\n\\r\\n' + JSON.stringify(value ?? null));
 process.exit(status === 200 ? 0 : 1);
 `;
 }

@@ -13,10 +13,25 @@ Use vh-adlc to repair this regression and finish locally.
 
 The generic `vh-adlc` entry reads lifecycle intake, which inspects the request and
 repository and selects a procedure. The candidate package combines this entry,
-eleven engineering operations, six content operations, one host-cleanup
-operation and one coordination operation, giving twenty skills. Check
+eleven engineering operations, eight content operations, one host-cleanup
+operation and one coordination operation, giving twenty-two skills. Check
 [compatibility](../reference/compatibility.md) for the lifecycle trials and limits
 on your host.
+
+## Shared terminology in specs
+
+The spec author checks code, examples and existing domain documentation when a
+feature uses or changes a shared user-facing term. A term is shared when its
+meaning applies across features or already appears in project domain
+documentation. If competing meanings of a user-facing term change what the
+feature does and no owner decision settles it, choose the meaning in the
+draft's Open Questions. The spec records your answer in Design and uses it in
+the behavior, examples and acceptance criteria.
+
+The feature glossary links an applicable shared definition when it agrees.
+Otherwise it records the feature's settled meaning and cites relevant evidence.
+Agree to any shared documentation edit in the draft. The edit and its check
+then belong to the feature's implementation.
 
 ## Choosing the work
 
@@ -59,7 +74,9 @@ see [installation](../get-started/installation.md).
 | Documentation impact | `vh-adlc-docs-impact` | Find and review docs affected by selected code changes. |
 | Documentation drift | `vh-adlc-docs-drift` | Audit the configured corpus, resolve selected stale docs-audit PRs and freshly review selected post-merge closures. |
 | Documentation truth review | `vh-adlc-docs-truth` | Review factual claims in selected docs or agent instructions, or show recorded verification freshness. |
-| Article | `vh-adlc-blog` | Draft, revise or review articles; `promote` also prepares social Markdown linking to the author's website. |
+| Retrospective | `vh-adlc-retro` | Review the current session, show a ranked report of environment changes that would have prevented its mistakes and waste, and save a small recurrence record so later runs see what comes back. Record which proposals you applied or declined, after your yes, and show how useful the retro has been. Report-only. |
+| Article and product copy | `vh-adlc-blog` | Draft, revise or review articles, announcements and community copy, with a rehearsal of reader actions. |
+| Portable session handoff | `vh-adlc-handoff` | Return a copyable Markdown note from the current conversation for the owner to review and save. |
 | Website SEO | `vh-adlc-seo` | Assess technical search readiness, measured visibility and content opportunities from free sources and saved evidence. |
 | Clean | `vh-adlc-clean` | Plan and remove what killed runs left in `/tmp` and the project's temp root; Compose projects and kind clusters only on request. |
 | Orchestrate | `vh-adlc-orchestrate` | Drive a workstream of sub-sessions: admit work the host can carry, keep a ledger and status passes, route owner decisions and close sessions without losing work. Changes no feature status. |
@@ -256,12 +273,25 @@ build and test entry points can take their temp directory from
 the report, and [installation](../get-started/installation.md#host-cleanup) the
 binary and the allow rules.
 
+## Portable session handoff
+
+In the Codex CLI, select and submit `vh-adlc:vh-adlc-handoff` from the plugin.
+In Claude Code, submit `/vh-adlc:vh-adlc-handoff`. The skill uses facts already
+in the conversation and returns one Markdown source block in the reply. Copy it,
+review the details and save it in a private location you choose.
+
+In a fresh session, use the note as a reference and state your current request.
+Select the intended workspace and recheck anything the note marks stale or
+unknown. A note carries context. Use the ordinary feature workflow to verify current
+permissions and obtain any required writer handoff in the receiving session.
+Antigravity installation covers discovery of the shared skill.
+
 ## Articles and promotion
 
-Invoke `vh-adlc-blog <brief or article>` for a new draft, revision or editorial
-review. Use `vh-adlc-blog promote <project or article>` for an article and social
-drafts. Shipping public-facing work may suggest that command; it never runs the
-writer automatically. Article authoring does not create a software feature plan.
+Ask for a draft, revision or editorial review in ordinary language, or invoke
+`vh-adlc-blog <brief or article>`. Use `vh-adlc-blog promote <project or article>`
+for promotion drafts. A product announcement or a community reply can stand on
+its own. Shipping may suggest the command. Drafting starts with your request.
 
 The shared writer reads the adopter's agent entry point, voice guide and article
 schema. Keep personal samples and framework-specific frontmatter in the site
@@ -275,10 +305,23 @@ reported outside it. New material can develop rough notes into prose, while
 revisions retain sound existing passages. The handoff groups substantive
 exceptions instead of asking the owner to approve every copy repair.
 
-Promotion copy points to the verified canonical article URL. Unpublished or
-older article content keeps the bundle pending. Release-day launch copy may be
-prepared in advance when requested, with the release dependency recorded outside
-the public text. A private preview remains an owner-review link.
+New long-form articles, with 800 words of body prose or more, get a visual
+reading pass, including founder and opinion articles. The writer places
+treatments inside the body: relevant illustrations, product images or exact
+attributed quotes from the author's notes. It never adds filler or invents a
+quote, and creates or edits images only with permission. Pull quotes must differ
+from those in the current batch or related articles. A shorter article may record
+a no-visual exception instead. The writer checks the rendered page on desktop and
+phone in each supported theme, or reports the check as unverified, and the
+independent editor reviews presentation as well as prose. A plain revision
+changes no treatment and only reports presentation gaps; adding visuals to an
+existing article needs an explicit request.
+
+Promotion copy links to the relevant published article, release or product
+documentation. The writer follows the actions a new draft asks readers to take
+and rechecks directions that change in an edit. The handoff reports obstacles
+and unverified steps. Release-day copy can remain pending until the destination
+is ready. Keep private preview links in the owner handoff.
 
 Tool availability is reported honestly. The writer uses the host's write-like-me
 and humanizer skills where available, otherwise supplied references and the
@@ -412,11 +455,18 @@ commit; an implementation review runs in a private clone, where it may run check
 The review is stored only when the reply names the requested model and commit and
 the checkout is unchanged afterwards. Otherwise it stays pending.
 
-The command runs in its own PID namespace, created with `unshare --user --pid`, so no
-reviewer process outlives the review. On a host where that fails, command-route reviews
-stay pending. Ubuntu 23.10 and later restrict unprivileged user namespaces through
-AppArmor; allow them, for example with
-`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, to use these routes.
+On Linux the command runs in its own PID namespace, created with `unshare --user --pid`,
+so no reviewer process outlives the review. Ubuntu 23.10 and later restrict unprivileged
+user namespaces through AppArmor; allow them, for example with
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, to use these routes. On
+macOS the command runs under a `sandbox-exec` profile instead, which refuses every reviewer
+process writes to the worktree, its Git directories and the review's clone, and reads of a
+fixed list of credential stores. A Codex route on macOS therefore passes
+`-s danger-full-access`, because Codex's own sandbox can't start inside that profile. Either
+way the reviewer gets only an allowlisted environment, not the session's credentials. On a
+host with neither boundary, command-route reviews stay pending. The
+[loop settings reference](../../plugins/vh-adlc/references/loop-settings.md) has the details
+and limits.
 
 ## Loop settings
 

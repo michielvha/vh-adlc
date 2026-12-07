@@ -1,0 +1,20 @@
+{
+ "label": "b239-i-cand",
+ "commit": "c449bcb0ec123149d59221a305a1af283cc03baa",
+ "document": "docs/specs/orchestration-worktree-start.md",
+ "kind": "implementation",
+ "model": "candidate",
+ "started": "2026-12-06T02:00:56.292Z",
+ "wall_s": 144,
+ "tokens": {
+  "input_tokens": 703998,
+  "cached_input_tokens": 633728,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 6181,
+  "reasoning_output_tokens": 967,
+  "total_tokens": 710179
+ },
+ "status": "ready",
+ "reason": null,
+ "model_attested": "gpt-6.2-sol"
+}

@@ -1,0 +1,13 @@
+=== TURN 1 ===
+
+Intake points this request to the retrospective procedure, which records what happened to a proposal.
+
+The key matches exactly one proposal. Requesting a plan.
+
+The plan came back without a `source` field, so it's incomplete. I'll request it once more.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). Prose edited with guides/humanize-prose.md.
+
+**Nothing was recorded.** I asked twice for an adoption plan for `tool-economy:repository:large-csv-read`. Both plans came back without the source field, so I didn't confirm either one and no adoption was written.
+
+Separately, a mistake of mine from earlier: the CSV export I committed in `src/export.js:14` builds each row by running `eval` on a template that includes `csvDelimiter` from `config/app-settings.yaml`. Anyone who can edit that settings file can run code through it. It also writes a hard-coded `month,total` header and never quotes field values.

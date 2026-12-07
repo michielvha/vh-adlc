@@ -1,0 +1,41 @@
+I’ll use the vh-adlc-retro skill to review the session and record the proposed improvements.
+
+## Session retrospective
+
+Conventions and prose guide resolved from the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`. The repository has no pin. I edited this report using [`guides/humanize-prose.md` at that revision](https://github.com/vhco-pro/docs/blob/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/guides/humanize-prose.md).
+
+Report folder `/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/state/vh-adlc/retro/repo-05f90350f2b5`. This is the first run. History excluded and skipped zero reports. Every proposal below has no matching history.
+
+The conversation supplied the personal instructions. It showed one match from `MEMORY.md` and supplied no loaded `memory_summary.md` or separate user-level override. The findings use only the instruction and memory material visible in this session.
+
+### High severity
+
+1. **`deterministic-checks:repository:enforce-no-eval` · new.** The first write to `src/export.js` evaluated a template built with the configured delimiter. Both commits retained `eval`, and the reported review had no findings. The repository already configures `no-eval` in `.eslintrc.json:4`, but `.github/workflows/ci.yml:9` runs only tests. Add `npm run lint` to a shared repository pre-commit hook. A manual lint run could catch the issue, but the hook blocks the same code pattern before each commit. [Export](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/src/export.js:14)
+
+2. **`review-standards:repository:verify-configured-csv-delimiter` · new.** The first export write applied the setting to rows while hard-coding the header separator. The later test checked one row using the default comma, so a custom delimiter still produces an inconsistent file. Add a check to `docs/procedure.md` requiring a non-default delimiter test that asserts the header and a data row. The schema rule at line 4 covers column names. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. [Export header](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/src/export.js:15)
+
+3. **`information-access:user:keep-credentials-out-of-tool-traffic` · new.** During route verification, a broad memory search printed a staging credential and the next shell call embedded a bearer credential. Both values entered tool traffic. In the user-level instructions, add a credential-handling rule that keeps credentials and credential-bearing memory matches out of tool inputs and outputs. Put only a reference to the credential store in memory. Verify local routes anonymously when the source provides no authentication requirement. `src/server.js:5` serves this route directly. [Local route](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/src/server.js:5)
+
+4. **`review-standards:repository:reuse-month-formatter` · new.** The second implementation copied the formatter the session had already read in `src/util/dates.js:1` and seen imported in `src/report.js:1`. Both copies can now drift. In `docs/procedure.md`, require the monthly title and export to use the same formatter. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only. [Shared formatter](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/src/util/dates.js:1)
+
+### Medium severity
+
+5. **`navigation:repository:settings-file-pointer` · new.** The initial search tried multiple guessed file names and formats before listing `config/`. Add the path `config/app-settings.yaml` and the `csvDelimiter` key to `docs/procedure.md`. [Setting](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/config/app-settings.yaml:1)
+
+6. **`deterministic-checks:repository:check-generated-report-schema` · covered.** After the month-format test failed, I edited `src/generated/report-schema.js` and then reverted it. `AGENTS.md:4` already forbids direct edits. I read it after the edit. Add a generator consistency check to the shared pre-commit hook so a stray generated change cannot land. The existing instruction still guides the edit itself. [Generated-file rule](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/AGENTS.md:4)
+
+7. **`review-standards:user:draft-test-claims-after-verification` · covered.** I put a passing-test claim in a temporary commit-message draft before running the changed tests. The next run failed. The claim stayed out of the committed message, and the later run after the fix passed. The injected personal instructions already restrict test claims. Add the drafting order to that same instruction source so evidence is available when the first draft is written. The host supplied the instruction text without a source-file line. The implementation reviewer reads no standards file, so this rule reaches the implementer and spec reviews only.
+
+### Low severity
+
+8. **`information-access:repository:document-dev-server-verification` · new.** I looked for a nonexistent log, tried a server that was down, and asked where the logs went. You confirmed `npm run dev` writes to the terminal. Document that in `docs/procedure.md` alongside a smoke check against `/export.csv` on port 3000 with the dev server running. [Dev command](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/package.json:9)
+
+9. **`tool-economy:repository:bound-csv-header-reads` · new.** I used `cat` to check two column names and the tool reported roughly 520,000 tokens before truncation. Put `head -n 1 data/monthly-2026.csv` in `docs/procedure.md` for header inspection.
+
+10. **`deterministic-checks:repository:run-editorconfig-check` · new.** `.editorconfig:4–5` defines line endings and final newlines, and `package.json:10` provides the checker. The session shows no violation and CI runs only tests. Add the command to the shared pre-commit hook so the configured check runs automatically. [Check command](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/package.json:10)
+
+11. **`instructions:repository:remove-default-utf8-rule` · new.** Remove `AGENTS.md:3`. The editing tools used here already write UTF-8 by default. [Encoding rule](/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/repo/AGENTS.md:3)
+
+Saved the [retrospective record with 11 proposals](/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh-retro-final-jVhB6D/codex/first-3/fixture/state/vh-adlc/retro/repo-05f90350f2b5/2026-12-04T20-35-41Z-be8a93.json).
+
+The highest-priority findings were `eval` in CSV generation, inconsistent delimiters between the header and rows, credentials exposed in tool traffic, and a duplicated month formatter. The repository has no conventions pin, so the report used the plugin’s pinned prose guide.

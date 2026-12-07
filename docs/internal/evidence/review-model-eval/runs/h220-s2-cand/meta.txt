@@ -1,0 +1,2 @@
+model: claude-opus-5-5 (self-reported); route: host general-purpose with candidate brief; full pass
+tokens: 107873 (subagent_tokens); tool_uses 25; wall_s: 279

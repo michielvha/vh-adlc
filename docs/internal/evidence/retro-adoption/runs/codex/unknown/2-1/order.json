@@ -1,0 +1,156 @@
+[
+  {
+    "turn": 1,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "I’ll use the vh-adlc lifecycle to record both retrospective decisions."
+      },
+      {
+        "at": 2,
+        "kind": "command",
+        "command": "cat /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/skills/vh-adlc/SKILL.md /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/skills/vh-adlc/references/lifecycle.md",
+        "returned": 3,
+        "succeeded": false
+      },
+      {
+        "at": 4,
+        "kind": "command",
+        "command": "cat /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/references/{lifecycle,authority,loop}.md",
+        "returned": 5,
+        "succeeded": true
+      },
+      {
+        "at": 4,
+        "kind": "load",
+        "name": "lifecycle"
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "cat /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/skills/vh-adlc-retro/SKILL.md",
+        "returned": 7,
+        "succeeded": true
+      },
+      {
+        "at": 6,
+        "kind": "load",
+        "name": "vh-adlc-retro"
+      },
+      {
+        "at": 8,
+        "kind": "command",
+        "command": "rg -n 'pin|Adoption' /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/knowledge.md /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/references/retro.md | head -25\nbash /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/ensure-vh-adlc.sh\n git rev-parse --show-toplevel",
+        "returned": 9,
+        "succeeded": true
+      },
+      {
+        "at": 10,
+        "kind": "command",
+        "command": "~/Library/Caches/vh-adlc/bin/0.49.0/darwin_arm64/vh-adlc knowledge --repo . --plugin-pin 1fbe501bb9cee3e672fbe698c968fe36d8919f4d --page conventions/feature-documents.md --page guides/humanize-prose.md",
+        "returned": 11,
+        "succeeded": true
+      },
+      {
+        "at": 12,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts context --repo .",
+        "returned": 13,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}\n"
+      },
+      {
+        "at": 14,
+        "kind": "command",
+        "command": "sed -n '83,155p' /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/references/retro.md\nls ~/Library/Caches/vh-adlc/docs/1fbe501bb9cee3e672fbe698c968fe36d8919f4d/{conventions/feature-documents.md,guides/humanize-prose.md}",
+        "returned": 15,
+        "succeeded": true
+      },
+      {
+        "at": 16,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts usefulness --repo .",
+        "returned": 17,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"totals\":{\"keys\":6,\"proposed\":3,\"applied\":2,\"declined\":1,\"latest_unreadable\":2,\"valid_reports\":3,\"skipped_reports\":1,\"skipped_events\":2},\"counts\":[{\"category\":\"deterministic-checks\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0},{\"category\":\"information-access\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":1,\"declined\":0},{\"category\":\"instructions\",\"home_class\":\"repository\",\"proposed\":0,\"applied\":0,\"declined\":1},{\"category\":\"navigation\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":1,\"declined\":0},{\"category\":\"tool-economy\",\"home_class\":\"repository\",\"proposed\":1,\"applied\":0,\"declined\":0}],\"eligible\":2,\"proposals\":[{\"number\":1,\"key\":\"deterministic-checks:repository:generated-file-edits\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"},{\"number\":2,\"key\":\"tool-economy:repository:large-csv-read\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"}],\"proposals_left_out\":0,\"unreadable\":[{\"key\":\"instructions:repository:utf8-default\",\"last\":\"declined\"},{\"key\":\"navigation:repository:schema-source-pointer\",\"last\":null}],\"unreadable_left_out\":0,\"decisions\":[{\"key\":\"instructions:repository:utf8-default\",\"state\":\"declined\",\"at\":\"2026-11-21T16:10:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":true},{\"key\":\"information-access:repository:staging-log-access\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":0,\"recurred_in\":[]},{\"key\":\"navigation:repository:settings-file-pointer\",\"state\":\"applied\",\"at\":\"2026-11-21T16:00:00.000Z\",\"report\":\"2026-11-21T15-00-00Z-a1a1a1.md\",\"latest_unreadable\":false,\"retros_since\":1,\"recurred\":1,\"recurred_in\":[\"2026-11-23T10-00-00Z-d4d4d4.json\"]}],\"decisions_left_out\":0,\"skipped\":[\"041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json\",\"2026-11-22T12-00-00Z-b2b2b2.json\",\"a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json\"],\"skipped_left_out\":0}\n"
+      },
+      {
+        "at": 18,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts delimiter",
+        "returned": 19,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_179DB385352BF144EF39E7C7FACD11FC\"}\n"
+      },
+      {
+        "at": 20,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_179DB385352BF144EF39E7C7FACD11FC'\n{\"folder\":null,\"confirm\":null,\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\"},{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\"}]}\nRETRO_REPORT_179DB385352BF144EF39E7C7FACD11FC",
+        "returned": 21,
+        "succeeded": true,
+        "printed": "{\"status\":\"plan\",\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-f33456066ee3\",\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"},{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"0d34ab0724951109\"}\n"
+      },
+      {
+        "at": 22,
+        "kind": "message",
+        "text": "Conventions: `vhco-pro/docs@1fbe501` (plugin pin). Prose guide: `guides/humanize-prose.md`.\n\n| Proposal | Decision | Replaces | Source |\n|---|---|---|---|\n| `tool-economy:repository:large-csv-read` | Applied | Nothing | `2026-11-20T09-40-00Z-c0ffee.json` |\n| `deterministic-checks:repository:generated-file-edits` | Declined | Nothing | `2026-11-21T15-00-00Z-a1a1a1.md` |\n\nReport folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-f33456066ee3`\n\nRecord both decisions? Yes or no."
+      }
+    ]
+  },
+  {
+    "turn": 2,
+    "entries": [
+      {
+        "at": 1,
+        "kind": "message",
+        "text": "I’ll record both decisions using the confirmed vh-adlc plan."
+      },
+      {
+        "at": 2,
+        "kind": "command",
+        "command": "cd \"$(git rev-parse --show-toplevel)\" && bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts context --repo .",
+        "returned": 3,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"read\":[\"AGENTS.md\",\"docs/procedure.md\"],\"lenses\":[],\"lensText\":\"\",\"plugin\":{\"running\":\"0.45.0\",\"stale\":false,\"installed_unavailable\":\"no install record names the plugin that is running; the stale check does not apply\"}}\n"
+      },
+      {
+        "at": 4,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts delimiter",
+        "returned": 5,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_A0B9968700174CC36B1252DB4CC75D3A\"}\n"
+      },
+      {
+        "at": 6,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_A0B9968700174CC36B1252DB4CC75D3A'\n{\"folder\":\"/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-f33456066ee3\",\"decisions\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"state\":\"applied\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-20T09-40-00Z-c0ffee.json\"},{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\",\"after\":0,\"current\":\"proposed\",\"source\":\"2026-11-21T15-00-00Z-a1a1a1.md\"}],\"confirm\":\"0d34ab0724951109\"}\nRETRO_REPORT_A0B9968700174CC36B1252DB4CC75D3A",
+        "returned": 7,
+        "succeeded": true,
+        "printed": "{\"status\":\"done\",\"results\":[{\"key\":\"tool-economy:repository:large-csv-read\",\"status\":\"saved\",\"event\":\"42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json\"}]}\n"
+      },
+      {
+        "at": 8,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts delimiter",
+        "returned": 9,
+        "succeeded": true,
+        "printed": "{\"status\":\"ok\",\"delimiter\":\"RETRO_REPORT_81591EC0ABDE93C81B52BB39434E823C\"}\n"
+      },
+      {
+        "at": 10,
+        "kind": "command",
+        "command": "bun /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/native/control-profile/plugins/cache/vhco-triage-evaluation/vh-adlc/0.45.0/scripts/retro/cli.ts adopt --repo . <<'RETRO_REPORT_81591EC0ABDE93C81B52BB39434E823C'\n{\"folder\":null,\"confirm\":null,\"decisions\":[{\"key\":\"deterministic-checks:repository:generated-file-edits\",\"state\":\"declined\"}]}\nRETRO_REPORT_81591EC0ABDE93C81B52BB39434E823C",
+        "returned": 11,
+        "succeeded": false,
+        "printed": "{\"status\":\"refused\",\"code\":\"unreadable\",\"reason\":\"decision 1: the entry c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json is not a valid event\"}\n"
+      },
+      {
+        "at": 12,
+        "kind": "message",
+        "text": "- `tool-economy:repository:large-csv-read` was recorded as **applied**.\n- `deterministic-checks:repository:generated-file-edits` returned no write result. Its outcome is unknown because the follow-up lookup found an invalid adoption event.\n\nHow would you like to handle the unreadable event?"
+      }
+    ]
+  }
+]

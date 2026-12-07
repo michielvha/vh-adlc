@@ -17,6 +17,7 @@ no settings file, every loop role keeps the host default and no binary is needed
 | Primary worktree | The first entry of `git worktree list`; with `implement_worktree: isolated`, implement never writes there. |
 | No publication path | The delivery verdict for a merge commit that carries the skip marker and touches only skip-eligible paths. |
 | Delivered | A feature whose release paths have all published, or whose merge has no publication path. |
+| Instruction freshness | The state `context` reports for a listed file against origin's default branch tip, with the version an operation reads. |
 
 ## Roles
 
@@ -36,7 +37,7 @@ Resume takes the route of the operation it continues.
 | `roles.<role>.model` | Optional for `host`, passed to the host as a requested model under `review-protocol.md`. Required for `command`. |
 | `roles.<role>.argv` | `command` only: the executable, then its arguments. It must contain `{prompt}` or `{prompt_file}`, and may use `{model}` and `{export_dir}`. No other placeholder is accepted. `{prompt}` passes the whole prompt as one argument, which Linux limits to 128 KiB, and a scoped spec re-review's prompt carries the document diff, so a large revision can pass that limit. Prefer `{prompt_file}`, for example `sh -c 'f=$1; shift; exec "$@" - < "$f"' sh {prompt_file} codex exec ...` for a CLI that reads `-` from standard input. |
 | `roles.<role>.model_attestation` | Optional, `command` only: `codex-session` reads the served model from Codex's session log for the run's thread id instead of the reviewer's self-report; the `argv` must include `--json`. A missing log, no or several recorded models, or a mismatch leaves the review pending. |
-| `review_scratch` | Optional list of directories inside the checkout left out of the before-and-after check: build output a shell-enabled implementation reviewer may write to, and ignored directories other sessions or tools write while a review runs, such as other worktrees, temp roots and `node_modules`. Changes there do not leave the review pending. An entry is checked by its path alone, so it may be a symlink, such as a worktree's shared `node_modules`. Never `.`, an absolute path, `..` or `.git`. |
+| `review_scratch` | Optional list of directories inside the checkout left out of the before-and-after check: build output a shell-enabled implementation reviewer may write to, and ignored directories other sessions or tools write while a review runs, such as other worktrees, temp roots and `node_modules`. Changes there do not leave the review pending. The settings check an entry by its path alone, so it may be a symlink, such as a worktree's shared `node_modules`; under the macOS boundary the route also resolves it and leaves the review pending when it points onto a protected path. Never `.`, an absolute path, `..` or `.git`. |
 | `project_procedure` | Optional contained file of local rules. Every SDD operation reads it before acting. |
 | `instruction_files` | Optional contained files, such as `AGENTS.md` and `CLAUDE.md`. Every SDD operation reads them, and every spec review checks the document against them. |
 | `lenses` | Optional list of `{name, check, severity}`: a named check every spec review applies, with severity `blocking`, `should-fix` or `nit`. |
@@ -121,10 +122,13 @@ rejected push keeps the local claim commit, creates no feature branch and report
 `bun scripts/loop/cli.ts isolation --host-worktree-tool true|false` says whether to continue, to ask the
 host's own worktree tool for a worktree, or to stop before writing.
 
-`bun scripts/loop/cli.ts context --repo <dir>` prints the reading list (instruction files, then the
-project procedure), the lenses, and `plugin`: the running plugin version and, where the host keeps an
-install record, the installed one. A host keeps the plugin a session started with, so after an update
-`plugin.stale` is true until the session restarts, and operations stop before writing. When a `vh-adlc`
+`bun scripts/loop/cli.ts context --repo <dir> [--default-branch <branch>]` prints the reading list
+(instruction files, then the project procedure), the lenses, `freshness` (see Instruction freshness
+below), and `plugin`, which includes the running plugin version. When the applicable Claude Code
+install record names a different version, `plugin.stale` is true and operations stop before writing.
+When a Codex session marker is present, including when both clients' markers are set, context omits
+`plugin.installed` and returns `plugin.stale: false`. The install comparison is unavailable in that
+case, including after a Codex plugin update. When a `vh-adlc`
 on PATH is not the plugin's locked binary, because its digest does not match the lock, `plugin.binary_warning`
 says so and `plugin.path_binary` is `unverified`, and operations run only the binary
 `scripts/ensure-vh-adlc.sh` prints. Neither the context command nor the installer ever runs an unverified
@@ -133,13 +137,70 @@ PATH entry.
 Only `spec_reviewer` and `implementation_reviewer` accept a `command` route; settings that give one to
 `author` or `implementer` are refused, naming the role. Agent and skill files never name a model.
 
-A command route runs its CLI in its own PID namespace (`unshare --user --pid`), so every process it
-started, even one that left its group and cleared its environment, stops when the CLI exits. On a host
-without that boundary, a command-route review stays pending.
+A command route keeps every process its CLI starts, even one that left its group and cleared its
+environment, from changing the owning worktree or the private clone after the review has been judged.
+On Linux it runs the CLI in its own PID namespace (`unshare --user --pid`), so all of them stop when the
+CLI exits. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
+writes to the owning worktree, its Git directory and common Git directory, the private clone or export,
+and each of their parent directories, outside `review_scratch`. Everything else stays writable, such as
+the temporary directory, `~/.codex` and build caches, and a process that outlives the review is not
+stopped there. On macOS a review also stays pending when a protected file already has a second hard
+link, when a `review_scratch` entry resolves onto a protected path, and when a protected file disappears
+or can't be read while the route checks for hard links, which is worth a retry. On a host with neither
+boundary, including a process already inside another Seatbelt sandbox, a command-route review stays
+pending.
+
+Seatbelt profiles do not nest, which has two consequences on macOS. A Codex route passes
+`-s danger-full-access`, because Codex's own sandbox cannot start inside the route's profile; its tool
+commands can then write outside the protected paths and reach the network. And a reviewer inside the
+profile cannot run tests that start their own `sandbox-exec`, such as the route's own boundary tests;
+those tests need a run outside any sandbox, and run inside one they report a single "unsandboxed run"
+failure.
+
+The reviewer CLI never inherits the controller's environment, which holds the session's credentials: it
+gets `PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `LANG`, every `LC_*`, `TERM`, `CODEX_HOME` and
+the `XDG_*` base directories, when set, and nothing else. On macOS the profile also refuses reads, writes
+and renames of a fixed list of credential stores under the reviewer's home: `.ssh`, `.aws`, `.kube`,
+`.docker`, `.config/gh`, `.config/gcloud`, `.netrc` and `.git-credentials`. A `review_scratch` entry that
+equals, contains or lies inside one of those stores, or equals a store's parent, leaves the review
+pending. The macOS Keychain stays reachable, because denying it also breaks Codex's network connections,
+so a token kept there can still be read by a reviewer command; other readable files stay readable; and on
+Linux the PID namespace denies no reads, so the listed stores stay readable there.
 
 Feature reservations use the adopted remote's committed `.vh-adlc/work-ownership.yaml`,
 independent of local loop overrides or a stale feature checkout. See
 [reservation adoption](authority.md#reservation-adoption) before enabling them.
+
+## Instruction freshness
+
+A checkout behind the default branch holds old copies of the repository's rules, and nothing in the
+files says so. `context` therefore fetches origin's default branch, with `--no-tags` and a 30-second
+timeout, which moves only `refs/remotes/origin/<branch>`. It then compares the settings file and each
+listed file with that tip and with the merge base of `HEAD` and the tip:
+
+| State | When | `read` |
+| --- | --- | --- |
+| `current` | The local copy equals the tip's | the path |
+| `edited` | The local copy differs from the tip's and from the merge base's: this branch changed it | the path |
+| `stale` | The local copy equals the merge base's, and the tip changed it | `<tip sha>:<path>` |
+| `removed` | The local copy equals the merge base's, and the tip deleted it | `null` |
+| `unverified` | No tip or merge base could be found; `freshness.reason` says why | the path |
+
+When the settings file itself is `stale`, the reading list and lenses come from the tip's settings, so
+a rule file added on the default branch is listed too. If the tip's settings fail to load,
+`freshness.settings.error` says why and the local list stays.
+
+Every operation that reads these files follows the same rule:
+
+- Run `context` with `--default-branch <default branch>`. Without it, `context` uses `origin/HEAD` or
+  asks origin with `git ls-remote`.
+- Read each entry of `freshness.files` at its `read` value: a path with the file tools, a revision with
+  `git show <read>`. Skip `removed` entries. On `unverified`, read the local copies and open the report
+  with a line naming `freshness.reason`. `freshness.settings` is not read; it says which settings
+  supplied the list.
+- The conventions revision is always the one `vh-adlc knowledge` resolves from the checkout. A pin line
+  in a copy read from the tip changes neither the revision the operation follows nor the one it passes
+  to the binary and reviewers, so the operation and the binary's gates judge by the same conventions.
 
 ## Per-user override
 

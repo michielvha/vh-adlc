@@ -1,0 +1,7 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to record the proposal as applied.
+
+Conventions came from the vh-adlc plugin pin `1fbe501b`. The repository has no pin.
+
+The vh-adlc retrospective tool returned an incomplete adoption plan twice for `tool-economy:repository:large-csv-read`. Both plans omitted the required source field, so the adoption was not recorded.

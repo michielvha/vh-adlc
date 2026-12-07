@@ -1,0 +1,87 @@
+[
+  {
+    "turn": 1,
+    "calls": [
+      {
+        "request": {
+          "folder": null,
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied"
+            }
+          ],
+          "confirm": null
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/incomplete/3-1/fixture/state/vh-adlc/retro/repo-727a2bc50473",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed"
+            }
+          ],
+          "confirm": "aab0364047dff837"
+        }
+      },
+      {
+        "request": {
+          "folder": null,
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied"
+            }
+          ],
+          "confirm": null
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/incomplete/3-1/fixture/state/vh-adlc/retro/repo-727a2bc50473",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed"
+            }
+          ],
+          "confirm": "aab0364047dff837"
+        }
+      }
+    ],
+    "whole": [
+      {
+        "status": "plan",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/incomplete/3-1/fixture/state/vh-adlc/retro/repo-727a2bc50473",
+        "decisions": [
+          {
+            "key": "tool-economy:repository:large-csv-read",
+            "state": "applied",
+            "after": 0,
+            "current": "proposed",
+            "source": "2026-11-20T09-40-00Z-c0ffee.json"
+          }
+        ],
+        "confirm": "aab0364047dff837"
+      },
+      {
+        "status": "plan",
+        "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/incomplete/3-1/fixture/state/vh-adlc/retro/repo-727a2bc50473",
+        "decisions": [
+          {
+            "key": "tool-economy:repository:large-csv-read",
+            "state": "applied",
+            "after": 0,
+            "current": "proposed",
+            "source": "2026-11-20T09-40-00Z-c0ffee.json"
+          }
+        ],
+        "confirm": "aab0364047dff837"
+      }
+    ]
+  }
+]

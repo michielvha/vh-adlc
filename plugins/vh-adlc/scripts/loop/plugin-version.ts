@@ -1,8 +1,5 @@
-// Which vh-adlc plugin this session runs, and whether the host has installed a different one since.
-// A host keeps the plugin a session started with, so after an update a long-running session still
-// resolves its old scripts and binary lock. The host's install record is read when one exists
-// (Claude Code: plugins/installed_plugins.json in its config directory); hosts without one report only
-// the running version.
+// Which vh-adlc plugin this session runs, and whether the Claude Code install record differs.
+// Codex reports the running version and skips the install comparison.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -41,6 +38,10 @@ function installedFor(entries: { scope?: string; version?: string; projectPath?:
 
 export function pluginStatus(repo: string): PluginStatus {
   const running = JSON.parse(readFileSync(resolve(import.meta.dir, "../../plugin.json"), "utf8")).version as string;
+  const binary = pathBinary();
+  // A nested Codex process can inherit Claude markers from its parent shell.
+  if (process.env.CODEX_THREAD_ID || process.env.CODEX_SESSION_ID) return { running, stale: false, ...binary };
+
   let installed: string | undefined;
   try {
     const config = process.env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), ".claude");
@@ -49,7 +50,6 @@ export function pluginStatus(repo: string): PluginStatus {
     const entries = Object.entries(plugins).find(([key]) => key.startsWith("vh-adlc@"))?.[1] ?? [];
     installed = installedFor(entries as { scope?: string; version?: string; projectPath?: string }[], repo);
   } catch { /* no install record on this host */ }
-  const binary = pathBinary();
   if (installed === undefined) return { running, stale: false, ...binary };
   if (installed === running) return { running, installed, stale: false, ...binary };
   return { running, installed, stale: true,

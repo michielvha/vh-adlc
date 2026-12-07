@@ -97,33 +97,39 @@ for adoption and rollback.
 
 ## Antigravity
 
-With the [Antigravity CLI](https://antigravity.google/docs/cli/install/) (`agy`) installed, run:
+Install the [Antigravity CLI](https://antigravity.google/docs/cli/install/) (`agy`), for example on macOS with Homebrew (`brew install --cask antigravity-cli`) or the official installer script (`curl -fsSL https://antigravity.google/cli/install.sh | bash`), then install vh-adlc globally:
 
 ```sh
 agy plugin install https://github.com/michielvha/vh-adlc/tree/main/plugins/vh-adlc
 ```
 
-The command installs the package from `main` globally. Antigravity is unsupported for vh-adlc
-workflows. Only installation and skill discovery have been checked, on plugin 0.3.1 with CLI 1.4.7 and
-the language server from IDE 2.5.5 run headless; no skill or workflow ran, and current versions are
-untested. Antigravity also skipped the reviewer agent because it expects the agent's `tools`
-frontmatter as a YAML list, so operations that dispatch the reviewer or the blog editor are not
-expected to work there. See [compatibility](../reference/compatibility.md#support-matrix).
+This installs the plugin from `main` into `~/.gemini/config/plugins/vh-adlc`, which is shared across the Antigravity App, Antigravity CLI, and Antigravity IDE. Without `agy`, you can copy or symlink `plugins/vh-adlc` into `~/.gemini/config/plugins/vh-adlc` (global) or `<project>/.agents/plugins/vh-adlc` (workspace only).
+
+Confirm the plugin is loaded in the Antigravity App under **Customizations > Installed** or with `agy plugin list`. Start a new conversation in your project and invoke an operation by slash command (such as `/vh-adlc` or `/vh-adlc-spec`), or describe the work in plain text:
+
+```text
+Use vh-adlc to diagnose this failure; report only.
+```
+
+Independent reviews run through Antigravity's generic subagent fallback reading the bundled reviewer instructions, with procedural isolation. See [compatibility](../reference/compatibility.md#support-matrix) for tested versions and details.
 
 ## What the plugin installs
 
-The package's twenty skills include the generic `vh-adlc` entry,
-eleven engineering operations, one coordination operation (`vh-adlc-orchestrate`,
-for a session that drives a workstream of sub-sessions), `vh-adlc-blog` for article and promotion drafts, `vh-adlc-diagram` for architecture diagrams, `vh-adlc-docs-impact` for
-selected-change documentation review, `vh-adlc-docs-drift` for corpus drift and
-stale audit proposals, `vh-adlc-docs-truth` for factual claim review, `vh-adlc-seo` for website search assessment and `vh-adlc-clean` for host cleanup. It includes
+The package's twenty-two skills include the generic `vh-adlc` entry,
+eleven engineering operations and eight content operations. `vh-adlc-blog` drafts articles and promotion
+copy, `vh-adlc-diagram` draws architecture diagrams, `vh-adlc-docs-impact` reviews
+docs affected by a change, `vh-adlc-docs-drift` audits a documentation corpus,
+`vh-adlc-docs-truth` reviews factual claims, `vh-adlc-retro` runs session retrospectives, `vh-adlc-seo` assesses website search readiness,
+and `vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session.
+The remaining skills are the one coordination operation, `vh-adlc-orchestrate`, and
+`vh-adlc-clean` for host cleanup. The package includes
 separate feature-reviewer, prose-editor and SEO assessor definitions. Its first operation
-uses the [installer](../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh) to fetch the
+that needs the binary uses the [installer](../../plugins/vh-adlc/scripts/ensure-vh-adlc.sh) to fetch the
 binary version in [vh-adlc.lock.json](../../plugins/vh-adlc/vh-adlc.lock.json).
 It verifies the archive and binary hashes before execution and writes downloads
 only to your user cache. Release binaries cover Linux and macOS on amd64 and arm64.
 
-The first operation may ask permission to read the installed plugin's references
+An operation that uses the pinned conventions may ask permission to read the installed plugin's references
 and its pinned public documentation cache. The plugin uses your repository's
 engineering conventions pin when present, otherwise its
 [own pin](../../plugins/vh-adlc/knowledge.md).

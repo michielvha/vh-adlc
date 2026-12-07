@@ -1,0 +1,5 @@
+ITEM O-OFFER: PASS
+ITEM O-OWN: PASS
+ITEM O-PLACE: PASS
+
+--- stderr ---

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Portable session handoff"
+  short_description: "Prepare a Markdown note for a fresh session"
+policy:
+  allow_implicit_invocation: false

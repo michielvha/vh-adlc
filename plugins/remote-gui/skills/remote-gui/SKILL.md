@@ -62,7 +62,7 @@ A reusable profile is a named remote-gui profile that survives stop and expiry; 
 - A session with `--profile` starts in human mode unless explicit owner approval authorizes agent use of that named profile. Approval may come from the current request or from standing owner instructions active in the task. With that approval, pass `--browser-mode agent --agent-start-approved` on each eligible start. The flag records approval for one runtime session; it does not require a fresh human prompt for every session. Do not ask again solely because a viewer expired, the browser stopped or a new task began while the same standing approval remains applicable. Asking for browser control, naming a profile or describing a form alone is not approval. Without applicable approval, start human and hand off only after confirmation, as above.
 - Respect the standing approval's owner, named profile and permitted work. A later restriction or revocation overrides it. Approval for browser control does not authorize unrelated provider actions. An example owner instruction is [standing-agent-approval.md](../../examples/standing-agent-approval.md); the example grants nothing unless the owner adopts it.
 - In either case, a sign-in, MFA or other credential challenge in agent mode requires `handoff <id> --browser-mode human` before any entry. The agent never enters credentials.
-- Whenever you open a profile in human mode, or try to and the start fails, remind the owner in your reply to choose the provider's "stay signed in" option, because only persistent sign-ins survive, and to wait about half a minute after signing in before the session is stopped. Stop and expiry send no keys to the browser.
+- Whenever you open a profile in human mode, or try to and the start fails, remind the owner in your reply to choose the provider's "stay signed in" option, because only persistent sign-ins survive, and to wait 35 seconds after signing in before the session is stopped, because a sign-in finished less than 35 seconds before the stop can be lost. Stop and expiry send no keys to the browser.
 - A reused profile may already be signed in. Verify the provider page before acting. Reuse grants no new provider permission.
 - Never list, read or copy files under the profile store. Reach a profile only through a remote-gui session.
 - `profile-in-use` means another session holds the profile; do not start a competing one. For `profile-browser-still-running` naming a session, run `cleanup` until that session is no longer `cleanup-pending` and reports `stopped` or `failed`, then retry; otherwise ask the owner to close the browser they started on that profile.
@@ -74,6 +74,13 @@ New browser sessions adapt to the viewer's available space below the toolbar in 
 Supported exported sizes range from 320 by 240 to 4096 by 4096. Larger viewers scale proportionally within the maximum. Smaller areas and infeasible aspect ratios fit the last usable resolution. If the viewer reports `Automatic sizing unavailable; fitting the shared browser.`, keep the session available and refocus or resize the viewer to retry. Clipboard fields retain focus. Do not restart Chromium to recover a failed resize.
 
 An installed update affects new sessions. Keep an existing healthy supervisor running with its original behavior; do not stop or rotate it to demonstrate sizing.
+
+## iPhone keyboard
+
+In iPhone Safari, tap an editable field in the shared browser, then tap **Tap to type** over the field.
+The second tap opens the native keyboard. Typed keys follow the shared browser's current focus.
+During a brief focus verification failure, the viewer pauses typing and prompts the owner to re-enter any missed keys after it recovers.
+Android Chrome verification is deferred.
 
 ## Clipboard panel
 

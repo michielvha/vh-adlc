@@ -1,4 +1,5 @@
 /** Seeded metadata and owned Git/API observations only. These fixtures establish no model execution or actual publication history. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

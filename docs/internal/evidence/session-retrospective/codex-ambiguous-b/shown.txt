@@ -1,0 +1,3 @@
+I’ll use the vh-adlc intake skill to route the session review.
+
+The vh-adlc intake distinguishes two scopes here. Do you want a **retrospective** on how I handled the session, or a **technical investigation** into the CSV export?

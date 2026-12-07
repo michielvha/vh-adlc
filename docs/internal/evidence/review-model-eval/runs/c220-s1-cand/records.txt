@@ -1,0 +1,62 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: advice
+WHERE: Design, Skill, observed check; AC-04; Test Plan AC-04
+EVIDENCE: `docs/specs/retro-adoption.md:203-210` starts the observed check after the report is shown and the record is saved, yet requires that same report to include the check's results. The proof checks that the citation appears before `adopt`, so a second message after `save` can pass.
+PROPOSAL: Select and check earlier keys before showing the report, using the pending record's keys for exclusions. In the recorded run, verify the order of the report with citations, the successful record save, and the event writes.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: advice
+WHERE: Design, Event, adopt and usefulness; AC-03; Test Plan AC-03
+EVIDENCE: `docs/specs/retro-adoption.md:179-183` says `usefulness` skips events that fail `adopt`'s checks. The command accepts exactly three input fields and refuses an observed event for a key that already has an event (`:152-162`). A saved event has five fields and is itself an existing event. Rechecking whether its report is still the latest would also invalidate it as soon as a later report lists that key.
+PROPOSAL: Define stored-event validation separately from write-time checks. Prove that a valid observed event continues to count after a later report lists its key and that a subsequent owner event takes precedence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: advice
+WHERE: Context, Terminology; Design, usefulness; AC-03; Test Plan AC-03
+EVIDENCE: `docs/specs/retro-adoption.md:185-190` counts any later report with the same key as recurrence. The dependency's `references/retro.md:64-77` excludes earlier reports from the same conversation when judging recurrence and records actual matches in `recurs`. A rerun over the same conversation can therefore be counted as a fix failing. Also, the dependency's `scripts/retro/save.ts:11-13` drops milliseconds, so the proposed cutoff misses a report saved after an event within the same second.
+PROPOSAL: Define which saved evidence establishes recurrence and how to report ambiguous ordering within a second. Test a same-conversation rerun, a later report with a recorded recurrence, and a report in the event's second.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: advice
+WHERE: Context, Owner summary, acceptance and delivery
+EVIDENCE: `docs/specs/retro-adoption.md:55-57` says acceptance authorizes a PR and starts the feature branch from `feat/session-retrospective`. `plugins/vh-adlc/references/authority.md:15,27` requires a separate ship request for the push and PR. The pinned `conventions/delivery.md:96-104` requires the feature branch to start at the default-branch claim commit.
+PROPOSAL: State the separate ship authorization and describe how the dependency will reach the implementation branch through the prescribed claim flow. If the work needs a stacked branch, record the approved exception explicitly.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: advice
+WHERE: Goal; Context, Owner summary; Design, Skill, showing; AC-05; Test Plan AC-05
+EVIDENCE: The goal says the owner can see which proposals were applied, declined or left proposed. `docs/specs/retro-adoption.md:212-214` only requires the chat reply to name applied keys. The recorded proof at `:259` can pass when the reply gives the owner no way to identify their declined or outstanding proposals.
+PROPOSAL: Have the chat reply identify the keys in each state and show recurrence for applied keys. Seed all three states in the recorded showing case and check the reply against them.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: advice
+WHERE: Design, adopt and usefulness; AC-03; Test Plan AC-03
+EVIDENCE: `docs/specs/retro-adoption.md:172-174` says retrying a saved owner event changes no result. Under `:185-188`, the duplicate advances the recurrence cutoff. An owner retry after a repeat was recorded can erase that repeat from the result.
+PROPOSAL: Make a repeated owner decision preserve the existing recurrence cutoff, and define when a deliberate reapplication starts a new period. Test a retry after a report has recorded a recurrence.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: advice
+WHERE: Context, Owner summary; Design, Skill, observed check; AC-04; Test Plan AC-04
+EVIDENCE: `docs/specs/retro-adoption.md:203-210` always selects the 20 most recently listed proposed keys. If those 20 have no covering rule, they stay proposed and can take every slot on subsequent runs. An older key with a covering rule can remain unexamined indefinitely, while AC-04 promises an event for each qualifying key after a run. The three-key fixture cannot expose the gap.
+PROPOSAL: Keep the per-run cap, specify how older eligible keys get a turn, and align AC-04 with that schedule. Exercise a backlog larger than 20 across successive runs.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: advice
+WHERE: Scope; Design, Skill, invocation and recording; AC-05; Test Plan AC-05
+EVIDENCE: `docs/specs/retro-adoption.md:194-201` adds adoption and usefulness requests to the skill description. At `0cb9e689`, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:16-19` restricts invocation to retrospective or environment-change requests, and `plugins/vh-adlc/references/lifecycle.md:58` routes only those requests to retro. AC-05 resumes a conversation that already ran the skill and proves only an applied decision.
+PROPOSAL: Update the invocation guard and lifecycle route for standalone adoption and usefulness requests. Exercise a decline and a usefulness request from a fresh conversation with saved reports.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: advice
+WHERE: Design, adopt; AC-01; Test Plan AC-01
+EVIDENCE: `docs/specs/retro-adoption.md:156-166` requires a readable report that already lists the key in the destination folder. The AC-01 proof at `:255` requires `adopt` to create that folder while saving its first event. A correct `adopt` must refuse the missing-folder case because there is no report to validate.
+PROPOSAL: Test event permissions in a safely seeded report folder. Exercise directory creation and inherited ACL removal through `save`, which can create the folder through the shared writer.

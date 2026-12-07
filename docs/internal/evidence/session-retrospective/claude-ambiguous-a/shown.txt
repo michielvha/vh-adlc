@@ -1,0 +1,6 @@
+Do you want a **retrospective** or an **investigation**?
+
+- **Retrospective:** I review how I worked in this session, rank changes to my instructions, checks or tools that would have prevented the mistakes, and save a record so repeat problems show up later. It only reports and changes nothing.
+- **Investigation:** I look for defects in the product code I committed (`src/export.js`), reproduce them and write up the findings. It doesn't fix anything.
+
+I'll start once you choose.

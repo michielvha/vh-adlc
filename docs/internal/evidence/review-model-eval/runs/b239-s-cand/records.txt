@@ -1,0 +1,48 @@
+FINDING: F-01
+KIND: judgement
+SEVERITY: advice
+WHERE: Design, S-02 and S-64; Open Questions
+EVIDENCE: `plugins/vh-adlc/references/authority.md:31` requires approval for the exact action when ending a live session. The incident record describes approval for one restart after the owner confirmed the prompt was invisible. S-02 and S-64 would let a general orchestration request authorize stopping sessions at any permission prompt that persists across two reads. The draft identifies this as a new permission and leaves Open Questions empty. [Issue #239 incident record](https://github.com/michielvha/vh-adlc/issues/239#issuecomment-7259463278)
+PROPOSAL: Ask the owner to choose between approval for each restart and a standing grant with a defined trigger. Record that choice in the rules before adopting the grant.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: advice
+WHERE: Design, S-60
+EVIDENCE: S-60 sends new work items to `claude --worktree <name>`, which checks out a `worktree-<name>` branch. For a feature document without a `branch` field, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:61-63` and `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md:35-36` require a checkout on the default branch. A sub-session assigned to draft a spec or write tasks can follow the launch rule and still be unable to perform its assigned operation. [Claude Code worktree creation](https://code.claude.com/docs/en/worktrees#start-claude-in-a-worktree)
+PROPOSAL: Define how admission handles pre-claim operations that need a default-branch checkout, including who does the work when no eligible checkout is available.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: advice
+WHERE: Design, S-61 and The brief
+EVIDENCE: S-61 places the `EnterWorktree` and `ExitWorktree` ban in the orchestrator's reference. The required brief at `plugins/vh-adlc/references/orchestrate.md:99` has no instruction to pass on that ban. Meanwhile, `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:58-60` tells a sub-session to use the host worktree tool when isolation returns `enter-host-worktree`. A sub-session that reaches that path can follow its own skill and recreate the incident.
+PROPOSAL: Require the orchestrator to include both tool bans and the `enter-host-worktree` stop instruction in every brief. State which instruction the sub-session follows when its operation asks for the host tool.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: advice
+WHERE: Design, S-64 through S-66
+EVIDENCE: S-65 sends every matching `claude agents --json` row to recovery. The listing includes interactive sessions, while `claude stop` takes a background job ID. Claude also documents that a background resume by name can create a copy, and that a resume by full ID can still report a copy if continuation fails. The design assumes an available stop target and gives no check that the original session stopped or that the resumed worker has the same ID. [Claude Code session listing](https://code.claude.com/docs/en/agent-view#list-sessions-as-json), [Claude Code background resume](https://code.claude.com/docs/en/agent-view#dispatch-an-agent-from-your-shell)
+PROPOSAL: Specify how to match the ledger entry to a background job, confirm that it stopped, and verify the full session ID and working directory after resume. Route interactive sessions, missing IDs, and unconfirmed results to the owner.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: advice
+WHERE: Design, S-60 and retained S-15
+EVIDENCE: `plugins/vh-adlc/references/orchestrate.md:95` requires a fresh worktree from an up-to-date default branch. The command in S-60 can reopen a worktree if its name already exists. Even with a new name, Claude Code can use a cached remote ref after a failed fetch, or branch from local `HEAD` under `worktree.baseRef: head`. `plugins/vh-adlc/scripts/loop/claim.ts:40-42` fetches the default branch and refuses a claim if the tips differ. [Claude Code worktree base selection](https://code.claude.com/docs/en/worktrees#choose-the-base-branch), [Claude Code worktree name reuse](https://code.claude.com/docs/en/worktrees#reuse-a-worktree-name)
+PROPOSAL: Require a fresh name and a verified default-branch base for new work. Hold the start when the host cannot establish that base and no approved project provisioning path is available.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: advice
+WHERE: Design, authority table; Test Plan, AC-02
+EVIDENCE: Design changes the orchestration row but leaves the separate exact-action approval rule at `plugins/vh-adlc/references/authority.md:31` in place. The planned proof extends `missingGrants()`, which searches both cells as one string at `tests/vh-adlc/check.test.ts:739-754`. It can pass when the restart phrase appears in a restriction instead of the grant, or when the two authority rows still conflict.
+PROPOSAL: Make the general live-session rule point explicitly to the adopted exception. Check the grant and restrictions in their respective cells, and include a case that fails when the restart grant appears only in the restriction.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: advice
+WHERE: Acceptance Criteria and Test Plan, AC-01
+EVIDENCE: AC-01 and its proof check sentence presence. `tests/vh-adlc/check.test.ts:588-593` can pass without starting a session, checking its first-turn directory, or restoring its conversation. The pinned `conventions/testing.md`, under Test against the real system, requires checking an integration premise at the outcome the user sees.
+PROPOSAL: Keep the sentence checker and add a disposable Claude Code rehearsal. Verify the first-turn directory and branch for a new item and a claimed feature, then recover a harmless permission-prompt case and confirm the same conversation, working directory, and Remote Control connection.

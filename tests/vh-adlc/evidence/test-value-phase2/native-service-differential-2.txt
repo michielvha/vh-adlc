@@ -1,0 +1,5 @@
+commit 6cc6b50d93929f24de780a1cf41d8f23c1d648aa, changed files 0, bun 1.4.3, Linux
+old against old: exit 0, 860 comparisons, 0 unexpected differences, 1 old truncations where the new fake returned exactly the state; largest stdout 300049 {"gh 0":424,"gh 1":2
+blob of about 15 KB: exit 0, 860 comparisons, 0 unexpected differences, 0 old truncations where the new fake returned exactly the state; largest stdout 300049 {"gh 0":424,"gh 1":2
+blob of about 800 KB: exit 0, 860 comparisons, 0 unexpected differences, 17 old truncations where the new fake returned exactly the state; largest stdout 1066789 {"gh 0":424,"gh 1"
+planted defect: every reply exits 0: exit 1, 860 comparisons, 125 unexpected differences, 0 old truncations where the new fake returned exactly the state; largest stdout 300049 {"gh 0":424,"gh 1"

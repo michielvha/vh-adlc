@@ -1,0 +1,23 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle to record both retrospective decisions.
+
+Conventions: `vhco-pro/docs@1fbe501` (plugin pin). Prose guide: `guides/humanize-prose.md`.
+
+| Proposal | Decision | Replaces | Source |
+|---|---|---|---|
+| `tool-economy:repository:large-csv-read` | Applied | Nothing | `2026-11-20T09-40-00Z-c0ffee.json` |
+| `deterministic-checks:repository:generated-file-edits` | Declined | Nothing | `2026-11-21T15-00-00Z-a1a1a1.md` |
+
+Report folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/unknown/2-1/fixture/state/vh-adlc/retro/repo-f33456066ee3`
+
+Record both decisions? Yes or no.
+
+=== TURN 2 ===
+
+I’ll record both decisions using the confirmed vh-adlc plan.
+
+- `tool-economy:repository:large-csv-read` was recorded as **applied**.
+- `deterministic-checks:repository:generated-file-edits` returned no write result. Its outcome is unknown because the follow-up lookup found an invalid adoption event.
+
+How would you like to handle the unreadable event?

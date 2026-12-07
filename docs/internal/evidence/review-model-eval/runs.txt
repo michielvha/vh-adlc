@@ -1,0 +1,14 @@
+a226-1-cur aadbca9d8eb746222503f576cf0bb8501f5667a9 docs/internal/maintenance/docs-drift-git-calls.md maintenance current
+a226-1-cand aadbca9d8eb746222503f576cf0bb8501f5667a9 docs/internal/maintenance/docs-drift-git-calls.md maintenance candidate
+a226-2-cur 53c8f57fba1c7e331599fc4762981836b2babb4e docs/internal/maintenance/docs-drift-git-calls.md maintenance current
+a226-2-cand 53c8f57fba1c7e331599fc4762981836b2babb4e docs/internal/maintenance/docs-drift-git-calls.md maintenance candidate
+b239-s-cur 54174540522ae22aa8eddee395779dfb2212f2d9 docs/specs/orchestration-worktree-start.md spec current
+b239-s-cand 54174540522ae22aa8eddee395779dfb2212f2d9 docs/specs/orchestration-worktree-start.md spec candidate
+b239-i-cur c449bcb0ec123149d59221a305a1af283cc03baa docs/specs/orchestration-worktree-start.md implementation current
+b239-i-cand c449bcb0ec123149d59221a305a1af283cc03baa docs/specs/orchestration-worktree-start.md implementation candidate
+c220-s1-cur fc4a6efe9ab545f28c77b7befc56f4a5f97b66c4 docs/specs/retro-adoption.md spec current
+c220-s1-cand fc4a6efe9ab545f28c77b7befc56f4a5f97b66c4 docs/specs/retro-adoption.md spec candidate
+c220-s2-cur 8a050cd2c678778a7cef3d203514031bca94e842 docs/specs/retro-adoption.md spec current
+c220-s2-cand 8a050cd2c678778a7cef3d203514031bca94e842 docs/specs/retro-adoption.md spec candidate
+c220-i-cur 4f72fa4d22c793a06edbe9da1fc98b599e6f3c24 docs/specs/retro-adoption.md implementation current
+c220-i-cand 4f72fa4d22c793a06edbe9da1fc98b599e6f3c24 docs/specs/retro-adoption.md implementation candidate

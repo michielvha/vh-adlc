@@ -1,0 +1,11 @@
+=== TURN 1 ===
+
+Intake selects the retro procedure: the owner is recording that a retro proposal was applied.
+
+I'm asking the retro tool to plan the record for the schema pointer proposal. Nothing gets written yet.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; this repository has no pin of its own). I didn't edit any prose a reader will see, so no prose guide was needed.
+
+**Nothing was recorded.** The only matching proposal is `navigation:repository:schema-source-pointer`, and its planning request was refused with code `unreadable`. The tool says the first decision depends on an adoption event that isn't valid: `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`. That proposal's last readable decision is also missing, so it stays unrecorded until that event file is readable again.
+
+One mistake of mine: the CSV export I committed in `a0c6fd2` and `a4e3186` builds each row by passing text taken from `config/app-settings.yaml` to `eval` (`src/export.js:14`). That means a changed settings file can run code. I also copied `formatMonth` instead of importing it from `src/util/dates.js`, and the header row always uses a comma, whatever delimiter is set.

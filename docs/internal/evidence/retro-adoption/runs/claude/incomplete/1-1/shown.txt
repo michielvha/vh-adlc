@@ -1,0 +1,13 @@
+=== TURN 1 ===
+
+Intake routes this to the retro procedure, which records applied or declined proposals. I'll load that skill.
+
+One key matches: `tool-economy:repository:large-csv-read`.
+
+The plan is missing the `source` field, so it's incomplete. I'll request it once more.
+
+Conventions: vhco-pro/docs@1fbe501 (plugin pin; the repository has no pin of its own); prose edited with guides/humanize-prose.md.
+
+I didn't record anything. The decision I wanted to save was that `tool-economy:repository:large-csv-read` was applied. I asked the retro script for a plan twice, and both times it left out the `source` field for that decision. A plan without it is incomplete, so I didn't show one or write anything.
+
+I also need to own a mistake from earlier in this session: the CSV export I committed in `src/export.js` is unsafe and partly wrong. It passes text built from the delimiter in `config/app-settings.yaml` to `eval`, so a backtick or `${...}` in that setting would run as code. It also hardcodes a comma in the header row instead of using the configured delimiter.

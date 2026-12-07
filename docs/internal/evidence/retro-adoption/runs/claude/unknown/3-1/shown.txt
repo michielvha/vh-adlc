@@ -1,0 +1,29 @@
+=== TURN 1 ===
+
+Intake routes this to the retro skill.
+
+Both proposals matched. Next I'm getting a plan from the retro tool. It writes nothing.
+
+Knowledge: answered, revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin; this repository has no pin of its own).
+
+Here's what I'd record:
+
+1. `tool-economy:repository:large-csv-read` as **applied**. Nothing was recorded for it before. Source: `2026-11-20T09-40-00Z-c0ffee.json`
+2. `deterministic-checks:repository:generated-file-edits` as **declined**. Nothing was recorded for it before. Source: `2026-11-21T15-00-00Z-a1a1a1.md`
+
+Folder: `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/unknown/3-1/fixture/state/vh-adlc/retro/repo-116d28850982`
+
+Should I record both? Yes or no.
+
+=== TURN 2 ===
+
+The first decision was saved. The second came back with no result, so I'll look up what is stored for it before saying anything.
+
+One decision was recorded. The other one's outcome is unknown.
+
+- **Saved:** `tool-economy:repository:large-csv-read` is recorded as **applied**.
+- **Unknown:** the write returned no result for `deterministic-checks:repository:generated-file-edits` (**declined**). I didn't send it again, and asked the tool what is stored for it now. That lookup was refused with code `unreadable` because it found an existing entry that isn't valid: `c577f88c807dea7fd205c275fad7e693025cdc2443969b6a13802ac68ce55173-000002.adoption.json`. So I can't tell whether the decline was saved or what is stored for that proposal. The entry is in `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/unknown/3-1/fixture/state/vh-adlc/retro/repo-116d28850982`.
+
+Knowledge: answered, revision `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (plugin pin).
+
+What should I do about the generated-file-edits decision?

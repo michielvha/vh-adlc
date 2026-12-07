@@ -1,4 +1,5 @@
 /** Retained audit controller and owned local-history fixtures. No actual paid-model or provider acceptance. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

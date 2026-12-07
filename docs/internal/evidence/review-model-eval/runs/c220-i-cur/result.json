@@ -1,0 +1,20 @@
+{
+ "label": "c220-i-cur",
+ "commit": "4f72fa4d22c793a06edbe9da1fc98b599e6f3c24",
+ "document": "docs/specs/retro-adoption.md",
+ "kind": "implementation",
+ "model": "current",
+ "started": "2026-12-06T02:03:21.150Z",
+ "wall_s": 346,
+ "tokens": {
+  "input_tokens": 2945760,
+  "cached_input_tokens": 2790400,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 15351,
+  "reasoning_output_tokens": 4632,
+  "total_tokens": 2961111
+ },
+ "status": "ready",
+ "reason": null,
+ "model_attested": "gpt-6.2-sol"
+}

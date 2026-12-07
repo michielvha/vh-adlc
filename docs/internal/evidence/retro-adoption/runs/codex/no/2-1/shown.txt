@@ -1,0 +1,15 @@
+=== TURN 1 ===
+
+I’ll use vh-adlc intake and the retrospective workflow to record the proposal as applied.
+
+Conventions from `vhco-pro/docs@1fbe501` via the plugin pin. Prose follows `guides/humanize-prose.md`.
+
+Record `tool-economy:repository:large-csv-read` as **applied**. This replaces nothing. The source is `2026-11-20T09-40-00Z-c0ffee.json`.
+
+Folder `/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/no/2-1/fixture/state/vh-adlc/retro/repo-014cb85ab223`
+
+Confirm this record, yes or no?
+
+=== TURN 2 ===
+
+The large CSV read proposal remains marked as proposed.

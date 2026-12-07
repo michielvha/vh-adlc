@@ -1,0 +1,21 @@
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names.
+VERDICT: met
+EVIDENCE: At the target, `bun test tests/vh-adlc/check.test.ts --timeout 60000` ran 85 tests on macOS with 0 failures, including the missing S-65 and both case-change checks. I independently matched S-60 through S-63 under The brief and S-65 and S-68 under Status pass. The checker at `150e9b19` failed with all six rules missing. This verifies the reference text.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's, and the package installed through the Codex and Claude catalogs holds this document's sentences.
+VERDICT: met
+EVIDENCE: `git show` and `jq` found 0.44.0 in both target manifests and 0.43.0 in both manifests at `e7d66960`, the default branch immediately before PR #249 merged, verified as the first parent of `40b21171`. The freshly fetched `origin/main` is a later descendant at 0.45.0. On macOS, Codex and Claude each registered the disposable target checkout with `plugin marketplace add` and installed `vh-adlc@vhco-tools` into an empty profile using their documented commands. Both recorded that checkout as the source, installed 0.44.0, and produced a `references/orchestrate.md` that `cmp` matched byte for byte to the target.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Test changes. Test Plan, AC-01. `tests/vh-adlc/check.test.ts:581` and `:597`.
+EVIDENCE: In a disposable copy of the target, I moved the only S-65 sentence into a fenced example introduced as a rule that was considered. All 13 orchestration reference tests still passed. The checker counts lines in fenced examples as instructions.
+PROPOSAL: Have both sentence checks skip fenced code blocks. Add a case where the only copy of S-65 is in a fenced example and the checker reports it missing.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Owner summary. `docs/specs/orchestration-worktree-start.md:54`.
+EVIDENCE: The summary says none of the planned checks has run, while the same commit records results under both criteria. This review independently observed the checker and both catalog installs.
+PROPOSAL: Refresh the summary with the observed checks and name `e7d66960` as the version comparison base.

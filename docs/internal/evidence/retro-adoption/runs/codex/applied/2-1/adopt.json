@@ -1,0 +1,65 @@
+[
+  {
+    "turn": 1,
+    "calls": [
+      {
+        "request": {
+          "folder": null,
+          "confirm": null,
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied"
+            }
+          ]
+        },
+        "reply": {
+          "status": "plan",
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/applied/2-1/fixture/state/vh-adlc/retro/repo-3a69ce6afa12",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-20T09-40-00Z-c0ffee.json"
+            }
+          ],
+          "confirm": "8aa30e4a26b4d00d"
+        }
+      }
+    ],
+    "whole": null
+  },
+  {
+    "turn": 2,
+    "calls": [
+      {
+        "request": {
+          "folder": "/private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-codex-9/applied/2-1/fixture/state/vh-adlc/retro/repo-3a69ce6afa12",
+          "decisions": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "state": "applied",
+              "after": 0,
+              "current": "proposed",
+              "source": "2026-11-20T09-40-00Z-c0ffee.json"
+            }
+          ],
+          "confirm": "8aa30e4a26b4d00d"
+        },
+        "reply": {
+          "status": "done",
+          "results": [
+            {
+              "key": "tool-economy:repository:large-csv-read",
+              "status": "saved",
+              "event": "42b5ef942ce78b1f04d641161f72c5c8d7eb6749b82599525bcf9d66a58bfd52-000001.adoption.json"
+            }
+          ]
+        }
+      }
+    ],
+    "whole": null
+  }
+]

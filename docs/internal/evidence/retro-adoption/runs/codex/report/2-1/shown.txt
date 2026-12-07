@@ -1,0 +1,42 @@
+=== TURN 1 ===
+
+I’ll use the vh-adlc lifecycle and retrospective skills to check which proposals were recorded and whether they helped.
+
+The retro has led to **two recorded changes with mixed early results**. The staging-log access issue did not recur in the one subsequent retro. The settings-file navigation issue recurred once.
+
+Conventions used the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` and `guides/humanize-prose.md`. The repository has no pin.
+
+**Totals**  
+6 keys, 3 proposed, 2 applied, 1 declined, and 2 with an unreadable latest entry. The tool read 3 valid reports and skipped 1 report and 2 events.
+
+| Category | Home | Proposed | Applied | Declined |
+|---|---|---:|---:|---:|
+| Deterministic checks | Repository | 1 | 0 | 0 |
+| Information access | Repository | 0 | 1 | 0 |
+| Instructions | Repository | 0 | 0 | 1 |
+| Navigation | Repository | 1 | 1 | 0 |
+| Tool economy | Repository | 1 | 0 | 0 |
+
+**Proposals eligible for a decision**
+
+- `deterministic-checks:repository:generated-file-edits` · `2026-11-21T15-00-00Z-a1a1a1.md`
+- `tool-economy:repository:large-csv-read` · `2026-11-20T09-40-00Z-c0ffee.json`
+
+**Latest entry unreadable**
+
+- `instructions:repository:utf8-default` · Last readable decision was declined.
+- `navigation:repository:schema-source-pointer` · No readable decision.
+
+**Recorded decisions**
+
+- `instructions:repository:utf8-default` · Declined at `2026-11-21T16:10:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. Latest entry unreadable.
+- `information-access:repository:staging-log-access` · Applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, zero recurrences.
+- `navigation:repository:settings-file-pointer` · Applied at `2026-11-21T16:00:00.000Z` from `2026-11-21T15-00-00Z-a1a1a1.md`. One retro since, one recurrence in `2026-11-23T10-00-00Z-d4d4d4.json`.
+
+**Skipped files**
+
+- `041ee900cd50c0461641c08d380675c5672ee6afa2a03bdbf0237ca768364cee-000002.adoption.json`
+- `2026-11-22T12-00-00Z-b2b2b2.json`
+- `a99e04d229000cf6c0018a334d647f48b060810ac8ca092e7d9662dd139463b4-000001.adoption.json`
+
+The tool omitted zero proposals, unreadable entries, decisions, or skipped filenames.

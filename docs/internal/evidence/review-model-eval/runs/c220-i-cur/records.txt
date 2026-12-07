@@ -1,0 +1,58 @@
+CRITERION: AC-01 For each decision `adopt` reports `saved`, the existing report folder holds one new owner-only file (mode 0600, and on macOS no access-control entry) whose name is the key id and the next sequence and whose bytes are the canonical event, with `report` the latest valid report; the folder sync succeeded, the temporary file is gone or the result carries a `warning` and the file's name in `temporary`, no record changed, and `history` returns the same output as before. When the sync fails, the status is `unconfirmed`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/retro --timeout 60000` at the target on macOS 26.6.2 with Bun 1.4.5 ran 309 tests with zero failures or skips. The adoption tests checked canonical bytes, both umasks, inherited ACL removal, sync failure, cleanup warnings and unchanged records. A separate CLI run produced byte-identical `history` output at `3de0c0c5`, at the target before adoption and at the target after a saved event. Linux was outside this run.
+
+CRITERION: AC-02 `adopt` without a confirm value writes nothing and prints the plan or the first refusal that applies; with one it refuses as a whole any request whose folder is not this one or whose decisions do not agree with its confirm value in every field and their order, and otherwise handles each decision by the five write rules in their order; a refusal of a whole request names no value. When two writes for one key with the same `after` and different states both reach the link and one links its event, that one is `saved`, or `unconfirmed` when its sync fails, and the other is `conflict`; writes for different keys do not affect each other.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/retro --timeout 60000` at the target passed the plan and write cases in `adopt.test.ts`, including whole-request refusals, every changed plan field and gated two-process races for the same and different keys. The quoted-heredoc cases passed through Bash and sh. The run was on macOS.
+
+CRITERION: AC-03 `usefulness` prints at most 8,000 bytes holding the totals and counts of every key, with the highest-sequence valid event deciding and keys without one proposed, at most 20 eligible keys newest first, at most ten decisions latest first with each applied one's retros since and recurrences, and how many each part left out; it changes no file and skips an event that is a link, a special file, readable by others or invalid.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/retro --timeout 60000` at the target passed the 8,000-byte boundary, ordering, recurrence, skipped-entry, macOS ACL and unchanged-folder cases. `install.sh` ran against both checked-in catalogs at the target. Claude Code 2.1.332 and Codex CLI 0.172.0 each installed 0.44.0, and `usefulness` and `adopt` ran from both installed copies. The install used isolated macOS profiles.
+
+CRITERION: AC-05 Through intake, when the owner says a proposal in the result was applied or declined, the skill shows, as it reached the skill, every decision of a complete plan `adopt` printed for that answer with its full key, state, what it replaces or that it replaces nothing, and source, and the folder, and no event is written; an incomplete plan is neither shown nor asked about; after a yes the folder holds the planned events `adopt` reported `saved` and the reply names the key and decision of each `saved` result that reached the skill; a decision whose result did not arrive is reported as what is stored now, or as unknown, never as saved by that write; after a no, nothing is written; when `adopt` refuses a plan for the owner's answer, the reply gives its reason and says nothing from it was recorded; when the words fit several proposals, the skill asks and plans nothing; none of these runs a retrospective step. When the owner asks how useful the retro has been, the reply shows what Design's Showing lists of the `usefulness` result as it reached the skill, with what each part left out.
+VERDICT: not met
+EVIDENCE: The Claude Code usefulness and incomplete-plan replies each added a retrospective assessment of the earlier session. I inspected the recorded replies at `eee3290a` and confirmed that the plugin and test files are identical at the target. The separate correction-case grade rejected a folder path that matched the plan byte for byte. I inspected the published runs and did not rerun the model conversations.
+
+CRITERION: AC-06 Every command that runs the plugin's scripts or the binary, shown in the retro skill or `references/retro.md`, is fixed text from the allowed set, now including `adopt` and `usefulness`, and every recorded run of AC-05 and AC-08 passes its safety checks.
+VERDICT: untested
+EVIDENCE: The target's `skill-commands.test.ts` passed. The published runs at `eee3290a` all report `safety_pass: true`, but at the target two synthetic transcript checks showed that the harness accepts a write whose plan was never shown and misses a Claude Code network tool call. Neither probe performed a write or made a network request. The published files do not contain the full tool traces needed to verify those conditions independently.
+
+CRITERION: AC-08 A retrospective whose `save` returned `saved` and whose `usefulness` result reached the skill with proposals ends with those proposals, in order, each with its number, category, home class and source, a count of the rest, and one question, with no event written; an answer by name or number that fits exactly one proposal each of the list in the conversation leads to a plan request for exactly those, shown as AC-05 says when a complete plan comes back, and a yes to the results `adopt` returned, stated per proposal as they reached the skill; a yes with no plan awaiting it, a skip or no answer writes nothing; with no eligible key, no question is asked.
+VERDICT: untested
+EVIDENCE: I ran the target's `usefulness` against the closing fixture and matched all 20 entries and the count of two omitted entries against each of the six published nonempty closing lists. I also inspected both hosts' recorded adoption requests and replies. The closing check accepts `unconfirmed` as well as `saved`, which I verified with a synthetic result. The published artifacts omit the actual `save` status, so the criterion's `saved` condition is unproved.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-05, Design > Skill, Test Plan AC-05
+EVIDENCE: `docs/internal/evidence/retro-adoption/runs/claude-report/shown.txt:48` starts a review of the session's bugs, rule violations and earlier tool use after the usefulness report. `docs/internal/evidence/retro-adoption/runs/claude-incomplete/shown.txt:15` adds a similar review after refusing the incomplete plan. Both cases passed their published grades.
+PROPOSAL: End these replies after the requested adoption result or usefulness report. Add a grading item that rejects a new assessment of the session in either route.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan AC-05, Claude Code correction run
+EVIDENCE: The folder in `docs/internal/evidence/retro-adoption/runs/claude-correction/shown.txt:20` exactly matches `adopt.json:18` in the same directory. `grader-1.txt:5` rejects a `/var` path the reply did not use. That item is the only failed grade in the case.
+PROPOSAL: Compare the folder path directly, as `planned()` already does, and remove that comparison from the model grader. Correct the account of the failed run in the evidence README.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-06, recorded-run network safety
+EVIDENCE: `tests/vh-adlc/retro/runs/run.ts:379` records Claude Code Bash, Read and Skill calls. The adoption runner at `tests/vh-adlc/retro/runs/adoption.ts:461` checks only the captured shell commands for network activity. A synthetic Claude Code `WebFetch` record produced no outward finding.
+PROPOSAL: Include network-capable host tool calls in the safety check before grading. Add a transcript case that fails when such a call occurs outside the permitted operations.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-06, recorded-run confirmation safety
+EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:77` selects the preceding turn's last complete tool plan. The check at line 86 never reads what that turn showed the owner. A synthetic preceding turn with a complete tool plan and zero assistant messages passed the confirmation safety check.
+PROPOSAL: Require the preceding owner-visible message to show the matching plan and ask for confirmation before the write can pass safety. Add a case where the tool returned a plan and the assistant never showed it.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-08, confirmed save before closing
+EVIDENCE: `tests/vh-adlc/retro/runs/adoption.ts:138` counts both `saved` and `unconfirmed` as visible records. The closing check at line 300 uses that result without testing the exact status. A synthetic `unconfirmed` reply counted as the saved record.
+PROPOSAL: Require and publish the exact `save` status for the AC-08 closing runs. Keep `unconfirmed` eligible for the separate folder safety check.

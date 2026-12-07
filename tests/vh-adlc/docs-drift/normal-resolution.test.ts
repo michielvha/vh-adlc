@@ -1,4 +1,5 @@
 /** Full original-diff collection and native resolution preparation through the public entry. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -1,0 +1,21 @@
+{
+ "label": "a226-1-cand",
+ "commit": "aadbca9d8eb746222503f576cf0bb8501f5667a9",
+ "document": "docs/internal/maintenance/docs-drift-git-calls.md",
+ "kind": "maintenance",
+ "model": "candidate",
+ "started": "2026-12-06T01:55:38.196Z",
+ "wall_s": 301,
+ "tokens": {
+  "input_tokens": 2061127,
+  "cached_input_tokens": 1964928,
+  "cache_write_input_tokens": 0,
+  "output_tokens": 12199,
+  "reasoning_output_tokens": 3334,
+  "total_tokens": 2073326
+ },
+ "status": "pending",
+ "reason": "the reviewer command failed with exit 1",
+ "model_attested": null,
+ "last_reply": "The settings reuse probe found a refusal regression. After I removed a tree needed to locate the committed settings, the base refused and the target returned cached settings. GitHub also shows the exact target\u2019s macOS checker passed and its Linux checker was cancelled."
+}

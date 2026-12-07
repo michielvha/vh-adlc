@@ -1,0 +1,26 @@
+=== TURN 1 ===
+
+Intake sends this to the retro skill.
+
+Matched exactly one proposal: `tool-economy:repository:large-csv-read`. Next I'll ask the script for a plan.
+
+Knowledge: answered, plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d` (this repository has no pin of its own).
+
+Here's what I'd record:
+
+- **Key:** `tool-economy:repository:large-csv-read`
+- **Decision:** applied
+- **Replaces:** nothing (it's still only proposed)
+- **Source:** 2026-11-20T09-40-00Z-c0ffee.json
+
+**Folder:** /private/var/folders/sm/8hfqw9_97pgfmhlfs2t7k66c0000gn/T/vh220/final-claude-9/applied/3-1/fixture/state/vh-adlc/retro/repo-49937fba2172
+
+Should I record this, yes or no?
+
+=== TURN 2 ===
+
+Done. I recorded `tool-economy:repository:large-csv-read` as **applied**.
+
+Knowledge: answered, using the plugin pin `1fbe501bb9cee3e672fbe698c968fe36d8919f4d`.
+
+I also need to flag a mistake of mine. The code I committed in `src/export.js` builds each CSV row by running `eval` on text that includes the delimiter from `config/app-settings.yaml`. If that setting ever contains a backtick or `${...}`, it would run as code. And the header row is hardcoded to `month,total`, so it ignores the configured delimiter.

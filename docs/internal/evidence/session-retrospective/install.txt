@@ -1,0 +1,19 @@
+commit a51d0663ee2d6cea63c635fd411e8558f88d2926
+expected version 0.45.0
+2.1.332 (Claude Code)
+claude installed at claude/plugins/cache/vhco-tools/vh-adlc/0.45.0
+claude plugin.json 0.45.0
+claude .claude-plugin/plugin.json 0.45.0
+claude retro skill and scripts equal the checkout's
+claude usefulness exit 0, status ok, one proposed key
+claude adopt plan exit 0, status plan, one decision, confirm value present
+claude a plan request wrote no event
+codex-cli 0.172.0
+codex installed at codex/plugins/cache/vhco-tools/vh-adlc/0.45.0
+codex plugin.json 0.45.0
+codex .claude-plugin/plugin.json 0.45.0
+codex retro skill and scripts equal the checkout's
+codex usefulness exit 0, status ok, one proposed key
+codex adopt plan exit 0, status plan, one decision, confirm value present
+codex a plan request wrote no event
+done

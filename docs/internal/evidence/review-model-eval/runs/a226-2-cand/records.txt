@@ -1,0 +1,31 @@
+CRITERION: PC-1 every read is still made, at the same moments, and each refusal of the task base still happens.
+VERDICT: not met
+EVIDENCE: In a scratch probe, I captured a snapshot successfully, then repeated the capture in the same command and removed a document blob as the verified YAML reader returned. The base refused with `unsupported Git tree entry`. The target returned a snapshot because it had already read the blob before invoking the YAML reader.
+
+CRITERION: PC-2 No result is kept between calls.
+VERDICT: met
+EVIDENCE: The target's process-count test observed fresh Git and settings subprocesses on successive snapshot and committed-settings calls in one command. The source diff adds no reuse between calls beyond the existing #157 behavior covered by PC-4.
+
+CRITERION: PC-3 No option, output, stored format, permission or trust boundary changes.
+VERDICT: not met
+EVIDENCE: I ran the public `scan` command on both revisions with a missing commit and a fixture file named `<commit>^{commit}`. Both exited 2. The JSON diagnostic changed from `incomplete docs-drift snapshot missing history objects` to `incomplete docs-drift snapshot exact commit required`.
+
+CRITERION: PC-4 The #157 decision stands, and the verified binary is still hashed before every use.
+VERDICT: met
+EVIDENCE: The existing worktree-scope test passed on both revisions. Standalone calls reread the scope, and the final check refused a new worktree overlapping an artifact. Both readers still call `readYAML` for each settings read. After warming both readers, I replaced the binary bytes in a scratch cache and observed both readers refuse on both revisions. [#157 decision](https://github.com/michielvha/vh-adlc/issues/157#issuecomment-7101875575)
+
+CRITERION: RC-1 Counts and elapsed time of the same user-run scan, prepare, verify, publish and resume, before and after, on macOS and Linux.
+VERDICT: not verified
+EVIDENCE: The traced macOS `scan` went from 124 Git processes and 2.145 seconds on the base to 83 and 1.568 seconds on the target. On both revisions, the review environment denied `ps` during scan cleanup, so the journey never reached `prepare`, `verify`, `publish` or `resume`. I did not independently replay the Linux journey.
+
+CRITERION: RC-2 Tests that each live check refuses after an earlier successful read in the same command, each failing on its planted defect, and passing on the task base.
+VERDICT: not met
+EVIDENCE: The focused suite passed 28 cases on the target. The same suite on the base passed 26 and failed the process-count assertion and the missing-commit diagnostic assertion. The scratch mutation run caught all 20 listed mutations. The committed tests do not exercise object loss between the YAML read and tree collection, where the PC-1 probe observed the target accept and the base refuse.
+
+CRITERION: RC-3 The docs-drift typecheck and the full CI run on the final head, on Linux and macOS, with the boundary tests of #238 executed.
+VERDICT: met
+EVIDENCE: The docs-drift typecheck passed locally. GitHub CI run 46264055579 completed successfully on the exact target, including both platform checker jobs. I inspected the Linux log and confirmed all five #238 boundary tests passed. A separate local snapshot-suite run hit the same `EILSEQ` fixture error on both revisions. [Exact-target CI run](https://github.com/michielvha/vh-adlc/actions/runs/46264055579) [Linux checker log](https://github.com/michielvha/vh-adlc/actions/runs/46264055579/job/141349927700)
+
+CRITERION: RC-4 CI timing against untouched files in the same runs.
+VERDICT: met
+EVIDENCE: I compared the Linux checker logs for the exact base and target, using 41 files unchanged in the Git diff as controls. Summed test time for 119 existing docs-drift files fell from 4,957 to 3,687 seconds. Control time fell from 413 to 342 seconds, giving a normalized ratio of 0.899. This is one run per revision. The macOS checker excludes the docs-drift suite. [Base checker log](https://github.com/michielvha/vh-adlc/actions/runs/46255408391/job/141322772202) [Target checker log](https://github.com/michielvha/vh-adlc/actions/runs/46264055579/job/141349927700)

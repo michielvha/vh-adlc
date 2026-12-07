@@ -74,7 +74,7 @@ function directories(root: string, value: unknown, field: string): string[] {
     if (path === "." || path === "") fail(`${field}[${index}] may not be the whole checkout`);
     // A scratch directory is left out of the preservation check, never read, so it is checked by its
     // path alone: in a worktree it may be a symlink into another checkout (shared node_modules).
-    if (isAbsolute(path) || path.includes("\\") || path.includes("\0") || path.split("/").some(part => part === ".." || part === "") ||
+    if (isAbsolute(path) || path.includes("\\") || path.includes("\0") || path.split("/").some(part => part === ".." || part === "." || part === "") ||
         path.split("/")[0] === ".git") fail(`${field}[${index}]`);
     return path;
   });
@@ -93,7 +93,8 @@ function file(root: string, value: unknown, field: string): string {
 function lenses(value: unknown): Lens[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) fail("lenses");
-  const out = value.map((item, index) => {
+  // The return type keeps the severity's literal union, which an object literal would widen to string.
+  const out = value.map((item, index): Lens => {
     const field = `lenses[${index}]`, lens = object(item, field);
     keys(lens, ["name", "check", "severity"], field);
     const name = text(lens.name, `${field}.name`);

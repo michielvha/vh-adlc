@@ -19,6 +19,10 @@ it matters. For unpublished work, label it local and link the actual file using 
 When a link is unavailable, give the repository and exact path or identifier. Use links the reader is
 authorized to open.
 
+Give each item you put to the owner, whether a question, an acceptance request or an entry in a list of what waits on them, these parts every time, even when you named it earlier: what it is in plain words, for a feature its name and not only a number; a link to the document, pull request or issue they would read to decide, or a plain statement that there is none; what each answer they can give authorises and what still needs their separate approval; where to answer, when a rule requires a particular session; and the exact reply for each answer, naming what it approves when it authorises an action and naming the item when several are asked together; an answer to an earlier version of an item whose effect or target has since changed authorises nothing, so ask again.
+
+Link a document kept in Git at the exact commit the owner is deciding on, and an issue or pull request as it stands; when that commit exists only locally, push it first if the current operation may publish exactly that change to that repository and branch, and otherwise, or when the push fails or its result is unknown, give no hosted link and, instead of the local file link above, say exactly where it is, with repository, branch, commit and absolute path, and who can publish it under which procedure; for uncommitted material, say where it is and what state the owner is deciding on.
+
 ## Weigh the harm before building machinery
 
 Machinery is any new mechanism a fix adds: code, a workflow, a credential or account, a gate, or
@@ -112,7 +116,7 @@ Stop and report when the result is `invalid-pin`, `missing-page` (recommend the 
 fewer pages to see which ones resolve, and do not read any page from that revision.
 
 When `source` is `plugin`, the repository has no pin yet. `vh-adlc-investigate`, `vh-adlc-resume` and
-`vh-adlc-review`, `vh-adlc-docs-impact`, `vh-adlc-docs-drift` and `vh-adlc-seo` add none: they work with the plugin pin and report the missing pin, and onboarding waits
+`vh-adlc-review`, `vh-adlc-docs-impact`, `vh-adlc-docs-drift`, `vh-adlc-retro` and `vh-adlc-seo` add none: they work with the plugin pin and report the missing pin, and onboarding waits
 for the next operation that writes. A review that committed onboarding first would move its own target.
 `vh-adlc-spec`, `vh-adlc-tasks`, `vh-adlc-implement` and `vh-adlc-ship` call `knowledge` again with the
 same pages plus `guides/onboard-a-repository.md`, and read it. Their first change then adds the pinned
@@ -139,8 +143,9 @@ Every page the loop needs is requested on every call, so a pin older than the pl
 
 A repository may declare loop settings in `.vh-adlc/loop.yaml` (`references/loop-settings.md`). The
 SDD operations (spec, tasks, implement, review, ship, investigate and resume) then read their loop role's
-route with `bun scripts/loop/cli.ts route`, and before acting read the instruction files and project
-procedure that `bun scripts/loop/cli.ts context` lists.
+route with `bun scripts/loop/cli.ts route`, and before acting run
+`bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the
+version `references/loop-settings.md` (Instruction freshness) names.
 
 ## 3. Decide with the binary
 
@@ -197,9 +202,8 @@ or `OWNER/REPO`, and never paste a raw URL as plain text. A local file keeps its
 documents and PR and issue bodies you write. A commit message, or other text where Markdown does not
 render, gives the full URL instead. Quoted records stay as returned.
 
-When reporting finished spec work to the owner or requesting spec acceptance, including through resume,
-present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation before the
-acceptance question. Keep the full document and review status available as supporting detail.
+When reporting finished spec work to the owner, including through resume, present the owner-facing summary from `skills/vh-adlc-spec/SKILL.md` in the conversation; when the spec procedure asks for acceptance, place the acceptance item after it, laid out as Link the work you refer to requires, with the reviewed commit linked or located as it says and replies that name that commit, followed only by any `All unapplied nits` section.
+Keep the full document and review status available as supporting detail.
 
 ## Clean up when the session's work is done
 

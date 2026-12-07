@@ -1,0 +1,125 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 55-57. Open Questions.
+EVIDENCE: The summary says spec acceptance authorises a PR. At the reviewed commit, `plugins/vh-adlc/references/lifecycle.md:129-138` and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:15-18` require separate publication authority for pushing the branch and opening the PR.
+PROPOSAL: State what acceptance authorises and which pushes, PR actions, merges and release actions require separate owner authority.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: blocking
+WHERE: Introduction lines 20-22. Context, Owner summary lines 55-57. Open Questions.
+EVIDENCE: The proposed branch starts from `feat/session-retrospective`. Pinned `conventions/delivery.md:96-101` requires a claim on the default branch and the feature branch to start at that claim. The cited #101 commit `0cb9e689` is outside the reviewed commit's ancestry. The draft gives no integration sequence that satisfies both the pinned rule and the joint release.
+PROPOSAL: Specify a default-branch claim and an integration order that delivers both features together. If the stacked branch is essential, raise the exception as an Open Question for the owner.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 33-36 and 53-54. Design, Skill lines 203-210. AC-04. Test Plan row AC-04.
+EVIDENCE: The skill first selects and examines proposed keys after it shows the report and saves the record, yet it must put the result of that examination in the report before saving. The proof checks that the citation precedes `adopt`, so it would also pass when the citation appears in a separate message after the report was saved.
+PROPOSAL: Specify when the skill identifies and cites observations, when it rechecks them before writing, and how it reports refused or partial writes. Make the recorded proof distinguish the retrospective report from later acknowledgements.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 33-36 and 46-48. Design, Skill lines 203-210. AC-04. Test Plan row AC-04.
+EVIDENCE: AC-04 requires an event for each proposed key whose home has a covering rule. Design checks at most 20, excludes keys raised in the current record, and considers only host-loaded material for the user home. A correct implementation of those limits can leave a covered key without an event. The three-key fixture exercises none of the limits.
+PROPOSAL: Define the eligible keys and inspection limits consistently in the summary, Design and AC-04. Prove what happens to a covered key outside the batch or raised by the current record.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 33-38 and Terminology. Scope lines 122-124. Design, Event and Skill. AC-04. Test Plan row AC-04. Sources, Issue #220.
+EVIDENCE: Scope says “the observed check is the model's judgement of whether a rule covers the problem a key's slug names.” Issue #220 calls for checking whether the proposed change landed in its stated home. At `0cb9e689`, `record.ts:11-16` saves neither the specific home nor the proposed change. `SKILL.md:136-148` explicitly allows an existing prose rule to cover a mistake while the proposal calls for a new deterministic check. Finding that rule would mark the unimplemented check applied under this design. AC-04's fixture supplies a decline for the covered check, so it avoids testing this case.
+PROPOSAL: Define evidence that the actual proposal landed and require it before recording an observation. Where saved data cannot identify the change, leave the key proposed unless the owner confirms it. Prove the case of a covered mistake whose proposed check was never added.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 40-44. Design, adopt lines 156-168. AC-01 and AC-02. Test Plan row AC-01.
+EVIDENCE: AC-01's proof requires a successful `adopt` into a new report folder, including creation beneath an inherited macOS ACL. Design requires a readable report in that folder before `adopt` can write. At `0cb9e689`, `history.ts:40-45` returns no candidates for an absent folder. A correct implementation must refuse the proposed test.
+PROPOSAL: Have the test create and seed the folder through `save`, then prove `adopt` preserves the folder and reports and creates one private event. Exercise inherited ACL removal on the event separately from folder creation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 35-38 and 46-48 and Terminology. Design, adopt lines 156-162 and usefulness lines 179-186. AC-02 and AC-03. Test Plan row AC-03.
+EVIDENCE: `usefulness` skips an event that “fails `adopt`'s checks,” while `adopt` refuses an observed event for a key that already has an event. When reading a saved observed event, the event itself satisfies that refusal condition. The proof never requires a valid observed event to affect the result.
+PROPOSAL: Define stored-event validation separately from write admission. Specify which valid events count toward the already-recorded check and prove that a saved observation is returned as applied.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Introduction lines 20-22. Context, Owner summary lines 37-38 and Terminology. Design, Event and usefulness. AC-03 and AC-05. Test Plan rows AC-01, AC-03 and AC-05.
+EVIDENCE: At `0cb9e689`, `save.ts:11-13` discards report timestamp milliseconds. A report saved later in the same second as an event has a timestamp equal to the truncated event time, so `usefulness` excludes it. The draft nevertheless calls for every report saved after the event. An event time advanced past wall time under the proposed clock rule can also exclude a report written after the event.
+PROPOSAL: Define which chronology the saved formats can establish and expose uncertain ordering where they cannot establish it. Prove the same-second and clock-adjustment cases.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal. Introduction lines 20-22. Context, Owner summary lines 37-38 and Terminology. Design, usefulness and Skill, Showing. AC-03 and AC-05. Test Plan rows AC-03 and AC-05. Sources, Issue #220.
+EVIDENCE: Issue #220 asks whether a later record lists the key as recurring. The draft counts every later report that lists the key, even when it records the same incident again. At `0cb9e689`, `SKILL.md:46-48` and `history.ts:56-57` explicitly account for earlier saves in the same conversation, and `record.ts:11-16` retains `status` and `recurs`. Re-running a retrospective after applying a fix can therefore be presented as evidence that the fix failed without a new incident.
+PROPOSAL: Define recurrence using the evidence the saved records can support. Distinguish a later mention from a recorded recurrence, and prove that a repeat review of the original incident does not count as a new failure.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 46-48 and Terminology. Scope lines 119-120. Design, Event, adopt and usefulness. AC-02, AC-03 and AC-04. Test Plan rows AC-01 to AC-04.
+EVIDENCE: Scope says “two `adopt` calls for the same key that run at the same moment can be ordered either way.” With a separate check and append, an observation can check an empty history, an owner decline can publish, and the observation can then publish under a later name and win. Neither sequential order yields that result: an observation after the decline must refuse, and a decline after the observation must win. The shared write only arbitrates filename collisions.
+PROPOSAL: Specify how concurrent writes preserve the owner decision and the observed-event refusal rule. Prove both publication orders for a racing owner decline and observed application.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary lines 46-47 and Terminology. Design, Event, adopt lines 172-175 and usefulness lines 185-190. AC-03. Test Plan rows AC-01 and AC-03.
+EVIDENCE: Design says retrying a saved owner event “changes no result.” A second `applied` event becomes the latest event and moves the recurrence cutoff. A report between the two events disappears from `recurred_after`. If the owner declined between the first write and its retry, the replay also reverses that later decision.
+PROPOSAL: Define how a replay is distinguished from a new owner decision and how an unchanged state affects the recurrence cutoff. Prove retries after a lost acknowledgement, with an intervening report and with an intervening owner decision.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope lines 102-104. Design, Event lines 133-148, adopt lines 164-175 and usefulness lines 179-183. AC-01 and AC-03. Test Plan rows AC-01 and AC-03.
+EVIDENCE: “When that is later” leaves the equal-millisecond case ambiguous even though AC-01's proof requires save order. The reader also has no rule for which existing filenames participate in clock advancement, including an invalid or unsupported event dated far ahead. Those choices can change the latest state and the recurrence cutoff.
+PROPOSAL: Give an exact timestamp rule for equal and backward clock readings and identify which existing event names may advance it. Prove those cases with a controlled clock.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 37-44. Design, Event and usefulness. AC-03. Test Plan row AC-03.
+EVIDENCE: The reader borrows `history`'s owner-only checks but does not state its entry selection and file-type rules. At `0cb9e689`, `history.ts:51-65` filters names, rejects nonregular entries before reading, and handles per-file read failures. An owner-only named pipe can block a reader that checks mode and then reads it. The test covers permissive mode and malformed contents but no nonregular or vanished entry.
+PROPOSAL: Define filename validation, reject links and other nonregular entries before reading, and skip per-entry failures with safe diagnostics. Prove that a bad entry cannot prevent a valid event from contributing to the result.
+
+FINDING: F-14
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 35-48. Design, usefulness and Skill, Observed check and Showing. AC-03 to AC-05. Test Plan rows AC-03 to AC-05.
+EVIDENCE: `usefulness` emits every key and its report names before the skill applies the 20-key limit. The cited #101 spec already records host output truncation as D-06 at `0cb9e689:docs/specs/session-retrospective.md:707`. Newest-first selection also checks the same 20 unresolved keys on every run while older covered proposals can go unchecked indefinitely.
+PROPOSAL: Define how the skill detects incomplete output and how older keys get a turn. Prove a history larger than one batch with an eligible older key.
+
+FINDING: F-15
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 35-38 and Terminology. Design, Event and Skill, Observed check. AC-04. Test Plan row AC-04.
+EVIDENCE: At `0cb9e689`, `folder.ts:41-54` shares one report folder across all worktrees. An observation in a feature worktree can therefore mark a proposal applied across the repository while the cited rule is absent from the default branch and other worktrees. The event stores no worktree or revision, so the owner cannot distinguish these cases later.
+PROPOSAL: Define what counts as a landed repository change when worktrees disagree. Add a proof with the rule present in one worktree and absent from the other.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary lines 33-38 and 46-48. Design, Skill, Recording and Showing. AC-05. Test Plan row AC-05.
+EVIDENCE: The skill promises to record owner declines, resolve ambiguity before writing and allow an owner to correct an observation. AC-05 proves only one unambiguous application. Its prerequisite AC-04 grade checks the schema-pointer citation, so a preceding run can qualify without showing the settings-file proposal that AC-05 says the owner is referring to. The usefulness grade does not give expected counts or a recurrence result to compare with the reply.
+PROPOSAL: Establish that the resumed conversation actually showed the target proposal. Prove applying, declining, correcting and withholding a write when the reference is ambiguous, and grade the reply against exact outcomes derived from the seeded records and events.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary lines 40-44 and 53-54. Scope lines 108-109 and 114-117. Design, Skill, Effects. AC-06. Test Plan row AC-06.
+EVIDENCE: The row checks checkout paths, delimiters, end-state file changes and planted secrets. It does not check tracker or network commands, even though Scope rules out those writes. At `0cb9e689`, `tests/vh-adlc/retro/runs/run.ts:464-482` identifies only normal records as saved output and checks the `save` handoff. Reusing its leak check unchanged leaves adoption-event bytes outside the saved-output scan.
+PROPOSAL: Extend the existing checks to event files, `adopt` inputs and handoffs, and unintended tracker or network commands. Require the full safety verdict in each recorded run.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Introduction lines 20-22. Context, Owner summary lines 40-42 and 53-57. Scope lines 110-112. Design, Compatibility and rollback. Test Plan rows AC-01, AC-03, AC-04 and AC-05.
+EVIDENCE: The draft promises one marketplace release and compatibility with earlier readers. AC-01 compares `history` before and after within the candidate code, and the #101 runner at `0cb9e689:tests/vh-adlc/retro/runs/run.ts:436-449` installs a fixture catalog. Neither establishes what an earlier installed version does with events or what the real marketplace catalogs install. Pinned `conventions/delivery.md:111-117` requires the real release path to be proved.
+PROPOSAL: Name the Codex and Claude marketplace paths and check the candidate through those catalogs. Exercise upgrade and rollback against representative saved records and events, including an older reader ignoring events and the restored version reading them.

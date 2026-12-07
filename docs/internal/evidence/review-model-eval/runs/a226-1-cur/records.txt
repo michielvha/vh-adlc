@@ -1,0 +1,20 @@
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Preserved contract, `plugins/vh-adlc/scripts/docs-drift/settings.ts:520`
+EVIDENCE: Cached `loadCommittedSettings()` checks the commit and settings blob and skips the tree lookup. In a scratch fixture, I loaded settings, temporarily removed either the root tree or the `.vh-adlc` tree, and loaded settings again within the same operation. The task base refused both reads with `Git collection failed`. The target returned the cached settings in both cases. `immutable-reads.test.ts:114` covers removal of the commit and settings blob only.
+PROPOSAL: Keep the committed settings path check live on cache hits. Add both missing-tree regressions and observe them fail on this target and pass after the repair.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Required checks, `docs/internal/maintenance/docs-drift-git-calls.md:45`
+EVIDENCE: The exact-head CI run was cancelled during the Linux package suite. The macOS checker passed, and the docs-drift typecheck and bundle check passed independently. The earlier successful workflow ran at `e33cd468`, so the Definition’s full exact-head CI check remains unmet. [Exact-head run](https://github.com/michielvha/vh-adlc/actions/runs/46259155827)
+PROPOSAL: Record a completed CI run on the final head and verify that the five process-probe tests named in the record executed.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Required timing checks, `docs/internal/maintenance/docs-drift-git-calls.md:43` and `docs/internal/maintenance/docs-drift-git-calls.md:92`
+EVIDENCE: The CI timing comparison uses 44 docs-drift files that also exercise the changed `rev-parse` code. Those files cannot provide the required unaffected comparison or isolate runner speed. The independent command benchmark reached `scan` on both revisions and recorded 124 versus 86 Git calls and five versus one settings-reader calls. Both scans remained pending after the review environment denied the harness’s `ps` call, so I could not independently verify the complete command journey.
+PROPOSAL: Recompute CI timings using files that exercise none of the changed code. Retain the timing inputs and comparison command, and capture counts, elapsed times and command outcomes for the full journey on a host that supports the existing harness.

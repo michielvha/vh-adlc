@@ -1,4 +1,5 @@
 /** The packaged greenfield example runs collection without provider credentials or remote writes. */
+import "../prepare-binary";
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
