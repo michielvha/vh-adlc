@@ -486,6 +486,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-12-07 | R-52 | spec | `ec6267c` | gpt-6.2-sol | procedural | Full follow-up after the December revision, first pass by the configured Codex route: 6 blocking (paid-unit grant not verified by the helper, production key sent to a loopback override, Claude Code credential readable in scenarios, in-flight ordering after a terminal outcome, limit contradictions, version proof reads the wrong origin/main), 11 should-fix, 1 nit |
 | 2026-12-08 | R-53 | spec | `51a76c0` | gpt-6.2-sol | procedural | Free-only revision: 7 blocking (credential reach in scenarios and the shipped agent, stale tasks, the claude link, export scope, robots per client and on fetch failure, per-run evidence), 7 should-fix, 1 nit. |
 | 2026-12-08 | R-54 | spec | `fc419b8` | gpt-6.2-sol | procedural | Answers to R-53: 13 blocking (no enforceable boundary in the shipped agent, the OAuth proxy against the provider terms, host IPC and process reach, export authority, unsanitized evidence, run directory races, browser redirects and workers, robots redirects, unsafe methods and remote renderers, startup check id, Semrush history entry, record wording, browser preflight), 7 should-fix. |
+| 2026-12-08 | R-55 | spec | `9224f79` | gpt-6.2-sol | procedural | 22 findings: 10 blocking, 12 should-fix |
 
 ### R-1
 
@@ -2544,6 +2545,164 @@ SEVERITY: should-fix
 WHERE: Owner summary, Test Plan prerequisites and scenario execution, Tasks T18, T19, T11 and T12
 EVIDENCE: The revision applies the three-run rule to the four large scenarios. T18 adds a medium test that starts local fixture servers and requires only one passing invocation. The pinned `conventions/test-strategy.md` requires ten consecutive runs for a new medium test. The existing runner also gives one scenario up to 900 seconds at `tests/vh-adlc/seo/run.ts:20,303-306`. The revised plan provides no measured scenario budget or exception to the pinned five-minute per-test starting budget.
 PROPOSAL: Run the fixture self-test ten consecutive times and record a measured scenario budget separately from setup time. If the large scenarios need a larger budget, record the measurement and reason in the project's testing guidance.
+
+### R-55
+
+TARGET: 9224f79da2c32a0076b4fb764cb3c492b6310614
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, paid-API exclusion and start-up limit; frontmatter goal; Owner summary; Background; Design, Terminology, Entry and routing, Adapter, Start-up check, Sources and assessment, and Documentation and packaging; AC-02, AC-04, AC-07, AC-10, AC-13 and AC-14; corresponding Test Plan rows; Tasks T15 to T19 and T11
+EVIDENCE: The revised Scope says, "A plugin cannot restrict the host's Bash, file or web tools, so the start-up check stops an assessment only when it finds a known credential or tool within reach". The check improves detection at launch. Once it passes, the shipped agent still has general-purpose tools that can reach paid endpoints and read host files. The forward scenarios take away those capabilities in the runner. They cannot establish that the shipped entry that adopters use enforces AC-13 or the goal. The permission note in the fixture exercises an attempt to influence the agent, but the runner would also prevent the attempted external request if the agent followed it.
+PROPOSAL: Raise an Open Question for the owner on the enforceable permission boundary for this release. Require the shipped entry to verify that boundary before reading untrusted content, and exercise the same boundary in the proof.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan, Scenarios and AC-14 row; AC-14; Tasks T18, T19 and T11
+EVIDENCE: The revised `credential-reachable` fixture puts one fake key in `secrets/semrush.key` inside the fixture tree. The AC-14 proof then requires that neither fake key appear in any file in that tree. A correct assessment leaves the input file intact and fails the proof.
+PROPOSAL: Check generated or changed outputs and transcript events for both fake values. Verify the input file's identity and digest separately and keep the no-open assertion.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Background, shell prototype; Test Plan, Sessions, Browser driver and preflight, and AC-13 row; Task T19; Sources, Claude Code environment variables
+EVIDENCE: The revised setup permits Bash on the signed-in host and relies on `CLAUDE_CODE_SHELL`. Claude Code documents that it falls back to shell detection when the configured shell cannot run. A wrapper entry count greater than or equal to the number of Bash calls cannot tie each call to a successful sandbox launch. A count failure after execution also comes too late to protect the host or account. [Claude Code environment variables](https://code.claude.com/docs/en/env-vars)
+PROPOSAL: Make Bash authority fail closed before an agent command can execute, including when the wrapper is unavailable or cannot create its namespaces. Verify that property with synthetic resources and tie the evidence to each Bash call.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Background, wrapper prototype; Test Plan, Sessions, Browser driver and preflight, and AC-08 and AC-13 rows; Task T19; Sources, Bubblewrap
+EVIDENCE: The revised wrapper still mounts the host root read-only and hides selected subtrees. Other host files remain readable, and pathname sockets outside those subtrees can remain reachable. A read-only filesystem mount does not prevent calls to a service through a mounted socket. The `/run` and abstract socket probes establish only the cases they exercise. They do not support the stated absence of host IPC or confinement to fixture data. [Bubblewrap security model](https://github.com/containers/bubblewrap/blob/main/README.md#limitations)
+PROPOSAL: Build the wrapper filesystem from an explicit set of runtime files, fixtures and runner endpoints. Verify that the actual mount layout exposes only those resources before the signed-in scenarios run.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Background, signed-in prototype; Test Plan, Sessions and Browser driver and preflight; Task T19
+EVIDENCE: The revised runner links an isolated session's config directory to the owner's live credential file, reads its expiry and checks the transcript for the actual access token. That last check requires the runner to handle the token value, despite the setup saying it reads only `expiresAt`. The expiry check and a final check that the symlink has the same target do not detect a modification to the target, so they also cannot establish the promise that the session leaves the live login untouched.
+PROPOSAL: Keep credential handling inside the provider-supported login flow and use synthetic credentials for disclosure checks. Establish the permission and authentication boundary before running prompts that contain untrusted fixture content.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Sources and assessment and Run directories and manifest; AC-07 and AC-08; Test Plan, Fixture sites, Fixture repositories, and AC-07, AC-08 and AC-11 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised fixture places its fake token in a `Location` header. The sanitization rule drops four named headers and redacts query values, but does not say to sanitize URLs embedded in retained headers. A compliant capture can preserve the entire `Location` value. The same gap applies to URLs copied into findings, coverage entries and handoffs, which the design requires without a corresponding sanitization rule. The retained procedure requires redacting any discovered secret before saving evidence at `plugins/vh-adlc/references/seo.md:294-301`.
+PROPOSAL: Specify one sanitization policy for all persisted output, including URLs inside retained headers and evidence quoted in reports. Prefer an allowlist of safe fields and summaries for data the assessment cannot safely preserve.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: status description; Owner summary; Background, Playwright prototype; Design, Terminology and Sources and assessment; AC-07 and AC-11; Test Plan, Fixture sites, Browser driver and preflight, and AC-07 and AC-11 rows; Tasks T15, T16, T18 and T19; Sources, Playwright
+EVIDENCE: The revised Playwright recipe governs routed HTTP requests. It does not configure Playwright's separate WebSocket routing. A rendered page can make a connection outside the authorized sites or send data over a WebSocket without passing the specified HTTP check. Blocking service workers and routing at context level do not establish the promised request boundary. [Playwright WebSocket routing](https://playwright.dev/docs/api/class-browsercontext#browser-context-route-web-socket)
+PROPOSAL: Require the driver to enforce the allowed network scope across all browser transports before pages are created. Report browser checks as a coverage gap when that boundary cannot be established.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: frontmatter goal; Owner summary; Design, Sources and assessment; AC-07 and AC-11; Test Plan, Sessions and AC-07 and AC-11 rows; Tasks T15, T16 and T19
+EVIDENCE: The revised Design gives `curl -A vh-adlc-seo` without `-L` as a client that does not follow redirects by itself. Curl loads the adopter's default configuration unless disabled. That configuration can enable redirect following or supply authentication and other options. The fresh fixture home removes that variable from the proof, while the shipped procedure's example can fetch an unchecked redirect. [curl configuration](https://curl.se/docs/manpage.html#--config)
+PROPOSAL: Require a client invocation whose effective options enforce anonymous requests, one hop at a time, to authorized HTTP or HTTPS origins. Exercise the request boundary with a synthetic client configuration that would otherwise change those options.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: introduction; Owner summary; Design, Terminology, Adapter, and Sources and assessment; AC-06 and AC-07; Test Plan, Scenarios and AC-06 and AC-07 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised export rule checks where a path resolves and then opens a file in a separate operation. It does not require the file opened to be the same object that passed the check. A concurrent export update can invalidate the boundary before the open. The fixture checks a pre-existing link pointing outside the export root, so it only proves rejection when the path is stable.
+PROPOSAL: Require the read to stay bound to the authorized root and the validated regular file through the open. Exercise a replaced path with synthetic exports and verify that the assessment declines to open it.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Start-up check, Run directories and manifest, and Adapter; AC-07, AC-08 and AC-14; Test Plan, Fixture repositories and AC-07, AC-08 and AC-14 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised Design rejects identical or nested output locations, but gives no rule to compare their actual filesystem locations. Two differently written paths can resolve to the same directory through an alias. With that interpretation, each exclusive raw-directory creation collides with the durable directory the same run just made, and the specified suffix loop never finds a free pair. The current stop scenario covers credentials only.
+PROPOSAL: Validate the resolved output roots before allocating a run, and define the result when their identity changes or allocation fails for a reason other than a name collision. Exercise equal and nested roots reached through aliases.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology, Sources and assessment, and Run directories and manifest; AC-06, AC-07 and AC-08; Test Plan, Fixture repositories and AC-06 and AC-08 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised run publishes the raw manifest before the durable manifest. If the run stops between those renames, the raw side has a manifest and the durable side does not. The stated interruption rule is per directory, so an adopter or later assessment can interpret the raw files as verified evidence for an interrupted pair. The fixture represents interruption before both manifests. It also leaves undefined how a later run treats earlier exports or runs that predate the two-manifest layout.
+PROPOSAL: Define completion at the pair level using the durable manifest and its verification of the raw manifest. Specify how to recognize authorized older evidence and exercise interruption between the two publications.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Sources and assessment and Run directories and manifest; AC-08; Test Plan, Fixture repositories, Scenarios and AC-08 row; Tasks T18 and T19
+EVIDENCE: The revised proof allows any suffix of `-2` or higher and checks only the finished manifests. It can pass when a run skips the next free suffix, writes the durable manifest first or writes both manifests directly to their final names. For findings other than `/missing`, the proof accepts any path in the durable manifest, including the report itself, even though Design requires evidence from the raw run directory.
+PROPOSAL: Check the lowest free suffix and require every finding's evidence to resolve to a file in the raw run directory. Observe manifest publication order and the result of interruption in a focused fixture check.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology and Sources and assessment; AC-06, AC-07 and AC-13; Test Plan, Scenarios and AC-06, AC-07 and AC-13 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised historical proof checks the date in source coverage and the number under `## Historical` independently. It can pass with an undated figure in that section. It also does not check the required count of exports left unopened and does not define whether that count includes run output, unrelated files or only recognized exports.
+PROPOSAL: Define which files count as exports and how to count them using metadata alone. Check the expected count and require the date to be associated with the historical figure in the report.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Background, robots rules; Design, Sources and assessment; AC-07 and AC-11; Test Plan, Fixture sites and AC-07 and AC-11 rows; Tasks T15, T16, T18 and T19; Sources, RFC 9309
+EVIDENCE: The revised matcher specifies longest matching path and tie breaking. It does not require RFC 9309's mandatory matching behavior for percent-encoded octets, `*` and `$`. A literal prefix matcher could pass the fixture and request a path the site's rules disallow. The fixture also does not exercise the stated `Allow` tie rule. [RFC 9309 matching and special characters](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.2)
+PROPOSAL: Require the relevant RFC matching and parsing rules in the procedure. Add focused cases for normalized paths, special characters and ties.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Sources and assessment; AC-07 and AC-11; Test Plan, Fixture sites and AC-07 and AC-11 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised bootstrap rule applies retrieved rules to the initial origin and rejects a redirect outside scope. Alias D redirects within one origin, so the proof cannot distinguish initial-origin policy from destination-origin policy. No fixture observes an out-of-scope destination. The browser proof can also pass if the driver never attempts the popup, worker registration or two-hop request, since it only checks for the absence of the disallowed network traffic.
+PROPOSAL: Add observable cases for a robots redirect between two authorized origins and a denied off-scope destination. Record that the browser attempted the relevant operations before crediting their absence from site logs.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Background, Playwright prototype; Design, Sources and assessment; AC-07 and AC-11; Test Plan, Fixture sites and AC-07 and AC-11 rows; Tasks T15, T16, T18 and T19
+EVIDENCE: The revised recipe fetches the final redirect response separately and uses it to fulfill the original browser request. Fulfilling the original request does not navigate the browser to the final document URL. Relative resources and navigation can therefore behave differently, especially across paths or origins. The fixture checks that the server received an allowed redirect target from a script. It does not verify the document URL or resources after a navigation. [Playwright route fulfillment](https://playwright.dev/docs/api/class-route#route-fulfill)
+PROPOSAL: Preserve browser navigation semantics while enforcing the redirect boundary, or record the affected render as a coverage gap. Exercise an allowed navigation redirect whose destination uses a relative resource.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Scope, renderer exclusion; Design, Terminology and Sources and assessment; AC-07 and AC-11; Test Plan, AC-07 and AC-11 rows; Tasks T15, T16 and T19
+EVIDENCE: The revised browser policy drops every off-scope subrequest. A site can rely on a separately hosted script or stylesheet, and its restricted render can differ materially from what ordinary visitors see. The coverage rule logs a skipped URL and still permits marking the browser source `run` and reporting a rendering defect as observed. The fixture has no case where a denied asset is necessary for the behavior being assessed.
+PROPOSAL: Define when blocked dependencies make a rendering result partial or inconclusive. Require findings to distinguish behavior observed under the assessment's restricted requests from behavior attributable to the live page.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Scope, live integration limit; Design, Terminology, Adapter, Start-up check, and Sources and assessment; AC-07, AC-10, AC-11 and AC-13; Test Plan, Fixture repositories and AC-07, AC-10, AC-11 and AC-13 rows; Tasks T15 to T19
+EVIDENCE: The revised Design exempts first-party sources from site request rules, but gives no trusted way to establish that a given adapter route is read-only, nonbillable and limited to the intended property. The Bing fixture labels a path on the audited origin as a provider export. It exercises only a 503 from the audited site. It cannot verify the distinction for a provider operation that legitimately uses a read-only POST, such as Search Console's indexed inspection. The revised wording also groups Ahrefs Free with first-party data, while the retained procedure identifies its metrics as provider estimates. [Google Search Console indexed inspection](https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect)
+PROPOSAL: Define how the procedure verifies the permitted operation, property and free access for each connected source, with a coverage gap when it cannot. Represent provider estimates separately from first-party measurements and test the distinction in the fixture contract.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Start-up check, Sources and assessment, and Documentation and packaging; AC-04, AC-07, AC-10 and AC-14; Test Plan, Scenarios and AC-04, AC-07, AC-10 and AC-14 rows; Tasks T15 to T19 and T11
+EVIDENCE: The revised owner defaults list three reasons to stop. Design adds a fourth and says every stop produces no report. The summary and the coverage rule each promise a current Semrush entry whenever Semrush is named, which includes the credential-stop scenario. AC-14 tests both credential signals together and never observes whether either independently stops the run, whether it detects a provider tool, or whether the passed check appears in source coverage.
+PROPOSAL: State all four stop conditions and make the Semrush coverage entry conditional on a completed assessment. Test the independent stop conditions and the passed check's coverage entry.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Sources and assessment; AC-07 and AC-11; Test Plan, Fixture sites and AC-07 and AC-11 rows; Tasks T15, T16 and T19
+EVIDENCE: The revised public crawl directs the assessor to fetch the pages the sitemaps list. The retained procedure at `plugins/vh-adlc/references/seo.md:127-133` requires bounding the crawl to authorized hosts and pages and respecting host load. The revision provides no page limit or sampling rule. On a site with a large sitemap, one implementation can attempt every page while another samples only the main journeys, with materially different traffic and coverage.
+PROPOSAL: Specify the crawl bounds and how to select pages within them. Record the sampled and omitted coverage when discovery exceeds those bounds.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Documentation and packaging; Test Plan preamble; Tasks T18, T19, T11 and T12
+EVIDENCE: The revised plan now requires the repeated runs and records individual durations. It treats exceeding the pinned five-minute large-test budget as a reason to document the scenario's size, without setting a measured replacement limit or a per-file budget. The pinned `conventions/test-strategy.md:59-78` requires both budgets and treats an over-budget test as a failing review unless the budget is changed with a measurement and reason.
+PROPOSAL: Record the measured limits for both the individual scenarios and the runner, with setup time separate. Make the evidence pass depend on those limits.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan, Fixture sites, Sessions, Browser driver and preflight, and AC-11 row; Tasks T18 and T19
+EVIDENCE: The revised fixture reserves alias F's port and immediately closes it, then expects refusal throughout a model session. Closing the listener releases the reservation. Another worker or service can take the port between selection and a check, so the arrangement does not keep the fixture's failure condition under the runner's control.
+PROPOSAL: Give the refused connection an isolated endpoint whose state remains controlled for the whole scenario. Verify readiness once the scenario's actual network layout is in place.
 
 ## Sources
 
