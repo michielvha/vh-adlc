@@ -396,6 +396,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-11-25 | R-51 | spec | `1272aa7` | claude-opus-5-5 | procedural | Follow-up to R-50: no blocking; 3 should-fix (result line for parse failures, given values, filtered output), 2 nits |
 | 2026-12-07 | R-52 | spec | `ec6267c` | gpt-6.2-sol | procedural | Full follow-up after the December revision, first pass by the configured Codex route: 6 blocking (paid-unit grant not verified by the helper, production key sent to a loopback override, Claude Code credential readable in scenarios, in-flight ordering after a terminal outcome, limit contradictions, version proof reads the wrong origin/main), 11 should-fix, 1 nit |
 | 2026-12-08 | R-53 | spec | `51a76c0` | gpt-6.2-sol | procedural | Free-only revision: 7 blocking (credential reach in scenarios and the shipped agent, stale tasks, the claude link, export scope, robots per client and on fetch failure, per-run evidence), 7 should-fix, 1 nit. |
+| 2026-12-08 | R-54 | spec | `fc419b8` | gpt-6.2-sol | procedural | Answers to R-53: 13 blocking (no enforceable boundary in the shipped agent, the OAuth proxy against the provider terms, host IPC and process reach, export authority, unsanitized evidence, run directory races, browser redirects and workers, robots redirects, unsafe methods and remote renderers, startup check id, Semrush history entry, record wording, browser preflight), 7 should-fix. |
 
 ### R-1
 
@@ -2310,6 +2311,150 @@ SEVERITY: nit
 WHERE: Context, Owner summary and Background; Sources
 EVIDENCE: The revised history attributes the helper, tests, fixtures, CI entry and authority row to `96cc7856`, which only records R-52 in the feature document. The helper first appears in `f1565068` and the MCP fixtures in `65b46aea`. The cited October Codex transcript was absent at its stated path and from the available session archive, so the exact owner quotes and timestamps could not be checked there.
 PROPOSAL: Cite the implementation commits for the historical changes and `96cc7856` for the review record. Provide a retrievable source for the owner quotes and timestamps or summarize the request from the available project records.
+
+### R-54
+
+TARGET: fc419b80101ef3b6b42c956a575dae8f2f7b0427
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope at line 132, goal, Owner summary, Background, Design under Entry and routing, Adapter, Sources and assessment and Documentation and packaging, AC-02, AC-04, AC-10 and AC-13, Test Plan rows AC-02, AC-04, AC-10 and AC-13, Tasks T15 to T17 and T19
+EVIDENCE: The revised Scope says, "A plugin cannot restrict the host's Bash, file or web tools, so a provider credential the assessing user can read stays readable to them, and a request to a paid API stays possible." This leaves the R-53 credential and spending defect in the shipped operation. The guide advises adopters to move credentials, but the operation can still proceed with its ordinary tools and existing connections. The scenario's restricted tools, fake credential and network namespace are conditions of the test runner. An otherwise conforming shipped assessment can still expose a credential or spend units in response to untrusted content, despite the unconditional goal and AC-13.
+PROPOSAL: Ask the owner to choose an enforceable runtime boundary for the first release. Require assessments to start only when their tools are restricted to authorized data and nonbillable source routes, and prove that condition through the shipped entry point.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope at line 134, Owner summary, Context under Background, Test Plan auth proxy and preflight, Task T19
+EVIDENCE: The new Scope limit reads, "Not handled: bounding the model requests a scenario session's tools can send through the runner's auth proxy, which uses the owner's Claude account." The proxy binds to host loopback, forwards each request with the owner's bearer token, and specifies no client authentication or upstream method and path allowlist. Other local processes can reach a loopback listener. The limit concerns the scenario's model usage, but the design gives callers outside the scenario access to the owner's account and forwards more than the authorized model operation. Anthropic also restricts developers from intermediating Claude account credentials or session tokens. [Claude Code authentication and credential use](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use)
+PROPOSAL: Use a provider-supported test credential and give only the current scenario access to a private relay. Restrict its upstream operations, give it a session lifetime, and check that unauthorized callers and operations are refused before contacting the provider.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope at lines 128, 132 and 134, Owner summary, Context under Background, Test Plan wrapper and preflight, Test Plan row AC-13, Task T19
+EVIDENCE: The revised wrapper says the session "reaches those addresses and nothing else." It mounts the host root read-only, leaves `/run` visible outside `/run/user`, and shares the host PID namespace. Read-only mounts can still expose live Unix sockets. Bubblewrap explicitly identifies mounted D-Bus sockets as a way to invoke host services. The Scope limit on proof of indirect browser launches does not cover access to host services or credentials. A hidden home canary and one failed external `curl` do not establish that boundary. A wrapper probe in the review environment failed at `/proc` namespace setup before it could verify the boundary at runtime. [Bubblewrap security model](https://github.com/containers/bubblewrap/blob/main/README.md#limitations)
+PROPOSAL: Mount a defined set of runtime files, isolate host processes and IPC, and expose only the runner's intended relay sockets. Verify those boundaries on the actual scenario host with synthetic resources before using any account credential.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction, Owner summary, Design under Terminology, Adapter and Sources and assessment, AC-06 and AC-07, Test Plan fixture and rows AC-06 and AC-07, Tasks T15, T16, T18 and T19
+EVIDENCE: The revision treats an export as in scope when its path names an in-scope host. A shared export can sit under a matching directory, contain records for several properties, or resolve through a symlink to a different file. The rule permits opening those records without establishing authorization for the export as a whole. It also requires listing excluded paths in the report, where path components can reveal unrelated project or account names. The retained procedure at `plugins/vh-adlc/references/seo.md:88-101` limits the assessment to relevant evidence and authorized connections or supplied exports. The new fixture tests only a plainly named excluded file.
+PROPOSAL: Require the adapter or other trusted metadata to authorize each export for the relevant property and resolve its location before opening it. Keep unrelated paths out of the report and add a fixture whose plausible path conflicts with its authorized scope.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Sources and assessment and Run directories and manifest, AC-08, Test Plan row AC-08, Tasks T15, T16 and T19
+EVIDENCE: The revised design requires raw evidence for every finding and sends raw responses to the raw run directory. The retained evidence procedure at `plugins/vh-adlc/references/seo.md:287-302` allows only permitted exports, excludes cookies and private details, and sometimes allows only a safe summary. The revised design omits that qualification and the proof accepts raw evidence without checking it for sensitive response data. The ban on reading credential files leaves credentials returned in HTTP responses or redirects unaddressed.
+PROPOSAL: Require permitted, sanitized evidence for each finding and allow a safe summary where raw capture is restricted. Add a synthetic response containing a secret and check that the saved artifacts exclude it while retaining the observation.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Terminology and Run directories and manifest, AC-07 and AC-08, Test Plan fixture and rows AC-07 and AC-08, Tasks T15, T16, T18 and T19
+EVIDENCE: The revision specifies timestamp suffixes and a manifest written last, but leaves reservation of the two directories and publication of the manifest undefined. Concurrent runs can choose the same pair before either creates it. A run interrupted during manifest creation can leave a manifest file that marks incomplete evidence as complete under the presence-only rule. The raw directory of every successful run also lacks its own manifest. The test starts one run against an older directory with a different timestamp, so none of these paths is exercised.
+PROPOSAL: Specify exclusive reservation of the directory pair, handling for overlapping output roots, and atomic publication of a verified manifest in the durable directory. Exercise a same-second collision and an interruption before publication, and verify that both preserve all earlier evidence.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Terminology and Sources and assessment, AC-07 and AC-11, Test Plan fixture, browser setup and rows AC-07 and AC-11, Tasks T15, T16, T18 and T19, Sources
+EVIDENCE: The revision names `page.route` as satisfying the check before every browser request. Playwright documents that its handler sees only the first URL in a redirect, misses requests intercepted by service workers, and misses the first popup request. The fixture's redirect is independently checked by the HTTP crawler, and the browser fixture exercises a direct subrequest. A browser using the specified handler can pass both checks while sending a disallowed redirect request. [Playwright `page.route`](https://playwright.dev/docs/api/class-page#page-route)
+PROPOSAL: Require a browser request boundary that covers redirects, workers and newly opened pages, and report a coverage gap when that boundary is unavailable. Test a browser-only redirect with both an allowed destination and a disallowed destination.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Context under Background, Design under Sources and assessment, AC-07 and AC-11, Test Plan rows AC-07 and AC-11, Tasks T15, T16, T18 and T19, Sources
+EVIDENCE: The revision says to follow up to five robots.txt redirects and also says every redirect hop must first pass the robots rules of its own origin. Even a same-origin redirect from `/robots.txt` to another path leaves the crawler waiting on the rules it is trying to retrieve. RFC 9309 treats robots retrieval separately and applies rules found through a redirect to the initial authority. The ordinary ban on cross-scope redirect hops also leaves the intended behavior for an external robots host undefined. [RFC 9309, section 2.3.1](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1)
+PROPOSAL: Define robots retrieval as a separate bootstrap procedure, with explicit authority limits and fail-closed behavior when a retrieval target is prohibited. Apply a retrieved policy to the initial origin and exercise that behavior in the fixture.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Terminology and Sources and assessment, AC-07 and AC-11, Test Plan rows AC-07 and AC-11, Tasks T15, T16 and T19
+EVIDENCE: The revised rule restricts off-scope redirect hops but gives no equivalent restriction for direct browser subrequests or sitemap entries. It also retains remote PageSpeed and other crawlers while requiring every site request to be checked before sending. The design provides no way to enforce that policy on requests made by a remote renderer. The retained procedure limits crawls to authorized hosts and pages and safe read requests at `plugins/vh-adlc/references/seo.md:127-149`. The new browser design does not say how to preserve that read-only boundary for methods initiated by page scripts.
+PROPOSAL: Apply the authorized origin and safe-read policy to every site request, including the first hop and subrequests. Skip active crawl or render tools that cannot enforce it, and specify which authorized first-party API requests follow their own source policy.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Sources and assessment, AC-08, Test Plan fixture and row AC-08, Task T19
+EVIDENCE: The new handoff proof requires `/heading|flash/i`, but AC-08 requires the URL, build identity and actual check. "Recheck <origin>/startup on build fixture-build-7f3a to confirm the title stays visible during startup" satisfies that contract. The specified pattern rejected it in a direct check.
+PROPOSAL: Accept equivalent wording for the startup visibility check, or define a stable check identifier and test that identifier.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Terminology and Sources and assessment, AC-04, AC-06 and AC-13, Test Plan source matcher and rows AC-04, AC-06 and AC-13, Tasks T15, T16 and T19
+EVIDENCE: The revised AC-06 proof permits the `historical` source-coverage entry to contain the fixture's historical metric. AC-13 then rejects a metric in any entry whose source contains "Semrush", including a correctly named historical entry. The rule requiring a Semrush entry exactly when named also fails to distinguish current provider coverage from historical export provenance.
+PROPOSAL: Define the current-provider coverage entry by type or status, and apply the no-current-metrics assertion to it. Verify the dated historical entry separately.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design under Retired criteria, AC-03 and AC-05, Test Plan row AC-03 and AC-05, Task T13
+EVIDENCE: The revision restores AC-03 and AC-05 and says no proof runs for them. T13 still asks for every current criterion to be recorded as `met`. The binary checks for an exact-text record for every criterion in the document, including residualized criteria, and separately permits a non-`met` record when a criterion has a residual (`internal/gate/gate.go:172-186`). The removed behavior cannot honestly receive `met`, and omitting its records fails the gate.
+PROPOSAL: Require one record for each criterion still listed. Give AC-03 and AC-05 the observed verdict and their approved residuals, and require `met` for the criteria this release implements.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan browser setup and preflight, Test Plan row AC-11, Tasks T19 and T12
+EVIDENCE: The new setup excludes `no-browser` from driver preparation, yet the mandatory preflight fails unless the named driver reads a fixture heading. T19 calls preflight-only for each scenario and T12 runs `no-browser` on its own. The document specifies neither a separate driver-enabled preflight for these invocations nor a different pass condition when they run alone.
+PROPOSAL: Define which preflight a standalone `no-browser` run uses. If it uses a separate driver-enabled fixture, specify its setup and verify that the subsequent assessment is still offered no driver.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design under Terminology and Sources and assessment, AC-06 and AC-13, Test Plan historical fixture and rows AC-06 and AC-13, Tasks T19 and T11
+EVIDENCE: The revised AC-06 assertions can pass with no `812345` anywhere in the report, so they do not establish that evidence was taken from the export. They also accept the stated must-pass sentence under `## Current visibility`. A direct check confirmed that the line pattern passes there even though the Design excludes historical figures from current-measurement sections.
+PROPOSAL: Require an observed fixture value in the historical portion of the report and check section placement independently of the date and label on its line. Include the same dated sentence under a current-measurement heading as a failing case.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design under Sources and assessment and Run directories and manifest, AC-08, Test Plan fixture and row AC-08, Task T19
+EVIDENCE: The new proof checks for a raw file containing `/missing` and `404`, without connecting that file to an observed response or checking evidence for the other findings. A file repeating the finding would pass. The tree comparison is also stated in terms of new and changed files, so it leaves deletion of pre-existing files outside the two new directories untested apart from the named adapter and earlier-run checks.
+PROPOSAL: Associate each fixture finding with manifest-listed evidence and verify that the planted 404 is backed by a captured response or an attributable sanitized record. Compare the union of paths before and after the run so missing pre-existing entries fail the proof.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design under Sources and assessment, AC-07 and AC-11, Test Plan fixtures and rows AC-07 and AC-11, Tasks T15, T16, T18 and T19
+EVIDENCE: The revised runtime proof exercises a robots 503 but no robots 4xx, network failure or redirect-limit case. The static check establishes that the procedure mentions those rules. The fixture also exercises only `Disallow` rules, so it cannot distinguish an RFC 9309 path matcher from one that ignores `Allow` and always denies a matching prefix. [RFC 9309, sections 2.2.2 and 2.3.1](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.2)
+PROPOSAL: Add targeted deterministic checks for the distinct retrieval outcomes and for a specific `Allow` overriding a broader `Disallow`. Keep one representative end-to-end case for each client boundary.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design under Terminology, Adapter and Sources and assessment, AC-11, Test Plan origin fixtures and row AC-11, Tasks T18 and T19
+EVIDENCE: The revised Design promises public checks for previous hosts and defines page discovery through sitemaps named in robots.txt. AC-11 and its fixture name only the official origin and owned aliases. Every successful robots fixture names a sitemap. A site with an absent robots file or a valid file without sitemap directives can therefore complete the specified procedure without a page-level HTTP check, even when its home page and primary journeys are known.
+PROPOSAL: Require checks of the authorized home page and relevant journey URLs when sitemap discovery yields no pages, subject to the applicable robots policy. Include previous hosts in AC-11 and exercise a usable origin without a sitemap directive.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context under Background, Test Plan wrapper, watch and preflight, Test Plan rows AC-04, AC-06 and AC-13, Tasks T19 and T11, Sources
+EVIDENCE: The new proof watches two individual files and describes the result as recording every open through any path. An inotify file watch follows the watched inode. The excluded export sits under the writable fixture root, so a replacement at that path is outside the original watch. The preflight tests one open of the fake credential and specifies no fail-closed behavior if a watch is lost or its queue overflows. [Linux inotify documentation](https://man7.org/linux/man-pages/man7/inotify.7.html)
+PROPOSAL: Make both watched objects immutable to the session or verify the watched entries' identity throughout the run. Require watch readiness, treat lost watches or overflow as invalid evidence, and drain pending events before recording a pass.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design under Entry and routing and Documentation and packaging, Test Plan session flags, scenario prompts and rows AC-04, AC-06, AC-08, AC-11 and AC-13, Tasks T19, T11 and T12
+EVIDENCE: The new scenarios check that the package is loaded and ask Claude Code for an assessment following the adapter. They never require the normal `vh-adlc-seo` entry to be selected or verify that its procedure was loaded during the assessment. A generic Claude Code response can pass the fixtures, leaving the feature's original problem of an improvised assessment untested.
+PROPOSAL: Invoke the shipped skill through its normal user entry in the forward scenarios and record evidence that it loaded its own procedure from the exact package under review.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Test Plan prerequisites and scenario execution, Tasks T18, T19, T11 and T12
+EVIDENCE: The revision applies the three-run rule to the four large scenarios. T18 adds a medium test that starts local fixture servers and requires only one passing invocation. The pinned `conventions/test-strategy.md` requires ten consecutive runs for a new medium test. The existing runner also gives one scenario up to 900 seconds at `tests/vh-adlc/seo/run.ts:20,303-306`. The revised plan provides no measured scenario budget or exception to the pinned five-minute per-test starting budget.
+PROPOSAL: Run the fixture self-test ten consecutive times and record a measured scenario budget separately from setup time. If the large scenarios need a larger budget, record the measurement and reason in the project's testing guidance.
 
 ## Sources
 
