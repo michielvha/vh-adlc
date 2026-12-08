@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: complete
 status_description: "Complete on feat/criterion-verdict-review: R-8 met nine criteria; AC-01, AC-05 and AC-06 are residual on #285."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 branch: feat/criterion-verdict-review
