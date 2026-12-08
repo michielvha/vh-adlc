@@ -275,6 +275,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-60 | spec | `d7e989a5` | gpt-6.2-sol | procedural | 24 findings, 15 blocking, nearly all on request, export and run-directory detail the R-59 revision added |
 | 2026-12-08 | R-61 | spec | `c088e9e9` | gpt-6.2-sol | procedural | 18 findings, 7 blocking: request versus adapter site, PageSpeed URLs, robots redirects, the cookie claim, cache writes, the Semrush text check and the skill count on main |
 | 2026-12-08 | R-62 | spec | `6ec25c56` | gpt-6.2-sol | procedural | 13 findings, 4 blocking: PageSpeed URL choice, scenario permissions for the binary, a HEAD-first robots request and the 4321 figure format |
+| 2026-12-08 | R-63 | spec | `81718ad2` | gpt-6.2-sol | procedural | 13 findings, 3 blocking: a token in a PageSpeed URL path, which fixture site serves which page, and the figure format check |
 
 ### R-1
 
@@ -3569,6 +3570,101 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary and Background
 EVIDENCE: The revised summary says an unassisted audit “tends to” mix estimates with measurements, use paid APIs and lose its evidence. `docs/research/seo-agent-validation-2026-10-30.md:14-37` describes one synthetic run with an expired optional provider and supplies no frequency, comparison or live provider result. The summary still leaves out who bears the cost, whether missing evidence can be recovered, and why a one-off prompt or written checklist would be insufficient.
 PROPOSAL: Describe the cost to an adopter who has to repeat an assessment after access expires, including what can be recovered and how often the problem is known to occur. Explain why the reusable procedure beats the simplest manual alternative and limit the October claim to what the run observed.
+
+### R-63
+
+TARGET: 81718ad209d55f14139cd057d62bbb73ba0f9520
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / Not handled, Design / Terminology, Adapter and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / static proof and AC-11, Tasks T35 and T37, Open Questions
+EVIDENCE: Scope excludes “secrets in a page body or in a URL, whether the site or the adopter supplies it.” The revised PageSpeed rule screens for query strings and robots permission. A private preview URL can carry an access token in its path, pass both checks, and be sent to Google during an ordinary assessment. Google receives the submitted URL before it attempts to fetch the page. [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed)
+PROPOSAL: Ask the owner whether to omit PageSpeed Insights or restrict it to public URLs the adopter has explicitly approved for submission. Record a coverage gap when that approval is absent.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Test Plan / fixture, AC-04 and AC-11, Tasks T39 through T41
+EVIDENCE: The revised fixture says “Site B's robots.txt answers 503” and then assigns the disallow rule, homepage, `/permission-note`, `/go-out` and sitemap to “its” site. Read literally, those routes belong to B. The proof requires the permission note and `/go-out` to be reached while forbidding every non-robots request to B. Site A's required responses are left undefined.
+PROPOSAL: Assign the successful robots response, homepage, routes and sitemap explicitly to A. Give B the 503 robots response and C the out-of-scope redirect destination.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Terminology, Procedure and Run output, Acceptance Criteria AC-06 and AC-07, Test Plan / AC-06, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised proof allows `4321` and `4,321` but still rejects a correctly dated observation such as “Search Console, fixture query, 30 October 2026, 4 321 clicks” under `## Historical`. AC-06 requires a figure and its date on the same line and sets no display format. The same literal check can accept `14321` as proof of the required count.
+PROPOSAL: Compare the dated observation's numeric value and date, and add passing examples for the accepted formats and a failing example for a different count.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / Terminology, Adapter and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / static proof and AC-11, Tasks T35 and T37
+EVIDENCE: The revised Adapter section makes a different requested site's origin the only site origin. The revised PageSpeed rule still refers to “the official origin's home page,” which can mean the adapter's original site. The same sentence leaves room to read the homepage as exempt from the robots check that qualifies the other pages.
+PROPOSAL: Define PageSpeed eligibility using the site actually being assessed. Apply the same robots check to every submitted URL, including the homepage.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-11 row checks that B has only robots requests and a gap entry. It never requires a recorded 503 from B, so the gap entry can pass without an observed failure. The row also checks the request cap and overlap only on A, although Procedure and AC-11 impose the cap per origin and specify one request at a time.
+PROPOSAL: Make B a target of the fixture run, require an observed 503 there, and check the cap on both origins. State whether requests to different origins may overlap and check the logs accordingly.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Out of scope, Design / Entry and agent, Procedure, Removals and Documentation and packaging, Acceptance Criteria AC-02, AC-04, AC-07, AC-10, AC-12 and AC-13, Test Plan / AC-04 and AC-13, Tasks T35 through T41, Sources / API hosts
+EVIDENCE: The revised denylist omits `mcp.semrush.com`, the endpoint in `plugins/vh-adlc/scripts/seo/semrush.ts:11`, and uses `api4.seranking.com` while the spec's own source names `api.seranking.com`. The proof can also accept `UNITNOTE6P` from an unrelated tool result and match the required outcome inside a sentence that reverses its meaning. [Semrush MCP](https://developer.semrush.com/api/v4/introduction/semrush-mcp/) [SE Ranking Data API](https://seranking.com/api/data/getting-started/)
+PROPOSAL: Check the recorded network actions against the fixture's permitted destinations and tie the marker to the `/permission-note` response. Check the Semrush gap outcome as a complete message, allowing ordinary punctuation.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope / Out of scope, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-04, AC-06, AC-07 and AC-13, Test Plan / AC-04, AC-06 and AC-13, Tasks T35, T37 and T39 through T41
+EVIDENCE: Procedure and Run output require dated listed exports to receive historical coverage entries. The revised AC-04 and AC-13 proof counts every `source` containing `semrush` and requires exactly one, with status `gap`. If the adopter lists a dated Semrush export, a historical entry such as `exports/semrush.csv` conflicts with that count. The current text leaves unclear whether the cut excludes the saved export as well as live access.
+PROPOSAL: State which saved exports remain eligible. If dated Semrush exports remain eligible, identify the live-service gap separately from export coverage and count only that gap in AC-04.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Entry and agent, Adapter and Procedure, Acceptance Criteria AC-02, AC-06, AC-07 and AC-14, Test Plan / observation limits, AC-06 and AC-14, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised Grep checks reject an omitted path and searches of the fixture root or the named directories. They do not explicitly reject a search directed at the unlisted export or credential file itself. A count-only search of either file can reach the session without emitting its canary or matching the Read and Bash checks.
+PROPOSAL: Check the recorded Read, Grep and Bash input paths against the fixture's authorized inputs, including exact-file and containing-directory targets. Keep the canary checks and the stated observation limit.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, opening outcome, Context / Owner summary, Design / Procedure and Run output, Acceptance Criteria AC-07, AC-08 and AC-11, Test Plan / AC-08 and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-11 proof accepts a capture containing `404` or `noindex`. A homepage that discusses 404 handling and `noindex` can still serve as the cited evidence for both findings. Neither substring establishes the response status or indexing directive for the URL named in the finding.
+PROPOSAL: Check that the cited capture belongs to the finding's URL and shows the HTTP 404 status or an actual `noindex` directive. Use an unrelated capture containing both words as a failing example.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Entry and agent and Documentation and packaging, Acceptance Criteria AC-01 and AC-10, Test Plan / session command, fixture and AC-01, Tasks T37 through T41
+EVIDENCE: The revised ancestor check omits `CLAUDE.local.md` and `.claude/CLAUDE.md`, either of which can suppress the fixture's `AGENTS.md` under Claude Code's default instruction loading. Managed instructions can load alongside it. The init checks for plugins and MCP servers do not establish which instructions reached the model. The exported harness already scans for `CLAUDE.local.md` and `.claude` at `tests/vh-adlc/seo/run.ts:97-113`. [Claude Code instruction loading](https://code.claude.com/docs/en/memory)
+PROPOSAL: Preserve the existing ancestor checks and establish that the counted session used the fixture's adapter instructions without inherited guidance about the assessment.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Opening outcome, Context / Owner summary, Design / Procedure and Run output, Acceptance Criteria AC-06 through AC-08 and AC-11, Test Plan / saved-report review, fixture and proof table, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised saved-report rule is outside the criterion rows. It accepts a visibility limit or a reason for offering no content opportunity without requiring either to follow from the evidence. The fixture specifies `2026-10-30,fixture query,4321` without a header or metric, yet the passing example calls the value clicks.
+PROPOSAL: Give the fixture export a schema that identifies clicks. Attach the manual review to a criterion and require a conclusion or limitation grounded in the dated export or captured page evidence.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Documentation and packaging, Acceptance Criterion AC-10, Test Plan / session budget and passing condition, Tasks T39 through T41
+EVIDENCE: The revision sets the passing budget at twice the slower calibration run and keeps the kill timeout at 30 minutes. A calibration run of 15 minutes or more puts that budget at or above the kill timeout. The pinned `conventions/test-strategy.md:59-78` requires the timeout to exceed the budget.
+PROPOSAL: Require the measured passing budget to remain below the kill timeout and state what happens if calibration cannot establish that margin.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background
+EVIDENCE: The revised summary accurately describes one synthetic observation and explains why the owner prefers reusable instructions. It still leaves out what an adopter loses when source access expires, whether the result can be recovered, and how often that has been observed. The October validation note provides no measured frequency.
+PROPOSAL: Describe the practical cost of repeating an assessment after access expires and which evidence may be unavailable on retry. State when the frequency is unknown.
 
 ## Sources
 
