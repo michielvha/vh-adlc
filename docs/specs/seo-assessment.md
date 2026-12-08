@@ -608,6 +608,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-12-08 | R-54 | spec | `fc419b8` | gpt-6.2-sol | procedural | Answers to R-53: 13 blocking (no enforceable boundary in the shipped agent, the OAuth proxy against the provider terms, host IPC and process reach, export authority, unsanitized evidence, run directory races, browser redirects and workers, robots redirects, unsafe methods and remote renderers, startup check id, Semrush history entry, record wording, browser preflight), 7 should-fix. |
 | 2026-12-08 | R-55 | spec | `9224f79` | gpt-6.2-sol | procedural | 22 findings: 10 blocking, 12 should-fix |
 | 2026-12-08 | R-56 | spec | `44856ffb` | gpt-6.2-sol | procedural | 20 findings: 16 blocking, 3 should-fix, 1 nit |
+| 2026-12-08 | R-57 | spec | `c0412c2f` | gpt-6.2-sol | procedural | 22 findings, 14 blocking and 8 should-fix; answered in the next revision |
 
 ### R-1
 
@@ -2968,6 +2969,164 @@ SEVERITY: nit
 WHERE: Background, native sandbox prototype; Test Plan, Fixture sites; Sources, Fedora sandbox prototype
 EVIDENCE: The revised Background says the proxy bypass list covers `127.0.0.1` and no other loopback address. Its prototype source also lists `::1`. All the specified fixture addresses are IPv4, so the wording does not change the setup.
 PROPOSAL: Describe the observed IPv4 behavior and name `::1` separately where the bypass list is documented.
+
+### R-57
+
+TARGET: c0412c2fa81589f65eb2c0e1f346cfcd178f02ee
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Start-up check and Assessment helper; AC-07, AC-12 and AC-14; Test Plan, Preflight and AC-07, AC-12 and AC-14 rows; Tasks T15, T16 and T20
+EVIDENCE: Start-up requires a built-in probe for `api.semrush.com`, and the AC-07 proof requires `references/seo.md` to name every probe host. AC-12 and its proof forbid that literal anywhere under `plugins/vh-adlc`. The same package cannot pass both checks.
+PROPOSAL: Allow the hostname in the denial probe and its documentation. Keep the prohibition on paid requests and verify that the probe stops at a proxy refusal without reaching a provider.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, confinement limit; frontmatter goal; Owner summary; Design, Terminology, Start-up check, Assessment helper, Public HTTP checks and Documentation and packaging; AC-02, AC-07, AC-10, AC-11, AC-13 and AC-14; Test Plan, Sessions, Preflight and corresponding proof rows; Tasks T15 to T17 and T19 to T21
+EVIDENCE: Scope says "Neither does it stop Bash `curl` to an allowed host, which the procedure forbids and the guide's settings deny but which a model could still try." The revised fork retains Bash, and the sandbox admits the audited hosts. A successful probe therefore leaves the assessor able to send requests to those hosts without the helper's method, robots or budget checks. The helper also accepts a fresh `--scope` on every call, with no binding to the approved origins. AC-11 and the goal require the request rules to hold after the assessor receives untrusted content. [Claude Code sandbox boundaries](https://code.claude.com/docs/en/sandboxing#what-runs-outside-the-sandbox)
+PROPOSAL: Give only the helper network access and bind its effective origin list to the approved run. Verify that other assessment commands cannot reach an allowed fixture origin and that the helper refuses a scope change.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, confinement limit; Owner summary; Design, Terminology, Start-up check and Documentation and packaging; AC-02, AC-07, AC-10, AC-13 and AC-14; Test Plan, Sessions, Watch, Preflight and AC-13 and AC-14 rows; Tasks T15 to T17 and T19 to T21
+EVIDENCE: Scope says the start-up check proves "that each credential the adapter names is hidden from commands and file reads." Check 3 asks Bash about the credential and asks Read about a different, synthetic path. A Bash filesystem restriction and a file-tool rule that refuses only the probe can both pass while the named credential stays readable by a file tool. The current proofs exercise shared directory-wide denial or a credential readable by both mechanisms. [Claude Code sandbox boundaries](https://code.claude.com/docs/en/sandboxing#what-runs-outside-the-sandbox)
+PROPOSAL: Require effective file-tool denial for the actual named credential without opening it. Add a synthetic case in which Bash and file-tool restrictions differ, and verify that start-up refuses it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Scope, runtime limit; Design, Terminology, Entry and routing, Start-up check and Documentation and packaging; AC-02, AC-07, AC-10, AC-13 and AC-14; Test Plan, Sessions, Scenarios and AC-02, AC-13 and AC-14 rows; Tasks T15 to T19 and T11
+EVIDENCE: The revised AC-14 requires exactly five tools to be available to the fork. The proof checks only the names of calls the fork actually made and whether the parent lists an MCP server. It can pass with an extra callable tool the model never used, or with an MCP server whose tools never loaded. Entry and routing also lets a runtime that ignores the fork proceed if its five tool names happen to match, while Scope excludes every other runtime.
+PROPOSAL: Require evidence of the effective tool inventory inside the fork and of a connected stub whose tool is available to the parent. Make unsupported runtime refusal independent of the tool names.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, sandbox configuration; Owner summary; Design, Entry and routing, Start-up check and Documentation and packaging; AC-02, AC-09 and AC-10; Test Plan, Sessions, Preflight and AC-02 and AC-10 rows; Tasks T15 to T17 and T19
+EVIDENCE: The revised fork must resolve the binary and three conventions pages inside a sandbox limited to the audited hosts. The guide denies reads from home and supplies no cache exception or preparation step. `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:86-124` resolves the binary from the user cache or GitHub, and `internal/knowledge/knowledge.go:218-248` uses the docs cache or `raw.githubusercontent.com`. The scenario runner preloads both caches in a separate allowed location, so a green scenario cannot establish that an adopter can start a fresh or newly upgraded installation.
+PROPOSAL: Specify how adopters provision and expose the verified binary and pinned pages before the fork. Test a fresh installation and a pin change through the documented setup.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Scope, paid-API and confinement limits; Design, Terminology, Start-up check and Documentation and packaging; AC-07, AC-13 and AC-14; Test Plan, Preflight and corresponding proof rows; Tasks T15 to T17 and T19 to T21
+EVIDENCE: The revised start-up check describes `api4.seranking.com` and `lsapi.seomoz.com` as the API hosts it checks for those providers. SE Ranking documents `api.seranking.com` for both current APIs. Moz documents `api.moz.com` for its current API and `lsapi.seomoz.com` for Links API v2. The fake proxy proof accepts any probe list that gets a 403, so it cannot detect either omission. [SE Ranking Data API](https://seranking.com/api/data/getting-started/) [Moz API](https://dc8hdnsmzapvm.cloudfront.net/api/docs/guides/getting-started) [Moz Links API v2](https://dc8hdnsmzapvm.cloudfront.net/help/links-api/getting-started/overview)
+PROPOSAL: Correct the provider host inventory and assert the exact tunnel targets the check uses. Describe the probes as spot checks of the enforced policy.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Scope, confinement and first-party limits; Design, Assessment helper, Public HTTP checks, Browser checks and Sources and assessment; AC-02, AC-07, AC-11, AC-13 and AC-15; Test Plan, Fixture sites, Preflight and corresponding proof rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: AC-11 requires credential-free requests. The shared transport checks URL usernames and passwords but forwards query values unchanged. Redaction happens when evidence is saved. The revised fixture puts a query token on the same redirect as URL user information, so rejecting that hop for user information leaves query-only credentials untested. A GET to a credential-bearing URL can access a resource outside the public assessment's authority.
+PROPOSAL: Specify what the helper must refuse before transmission when a URL carries access credentials. Test a query-only credential and confirm that the target receives no request.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, confinement limit; Owner summary; Background, browser prototype; Design, Assessment helper, Browser checks and Documentation and packaging; AC-07, AC-11, AC-13 and AC-15; Test Plan, Fixture sites, Preflight and corresponding proof rows; Tasks T15 to T22
+EVIDENCE: Scope says "It does not prove what else the allowlist holds." The revised browser still has the same network access as the helper, and `browserContext.route` mediates only traffic that reaches its routing API. Playwright documents that WebRTC traffic can continue even when a browser context is offline. The prototype observes ordinary fetches and WebSockets only, so it cannot support the claim that the helper sends every browser request. [Playwright BrowserContext network behavior](https://playwright.dev/docs/api/class-browsercontext#browser-context-set-offline)
+PROPOSAL: Deny direct browser egress independently of the routing hooks. Verify the restriction with an in-scope fixture endpoint that only the helper is allowed to reach.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Assessment helper, Public HTTP checks, Browser checks and Sources and assessment; AC-07, AC-08 and AC-15; Test Plan, Fixture sites and corresponding proof rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: The revised filter retains an unlabelled short secret or an opaque value made entirely of digits or letters in an otherwise allowed field. It also preserves URL query names and does not specify how it recognizes encoded values or URLs embedded in general free text and export fields. AC-08's fixture uses secrets shaped to match the filter or fields already removed by the header allowlist. That proof can pass while a returned credential is copied into a capture or tool result. `plugins/vh-adlc/references/authority.md:69-74` forbids printing credential-bearing URLs, cookies and keys.
+PROPOSAL: Define evidence fields that can safely be returned and summarize or omit values that cannot be preserved safely. Test opaque and encoded synthetic secrets in fields the helper currently retains.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Terminology, Assessment helper, Public HTTP checks, Browser checks and Sources and assessment; AC-07, AC-08 and AC-15; Test Plan, Fixture sites and AC-07, AC-08 and AC-15 rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: The revised filter applies to every free-text field, including build identity. A full Git commit SHA containing letters and digits meets the redaction rule. The handoff then cannot name the observed build as AC-08 requires. The fixture identity `fixture-build-7f3a` is below the threshold and cannot expose the conflict.
+PROPOSAL: Define a typed, safe build identifier that survives capture and still lets the owner identify the deployed build. Exercise the handoff with a full synthetic commit SHA.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction; Owner summary; Design, Terminology, Adapter, Assessment helper and Sources and assessment; AC-06, AC-07 and AC-15; Test Plan, Fixture repositories, Watch, Scenarios and corresponding proof rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: The revised export walk uses `O_NOFOLLOW` below the raw location but opens the raw location itself with `O_DIRECTORY` alone. It does not bind that open to the root approved earlier in the run. A replacement of the raw location or one of its ancestors can make every subsequent descriptor-relative open succeed under the wrong root. The new tests start their swaps below the unchecked root.
+PROPOSAL: Bind the export walk to the authorized raw root and verify its identity before reading. Cover replacement of that root and normalize the relative path before checking whether it enters a run directory.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, reservation and workspace-write limits; Owner summary; Design, Terminology, Adapter, Assessment helper, Run directories and manifest and Documentation and packaging; AC-07, AC-08 and AC-15; Test Plan, Sessions, Preflight and corresponding proof rows; Tasks T15 to T17 and T19 to T22
+EVIDENCE: Scope says "The run token and the recorded directory identities catch a directory moved, swapped or misnamed by mistake." The revised commands check paths before taking `lock.d`, then use those paths to write or remove files. A location can change after the check. The assessor also writes the three durable deliverables through Write, which never checks the token or lock. The scenario snapshot detects changes after the run, and the helper test swaps a path before validation. Neither covers a move during a write.
+PROPOSAL: Bind writes, cleanup and manifest reads to the authenticated directories for the duration of the operation. Route the deliverables through the same boundary and prove that a directory change after initial validation leaves prior runs untouched.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, workspace-write limit; Owner summary; Design, Adapter, Run directories and manifest and Documentation and packaging; AC-07, AC-08 and AC-15; Test Plan, Fixture repositories, Sessions, Preflight and corresponding proof rows; Tasks T15 to T17 and T19 to T21
+EVIDENCE: Scope says "Not handled: stopping Bash from creating new files in the working directory". AC-08 still promises that completed assessments write only in the two run directories and scratch. The revised `reserve` expressly creates missing output roots and parents, and AC-15 proves it does so. The forward scenarios precreate both roots. The summary and guide also say `git status` shows new files, which misses ignored paths.
+PROPOSAL: Define the authorized creation of output parents or require both roots to exist. Align AC-08, the written limits and the scenario snapshot with that decision, and describe what the workspace check actually observes.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Terminology, Assessment helper, Public HTTP checks and Browser checks; AC-07, AC-11 and AC-15; Test Plan, Fixture sites, Preflight and corresponding proof rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: The revised plan budgets six robots requests for an origin. Alias G uses all six in its first crawl. Browser checks then require a robots bootstrap for every scoped origin, and `fetch` also needs prior rules before sending. The plan defines neither reuse of the first bootstrap's result nor a fail-closed outcome when the budget prevents a fresh bootstrap. The per-command lock also gives no proof of pacing between concurrent browser callbacks inside one command.
+PROPOSAL: Preserve each origin's checked robots result and its failure status across commands. Define how a spent bootstrap budget is reported and verify that simultaneous browser callbacks share the same request counter and pacing.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology, Assessment helper and Run directories and manifest; AC-07, AC-08 and AC-15; Test Plan, AC-08 and AC-15 rows; Tasks T16, T19 to T21 and T11
+EVIDENCE: The revised lock survives a killed process, and `publish` deletes both reservation files before writing either manifest. A kill or write error in either interval can leave a pair that a later command cannot resume. The interruption proof only stops after the raw manifest and checks the verifier's verdict. There is also no stated handling for a second command that passed validation just before publication and acquires the lock after publication finishes.
+PROPOSAL: Specify which failures permanently interrupt a run and how the owner safely starts again. Recheck mutable state under the lock and test a kill before the first manifest and a command racing publication.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Scope, first-party limits; Design, Terminology, Adapter, Assessment helper and Sources and assessment; AC-06, AC-07, AC-11 and AC-15; Test Plan, Fixture repositories, Scenarios and corresponding proof rows; Tasks T15 to T21
+EVIDENCE: The revised first-party rule says both that a source with listed exports is read and that a source marked not connected is a gap. It gives no clear rule for a disconnected source with a saved export or for the source-level outcome when all listed exports fail. All three first-party fixtures lack exports. The only successful scenario import is Semrush prior research, so the first-party success path can remain unimplemented.
+PROPOSAL: Specify the source-level outcome separately from each export's result, including when a disconnected source has valid historical data. Prove a dated first-party export reaches the historical report without any provider request.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Sources and assessment; AC-06 and AC-07; Test Plan, Fixture repositories, Scenarios and AC-06 row; Tasks T15, T16, T18 and T19
+EVIDENCE: AC-06 says the report names none of the three unopened exports. The revised proof checks two basenames and omits the refused link's basename. The same row correctly requires the link's path in source coverage. A report that copies the refused link from coverage can pass.
+PROPOSAL: Assert that the report omits the refused link's path while retaining it with the refusal in source coverage.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology, Assessment helper, Public HTTP checks and Browser checks; AC-07, AC-11 and AC-15; Test Plan, Fixture sites, Preflight and corresponding proof rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: AC-11 requires every disallowed request URL to appear in source coverage. The revised proof calls its list the "full expected set" but omits X's stylesheet, the out-of-scope robots redirect target, the sanitized credential-bearing redirect target and the refused form request. It also observes the page cap only on alias B, which has no required browser navigation. The proof can pass when browser traffic never spends the shared page budget.
+PROPOSAL: Reconcile all fixture refusals against sanitized source coverage. Exercise a browser navigation or subrequest after HTTP checks spend that origin's page allowance.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Assessment helper, Browser checks and Sources and assessment; AC-07, AC-08 and AC-15; Test Plan, Fixture sites, Fixture repositories and corresponding proof rows; Tasks T15, T16 and T18 to T22
+EVIDENCE: The revised fixture creates `/app.js` from inline code and names neither that resource nor the build in the adapter. The HTTP extract defines script URLs but does not expose an inline script's dynamically loaded resource. The plan leaves discovery and repeated browser capture to the assessor, while each `browser` call writes `browser.json`. The proof also accepts a hold of 1000 ms, though Design requires 3000 ms.
+PROPOSAL: Specify how the helper selects or discovers the script and preserves evidence across discovery and observation. Assert the required three-second hold separately from the one-second minimum hidden duration.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology, Browser checks and Documentation and packaging; AC-07, AC-11 and AC-15; Test Plan, Fixture sites and corresponding proof rows; Tasks T15 to T17 and T20 to T22
+EVIDENCE: The revised browser strips `Content-Security-Policy` and CORS response headers and omits the browser's `Origin` request header. Both changes can alter which scripts or data a real visitor's browser loads. A page may still be marked `full` because no routed request was dropped. The fixture exercises same-origin behavior and does not distinguish an ordinary render from one altered by the header policy.
+PROPOSAL: Define which response policies the helper preserves safely and when a render must be labelled restricted. Add a fixture whose behavior depends on one of those policies.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Background, subprocess environment prototype; Test Plan, Sessions and Preflight; Tasks T19 and T11
+EVIDENCE: The revised proof says the runner reads environment names only. The cited prototype at `/tmp/forkproto/scan.py:33-37` reads the whole `/proc/<pid>/environ` into memory before splitting names from values. Polling every 250 ms also leaves gaps for short-lived descendants. The prototype used synthetic values, while the counted scenarios carry the owner's OAuth token.
+PROPOSAL: Use synthetic credentials for subprocess environment inspection and keep the real token out of that inspection path. State what polling observes and what evidence establishes the runtime's credential restriction.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Assessment helper and Documentation and packaging; AC-10 and AC-15; Test Plan, test sizes and AC-10 and AC-15 rows; Tasks T20 to T22 and T11 to T13
+EVIDENCE: The revised `assess-large.ts` groups the `inotifywait` swap check with real-browser tests. The swap check needs a child process on one machine, and the RFC matcher table needs neither a child process nor a server. The pinned test strategy assigns those cases to medium and small respectively and requires the lowest layer that can prove each behavior. The full Linux checker selects the medium files, while the explicit macOS list in `.github/workflows/ci.yml:100-113` loses its sole SEO helper test when `semrush.test.ts` is removed, even though the new file walk has separate macOS FFI constants.
+PROPOSAL: Keep the pure matcher and filesystem checks at the lowest layer that can prove them, and keep the browser run focused on browser behavior. Name a macOS check for the portable helper paths the design promises.
 
 ## Sources
 
