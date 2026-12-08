@@ -183,7 +183,7 @@ const SWITCHED: Record<string, { required: string[]; removedKeptOld: string[] }>
     removedKeptOld: [],
   },
   "plugins/vh-adlc/references/review-protocol.md": {
-    required: ["advisory", "--recheck"],
+    required: ["advisory", "--recheck", "the reviewer reviews the whole document"],
     removedKeptOld: ["Only a new independent pass clears a blocking pass"],
   },
 };
