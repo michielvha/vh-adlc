@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revision applied with R-4 (one advisory review of the approved revision); waiting on renewed acceptance."
+status: planned
+status_description: "Renewed acceptance at a3d04bc naming R-4 (orchestrator decision under the owner's delegation); implementation resumes."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 branch: feat/criterion-verdict-review
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
@@ -351,6 +351,7 @@ None.
 | 2026-12-08 | R-3 | spec | `444ee65` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host; 2 should-fix, recorded and not applied; F-02's Review Log correction applied to the R-2 row |
 | 2026-12-08 | R-3 | spec | `d4b5c98` | n/a | n/a | accepted by owner |
 | 2026-12-08 | R-4 | spec | `21c24b1` | claude-opus-5-5 | procedural | Advisory review of the approved revision on the Claude host (Codex route broken, #282); full pass because covered files changed; 2 should-fix, 2 nit |
+| 2026-12-08 | R-4 | spec | `a3d04bc` | n/a | n/a | accepted by owner |
 
 ### R-1
 
