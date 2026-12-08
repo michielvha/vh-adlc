@@ -90,7 +90,7 @@ describe("review-scope", () => {
   test("is a full pass with no previous spec review", () => {
     const { root, first } = reviewed();
     const s = scope(root, first);
-    expect(s).toEqual({ previous: "", diff: "", full: true, reason: "no previous spec review" });
+    expect(s).toMatchObject({ previous: "", diff: "", full: true, reason: "no previous spec review" });
   });
 
   test("is a full pass when a covered path changed", () => {
@@ -143,5 +143,81 @@ describe("the command route's prompt carries the scope", () => {
     const prompt = readFileSync(seen, "utf8");
     expect(prompt).toContain(`Scope: scoped re-review since the previous spec review at ${first}`);
     expect(prompt).toContain("+The command prints hello and waves.");
+  });
+});
+
+// The accepted limits a spec review receives and does not raise again (docs/specs/criterion-verdict-review.md, AC-01).
+const limitedDoc = (scope: string, deferred: string | null) => `---
+status: draft
+covers:
+  - src/
+---
+
+# Plan: F
+
+## Scope
+
+${scope}
+
+## Design
+
+The command prints hello.
+${deferred === null ? "" : `
+## Deferred
+
+${deferred}
+`}
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+`;
+
+type Limits = { scope: string[]; deferred: string };
+
+describe("review-scope carries the accepted limits", () => {
+  const SCOPE = `The command greets people.
+
+Not handled: a name longer than the terminal is cut short, because
+wrapping it would need the terminal's width (R-1 F-02).
+
+- Greets in English.
+- Not handled: greetings in other languages, because no translator exists (R-2 F-01).`;
+  const DEFERRED = "- D-01: Greeting by nickname. From: owner cut on 2026-12-01. Verdict: pending.\n- D-02: Colour output. From: author cut. Verdict: pending.";
+
+  function at(scopeText: string, deferred: string | null) {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-limits-"))); made.push(root);
+    git(root, "init", "-q", "-b", "main");
+    return { root, sha: commit(root, { [DOC]: limitedDoc(scopeText, deferred), "src/a.ts": "export const a = 1;\n" }, "first") };
+  }
+
+  test("holds each Scope limit whole, a wrapped paragraph and a list item alike, and the Deferred body", () => {
+    const { root, sha } = at(SCOPE, DEFERRED);
+    const s = scope(root, sha) as unknown as { limits: Limits };
+    expect(s.limits.scope).toEqual([
+      "Not handled: a name longer than the terminal is cut short, because wrapping it would need the terminal's width (R-1 F-02).",
+      "- Not handled: greetings in other languages, because no translator exists (R-2 F-01).",
+    ]);
+    expect(s.limits.deferred).toBe(DEFERRED);
+  });
+
+  test("is empty when the document has neither", () => {
+    const { root, sha } = at("The command greets people.", null);
+    const s = scope(root, sha) as unknown as { limits: Limits };
+    expect(s.limits).toEqual({ scope: [], deferred: "" });
+  });
+
+  test("reviewPrompt puts the limits under one heading, and (none) for an empty list", () => {
+    const input = { repository: "r", document: DOC, commit: "c", kind: "spec", docsRevision: "x", binary: "b", pluginPin: "p" };
+    const full = { previous: "", diff: "", full: true, reason: "no previous spec review" };
+    const withLimits = reviewPrompt({ ...input, scope: { ...full, limits: { scope: ["Not handled: one case, because of a reason (R-1 F-01)."], deferred: "- D-01: Later. From: author cut. Verdict: pending." } } });
+    expect(withLimits).toContain("## Accepted limits for this document");
+    const block = withLimits.slice(withLimits.indexOf("## Accepted limits for this document"));
+    expect(block).toContain("Not handled: one case, because of a reason (R-1 F-01).");
+    expect(block).toContain("- D-01: Later. From: author cut. Verdict: pending.");
+    const empty = reviewPrompt({ ...input, scope: { ...full, limits: { scope: [], deferred: "" } } });
+    expect(empty).toContain("## Accepted limits for this document");
+    const emptyBlock = empty.slice(empty.indexOf("## Accepted limits for this document"));
+    expect(emptyBlock.match(/\(none\)/g)?.length).toBe(2);
   });
 });

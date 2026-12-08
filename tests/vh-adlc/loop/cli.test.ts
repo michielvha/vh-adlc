@@ -154,6 +154,30 @@ describe("implementation dispatch", () => {
   });
 });
 
+// A second implementation review re-checks named criteria since the fix (docs/specs/criterion-verdict-review.md, AC-09).
+describe("implementation re-check", () => {
+  const input = { repository: "r", document: "docs/specs/f.md", commit: "c", kind: "implementation", docsRevision: "x", binary: "b", pluginPin: "p" };
+
+  test("reviewPrompt names the criteria and the commit the re-check starts from, and nothing without one", async () => {
+    const { reviewPrompt } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
+    const prompt = reviewPrompt({ ...input, recheck: { criteria: ["AC-02", "AC-05"], since: "abc1234" } });
+    expect(prompt).toContain("- Re-check: AC-02, AC-05, changed since abc1234");
+    expect(reviewPrompt(input)).not.toContain("Re-check");
+  });
+
+  test("the review command passes --recheck and --since to the reviewer", () => {
+    const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-recheck-")));
+    made.push(stubDir);
+    const stub = join(stubDir, "reviewer.sh"), seen = join(stubDir, "prompt.txt");
+    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\ncommit=$(grep -o 'Commit: [0-9a-f]*' <<<"$2" | cut -d' ' -f2)\nprintf 'MODEL: %s\\nTARGET: %s\\n\\nNO FINDINGS\\n' "$1" "$commit"\n`);
+    chmodSync(stub, 0o700);
+    const { root, commit } = repo({ ".vh-adlc/loop.yaml": `schema_version: 1\nroles:\n  implementation_reviewer:\n    route: command\n    model: gpt-6.1-sol\n    argv: [${stub}, "{model}", "{prompt}"]\n` });
+    const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "implementation", "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def", "--recheck", "AC-03", "--since", commit);
+    expect(run.json).toMatchObject({ status: "ready" });
+    expect(readFileSync(seen, "utf8")).toContain(`- Re-check: AC-03, changed since ${commit}`);
+  });
+});
+
 describe("recorded procedure rungs", () => {
   test("a procedure rung's recorded result at the head counts through the CLI", () => {
     const { root } = repo({ ".vh-adlc/loop.yaml": "schema_version: 1\nverification_rungs:\n  - name: unit\n    when: always\n    command: \"true\"\n  - name: browser\n    when: always\n    procedure: Record the browser pass.\n" });
