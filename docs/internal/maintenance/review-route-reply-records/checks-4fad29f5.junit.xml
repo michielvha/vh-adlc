@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="207" assertions="720" failures="0" skipped="0" time="65.210414">
+  <testsuite name="tests/vh-adlc/check.test.ts" file="tests/vh-adlc/check.test.ts" tests="85" assertions="383" failures="0" skipped="0" time="0.441623" hostname="Mac">
+    <testsuite name="manifest and marketplace" file="tests/vh-adlc/check.test.ts" line="168" tests="5" assertions="16" failures="0" skipped="0" time="0.058" hostname="Mac">
+      <testcase name="portable and Claude metadata describe one shared package" classname="manifest and marketplace" time="0.009413" file="tests/vh-adlc/check.test.ts" line="169" assertions="7" />
+      <testcase name="native Codex marketplace points to the existing package" classname="manifest and marketplace" time="0.000069" file="tests/vh-adlc/check.test.ts" line="192" assertions="4" />
+      <testcase name="the marketplace lists vh-adlc and leaves github-app-registration&apos;s entry unchanged" classname="manifest and marketplace" time="0.01082" file="tests/vh-adlc/check.test.ts" line="205" assertions="4" />
+      <testcase name="a github-app-registration change comes with a version change" classname="manifest and marketplace" time="0.009667" file="tests/vh-adlc/check.test.ts" line="217" assertions="0" />
+      <testcase name="a package change comes with a version change" classname="manifest and marketplace" time="0.030162" file="tests/vh-adlc/check.test.ts" line="226" assertions="1" />
+    </testsuite>
+    <testsuite name="skills" file="tests/vh-adlc/check.test.ts" line="237" tests="37" assertions="125" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="every skill is the entry, a gated operation, a declared content operation or a host operation" classname="skills" time="0.000452" file="tests/vh-adlc/check.test.ts" line="238" assertions="43" />
+      <testsuite name="vh-adlc-investigate" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-investigate &gt; skills" time="0.00004" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-investigate &gt; skills" time="0.000017" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-investigate &gt; skills" time="0.000015" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-spec" file="tests/vh-adlc/check.test.ts" line="252" tests="4" assertions="9" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-spec &gt; skills" time="0.000028" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-spec &gt; skills" time="0.000015" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-spec &gt; skills" time="0.000018" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+        <testcase name="names the gate for every status it changes" classname="vh-adlc-spec &gt; skills" time="0.000029" file="tests/vh-adlc/check.test.ts" line="271" assertions="2" />
+      </testsuite>
+      <testsuite name="vh-adlc-resume" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-resume &gt; skills" time="0.000023" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-resume &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-resume &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-tasks" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-tasks &gt; skills" time="0.00002" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-tasks &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-tasks &gt; skills" time="0.000009" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-implement" file="tests/vh-adlc/check.test.ts" line="252" tests="4" assertions="9" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-implement &gt; skills" time="0.000022" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-implement &gt; skills" time="0.000011" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-implement &gt; skills" time="0.000011" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+        <testcase name="names the gate for every status it changes" classname="vh-adlc-implement &gt; skills" time="0.000019" file="tests/vh-adlc/check.test.ts" line="271" assertions="2" />
+      </testsuite>
+      <testsuite name="vh-adlc-review" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-review &gt; skills" time="0.000021" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-review &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-review &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-ship" file="tests/vh-adlc/check.test.ts" line="252" tests="4" assertions="8" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-ship &gt; skills" time="0.000023" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-ship &gt; skills" time="0.000013" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-ship &gt; skills" time="0.000012" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+        <testcase name="names the gate for every status it changes" classname="vh-adlc-ship &gt; skills" time="0.000012" file="tests/vh-adlc/check.test.ts" line="271" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-triage" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-triage &gt; skills" time="0.00002" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-triage &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-triage &gt; skills" time="0.000009" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-maintenance" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-maintenance &gt; skills" time="0.000019" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-maintenance &gt; skills" time="0.000011" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-maintenance &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-audit" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-audit &gt; skills" time="0.000019" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-audit &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-audit &gt; skills" time="0.000009" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+      <testsuite name="vh-adlc-projects" file="tests/vh-adlc/check.test.ts" line="252" tests="3" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+        <testcase name="exists, and its name equals its directory" classname="vh-adlc-projects &gt; skills" time="0.000019" file="tests/vh-adlc/check.test.ts" line="253" assertions="5" />
+        <testcase name="names the humanize prose guide" classname="vh-adlc-projects &gt; skills" time="0.000011" file="tests/vh-adlc/check.test.ts" line="262" assertions="1" />
+        <testcase name="resolves knowledge first" classname="vh-adlc-projects &gt; skills" time="0.00001" file="tests/vh-adlc/check.test.ts" line="266" assertions="1" />
+      </testsuite>
+    </testsuite>
+    <testsuite name="host operations" file="tests/vh-adlc/check.test.ts" line="280" tests="4" assertions="31" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="vh-adlc-clean exists, and its name equals its directory" classname="host operations" time="0.00003" file="tests/vh-adlc/check.test.ts" line="282" assertions="4" />
+      <testcase name="vh-adlc-clean plans first, adds the heavy flags only on request and stays inside the binary" classname="host operations" time="0.00006" file="tests/vh-adlc/check.test.ts" line="291" assertions="6" />
+      <testcase name="references/clean.md gives the procedure, the report fields and both allow rules" classname="host operations" time="0.000056" file="tests/vh-adlc/check.test.ts" line="301" assertions="16" />
+      <testcase name="the loop, the authority table and lifecycle intake name the clean operation" classname="host operations" time="0.000084" file="tests/vh-adlc/check.test.ts" line="311" assertions="5" />
+    </testsuite>
+    <testsuite name="reviewer agent" file="tests/vh-adlc/check.test.ts" line="322" tests="2" assertions="10" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="sets its name and carries no model" classname="reviewer agent" time="0.00003" file="tests/vh-adlc/check.test.ts" line="325" assertions="3" />
+      <testcase name="allows exactly the agreed tool union and no editing tool" classname="reviewer agent" time="0.000048" file="tests/vh-adlc/check.test.ts" line="332" assertions="7" />
+    </testsuite>
+    <testsuite name="review model eligibility" file="tests/vh-adlc/check.test.ts" line="340" tests="7" assertions="29" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="uses the inherited default on every host without inventing model identity" classname="review model eligibility" time="0.000039" file="tests/vh-adlc/check.test.ts" line="343" assertions="5" />
+      <testcase name="keeps explicitly named models subject to identity matching" classname="review model eligibility" time="0.000019" file="tests/vh-adlc/check.test.ts" line="352" assertions="4" />
+      <testcase name="does not turn a missing header into a successful unknown-model review" classname="review model eligibility" time="0.000014" file="tests/vh-adlc/check.test.ts" line="360" assertions="1" />
+      <testcase name="both review operations apply eligibility before storing records" classname="review model eligibility" time="0.000046" file="tests/vh-adlc/check.test.ts" line="364" assertions="6" />
+      <testcase name="generic independent dispatch loads the same canonical reviewer contract" classname="review model eligibility" time="0.000019" file="tests/vh-adlc/check.test.ts" line="373" assertions="4" />
+      <testcase name="reports name hosted items as labelled Markdown links" classname="review model eligibility" time="0.000123" file="tests/vh-adlc/check.test.ts" line="381" assertions="7" />
+      <testcase name="installer invocation does not depend on extracted executable bits" classname="review model eligibility" time="0.000018" file="tests/vh-adlc/check.test.ts" line="387" assertions="2" />
+    </testsuite>
+    <testsuite name="package text" file="tests/vh-adlc/check.test.ts" line="394" tests="5" assertions="5" failures="0" skipped="0" time="0.359" hostname="Mac">
+      <testcase name="every referenced package path exists" classname="package text" time="0.002735" file="tests/vh-adlc/check.test.ts" line="395" assertions="1" />
+      <testcase name="nothing mentions --docs-source" classname="package text" time="0.005951" file="tests/vh-adlc/check.test.ts" line="411" assertions="1" />
+      <testcase name="no em dash or en dash" classname="package text" time="0.005766" file="tests/vh-adlc/check.test.ts" line="416" assertions="1" />
+      <testcase name="knowledge.md holds one full-SHA docs pin" classname="package text" time="0.000117" file="tests/vh-adlc/check.test.ts" line="421" assertions="1" />
+      <testcase name="no sentence from the pinned docs pages appears in the package" classname="package text" time="0.347404" file="tests/vh-adlc/check.test.ts" line="425" assertions="1" />
+    </testsuite>
+    <testsuite name="binary lock and installer" file="tests/vh-adlc/check.test.ts" line="438" tests="2" assertions="27" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="the lock has the fixed shape the installer reads" classname="binary lock and installer" time="0.0002" file="tests/vh-adlc/check.test.ts" line="441" assertions="24" />
+      <testcase name="the installer is Bash with strict mode" classname="binary lock and installer" time="0.000058" file="tests/vh-adlc/check.test.ts" line="458" assertions="3" />
+    </testsuite>
+    <testsuite name="Bun runs the checker" file="tests/vh-adlc/check.test.ts" line="466" tests="2" assertions="5" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="CI runs bun test tests/vh-adlc" classname="Bun runs the checker" time="0.000048" file="tests/vh-adlc/check.test.ts" line="467" assertions="2" />
+      <testcase name="the pinned coding convention keeps this repository&apos;s Bun runtime for new tooling and tests" classname="Bun runs the checker" time="0.000116" file="tests/vh-adlc/check.test.ts" line="473" assertions="3" />
+    </testsuite>
+    <testsuite name="README" file="tests/vh-adlc/check.test.ts" line="483" tests="1" assertions="7" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="links to installation, plugin management and a support matrix" classname="README" time="0.000138" file="tests/vh-adlc/check.test.ts" line="488" assertions="7" />
+    </testsuite>
+    <testsuite name="workstream orchestration reference" file="tests/vh-adlc/check.test.ts" line="630" tests="13" assertions="109" failures="0" skipped="0" time="0.01" hostname="Mac">
+      <testcase name="the feature document lists the required sentences with unique IDs" classname="workstream orchestration reference" time="0.000035" file="tests/vh-adlc/check.test.ts" line="634" assertions="2" />
+      <testcase name="states every required sentence under the section its heading names (AC-02 to AC-13)" classname="workstream orchestration reference" time="0.000857" file="tests/vh-adlc/check.test.ts" line="639" assertions="2" />
+      <testcase name="the sentence check fails when one sentence is reworded" classname="workstream orchestration reference" time="0.000706" file="tests/vh-adlc/check.test.ts" line="644" assertions="2" />
+      <testcase name="each document&apos;s sentence IDs are unique before the merge (archive rules AC-01)" classname="workstream orchestration reference" time="0.000223" file="tests/vh-adlc/check.test.ts" line="650" assertions="4" />
+      <testcase name="the archive rules replace and add sentences by ID (archive rules AC-01)" classname="workstream orchestration reference" time="0.001301" file="tests/vh-adlc/check.test.ts" line="660" assertions="6" />
+      <testcase name="the worktree start sentences are in their sections with exact spelling (worktree start AC-01)" classname="workstream orchestration reference" time="0.000847" file="tests/vh-adlc/check.test.ts" line="675" assertions="6" />
+      <testcase name="incident 13 names S-55, which holds the cleanup condition (archive rules AC-01)" classname="workstream orchestration reference" time="0.000108" file="tests/vh-adlc/check.test.ts" line="692" assertions="3" />
+      <testcase name="carries the feature document&apos;s glossary table verbatim (AC-16)" classname="workstream orchestration reference" time="0.000071" file="tests/vh-adlc/check.test.ts" line="700" assertions="10" />
+      <testcase name="carries the archive rules&apos; Work finished and Taken over rows verbatim (archive rules AC-02)" classname="workstream orchestration reference" time="0.000106" file="tests/vh-adlc/check.test.ts" line="706" assertions="10" />
+      <testcase name="defines the project procedure&apos;s Orchestration section and its eight fields (AC-14)" classname="workstream orchestration reference" time="0.000017" file="tests/vh-adlc/check.test.ts" line="720" assertions="9" />
+      <testcase name="maps each of the sixteen incidents to sentence IDs that exist (AC-15)" classname="workstream orchestration reference" time="0.000098" file="tests/vh-adlc/check.test.ts" line="725" assertions="49" />
+      <testcase name="no file in the plugin names a known adopter (AC-14)" classname="workstream orchestration reference" time="0.009164" file="tests/vh-adlc/check.test.ts" line="735" assertions="1" />
+      <testcase name="the adopter scan fails on a file holding each term" classname="workstream orchestration reference" time="0.000664" file="tests/vh-adlc/check.test.ts" line="739" assertions="5" />
+    </testsuite>
+    <testsuite name="workstream orchestration authority" file="tests/vh-adlc/check.test.ts" line="771" tests="4" assertions="10" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="one authority row names the orchestrate skill and each write S-02 grants (AC-02)" classname="workstream orchestration authority" time="0.000083" file="tests/vh-adlc/check.test.ts" line="774" assertions="2" />
+      <testcase name="the row check fails when any one write is removed" classname="workstream orchestration authority" time="0.000085" file="tests/vh-adlc/check.test.ts" line="780" assertions="4" />
+      <testcase name="the row limits archiving to the workstream under the Close-out rules (archive rules AC-03)" classname="workstream orchestration authority" time="0.000034" file="tests/vh-adlc/check.test.ts" line="788" assertions="3" />
+      <testcase name="the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)" classname="workstream orchestration authority" time="0.000107" file="tests/vh-adlc/check.test.ts" line="795" assertions="1" />
+    </testsuite>
+    <testsuite name="coordination operations" file="tests/vh-adlc/check.test.ts" line="800" tests="3" assertions="9" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="vh-adlc-orchestrate exists, names its directory, has a description and no model (AC-01)" classname="coordination operations" time="0.000046" file="tests/vh-adlc/check.test.ts" line="802" assertions="4" />
+      <testcase name="vh-adlc-orchestrate resolves knowledge, names the humanize guide and reads the loop context (AC-01)" classname="coordination operations" time="0.000027" file="tests/vh-adlc/check.test.ts" line="810" assertions="4" />
+      <testcase name="lifecycle intake routes to the orchestrate skill (AC-01)" classname="coordination operations" time="0.000026" file="tests/vh-adlc/check.test.ts" line="818" assertions="1" />
+    </testsuite>
+  </testsuite>
+  <testsuite name="tests/vh-adlc/triage/owned-process.test.ts" file="tests/vh-adlc/triage/owned-process.test.ts" tests="10" assertions="39" failures="0" skipped="0" time="1.428539" hostname="Mac">
+    <testcase name="a client ignoring termination is killed within the controller cap" classname="" time="0.238773" file="tests/vh-adlc/triage/owned-process.test.ts" line="6" assertions="4" />
+    <testcase name="normal client exit also kills stubborn descendants in its owned group" classname="" time="0.092811" file="tests/vh-adlc/triage/owned-process.test.ts" line="14" assertions="4" />
+    <testcase name="shared client memory capture is bounded and never writes raw output files" classname="" time="0.035098" file="tests/vh-adlc/triage/owned-process.test.ts" line="28" assertions="5" />
+    <testcase name="shared client startup cancellation returns a confirmed cancelled result" classname="" time="0.080068" file="tests/vh-adlc/triage/owned-process.test.ts" line="43" assertions="2" />
+    <testcase name="shared memory capture bounds the combined streams" classname="" time="0.088366" file="tests/vh-adlc/triage/owned-process.test.ts" line="54" assertions="3" />
+    <testcase name="shared output monitoring stops an overflowing watched file before timeout" classname="" time="0.130565" file="tests/vh-adlc/triage/owned-process.test.ts" line="67" assertions="1" />
+    <testcase name="shared cancellation stops the owned process and its future output" classname="" time="0.680887" file="tests/vh-adlc/triage/owned-process.test.ts" line="78" assertions="2" />
+    <testcase name="completion requires the expected exit and complete cleanup observations" classname="" time="0.000364" file="tests/vh-adlc/triage/owned-process.test.ts" line="91" assertions="14" />
+    <testcase name="cleanup uses the final group observation after a denied signal: gone" classname="" time="0.047905" file="tests/vh-adlc/triage/owned-process.test.ts" line="105" assertions="2" />
+    <testcase name="cleanup uses the final group observation after a denied signal: unknown" classname="" time="0.033106" file="tests/vh-adlc/triage/owned-process.test.ts" line="105" assertions="2" />
+  </testsuite>
+  <testsuite name="tests/vh-adlc/loop/review-route.test.ts" file="tests/vh-adlc/loop/review-route.test.ts" tests="78" assertions="189" failures="0" skipped="0" time="49.679144" hostname="Mac">
+    <testcase name="ignored-content exclusion is opt-in and preserves the lifecycle snapshot default" classname="" time="0.297366" file="tests/vh-adlc/loop/review-route.test.ts" line="74" assertions="2" />
+    <testsuite name="replies" file="tests/vh-adlc/loop/review-route.test.ts" line="104" tests="11" assertions="20" failures="0" skipped="0" time="7.712" hostname="Mac">
+      <testcase name="a matching reply is ready to store, with the records after both header lines" classname="replies" time="0.624816" file="tests/vh-adlc/loop/review-route.test.ts" line="105" assertions="1" />
+      <testcase name="the placeholders carry the model, the prompt text in a file and the export directory" classname="replies" time="0.493916" file="tests/vh-adlc/loop/review-route.test.ts" line="111" assertions="1" />
+      <testcase name="a different model leaves the review pending" classname="replies" time="0.623037" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="an unknown model leaves the review pending" classname="replies" time="0.616274" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="another target leaves the review pending" classname="replies" time="0.495391" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="no header leaves the review pending" classname="replies" time="0.582899" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="no target line leaves the review pending" classname="replies" time="0.503483" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="a page the reviewer could not read from the cache leaves the review pending" classname="replies" time="0.610322" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="prose instead of records after both header lines leaves the review pending" classname="replies" time="0.618838" file="tests/vh-adlc/loop/review-route.test.ts" line="126" assertions="2" />
+      <testcase name="a non-zero exit leaves the review pending" classname="replies" time="0.650624" file="tests/vh-adlc/loop/review-route.test.ts" line="131" assertions="2" />
+      <testcase name="a reviewer that hangs is stopped and the review stays pending" classname="replies" time="1.898497" file="tests/vh-adlc/loop/review-route.test.ts" line="136" assertions="2" />
+    </testsuite>
+    <testsuite name="the owning worktree is preserved" file="tests/vh-adlc/loop/review-route.test.ts" line="142" tests="9" assertions="9" failures="0" skipped="0" time="6.154" hostname="Mac">
+      <testcase name="a touched clean file leaves the review pending" classname="the owning worktree is preserved" time="0.689473" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="a rewrite that keeps the status line leaves the review pending" classname="the owning worktree is preserved" time="0.699227" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="a new branch leaves the review pending" classname="the owning worktree is preserved" time="0.701997" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="a moved tag leaves the review pending" classname="the owning worktree is preserved" time="0.698822" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="an overwritten ignored file leaves the review pending" classname="the owning worktree is preserved" time="0.668507" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="a new ignored file outside the scratch directories leaves the review pending" classname="the owning worktree is preserved" time="0.734037" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="an index flag change leaves the review pending" classname="the owning worktree is preserved" time="0.680378" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="an overwritten assume-unchanged file leaves the review pending" classname="the owning worktree is preserved" time="0.676524" file="tests/vh-adlc/loop/review-route.test.ts" line="154" assertions="1" />
+      <testcase name="writes inside a declared scratch directory are allowed" classname="the owning worktree is preserved" time="0.609114" file="tests/vh-adlc/loop/review-route.test.ts" line="160" assertions="1" />
+    </testsuite>
+    <testsuite name="reviewer processes" file="tests/vh-adlc/loop/review-route.test.ts" line="166" tests="4" assertions="9" failures="0" skipped="0" time="8.268" hostname="Mac">
+      <testcase name="a helper left running after success is stopped before the final check" classname="reviewer processes" time="2.632033" file="tests/vh-adlc/loop/review-route.test.ts" line="168" assertions="2" />
+      <testcase name="a helper left running after a timeout is stopped" classname="reviewer processes" time="2.909754" file="tests/vh-adlc/loop/review-route.test.ts" line="176" assertions="3" />
+      <testcase name="a helper that detached into its own session is stopped too" classname="reviewer processes" time="2.194194" file="tests/vh-adlc/loop/review-route.test.ts" line="184" assertions="2" />
+      <testcase name="a cleanup that cannot confirm every process stopped leaves the review pending" classname="reviewer processes" time="0.533444" file="tests/vh-adlc/loop/review-route.test.ts" line="196" assertions="2" />
+    </testsuite>
+    <testsuite name="file-only spec reviews read the committed export" file="tests/vh-adlc/loop/review-route.test.ts" line="205" tests="3" assertions="5" failures="0" skipped="0" time="1.141" hostname="Mac">
+      <testcase name="an uncommitted instruction edit never reaches the reviewer" classname="file-only spec reviews read the committed export" time="0.542269" file="tests/vh-adlc/loop/review-route.test.ts" line="206" assertions="1" />
+      <testcase name="the export is read-only" classname="file-only spec reviews read the committed export" time="0.488113" file="tests/vh-adlc/loop/review-route.test.ts" line="213" assertions="1" />
+      <testcase name="a committed symlink that escapes the export leaves the review pending" classname="file-only spec reviews read the committed export" time="0.11115" file="tests/vh-adlc/loop/review-route.test.ts" line="219" assertions="3" />
+    </testsuite>
+    <testsuite name="model attestation through the Codex session log" file="tests/vh-adlc/loop/review-route.test.ts" line="229" tests="6" assertions="10" failures="0" skipped="0" time="3.903" hostname="Mac">
+      <testcase name="a session log that records the requested model lets a MODEL: unknown reply be stored, recording the attested model" classname="model attestation through the Codex session log" time="0.681702" file="tests/vh-adlc/loop/review-route.test.ts" line="255" assertions="1" />
+      <testcase name="a session log under CODEX_HOME attests the model when HOME holds no .codex" classname="model attestation through the Codex session log" time="0.662204" file="tests/vh-adlc/loop/review-route.test.ts" line="261" assertions="1" />
+      <testcase name="a session log that records another model leaves the review pending" classname="model attestation through the Codex session log" time="0.641222" file="tests/vh-adlc/loop/review-route.test.ts" line="269" assertions="2" />
+      <testcase name="a session log with no recorded model leaves the review pending" classname="model attestation through the Codex session log" time="0.645678" file="tests/vh-adlc/loop/review-route.test.ts" line="273" assertions="2" />
+      <testcase name="a missing session log leaves the review pending" classname="model attestation through the Codex session log" time="0.636361" file="tests/vh-adlc/loop/review-route.test.ts" line="277" assertions="2" />
+      <testcase name="a self-report naming a different model leaves the review pending even when the log attests the requested one" classname="model attestation through the Codex session log" time="0.638649" file="tests/vh-adlc/loop/review-route.test.ts" line="281" assertions="2" />
+    </testsuite>
+    <testsuite name="preservation hardening" file="tests/vh-adlc/loop/review-route.test.ts" line="287" tests="4" assertions="5" failures="0" skipped="0" time="2.245" hostname="Mac">
+      <testcase name="a same-size replacement inside an ignored directory that keeps its modification time leaves the review pending" classname="preservation hardening" time="0.719813" file="tests/vh-adlc/loop/review-route.test.ts" line="288" assertions="1" />
+      <testcase name="a same-size rewrite of a clean tracked file that restores its modification time leaves the review pending" classname="preservation hardening" time="0.71045" file="tests/vh-adlc/loop/review-route.test.ts" line="298" assertions="1" />
+      <testcase name="a reviewer that detaches HEAD at the same commit leaves the review pending" classname="preservation hardening" time="0.68163" file="tests/vh-adlc/loop/review-route.test.ts" line="309" assertions="1" />
+      <testcase name="a chained committed symlink that escapes the export leaves the review pending" classname="preservation hardening" time="0.135544" file="tests/vh-adlc/loop/review-route.test.ts" line="314" assertions="2" />
+    </testsuite>
+    <testsuite name="review policy comes from the reviewed commit" file="tests/vh-adlc/loop/review-route.test.ts" line="324" tests="1" assertions="1" failures="0" skipped="0" time="1.63" hostname="Mac">
+      <testcase name="an uncommitted loop.yaml edit that drops a lens and an instruction file does not change the review" classname="review policy comes from the reviewed commit" time="1.630059" file="tests/vh-adlc/loop/review-route.test.ts" line="325" assertions="1" />
+    </testsuite>
+    <testsuite name="environment-clearing helpers" file="tests/vh-adlc/loop/review-route.test.ts" line="344" tests="2" assertions="4" failures="0" skipped="0" time="2.294" hostname="Mac">
+      <testcase name="an implementation reviewer&apos;s detached helper that cleared its environment cannot write after the review" classname="environment-clearing helpers" time="2.200774" file="tests/vh-adlc/loop/review-route.test.ts" line="345" assertions="2" />
+      <testcase name="without a process boundary on the host the review stays pending" classname="environment-clearing helpers" time="0.09492" file="tests/vh-adlc/loop/review-route.test.ts" line="356" assertions="2" />
+    </testsuite>
+    <testsuite name="pathnames Git quotes" file="tests/vh-adlc/loop/review-route.test.ts" line="364" tests="1" assertions="1" failures="0" skipped="0" time="0.666" hostname="Mac">
+      <testcase name="a reviewer rewriting an already modified file whose name Git quotes leaves the review pending" classname="pathnames Git quotes" time="0.666482" file="tests/vh-adlc/loop/review-route.test.ts" line="365" assertions="1" />
+    </testsuite>
+    <testsuite name="private review clone" file="tests/vh-adlc/loop/review-route.test.ts" line="372" tests="4" assertions="6" failures="0" skipped="0" time="4.884" hostname="Mac">
+      <testcase name="another session&apos;s commit to a different branch during a implementation review does not leave it pending" classname="private review clone" time="1.84487" file="tests/vh-adlc/loop/review-route.test.ts" line="374" assertions="2" />
+      <testcase name="another session&apos;s commit to a different branch during a spec review does not leave it pending" classname="private review clone" time="1.713489" file="tests/vh-adlc/loop/review-route.test.ts" line="374" assertions="2" />
+      <testcase name="an implementation reviewer runs in its private clone, not the owning worktree" classname="private review clone" time="0.661682" file="tests/vh-adlc/loop/review-route.test.ts" line="383" assertions="1" />
+      <testcase name="a reviewer that edits the owning worktree from its private clone leaves the review pending" classname="private review clone" time="0.666465" file="tests/vh-adlc/loop/review-route.test.ts" line="389" assertions="1" />
+    </testsuite>
+    <testsuite name="reply bytes" file="tests/vh-adlc/loop/review-route.test.ts" line="395" tests="3" assertions="40" failures="0" skipped="0" time="0" hostname="Mac">
+      <testcase name="records keep their bytes after the two header lines: trailing spaces and CRLF survive" classname="reply bytes" time="0.000148" file="tests/vh-adlc/loop/review-route.test.ts" line="396" assertions="2" />
+      <testcase name="a reviewer that stops on a page outside the cache gives no records to store, with or without its header lines" classname="reply bytes" time="0.000183" file="tests/vh-adlc/loop/review-route.test.ts" line="401" assertions="19" />
+      <testcase name="a reply whose records are neither finding or criterion records nor a single NO FINDINGS line gives no records to store (#184)" classname="reply bytes" time="0.000151" file="tests/vh-adlc/loop/review-route.test.ts" line="423" assertions="19" />
+    </testsuite>
+    <testsuite name="the macOS write boundary" file="tests/vh-adlc/loop/review-route.test.ts" line="494" tests="10" assertions="28" failures="0" skipped="0" time="5.379" hostname="Mac">
+      <testcase name="a detached writer that cleared its environment cannot write into the owning worktree after the review" classname="the macOS write boundary" time="0.686228" file="tests/vh-adlc/loop/review-route.test.ts" line="495" assertions="3" />
+      <testcase name="a late writer cannot rename the worktree&apos;s grandparent and write through the new path" classname="the macOS write boundary" time="0.710897" file="tests/vh-adlc/loop/review-route.test.ts" line="504" assertions="4" />
+      <testcase name="a late writer cannot rename the main checkout and change the linked worktree&apos;s index through it" classname="the macOS write boundary" time="0.736268" file="tests/vh-adlc/loop/review-route.test.ts" line="515" assertions="4" />
+      <testcase name="an implementation reviewer cannot write into its private clone during the review" classname="the macOS write boundary" time="0.622255" file="tests/vh-adlc/loop/review-route.test.ts" line="526" assertions="2" />
+      <testcase name="a spec reviewer cannot make the export writable and write into it during the review" classname="the macOS write boundary" time="0.548117" file="tests/vh-adlc/loop/review-route.test.ts" line="534" assertions="2" />
+      <testcase name="writes into a declared scratch directory and the temporary directory still land" classname="the macOS write boundary" time="0.626179" file="tests/vh-adlc/loop/review-route.test.ts" line="542" assertions="2" />
+      <testcase name="refs and the linked worktree&apos;s index stay unchanged" classname="the macOS write boundary" time="0.653925" file="tests/vh-adlc/loop/review-route.test.ts" line="550" assertions="3" />
+      <testcase name="a separate Git directory whose name ends in a space stays protected" classname="the macOS write boundary" time="0.598069" file="tests/vh-adlc/loop/review-route.test.ts" line="559" assertions="2" />
+      <testcase name="a protected file that already has a second hard link leaves the review pending before the reviewer runs" classname="the macOS write boundary" time="0.098967" file="tests/vh-adlc/loop/review-route.test.ts" line="574" assertions="4" />
+      <testcase name="a route started inside another Seatbelt sandbox stays pending and names the missing boundary" classname="the macOS write boundary" time="0.102721" file="tests/vh-adlc/loop/review-route.test.ts" line="582" assertions="2" />
+    </testsuite>
+    <testsuite name="scratch directories that resolve onto protected paths" file="tests/vh-adlc/loop/review-route.test.ts" line="595" tests="5" assertions="15" failures="0" skipped="0" time="1.142" hostname="Mac">
+      <testcase name="a scratch symlink to the owning worktree&apos;s root leaves the review pending before the reviewer runs" classname="scratch directories that resolve onto protected paths" time="0.13147" file="tests/vh-adlc/loop/review-route.test.ts" line="602" assertions="3" />
+      <testcase name="a scratch symlink to the common Git directory leaves the review pending before the reviewer runs" classname="scratch directories that resolve onto protected paths" time="0.129574" file="tests/vh-adlc/loop/review-route.test.ts" line="602" assertions="3" />
+      <testcase name="a scratch symlink to a tracked directory of the worktree leaves the review pending before the reviewer runs" classname="scratch directories that resolve onto protected paths" time="0.130619" file="tests/vh-adlc/loop/review-route.test.ts" line="602" assertions="3" />
+      <testcase name="a scratch symlink to the filesystem root leaves the review pending before the reviewer runs" classname="scratch directories that resolve onto protected paths" time="0.131714" file="tests/vh-adlc/loop/review-route.test.ts" line="602" assertions="3" />
+      <testcase name="a real scratch directory and a scratch symlink to a disjoint directory stay writable" classname="scratch directories that resolve onto protected paths" time="0.621363" file="tests/vh-adlc/loop/review-route.test.ts" line="611" assertions="3" />
+    </testsuite>
+    <testsuite name="the link check over the owning worktree" file="tests/vh-adlc/loop/review-route.test.ts" line="623" tests="4" assertions="5" failures="0" skipped="0" time="0.274" hostname="Mac">
+      <testcase name="a file that disappears between the listing and its lstat gives a retryable result, not an error" classname="the link check over the owning worktree" time="0.066625" file="tests/vh-adlc/loop/review-route.test.ts" line="624" assertions="1" />
+      <testcase name="an index that can&apos;t be read during the check gives a retryable result, not a pass" classname="the link check over the owning worktree" time="0.066663" file="tests/vh-adlc/loop/review-route.test.ts" line="631" assertions="1" />
+      <testcase name="a missing HEAD or index of a fresh repository is not a change" classname="the link check over the owning worktree" time="0.067679" file="tests/vh-adlc/loop/review-route.test.ts" line="644" assertions="1" />
+      <testcase name="a file with a second hard link is reported by path" classname="the link check over the owning worktree" time="0.075747" file="tests/vh-adlc/loop/review-route.test.ts" line="650" assertions="2" />
+    </testsuite>
+    <testsuite name="fixture Git calls" file="tests/vh-adlc/loop/review-route.test.ts" line="659" tests="1" assertions="3" failures="0" skipped="0" time="0.131" hostname="Mac">
+      <testcase name="a hook&apos;s GIT_DIR and GIT_INDEX_FILE never redirect a fixture&apos;s writes" classname="fixture Git calls" time="0.131526" file="tests/vh-adlc/loop/review-route.test.ts" line="660" assertions="3" />
+    </testsuite>
+    <testsuite name="the reviewer&apos;s environment" file="tests/vh-adlc/loop/review-route.test.ts" line="687" tests="1" assertions="5" failures="0" skipped="0" time="0.625" hostname="Mac">
+      <testcase name="only allowlisted variables and request.env reach the reviewer" classname="the reviewer&apos;s environment" time="0.625713" file="tests/vh-adlc/loop/review-route.test.ts" line="688" assertions="5" />
+    </testsuite>
+    <testsuite name="credential stores under the reviewer&apos;s home" file="tests/vh-adlc/loop/review-route.test.ts" line="733" tests="7" assertions="20" failures="0" skipped="0" time="2.37" hostname="Mac">
+      <testcase name="a reviewer can read none of the eight stores but can read other files" classname="credential stores under the reviewer&apos;s home" time="0.636937" file="tests/vh-adlc/loop/review-route.test.ts" line="734" assertions="2" />
+      <testcase name="renaming a store, its parent or the home and reading through the new path is refused" classname="credential stores under the reviewer&apos;s home" time="0.68448" file="tests/vh-adlc/loop/review-route.test.ts" line="744" assertions="3" />
+      <testcase name="a scratch symlink into the reviewer&apos;s .ssh leaves the review pending before the reviewer runs" classname="credential stores under the reviewer&apos;s home" time="0.130079" file="tests/vh-adlc/loop/review-route.test.ts" line="760" assertions="3" />
+      <testcase name="a scratch symlink into the reviewer&apos;s .config leaves the review pending before the reviewer runs" classname="credential stores under the reviewer&apos;s home" time="0.128904" file="tests/vh-adlc/loop/review-route.test.ts" line="760" assertions="3" />
+      <testcase name="with no .config in the home, a reviewer can still create one while the stores stay unreadable" classname="credential stores under the reviewer&apos;s home" time="0.62665" file="tests/vh-adlc/loop/review-route.test.ts" line="769" assertions="2" />
+      <testcase name="the credential rules win over a write allow that covers a store" classname="credential stores under the reviewer&apos;s home" time="0.037132" file="tests/vh-adlc/loop/review-route.test.ts" line="779" assertions="4" />
+      <testcase name="with HOME unset, the stores of the account&apos;s home are still protected" classname="credential stores under the reviewer&apos;s home" time="0.129979" file="tests/vh-adlc/loop/review-route.test.ts" line="793" assertions="3" />
+    </testsuite>
+    <testcase name="the review protocol links to loop-settings.md for the boundary details" classname="" time="0.000111" file="tests/vh-adlc/loop/review-route.test.ts" line="810" assertions="1" />
+  </testsuite>
+  <testsuite name="tests/vh-adlc/loop/review-scope.test.ts" file="tests/vh-adlc/loop/review-scope.test.ts" tests="10" assertions="31" failures="0" skipped="0" time="3.023426" hostname="Mac">
+    <testsuite name="review-scope" file="tests/vh-adlc/loop/review-scope.test.ts" line="67" tests="8" assertions="25" failures="0" skipped="0" time="1.112" hostname="Mac">
+      <testcase name="picks the previous spec review even with an acceptance row after it, and leaves the Review Log out of the diff" classname="review-scope" time="0.153125" file="tests/vh-adlc/loop/review-scope.test.ts" line="68" assertions="7" />
+      <testcase name="skips a row whose commit is not an ancestor of the reviewed commit" classname="review-scope" time="0.222648" file="tests/vh-adlc/loop/review-scope.test.ts" line="80" assertions="2" />
+      <testcase name="is a full pass with no previous spec review" classname="review-scope" time="0.068728" file="tests/vh-adlc/loop/review-scope.test.ts" line="90" assertions="2" />
+      <testcase name="is a full pass when a covered path changed" classname="review-scope" time="0.132753" file="tests/vh-adlc/loop/review-scope.test.ts" line="96" assertions="3" />
+      <testcase name="is a full pass when the docs pin bridge file AGENTS.md changed" classname="review-scope" time="0.129252" file="tests/vh-adlc/loop/review-scope.test.ts" line="105" assertions="3" />
+      <testcase name="is a full pass when the docs pin bridge file CLAUDE.md changed" classname="review-scope" time="0.131129" file="tests/vh-adlc/loop/review-scope.test.ts" line="105" assertions="3" />
+      <testcase name="is a full pass when the docs pin bridge file .github/copilot-instructions.md changed" classname="review-scope" time="0.129959" file="tests/vh-adlc/loop/review-scope.test.ts" line="105" assertions="3" />
+      <testcase name="a change to an uncovered path keeps the pass scoped" classname="review-scope" time="0.148772" file="tests/vh-adlc/loop/review-scope.test.ts" line="114" assertions="2" />
+    </testsuite>
+    <testsuite name="the command route&apos;s prompt carries the scope" file="tests/vh-adlc/loop/review-scope.test.ts" line="121" tests="2" assertions="6" failures="0" skipped="0" time="1.881" hostname="Mac">
+      <testcase name="reviewPrompt states a scoped pass with its previous commit and diff, and a full pass with its reason" classname="the command route&apos;s prompt carries the scope" time="0.000143" file="tests/vh-adlc/loop/review-scope.test.ts" line="122" assertions="3" />
+      <testcase name="the review command computes the scope and hands it to the reviewer" classname="the command route&apos;s prompt carries the scope" time="1.881703" file="tests/vh-adlc/loop/review-scope.test.ts" line="131" assertions="3" />
+    </testsuite>
+  </testsuite>
+  <testsuite name="tests/vh-adlc/loop/lenses.test.ts" file="tests/vh-adlc/loop/lenses.test.ts" tests="6" assertions="16" failures="0" skipped="0" time="1.075971" hostname="Mac">
+    <testsuite name="loop context" file="tests/vh-adlc/loop/lenses.test.ts" line="45" tests="4" assertions="9" failures="0" skipped="0" time="0.37" hostname="Mac">
+      <testcase name="settings name the project procedure, instruction files and lenses" classname="loop context" time="0.082587" file="tests/vh-adlc/loop/lenses.test.ts" line="46" assertions="3" />
+      <testcase name="every operation&apos;s reading list starts with the instruction files and the project procedure" classname="loop context" time="0.055754" file="tests/vh-adlc/loop/lenses.test.ts" line="53" assertions="2" />
+      <testcase name="a missing referenced file, an unknown severity or a duplicate lens is refused" classname="loop context" time="0.188579" file="tests/vh-adlc/loop/lenses.test.ts" line="59" assertions="3" />
+      <testcase name="without settings the reading list is empty and no lens applies" classname="loop context" time="0.04594" file="tests/vh-adlc/loop/lenses.test.ts" line="71" assertions="1" />
+    </testsuite>
+    <testsuite name="the reviewer receives the lenses" file="tests/vh-adlc/loop/lenses.test.ts" line="77" tests="2" assertions="7" failures="0" skipped="0" time="0.662" hostname="Mac">
+      <testcase name="the review prompt carries each declared lens and the instruction files to read" classname="the reviewer receives the lenses" time="0.058121" file="tests/vh-adlc/loop/lenses.test.ts" line="78" assertions="3" />
+      <testcase name="a stub reviewer that only flags what reaches it returns a finding for a lens-breaking spec and none for a compliant one" classname="the reviewer receives the lenses" time="0.604836" file="tests/vh-adlc/loop/lenses.test.ts" line="86" assertions="4" />
+    </testsuite>
+  </testsuite>
+  <testsuite name="tests/vh-adlc/loop/cli.test.ts" file="tests/vh-adlc/loop/cli.test.ts" tests="18" assertions="62" failures="0" skipped="0" time="9.551496" hostname="Mac">
+    <testsuite name="route" file="tests/vh-adlc/loop/cli.test.ts" line="34" tests="2" assertions="3" failures="0" skipped="0" time="0.18" hostname="Mac">
+      <testcase name="without settings every operation runs on the host default" classname="route" time="0.074889" file="tests/vh-adlc/loop/cli.test.ts" line="35" assertions="1" />
+      <testcase name="a per-user override written for another repository&apos;s command route leaves an unconfigured repository on the host default" classname="route" time="0.106998" file="tests/vh-adlc/loop/cli.test.ts" line="39" assertions="2" />
+    </testsuite>
+    <testsuite name="review" file="tests/vh-adlc/loop/cli.test.ts" line="51" tests="2" assertions="3" failures="0" skipped="0" time="1.728" hostname="Mac">
+      <testcase name="a host route prints the route and runs nothing" classname="review" time="0.154223" file="tests/vh-adlc/loop/cli.test.ts" line="52" assertions="1" />
+      <testcase name="a command route runs the reviewer with the dispatch identity and returns a ready outcome" classname="review" time="1.574967" file="tests/vh-adlc/loop/cli.test.ts" line="59" assertions="2" />
+    </testsuite>
+    <testsuite name="review pages" file="tests/vh-adlc/loop/cli.test.ts" line="73" tests="3" assertions="18" failures="0" skipped="0" time="4.735" hostname="Mac">
+      <testcase name="every page the repository routes is cached before the reviewer starts" classname="review pages" time="1.7889" file="tests/vh-adlc/loop/cli.test.ts" line="85" assertions="5" />
+      <testcase name="a docs revision whose AGENTS.md routes through README.md has README.md and the pages it links cached before the reviewer starts" classname="review pages" time="1.753408" file="tests/vh-adlc/loop/cli.test.ts" line="96" assertions="10" />
+      <testcase name="a routed page that cannot be cached leaves the review pending without starting the reviewer" classname="review pages" time="1.194748" file="tests/vh-adlc/loop/cli.test.ts" line="114" assertions="3" />
+    </testsuite>
+    <testsuite name="claim" file="tests/vh-adlc/loop/cli.test.ts" line="125" tests="1" assertions="3" failures="0" skipped="0" time="0.421" hostname="Mac">
+      <testcase name="claims a planned document from a detached worktree at the tip and writes the claim into its frontmatter" classname="claim" time="0.421559" file="tests/vh-adlc/loop/cli.test.ts" line="126" assertions="3" />
+    </testsuite>
+    <testsuite name="implementation dispatch" file="tests/vh-adlc/loop/cli.test.ts" line="144" tests="1" assertions="1" failures="0" skipped="0" time="0.587" hostname="Mac">
+      <testcase name="the implementation reviewer&apos;s prompt names the private clone it runs in" classname="implementation dispatch" time="0.587663" file="tests/vh-adlc/loop/cli.test.ts" line="145" assertions="1" />
+    </testsuite>
+    <testsuite name="recorded procedure rungs" file="tests/vh-adlc/loop/cli.test.ts" line="157" tests="3" assertions="6" failures="0" skipped="0" time="0.647" hostname="Mac">
+      <testcase name="a procedure rung&apos;s recorded result at the head counts through the CLI" classname="recorded procedure rungs" time="0.342232" file="tests/vh-adlc/loop/cli.test.ts" line="158" assertions="3" />
+      <testcase name="every --record flag counts, not only the last" classname="recorded procedure rungs" time="0.153319" file="tests/vh-adlc/loop/cli.test.ts" line="170" assertions="1" />
+      <testcase name="records joined with semicolons still split, and a semicolon inside a record&apos;s text stays in it" classname="recorded procedure rungs" time="0.152919" file="tests/vh-adlc/loop/cli.test.ts" line="176" assertions="2" />
+    </testsuite>
+    <testsuite name="rung stages" file="tests/vh-adlc/loop/cli.test.ts" line="184" tests="6" assertions="28" failures="0" skipped="0" time="1.149" hostname="Mac">
+      <testcase name="the task stage runs only task rungs and holds a completion-only rung back without running it" classname="rung stages" time="0.155119" file="tests/vh-adlc/loop/cli.test.ts" line="194" assertions="5" />
+      <testcase name="the task-stage lookup without --run reports the deferred rungs and runs nothing" classname="rung stages" time="0.147353" file="tests/vh-adlc/loop/cli.test.ts" line="205" assertions="3" />
+      <testcase name="the completion stage runs every applicable rung and a failing completion-only rung blocks" classname="rung stages" time="0.164514" file="tests/vh-adlc/loop/cli.test.ts" line="214" assertions="4" />
+      <testcase name="the completion stage, the default without --stage, runs every applicable rung and a failing completion-only rung blocks" classname="rung stages" time="0.164046" file="tests/vh-adlc/loop/cli.test.ts" line="214" assertions="4" />
+      <testcase name="an unknown stage, or the task stage after a merge, is refused before any rung runs" classname="rung stages" time="0.148687" file="tests/vh-adlc/loop/cli.test.ts" line="223" assertions="6" />
+      <testcase name="settings without stages give today&apos;s applicable rungs, results and verdict at either stage" classname="rung stages" time="0.371584" file="tests/vh-adlc/loop/cli.test.ts" line="235" assertions="6" />
+    </testsuite>
+  </testsuite>
+</testsuites>

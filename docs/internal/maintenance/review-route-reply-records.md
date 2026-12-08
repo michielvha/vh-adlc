@@ -37,18 +37,21 @@ Verification inputs: those files, `tests/vh-adlc/loop/lenses.test.ts`, `tests/vh
 `tests/vh-adlc/loop/review-scope.test.ts` and `tests/vh-adlc/triage/owned-process.test.ts`, which drive
 the route with stub replies or share its boundary.
 
-Proposed change: after `parseReply` removes the two header lines and the blank lines after them, it
+Proposed change: `parseReply` reads the reply body the way the record checker (`SpecRecords` in
+`internal/rules/rules.go`) does. A blank line is one that Go's `strings.TrimSpace` empties, Unicode
+spaces included, and a record line is compared without its trailing spaces and tabs. After the two
+header lines and the blank lines after them, the body is records only if its first non-blank line starts
+with `FINDING:` or `CRITERION:`, or its only non-blank line is `NO FINDINGS`. Otherwise `parseReply`
 returns the error "the reply's records are neither FINDING: or CRITERION: records nor a single NO
-FINDINGS line" unless the remaining text starts with `FINDING:` or `CRITERION:`, or is `NO FINDINGS`
-followed only by whitespace. A separator line of spaces and tabs counts as blank, as it does for the
-record checker (`internal/rules/rules.go`), so a reply that was stored before isn't left pending (R-1
-F-02). `runReviewRoute` already turns a `parseReply` error into `pending` with that reason and the raw
-reply.
+FINDINGS line". The same test decides whether to look for a `PAGE NOT CACHED` stop, so prose that opens
+with "NO FINDINGS" and is followed by a stop line keeps the cache-stop reason. Matching the checker means
+a reply that was stored before isn't left pending (R-1 F-02, R-2 F-02). `runReviewRoute` already turns a
+`parseReply` error into `pending` with that reason and the raw reply.
 
 Required checks: `bun test tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/lenses.test.ts
 tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/review-scope.test.ts
-tests/vh-adlc/triage/owned-process.test.ts --timeout 60000` passes on macOS outside any sandbox. The full
-plugin checker runs in CI on the pushed commit.
+tests/vh-adlc/triage/owned-process.test.ts --timeout 60000` passes on macOS outside any sandbox, with its
+output kept beside this record. The full plugin checker runs in CI on the pushed commit.
 
 Outside this task: #282 itself. On 2026-12-08 every Homebrew Codex 0.174.0 executable on the owner's Mac
 stalled in `_dyld_start` at launch, with or without the route's boundary. The byte-identical copies under
@@ -74,7 +77,20 @@ separator line held a space and a tab, with LF and with CRLF.
 
 At `2d7f07d5f1af8ce675477928eb6428779dc02688`, clean tree, outside any sandbox: the required checks plus
 `tests/vh-adlc/check.test.ts` (manifest and version checks), 207 pass, 0 fail, 0 skipped, across 6
-files in 67 s. The full plugin checker suite was not run locally; CI runs it on the pushed commit.
+files in 67 s. Only this summary was kept for that run.
+
+R-2 F-02 and F-03, failing first: before the third fix, `parseReply` refused a reply whose separator line
+was a single U+00A0, returned `NO FINDINGS` followed by U+00A0 as records, and gave the generic records
+error instead of the cache-stop reason for "NO FINDINGS because I could not read the conventions."
+followed by `PAGE NOT CACHED: README.md`. A trailing line of U+3000 after `NO FINDINGS` was already
+accepted and stays in the tests as a guard.
+
+At `4fad29f5136bc10cd3a7fe70f7143b67a5cadc06`, clean tree, outside any sandbox, the same 6 files: 207
+pass, 0 fail, 0 skipped, in 65 s. The output is kept as
+[checks-4fad29f5.txt](review-route-reply-records/checks-4fad29f5.txt), with the command, commit and host,
+and every test case is in [checks-4fad29f5.junit.xml](review-route-reply-records/checks-4fad29f5.junit.xml)
+(the log's `--reporter-outfile` name, renamed). Only this record and those two files change after that
+commit. The full plugin checker suite was not run locally; CI runs it on the pushed commit.
 
 ## Reviews
 
@@ -114,6 +130,40 @@ Applied in `2d7f07d5`: F-01 by running the required checks on that commit (Evide
 separator lines of spaces and tabs; F-03 by requiring `NO FINDINGS` to be the only line, which also
 changes the Definition's Outcome and Proposed change.
 
+### R-2
+
+Target: `673ccd6ecb40051973fdc883679272cc7322f7c8`. Operator run as for R-1, in a new private clone at
+that commit, which it left clean.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: docs/internal/maintenance/review-route-reply-records.md:75, Evidence
+EVIDENCE: The record reports 207 passes at `2d7f07d5`, and Git confirms that only the record changed afterward. The supplied record contains a summary without retained runner output or a link to it, so R-1 F-01’s execution evidence is still missing. I ran `bun test tests/vh-adlc/loop/review-route.test.ts -t "reply bytes" --timeout 60000` at HEAD, with 3 passes. The same tests failed on startup prose in a scratch copy of the task base. `git diff --check 906ff9b9..HEAD` passed. I did not run the five-file macOS suite because Seatbelt cannot nest in this review sandbox. I did not run the full plugin checker.
+PROPOSAL: Attach or link the retained unsandboxed output for `2d7f07d5`, with the command, commit and result. If the output is unavailable, rerun the required suite outside the sandbox and retain it.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:272–276
+EVIDENCE: Direct Bun probes confirmed R-1’s space-and-tab separator repair for LF and CRLF and rejection of both tested `NO FINDINGS` prose variants. A nonbreaking space (`\u00a0`) alone on a separator line still makes a valid reply pending at HEAD, although the task base returned the records and the pinned Go checker accepted them. With the same character immediately after `NO FINDINGS`, HEAD returns records that the Go checker rejects. I verified both cases using `SpecRecords` with the pinned rules.
+PROPOSAL: Match the pinned checker’s blank-line and trailing-space rules when classifying the reply. Preserve the bytes of accepted records and add both nonbreaking-space cases to the parser tests.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:248–254
+EVIDENCE: A direct Bun probe with valid headers followed by `NO FINDINGS because I could not read the conventions.\nPAGE NOT CACHED: README.md\n` returned the generic malformed-records error. The initial prefix check suppresses the cache-stop scan even though the new gate rejects that body as a record. The Definition says the cache stop keeps its specific reason.
+PROPOSAL: Use the same record classification when deciding whether to scan for a cache stop and whether to accept the body. Add this case alongside the existing test for a finding that quotes the marker.
+```
+
+Applied in `4fad29f5` and this record: F-01 by keeping the output of the required checks at `4fad29f5`
+(Evidence); F-02 by reading blank lines and trailing whitespace as `internal/rules` does; F-03 by using
+the same records test before the cache-stop scan.
+
 ## State
 
-Review pending: R-2 on the commit that stores this record.
+Review pending: R-3 on the commit that stores this record.
