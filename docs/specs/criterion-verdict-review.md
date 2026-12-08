@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Being built on feat/criterion-verdict-review. AC-02 waits for #282; the pin waits for the companion PR."
+status: draft
+status_description: "Back to draft on feat/criterion-verdict-review for the revision the owner approved at acceptance (R-3 F-01, AC-07 and AC-08 wording); one scoped review and renewed acceptance next."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 branch: feat/criterion-verdict-review
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
