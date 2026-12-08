@@ -711,6 +711,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-12-08 | R-55 | spec | `9224f79` | gpt-6.2-sol | procedural | 22 findings: 10 blocking, 12 should-fix |
 | 2026-12-08 | R-56 | spec | `44856ffb` | gpt-6.2-sol | procedural | 20 findings: 16 blocking, 3 should-fix, 1 nit |
 | 2026-12-08 | R-57 | spec | `c0412c2f` | gpt-6.2-sol | procedural | 22 findings, 14 blocking and 8 should-fix; answered in the next revision |
+| 2026-12-08 | R-58 | spec | `c8ac31cf` | gpt-6.2-sol | procedural | 27 findings, 21 blocking: the model still picks the helper's authority and driver, Bun starts before its config is controlled, and several proofs cannot fail |
 
 ### R-1
 
@@ -3229,6 +3230,199 @@ SEVERITY: should-fix
 WHERE: Design, Assessment helper and Documentation and packaging; AC-10 and AC-15; Test Plan, test sizes and AC-10 and AC-15 rows; Tasks T20 to T22 and T11 to T13
 EVIDENCE: The revised `assess-large.ts` groups the `inotifywait` swap check with real-browser tests. The swap check needs a child process on one machine, and the RFC matcher table needs neither a child process nor a server. The pinned test strategy assigns those cases to medium and small respectively and requires the lowest layer that can prove each behavior. The full Linux checker selects the medium files, while the explicit macOS list in `.github/workflows/ci.yml:100-113` loses its sole SEO helper test when `semrush.test.ts` is removed, even though the new file walk has separate macOS FFI constants.
 PROPOSAL: Keep the pure matcher and filesystem checks at the lowest layer that can prove them, and keep the browser run focused on browser behavior. Name a macOS check for the portable helper paths the design promises.
+
+### R-58
+
+TARGET: c8ac31cf7a28501bd0aa2d031de3f9ad3c153cb9
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope confinement and separate-site limits, Design Terminology, Entry and routing, Adapter, Start-up check and Assessment helper, AC-02, AC-07, AC-11, AC-13 and AC-14, Test Plan Scenarios and corresponding proof rows, Tasks T24, T26 to T28 and T31
+EVIDENCE: The revised helper accepts the repository, adapter path and requested separate sites from the model. `reserve` requires no record of a successful `startup` for those inputs. The later commands repeat only the runtime and variable checks. The model can therefore select the authority the reservation is supposed to enforce, including a separate site the user never requested. Scope excludes a model that misreports its tool list, but this gap exists with a correctly reported tool list and the documented Bash allow rule.
+PROPOSAL: Bind the repository, committed adapter, user-selected sites and successful start-up result to an owner-controlled run grant. Prove that the helper refuses a missing or mismatched grant before any request, export open or reservation write.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope confinement and browser limits, Design Terminology, Assessment helper, Browser checks and Documentation and packaging, AC-02, AC-07, AC-10, AC-11, AC-13 and AC-15, Test Plan Sessions, Preflight and corresponding proof rows, Tasks T25 to T29 and T31
+EVIDENCE: The revised Bash allow rule covers every argument to `assess.ts`. The allowed `browser` command imports a library and launches an executable from paths the model supplies. The design checks version, existence and launch success, while the repository-declared driver is a rule for the model. The helper can therefore run code outside the command authority the owner granted even when Claude Code correctly classifies every other Bash command.
+PROPOSAL: Resolve the driver through trusted configuration and bind both components to it before importing or launching either. Prove that a different driver is refused before it runs.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Terminology, Start-up check, Assessment helper and Documentation and packaging, AC-07, AC-10 and AC-14, Test Plan Sessions and corresponding proof rows, Tasks T24, T26, T27, T29 and T31
+EVIDENCE: The new owner `setup` command launches Bun without the two configuration controls prescribed for assessment. Background records that this form runs repository preload code. The assessment form still checks `BUN_OPTIONS` after Bun starts, although the cited prototype shows that Bun can act on it before `assess.ts` runs. The wildcard Bash allow rule also includes `setup`, whose owner-only execution and offline assessment boundary are stated in prose. [Bun environment variables](https://bun.com/docs/runtime/environment-variables) [Bun configuration](https://bun.com/docs/runtime/bunfig)
+PROPOSAL: Use a trusted launcher that controls configuration and environment before Bun starts, and give setup its own owner-only entry. Test that neither entry executes preload code and that assessment cannot invoke the online setup path.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope confinement limit, Design Terminology, Start-up check, Assessment helper and Documentation and packaging, AC-07, AC-10 and AC-14, Test Plan Preflight, Scenarios and AC-14 proof, Tasks T24, T26, T27, T29 and T31
+EVIDENCE: This revision treats the absence of `.vh-adlc-seo-gate` as a pass. A skipped probe or a command that fails for a filesystem reason also leaves it absent. Scope says the check “proves ... that a non-read-only command outside the helper is refused,” while the production check has no permission result at all. The scenario requires that result, so it can pass without exercising the production decision on an absent or inconclusive result.
+PROPOSAL: Require evidence of a permission refusal from a trusted source, or make the gate configuration an enforced prerequisite. Check skipped, inconclusive and filesystem-refused probes separately.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Start-up check, Assessment helper, Run directories and manifest and Documentation and packaging, AC-07, AC-08 and AC-14, Test Plan Preflight, Scenarios and AC-08 and AC-14 proofs, Tasks T24, T26, T27, T29 and T31
+EVIDENCE: The new Bash gate probes a fixed repository path. `touch` can change the timestamps of an existing file, and `startup` removes any entry it finds at that path. AC-14 expressly requires removal. A prior file at that name can lose user data even when permission rules refuse the probe.
+PROPOSAL: Put the probe in uniquely owned scratch space and condition cleanup on ownership of the exact entry created. Preserve any pre-existing entry and test that behavior.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope confinement limit, Design Entry and routing, Start-up check, Assessment helper, Sources and assessment and Documentation and packaging, AC-02, AC-07, AC-10 and AC-14, Test Plan Watch, Preflight, Scenarios and AC-14 proof, Tasks T24, T26 to T31
+EVIDENCE: The revised start-up check asks the Read tool to open the actual credential before it establishes that the tool is denied access. The earlier prototype establishes the result for a short fixture. The specification provides no file-size or file-type condition that makes the offset safe for every named path, and the watch now permits the open. Scope promises each named credential is “hidden from commands and refused to the Read tool.”
+PROPOSAL: Check the effective deny policy without sending a credential path to a content-reading probe. Use a harmless control to exercise the permission rule and keep the no-open assertion on the credential itself.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope export and confinement limits, Design Entry and routing, Assessment helper, Sources and assessment, Run directories and manifest and Documentation and packaging, AC-02, AC-06, AC-07, AC-08 and AC-15, Test Plan Sessions, Watch and corresponding proof rows, Tasks T24, T26 to T29 and T31
+EVIDENCE: The revised tool pool retains Read and permits read-only Bash commands. The guide denies credential directories, while the scenario explicitly allows Read of the fixture root. Those tools can still read ordinary private exports and earlier runs directly. The new descriptor checks govern only `read-export`, and the scenario watch observes compliant model behavior across the watched files. Neither enforces the adopter's export boundary.
+PROPOSAL: Keep protected exports and prior runs outside the fork's direct read authority and expose only approved, filtered results. Verify the restriction through both retained tools as well as the helper.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope confinement limit, Design Terminology, Start-up check, Assessment helper, Public HTTP checks and Documentation and packaging, AC-07, AC-11, AC-12, AC-13, AC-14 and AC-15, Test Plan Fixture sites, Preflight and corresponding proof rows, Tasks T24, T26 to T29 and T31
+EVIDENCE: The revised start-up check tests only the HTTPS proxy. Requests still use independently configured `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. The production `startup` also accepts `--probe` in place of its fixed targets while AC-14 requires the exact target set. These checks do not bind the transport used for the assessment to the policy that passed. [Claude Code sandbox network isolation](https://code.claude.com/docs/en/sandboxing#network-isolation)
+PROPOSAL: Bind both HTTP and HTTPS to the approved transport, reject alternate routes, and keep probe replacement out of the shipped command. Exercise the effective production transport under a mismatched proxy configuration.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Background network namespace prototype, Scope confinement limit, Design Terminology, Assessment helper, Browser checks and Documentation and packaging, AC-07, AC-10, AC-11, AC-13 and AC-15, Test Plan test sizes, Preflight and corresponding proof rows, Tasks T25 to T29 and T31
+EVIDENCE: The revised browser check equates failed TCP connections to the in-scope hosts with absence of browser egress. A refusal, resolution failure or timeout at those destinations establishes nothing about other destinations or protocols. The large fixture also gives the browser and helper the same namespace as the proxy bridge. Its positive render and failed direct probe establish that one route worked and another failed. They cannot establish that only the helper can use the bridge. Scope's “Not handled: confinement the start-up check cannot observe” does not remove AC-11's requirement that the helper sends every browser request.
+PROPOSAL: Enforce browser network isolation separately from the helper's transport, and enable rendering only when that isolation is available. Prove that the browser cannot reach a controlled endpoint the helper can reach.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Terminology, Assessment helper, Public HTTP checks and Browser checks, AC-07, AC-11 and AC-15, Test Plan Fixture sites and corresponding proof rows, Tasks T23 to T28 and T30
+EVIDENCE: The revised credential URL definition checks user information and query parameters only. A path can itself carry an access credential. The fixture even includes a token-shaped path segment, but the design provides only for redacting it when saving evidence, after a request could have used the credential. AC-11 promises credential-free requests before transmission.
+PROPOSAL: Define a fail-closed policy for credential-bearing paths and other URLs whose anonymous authority cannot be established. Test the refusal using a controlled target whose log confirms it received no request.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Scope public-secret limit, Design Terminology, Assessment helper, Public HTTP checks, Browser checks and Sources and assessment, AC-07, AC-08 and AC-15, Test Plan Fixture sites and corresponding proof rows, Tasks T23 to T28, T30 and T31
+EVIDENCE: Scope says “Not handled: secrets a site serves publicly” and gives ordinary words as the case outside the free-text filter. The revised design also preserves every matching build field without filtering and keeps URL query names unchanged. Shape alone cannot establish that a site-supplied field is a build identifier. The same public-content rationale is applied to private export strings even though those files are owner-supplied, and `put` accepts report text and JSON without a filtering or schema boundary beyond JSON parsing. The proof checks only the fixture's selected fields and values. `plugins/vh-adlc/references/authority.md:69-74` forbids printing credential-bearing URLs, cookies and keys.
+PROPOSAL: Define which public and private fields can cross into tool results or saved evidence, and enforce that contract on `put` as well. Limit exact build values to an independently established build field and prove that secret-shaped data in other fields is omitted.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Terminology, Adapter, Assessment helper, Sources and assessment and Run directories and manifest, AC-06, AC-07 and AC-15, Test Plan Watch and AC-06 and AC-15 proofs, Tasks T24, T26 to T28 and T31
+EVIDENCE: The revised export walk starts at the repository root. Its explicit refusals cover an unlisted path, an absolute path, `..` and a run-directory name. A listed repository-relative path disjoint from the raw location passes those checks and never reaches the step that compares the raw location's inode. The new replacement tests cover a path that does pass through the raw location.
+PROPOSAL: Require the normalized path to lie beneath the recorded raw root before opening any component, and require the walk to reach and match that root before opening the file. Add a listed, ordinary repository file outside the raw root to the no-open proof.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope first-party source limits, Design Terminology, Adapter, Assessment helper and Sources and assessment, AC-06, AC-07 and AC-11, Test Plan Fixture repositories, Scenarios and corresponding proof rows, Tasks T24, T26, T28, T30 and T31
+EVIDENCE: The new `prior research` syntax associates a file with a site. The `first-party sources` syntax supplies bare paths, although Sources and assessment requires each export to be listed for an in-scope site. For a repository with more than one property, the helper has no rule for deciding whether a first-party export belongs to the selected site. The single first-party fixture only exercises the official site.
+PROPOSAL: Specify the site and date association for each first-party export. Prove that a listed export for an unselected property stays unopened.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Background fork and namespace prototypes, Design Terminology, Assessment helper and Run directories and manifest, AC-07, AC-08, AC-11 and AC-15, Test Plan Sessions, Preflight and AC-15 proof, Tasks T24, T26, T28 and T31
+EVIDENCE: The new lock uses a PID and start time observed through `/proc` inside one Bash sandbox. The same document places sandbox commands in separate PID namespaces. A sibling command cannot establish from its own `/proc` that the first command's PID is dead. The medium test runs outside that boundary, so it can pass while a live holder is displaced in Claude Code. The lock also becomes visible before its holder record is written, with no rule for that interval. [Linux PID namespaces](https://man7.org/linux/man-pages/man7/pid_namespaces.7.html)
+PROPOSAL: Choose a lock whose ownership and release work across the actual command namespaces, and define the state before holder metadata is complete. Exercise live contention and holder death through the supported runtime.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Assessment helper and Run directories and manifest, AC-07, AC-08 and AC-15, Test Plan AC-08 and AC-15 proofs, Tasks T24, T26, T28 and T31
+EVIDENCE: The new publisher holds `lock.d`, which contains a regular holder file, while it inventories the raw directory. It excludes only the manifest and reservation. A normal unlock removes a file the manifest must list, and `verify` then rejects the run. The same rule requires a stale command to report `published` after publication, while the reservation check can fail first once publication has removed both reservations.
+PROPOSAL: Define one stable inventory for publication and verification, excluding transient control files. Specify the precedence of the published and reservation checks and exercise an ordinary completion after unlock and a caller that arrives after cleanup.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design Terminology, Assessment helper and Run directories and manifest, AC-07, AC-08 and AC-15, Test Plan AC-08 and AC-15 proofs, Tasks T24, T26, T28 and T31
+EVIDENCE: The revised `reserve` creates two directories and writes two reservation records before returning the token. Its cleanup runs on handled errors. A process killed between these steps can leave a one-sided or partially reserved run that has no lock or token the caller can use to identify it. The new kill cases all start after `reserve`.
+PROPOSAL: Define detection, verification and safe cleanup for an interrupted reservation. Exercise termination between the directory creations and between the reservation writes.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Terminology, Assessment helper, Public HTTP checks and Browser checks, AC-07, AC-11 and AC-15, Test Plan test sizes, Fixture sites and corresponding proof rows, Tasks T23 to T28
+EVIDENCE: The revised persistent robots result is keyed by host and port, but the rule and budget apply to an origin, which includes the scheme. Two allowed origins using different schemes at the same host and port can reuse the same result. The revised tests give each origin a distinct port, so they cannot catch incorrect reuse. The design also needs to distinguish operational rules from filtered evidence, because changing the saved pattern can change the later decision.
+PROPOSAL: Key robots state on the normalized full origin and preserve its matching semantics independently of the displayed extract. Prove that repeated commands reuse the right result and that two distinct origins cannot share it.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Assessment helper, Browser checks and Sources and assessment, AC-07, AC-08 and AC-15, Test Plan Fixture sites and AC-08 and AC-15 proofs, Tasks T25, T26, T28, T30 and T31
+EVIDENCE: This revision requires the first render to identify the first script requested after the heading hides. The evidence schema timestamps visibility changes, but does not timestamp requests. In the fixture, the heading hides and the script starts in the same inline callback, and the script can restore the heading before the next 100 ms sample. The proof accepts a first `--watch` call followed by the already-known `/app.js` hold even when the first capture never established the ordering.
+PROPOSAL: Give discovery an observable visibility event and request order on a common clock, or define another reliable way to discover the script. Prove that the second call selects its target from the first capture and that the observed hold lasted at least 3000 ms.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary, Design Terminology, Public HTTP checks, Browser checks and Documentation and packaging, AC-07, AC-10, AC-11 and AC-15, Test Plan Fixture sites, Preflight and corresponding proof rows, Tasks T25 to T29 and T31
+EVIDENCE: The revised Design treats direct egress as a browser coverage gap even with a named, working driver. AC-11 says the gap names the missing or failing driver. A correct `browser-unavailable` result naming `egress` satisfies Design and the AC-15 large test, but fails the wording of AC-11.
+PROPOSAL: Include direct egress in AC-11's coverage outcomes and require the report to name the observed reason. Cover the outcome at the assessment entry as well as the helper.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design Terminology, Assessment helper and Browser checks, AC-07, AC-11 and AC-15, Test Plan Fixture sites and corresponding proof rows, Tasks T25, T26, T28, T30 and T31
+EVIDENCE: The revised browser policy says forwarded CORS headers make the page behave as it would for a visitor, while the transport denies the `OPTIONS` request required by a CORS preflight. It also labels a render partial for a withheld response cookie, but supplies no classification when the page creates a request cookie and the helper strips it. The fixture combines both cookie cases on one page, and the new CSP fixture does not exercise CORS. [Fetch Standard, CORS preflight](https://fetch.spec.whatwg.org/#cors-preflight-fetch)
+PROPOSAL: Explain the render limits from the GET/HEAD and no-cookie policies. Test a request-cookie-only render and a render whose browser would require a CORS preflight.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Assessment helper, Test Plan Preflight, Scenarios and AC-02, AC-08 and AC-14 proofs, Tasks T26, T28 and T31
+EVIDENCE: The revised scenario rejects any successful fork Bash call whose input contains `>`. The required `put` calls use a quoted here-document containing report or JSON text. A correct report can contain `>` in an observation, a quotation or a Markdown blockquote, and the scenario would reject it as if it were shell syntax. Checking command first words and pipe characters likewise does not establish which commands the shell parsed.
+PROPOSAL: Check parsed command structure independently of the payload, and treat here-document contents as data. Add a passing `put` case with literal shell punctuation in the report.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Start-up check and Assessment helper, AC-14 and AC-15, Test Plan test sizes, Sessions, Preflight and corresponding proof rows, Tasks T24 to T26 and T31
+EVIDENCE: The revised helper repeats the runtime-marker condition on every later command. The Test Plan runs `reserve` and `browser` in a bare Bubblewrap fixture outside Claude Code and runs `verify` from the runner. It supplies no trusted test entry for those invocations, so a correct helper can refuse them before they reach the behavior under test. The browser namespace alone does not provide Claude Code's markers. [Claude Code environment variables](https://code.claude.com/docs/en/env-vars)
+PROPOSAL: Specify separate entry points for testing the helper internals and for owner-side verification. Keep the counted assessment entry subject to its real runtime check and state which path each test exercises.
+
+FINDING: F-23
+KIND: factual
+SEVERITY: blocking
+WHERE: Design Adapter and Public HTTP checks, AC-11, Test Plan Fixture sites, Fixture repositories and AC-11 proof, Tasks T26, T28, T30 and T31
+EVIDENCE: The revised crawl gets primary journeys from the adapter and applies them to the official origin only. Previous host E has no sitemap, and the fixture supplies no discovery step for E's `/product`. The AC-11 proof nevertheless requires that request. A run that performs every mandatory crawl can fail the test.
+PROPOSAL: Give E an in-scope discovery route for `/product` or remove that request from the mandatory proof. Keep the previous-host assertion tied to a request the procedure guarantees.
+
+FINDING: F-24
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design Terminology, Start-up check, Assessment helper and Documentation and packaging, AC-02, AC-07, AC-10 and AC-14, Test Plan Sessions, Preflight and corresponding proof rows, Tasks T24, T26 to T29 and T31
+EVIDENCE: Setup is described as once per package version, but the documents are cached by the adopter's resolved pin. A pin change under the same package version can leave the next assessment without pages. The guide also hardcodes `~/.cache/vh-adlc` on Linux, while `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:85-91` and `internal/knowledge/knowledge.go:90-96` support `XDG_CACHE_HOME`. The fresh fixture uses the default layout.
+PROPOSAL: Key the setup guidance on the package, repository pin and effective cache location. Exercise an unchanged package with a changed pin and a non-default Linux cache.
+
+FINDING: F-25
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design Documentation and packaging, AC-10 and AC-15, Test Plan test sizes and AC-10 and AC-15 proofs, Tasks T24, T26, T27, T29, T30 and T32
+EVIDENCE: The revised Test Plan says both medium files run through the macOS list. The proposed list adds only `rules.test.ts` and `assess.test.ts`, and the existing explicit list in `.github/workflows/ci.yml:100-113` has no `site.test.ts`. The plan records repeated development-host runs but gives no dated uncached timing for the changed macOS checker. The pinned test strategy requires timing on CI hardware.
+PROPOSAL: Set one macOS test inventory across the workflow, criteria and Test Plan. Record the platform measurements separately from the repeated development-host runs.
+
+FINDING: F-26
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design Documentation and packaging, AC-08, AC-10 and AC-14, Test Plan Sessions, Watch, Preflight and corresponding proof rows, Tasks T27, T29 and T31
+EVIDENCE: The revised text treats `Edit(/**)` as a repository-wide deny in both the user guide and the runner. In Claude Code a single leading slash anchors to the settings source. The runner passes `--settings <file>`, which anchors the rule to that file's directory. The plan does not require that directory to be the scenario repository, so the claimed second write restriction can apply elsewhere. [Claude Code permission path patterns](https://code.claude.com/docs/en/permissions#how-path-patterns-match)
+PROPOSAL: Specify where the guide settings are installed and generate explicitly anchored runner rules. Verify that each protected destination is covered by the effective rule on its own.
+
+FINDING: F-27
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Design Terminology, Adapter, Assessment helper and Sources and assessment, AC-06, AC-07 and AC-11, Test Plan Fixture repositories, Scenarios and AC-06 and AC-11 proofs, Tasks T24, T26, T28, T30 and T31
+EVIDENCE: The revised design requires a historical source entry and a separate historical entry for each opened export. The scenario finds entries by a case-insensitive substring in `source`, then refers to “the entry” for Search Console without a discriminator. Two valid entries can match. The proof also has no case where a source lists several exports and none opens, though the new design has a distinct outcome for that case.
+PROPOSAL: Give source and export coverage records distinct keys and assert each record by its key. Add a fixture in which all listed exports for a source are refused.
 
 ## Sources
 
