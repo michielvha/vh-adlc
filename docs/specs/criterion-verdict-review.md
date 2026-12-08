@@ -259,8 +259,9 @@ process after the reply arrives.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A spec review dispatched through either route carries the reviewed commit's stated limits and Deferred
+- [x] AC-01: A spec review dispatched through either route carries the reviewed commit's stated limits and Deferred
       entries, whole, under one heading, and `(none)` when the document has neither.
+      Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts` on the branch after T2: `review-scope` JSON, which both routes pass to the reviewer, holds a wrapped paragraph limit and a list-item limit whole and the Deferred body, empty for neither; the command-route prompt holds them under `## Accepted limits for this document`, with `(none)` twice for an empty list. Limitation: the host dispatch passes that JSON by the skill's rule (T6), which no test runs.
 - [ ] AC-02: A spec review reply that holds a blocking record is left pending by the command route with its reason,
       and nothing is stored.
 - [ ] AC-03: With the plugin's pinned convention, a draft with no spec review gets `spec review` as its next step, and
@@ -279,8 +280,9 @@ process after the reply arrives.
       at the revised commit whose findings were not applied, then an acceptance row naming the confirmation pass, and
       `vh-adlc gate planned` passed on that text under the convention pinned at acceptance.
 - [ ] AC-08: The plugin pins the merged companion revision and is at 0.46.0 in both manifests and both catalogs.
-- [ ] AC-09: An implementation review dispatched with a re-check carries the named criteria and the commit it starts
+- [x] AC-09: An implementation review dispatched with a re-check carries the named criteria and the commit it starts
       from in its prompt, and one dispatched without a re-check carries none.
+      Evidence: `bun test tests/vh-adlc/loop/cli.test.ts -t re-check` on the branch after T2: `reviewPrompt` with a re-check holds `- Re-check: AC-02, AC-05, changed since abc1234` and none without; the `review` command with `--recheck AC-03 --since <commit>` hands a stub reviewer that line.
 - [ ] AC-10: The reviewer brief, the spec skill, the review skill and the review protocol apply the one-review rules
       only under a convention that contains `A spec review is one advisory pass.`, and keep today's loop under one that
       does not.
@@ -308,7 +310,8 @@ process after the reply arrives.
 
 - [x] T1 `tests/vh-adlc/loop/review-scope.test.ts`, `tests/vh-adlc/loop/cli.test.ts` - failing tests for the limit list in `review-scope` JSON and the command-route prompt, including `(none)`, and for the re-check lines in an implementation prompt; they fail because neither exists (AC-01, AC-09)
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/loop/cli.test.ts -t "accepted limits|re-check"`: 0 pass, 5 fail, each because `limits` and the re-check lines do not exist yet.
-- [ ] T2 `plugins/vh-adlc/scripts/loop/review-scope.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - `limits` in `reviewScope`, the `## Accepted limits for this document` block in `reviewPrompt`, and the `--recheck` and `--since` inputs of `review`; T1 passes (AC-01, AC-09)
+- [x] T2 `plugins/vh-adlc/scripts/loop/review-scope.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - `limits` in `reviewScope`, the `## Accepted limits for this document` block in `reviewPrompt`, and the `--recheck` and `--since` inputs of `review`; T1 passes (AC-01, AC-09)
+      Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/loop/cli.test.ts`: 33 pass, 0 fail (the 5 T1 tests now pass); `bun test tests/vh-adlc/loop --timeout 60000`: 270 pass, 0 fail.
 - [ ] T3 `vhco-pro/docs: conventions/feature-documents.md` - the companion PR on its own branch from that repository's main: the switch sentence, one advisory spec review, the Acceptance steps, and the rules block without `spec_review_fresh`, with `not spec_review_clean` naming `spec review`; the docs repository's own check passes and the rules block parses (AC-03, AC-04, AC-10)
 - [ ] T4 `tests/vh-adlc/criterion-verdict-review.test.ts` - failing tests: the real binary through the fixture plugin and shim with T3's page seeded as the docs gives `spec review` for a draft with no review, passes `gate planned` with R-1 at X and an acceptance row at Y, and keeps `planned` and `in-progress` passing after a covered change outside the document; the switch and rule-placement checks over the four files and the orchestration reference fail on today's text (AC-03, AC-04, AC-10, AC-11)
 - [ ] T5 `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` - the switched advisory spec review with the limit exception, and the switched criterion-verdict implementation review with the test-adequacy rule, the re-check and at most five findings; today's text kept for older conventions; T4's checks for the brief pass (AC-10, AC-11)

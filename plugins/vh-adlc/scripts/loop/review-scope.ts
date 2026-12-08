@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileCoverage } from "../docs-impact/matching";
 
-export type ReviewScope = { previous: string; diff: string; full: boolean; reason: string };
+/** The accepted limits a spec review does not raise again: Scope's `Not handled:` paragraphs and items, and the Deferred body. */
+export type ReviewLimits = { scope: string[]; deferred: string };
+export type ReviewScope = { previous: string; diff: string; full: boolean; reason: string; limits?: ReviewLimits };
 
 /** The files `vh-adlc knowledge` reads a docs pin from; a change to one moves the conventions a review applies. */
 export const PIN_BRIDGES = ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"];
@@ -44,10 +46,35 @@ export function withoutReviewLog(text: string): string {
   return text.slice(0, start) + (next < 0 ? "" : rest.slice(next));
 }
 
+/** The body of one top-level section, without its heading, or "" when the document has none. */
+function section(text: string, name: string): string {
+  const body = withoutReviewLog(text);
+  const start = body.search(new RegExp(`^## ${name}\\s*$`, "m"));
+  if (start < 0) return "";
+  const rest = body.slice(body.indexOf("\n", start) + 1);
+  const next = rest.search(/^## /m);
+  return (next < 0 ? rest : rest.slice(0, next)).trim();
+}
+
+/** The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. */
+export function reviewLimits(text: string): ReviewLimits {
+  const blocks: string[] = [];
+  let current: string[] = [];
+  const flush = () => { if (current.length) blocks.push(current.join(" ")); current = []; };
+  for (const line of section(text, "Scope").split("\n")) {
+    if (!line.trim()) { flush(); continue; }
+    if (/^\s*[-*] /.test(line)) flush();
+    current.push(line.trim());
+  }
+  flush();
+  return { scope: blocks.filter((block) => block.includes("Not handled:")), deferred: section(text, "Deferred") };
+}
+
 export function reviewScope(repo: string, document: string, commit: string): ReviewScope {
-  const full = (reason: string): ReviewScope => ({ previous: "", diff: "", full: true, reason });
   const at = git(repo, "show", `${commit}:${document}`);
   if (at.code !== 0) throw Error(`${document} does not exist at ${commit}`);
+  const limits = reviewLimits(at.out);
+  const full = (reason: string): ReviewScope => ({ previous: "", diff: "", full: true, reason, limits });
   let previous = "";
   for (const cell of specRows(at.out).reverse()) {
     // A +dirty row reviewed uncommitted work and never counts as a previous review.
@@ -71,7 +98,7 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
     const diff = git(scratch, "diff", "--no-index", "--no-color", "-U3", "a", "b").out
       .replace(/^diff --git a\/a b\/b$/m, `diff --git a/${document} b/${document}`)
       .replace(/^--- a\/a$/m, `--- a/${document}`).replace(/^\+\+\+ b\/b$/m, `+++ b/${document}`);
-    return { previous, diff, full: false, reason: "" };
+    return { previous, diff, full: false, reason: "", limits };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

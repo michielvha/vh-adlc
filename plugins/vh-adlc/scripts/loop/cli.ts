@@ -52,7 +52,7 @@ function need(options: Record<string, string>, name: string): string {
 }
 
 /** The prompt a command-route reviewer receives: the canonical reviewer instructions and the dispatch identity. */
-export function reviewPrompt(input: { repository: string; document: string; commit: string; kind: string; docsRevision: string; binary: string; pluginPin: string; scope?: ReviewScope }, context?: LoopContext): string {
+export function reviewPrompt(input: { repository: string; document: string; commit: string; kind: string; docsRevision: string; binary: string; pluginPin: string; scope?: ReviewScope; recheck?: { criteria: string[]; since: string } }, context?: LoopContext): string {
   const agent = readFileSync(join(PLUGIN, "agents", "vh-adlc-reviewer.agent.md"), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "");
   return `${agent.trim()}
 
@@ -65,13 +65,30 @@ export function reviewPrompt(input: { repository: string; document: string; comm
 - vhco-pro/docs revision: ${input.docsRevision}
 - vh-adlc binary: ${input.binary}
 - Plugin pin: ${input.pluginPin}
-${scopeLines(input.scope)}
+${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
 ${context && context.read.length ? `Repository instructions to check the document against: ${context.read.join(", ")}
 ` : ""}${context && context.lenses.length ? `Declared lenses, each a check whose failure is a finding at the given severity:
 ${context.lensText}
 ` : ""}
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
+${limitLines(input.scope)}`;
+}
+
+/** The accepted limits a spec review does not raise again; an empty list says so. */
+function limitLines(scope?: ReviewScope): string {
+  if (!scope?.limits) return "";
+  const { scope: stated, deferred } = scope.limits;
+  return `
+## Accepted limits for this document
+
+Stated limits in Scope:
+
+${stated.length ? stated.join("\n\n") : "(none)"}
+
+Deferred entries:
+
+${deferred || "(none)"}
 `;
 }
 
@@ -190,7 +207,8 @@ export async function main(argv: string[]): Promise<number> {
     }
     const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",
       document, commit, kind, docsRevision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin"),
-      ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}) }, loopContext(policy));
+      ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
+      ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));
     const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
       scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined });
     console.log(JSON.stringify({ role: route.role, ...outcome }));
