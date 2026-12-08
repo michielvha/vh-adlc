@@ -7,8 +7,10 @@ issue: https://github.com/michielvha/vh-adlc/issues/184
 ## Definition
 
 Outcome: the command route returns `pending` for a reply whose records, after the `MODEL:` and `TARGET:`
-lines, don't open with `FINDING:`, `CRITERION:` or `NO FINDINGS`
-([issue #184](https://github.com/michielvha/vh-adlc/issues/184)). The workstream orchestrator for
+lines, don't open with `FINDING:` or `CRITERION:` and aren't the single line `NO FINDINGS`
+([issue #184](https://github.com/michielvha/vh-adlc/issues/184)). The issue proposed "open with `NO
+FINDINGS`"; R-1 F-03 showed that this lets "NO FINDINGS because the command failed." through, so the
+Definition follows the protocol's single line instead. The workstream orchestrator for
 ledger #179 assigned it on 2026-12-08, folded into the #282 work. Under the Codex 0.174.0 launch stall of
 #282, the route returned `ready` for a reply that had both header lines and then the prose "Review could
 not start", and that prose would have been stored as review records.
@@ -36,9 +38,12 @@ Verification inputs: those files, `tests/vh-adlc/loop/lenses.test.ts`, `tests/vh
 the route with stub replies or share its boundary.
 
 Proposed change: after `parseReply` removes the two header lines and the blank lines after them, it
-returns the error "the reply's records do not open with FINDING:, CRITERION: or NO FINDINGS" unless the
-remaining text starts with one of those three. `runReviewRoute` already turns a `parseReply` error into
-`pending` with that reason and the raw reply.
+returns the error "the reply's records are neither FINDING: or CRITERION: records nor a single NO
+FINDINGS line" unless the remaining text starts with `FINDING:` or `CRITERION:`, or is `NO FINDINGS`
+followed only by whitespace. A separator line of spaces and tabs counts as blank, as it does for the
+record checker (`internal/rules/rules.go`), so a reply that was stored before isn't left pending (R-1
+F-02). `runReviewRoute` already turns a `parseReply` error into `pending` with that reason and the raw
+reply.
 
 Required checks: `bun test tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/lenses.test.ts
 tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/review-scope.test.ts

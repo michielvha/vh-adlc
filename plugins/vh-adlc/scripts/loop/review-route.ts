@@ -269,10 +269,12 @@ export function parseReply(reply: string): { model: string; target: string; reco
   const target = /^TARGET: ([0-9a-f]{7,40})$/.exec(line() ?? "");
   if (!target) return { error: "the reply has no TARGET: line after MODEL:" };
   let rest = reply.slice(at);
-  while (/^\r?\n/.test(rest)) rest = rest.replace(/^\r?\n/, "");
-  // Records open with a record line (review-protocol.md, Records); anything else, such as prose saying the
-  // review could not start, is a failed run with nothing to store (#184).
-  if (!/^(?:FINDING:|CRITERION:|NO FINDINGS)/.test(rest)) return { error: "the reply's records do not open with FINDING:, CRITERION: or NO FINDINGS" };
+  // A line of spaces and tabs is blank here, as it is to the record checker.
+  while (/^[ \t]*\r?\n/.test(rest)) rest = rest.replace(/^[ \t]*\r?\n/, "");
+  // Records are finding or criterion records, or the single NO FINDINGS line (review-protocol.md, Records).
+  // Anything else, such as prose saying the review could not start, is a failed run with nothing to store (#184).
+  if (!/^(?:FINDING:|CRITERION:)/.test(rest) && rest.trimEnd() !== "NO FINDINGS")
+    return { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" };
   return { model: model[1]!, target: target[1]!, records: rest };
 }
 
