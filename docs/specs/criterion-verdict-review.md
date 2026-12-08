@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Renewed acceptance at a3d04bc naming R-4 (orchestrator decision under the owner's delegation); implementation resumes."
+status: in-progress
+status_description: "Being built on feat/criterion-verdict-review after the renewed acceptance. T8 to T11 wait for #282."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 branch: feat/criterion-verdict-review
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
