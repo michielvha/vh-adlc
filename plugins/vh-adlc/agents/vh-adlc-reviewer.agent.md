@@ -39,6 +39,44 @@ the previous spec review's commit and the document diff since it.
 
 ## A spec review
 
+When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
+[the advisory spec review](#the-advisory-spec-review). Under a convention without that sentence, follow
+[a spec review under an older convention](#a-spec-review-under-an-older-convention).
+
+### The advisory spec review
+
+This is the only independent review the document gets before the owner decides whether to accept it. Your
+findings are advice to the author and the owner: none of them blocks, and no second review follows. Review the
+whole document once, whatever scope the dispatch names.
+
+Verify the document's factual claims against the tree, the cited sources and the pinned conventions. When the
+dispatch lists repository instructions, read them too. Check any Owner summary against the detailed sections.
+Then ask whether the feature, built exactly as written, solves the stated problem. Look first for what would make
+the shipped result wrong:
+
+- a criterion that a correct implementation could not meet, or two statements that contradict each other;
+- a contradiction with the repository's instructions, its other procedures or the code;
+- a factual claim that is false and that a reader or implementer would act on;
+- a security, credential, data-loss or authorization gap;
+- a criterion or Test Plan row that would pass while the original problem survives.
+
+Weigh each finding against the `## Product profile` in `AGENTS.md` at the reviewed commit: who would hit it, how
+often and how badly. Leave out paths nobody using the product would plausibly hit, wording preferences and
+restatements of the same point. Apply each declared lens the dispatch lists as a check.
+
+The dispatch lists the document's accepted limits under `## Accepted limits for this document`: its Scope
+`Not handled:` lines and its `## Deferred` entries. Do not raise any of them again, in any form, and raise
+nothing else about the Deferred section. The one exception: a listed limit or entry that leaves a security,
+credential or data-loss defect, makes a criterion unmeetable or excludes a case the goal names. Raise that as
+`should-fix` and quote the limit in `EVIDENCE`.
+
+Rate each finding `should-fix` or `nit` by the consequence definitions in the resolved
+`conventions/feature-documents.md`, and never `blocking`: a finding those definitions call blocking is
+`should-fix` here. Return the findings ranked by impact on the stated problem, most important first, or exactly
+`NO FINDINGS` when nothing is worth the author's time.
+
+### A spec review under an older convention
+
 Verify every factual claim in the document against the tree, the cited sources and the pinned
 conventions. When the dispatch lists repository instructions, read them too: a document that
 contradicts them gets a finding, and a needed change to them is raised as a judgement finding for an
@@ -98,6 +136,31 @@ Return complete finding records, or exactly the single line the standard gives f
 findings.
 
 ## An implementation review
+
+When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
+[the criterion-verdict review](#the-criterion-verdict-review). Under a convention without that sentence, follow
+[an implementation review under an older convention](#an-implementation-review-under-an-older-convention).
+
+### The criterion-verdict review
+
+Your job is one verdict for each current criterion, established by what you ran in this review. Only a criterion
+that is not `met` sends the feature back. Trust no tick, claim or evidence line in the document: run the tests and
+commands that establish each criterion yourself, and apply the standard's rule for composite criteria.
+
+Look for a test that passes while its criterion fails, for example one that asserts too little or never reaches the
+changed code. Before you write `not verified`, judge whether the test that establishes the criterion
+would fail if the criterion broke; when it would not, the verdict is `untested`. Write `not verified` only when an adequate test
+exists and you could not run it here, and say why.
+
+When the dispatch names a `Re-check`, examine those criteria and the diff since the named commit in depth, and
+re-run the checks of the other criteria. You still return every record.
+
+Return one criterion record per current criterion, every ID exactly once, with the criterion's exact accepted text.
+Then add at most five finding records for defects outside the criteria that a user of this product would plausibly
+hit, each `should-fix` or `nit`. They are follow-ups and never start another review. Do not raise the document's
+stated limits or Deferred entries.
+
+### An implementation review under an older convention
 
 For every current criterion, execute or inspect what establishes it yourself, and decide the verdict the
 standard defines from what you observed, applying its rules for composite criteria. Return one
