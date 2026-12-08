@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "R-7, the third review: AC-01 and AC-10 not met; AC-02, AC-05 and AC-06 not verified in a sandboxed reviewer. Stopped for the orchestrator, as agreed."
+status_description: "AC-01, AC-02, AC-05, AC-06 and AC-10 residualised on #285 by the owner's choice; gate complete needs a fresh implementation review after the R-7 fixes."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 branch: feat/criterion-verdict-review
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
@@ -270,10 +270,12 @@ process after the reply arrives.
 - [ ] AC-01: A spec review dispatched through either route carries the reviewed commit's stated limits and Deferred
       entries, whole, under one heading, and `(none)` when the document has neither.
       Evidence: R-7: not met. Two `Not handled:` items nested under one parent bullet, with a supported behaviour between them, came back as one limit that included the supported behaviour.
+      Residual: https://github.com/michielvha/vh-adlc/issues/285
 - [ ] AC-02: Under a convention that contains `A spec review is one advisory pass.`, a spec review reply that holds a
       blocking record is left pending by the command route with its reason, and nothing is stored; under a convention
       without that sentence the same reply is `ready`.
       Evidence: R-7: not verified. The reviewer could not run `review-route.test.ts` inside its own macOS sandbox (`sandbox_apply: Operation not permitted`).
+      Residual: https://github.com/michielvha/vh-adlc/issues/285
 - [x] AC-03: With the plugin's pinned convention, a draft with no spec review gets `spec review` as its next step, and
       a draft whose one spec review at X holds should-fix findings moves to `planned` once an acceptance row at a later commit Y names that review, without another review, where Y changes the normative baseline from X.
       Evidence: `bun test tests/vh-adlc/criterion-verdict-review.test.ts` after the renewed acceptance, at the T13 follow-up commit, with the pinned `5e8e154d` seeded through `--docs-source`: next is `spec review` for a draft with no review; `gate planned` passes with R-1 at X holding a should-fix record and an acceptance row at a later Y whose Design differs from X; the same document fails planned on `spec_review_fresh` under `1fbe501`.
@@ -285,10 +287,12 @@ process after the reply arrives.
       blocking record, reports the unmeetable criterion, does not raise the harmless limit, and raises the credential
       limit as should-fix with the limit quoted.
       Evidence: R-5: not verified. The reviewer could not rerun the command route inside its own macOS sandbox; the stored reply met the row under `review check` and `check.ts spec`.
+      Residual: https://github.com/michielvha/vh-adlc/issues/285
 - [ ] AC-06: Run once through the configured route on a fixture implementation whose test for one criterion passes
       while that criterion fails, the reviewer returns that criterion as `untested` or `not met`, one record per
       criterion, and at most five findings.
       Evidence: R-5: not verified. The same sandbox preflight stopped the rerun; the stored reply met the row under `review check` and `check.ts implementation`.
+      Residual: https://github.com/michielvha/vh-adlc/issues/285
 - [x] AC-07: This document's Review Log holds, before its first acceptance, R-1 and R-2 with their findings applied
       and R-3, whose findings were not applied to the normative baseline, then an acceptance row naming R-3;
       `vh-adlc gate planned` passed on that text under the convention pinned then. After its one normative revision
@@ -303,6 +307,7 @@ process after the reply arrives.
       only under a convention that contains `A spec review is one advisory pass.`, and keep today's loop under one that
       does not.
       Evidence: R-7: not met. `references/review-protocol.md` still tells the reviewer to apply the computed scope whenever the convention defines scoped re-review, which conflicts with the advisory brief's whole-document pass.
+      Residual: https://github.com/michielvha/vh-adlc/issues/285
 - [x] AC-11: Under the companion convention, the spec skill, review skill, review protocol and orchestration reference
       state the one-review rules (one advisory spec review, findings never block, one re-check review, the owner's yes
       before a third), and the convergence trigger, the drift re-review and "only a new pass clears a blocking pass"
