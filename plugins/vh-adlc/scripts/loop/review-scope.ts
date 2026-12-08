@@ -56,18 +56,23 @@ function section(text: string, name: string): string {
   return (next < 0 ? rest : rest.slice(0, next)).trim();
 }
 
-/** The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. */
+/**
+ * The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. Every
+ * list marker, numbered or not, starts an item, and an indented line belongs to the item above it, even after
+ * a blank line.
+ */
 export function reviewLimits(text: string): ReviewLimits {
-  const blocks: string[] = [];
-  let current: string[] = [];
-  const flush = () => { if (current.length) blocks.push(current.join(" ")); current = []; };
+  const blocks: { lines: string[]; item: boolean }[] = [];
+  let gap = true;
   for (const line of section(text, "Scope").split("\n")) {
-    if (!line.trim()) { flush(); continue; }
-    if (/^\s*[-*] /.test(line)) flush();
-    current.push(line.trim());
+    if (!line.trim()) { gap = true; continue; }
+    const item = /^\s*(?:[-*+]|\d+[.)])\s/.test(line), current = blocks.at(-1);
+    if (!item && current && (!gap || (current.item && /^\s/.test(line)))) current.lines.push(line.trim());
+    else blocks.push({ lines: [line.trim()], item });
+    gap = false;
   }
-  flush();
-  return { scope: blocks.filter((block) => block.includes("Not handled:")), deferred: section(text, "Deferred") };
+  const scope = blocks.map((block) => block.lines.join(" ")).filter((block) => block.includes("Not handled:"));
+  return { scope, deferred: section(text, "Deferred") };
 }
 
 export function reviewScope(repo: string, document: string, commit: string): ReviewScope {

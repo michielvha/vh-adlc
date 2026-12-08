@@ -356,7 +356,8 @@ process after the reply arrives.
 
 - [x] T14 `tests/vh-adlc/loop/review-scope.test.ts` - failing tests from R-5: a stated limit followed by a numbered Scope item stays whole and alone, and a bulleted limit keeps its indented continuation, including one after a blank line; they fail on today's parser (AC-01)
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts -t "numbered item"`: 0 pass, 1 fail; today's parser runs "1. Greets in English. 2. Greets once per call." into the first limit and drops the continuation after the blank line, as R-5 found.
-- [ ] T15 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` starts a block at every list marker, numbered ones too, and keeps indented lines with the item above them; T14 passes (AC-01)
+- [x] T15 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` starts a block at every list marker, numbered ones too, and keeps indented lines with the item above them; T14 passes (AC-01)
+      Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/loop/cli.test.ts`: 34 pass, 0 fail (T14 failed at `cd446720`); `bun test tests/vh-adlc/loop --timeout 60000`: 276 pass, 0 fail.
 - [ ] T16 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - the acceptance item names the commit offered for acceptance and its reply uses that commit, with the advisory review named separately, as Design's acceptance row requires (R-5 F-01); `direct-operation-compatibility.test.ts` moves its spec baseline after it and passes
 
 ## Open Questions
