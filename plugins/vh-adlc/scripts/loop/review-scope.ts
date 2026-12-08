@@ -59,23 +59,26 @@ function section(text: string, name: string): string {
 /**
  * The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. A list
  * item, numbered or not, owns every following line indented deeper than its marker, nested items and lines after
- * a blank line included. A heading is a block of its own, and a blank line ends a paragraph.
+ * a blank line included, except a nested item that opens with `Not handled:`, which is a limit of its own. A
+ * heading is a block of its own, a blank line ends a paragraph, and a line that opens a limit starts one.
  */
 export function reviewLimits(text: string): ReviewLimits {
   type Block = { lines: string[]; kind: "item" | "paragraph" | "heading"; indent: number };
   const blocks: Block[] = [];
+  const open: Block[] = []; // the list items a deeper line can still belong to, innermost last
   let gap = true;
   for (const line of section(text, "Scope").split("\n")) {
     if (!line.trim()) { gap = true; continue; }
-    const indent = line.length - line.trimStart().length, current = blocks.at(-1);
-    const marker = /^\s*(?:[-*+]|\d+[.)])\s/.test(line), heading = /^\s{0,3}#{1,6}\s/.test(line);
-    // A line that opens with a limit starts one, even with no blank line before it.
-    const opensLimit = line.trimStart().startsWith("Not handled:");
-    if (current?.kind === "item" && indent > current.indent) current.lines.push(line.trim());
-    else if (heading) blocks.push({ lines: [line.trim()], kind: "heading", indent });
-    else if (marker) blocks.push({ lines: [line.trim()], kind: "item", indent });
-    else if (current && !gap && !opensLimit && current.kind !== "heading") current.lines.push(line.trim());
-    else blocks.push({ lines: [line.trim()], kind: "paragraph", indent });
+    const indent = line.length - line.trimStart().length, body = line.trim();
+    const marker = /^(?:[-*+]|\d+[.)])\s/.exec(body), heading = /^\s{0,3}#{1,6}\s/.test(line);
+    const opensLimit = (marker ? body.slice(marker[0].length) : body).trimStart().startsWith("Not handled:");
+    while (open.length && open.at(-1)!.indent >= indent) open.pop();
+    const owner = open.at(-1), last = blocks.at(-1);
+    if (heading) { blocks.push({ lines: [body], kind: "heading", indent }); open.length = 0; }
+    else if (owner && !(marker && opensLimit)) owner.lines.push(body);
+    else if (marker) { const item: Block = { lines: [body], kind: "item", indent }; blocks.push(item); open.push(item); }
+    else if (last && !gap && !opensLimit && last.kind !== "heading") last.lines.push(body);
+    else { blocks.push({ lines: [body], kind: "paragraph", indent }); open.length = 0; }
     gap = false;
   }
   const scope = blocks.map((block) => block.lines.join(" ")).filter((block) => block.includes("Not handled:"));
