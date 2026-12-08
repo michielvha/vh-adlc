@@ -59,8 +59,9 @@ advice, and the gates no longer need a fresh spec review once the owner has acce
 pins that revision and moves to 0.46.0.
 
 The cost the owner accepted with the evaluation: the new model caught fewer hardening and test gaps (5 against 16).
-The test-adequacy rule above is the planned answer to part of that, and it is untested. Q1 asks whether maintenance
-reviews change too.
+The test-adequacy rule above is the planned answer to part of that, and it is untested. Maintenance reviews stay as
+they are: in the evaluation's one maintenance comparison, today's brief caught both defects and the verdict brief
+neither (orchestrator decision under the owner's delegation, 2026-12-08).
 
 Proof is planned, not observed: unit tests for the dispatch and the command route, the binary's gate and next step on
 fixture documents with the companion convention, two recorded reviewer runs, and this document's own Review Log, which
@@ -114,7 +115,9 @@ In scope:
 Out of scope:
 
 - The binary. No condition changes; only the rules block that composes them does.
-- Maintenance reviews, unless Q1 says otherwise.
+- Maintenance reviews: `references/maintenance-review.md` keeps today's brief. At #226 `53c8f57f` it caught both
+  defects where the verdict brief caught neither
+  ([decision, 2026-12-08](https://github.com/michielvha/vh-adlc/issues/270#issuecomment-7500327581)).
 - Filing advice findings as issues automatically. Filing keeps today's authority rules.
 - Re-reviewing finished features under the new model.
 
@@ -243,18 +246,7 @@ None yet; written once the document is planned.
 
 ## Open Questions
 
-### Q1: Should maintenance reviews also move to the verdict model in this feature?
-
-**Recommendation:** A. Keep maintenance reviews as they are; the evaluation's one maintenance comparison favoured
-today's brief, which caught both defects at `53c8f57f` where the verdict brief caught neither.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Features only** | A smaller change; maintenance keeps the brief that did better on its one test case | Maintenance loops stay open-ended; a later feature can change them |
-| **B. Features and maintenance** | One review model everywhere | `references/maintenance-review.md` and its record rules change too, on the weakest evidence |
-
-**Why this is yours:** the evaluation's recommendation did not separate the two, and it changes which work the new
-model covers.
+None.
 
 ## Review Log
 
