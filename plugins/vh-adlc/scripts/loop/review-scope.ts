@@ -57,18 +57,25 @@ function section(text: string, name: string): string {
 }
 
 /**
- * The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. Every
- * list marker, numbered or not, starts an item, and an indented line belongs to the item above it, even after
- * a blank line.
+ * The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. A list
+ * item, numbered or not, owns every following line indented deeper than its marker, nested items and lines after
+ * a blank line included. A heading is a block of its own, and a blank line ends a paragraph.
  */
 export function reviewLimits(text: string): ReviewLimits {
-  const blocks: { lines: string[]; item: boolean }[] = [];
+  type Block = { lines: string[]; kind: "item" | "paragraph" | "heading"; indent: number };
+  const blocks: Block[] = [];
   let gap = true;
   for (const line of section(text, "Scope").split("\n")) {
     if (!line.trim()) { gap = true; continue; }
-    const item = /^\s*(?:[-*+]|\d+[.)])\s/.test(line), current = blocks.at(-1);
-    if (!item && current && (!gap || (current.item && /^\s/.test(line)))) current.lines.push(line.trim());
-    else blocks.push({ lines: [line.trim()], item });
+    const indent = line.length - line.trimStart().length, current = blocks.at(-1);
+    const marker = /^\s*(?:[-*+]|\d+[.)])\s/.test(line), heading = /^\s{0,3}#{1,6}\s/.test(line);
+    // A line that opens with a limit starts one, even with no blank line before it.
+    const opensLimit = line.trimStart().startsWith("Not handled:");
+    if (current?.kind === "item" && indent > current.indent) current.lines.push(line.trim());
+    else if (heading) blocks.push({ lines: [line.trim()], kind: "heading", indent });
+    else if (marker) blocks.push({ lines: [line.trim()], kind: "item", indent });
+    else if (current && !gap && !opensLimit && current.kind !== "heading") current.lines.push(line.trim());
+    else blocks.push({ lines: [line.trim()], kind: "paragraph", indent });
     gap = false;
   }
   const scope = blocks.map((block) => block.lines.join(" ")).filter((block) => block.includes("Not handled:"));

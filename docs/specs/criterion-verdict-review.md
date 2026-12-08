@@ -363,7 +363,8 @@ process after the reply arrives.
 
 - [x] T17 `tests/vh-adlc/loop/review-scope.test.ts` - failing test from R-6: a bulleted limit keeps its nested bullets and the paragraph after them inside the item, and a `###` heading inside Scope never joins a limit; it fails on the T15 parser (AC-01)
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts -t "nested items"`: 0 pass, 1 fail; the T15 parser cuts the nested limit at its first line and runs `### Supported uses` into the last limit, as R-6 found.
-- [ ] T18 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` gives a list item every following line indented deeper than its marker, blank lines included, and makes a heading its own block; T14 and T17 pass (AC-01)
+- [x] T18 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` gives a list item every following line indented deeper than its marker, blank lines included, and makes a heading its own block; T14 and T17 pass (AC-01)
+      Evidence: `bun test tests/vh-adlc/loop --timeout 60000`: 278 pass, 0 fail (T17 failed at `6ff46cd0`). A sweep of `reviewLimits` over all 61 specs in `docs/specs` found consecutive wrapped limits run together in two of them; a third test case for that failed first, and with the fix every spec's limit count matches its `Not handled:` lines (64 limits).
 
 ## Open Questions
 

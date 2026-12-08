@@ -243,6 +243,20 @@ Not handled: a last limit, because a reason (R-2 F-01).`;
     ]);
   });
 
+  // Found by running the parser over docs/specs: consecutive wrapped limits with no blank line between them.
+  test("keeps consecutive limits apart when no blank line separates them", () => {
+    const scopeText = `The command greets people.
+Not handled: a first limit, because a reason that
+wraps onto a second line (R-1 F-01).
+Not handled: a second limit, because another reason (R-1 F-02).`;
+    const { root, sha } = at(scopeText, null);
+    const s = scope(root, sha) as unknown as { limits: Limits };
+    expect(s.limits.scope).toEqual([
+      "Not handled: a first limit, because a reason that wraps onto a second line (R-1 F-01).",
+      "Not handled: a second limit, because another reason (R-1 F-02).",
+    ]);
+  });
+
   test("is empty when the document has neither", () => {
     const { root, sha } = at("The command greets people.", null);
     const s = scope(root, sha) as unknown as { limits: Limits };
