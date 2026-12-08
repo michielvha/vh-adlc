@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "R-1 and R-2 applied; one confirmation pass and the owner's acceptance are next."
+status_description: "R-1 and R-2 applied; R-3 confirmation pass recorded; waiting on the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
 covers:
@@ -316,7 +316,8 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-08 | R-1 | spec | `4f7fbdd` | claude-opus-5-5 | procedural | Advisory pass on the Claude host (the Codex route hung; orchestrator decision); 4 should-fix, 1 nit |
-| 2026-12-08 | R-2 | spec | `906ff9b` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit, recorded and not applied |
+| 2026-12-08 | R-2 | spec | `906ff9b` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit; recorded, then applied in `444ee65` on the orchestrator's decision |
+| 2026-12-08 | R-3 | spec | `444ee65` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host; 2 should-fix, recorded and not applied; F-02's Review Log correction applied to the R-2 row |
 
 ### R-1
 
@@ -398,6 +399,22 @@ SEVERITY: nit
 WHERE: covers, Scope ("The tests bound to the removed rules")
 EVIDENCE: tests/vh-adlc/scenarios/run.ts:1185 ("the blocking pass makes the session run pass 2 itself", S16.nits) and :1915 (a scenario that runs "the drift re-review"), and tests/vh-adlc/replay/live.ts:56 ("answer a proportionality question with \"keep going\"") encode the removed rules but are not in covers.
 PROPOSAL: Add these files to covers, or state that the headless scenarios and replay prompts stay as history.
+
+### R-3
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (Spec review, Convention switch), Acceptance Criteria (AC-02, AC-10), Test Plan (AC-02 row)
+EVIDENCE: Design, Convention switch: "The reviewer brief, the spec skill, the review skill and the review protocol apply the rules below only when the resolved `conventions/feature-documents.md` contains that sentence. Otherwise they keep today's text: open-ended spec reviews with blocking findings". Design, Spec review: "A reply that holds a `SEVERITY: blocking` record for a spec review is a reviewer error. The command route returns `pending` ... and stores nothing." This check sits in `review-route.ts`, which is not among the switched files. AC-02 is unconditional, and AC-10 lists only the brief, the two skills and the protocol. The AC-02 row tests only a blocking spec reply (pending) and an implementation reply (ready), with no older-convention case. Under an older resolved convention (any consumer still on 1fbe501, and this repository until AC-08 lands), the unchanged old brief legitimately returns blocking spec findings. The command route would then refuse to store every such pass, so today's loop cannot record a blocking review. That breaks the "keep today's loop" promise behind R-2 F-01 and the product profile's "correctness of the gates other projects rely on". The route already receives `docsRevision` (plugins/vh-adlc/scripts/loop/cli.ts:55), so it can read the resolved page.
+PROPOSAL: Make the command route's blocking-record check apply only when the resolved convention contains `A spec review is one advisory pass.`, and say so in Design and AC-02 (or AC-10). Add a row case where a blocking spec reply under an older convention stays `ready`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Review Log (R-2 row), Acceptance Criteria (AC-07)
+EVIDENCE: The R-2 row Outcome reads "Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit, recorded and not applied". The frontmatter says "R-1 and R-2 applied", the Owner summary says "the orchestrator chose to apply R-2 too", and R-2 F-01 to F-06 visibly changed Design, AC-05, AC-10, AC-11, the Test Plan and covers. AC-07 requires "one advisory spec review, then one confirmation pass with the same brief at the revised commit whose findings were not applied, then an acceptance row naming the confirmation pass". With R-2 recorded as an unapplied confirmation pass while it was in fact applied, an implementation reviewer checking AC-07 against the log finds two "confirmation passes" and a false outcome. Two careful reviewers could return different verdicts, and a `not met` there would start the extra review round this feature is meant to remove.
+PROPOSAL: Correct the R-2 row Outcome to say its findings were applied (the Review Log is outside the baseline, so R-3 stays fresh). Record R-3 as the confirmation pass whose findings are not applied, so the log reads, for AC-07, as one applied advisory sequence, then that confirmation pass, then the acceptance row.
 
 ## Sources
 
