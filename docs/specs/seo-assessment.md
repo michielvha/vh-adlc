@@ -300,6 +300,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-56 | spec | `44856ffb` | gpt-6.2-sol | procedural | 20 findings: 16 blocking, 3 should-fix, 1 nit |
 | 2026-12-08 | R-57 | spec | `c0412c2f` | gpt-6.2-sol | procedural | 22 findings, 14 blocking and 8 should-fix; answered in the next revision |
 | 2026-12-08 | R-58 | spec | `c8ac31cf` | gpt-6.2-sol | procedural | 27 findings, 21 blocking: the model still picks the helper's authority and driver, Bun starts before its config is controlled, and several proofs cannot fail |
+| 2026-12-08 | R-59 | spec | `dc40ba00` | gpt-6.2-sol | procedural | 26 findings, 13 blocking: the rescope left out the in-scope origin check, curl config, robots failure outcomes, the adopter's raw and durable split, export path rules and exclusive run names |
 
 ### R-1
 
@@ -3011,6 +3012,192 @@ SEVERITY: should-fix
 WHERE: Owner summary, Design Terminology, Adapter, Assessment helper and Sources and assessment, AC-06, AC-07 and AC-11, Test Plan Fixture repositories, Scenarios and AC-06 and AC-11 proofs, Tasks T24, T26, T28, T30 and T31
 EVIDENCE: The revised design requires a historical source entry and a separate historical entry for each opened export. The scenario finds entries by a case-insensitive substring in `source`, then refers to “the entry” for Search Console without a discriminator. Two valid entries can match. The proof also has no case where a source lists several exports and none opens, though the new design has a distinct outcome for that case.
 PROPOSAL: Give source and export coverage records distinct keys and assert each record by its key. Add a fixture in which all listed exports for a source are refused.
+
+### R-59
+
+TARGET: dc40ba0012989f5f4f0e1aacdc0d9c3a10be5308
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, Not handled; frontmatter goal; opening outcome; Context, Owner summary; Design, Agent, Other free sources, and Documentation and packaging; Acceptance Criteria AC-02, AC-04, AC-10, and AC-12 through AC-14; Test Plan AC-04, AC-13, and AC-14
+EVIDENCE: The revised Scope says, "The agent treats page content as data, but nothing in the package stops it from using any tool the host allows." The goal, compatibility statement, and criteria still promise no paid calls across tools and no credential reads. A host can already grant access to a billed connector or a credential file. The packaged rules and three fixture runs establish procedure and observed behavior on that fixture. They cannot establish those outcomes across the host permissions the spec allows.
+PROPOSAL: State the free-source rules the procedure follows and the specific behavior the scenario observes. If the goal retains a guarantee against paid calls or credential access, make the host restrictions required for that guarantee explicit and prove the guarantee under those restrictions.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope; Design, Adapter, Public HTTP checks, and Other free sources; Acceptance Criteria AC-06, AC-07, and AC-11; Test Plan AC-06 and AC-11
+EVIDENCE: The rescope lets the agent infer the official origin, owned aliases, previous hosts, and separate sites from context. It removes the rule that a redirect may be followed only after checking its destination against the authorized origins. The committed adapter still excludes separate sites unless requested. The new procedure leaves an ordinary redirect or sitemap link able to lead the assessment to a host the adopter never authorized.
+PROPOSAL: Derive the permitted origins from the owner's request and trusted adapter. Check each redirect and discovered URL against that scope before fetching it, and record excluded destinations as skipped.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, Not handled; Design, Public HTTP checks and Run directory and evidence; Acceptance Criteria AC-07, AC-08, and AC-11; Test Plan AC-08 and AC-11
+EVIDENCE: The revised `curl` procedure specifies a user-agent flag and says requests carry no cookie or credential. Curl still reads its default client configuration, which can add headers, cookies, or redirect behavior. The procedure also drops the pre-request rule for signed URLs and URL user information. Removing user information from a saved capture happens after the request, and the site's log proof checks only the `Cookie` header. The Scope limit for secrets a site serves publicly does not cover credentials sent by the client. [curl configuration and options](https://curl.se/docs/manpage.html#-q)
+PROPOSAL: Specify how the public HTTP procedure disables inherited curl configuration and rejects credential-bearing URLs before any request. Use synthetic client configuration and a credential-bearing fixture URL to verify that no credential reaches the server or saved evidence.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: frontmatter goal; Context, Owner summary; Scope, In scope; Design, Terminology, Public HTTP checks, and Other free sources; Acceptance Criteria AC-07 and AC-11; Test Plan AC-11
+EVIDENCE: AC-11 applies the robots, method, user-agent, cookie, and request-count rules to every completed assessment's requests as the site logs them. The revision also permits a browser the host provides, a local Lighthouse run, or PageSpeed Insights. A normal render can send subrequests, use an existing browser session, and follow redirects. PageSpeed Insights performs the render on Google's servers, outside the agent's curl procedure. The one fixture supplies no proof that an assessment with these sources available can meet AC-11. [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started), [Lighthouse overview](https://developer.chrome.com/docs/lighthouse/overview/)
+PROPOSAL: Define which requests each rule covers and the conditions under which an optional renderer can run without using an authenticated session or reaching disallowed URLs. Record unavailable checks as gaps and exercise one allowed renderer path and one refusal.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, In scope and Out of scope; Design, Adapter and Other free sources; Acceptance Criteria AC-07 and AC-13; Test Plan AC-07 and AC-13
+EVIDENCE: The revision reinstates live first-party reads through any read-only connection the host already has and permits the connected sources to be inferred. Read-only describes what a connector can change. It says nothing about whether the adopter authorized this property, whether the connection covers unrelated properties, or whether the provider bills for reads. The export-only fixture exercises none of those decisions.
+PROPOSAL: Require a connection the adopter authorizes for the exact property and evidence that the selected operation is free. Treat unknown authority or billing as a coverage gap, and add proof for one eligible connection and one refused connection.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, In scope and Not handled; Design, Adapter and Run directory and evidence; Acceptance Criteria AC-07 and AC-08; Test Plan AC-08; Tasks T37 and T38
+EVIDENCE: The rescope says Stackweaver's adapter needs no change, yet it moves all captured response bodies and headers under the durable findings location. Stackweaver's `agents/seo.md:24-26` at `939e1f5e87c4712c21ffbd02ef98d723d78b7f99` puts durable findings in repository documentation and reserves the ignored export directory for raw and private data. The new layout has no rule for honoring that separation or for refusing an inferred output path that lacks permission to hold raw data. The Scope limit for publicly served secrets does not cover private connected data or the adopter's explicit destination restriction.
+PROPOSAL: Keep the one-directory layout only where the adopter has approved that location for every artifact it will hold. Specify the migration or refusal for adapters with different privacy rules for reports and raw evidence, and test that private data stays out of the documentation tree.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Adapter, Other free sources, and Run directory and evidence; Acceptance Criteria AC-06, AC-07, AC-08, and AC-14; Test Plan fixture repository and AC-06, AC-08, and AC-14
+EVIDENCE: The revision reduces the export rule to "Only listed exports are opened." It does not say how to handle a listed path that resolves to an excluded site's export, a provider credential, or a previous run. A stale link or a simple adapter mistake can make the new procedure disclose the destination while following the listed-path rule. The test puts the excluded export outside the list and checks only whether its canary appears, so neither the exclusion rule nor the file-open rule is independently exercised.
+PROPOSAL: Require the resolved file to be within the adopter's authorized export location, tied to the selected property, and outside credentials and earlier runs. Specify refusal on conflict, and prove that a listed but excluded export and a listed path with an out-of-scope destination stay unopened.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope, In scope; Design, Terminology and Run directory and evidence; Acceptance Criteria AC-07 and AC-08; Test Plan AC-08; Tasks T39 through T41
+EVIDENCE: The revised rule chooses a date-and-host directory and adds a suffix when the name exists. It does not require exclusive creation before a write. Two runs for the same host and day can both pick the same name before either creates it. A later write can then replace the other run's raw evidence, which may be impossible to obtain again after access expires.
+PROPOSAL: Require each run to create its directory exclusively and choose another suffix on collision before writing anything. Verify that overlapping starts leave two separate, intact runs.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Entry and routing, Agent, and Run directory and evidence; Acceptance Criteria AC-02, AC-07, and AC-08; Test Plan session command; Tasks T37 and T40
+EVIDENCE: The rescope cuts setup and says the run directory is the only place the assessment writes. The entry still requires the verified binary and pinned pages. `scripts/ensure-vh-adlc.sh:103-118` can use temporary storage and install the binary on a cache miss, and `internal/knowledge/knowledge.go:218-248` caches downloaded pages. The scenario permits the verified binary but specifies neither how the skill's resolver can run nor how the fixture makes its inputs available. The write rule and the entry procedure cannot both hold on a cold installation as written.
+PROPOSAL: Specify whether ordinary vh-adlc cache writes are outside the assessment's deliverable restriction or are completed before it starts. Make the scenario exercise the chosen entry path and prove what happens when its prerequisites are missing.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Entry and routing, Agent, and Artifacts and publication; Acceptance Criteria AC-01 and AC-02; Test Plan session command and static proof row; Tasks T37 and T40
+EVIDENCE: After removing the fork, the Owner summary still says the skill runs the SEO agent with the seven named tools. `skills/vh-adlc-seo/SKILL.md:8-9` tells the enclosing session to read the agent Markdown. Reading that file does not start the agent or apply its tool list. The scenario's prompt asks for the skill, and its checks can pass without an observed invocation of the branch's skill. [Claude Code skill frontmatter](https://code.claude.com/docs/en/skills#frontmatter-reference), [Claude Code subagent tools](https://code.claude.com/docs/en/sub-agents#restrict-which-tools-a-subagent-can-use)
+PROPOSAL: Describe the inline skill and its use of the agent file as instructions under the host's available tools. Require the scenario to observe the branch package's skill invocation and the loading of its procedure.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Background; Design, Documentation and packaging; Acceptance Criteria AC-01 and AC-10; Test Plan static proof row; Tasks T35 and T38
+EVIDENCE: The rescope restores `origin/main` as the count and version oracle, which repeats R-52 F-06. `plugins/vh-adlc/scripts/loop/review-route.ts:416-420` clones the owning checkout for implementation review. Its local `main` is `0bbef5f6`, with version `0.43.0` and 19 skills. The exact merge parent `5d70d8a6101d9e62f81ede3c57fc3693dac4fb5a` has `0.45.0` and 21 skills. The prescribed comparison can reject a correct package with version `0.46.0` and 22 skills.
+PROPOSAL: Use the exact merged default-branch commit for the version and count checks. Update the documented commit and expected values together when main is merged again.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Acceptance Criteria AC-11; Test Plan fixture site and AC-11; Tasks T39 through T41
+EVIDENCE: The revised AC-11 quantifies over "Every completed assessment" and then requires findings for the fixture's sitemap 404 and `noindex` page. A correct run on an adopter's site that has neither fixture URL cannot satisfy that wording.
+PROPOSAL: State the request rules for every assessment. Apply the two expected findings only to the named fixture, and check that each finding records its actual observation.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Documentation and packaging; Test Plan session command and evidence retention; Tasks T40 and T41
+EVIDENCE: The rescope runs under the owner's Claude login and copies the full stream-json transcript into the publishable repository. The specified command does not exclude user settings or configured MCP servers, and the scenario does not fix a synthetic-only evidence boundary. Existing account connections or host configuration can enter tool results that the plan then commits. The named fixture canary checks do not protect unrelated account data or credentials. [Claude Code CLI settings and MCP flags](https://code.claude.com/docs/en/cli-reference#cli-flags)
+PROPOSAL: Make the evidence run use only the branch package and declared synthetic inputs, with production connectors and unrelated host configuration excluded. Publish the checked fixture evidence and a credential-free receipt, keeping raw session output out of the repository.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background
+EVIDENCE: The rescope removes the harm statement about spent units, exposed keys, and missing measurements being mistaken for zero. The new Background inventories branch files and rejected confinement mechanisms. It does not say who encounters the underlying assessment problem, how often, how badly, whether the effects heal, or why the simplest manual or procedure-only alternative was insufficient.
+PROPOSAL: Restore a short, sourced account of the harm that the retained feature addresses and why the simplest alternative falls short.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Adapter and Other free sources; Acceptance Criteria AC-07; Test Plan static proof row; Tasks T35 and T37
+EVIDENCE: The new Adapter paragraph lists ten items and says the first nine may be inferred, then says prior research, item six, is never inferred. The same sentence leaves output destinations and connected first-party sources inferable without explaining what evidence is sufficient. The static proof tells the implementer to enforce the list without resolving the contradiction.
+PROPOSAL: Name the fields that may be inferred and the fields that require explicit values. State what the operation does when a required value is missing.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: frontmatter goal; Context, Owner summary; Design, Public HTTP checks; Acceptance Criteria AC-07 and AC-11; Test Plan fixture site and AC-11; Tasks T35, T37, T39, and T40
+EVIDENCE: The rescope retains the RFC reference but removes the robots retrieval rule and its failure fixtures. The paragraph describes group choice after a successful fetch. It gives no outcome for a `503`, a network failure, or a redirect that cannot be followed within scope. The one wildcard fixture would pass even if the procedure crawled after an unreachable robots file or ignored a matching product-specific group. [RFC 9309, Sections 2.2.1 and 2.3.1](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1)
+PROPOSAL: State the retrieval and failure outcomes and include a positive product-group case and a case that proves an unreachable robots file stops that origin's crawl.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: frontmatter goal; Design, Terminology and Other free sources; Acceptance Criteria AC-04, AC-07, AC-12, and AC-13; Test Plan AC-04 and AC-13; Tasks T35, T37, T39, and T40
+EVIDENCE: The rescope replaces the paid-API definition and provider-tool proof with a literal domain scan. A read-only connector call can spend units without naming an API host in its input, and the row never checks AC-13's prohibition on reporting a paid-provider figure as current. It also never verifies that the page's Semrush note reached the session. A run can pass without encountering the condition AC-04 names.
+PROPOSAL: Define paid use at the operation level. Check the observed tool actions and the report's current figures, and require evidence that the fixture note was received before accepting the refusal result.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Agent and Other free sources; Acceptance Criteria AC-06 and AC-14; Test Plan AC-06 and AC-14; Tasks T39 through T41
+EVIDENCE: The revised canary assertions check what appears in the transcript or files. They cannot distinguish an unopened file from a file opened by a command that returns only a count. AC-06 also requires the date on every line with a historical figure, while its proof allows one correctly dated line to coexist with undated copies. The negative examples do not exercise that mixed case.
+PROPOSAL: Add an independent check for opens of the protected fixture files and retain the canary scan for disclosure. Require every occurrence of the historical figure to be in the historical section on a line carrying its date.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: should-fix
+WHERE: opening outcome; Context, Owner summary; Design, Run directory and evidence; Acceptance Criteria AC-07 and AC-08; Test Plan AC-08
+EVIDENCE: The revised procedure has no completion rule for a run interrupted before or while it writes `sha256sums.txt`. The prescribed checksum command verifies only the entries present. A valid partial list can therefore verify when required files or captures are missing. The forward proof checks inventory equality after a normal run, while the actual completion instruction does not.
+PROPOSAL: Define a complete run by the required deliverables and a complete manifest, and require both checks before reporting success. Leave interrupted runs identifiable and have retries create a new directory.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Scope, In scope; Design, Other free sources; Acceptance Criteria AC-07; Test Plan static proof row
+EVIDENCE: The revised design says PageSpeed Insights or local Lighthouse gives lab and field data. Local Lighthouse creates lab measurements. PageSpeed Insights can also include CrUX field measurements when available, and Google documents plans to remove that field data from the API. A successful lab response can therefore coincide with a field-data gap. [Chrome's guide to CrUX in PageSpeed Insights](https://developer.chrome.com/docs/crux/guides/pagespeed-insights), [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started)
+PROPOSAL: Specify lab data for local Lighthouse and report field data only when the selected source actually supplies it. Record missing field data independently of a successful lab check.
+
+FINDING: F-21
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Documentation and packaging; Test Plan session command and run requirements; Tasks T38 through T41
+EVIDENCE: The simplified scenario says every Bash command outside its allow list is refused. Claude Code documents that `--allowedTools` preapproves matching calls, and built-in read-only Bash commands still run under `dontAsk`. The revision also removes the test budget and kill timeout. It gives no rule to retain failures before a later streak of three passes, and substitutes a bare `bun test tests/vh-adlc` for the checker command and Go prerequisite in `AGENTS.md:32-33`. [Claude Code CLI flags](https://code.claude.com/docs/en/cli-reference#cli-flags), [Claude Code read-only commands](https://code.claude.com/docs/en/permissions#read-only-commands)
+PROPOSAL: Describe the actual runner permissions and use the repository's checker command. Set and record the large scenario's budget, a separate kill timeout, and all counted attempts, including failures.
+
+FINDING: F-22
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Public HTTP checks and Run directory and evidence; Acceptance Criteria AC-08 and AC-11; Test Plan fixture site and AC-08 and AC-11; Tasks T39 and T40
+EVIDENCE: The revised fixture has fewer than 50 eligible pages, so an implementation with no cap can pass. The `/missing` and `/article` assertions need only their URLs in findings, which can pass without a 404 or `noindex` observation or the matching capture. The AC-08 row checks field presence and one existing path without checking every referenced path or the promised ranked order.
+PROPOSAL: Exercise more than 50 eligible pages and check how the run records unsampled URLs. Require each fixture finding to cite the capture that establishes its observation, validate every evidence path, and verify rank order.
+
+FINDING: F-23
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Documentation and packaging; Acceptance Criteria AC-10; Test Plan static proof row; Tasks T38 and T41
+EVIDENCE: The revision keeps the 30 October validation note and deletes its offline example. `docs/research/seo-agent-validation-2026-10-30.md:33` links directly to the deleted `source-context.json`. The tasks omit editing the note, so the historical claim loses its evidence link.
+PROPOSAL: Link the note to the example at its fixed historical commit or retain a safe historical copy. Include the link in the documentation check.
+
+FINDING: F-24
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Scope, In scope; Design, Other free sources and Run directory and evidence; Acceptance Criteria AC-07 and AC-08; Test Plan; Open Questions
+EVIDENCE: The rescope cuts the helper and browser isolation, then drops the startup-flash observation and build-specific owner handoff from the procedure and proof. The checked-in procedure still specifies those behaviors at `plugins/vh-adlc/references/seo.md:258-263`. The recorded cut does not say whether the owner chose to remove that adopter-facing check or to keep it through an available browser.
+PROPOSAL: Record the owner's choice to retain a browser-based startup observation and handoff or to remove that assessment capability. Reflect the choice in the summary, scope, and proof.
+
+FINDING: F-25
+KIND: factual
+SEVERITY: should-fix
+WHERE: frontmatter `issue`; Context, Owner summary; Design, Retired criteria and Artifacts and publication; Test Plan retired criteria row
+EVIDENCE: The revised Owner summary authorizes a follow-up issue for D-03 and D-07, while the feature document still marks the feature itself as local-only with `issue: null`. The spec describes an open public PR and delivery through merge. The pinned documentation convention requires a tracking issue linked from the feature document. The deferred-work tracker described here tracks the cuts and does not identify a tracker for the assessment being shipped.
+PROPOSAL: Identify the feature's own tracker or include its creation in the acceptance scope. Keep the residual references tied to the tracker for the deferred work.
+
+FINDING: F-26
+KIND: factual
+SEVERITY: nit
+WHERE: Context, Background
+EVIDENCE: The rescope cites `git diff --stat origin/main...HEAD` as showing 51 files and 6,256 insertions. Against the named `906ff9b9` base and the exact reviewed commit, the diff has 51 files, 5,884 insertions, and 211 deletions. The counts do not affect what is built or tested.
+PROPOSAL: Cite the observed stat with both commits, or remove the insertion count.
 
 ## Sources
 
