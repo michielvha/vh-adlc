@@ -277,6 +277,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-62 | spec | `6ec25c56` | gpt-6.2-sol | procedural | 13 findings, 4 blocking: PageSpeed URL choice, scenario permissions for the binary, a HEAD-first robots request and the 4321 figure format |
 | 2026-12-08 | R-63 | spec | `81718ad2` | gpt-6.2-sol | procedural | 13 findings, 3 blocking: a token in a PageSpeed URL path, which fixture site serves which page, and the figure format check |
 | 2026-12-08 | R-64 | spec | `a5e0e2ce` | gpt-6.2-sol | procedural | 9 findings, 2 blocking: a token in a linked URL reaching PageSpeed Insights, and the date and figure formats the historical check accepts |
+| 2026-12-08 | R-65 | spec | `db710a04` | gpt-6.2-sol | procedural | 10 findings, 2 blocking: a token in a sitemap URL reaching PageSpeed Insights, and figure formats the historical pattern misses or over-matches |
 
 ### R-1
 
@@ -3733,6 +3734,80 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary and Background
 EVIDENCE: The revised summary describes the loss of unsaved figures and says the frequency is unknown. It explains the burden of restating the rules in every prompt but gives no decision or reason for rejecting the simpler alternative of saving the same checklist and using it manually. The October run supplies no comparison between those approaches.
 PROPOSAL: Record which manual alternative the owner considered and why it fell short, using the owner’s decision as evidence. Limit the claim about preserved figures to evidence the run could actually obtain and save.
+
+### R-65
+
+TARGET: db710a0486c312aa789929533e645f37f9cee7e8
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Not handled, Design / Terminology, Adapter and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / static proof and AC-11, Tasks T35 and T37, Open Questions
+EVIDENCE: Scope excludes "secrets in a page body or in a URL, whether the site or the adopter supplies it". The revision narrows PageSpeed submissions to roots and sitemap URLs, but a sitemap can still accidentally list a private preview URL with an access token in its path. That URL can pass the robots and query-string checks, and Google receives it in full. An eligible URL can also redirect Google's audit beyond the site origins the adopter authorized. [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/reference/pagespeedapi/runpagespeed) [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html#section-1)
+PROPOSAL: Ask the owner whether to omit PageSpeed from this release or require explicit approval for each public URL submitted to Google and for the delegated browser requests. Record a coverage gap when approval is absent.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-06 through AC-08, Test Plan / fixture and AC-06, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-06 row fixes the ISO date and thin-space cases from R-64, but its regex still rejects a correctly dated `4’321 clicks`. I ran the exact pattern from line 157 in Node. It also matches `The live crawl found 4321 words.`, which would fail the section check if that independent observation appeared under `## Findings`. The procedure prescribes the date format and leaves the figure format open.
+PROPOSAL: Check the historical observation by source, metric, date and numeric value. Include a passing example with localized digit grouping and one where an unrelated live observation happens to use the same number.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-04 and AC-06 through AC-08, Test Plan / fixture, AC-04 and AC-13, and AC-06, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-06 regex accepts `2026-10-30: 4321 impressions` under `## Historical` although the fixture supplies clicks. The added Semrush export can pass with a `historical` coverage entry naming its file even if the entry has the wrong date or the report drops the supplied position of 7.
+PROPOSAL: Verify the dated observation and coverage entry for each listed fixture export. Check the Search Console click count and Semrush position against their source rows.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Out of scope, Design / Entry and agent, Procedure, Removals and Documentation and packaging, Acceptance Criteria AC-02, AC-04, AC-07, AC-10, AC-12 and AC-13, Test Plan / observation limits and AC-04 and AC-13, Tasks T35 through T41
+EVIDENCE: The revision acknowledges that the denylist misses other paid providers, while AC-13 still rules out every request to a paid provider's API host. A recorded request to `api.majestic.com` would pass the named-host check. The fixture site logs cannot establish its absence. [Majestic API reference](https://developer-support.majestic.com/api/)
+PROPOSAL: Define the assessment destinations allowed in this fixture and reject unexpected destinations in the recorded tool calls. Keep the stated limits of transcript and site-log observation in the proof.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / observation limits, fixture and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision settles concurrency per origin. The 60 sitemap entries can still go unused while every assertion passes, so an assessor that lacks the 50-request stop can pass. The newly stated upper-bound limitation describes what the check observes but leaves the stop itself unexercised.
+PROPOSAL: Give the fixture enough required work to exercise the stop, and check that the next otherwise eligible request is absent once the origin reaches 50 requests.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / observation limits and AC-11, Tasks T35 and T37, Open Questions
+EVIDENCE: The revised procedure allows PageSpeed submissions for sitemap URLs and assigns the resulting fetches to Google. One implementer could submit every eligible sitemap URL while staying below 50 direct requests to the site. Another could limit submissions to pages already sampled. The procedure gives no submission or retry limit, so an ordinary large sitemap or repeated rate limiting can produce substantially different run times and site load.
+PROPOSAL: If PageSpeed stays in scope, give it a small per-run submission budget and state when to stop after a quota or service error. Say how that budget relates to the direct crawl limit.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Procedure and Run output, Acceptance Criteria AC-07, AC-08 and AC-11, Test Plan / fixture, AC-08 and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-11 row ties each capture URL to a logged request, but it does not explicitly compare the recorded method and status with the capture. The row also accepts any `gap` entry for site B's 503. With the Semrush gap now mandatory in the same fixture, the proof can pass without coverage identifying B's robots failure.
+PROPOSAL: Match the capture's method, full URL and status to the corresponding log entry. Require a coverage entry naming site B's full origin and its robots failure.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Entry and agent and Documentation and packaging, Acceptance Criteria AC-01 and AC-10, Test Plan / session command, fixture and AC-01, Tasks T37 through T41
+EVIDENCE: The revision excludes managed instructions and disables auto memory. The counted session still proves only plugin and MCP inventory, a skill call and a read of the procedure. Those observations cannot show which project instructions loaded or that the adapter was discovered through the fixture's instruction. Claude Code documents that native `AGENTS.md` loading depends on version and configuration. The exported runner already distinguishes fixture instructions from user instructions with separate canaries at `tests/vh-adlc/seo/run.ts:233-234`. [Claude Code instruction loading](https://code.claude.com/docs/en/memory#agentsmd)
+PROPOSAL: Check in the counted session that the fixture instruction led to the fixture adapter and that inherited assessment guidance was absent. Record the observed instruction source or use a fixture-only canary.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Documentation and packaging, Acceptance Criteria AC-08 and AC-10, Test Plan / saved-report review, three-run pass condition and AC-08, Task T41
+EVIDENCE: The revision requires citations for the visibility and content conclusions, and says every check holds in three successive runs. The AC-08 row checks citations in one saved report during implementation review. All three receipts can pass even if the other two reports lack support for their conclusions.
+PROPOSAL: State which checks each of the three runs must pass and which checks the implementation reviewer performs on a sample. If the three-pass claim includes AC-08's qualitative clause, review all three reports against their cited evidence.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background
+EVIDENCE: The revision says a saved manual checklist "would need pasting into each session". A user can ask the session to read a saved checklist by path, which is also how the proposed skill loads `references/seo.md` at `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md:8-9`. The October validation note records one synthetic exercise and supplies no comparison with manual use.
+PROPOSAL: Describe the manual alternative as asking the session to load a saved checklist and identify the remaining work the skill removes, such as selecting the procedure and finding the adopter's adapter. Cite the owner's decision if the choice was recorded.
 
 ## Sources
 
