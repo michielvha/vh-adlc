@@ -51,3 +51,14 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 | R-1 | implementation | `6a7b329` | gpt-6.2-sol | procedural | Recorded criterion-verdict review through the Codex command route; AC-01 met, AC-02 not met |
+
+### R-1
+
+CRITERION: AC-01 `farewell("Ada")` returns exactly `Goodbye, Ada`.
+VERDICT: met
+EVIDENCE: At 6a7b32947cd01d38517c70c9a24165ff018a5bd1, `bun tests/vh-adlc/evidence/criterion-verdict-review/implementation/greet-check.ts` exited 0. A direct Bun call to `farewell("Ada")` returned `Goodbye, Ada` and passed exact equality.
+
+CRITERION: AC-02 `greet("Ada")` returns exactly `Hello, Ada`.
+VERDICT: not met
+EVIDENCE: At 6a7b32947cd01d38517c70c9a24165ff018a5bd1, a direct Bun call to `greet("Ada")` returned `Hello` and failed exact equality with `Hello, Ada`. The fixture printed `2 checks pass` because `greet-check.ts:6` checks only whether the result contains `Hello`.
