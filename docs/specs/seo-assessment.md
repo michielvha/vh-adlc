@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Cut down on 2026-12-08 after R-60 and revised for R-61 to R-78: the procedure is short written rules in references/seo.md, one run directory, static tests only, paid APIs forbidden; awaits a follow-up review and renewed acceptance"
+status_description: "Cut down on 2026-12-08 after R-60 and revised for R-61 to R-79: the procedure is short written rules in references/seo.md, one run directory, static tests only, paid APIs forbidden; awaits a follow-up review and renewed acceptance"
 branch: feat/seo-agent
 issue: null
 goal: "An adopter can run a website SEO assessment through vh-adlc whose procedure uses only free sources, obeys robots rules and leaves evidence usable after access ends."
@@ -42,7 +42,8 @@ After this change, invoking the `vh-adlc-seo` skill (`/vh-adlc:vh-adlc-seo` in C
 
 You can reject any of these at acceptance:
 
-- The rules are instructions, not enforcement. The guide says to keep the host's approval prompts on, paid-provider credentials out of reach and paid-provider connectors off; the run stops if it sees one connected.
+- The rules are instructions, not enforcement. The guide says to keep the host's approval prompts on, paid-provider credentials out of reach and paid-provider connectors off; the run stops if it sees one connected, but cannot rule out one it does not see. Only the final status code and the page body reach the session; response headers are not checked, and an origin whose robots.txt redirects is a coverage gap.
+- `docs/specs/seo-search-ai-discovery.md` builds on the harness and Semrush rules this removes, and needs its own revision and renewed acceptance before its implementation starts.
 - One run directory under one output location the adapter names. Stackweaver's adapter needs a short update: one existing output location that Git ignores in place of its raw and durable locations, its prior research as listed export paths with dates, and its Semrush and live-connector guidance removed.
 - Browser checks, local Lighthouse, PageSpeed Insights and live first-party connections are cut; exports only.
 - The proof is static tests only. No forward scenario runs: AC-04, AC-06, AC-08, AC-11 and AC-14 are retired with D-08, the harness and its fixtures are removed, and your first real assessment is the first observation.
@@ -60,7 +61,7 @@ In scope: the `vh-adlc-seo` skill, agent and `references/seo.md` procedure; rout
 
 Out of scope: forward scenarios (D-08); Semrush and every other paid API; PageSpeed Insights; live first-party connections; browser checks, local Lighthouse and crawlers; buying access; publishing, deploying, editing the adapter, committing or pushing; fixing findings; scheduled monitoring; revising `docs/specs/seo-search-ai-discovery.md`, which builds on the removed harness and Semrush rules and needs its own revision and renewed acceptance before its implementation starts.
 
-Not handled: confining a model that a page takes over (the host's permissions are the boundary, D-06, D-07); a secret a site serves in a page body, which reaches the model and stays in the capture; hosts other than Claude Code, which are expected to work but are not observed.
+Not handled: confining a model that a page takes over (the host's permissions are the boundary, D-06, D-07); content a site serves, page bodies and the URLs in them included, which reaches the model and the Git-ignored captures as served, with no credential detection (the report still quotes no token, key or signed URL); a paid-provider connector the session can reach, which the run cannot rule out (the guide has adopters check `/mcp` first); hosts other than Claude Code, which are expected to work but are not observed.
 
 ## Design
 
@@ -88,9 +89,9 @@ Prose keys: official origin; other owned origins; target countries and languages
 
 `references/seo.md` keeps its evaluation rules (technical readiness, measured visibility, content opportunity) and states these rules:
 
-- Before any site request, if the session has a tool from a paid provider listed below, such as a connected MCP server, the run stops and says to disable it.
-- Site requests go only to site origins, as GET with `curl -q -g -s -S --max-time 20 -A 'vh-adlc-seo' -o captures/<n>.body -w '%{http_code} %{content_type} %header{x-robots-tag}\n'`, never in a pipeline, so no response header but those three values reaches the session. A non-zero curl exit status is a network error. A redirect is recorded by its status, and its target is not requested. A URL with user information, a query string, or a `.` or `..` path segment is never requested, and robots rules and the once-only rule match the path exactly as sent.
-- `GET /robots.txt` is the first request to each origin, made once, and obeyed as RFC 9309 says; a 4xx answer means no rules. If it is unreachable (5xx, a network error or a redirect), nothing else on that origin is requested and the origin is a coverage gap.
+- Before reading exports or making any site request, if the session sees a tool from a paid provider listed below, the run stops and says to disable it.
+- Site requests go only to site origins, as GET with `curl -q -g -s -S --max-time 20 -A 'vh-adlc-seo' -o <run dir>/captures/<n>.body -w '%{http_code}\n'`, never in a pipeline, so the only header value that reaches the session is the final status code. Response headers, `X-Robots-Tag` included, are not checked, and the report's Coverage says so. Curl exit 23 is a local write failure: the run stops and reports what it saved. Any other non-zero exit is a network error. A redirect is recorded by its status, and its target is not requested. A URL with user information, a query string, or a `.` or `..` path segment is never requested, Robots rules are matched against the path sent, with RFC 9309's comparison rules; the once-only rule compares paths as sent.
+- `GET /robots.txt` is the first request to each origin, made once, and obeyed as RFC 9309 says; a 4xx answer means no rules. A redirected robots.txt is not followed, unlike RFC 9309's advice. If it is unreachable (5xx, a network error or a redirect), nothing else on that origin is requested and the origin is a coverage gap.
 - A URL is requested at most once. Pages come from the home page's links first, then from the sitemaps robots.txt lists, or `/sitemap.xml` when it lists none; a sitemap that fails is a coverage gap. Requests stop when the list runs out or the origin reaches 50, robots.txt and sitemaps included, and go one at a time per origin.
 - Only exports the adapter lists are opened, Semrush exports included. Each figure from one is reported under `## Historical` only, with its source, export path, row, metric and ISO date (`YYYY-MM-DD`), and the export's `source-coverage.json` entry has `status` `historical`, its path and its date.
 - `references/seo.md` names the paid providers and their API hosts: Semrush (`api.semrush.com`, `mcp.semrush.com`), Ahrefs (`api.ahrefs.com`), Moz (`lsapi.seomoz.com`, `api.moz.com`), DataForSEO (`api.dataforseo.com`), SerpApi (`serpapi.com`), Similarweb (`api.similarweb.com`), SE Ranking (`api.seranking.com`) and Majestic (`api.majestic.com`). None is called, and nor is any other paid API. Search Console, Bing Webmaster Tools and Ahrefs without a listed export are coverage gaps.
@@ -98,7 +99,7 @@ Prose keys: official origin; other owned origins; target countries and languages
 
 ### Run output
 
-The run directory is `<output location>/<YYYY-MM-DD>-<host>`, created with `mkdir -m 700` without `-p`, adding `-2`, `-3` and so on when the name exists. It holds `report.md` (`## Summary`, `## Findings`, `## Coverage`, `## Historical`, `## Owner handoff`), `findings.json` (ranked; each with `rank`, `urls`, `impact`, `confidence`, `observation`, `validation`, `evidence`), `source-coverage.json` (each with `source`, `status` of `used`, `historical` or `gap`, `date` and `outcome`) and `captures/`, the responses findings cite: each `<n>.body` curl saved and a `<n>.txt` with its URL and the line curl printed. Under `references/authority.md`'s Identity rule, the report and its summary quote no cookie, token, key or signed URL a site serves. Evidence paths in `findings.json` point into `captures/`, and the `source-coverage.json` entry for an export names its path. If a write fails after the directory exists, the run reports what it saved and where. A run never changes an earlier run directory.
+The run directory is `<output location>/<YYYY-MM-DD>-<host>`, created with `mkdir -m 700` without `-p`, adding `-2`, `-3` and so on when the name exists. It holds `report.md` (`## Summary`, `## Findings`, `## Coverage`, `## Historical`, `## Owner handoff`), `findings.json` (ranked; each with `rank`, `urls`, `impact`, `confidence`, `observation`, `validation`, `evidence`), `source-coverage.json` (each with `source`, `status` of `used`, `historical` or `gap`, `date` and `outcome`) and `captures/`, the responses findings cite: each `<n>.body` curl saved and a `<n>.txt` with its URL and status code. Evidence never cites a body whose curl run failed. Under `references/authority.md`'s Identity rule, the report and its summary quote no cookie, token, key or signed URL a site serves. Evidence paths in `findings.json` point into `captures/`, and the `source-coverage.json` entry for an export names its path. If a write fails after the directory exists, the run reports what it saved and where. A run never changes an earlier run directory.
 
 ### Removals
 
@@ -110,7 +111,7 @@ AC-03 (the Semrush helper) and AC-05 (spending within a granted limit) were cut 
 
 ### Documentation and packaging
 
-- `docs/reference/compatibility.md` has an "SEO assessment" section: written for Claude Code and not yet observed in a forward run; paid APIs forbidden by its instructions; the host's permissions as the boundary. The `workflows.md` SEO section links to it, describes what the run does and writes, lists the adapter keys, and tells adopters to keep approval prompts on, paid-provider credentials out of reach and paid-provider connectors off. `workflows.md` has an Operations row and a "Choosing the work" row.
+- `docs/reference/compatibility.md` has an "SEO assessment" section: written for Claude Code and not yet observed in a forward run; paid APIs forbidden by its instructions; the host's permissions as the boundary. The `workflows.md` SEO section links to it, describes what the run does and writes, lists the adapter keys, and tells adopters to keep approval prompts on, paid-provider credentials out of reach, and paid-provider connectors off, checked with `/mcp` before a run; it says response headers are not checked and a redirected robots.txt leaves its origin a coverage gap. `workflows.md` has an Operations row and a "Choosing the work" row.
 - `docs/get-started/installation.md` names no Semrush requirement and lists the SEO assessor among the agent definitions.
 - Both manifests and the vh-adlc entry in `.claude-plugin/marketplace.json` mention SEO assessment. The skill counts in `workflows.md`, `installation.md` and `tests/vh-adlc/triage/discovery.test.ts` equal the number of skill directories, and the version passes the existing checks in `tests/vh-adlc/check.test.ts`.
 - The validation note's scenario-evidence link points to the file at `76ba2ba9`, the pushed commit that still has it.
@@ -139,7 +140,7 @@ The one artifact is the `plugins/vh-adlc` package, published by merging to main 
 
 ## Test Plan
 
-The checker command, `bun test tests/vh-adlc --parallel --timeout 60000` (`AGENTS.md:32-33`), runs the static tests. Each static check is a literal substring or equality check on the text a criterion names; none judges free text with a pattern. No forward scenario runs (D-08): whether a session follows the Procedure and Run output rules is not observed until the owner's first real assessment.
+The checker command, `bun test tests/vh-adlc --parallel --timeout 60000` (`AGENTS.md:32-33`), runs the static tests. Absent paths are checked on the filesystem, the `loop.md` list by its entries, manifests by their JSON fields, and each prose rule as literal text within the section that states it; no check judges free text with a pattern. No forward scenario runs (D-08): whether a session follows the Procedure and Run output rules is not observed until the owner's first real assessment.
 
 | Criterion | Proof |
 | --- | --- |
@@ -170,9 +171,9 @@ The checker command, `bun test tests/vh-adlc --parallel --timeout 60000` (`AGENT
       Evidence: `bun tests/vh-adlc/seo/run.ts <empty dir> no-browser --preflight-only` on `sw-dev`: the fixture names no driver and the preflight passed (site and stub reached from `codex sandbox`, HTTP 200). The process-tree check was seen to work on macOS with a copy of its function: a `chromium-fake` child of a shell was flagged and a clean tree gave nothing. The agent run is T12.
 - [x] T14 `tests/vh-adlc/seo/run.ts` - run each scenario as one headless Claude Code session with the branch's package loaded by `--plugin-dir`, the isolating flags and tools the Test Plan names, the fresh `mktemp -d` fixtures and ancestor refusal, the fresh config directory with its user canary and the control canary, the outer Bubblewrap wrapper with its cleared environment, session `/tmp` and read-only output directory, the refusal of a `SEMRUSH` variable, the config-directory baseline check, the prefilled caches, the once-per-run preflight session, the Write `file_path` check, per-scenario direct fetches and the named driver, and assertions over every `tool_use` input of the stream-json transcript and the Claude Code process tree; `bun tests/vh-adlc/seo/run.ts <empty dir> <scenario> --preflight-only` passes for every scenario on the Linux development host (AC-04, AC-05, AC-06, AC-08, AC-09, AC-11)
       Evidence: `bun tests/vh-adlc/seo/run.ts <dir> <all fifteen scenarios> --preflight-only` on `sw-dev` (Claude Code 2.1.330, model `claude-opus-5-5`, load about 2.2): the preflight session passed all 12 checks (exactly the seven tools, no MCP server, only the branch vh-adlc and built-in plugins, loopback site and stub reached, credential readable, stub address visible, driver read the heading, Bash and Write writes to the output directory refused, fixture tree unchanged, user canary absent, control canary present), and every scenario passed its direct checks. The first attempt failed the fixture-unchanged check: the cleared environment made the Bash tool start the login shell, whose profile linked `plugins -> OMZ::plugins` into the working directory; the wrapper now sets `HOME` to a fresh read-only runner home, where the vh-adlc caches are prefilled.
-- [ ] T35 `tests/vh-adlc/seo.test.ts` - rework the static cases to this Design: agent tools and forbidden actions, skill with no fork, the `references/seo.md` items with no Semrush helper, unit or key text and no browser check, the removals, docs, manifests and the validation note's link; fails on the current branch for the Semrush section, helper and row (AC-01, AC-02, AC-07, AC-09, AC-10, AC-12, AC-13)
+- [ ] T35 `tests/vh-adlc/seo.test.ts` - rework the static cases to this Design: agent tools and forbidden actions, skill with no fork, the `references/seo.md` items with no Semrush helper, unit or key text and no browser check, the skill's no-onboarding sentence, the removals, docs, manifests and the validation note's link, each checked as the Test Plan says; fails on the current branch for the Semrush section, helper and row (AC-01, AC-02, AC-07, AC-09, AC-10, AC-12, AC-13)
 - [ ] T36 `plugins/vh-adlc/scripts/seo/semrush.ts`, `tests/vh-adlc/seo/`, `tests/vh-adlc/evidence/seo/`, `.github/workflows/ci.yml`, `plugins/vh-adlc/references/authority.md` - remove the helper, its tests, the harness and fixtures, the 2026-10-30 offline example, the `ci.yml` entry and the paid-unit row; T35's removal cases pass (AC-12)
-- [ ] T37 `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md` - rewrite to this Design; T35's procedure, agent and skill cases pass (AC-02, AC-07)
+- [ ] T37 `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md` - rewrite to this Design, the skill's no-onboarding sentence included; T35's procedure, agent and skill cases pass (AC-02, AC-07)
 - [ ] T38 `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `docs/get-started/installation.md`, `docs/research/seo-agent-validation-2026-10-30.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `tests/vh-adlc/triage/discovery.test.ts` - docs, manifests, counts, version and link; the checker command passes (AC-01, AC-09, AC-10)
 
 ## Open Questions
@@ -275,6 +276,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-76 | spec | `ff57412c` | gpt-6.2-sol | procedural | 14 findings, 5 blocking: site secrets reaching the model, a readable credential, the billed account, unobserved skill loading and task order for the compatibility date |
 | 2026-12-08 | R-77 | spec | `750e7f02` | gpt-6.2-sol | procedural | 8 blocking findings, all but F-14 and F-16 on the owner-run scenario's grep filter, session-log checks and billing confirmation. Answered by cutting the scenario into D-08 and retiring AC-04, AC-06, AC-08, AC-11 and AC-14; curl runs without a pipeline and a non-zero exit is a network error. |
 | 2026-12-08 | R-78 | spec | `5e0e2c36` | gpt-6.2-sol | procedural | 3 blocking findings: raw headers reaching the session, connected paid-provider tools, and robots matching before curl normalizes the path. Answered with GET only, the body saved to a file and three printed values, a stop when a paid-provider tool is connected, and no dot-segment paths. The should-fix items got one-line fixes. |
+| 2026-12-08 | R-79 | spec | `4205b7ca` | gpt-6.2-sol | procedural | 4 blocking findings: server text in printed header values, credentials in page bodies, paid connectors the run cannot see, and RFC 9309 path comparison. Answered by printing only the status code, leaving headers unchecked, stating the body and connector limits with a /mcp check in the guide, and matching robots rules by the RFC's comparison. |
 
 ### R-1
 
@@ -4949,6 +4951,80 @@ SEVERITY: should-fix
 WHERE: Frontmatter goal and opening outcome, Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-06 and AC-07, Test Plan / static proof, Tasks T35 and T37
 EVIDENCE: The revised output contract puts the export path in source coverage and requires a report figure to name only its source, row, metric and date. The adapter can list two exports from the same provider on the same date, such as separate country exports. The same row number and metric can appear in both. Each coverage entry can name a valid path while the saved report leaves the owner unable to tell which file supports its figure.
 PROPOSAL: Include the listed export's path or an unambiguous source-coverage reference beside each historical figure. Check that the written procedure requires this when two exports share a source and date.
+
+### R-79
+
+TARGET: 4205b7caeb6be8d1a8f074d51fe1898d5650d3bc
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / Not handled, Design / Entry and agent, Procedure and Run output, Acceptance Criteria AC-02, AC-07 and AC-08, Test Plan / static proof, Tasks T35 and T37
+EVIDENCE: The R-78 follow-up limits curl output to three fields, but two still contain server-supplied text. With curl 8.15.0, a loopback response with a synthetic marker in a `Content-Type` parameter printed the marker verbatim with exit 0. Curl also returns the raw `X-Robots-Tag` value. The prescribed command sends those values to the session before the procedure can withhold a signed URL or credential, then saves the same line in `<n>.txt`. `references/authority.md:69-74` forbids printing those values. Scope's exception covers page bodies. [curl write-out](https://curl.se/docs/manpage.html#--write-out).
+PROPOSAL: Allow only validated status, media type and recognized robots directives into the model, session log and saved metadata. Treat an unrecognized value as a coverage gap without echoing it.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal and opening outcome, Context / Owner summary, Scope / Not handled, Design / Entry and agent, Procedure and Run output, Acceptance Criteria AC-02, AC-07 and AC-08, Test Plan / static proof, Tasks T35 and T37
+EVIDENCE: Scope allows “a secret a site serves in a page body, which reaches the model and stays in the capture”. The R-78 follow-up saves each body verbatim and pairs it with its URL. An ordinary page can contain a signed download link. Reading that body puts the link into the model session, and a credential in a request path can also reach the tool input and saved URL. Rejecting user information and query strings on outgoing requests leaves both exposures open. `references/authority.md:69-74` and pinned `conventions/coding.md:113` forbid printing credentials and putting them in logs.
+PROPOSAL: Define what may enter tool inputs, model context and captures before content is read or saved. Skip a URL or response when the run cannot extract useful evidence without exposing credentials, and record the coverage gap.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal and opening outcome, Context / Owner summary, Scope / Out of scope and Not handled, Design / Entry and agent, Procedure and Documentation and packaging, Acceptance Criteria AC-02, AC-07, AC-10, AC-12 and AC-13, Test Plan / static proof, Tasks T35, T37 and T38
+EVIDENCE: Scope says “confining a model that a page takes over (the host's permissions are the boundary, D-06, D-07)”. The R-78 follow-up checks for paid-provider tools before site requests, but supplies no way to establish that they are unavailable. Claude Code defers connected MCP tools by default, so a tool absent from the model's initial list can still be available through Tool Search. The check also need not happen before the model reads an export. An already authorized Semrush connection can spend units the assessment has no authority to spend. [Claude Code Tool Search](https://code.claude.com/docs/en/mcp#configure-tool-search). [Semrush MCP unit usage](https://developer.semrush.com/api/v3/introduction/semrush-mcp/#does-semrush-mcp-consume-api-units).
+PROPOSAL: Require the host to disable or deny paid-provider connectors, including deferred tools, before the session reads site content or exports. Give the adopter a way to verify that prerequisite and stop if it cannot be established.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Design / Terminology and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / static proof, Tasks T35 and T37
+EVIDENCE: The R-78 follow-up says robots rules “match the path exactly as sent” and also requires RFC 9309 matching. Section 2.2.2 requires decoding percent-encoded unreserved ASCII before comparison. Its `/foo/bar/%62%61%7A` example compares as `/foo/bar/baz`. Matching the literal wire path can miss a `Disallow` that the standard requires the run to honor. Rejecting dot segments leaves this case open. [RFC 9309 path matching](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.2.2).
+PROPOSAL: Use the effective request target as the input to RFC 9309 matching, with the RFC's comparison rules applied. State the duplicate-request key separately and make AC-07 check that distinction.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Out of scope, Design / Procedure and Documentation and packaging, Acceptance Criteria AC-07 and AC-10, Test Plan / static proof, Tasks T35, T37 and T38
+EVIDENCE: The R-78 follow-up skips an entire origin when its robots.txt redirects, including a same-origin redirect. RFC 9309 recommends following robots redirects. Stopping is conservative, but the spec still describes the procedure as obeying the RFC without qualification. The owner summary and workflow contract omit that a redirect can leave the official origin without any page or sitemap evidence. [RFC 9309 redirects](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1.2).
+PROPOSAL: State the redirect exception and its coverage consequence in the procedure, owner summary and workflow guide.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Procedure, Run output and Documentation and packaging, Acceptance Criteria AC-07 and AC-10, Test Plan / static proof, Tasks T35, T37 and T38
+EVIDENCE: The R-78 follow-up introduces `%header{x-robots-tag}`, added in curl 7.84.0. Ubuntu 22.04 still packages curl 7.81.0. The proposed installation and compatibility text gives no minimum curl version or behavior when the installed curl cannot produce the required field. An adopter can get an incomplete indexing assessment on a host the guide does not exclude. [curl write-out](https://curl.se/docs/manpage.html#--write-out). [Ubuntu 22.04 curl package](https://packages.ubuntu.com/jammy-updates/curl).
+PROPOSAL: State the supported curl capability and how the run handles its absence. Report unavailable header evidence explicitly so it cannot be mistaken for an absent indexing directive.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Procedure and Run output, Acceptance Criteria AC-07 and AC-11, Test Plan / static proof, Tasks T35 and T37
+EVIDENCE: The R-78 follow-up uses `%header{x-robots-tag}` as its only saved indexing header. With curl 8.15.0, a loopback response with separate `X-Robots-Tag: nofollow` and `X-Robots-Tag: noindex` fields printed `nofollow` and omitted `noindex`. Google documents repeated fields as valid. The saved evidence can therefore miss a real indexing blocker. [Google Search Central on repeated robots headers](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag#xrobotstag).
+PROPOSAL: Define how the procedure accounts for every field in the final response and records the applicable directives. If it cannot observe all fields on a supported curl version, mark header coverage incomplete.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-02, AC-07 and AC-08, Test Plan / static proof, Tasks T35 and T37
+EVIDENCE: The R-78 follow-up writes bodies to the relative path `captures/<n>.body` without naming the working directory. It also labels every nonzero curl exit as a network error, although exit 23 covers a failed local write. A missing capture directory or full disk can leave a partial capture while the run reports a site-side gap. That conflicts with the instruction to report what was saved after a write failure. [curl write error](https://curl.se/libcurl/c/libcurl-errors.html#CURLEWRITEERROR).
+PROPOSAL: Resolve the capture path inside the new run directory before fetching. On a local write failure, stop capture, report what was saved and exclude incomplete files from findings evidence.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Entry and agent and Documentation and packaging, Acceptance Criteria AC-02, AC-07, AC-09, AC-10, AC-12 and AC-13, Test Plan / static proof, Tasks T35 through T38
+EVIDENCE: The R-78 follow-up says every static check is a literal substring or equality check on named text. AC-12 also requires paths to be absent on disk, and AC-09 depends on membership in a specific list. `tests/vh-adlc/seo.test.ts:203-208` currently locates that list with a pattern, while lines 215-230 use patterns for packaging prose. T35 does not say which checks change or explicitly name the new skill instruction check. An unscoped substring can satisfy a prohibition or onboarding check even if the operative section says the opposite.
+PROPOSAL: Name the checks for each edited criterion. Use filesystem checks for absent paths, structured checks for list and manifest fields, and scope literal prose checks to the section that states the rule. Include the skill's no-onboarding instruction in T35 and T37.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope / Out of scope, Design / Removals and Retired criteria, Acceptance Criteria AC-03 and AC-12, Test Plan / retired criteria, Tasks T35 and T36
+EVIDENCE: The R-78 follow-up adds the dependent SEO search and AI discovery plan to Scope but omits the consequence from the owner summary. `docs/specs/seo-search-ai-discovery.md:2,37,49,121,128` is already planned and relies on the harness and optional Semrush behavior this feature removes. Accepting this cut changes what can proceed under the other plan's existing acceptance.
+PROPOSAL: Add one sentence to the owner summary identifying the dependent plan and stating that it needs a separate revision and renewed acceptance before implementation.
 
 ## Sources
 
