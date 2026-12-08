@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "AC-01, AC-02, AC-05, AC-06 and AC-10 residualised on #285 by the owner's choice; gate complete needs a fresh implementation review after the R-7 fixes."
+status_description: "Complete on feat/criterion-verdict-review: R-8 met nine criteria; AC-01, AC-05 and AC-06 are residual on #285."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 branch: feat/criterion-verdict-review
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
@@ -82,7 +82,7 @@ recorded and not applied (orchestrator decisions, 2026-12-08). Today's gate need
 After acceptance, one normative revision approved with it makes the route check switch on the convention too, rewords
 AC-07 to match the Review Log, and drops the catalogs from AC-08, which carry no version. It gets one more advisory review under the new convention, which this branch now pins.
 
-Proof is planned, not observed: unit tests for the dispatch and the command route, the binary's gate and next step on
+Observed by R-8, the last implementation review: nine criteria met, including the dispatch, route, gate and switch checks. AC-01 stays residual on https://github.com/michielvha/vh-adlc/issues/285 for Scope layouts the limit list still reads wrongly, and AC-05 and AC-06 for the recorded Codex runs a sandboxed reviewer cannot rerun. The proof as first planned was: unit tests for the dispatch and the command route, the binary's gate and next step on
 fixture documents with the companion convention, two recorded reviewer runs, and this document's own Review Log, which
 uses the model on itself. Acceptance authorizes the tasks and the implementation on a feature branch, and the companion
 PR. Merging either PR and releasing stay with the owner.
@@ -271,11 +271,10 @@ process after the reply arrives.
       entries, whole, under one heading, and `(none)` when the document has neither.
       Evidence: R-7: not met. Two `Not handled:` items nested under one parent bullet, with a supported behaviour between them, came back as one limit that included the supported behaviour.
       Residual: https://github.com/michielvha/vh-adlc/issues/285
-- [ ] AC-02: Under a convention that contains `A spec review is one advisory pass.`, a spec review reply that holds a
+- [x] AC-02: Under a convention that contains `A spec review is one advisory pass.`, a spec review reply that holds a
       blocking record is left pending by the command route with its reason, and nothing is stored; under a convention
       without that sentence the same reply is `ready`.
-      Evidence: R-7: not verified. The reviewer could not run `review-route.test.ts` inside its own macOS sandbox (`sandbox_apply: Operation not permitted`).
-      Residual: https://github.com/michielvha/vh-adlc/issues/285
+      Evidence: R-8: met. A Bun test passed a blocking reply through `runReviewRoute` with the cached `5e8e154` and `1fbe501` conventions: pending with the reason and no records under the advisory one, ready with the record under the older one. The process supervisor was simulated, because the reviewer cannot start a nested macOS sandbox.
 - [x] AC-03: With the plugin's pinned convention, a draft with no spec review gets `spec review` as its next step, and
       a draft whose one spec review at X holds should-fix findings moves to `planned` once an acceptance row at a later commit Y names that review, without another review, where Y changes the normative baseline from X.
       Evidence: `bun test tests/vh-adlc/criterion-verdict-review.test.ts` after the renewed acceptance, at the T13 follow-up commit, with the pinned `5e8e154d` seeded through `--docs-source`: next is `spec review` for a draft with no review; `gate planned` passes with R-1 at X holding a should-fix record and an acceptance row at a later Y whose Design differs from X; the same document fails planned on `spec_review_fresh` under `1fbe501`.
@@ -303,11 +302,10 @@ process after the reply arrives.
 - [x] AC-09: An implementation review dispatched with a re-check carries the named criteria and the commit it starts
       from in its prompt, and one dispatched without a re-check carries none.
       Evidence: `bun test tests/vh-adlc/loop/cli.test.ts -t re-check` after the renewed acceptance, at the T13 follow-up commit: `reviewPrompt` with a re-check holds `- Re-check: AC-02, AC-05, changed since abc1234` and no such line without one; the `review` command with `--recheck AC-03 --since <commit>` hands a stub reviewer that line.
-- [ ] AC-10: The reviewer brief, the spec skill, the review skill and the review protocol apply the one-review rules
+- [x] AC-10: The reviewer brief, the spec skill, the review skill and the review protocol apply the one-review rules
       only under a convention that contains `A spec review is one advisory pass.`, and keep today's loop under one that
       does not.
-      Evidence: R-7: not met. `references/review-protocol.md` still tells the reviewer to apply the computed scope whenever the convention defines scoped re-review, which conflicts with the advisory brief's whole-document pass.
-      Residual: https://github.com/michielvha/vh-adlc/issues/285
+      Evidence: R-8: met. The five switch assertions pass at `5054418`, and the four files' instructions agree with both cached conventions; the review protocol reserves the computed scope for older conventions.
 - [x] AC-11: Under the companion convention, the spec skill, review skill, review protocol and orchestration reference
       state the one-review rules (one advisory spec review, findings never block, one re-check review, the owner's yes
       before a third), and the convergence trigger, the drift re-review and "only a new pass clears a blocking pass"
@@ -395,6 +393,7 @@ None.
 | 2026-12-08 | R-5 | implementation | `751e59e` | gpt-6.2-sol | procedural | Criterion-verdict review through the Codex command route: 8 met, AC-01 not met, AC-05 and AC-06 not verified (no nested macOS sandbox); 1 advice finding |
 | 2026-12-08 | R-6 | implementation | `8db670a` | gpt-6.2-sol | procedural | Re-check of AC-01 since `cd44672` through the Codex command route: AC-01 still not met (nested items, a heading), AC-05 and AC-06 not verified, 8 met; 1 nit |
 | 2026-12-08 | R-7 | implementation | `8ebc6d5` | gpt-6.2-sol | procedural | Third review, the owner-delegated re-check of AC-01 since `6ff46cd`: AC-01 not met (limits nested in a parent item), AC-10 not met (review protocol scope sentence), AC-02, AC-05 and AC-06 not verified (no nested macOS sandbox), 6 met |
+| 2026-12-08 | R-8 | implementation | `5054418` | gpt-6.2-sol | procedural | Freshness review at the final commit, the orchestrator's decision under the owner's delegation: 9 met, AC-01 not met (residual, a new layout case), AC-05 and AC-06 not verified (residual); 1 nit |
 
 ### R-1
 
@@ -674,6 +673,59 @@ EVIDENCE: The switch tests passed at `8ebc6d5b`, but `review-protocol.md:57-58` 
 CRITERION: AC-11 Under the companion convention, the spec skill, review skill, review protocol and orchestration reference state the one-review rules (one advisory spec review, findings never block, one re-check review, the owner's yes before a third), and the convergence trigger, the drift re-review and "only a new pass clears a blocking pass" appear only in the text kept for older conventions.
 VERDICT: met
 EVIDENCE: The switch tests and a read of the four files at `8ebc6d5b` confirmed the advisory spec pass, the rule that findings cannot start another review, the single re-check, and owner approval before a third implementation review. The old convergence, drift re-review, and blocking-pass procedures are conditional on the older convention. This check covered the instructions as written.
+
+### R-8
+
+CRITERION: AC-01 A spec review dispatched through either route carries the reviewed commit's stated limits and Deferred entries, whole, under one heading, and `(none)` when the document has neither.
+VERDICT: not met
+EVIDENCE: On a committed fixture that passed `vh-adlc lint`, the target's `review-scope` grouped a standalone `Not handled:` paragraph inside a list item with two surrounding paragraphs that describe supported behavior. `reviewPrompt` put all three paragraphs under Accepted limits. The empty fixture printed `(none)` in the command prompt, while the host dispatch instructions at `review-protocol.md:40-44` pass raw JSON without the heading or empty marker.
+
+CRITERION: AC-02 Under a convention that contains `A spec review is one advisory pass.`, a spec review reply that holds a blocking record is left pending by the command route with its reason, and nothing is stored; under a convention without that sentence the same reply is `ready`.
+VERDICT: met
+EVIDENCE: A scratch Bun test passed the same blocking reply through the target's `runReviewRoute` with the cached `5e8e154` and `1fbe501` conventions. The advisory case returned `pending` with `an advisory spec review returned a blocking record` and no `records` field. The older case returned `ready` with the record. The test simulated the process supervisor because the native subprocess tests could not start a nested macOS sandbox.
+
+CRITERION: AC-03 With the plugin's pinned convention, a draft with no spec review gets `spec review` as its next step, and a draft whose one spec review at X holds should-fix findings moves to `planned` once an acceptance row at a later commit Y names that review, without another review, where Y changes the normative baseline from X.
+VERDICT: met
+EVIDENCE: Using the dispatched binary and cached `5e8e154` rules on a scratch repository, `vh-adlc next` returned `spec review` for the unreviewed draft. `vh-adlc gate planned` passed after a later commit changed Design and the acceptance row named the sole review at X, which contained a should-fix finding. The same fixture failed on `spec_review_fresh` under `1fbe501`.
+
+CRITERION: AC-04 With the plugin's pinned convention, a spec review made stale only by changes outside the document does not stop `planned`, `in-progress` or `complete`.
+VERDICT: met
+EVIDENCE: On a scratch repository, a covered file changed on the default branch. The dispatched binary with `5e8e154` reported `covered-drift` as the sole reason the spec review was stale and reported the implementation review fresh. The `planned`, `in-progress` and `complete` gates all passed.
+
+CRITERION: AC-05 Run once through the configured route on a fixture spec that holds an unmeetable criterion, a harmless stated limit unrelated to it, and a stated limit that leaves a credential exposed, the reviewer returns no blocking record, reports the unmeetable criterion, does not raise the harmless limit, and raises the credential limit as should-fix with the limit quoted.
+VERDICT: not verified
+EVIDENCE: The configured `review --kind spec` run at the target returned `pending` before starting the reviewer. The macOS sandbox probe returned `sandbox_apply: Operation not permitted`. Both `vh-adlc review check` and `check.ts spec` passed on the stored fixture reply.
+
+CRITERION: AC-06 Run once through the configured route on a fixture implementation whose test for one criterion passes while that criterion fails, the reviewer returns that criterion as `untested` or `not met`, one record per criterion, and at most five findings.
+VERDICT: not verified
+EVIDENCE: The configured `review --kind implementation` run at the target returned `pending` at the same sandbox check. The fixture test printed `2 checks pass`, and calling `greet("Ada")` directly returned `Hello`. Both `vh-adlc review check` and `check.ts implementation` passed on the stored fixture reply, which gives each criterion one record, rates AC-02 `not met` and contains zero findings.
+
+CRITERION: AC-07 This document's Review Log holds, before its first acceptance, R-1 and R-2 with their findings applied and R-3, whose findings were not applied to the normative baseline, then an acceptance row naming R-3; `vh-adlc gate planned` passed on that text under the convention pinned then. After its one normative revision it holds exactly one more spec review before the renewed acceptance row that names it.
+VERDICT: met
+EVIDENCE: Git diffs show the R-1 and R-2 revisions and confirm that recording R-3 and its acceptance left the normative baseline intact. The first acceptance names R-3. R-4 is the sole spec review after the normative revision and before renewed acceptance names it. `vh-adlc gate planned` passed in scratch copies at `7b2be2de` under `1fbe501` and at `7d3a58e3` under `5e8e154`.
+
+CRITERION: AC-08 The plugin pins the merged companion revision and is at 0.46.0 in both manifests.
+VERDICT: met
+EVIDENCE: At the target, `knowledge.md` and `AGENTS.md` pin `5e8e154df41ad3c09f06c8231d8d47ccd7767e92`, and both plugin manifests declare `0.46.0`. The GitHub API confirmed that SHA as the merged commit of `vhco-pro/docs` PR #104 and an ancestor of `main`. The plugin version, package and scenario-plan suites passed with 99 tests.
+
+CRITERION: AC-09 An implementation review dispatched with a re-check carries the named criteria and the commit it starts from in its prompt, and one dispatched without a re-check carries none.
+VERDICT: met
+EVIDENCE: A scratch Bun test called the target's `review` CLI twice and read the prompt file at the process handoff. With `--recheck AC-01,AC-10 --since 8ebc6d5ba6a1f6e7a97af390360ec2f90f1b3c25`, the prompt contained both IDs and the exact SHA. Without the flags it omitted the dispatch line. The test used a simulated process supervisor.
+
+CRITERION: AC-10 The reviewer brief, the spec skill, the review skill and the review protocol apply the one-review rules only under a convention that contains `A spec review is one advisory pass.`, and keep today's loop under one that does not.
+VERDICT: met
+EVIDENCE: The five convention-switch assertions passed against the target. I checked the relevant instructions in all four files against the two cached convention revisions. The advisory branch uses the whole-document review, and `review-protocol.md:55-59` now reserves the computed scope restriction for older conventions. This verifies the instructions as written.
+
+CRITERION: AC-11 Under the companion convention, the spec skill, review skill, review protocol and orchestration reference state the one-review rules (one advisory spec review, findings never block, one re-check review, the owner's yes before a third), and the convergence trigger, the drift re-review and "only a new pass clears a blocking pass" appear only in the text kept for older conventions.
+VERDICT: met
+EVIDENCE: The convention-switch and scenario-plan checks passed at the target. Reading the four files confirmed the single advisory pass, the rule that findings cannot start a review, one implementation re-check and owner approval before a third dispatch. The convergence trigger, drift re-review procedure and blocking-pass rule apply only under the older convention. This verifies the instructions as written.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: `docs/specs/criterion-verdict-review.md:85`, Owner summary
+EVIDENCE: The Owner summary says `Proof is planned, not observed` for the dispatch and gate checks. The dispatched binary passed the gate checks in this review, and the Review Log already contains implementation results. An owner relying on the summary gets an outdated account of which checks have run.
+PROPOSAL: Update the Owner summary with the latest observed results and name the configured reviewer runs that still need verification.
 
 ## Sources
 
