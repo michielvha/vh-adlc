@@ -361,6 +361,10 @@ process after the reply arrives.
 - [x] T16 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - the acceptance item names the commit offered for acceptance and its reply uses that commit, with the advisory review named separately, as Design's acceptance row requires (R-5 F-01); `direct-operation-compatibility.test.ts` moves its spec baseline after it and passes
       Evidence: At `7c2eaa47` the advisory step 5 says the acceptance item links and names the revision offered, and names the review at X separately; the shared K-02 sentence of the owner-ask feature stays as its test pins it. `bun test tests/vh-adlc/criterion-verdict-review.test.ts tests/vh-adlc/owner-summary.test.ts tests/vh-adlc/loop/owner-asks.test.ts`: 25 pass. This commit moves the spec baseline of `direct-operation-compatibility.test.ts` to `7c2eaa47`: 8 pass.
 
+- [x] T17 `tests/vh-adlc/loop/review-scope.test.ts` - failing test from R-6: a bulleted limit keeps its nested bullets and the paragraph after them inside the item, and a `###` heading inside Scope never joins a limit; it fails on the T15 parser (AC-01)
+      Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts -t "nested items"`: 0 pass, 1 fail; the T15 parser cuts the nested limit at its first line and runs `### Supported uses` into the last limit, as R-6 found.
+- [ ] T18 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` gives a list item every following line indented deeper than its marker, blank lines included, and makes a heading its own block; T14 and T17 pass (AC-01)
+
 ## Open Questions
 
 None.

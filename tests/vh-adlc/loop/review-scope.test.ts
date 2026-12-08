@@ -220,6 +220,29 @@ wrapping it would need the terminal's width (R-1 F-02).
     ]);
   });
 
+  // From R-6 on AC-01: nested bullets and a paragraph inside an item stay with it, and a heading joins no limit.
+  test("keeps a limit's nested items and inner paragraph, and keeps a heading out of the next limit", () => {
+    const scopeText = `Not handled: a first limit, because one reason (R-1 F-01).
+1. Greets in English.
+
+- Not handled: a nested limit, because
+  - its first sub-point
+  - its second sub-point
+
+  and a paragraph inside the item.
+- Greets loudly.
+
+### Supported uses
+Not handled: a last limit, because a reason (R-2 F-01).`;
+    const { root, sha } = at(scopeText, null);
+    const s = scope(root, sha) as unknown as { limits: Limits };
+    expect(s.limits.scope).toEqual([
+      "Not handled: a first limit, because one reason (R-1 F-01).",
+      "- Not handled: a nested limit, because - its first sub-point - its second sub-point and a paragraph inside the item.",
+      "Not handled: a last limit, because a reason (R-2 F-01).",
+    ]);
+  });
+
   test("is empty when the document has neither", () => {
     const { root, sha } = at("The command greets people.", null);
     const s = scope(root, sha) as unknown as { limits: Limits };
