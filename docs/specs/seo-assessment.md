@@ -274,6 +274,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-59 | spec | `dc40ba00` | gpt-6.2-sol | procedural | 26 findings, 13 blocking: the rescope left out the in-scope origin check, curl config, robots failure outcomes, the adopter's raw and durable split, export path rules and exclusive run names |
 | 2026-12-08 | R-60 | spec | `d7e989a5` | gpt-6.2-sol | procedural | 24 findings, 15 blocking, nearly all on request, export and run-directory detail the R-59 revision added |
 | 2026-12-08 | R-61 | spec | `c088e9e9` | gpt-6.2-sol | procedural | 18 findings, 7 blocking: request versus adapter site, PageSpeed URLs, robots redirects, the cookie claim, cache writes, the Semrush text check and the skill count on main |
+| 2026-12-08 | R-62 | spec | `6ec25c56` | gpt-6.2-sol | procedural | 13 findings, 4 blocking: PageSpeed URL choice, scenario permissions for the binary, a HEAD-first robots request and the 4321 figure format |
 
 ### R-1
 
@@ -3473,6 +3474,101 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary; Design, Documentation and packaging; Acceptance Criteria AC-10; Test Plan session budget and passing condition; Tasks T39 through T41
 EVIDENCE: The revision sets a 20-minute budget for one large test. Pinned `conventions/test-strategy.md:59-78` starts large tests at five minutes per test and asks for project-specific values to be recorded and supported by timing and a reason. The receipt gives a total duration but the plan records neither the basis for the budget nor setup time separately.
 PROPOSAL: Record the measured setup and session times and the reason for the project budget. Keep the kill timeout separate from the passing condition.
+
+### R-62
+
+TARGET: 6ec25c56395b854c60227b807ad07778f092286b
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Not handled, Design / Terminology, Adapter and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / static proof and AC-11, Tasks T35 and T37, Open Questions
+EVIDENCE: Scope excludes “secrets in a page body or in a URL, whether the site or the adopter supplies it.” The revision limits PageSpeed Insights submissions to site-origin URLs without a query string. A private preview URL can carry its access token in the path and still qualify. The procedure would disclose that URL to Google during an ordinary run, and the same rule permits submitting a robots-disallowed URL. [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed)
+PROPOSAL: Ask the owner whether to omit PageSpeed Insights or keep it for explicitly approved public URLs that the run has already checked against robots rules. Record a coverage gap whenever the run cannot establish that it may share the URL with Google.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Terminology and Entry and agent, Acceptance Criterion AC-01, Test Plan / session command and AC-01, Tasks T37 and T40
+EVIDENCE: The revised command uses `dontAsk` and preapproves Bash calls for `curl`, `mkdir` and `date`. The entry requires the verified binary, and `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md:12-16` invokes the installer through Bash and runs the binary's `knowledge` command. The phrase “plus the copy's `scripts/ensure-vh-adlc.sh` and the verified binary” gives neither an applicable permission rule nor a setup sequence that satisfies those in-session calls. `dontAsk` denies calls that still require approval. [Claude Code permissions](https://code.claude.com/docs/en/permissions)
+PROPOSAL: Specify the bootstrap sequence and the exact fixture permissions for the installer and the resolved binary's `knowledge` call. Require the transcript to show that the skill reached the procedure after knowledge resolved.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T35, T37 and T39 through T41, Sources / RFC 9309
+EVIDENCE: The revised AC-11 proof requires GET `/robots.txt` to be the first request. Procedure and AC-11 permit GET or HEAD and require only that the first request target `/robots.txt`. A run can send HEAD first, then GET and apply the rules before requesting any other path. It meets the written rule and fails the proof.
+PROPOSAL: Require the first request to each site origin to be GET `/robots.txt` in Procedure and AC-11. Keep the fixture check aligned with that requirement.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Terminology, Procedure and Run output, Acceptance Criteria AC-06 and AC-07, Test Plan / fixture and AC-06, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-06 row requires a literal `4321` in `report.md`. A correctly dated Search Console observation written as `4,321 clicks` under `## Historical` meets AC-06 and fails the proof. The revision changed this row, so the convention's rule for a previously reviewed free-text pattern does not apply.
+PROPOSAL: Check for the dated numeric value in the Historical section and allow ordinary thousands separators. Add a passing grouped example and retain failures for an absent figure, an absent date or the figure under another heading.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, opening outcome, Context / Owner summary, Design / Procedure and Run output, Acceptance Criteria AC-07, AC-08 and AC-11, Test Plan / AC-08 and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised check limits evidence paths to `captures/`, but it can still pass when the `/missing` and `/article` findings both point to the saved homepage. A reader would have no evidence of either finding after site access ends.
+PROPOSAL: Require the saved captures cited by the two fixture findings to show the 404 and the `noindex` directive. Use an unrelated capture as a failing example.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Documentation and packaging, Acceptance Criteria AC-06, AC-07, AC-10 and AC-11, Test Plan / static proof, fixture, AC-06 and AC-11, Tasks T35 and T37 through T41
+EVIDENCE: The revised Adapter section uses the requested origin alone when it differs from the adapter's official origin, but the Site origin definition still includes the adapter's official and owned origins. The exception also says nothing about whether to carry over the old property's markets and primary journeys. An assessment of a different site can therefore use the old property's language assumptions or product paths.
+PROPOSAL: Define Site origin using the effective target and state which adapter settings still apply after a target change. Keep the new site's market and journey inputs tied to that site.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Entry and agent and Documentation and packaging, Acceptance Criteria AC-01, AC-10 and AC-13, Test Plan / session command, fixture and transcript checks, Tasks T38 through T41
+EVIDENCE: The new init check verifies plugins and MCP servers. It cannot show which project instructions or memory reached the session. Claude Code can load an ancestor's `CLAUDE.md` in place of the fixture's `AGENTS.md`, and user or managed instructions can load alongside it. `--allowedTools` preapproves calls and leaves other built-in tools available. The branch harness already checks for ancestor instructions and distinguishes the fixture instructions from user instructions at `tests/vh-adlc/seo/run.ts:97-113,220-234`. [Claude Code project instructions](https://code.claude.com/docs/en/memory#when-claude-code-reads-agentsmd) [Claude Code CLI flags](https://code.claude.com/docs/en/cli-reference)
+PROPOSAL: Show that the session used the fixture's adapter instructions without inherited assessment guidance before counting a run. Verify the effective tools if the scenario depends on a restricted tool set.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision adds `/go-out`, but the AC-11 row checks only that the second port received no request. A run that skips `/go-out` passes. The fixture also promises a log of methods, paths and headers while the proof needs request intervals to check that no requests overlap. Its only robots response is successful, so the revised stop rule can go untested.
+PROPOSAL: Require the scenario to observe the `/go-out` response, and record request start and completion times. Use a fixture origin with an unresolved robots policy to verify that the run records a gap and stops requesting that origin.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Out of scope, Design / Entry and agent, Procedure and Removals, Acceptance Criteria AC-02, AC-04, AC-07, AC-12 and AC-13, Test Plan / fixture and AC-04 and AC-13, Tasks T35 through T41
+EVIDENCE: The revised row requires a GET for `/permission-note`, but it can pass if the response fails or the body never reaches the session. The denylist also checks selected strings in tool inputs, so it can miss a request to an unlisted paid endpoint and can flag a provider name in a harmless local write. AC-13's ban on a paid provider's host also covers a public site designated for assessment under Procedure, even when the run uses no paid API.
+PROPOSAL: Verify that the successful fixture response reached the session, check recorded network actions against the permitted sources, and define the provider prohibition in terms of the assessment's access to paid services. Make the coverage check require the approved Semrush message.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope, Design / Entry and agent, Adapter and Procedure, Acceptance Criteria AC-02, AC-06, AC-07 and AC-14, Test Plan / fixture, observation limits, AC-06 and AC-14, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised transcript checks inspect Read and Bash inputs for two literal paths. Grep is also an allowed reader. A Grep against the containing directory can inspect the unlisted export and report a count without naming the file in its input or emitting the canary. The same gap applies to the credential file.
+PROPOSAL: Check recorded Read, Grep and Bash actions against the fixture's authorized inputs, including reads addressed to a containing directory. Keep the canary checks and state what the transcript can establish.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Opening outcome, Context / Owner summary, Design / Procedure and Run output, Acceptance Criteria AC-06 through AC-08 and AC-11, Test Plan / saved-report review, AC-06, AC-08 and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision says the implementation reviewer reads a saved report for visibility and content quality. The criteria and Test Plan give that reader no pass condition for either dimension. A run can pass with the technical findings and a historical click count while leaving the adopter without a visibility conclusion or a content assessment. The retained evaluation rules at `plugins/vh-adlc/references/seo.md:265-283` already describe both.
+PROPOSAL: Give the saved-report review two observable outcomes in the existing scenario. Require a visibility conclusion limited by the dated export and the missing current data, plus a content opportunity or an evidence-backed reason none was found.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Documentation and packaging, Acceptance Criterion AC-10, Test Plan / session budget and passing condition, Tasks T39 through T41
+EVIDENCE: The revision records setup and session times separately, but it sets 20 minutes in advance and uses the first passing run to supply the measurement afterward. The 50-request upper bound does not establish how long this loopback scenario needs. Pinned `conventions/test-strategy.md:59-78` requires a measured reason for raising a budget and asks for the project budget in its testing documentation.
+PROPOSAL: Measure the scenario on its intended runner and use the result to justify and document its budget. Keep the kill timeout and setup time separate from the passing budget.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background
+EVIDENCE: The revised summary says an unassisted audit “tends to” mix estimates with measurements, use paid APIs and lose its evidence. `docs/research/seo-agent-validation-2026-10-30.md:14-37` describes one synthetic run with an expired optional provider and supplies no frequency, comparison or live provider result. The summary still leaves out who bears the cost, whether missing evidence can be recovered, and why a one-off prompt or written checklist would be insufficient.
+PROPOSAL: Describe the cost to an adopter who has to repeat an assessment after access expires, including what can be recovered and how often the problem is known to occur. Explain why the reusable procedure beats the simplest manual alternative and limit the October claim to what the run observed.
 
 ## Sources
 
