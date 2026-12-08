@@ -121,6 +121,7 @@ describe("replies", () => {
     ["no header", () => "NO FINDINGS", "MODEL"],
     ["no target line", () => "MODEL: gpt-6.1-sol\n\nNO FINDINGS", "TARGET"],
     ["a page the reviewer could not read from the cache", (c: string) => `MODEL: gpt-6.1-sol\nTARGET: ${c}\n\nPAGE NOT CACHED: README.md\n`, "page not cached: README.md"],
+    ["prose instead of records after both header lines", (c: string) => `MODEL: gpt-6.1-sol\nTARGET: ${c}\n\nReview could not start.\n`, "records do not open"],
   ] as const)
     routed(`${name} leaves the review pending`, async () => {
       const { root, commit } = repository();
@@ -415,6 +416,18 @@ describe("reply bytes", () => {
       "MODEL: m\nTARGET: abcdef1\n\nFINDING: F-01\nEVIDENCE: the agent file prints\n- `PAGE NOT CACHED: README.md` (backticked)\n",
       "MODEL: m\nTARGET: abcdef1\n\nFINDING: F-01\nEVIDENCE: quoted:\n  PAGE NOT CACHED: <page>\n"])
       expect([reply, parseReply(reply)]).toMatchObject([reply, { model: "m", target: "abcdef1" }]);
+  });
+  test("a reply whose records don't open with FINDING:, CRITERION: or NO FINDINGS gives no records to store (#184)", async () => {
+    const { parseReply } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
+    // The #282 failure: both header lines, then prose instead of records.
+    for (const reply of ["MODEL: m\nTARGET: abcdef1\n\nReview could not start. The command runner timed out before opening a session.\n",
+      "MODEL: m\nTARGET: abcdef1\n", "MODEL: m\nTARGET: abcdef1\n\n\n", "MODEL: m\nTARGET: abcdef1\n\nHere are my records:\nNO FINDINGS\n",
+      "MODEL: m\nTARGET: abcdef1\n\n```\nNO FINDINGS\n```\n", "MODEL: m\nTARGET: abcdef1\n\nno findings\n", "MODEL: m\nTARGET: abcdef1\n\n**FINDING:** F-01\n",
+      "MODEL: m\nTARGET: abcdef1\n\n  CRITERION: AC-01 x\nVERDICT: met\n"])
+      expect([reply, parseReply(reply)]).toEqual([reply, { error: "the reply's records do not open with FINDING:, CRITERION: or NO FINDINGS" }]);
+    for (const [reply, records] of [["MODEL: m\nTARGET: abcdef1\n\nCRITERION: AC-01 x\nVERDICT: met\nEVIDENCE: observed\n", "CRITERION: AC-01 x\nVERDICT: met\nEVIDENCE: observed\n"],
+      ["MODEL: m\nTARGET: abcdef1\nFINDING: F-01\n", "FINDING: F-01\n"], ["MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS", "NO FINDINGS"]] as const)
+      expect(parseReply(reply)).toEqual({ model: "m", target: "abcdef1", records });
   });
 });
 

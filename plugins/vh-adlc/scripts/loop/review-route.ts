@@ -270,6 +270,9 @@ export function parseReply(reply: string): { model: string; target: string; reco
   if (!target) return { error: "the reply has no TARGET: line after MODEL:" };
   let rest = reply.slice(at);
   while (/^\r?\n/.test(rest)) rest = rest.replace(/^\r?\n/, "");
+  // Records open with a record line (review-protocol.md, Records); anything else, such as prose saying the
+  // review could not start, is a failed run with nothing to store (#184).
+  if (!/^(?:FINDING:|CRITERION:|NO FINDINGS)/.test(rest)) return { error: "the reply's records do not open with FINDING:, CRITERION: or NO FINDINGS" };
   return { model: model[1]!, target: target[1]!, records: rest };
 }
 
