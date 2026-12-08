@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Being written; not yet reviewed."
+status_description: "R-1 advisory review applied in one revision; the confirmation pass and the owner's acceptance are next."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
 covers:
@@ -20,6 +20,7 @@ covers:
   - .claude-plugin/marketplace.json
   - tests/vh-adlc/loop/review-scope.test.ts
   - tests/vh-adlc/loop/review-route.test.ts
+  - tests/vh-adlc/loop/cli.test.ts
   - tests/vh-adlc/proportionality.test.ts
   - tests/vh-adlc/proportional-review.test.ts
   - tests/vh-adlc/direct-operation-compatibility.test.ts
@@ -45,14 +46,16 @@ have finished those features in about 2 and 5 rounds.
 After this feature:
 
 - A spec gets one review per draft. Its findings are advice: the reviewer never rates one blocking. It receives the
-  document's stated limits and Deferred entries as a list and does not raise them again. The author applies what it
-  agrees with in one revision and reports every finding to the owner with what it did about it. The owner then
-  accepts the revised commit. There is no second review, convergence trigger or drift re-review.
+  document's stated limits and Deferred entries as a list and does not raise them again, unless one hides a
+  security, credential or data-loss defect, makes a criterion unmeetable or excludes a case the goal names. The
+  author applies what it agrees with in one revision and reports every finding to the owner with what it did about
+  it. The owner then accepts the revised commit. There is no second review, convergence trigger or drift re-review.
+  A later normative revision gets one review of its diff before the owner accepts it again.
 - An implementation review returns one verdict per criterion from checks it ran. Before writing `not verified` it
   judges whether the test that establishes a criterion would fail if the criterion broke; when it would not, the
   verdict is `untested`. It adds at most five advice findings, which never untick a criterion or start a review.
-  Only a criterion that is not `met` leads to one more review, focused on that criterion and the fix. A third
-  implementation review needs the owner's yes.
+  Only a criterion that is not `met` leads to one more review, whose dispatch names that criterion and the fix's
+  commits. A third implementation review needs the owner's yes.
 
 The binary stays as it is. The shared convention in `vhco-pro/docs` changes in one companion PR: spec findings are
 advice, and the gates no longer need a fresh spec review once the owner has accepted the current text. The plugin then
@@ -62,6 +65,10 @@ The cost the owner accepted with the evaluation: the new model caught fewer hard
 The test-adequacy rule above is the planned answer to part of that, and it is untested. Maintenance reviews stay as
 they are: in the evaluation's one maintenance comparison, today's brief caught both defects and the verdict brief
 neither (orchestrator decision under the owner's delegation, 2026-12-08).
+
+This document is accepted under today's pinned rules: one advisory review, one revision, and one confirmation pass
+with the same brief at the revised commit, whose findings are recorded and not applied (orchestrator decision,
+2026-12-08). Today's gate needs a fresh review at the accepted text, which the confirmation pass gives.
 
 Proof is planned, not observed: unit tests for the dispatch and the command route, the binary's gate and next step on
 fixture documents with the companion convention, two recorded reviewer runs, and this document's own Review Log, which
@@ -106,6 +113,7 @@ In scope:
 - The implementation review half of the same brief, rewritten as criterion verdicts with the test-adequacy rule and
   up to five advice findings.
 - The spec limit list in the dispatch of both routes, through `review-scope`.
+- A re-check input for an implementation review's dispatch: the criteria to re-examine and the fix's commits.
 - A command-route check that leaves a spec review pending when the reply holds a blocking record.
 - The spec skill's review mode, the review skill, the review protocol and the orchestration reference, changed to
   match.
@@ -120,6 +128,10 @@ Out of scope:
   ([decision, 2026-12-08](https://github.com/michielvha/vh-adlc/issues/270#issuecomment-7500327581)).
 - Filing advice findings as issues automatically. Filing keeps today's authority rules.
 - Re-reviewing finished features under the new model.
+
+Not handled: the binary does not send a revised document back to spec review, because no condition it implements
+compares the latest spec review with the accepted commit; the spec skill requires that review and the acceptance
+item names it (R-1 F-02).
 
 ## Design
 
@@ -139,7 +151,10 @@ review with no blocking record.
 `review-scope` gains a `limits` field: the Scope paragraphs and list items that contain `Not handled:`, whole, and the
 body of `## Deferred`, both read from the document at the reviewed commit. The command route puts them under
 `## Accepted limits for this document` in its prompt; a host dispatch passes the same JSON. The reviewer does not
-raise any of them, in any form. An empty list prints `(none)`.
+raise any of them, in any form, with one exception kept from today's brief: it raises, as `should-fix`, a listed
+limit that leaves a security, credential or data-loss defect, makes a criterion unmeetable or excludes a case the
+goal names, and quotes the limit in `EVIDENCE`. Reason: a draft's limits are the author's, not yet the owner's, and
+the first review is the only independent check (R-1 F-03). An empty list prints `(none)`.
 
 A reply that holds a `SEVERITY: blocking` record for a spec review is a reviewer error. The command route returns
 `pending` with the reason `an advisory spec review returned a blocking record`, and stores nothing. A host dispatch
@@ -154,8 +169,10 @@ owner-facing summary lists every finding with its disposition: applied, stated l
 one-line reason. The owner accepts Y; the acceptance row names the review at X and carries commit Y. The owner may ask
 for one more review at Y; that is the owner's call, never the skill's.
 
-A normative revision of a `planned` or `in-progress` document goes back to `draft` as today and gets at most one new
-review, scoped to the diff by `review-scope`, before renewed acceptance. Removed: the convergence trigger and its
+A normative revision of a `planned` or `in-progress` document goes back to `draft` as today and gets exactly one new
+advisory review, scoped to the diff by `review-scope`, before the owner accepts it again. The skill does not ask for
+renewed acceptance without it, and the acceptance item names that review. Reason: a defect a revision introduces
+would otherwise reach the owner unreviewed, the risk the evaluation left open (R-1 F-02). Removed: the convergence trigger and its
 proportionality question, the drift re-review section, the rule that only a new pass clears a blocking pass, and the
 orchestration reference's batching of proportionality questions. Drift on the default branch no longer makes a spec
 review stale for any gate, so it needs no re-review.
@@ -171,8 +188,11 @@ rules ([candidate-impl.md](../internal/evidence/review-model-eval/candidate-impl
 the evaluation recommended.
 
 The review skill unticks criteria as today. Findings never untick a criterion or start a review; the skill lists them
-in its report as follow-up candidates. When a criterion is not `met` and the author fixes it, one more review runs; its
-dispatch names the criteria to re-examine and the fix's commits, and it still returns every record. A third
+in its report as follow-up candidates. When a criterion is not `met` and the author fixes it, one more review runs. Its
+dispatch carries a re-check: the criteria to re-examine and the fix's commits. The `review` command takes them as
+`--recheck <AC-NN,...>` and `--since <commit>` and `reviewPrompt` writes them under `- Re-check:` in the dispatch; a host
+dispatch passes the same two values. The reviewer examines those criteria and the diff since that commit in depth and
+re-runs the other criteria's checks, and still returns every record. A third
 implementation review needs the owner's yes; otherwise the owner residualises or the work waits.
 
 ### Companion convention
@@ -200,8 +220,9 @@ revision.
 
 A document whose latest spec review holds blocking records, under the old rules, keeps them. Under the new pin
 `spec_review_clean` fails, so `next` names `spec review` and the next pass is advisory. An accepted document keeps its
-acceptance while its baseline is unchanged. Rolling back the plugin restores the old pin and the old loop; documents
-accepted under the new model then need a clean old-style review only if their baseline changes.
+acceptance while its baseline is unchanged. Rolling back the plugin restores the old pin and the old loop. After a rollback, every document whose accepted
+commit differs in baseline from its latest reviewed commit fails `spec_review_fresh` and needs a new old-style
+review.
 
 No step adds state, runs concurrently or crosses a new boundary. The command route's new check runs in the existing
 process after the reply arrives.
@@ -223,9 +244,12 @@ process after the reply arrives.
 - [ ] AC-06: Run once through the configured route on a fixture implementation whose test for one criterion passes
       while that criterion fails, the reviewer returns that criterion as `untested` or `not met`, one record per
       criterion, and at most five findings.
-- [ ] AC-07: This document's Review Log holds exactly one spec review before its acceptance row, the acceptance row
-      names it at a later commit, and `vh-adlc gate planned` passed on that text.
+- [ ] AC-07: This document's Review Log holds one advisory spec review, then one confirmation pass with the same brief
+      at the revised commit whose findings were not applied, then an acceptance row naming the confirmation pass, and
+      `vh-adlc gate planned` passed on that text under the convention pinned at acceptance.
 - [ ] AC-08: The plugin pins the merged companion revision and is at 0.46.0 in both manifests and both catalogs.
+- [ ] AC-09: An implementation review dispatched with a re-check carries the named criteria and the commit it starts
+      from in its prompt, and one dispatched without a re-check carries none.
 
 ## Test Plan
 
@@ -237,8 +261,9 @@ process after the reply arrives.
 | AC-04 | The same binary test: a covered file outside the document changes on the default branch after acceptance; `gate planned` and `gate in-progress` still pass, and `gate complete` fails only on its implementation conditions. |
 | AC-05 | One recorded run of `bun scripts/loop/cli.ts review --kind spec` on a fixture spec committed under `tests/vh-adlc/evidence/criterion-verdict-review/`; pass when `review check` accepts the records, no record is blocking, one finding names the planted criterion and none names the stated limit's case. Records stored there. |
 | AC-06 | One recorded run of `--kind implementation` on a fixture implementation with a planted test that never reaches the changed code; pass when the planted criterion is `untested` or `not met`, every criterion has one record and there are at most five findings. Records stored there. |
-| AC-07 | Read this document's Review Log at the acceptance commit; run `vh-adlc gate planned` on it and keep its line in the acceptance commit message. |
+| AC-07 | Read this document's Review Log at the acceptance commit; run `vh-adlc gate planned` on it with the pinned convention and keep its line in the acceptance commit message. |
 | AC-08 | `tests/vh-adlc/loop/plugin-version.test.ts` and the existing pin checks pass; `knowledge.md` names the companion merge commit, which `git ls-remote` or `gh api` shows on `vhco-pro/docs` main. |
+| AC-09 | `tests/vh-adlc/loop/cli.test.ts`: `reviewPrompt` for an implementation review with `recheck: ["AC-02"]` and a since commit holds `- Re-check:` with both; without them it holds no `Re-check` line. Fails on today's code, which has no such input. |
 
 ## Tasks
 
