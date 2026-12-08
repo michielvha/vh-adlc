@@ -139,6 +139,14 @@ it, then confirm with `review check` against the same text. Review IDs continue 
 the document.
 
 After a spec review, follow the [spec skill's review mode](../skills/vh-adlc-spec/SKILL.md#review-mode)
-to decide whether to revise, ask the owner or stop. Only a new independent pass clears a blocking pass.
-After an implementation review, untick every criterion it did not return as `met` and add an evidence line
-naming the review and its verdict.
+to decide whether to revise, ask the owner or stop. After an implementation review, untick every criterion it
+did not return as `met` and add an evidence line naming the review and its verdict.
+
+When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, a spec
+review is advisory: the reviewer rates its findings `should-fix` or `nit`, a reply with a `SEVERITY: blocking`
+spec record is a reviewer error that is stored nowhere, and each draft gets at most one spec review before the
+owner accepts it. An implementation review that re-checks criteria after a fix runs the `review` command with
+`--recheck <AC-NN,...>` and `--since <commit>`, or passes those two values in a host dispatch.
+
+Under a convention without that sentence, spec reviews keep the older loop. Only a new independent pass clears
+a blocking pass.

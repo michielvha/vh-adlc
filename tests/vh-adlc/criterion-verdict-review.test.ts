@@ -188,11 +188,13 @@ const SWITCHED: Record<string, { required: string[]; removedKeptOld: string[] }>
   },
 };
 const ORCHESTRATE = "plugins/vh-adlc/references/orchestrate.md";
+/** The file with every whitespace run folded to one space, so line wrapping never splits a phrase. */
+const folded = (path: string) => readFileSync(join(ROOT, path), "utf8").replace(/\s+/g, " ");
 
 describe("the plugin switches on the advisory convention (AC-10, AC-11)", () => {
   for (const [path, { required, removedKeptOld }] of Object.entries(SWITCHED)) {
     test(`${path} states the one-review rules after the switch and today's only for older conventions`, () => {
-      const text = readFileSync(join(ROOT, path), "utf8");
+      const text = folded(path);
       const at = text.indexOf(SWITCH);
       expect(at).toBeGreaterThanOrEqual(0);
       for (const phrase of required) {
@@ -209,7 +211,7 @@ describe("the plugin switches on the advisory convention (AC-10, AC-11)", () => 
   }
 
   test("the orchestration reference batches proportionality questions only under an older convention", () => {
-    const text = readFileSync(join(ROOT, ORCHESTRATE), "utf8");
+    const text = folded(ORCHESTRATE);
     const older = text.indexOf(OLDER), first = text.indexOf("convergence trigger");
     expect(older).toBeGreaterThanOrEqual(0);
     expect(first).toBeGreaterThan(older);
