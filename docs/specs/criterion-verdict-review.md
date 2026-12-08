@@ -349,6 +349,7 @@ None.
 | 2026-12-08 | R-2 | spec | `906ff9b` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit; recorded, then applied in `444ee65` on the orchestrator's decision |
 | 2026-12-08 | R-3 | spec | `444ee65` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host; 2 should-fix, recorded and not applied; F-02's Review Log correction applied to the R-2 row |
 | 2026-12-08 | R-3 | spec | `d4b5c98` | n/a | n/a | accepted by owner |
+| 2026-12-08 | R-4 | spec | `21c24b1` | claude-opus-5-5 | procedural | Advisory review of the approved revision on the Claude host (Codex route broken, #282); full pass because covered files changed; 2 should-fix, 2 nit |
 
 ### R-1
 
@@ -446,6 +447,36 @@ SEVERITY: should-fix
 WHERE: Review Log (R-2 row), Acceptance Criteria (AC-07)
 EVIDENCE: The R-2 row Outcome reads "Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit, recorded and not applied". The frontmatter says "R-1 and R-2 applied", the Owner summary says "the orchestrator chose to apply R-2 too", and R-2 F-01 to F-06 visibly changed Design, AC-05, AC-10, AC-11, the Test Plan and covers. AC-07 requires "one advisory spec review, then one confirmation pass with the same brief at the revised commit whose findings were not applied, then an acceptance row naming the confirmation pass". With R-2 recorded as an unapplied confirmation pass while it was in fact applied, an implementation reviewer checking AC-07 against the log finds two "confirmation passes" and a false outcome. Two careful reviewers could return different verdicts, and a `not met` there would start the extra review round this feature is meant to remove.
 PROPOSAL: Correct the R-2 row Outcome to say its findings were applied (the Review Log is outside the baseline, so R-3 stays fresh). Record R-3 as the confirmation pass whose findings are not applied, so the log reads, for AC-07, as one applied advisory sequence, then that confirmation pass, then the acceptance row.
+
+### R-4
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria (AC-07), Design (Spec review, Spec skill), Owner summary
+EVIDENCE: The document says two different things about the review a normative revision gets. Design, Spec review: "The reviewer reviews the whole document once." Design, Spec skill: the revision "gets exactly one new advisory review, scoped to the diff by `review-scope`". AC-07: "exactly one more spec review, scoped to the revision". Owner summary: "one review of its diff" and "one scoped advisory review". The reviewer brief at this commit says "Review the whole document once, whatever scope the dispatch names" (plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:49-50). The pinned convention says "It reviews the whole document once" but also "one advisory review of its diff" (conventions/feature-documents.md at 5e8e154, Review log). review-scope makes a pass full whenever a `covers` path outside the document changed. This revision changed 17 such files, so the dispatch for this review says "Scope: full pass". The one review AC-07 requires is therefore not scoped to the revision. An implementation reviewer who reads AC-07 literally could return `not met`, and that starts the extra round this feature exists to remove.
+PROPOSAL: Remove "scoped" from AC-07, the Spec skill section and the Owner summary. Say instead that one more advisory spec review runs after the revision, covers the whole document and names the diff. Align the spec skill text "exactly one scoped advisory review of its diff" (plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:145) with that wording.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria (AC-03), Test Plan (AC-03 row)
+EVIDENCE: AC-03: "a draft whose one spec review at X holds should-fix findings moves to `planned` once an acceptance row at a later commit Y names that review". The row says: "`vh-adlc gate planned` passes on a draft with R-1 at X holding should-fix records and an acceptance row at Y naming R-1". Neither requires Y to change the normative baseline relative to X. If Y has X's baseline, `spec_review_fresh` holds under the old convention too (internal/fresh/fresh.go:162-163 marks a review stale only on a baseline change). The proof would then pass with a convention that still gates on a fresh spec review. The change AC-03 exists to prove is that the owner accepts a revision that applied findings without another review. The T4 evidence line shows the current test makes that comparison against 1fbe501, but the criterion and row do not require it.
+PROPOSAL: Make AC-03 and its row say that Y changes the normative baseline relative to X. Add to the row that the same document fails `gate planned` on `spec_review_fresh` under an older convention.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: nit
+WHERE: Acceptance Criteria (AC-07), Review Log (R-3 row)
+EVIDENCE: AC-07: "R-3 recorded without applying its findings". The R-3 row reads "2 should-fix, recorded and not applied; F-02's Review Log correction applied to the R-2 row". The Owner summary says this revision applies R-3 F-01. Before the first acceptance, one R-3 finding was applied to the Review Log, which is outside the baseline.
+PROPOSAL: Reword AC-07 to say R-3's findings were not applied to the normative baseline before the first acceptance.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Context (Background), Design (Convention switch, Spec skill), Sources
+EVIDENCE: Background says "Plugin 0.45.0 (`plugins/vh-adlc/plugin.json:4`) pins `vhco-pro/docs@1fbe501`". At this commit, plugin.json:4 is "0.46.0" and knowledge.md:7 pins 5e8e154df41ad3c09f06c8231d8d47ccd7767e92. Some citations have moved: the "on an older revision" text cited at SKILL.md:172-174 is now at :217, the plausible-choice rule cited at SKILL.md:176-178 is now at :221, and the reviewer-brief paragraph cited at :67 is now at :105. Sources lists only the 1fbe501 convention, not 5e8e154, which the acceptance and AC-03, AC-04 and AC-08 now depend on.
+PROPOSAL: Label the Background bullets as the state before this feature, or update the pin, version and line numbers. Add the 5e8e154 convention to Sources.
 
 ## Sources
 
