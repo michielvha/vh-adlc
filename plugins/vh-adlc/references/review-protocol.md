@@ -33,7 +33,8 @@ Before dispatching, read the reviewer role's route:
   `NO FINDINGS` has that line in any case and spacing, allowing list or quote markers, emphasis,
   backticks, a colon, a dash or nothing after the words, code fences, a line of prose before it and
   trailing text after it. A record that quotes the line stays a
-  record. A host dispatch also stores
+  record. It also returns `pending` for any other reply whose body is neither finding or criterion records
+  nor the single line `NO FINDINGS`. A host dispatch also stores
   nothing and reports `review pending` with that page.
 
 For a spec review, both routes take its scope from one computation:

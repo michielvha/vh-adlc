@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
 import { runReviewRoute } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
-import { cacheReviewPages } from "./pages";
+import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, isolation } from "./claim";
@@ -90,6 +90,11 @@ Deferred entries:
 
 ${deferred || "(none)"}
 `;
+}
+
+/** The resolved feature-documents convention from the docs cache, which the review command fills first; "" when absent. */
+function conventionText(revision: string): string {
+  try { return readFileSync(join(docsCache(revision), "conventions", "feature-documents.md"), "utf8"); } catch { return ""; }
 }
 
 /** The dispatch lines for a spec review's scope; an implementation review has none. */
@@ -210,7 +215,8 @@ export async function main(argv: string[]): Promise<number> {
       ...(kind === "spec" ? { scope: reviewScope(repo, document, commit) } : {}),
       ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));
     const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
-      scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined });
+      scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
+      convention: conventionText(need(options, "docs-revision")) });
     console.log(JSON.stringify({ role: route.role, ...outcome }));
     return outcome.status === "ready" ? 0 : 3;
   }
