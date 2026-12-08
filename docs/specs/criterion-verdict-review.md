@@ -278,6 +278,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-08 | R-1 | spec | `4f7fbdd` | claude-opus-5-5 | procedural | Advisory pass on the Claude host (the Codex route hung; orchestrator decision); 4 should-fix, 1 nit |
+| 2026-12-08 | R-2 | spec | `906ff9b` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit, recorded and not applied |
 
 ### R-1
 
@@ -315,6 +316,50 @@ SEVERITY: nit
 WHERE: Design (Upgrade, rollback and delivery)
 EVIDENCE: "documents accepted under the new model then need a clean old-style review only if their baseline changes." Under the old pin, `spec_review_fresh` fails as soon as the reviewed commit X and the current text differ in baseline (internal/fresh/fresh.go:162-163). Any document accepted at a revision Y that changed the baseline after X therefore fails `planned`, `in-progress` and `complete` right after rollback, with no further change.
 PROPOSAL: Say that after a rollback, every document whose accepted commit Y differs in baseline from its reviewed commit X needs a new old-style review.
+
+### R-2
+
+FINDING: F-01
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (Spec review, Spec skill, Implementation review, Upgrade, rollback and delivery), Scope, Acceptance Criteria
+EVIDENCE: The plugin serves repositories that pin their own conventions: "`vh-adlc knowledge` decides whether the repository's own pin or this one applies" (plugins/vh-adlc/knowledge.md:7-8). The plugin already switches behaviour on the resolved convention: "On an older revision, keep the rules above as they stand" (plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:172-174), and "This paragraph applies only under a convention that names the product profile..." (plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:67, also :83). The design changes the reviewer brief, the spec skill and the review protocol unconditionally, and Upgrade covers only the plugin's own pin. On a consumer still resolving 1fbe501 (or older), `planned` still needs `spec_review_fresh` (internal/fresh/fresh.go:162-163 marks the review stale when the baseline differs), so the owner's acceptance of Y naming the review at X fails the gate and `next` names `spec review`, while the new skill says it "does not request another review". Under that old convention an advisory reviewer that never rates `blocking` also makes `spec_review_clean` hold for any reply, so a security or credential defect a review finds no longer stops `planned` in that repository. The product profile names "the correctness of the gates other projects rely on".
+PROPOSAL: Gate the new spec-review and reviewer rules on a phrase only the companion convention contains, as the plugin does for severity by consequence, and keep today's loop and severities under older resolved revisions. Add a criterion and a text test (in the style of tests/vh-adlc/proportional-review.test.ts) that the switch exists in the brief and the spec skill.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria, Test Plan, Design (Spec skill, Implementation review), Scope
+EVIDENCE: Most of the behaviour change lives in skill and reference text: removing the convergence trigger and its proportionality question (SKILL.md:130-138), "A blocking pass is cleared only by a new independent pass" (SKILL.md:153), the Drift re-reviews section (SKILL.md:211), review-protocol.md:142, orchestrate.md:148, plus the new rules "Findings never untick a criterion or start a review" and "A third implementation review needs the owner's yes". No criterion or Test Plan row checks any of that text. AC-01, AC-02 and AC-09 test scripts, AC-03 and AC-04 the binary rules, AC-05 and AC-06 the reviewer brief, AC-07 this document's log (produced under today's skill), AC-08 the pin. Scope also removes "the tests bound to the removed rules", so nothing pins the skills afterwards. A build that leaves the spec skill's old loop or never asks the owner before a third implementation review meets AC-01 to AC-09.
+PROPOSAL: Add a criterion that the spec skill, review skill, review protocol and orchestration reference state the one-review rules and no longer state the removed ones, with a text test that pins the required and forbidden phrases, as proportional-review.test.ts does today.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (Spec skill), Companion convention (Acceptance)
+EVIDENCE: Today the spec skill turns judgement findings into Open Questions first, without changing the baseline, under the plausible-choice rule (SKILL.md:142-146, :176-178), and `no_open_questions` gates `planned`. The design says only that the author "applies the findings it agrees with in one revision commit Y" and lists each finding as applied, stated limit, deferred or declined, then "The owner accepts Y". It does not say whether a finding the owner could plausibly decide differently still becomes an Open Question, nor, if it does, where the owner's answers are folded relative to Y and the acceptance row. One implementer keeps the Open Question step (a second commit after Y, then acceptance there); another folds every judgement into the author's own disposition. Owners would see different decision prompts.
+PROPOSAL: State which findings go to the owner as Open Questions under the new model, and that the answers are folded into the revision the owner accepts (Y or a later commit), without another review.
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria (AC-05), Test Plan (AC-05 row), Design (Spec review)
+EVIDENCE: Design keeps an exception after R-1 F-03: the reviewer "raises, as `should-fix`, a listed limit that leaves a security, credential or data-loss defect, makes a criterion unmeetable or excludes a case the goal names". AC-05 checks only that a stated limit is not raised. A brief that drops the exception passes AC-05. If the fixture's stated limit touches the planted unmeetable criterion, a correct reviewer raises the limit and the row ("none names the stated limit's case") fails it.
+PROPOSAL: Specify that AC-05's fixture limit is unrelated to the unmeetable criterion and hides no listed defect, and add a second planted limit that leaves a credential or data-loss defect, which must be raised as should-fix with the limit quoted.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan (AC-03, AC-04 rows), covers
+EVIDENCE: `VH_ADLC_CONVENTION_DOCS` is read only by TypeScript to load convention text (tests/vh-adlc/proportional-review.test.ts:33-35). The binary has no such override (no Getenv besides DOCKER_HOST under internal/ and cmd/), so a binary gate test against the unmerged companion needs the fixture shim and seeded docs (tests/vh-adlc/fixtures/build.ts fixturePlugin, tests/vh-adlc/shim/vh-adlc). The rows also name no test file, and covers omits that file and tests/vh-adlc/evidence/criterion-verdict-review/.
+PROPOSAL: Name the binary test's file and its docs seam (the fixture shim), and add it and the AC-05/AC-06 evidence directory to covers.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: covers, Scope ("The tests bound to the removed rules")
+EVIDENCE: tests/vh-adlc/scenarios/run.ts:1185 ("the blocking pass makes the session run pass 2 itself", S16.nits) and :1915 (a scenario that runs "the drift re-review"), and tests/vh-adlc/replay/live.ts:56 ("answer a proportionality question with \"keep going\"") encode the removed rules but are not in covers.
+PROPOSAL: Add these files to covers, or state that the headless scenarios and replay prompts stay as history.
 
 ## Sources
 
