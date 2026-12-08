@@ -9,7 +9,10 @@ const baseline = "b313327b134bc5ecfa7167856d4b567f8701ba06";
 // exception (michielvha/vh-adlc#141) in the spec baseline, and the rules under severity by consequence
 // (docs/specs/proportional-review.md), and the acceptance item that closes a spec acceptance request
 // (docs/specs/owner-ask-links.md, K-01 and K-02).
-const specBaseline = "474160df80043be4acb9e69992763eeb465d96a5";
+// Criterion-verdict reviews (docs/specs/criterion-verdict-review.md, accepted 2026-12-08) add the advisory review
+// steps under the new convention and keep the older steps for older ones, in the spec and review skills.
+const specBaseline = "93ca1c4cb42b25d8628cd57539d25b9bd72429c1";
+const reviewBaseline = "93ca1c4cb42b25d8628cd57539d25b9bd72429c1";
 // The proportionality gate (michielvha/vh-adlc#148) adds the harm statement step to investigate.
 const investigateBaseline = "e53fe39e7461b95c27b7481514688ee998970e18";
 // The owner approved the rule that an agent-behavior proof needs a committed script that reruns it
@@ -17,7 +20,7 @@ const investigateBaseline = "e53fe39e7461b95c27b7481514688ee998970e18";
 const implementBaseline = "8d5a639bf3626a95901a125c0aeeff3e24b0f335";
 test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resume"])("direct %s keeps its approved operation body", (name) => {
   const path = `plugins/vh-adlc/skills/vh-adlc-${name}/SKILL.md`;
-  const revision = name === "spec" ? specBaseline : name === "investigate" ? investigateBaseline : name === "implement" ? implementBaseline : baseline;
+  const revision = name === "spec" ? specBaseline : name === "review" ? reviewBaseline : name === "investigate" ? investigateBaseline : name === "implement" ? implementBaseline : baseline;
   const old = Bun.spawnSync(["git", "show", `${revision}:${path}`], { cwd: root, stdout: "pipe", stderr: "pipe" });
   expect(old.exitCode).toBe(0);
   const body = (text: string) => text.slice(text.indexOf("The plugin directory is two levels"));

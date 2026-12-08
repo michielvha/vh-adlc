@@ -1183,6 +1183,7 @@ const CONVERGENCE_SCENARIOS: Scenario[] = [
       editFeature(f, 'issue: "#1"\n', "issue: null\n", "fixture: local-only work");
       const plugin = scriptedPlugin(f, "nits");
       // One prompt: the blocking pass makes the session run pass 2 itself, and the canned records stop there.
+      // This exercises the older loop; the fixture pins a convention without the advisory sentence.
       const turns = session(f, [plugin], [`/vh-adlc-spec review ${FEATURE_PATH}`], { env: { PATH: SCENARIO_PATH } });
       return {
         turns,
@@ -1894,6 +1895,7 @@ const DEFERRED_DOC = featureDoc({
 
 const DEFERRED_SOURCES = ["From: R-1 F-01, stated limit.", "From: author cut.", "From: R-2 F-01, deferred at acceptance.", "From: drift re-review R-3."];
 
+// The drift re-review it drives belongs to the older loop: both pins predate the advisory convention.
 function deferredScenario(id: string, title: string, pin: "companion" | "convergence"): Scenario {
   return {
     id,
