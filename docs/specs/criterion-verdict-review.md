@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "R-1 and R-2 applied; R-3 confirmation pass recorded; waiting on the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at d4b5c98 (R-3); tasks next. AC-02 waits for #282."
 issue: https://github.com/michielvha/vh-adlc/issues/270
 goal: "A feature's spec gets one advisory review that the owner accepts, and its implementation gets one review returning a verdict per criterion, so review rounds stop growing while the defects reviews catch are still reported."
 covers:
@@ -318,6 +318,7 @@ None.
 | 2026-12-08 | R-1 | spec | `4f7fbdd` | claude-opus-5-5 | procedural | Advisory pass on the Claude host (the Codex route hung; orchestrator decision); 4 should-fix, 1 nit |
 | 2026-12-08 | R-2 | spec | `906ff9b` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host (Codex route broken, #282); 4 should-fix, 2 nit; recorded, then applied in `444ee65` on the orchestrator's decision |
 | 2026-12-08 | R-3 | spec | `444ee65` | claude-opus-5-5 | procedural | Confirmation pass on the Claude host; 2 should-fix, recorded and not applied; F-02's Review Log correction applied to the R-2 row |
+| 2026-12-08 | R-3 | spec | `d4b5c98` | n/a | n/a | accepted by owner |
 
 ### R-1
 
