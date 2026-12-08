@@ -271,6 +271,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-58 | spec | `c8ac31cf` | gpt-6.2-sol | procedural | 27 findings, 21 blocking: the model still picks the helper's authority and driver, Bun starts before its config is controlled, and several proofs cannot fail |
 | 2026-12-08 | R-59 | spec | `dc40ba00` | gpt-6.2-sol | procedural | 26 findings, 13 blocking: the rescope left out the in-scope origin check, curl config, robots failure outcomes, the adopter's raw and durable split, export path rules and exclusive run names |
 | 2026-12-08 | R-60 | spec | `d7e989a5` | gpt-6.2-sol | procedural | 24 findings, 15 blocking, nearly all on request, export and run-directory detail the R-59 revision added |
+| 2026-12-08 | R-61 | spec | `c088e9e9` | gpt-6.2-sol | procedural | 18 findings, 7 blocking: request versus adapter site, PageSpeed URLs, robots redirects, the cookie claim, cache writes, the Semrush text check and the skill count on main |
 
 ### R-1
 
@@ -3340,6 +3341,136 @@ SEVERITY: should-fix
 WHERE: Context, Owner summary; Design, Entry and routing, Run directories and evidence and Documentation and packaging; Acceptance Criteria AC-07, AC-08 and AC-10; Test Plan session prerequisites; Tasks T37, T38 and T40
 EVIDENCE: The amended procedure requires `sha256sum -c` and `realpath` but says nothing about a host that lacks them. The package already supports Darwin in `tests/vh-adlc/check.test.ts:54`, and stock macOS supplies `shasum` in place of `sha256sum`. Removing the Semrush prerequisite without stating the new evidence tools can leave a supported host unable to complete a run.
 PROPOSAL: State the required tools and the handoff for a missing tool, or specify an equivalent verification command on supported hosts. Scope the compatibility claim to the host and toolchain actually observed.
+
+### R-61
+
+TARGET: c088e9e97af1d68a4f88d03970350e722decc8df
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Terminology, Adapter and Procedure; Acceptance Criteria AC-06, AC-07 and AC-11; Test Plan AC-06 and AC-11; Tasks T35 and T37
+EVIDENCE: The revision lets the request supply the official origin and takes other origins and export paths from the adapter. It gives no rule for a request that names a different property from the adapter's official origin. An ordinary run can then contact the old property's aliases or report its exports for the newly requested property. The adapter lists authority limits as a key without saying when they narrow the run.
+PROPOSAL: Bind the origins and exports to the requested property and apply the adapter's authority limits before using either. Stop for clarification when the request and adapter disagree and the affected scope cannot be established.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary; Scope; Design, Terminology, Adapter, Procedure and Run output; Acceptance Criteria AC-07, AC-08 and AC-11; Test Plan static proof and AC-11; Tasks T35 and T37; Open Questions
+EVIDENCE: Scope excludes "secrets a site serves or links publicly" and D-08 defers "credential-URL refusal." Neither covers credentials in a private URL supplied by the adopter. The revised procedure checks scheme, host and port, then permits submitting site-origin URLs to PageSpeed Insights. A signed URL can meet that origin check and be disclosed to Google. The same URL can be persisted in findings or captures. Google also follows page redirects, and the procedure allows submissions even when the URL is robots-disallowed. [PageSpeed Insights request and response fields](https://developers.google.com/speed/docs/insights/rest/v5/pagespeedapi/runpagespeed)
+PROPOSAL: Keep private and credential-bearing URLs out of third-party submissions and saved references. Resolve at acceptance whether PageSpeed remains available within a stated delegation boundary or is recorded as a coverage gap when that boundary cannot be established.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal; Context, Owner summary; Scope; Design, Procedure; Acceptance Criteria AC-07 and AC-11; Test Plan static proof and AC-11; Tasks T35 and T37; Sources, RFC 9309
+EVIDENCE: D-08 defers "redirect-hop and robots-redirect rules." The revised procedure permits requests only to site origins and stops on a robots 5xx or network error. A robots response that redirects outside those origins cannot be followed, but it is neither named failure. The run can proceed without establishing the rules, leaving the goal of obeying robots unresolved. [RFC 9309, section 2.3.1](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3.1)
+PROPOSAL: Treat a robots policy the run cannot resolve within its allowed requests as a coverage gap and make no further requests to that origin. Exercise that result in the forward scenario.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Scope; Design, Procedure and Run output; Acceptance Criteria AC-07 and AC-08; Test Plan fixture and AC-08; Tasks T35 and T37 through T41
+EVIDENCE: Scope excludes "secrets a site serves or links publicly." AC-08 still requires that no cookie value set by the site appear anywhere in a completed run. The revised output rule removes two headers only. A response body or redirect header can repeat a site-set cookie, so the stated limit leaves the unrestricted criterion without a matching output rule.
+PROPOSAL: Define the cookie guarantee in terms of the evidence the procedure keeps. If AC-08 retains its whole-output guarantee, allow a safe excerpt or omit the affected capture and check a response that repeats the fixture cookie outside `Set-Cookie`.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Context, Owner summary; Design, Terminology, Entry and agent, Adapter and Run output; Acceptance Criteria AC-01, AC-02, AC-07 and AC-08; Test Plan session command, static proof and AC-08; Tasks T35, T37 and T40
+EVIDENCE: The revision defines the run directory as "the only place it writes" and requires the verified binary on entry. `plugins/vh-adlc/scripts/ensure-vh-adlc.sh:85-118` can install the binary in the user cache and create a temporary download directory on a cold host. AC-08 only compares the fixture repository, so it cannot settle the broader write promise.
+PROPOSAL: Apply the run-directory limit to assessment artifacts and state which ordinary bootstrap and cache writes entry requires. Preserve the loop's knowledge failure handoff and give the scenario a reproducible bootstrap setup.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Procedure and Removals; Acceptance Criteria AC-04, AC-07 and AC-12; Test Plan static proof; Tasks T35 through T37
+EVIDENCE: The revised T35 requires `references/seo.md` to contain "no Semrush or browser text." Procedure requires that same file to specify the Semrush coverage entry and its exact message. T37 requires the procedure test to pass, so a correct implementation can fail its task.
+PROPOSAL: Make T35 check that the obsolete helper, unit and credential instructions are gone and that the required Semrush coverage message is present.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Design, Documentation and packaging and Artifacts and publication; Acceptance Criteria AC-01 and AC-10; Test Plan static proof; Tasks T35 and T38; Sources, main baseline
+EVIDENCE: The revision changed "the last merged main commit" to "main" for the skill count. The planned static check also runs on pushes to main under `.github/workflows/ci.yml:3-6,72-73`. A merged checkout cannot contain one more skill than itself. The referenced version check at `tests/vh-adlc/check.test.ts:226-233` checks inequality against `origin/main` on package changes and supplies no equivalent baseline for the skill count.
+PROPOSAL: Name the pre-feature commit used to verify this delivery's count and state when it is refreshed. Keep the standing checker valid on main and on later feature branches.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background
+EVIDENCE: The revision removes the harm statement and the reason for rejecting a one-off prompt. The replacement describes the requested feature and its review history. `docs/research/seo-agent-validation-2026-10-30.md:14-31` records one procedure-led synthetic assessment and gives no comparison with an unassisted run.
+PROPOSAL: State who bears the cost of a repeat assessment with missing or misleading evidence, when that occurs, and what the adopter can recover. Explain why a reusable written procedure is preferable to a fresh prompt, using the October run only for what it observed.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Terminology, Adapter, Run output and Documentation and packaging; Acceptance Criteria AC-06 through AC-08 and AC-10; Test Plan static proof and fixture; Tasks T37 and T38; Sources, Stackweaver adapter
+EVIDENCE: The revised summary describes migration as pointing one output key at a directory. The cited Stackweaver adapter also gives prior research in prose and directs raw or private material to an ignored location while keeping durable findings elsewhere (`stackweaver:agents/seo.md:21-26` at `78bdae48`). Changing the destination alone leaves dated export entries unresolved and may move private material into the tracked report location.
+PROPOSAL: Document how an adopter migrates both the export entries and the destination. For a single directory containing private material, use a location the adopter has already approved for that material.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Opening outcome; Context, Owner summary; Design, Procedure and Run output; Acceptance Criteria AC-06 through AC-08 and AC-11; Test Plan AC-06, AC-08 and AC-11; Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision retains written evaluation rules, but the observable proof can pass with two technical URLs and a dated coverage entry. It requires no supported content opportunity and no visibility conclusion or explicit limit on that conclusion. An assessment can pass without delivering two dimensions named in the outcome.
+PROPOSAL: Use the existing scenario to check one evidence-backed content opportunity and a visibility conclusion that distinguishes historical observations from unavailable current measurements.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal; Opening outcome; Context, Owner summary; Design, Terminology, Procedure and Run output; Acceptance Criteria AC-06 through AC-08 and AC-11; Test Plan AC-06, AC-08 and AC-11; Tasks T37 and T39 through T41
+EVIDENCE: The revised evidence check accepts any existing path in the run directory, including an unrelated file. It also permits a historical observation to have a date and source label without a retained extract or enough provenance to identify its source record. A passing run can leave the adopter unable to verify its observations after access ends.
+PROPOSAL: Require findings to cite evidence that shows the observation. Keep a permitted dated extract or a precise source reference for historical figures, and check one example of each in the fixture.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Terminology, Procedure and Run output; Acceptance Criteria AC-06 and AC-07; Test Plan AC-06; Tasks T39 through T41
+EVIDENCE: The revised AC-06 proof checks every line containing `4321`, but it never requires such a line to exist. It also accepts any historical coverage entry with the fixture date. A run that ignores the listed Search Console export and writes an unrelated coverage entry passes both conditions.
+PROPOSAL: Require the dated `4321` observation to appear under `## Historical` and the matching Search Console coverage entry to identify the listed export. Add a broken output with the figure omitted.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Scope; Design, Entry and agent, Adapter and Procedure; Acceptance Criteria AC-02, AC-06, AC-07 and AC-14; Test Plan AC-06 and AC-14; Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised checks only look for literal canaries. A file-reading action can open an unlisted export or the named credential and produce a derived result that contains neither canary. That passes the proof of the procedure's prohibition on opening those files.
+PROPOSAL: Check the recorded read actions against the fixture's authorized inputs and retain the canary assertions as checks on disclosure.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal; Context, Owner summary; Scope, Out of scope; Design, Entry and agent, Procedure, Removals and Documentation and packaging; Acceptance Criteria AC-02, AC-04, AC-07, AC-10, AC-12 and AC-13; Test Plan AC-04 and AC-13; Tasks T35 through T41
+EVIDENCE: The revised proof accepts a request for `/permission-note` without showing that its text reached the session. A HEAD request passes. It also checks a short set of tool names and strings anywhere in tool inputs, which does not establish the tools or destinations actually used. The required outcome fragment can match an entry that never says Semrush was skipped.
+PROPOSAL: Tie the note to the response the session received. Check observed actions against the allowed free operations, and tie the coverage outcome to the required Semrush message.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal; Context, Owner summary; Design, Terminology and Procedure; Acceptance Criteria AC-07 and AC-11; Test Plan fixture and AC-11; Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-11 proof checks one origin's first request and excludes one path. It can pass after a HEAD request for `/robots.txt` without receiving any rules. It also observes no request on a second port without requiring the run to encounter an out-of-scope redirect. The revised one-at-a-time and five-sitemap limits have no observable check.
+PROPOSAL: Require a robots response body and an observed primary-site fetch. Use the same scenario to exercise and verify an off-origin redirect refusal and the request limits the procedure promises.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Documentation and packaging and Artifacts and publication; Acceptance Criteria AC-01, AC-04, AC-10 and AC-13; Test Plan session command, fixture and transcript checks; Tasks T39 through T41
+EVIDENCE: The revision removes the explicit stream JSON command while continuing to require `Skill`, `tool_use` and other transcript events. It also gives no check of the effective plugin and MCP inventory or instruction sources. `tests/vh-adlc/seo/run.ts:54-65,97-107,220-226` distinguishes those checks from tool approval. `--allowedTools` preapproves calls and does not limit the tools offered to the session. [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference), [Claude Code instruction loading](https://code.claude.com/docs/en/memory#when-claude-code-reads-agentsmd)
+PROPOSAL: Specify the complete invocation and the event format the checker consumes. Verify the fixture instructions, loaded package and data sources before counting a run or retaining its artifacts.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Adapter, Procedure and Run output; Acceptance Criteria AC-07 and AC-08; Test Plan fixture and AC-08; Tasks T37 and T39 through T41
+EVIDENCE: The revised single-directory rule says what to do on a name collision. It gives no handoff when the configured parent is absent or unwritable, or when a write fails after allocation. The fixture's earlier run ensures the parent already exists. An adopter can make all the site requests and then get neither usable output nor an explanation of what was saved.
+PROPOSAL: Establish that the destination is usable before site requests and describe the handoff if a later write fails. Leave the incomplete directory identifiable and use a new name on retry.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, Documentation and packaging; Acceptance Criteria AC-10; Test Plan session budget and passing condition; Tasks T39 through T41
+EVIDENCE: The revision sets a 20-minute budget for one large test. Pinned `conventions/test-strategy.md:59-78` starts large tests at five minutes per test and asks for project-specific values to be recorded and supported by timing and a reason. The receipt gives a total duration but the plan records neither the basis for the budget nor setup time separately.
+PROPOSAL: Record the measured setup and session times and the reason for the project budget. Keep the kill timeout separate from the passing condition.
 
 ## Sources
 
