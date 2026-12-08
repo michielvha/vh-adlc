@@ -201,6 +201,18 @@ Applied in `159cd47f`: F-01 by splitting lines at LF or CRLF only; F-02 by class
 real header lines once and using it for both the records gate and the cache-stop scan. The checks were
 rerun on that commit and their output replaces the `4fad29f5` files (Evidence).
 
+### R-4
+
+Target: `a53a4fe668d23ee87436a7d4fccf26f017799ef4`. Operator run as for R-1, in a new private clone at
+that commit, which it left clean.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending: R-4 on the commit that stores this record.
+Locally complete: R-4 returned no findings at `a53a4fe6`. Only this record changes after it. Merging and
+releasing 0.45.1 are the owner's.
