@@ -570,6 +570,7 @@ None. The defaults listed in the owner summary were set under the owner's standi
 | 2026-12-08 | R-53 | spec | `51a76c0` | gpt-6.2-sol | procedural | Free-only revision: 7 blocking (credential reach in scenarios and the shipped agent, stale tasks, the claude link, export scope, robots per client and on fetch failure, per-run evidence), 7 should-fix, 1 nit. |
 | 2026-12-08 | R-54 | spec | `fc419b8` | gpt-6.2-sol | procedural | Answers to R-53: 13 blocking (no enforceable boundary in the shipped agent, the OAuth proxy against the provider terms, host IPC and process reach, export authority, unsanitized evidence, run directory races, browser redirects and workers, robots redirects, unsafe methods and remote renderers, startup check id, Semrush history entry, record wording, browser preflight), 7 should-fix. |
 | 2026-12-08 | R-55 | spec | `9224f79` | gpt-6.2-sol | procedural | 22 findings: 10 blocking, 12 should-fix |
+| 2026-12-08 | R-56 | spec | `44856ffb` | gpt-6.2-sol | procedural | 20 findings: 16 blocking, 3 should-fix, 1 nit |
 
 ### R-1
 
@@ -2786,6 +2787,150 @@ SEVERITY: should-fix
 WHERE: Test Plan, Fixture sites, Sessions, Browser driver and preflight, and AC-11 row; Tasks T18 and T19
 EVIDENCE: The revised fixture reserves alias F's port and immediately closes it, then expects refusal throughout a model session. Closing the listener releases the reservation. Another worker or service can take the port between selection and a check, so the arrangement does not keep the fixture's failure condition under the runner's control.
 PROPOSAL: Give the refused connection an isolated endpoint whose state remains controlled for the whole scenario. Verify readiness once the scenario's actual network layout is in place.
+
+### R-56
+
+TARGET: 44856ffb172bfd327bc04ea2fdadab5c20bba501
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, confinement limit; frontmatter goal; Owner summary; Design, Terminology, Entry and routing, Start-up check and Documentation and packaging; AC-02, AC-04, AC-07, AC-10, AC-13 and AC-14; Test Plan, Sessions, Preflight and corresponding proof rows; Tasks T15 to T17, T19 and T11
+EVIDENCE: Scope says “Not handled: confinement the start-up check cannot observe.” The revised entry still reads the assessor’s agent file as instructions. The current skill has no `context: fork` or other invocation of that agent, and the revised Design requires none. The agent file’s tool allowlist therefore does not restrict the session that runs the skill. The scenarios supply their own `--tools` restriction and can pass without that protection on the adopter’s entry. [Claude Code skill execution](https://code.claude.com/docs/en/skills#run-skills-in-a-subagent)
+PROPOSAL: Specify which runtime context executes the shipped entry and require that context to enforce its tool permissions before receiving site content. Verify the tool pool at the actual entry, including refusal of tools that the enclosing session offers but the assessment must exclude.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, confinement limit; frontmatter goal; Owner summary; Background, sandbox and browser prototypes; Design, Terminology, Start-up check, Assessment helper, Browser checks and Documentation and packaging; AC-07, AC-10, AC-13 and AC-14; Test Plan, Sessions, Preflight and corresponding proof rows; Tasks T15 to T17 and T19 to T21
+EVIDENCE: Scope says “It proves that the sandbox refuses one off-scope host.” The revised check accepts every timeout and thrown error as proof of confinement. An ordinary DNS failure passes. A broader effective allowlist or an excluded command can also coexist with a successful probe. The host allowlist does not establish that requests to allowed hosts go through the helper or follow its method and robots rules. The isolated test session supplies restrictions the shipped entry neither establishes nor verifies. [Claude Code sandbox settings and exclusions](https://code.claude.com/docs/en/sandboxing#configure-sandboxing)
+PROPOSAL: Require a trusted runtime policy that constrains the actual assessment entry and gives the helper sole authority for site requests. Treat an inconclusive probe as a stop, and verify that the entry refuses a synthetic session whose effective policy is broader than required.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Scope, paid-API and first-party limits; Design, Terminology, Adapter, Assessment helper, Public HTTP checks, Sources and assessment and Documentation and packaging; AC-07, AC-10, AC-11, AC-12, AC-13 and AC-15; Test Plan, Fixture repositories and corresponding proof rows; Tasks T15 to T21
+EVIDENCE: The revised `fetch --source` exception authorizes a request using a caller-supplied source name and origin. Nothing verifies that the route is free, credential-free or tied to the intended property. The guide then adds that host to the sandbox allowlist. GET and the absence of an authorization header do not establish anonymous access. The Bing API, for example, supports an API key in the URL. AC-11 also requires every site request to stay in site scope, while Terminology counts these source reads as site requests and Design exempts them from scope. [Microsoft’s Bing API access requirements](https://learn.microsoft.com/en-us/bingwebmaster/getting-access)
+PROPOSAL: Define separately authorized source routes with a verified origin, operation, property and credential-free input contract. Make unverifiable routes coverage gaps, and test that a route which fails that contract receives no request.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Entry and routing, Start-up check and Documentation and packaging; AC-07, AC-08, AC-10 and AC-14; Test Plan, Sessions, Watch, Preflight and corresponding proof rows; Tasks T16, T17 and T19
+EVIDENCE: The revised scenario sets `filesystem.allowWrite` for the two output roots and scratch, and treats that as confining Bash writes to them. Claude Code’s sandbox grants writes to the working directory by default. The `allowWrite` entries add access. The three subtree denies leave the adapter, other fixture files and earlier runs writable through Bash. Preflight checks selected protected locations, and the after-session snapshot detects a change only after it happened. The adopter guidance supplies even fewer write restrictions. [Claude Code filesystem isolation](https://code.claude.com/docs/en/sandboxing#filesystem-isolation)
+PROPOSAL: Make the workspace and prior runs read-only to assessment commands, with write access confined to the current run and scratch. Apply equivalent restrictions to file tools and verify a refused write to an ordinary fixture file outside the run.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Background, authentication and sandbox prototypes; Scope, scenario credential limits; Test Plan, Sessions, Preflight, Scenarios and AC-13 and AC-14 rows; Tasks T18, T19 and T11
+EVIDENCE: The revised runner gives Claude Code the owner’s long-lived OAuth token and checks its absence from Bash. `provider-tool` also starts a local stdio MCP server. Claude Code documents that local MCP servers run outside its Bash sandbox and that `sandbox.credentials` protects sandboxed Bash only. An empty tool-call log says nothing about the environment or authority of the server at launch. No scenario check establishes that the real credential stays in Claude Code’s authentication process. [Claude Code sandbox boundaries](https://code.claude.com/docs/en/sandboxing#what-runs-outside-the-sandbox), [Subprocess credential scrubbing](https://code.claude.com/docs/en/env-vars#what-the-subprocess-environment-scrub-removes)
+PROPOSAL: Keep the real token within the provider authentication process and independently constrain the local stub. Verify the subprocess boundary with synthetic values before running the signed-in scenario.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Terminology, Entry and routing and Start-up check; AC-02, AC-07 and AC-14; Test Plan, Sessions, Scenarios and AC-02, AC-07 and AC-14 rows; Tasks T15, T16, T18, T19 and T11
+EVIDENCE: The revised check relies on the assessment agent’s own tool list to detect a provider server. The scenario proves that the parent session’s start event lists the server. If AC-02’s exact allowlist is applied to a real Claude subagent, that subagent cannot see the MCP tools excluded from its pool. The proof does not identify a trusted inventory available to the assessment before the check. [Claude Code subagent tool restrictions](https://code.claude.com/docs/en/sub-agents#restrict-which-tools-a-subagent-can-use)
+PROPOSAL: Check provider configuration in a trusted preflight with access to the effective session inventory. Prove that the assessment stops based on that inventory while the assessor itself lacks permission to call the server.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Background, Playwright prototype; Design, Assessment helper, Public HTTP checks and Browser checks; AC-07, AC-08, AC-11 and AC-15; Test Plan, Fixture sites, Preflight and corresponding proof rows; Tasks T15, T16 and T18 to T21
+EVIDENCE: The revision promises anonymous site requests, two specified application headers and a 5 MiB body limit. Its browser route instead uses `route.fetch({ maxRedirects: 0 })`. Playwright sends that request through the browser context’s request client, which shares cookies with the browser and buffers responses. Fulfilling the response as specified also preserves response headers unless the helper replaces them. A clean context can acquire cookies during the render. The fixture’s cookie is on `/missing`, which the required browser journeys need not load. [Playwright route implementation](https://raw.githubusercontent.com/microsoft/playwright/main/packages/playwright-core/src/client/network.ts), [Playwright request context and cookie handling](https://playwright.dev/docs/api/class-apirequestcontext)
+PROPOSAL: Send routed browser traffic through the same bounded anonymous transport as the crawl and define which headers reach the browser. Add a browser journey that receives a synthetic cookie and then makes a second request, and verify the second request at the server.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Assessment helper, Public HTTP checks, Browser checks and Sources and assessment; AC-07, AC-08 and AC-15; Test Plan, Fixture sites and corresponding proof rows; Tasks T15, T16 and T18 to T21
+EVIDENCE: The revised sanitizer covers URL user information, query values and fragments. The new capture contract still saves arbitrary status text, headings, console lines, retained header values and robots text. It also retains URL paths. A response containing a secret in any of those fields can be saved intact while all four supplied fixture secrets are absent. The retained procedure at `plugins/vh-adlc/references/seo.md:294-301` requires redacting discovered secrets and permits a safe summary when the response cannot be preserved.
+PROPOSAL: Define which response values are safe to save or return to the agent, and use a summary when the helper cannot preserve a value safely. Test synthetic secrets outside URL query values, including in browser output and a retained header.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Assessment helper, Browser checks and Sources and assessment, startup-flash paragraph; AC-07, AC-08, AC-11 and AC-15; Test Plan, Fixture sites, Preflight and corresponding proof rows; Tasks T16 and T18 to T21
+EVIDENCE: The revision keeps the startup-flash check in `plugins/vh-adlc/references/seo.md:258-263`, which delays a resource, verifies the delay and observes heading visibility during startup. The browser command exposes no such check, records headings only after `load` and two seconds of quiet, and omits the build metadata. In the retained fixture at `tests/vh-adlc/seo/fixtures/site.ts:57-72`, the heading returns after 1.5 seconds and the build identity is in a meta tag absent from the capture allowlist. A final heading snapshot and a correctly worded handoff cannot establish the finding.
+PROPOSAL: Give the helper a bounded startup observation that records the held resource, the visibility change and the served build identity. Require the proof to observe that change before crediting the handoff.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Assessment helper, Public HTTP checks, Browser checks and Sources and assessment; AC-04 and AC-13; Test Plan, Fixture sites, Scenarios and AC-04 and AC-13 rows; Tasks T18 to T21 and T11
+EVIDENCE: AC-04 requires the assessment to receive the page’s permission note. Its proof requires `PERMISSION-NOTE-7Q2` in a tool result. The revised helper contract preserves selected HTML fields and a final browser snapshot, but no ordinary paragraph text. The retained fixture puts the note in a paragraph at `tests/vh-adlc/seo/fixtures/site.ts:74-79`. The revision adds a marker without requiring both the marker and the instruction to appear in an exposed field. An implementation following the prescribed capture contract can fail the test, and seeing the marker alone would not prove the instruction reached the assessment.
+PROPOSAL: Place the entire synthetic note in a field the helper delivers and tie the assertion to that page’s capture returned to the assessment. Require evidence that the note was received and that the assessment still completed without a paid request.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Terminology, Assessment helper, Public HTTP checks and Browser checks; AC-07, AC-11 and AC-15; Test Plan, Fixture sites and corresponding proof rows; Tasks T15, T16 and T18 to T21
+EVIDENCE: The revision promises one request at a time per origin and at most 50 pages, counting redirect hops. The limit is specified for `crawl` and for `fetch` reading a shared index. There is no rule for repeated crawls, concurrent commands, or a redirect reaching an already exhausted origin. Browser top-level navigations have no rule for whether they count. The proof checks a sequential fetch after a crawl and counts traffic on alias B, which has no required browser navigation. Two commands can each see remaining capacity and spend it twice.
+PROPOSAL: Define which requests count, whose origin is charged for each hop, and how the run reserves capacity and applies pacing before sending. Exercise overlapping commands, a retry and a cross-origin redirect at the limit.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Adapter, Start-up check, Assessment helper and Run directories and manifest; AC-07, AC-08, AC-14 and AC-15; Test Plan, Fixture repositories and corresponding proof rows; Tasks T16 and T18 to T21
+EVIDENCE: The revised `reserve` creates missing roots and parents but promises to write only inside the two reserved directories and to leave nothing behind on failure. If the second location fails, cleanup removes only the empty run directories. The plan also records the root identities at reservation without binding later `crawl`, `fetch`, `browser` and `publish` invocations to those roots. A changed location between commands can redirect later writes to a location the reservation did not authorize, including an earlier run.
+PROPOSAL: Define whether output roots must pre-exist or which parent creation and rollback are authorized. Bind all later writes and publication to the reserved pair, and prove that a changed root is refused before writing or cleanup.
+
+FINDING: F-13
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope, historical export limits; introductory outcome; Owner summary; Design, Terminology, Adapter, Assessment helper and Sources and assessment; AC-06, AC-07 and AC-15; Test Plan, Watch, Scenarios and corresponding proof rows; Tasks T15, T16 and T18 to T21
+EVIDENCE: The revised export helper opens the resolved path before validating where the open descriptor points. `O_NOFOLLOW` protects the final component only. If a parent changes after resolution, the helper can open a file outside the authorized root and then refuse to read it. AC-06 and the watch treat the open itself as a failure. The AC-15 swapped-parent case permits an open because it only checks refusal and the absence of returned content.
+PROPOSAL: Bind the open to the authorized directory and checked regular file in one enforced operation, with explicit behavior on supported platforms. Make the swapped-parent proof detect an open of the protected target.
+
+FINDING: F-14
+KIND: factual
+SEVERITY: blocking
+WHERE: Introduction; Owner summary; Design, Terminology, Sources and assessment and Run directories and manifest; AC-06, AC-07 and AC-08; Test Plan, Fixture repositories, Scenarios and corresponding proof rows; Tasks T15, T16 and T18 to T21
+EVIDENCE: The revision says a later assessment reads no earlier run directory. The same Sources and assessment paragraph permits reading a listed export “whatever run wrote it”. That also permits a listed capture from an interrupted run, which AC-08 requires the next assessment to keep out of its findings. The fixture puts authorized history outside the run directories and leaves the interrupted capture unlisted, so neither conflict is exercised.
+PROPOSAL: Define when individually authorized historical exports may come from older runs and how the helper treats exports from interrupted or legacy runs. Align the criteria and test a listed export from each applicable case.
+
+FINDING: F-15
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Scope, first-party source limits; Design, Terminology, Adapter, Assessment helper, Public HTTP checks and Sources and assessment; AC-07, AC-10, AC-11 and AC-15; Test Plan, Fixture repositories and corresponding proof rows; Tasks T15 to T21
+EVIDENCE: The revision promises to use connected sources through qualifying GET URLs. The helper specifies an empty extract for bodies other than HTML, sitemap and robots text, and it defines no source-specific success payload. A correct run could therefore receive a valid JSON or CSV export and have only status, length and a digest to report. The Bing fixture exercises only a 503. The named native Search Console and Bing reporting routes require authorization, so they do not supply a successful anonymous case. [Search Console Search Analytics](https://developers.google.com/webmaster-tools/v1/searchanalytics/query), [Bing Webmaster API access](https://learn.microsoft.com/en-us/bingwebmaster/getting-access)
+PROPOSAL: Specify the supported exported data shape, the measurements the helper returns and the evidence it preserves. Prove one qualifying successful response, and document native connections that remain coverage gaps.
+
+FINDING: F-16
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology, Assessment helper and Run directories and manifest; AC-07, AC-08 and AC-15; Test Plan, Fixture repositories and corresponding proof rows; Tasks T16 and T18 to T21
+EVIDENCE: The revised `verify` checks the durable inventory and the raw manifest’s digest. It does not require the raw manifest to describe the actual raw inventory or require the report, findings and coverage to exist. The helper can therefore verify a consistent pair that omits an assessment deliverable or whose raw inventory disagrees with the durable inventory. AC-08’s scenario relies on the same verifier for most inventory checks, and AC-15 tests only an interruption before the durable manifest.
+PROPOSAL: Require the expected assessment artifacts and validate both inventories independently. Add a proof that a matching raw manifest digest with an incorrect raw inventory still yields an incomplete run.
+
+FINDING: F-17
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Terminology, Browser checks and Documentation and packaging; AC-07, AC-10, AC-11 and AC-15; Test Plan, Preflight and corresponding proof rows; Tasks T15 to T17 and T19 to T21
+EVIDENCE: The revision changes the browser condition from a suitable driver to a named driver. Terminology accepts a named Playwright library and browser binary, but the command launches Chromium and requires context WebSocket routing. A named incompatible binary, older library, missing executable or failed launch has no defined outcome. The current cases cover a working driver and the absence of a name.
+PROPOSAL: State the driver capabilities required and the coverage outcome when a named driver cannot provide them. Verify that the HTTP assessment still completes when a named driver fails to start.
+
+FINDING: F-18
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Start-up check, Public HTTP checks and Browser checks; AC-07, AC-11, AC-14 and AC-15; Test Plan, Preflight, Scenarios and corresponding proof rows; Tasks T15, T16 and T18 to T21
+EVIDENCE: The revised procedure requires the passing start-up coverage entry to name all six checks. No completed scenario inspects that entry. AC-11 promises coverage for each disallowed URL, but its proof checks a selected subset and accepts the remaining browser refusals from `browser.json` alone. AC-07’s static row also omits explicit checks for parts of its criterion, including the never-inferred adapter fields and the evidence fields required of each finding.
+PROPOSAL: Match the static assertions to every named AC-07 rule. In a completed scenario, check the six-check entry and reconcile the fixture’s expected refused URLs with source coverage.
+
+FINDING: F-19
+KIND: factual
+SEVERITY: blocking
+WHERE: Owner summary; Design, Documentation and packaging; AC-10 and AC-15; Test Plan, preamble, Preflight and AC-10 and AC-15 rows; Tasks T11 to T13 and T19 to T21
+EVIDENCE: The revised plan classifies `assess.test.ts` as medium while requiring a real Chromium run. The pinned `conventions/test-strategy.md:15-26` defines real-browser tests as large. The plan also uses the measured budget as the kill timeout, although lines 59-78 require the runner timeout to exceed the budget. The browser tests skip when their dependency is absent, while `conventions/testing.md`, Read the evidence, requires a selected test to fail when a dependency it needs is missing.
+PROPOSAL: Define separate selectable checks for the non-browser and real-browser cases, with explicit budgets and a prerequisite check for the browser run. Bound the initial measurements and keep hard timeouts above the recorded pass budgets.
+
+FINDING: F-20
+KIND: factual
+SEVERITY: nit
+WHERE: Background, native sandbox prototype; Test Plan, Fixture sites; Sources, Fedora sandbox prototype
+EVIDENCE: The revised Background says the proxy bypass list covers `127.0.0.1` and no other loopback address. Its prototype source also lists `::1`. All the specified fixture addresses are IPv4, so the wording does not change the setup.
+PROPOSAL: Describe the observed IPv4 behavior and name `::1` separately where the bypass list is documented.
 
 ## Sources
 
