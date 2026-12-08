@@ -145,7 +145,7 @@ Each status pass reports to the owner every session the host shows waiting on a 
 
 A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
-When the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own.
+Under a convention without that sentence, the one that makes a spec review one advisory pass, when the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own. Under the advisory convention a spec gets one advisory review, so there is no such question to batch.
 
 ## Communication and stops
 

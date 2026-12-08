@@ -26,7 +26,12 @@ export type ReviewRequest = {
   cleanup?: Cleanup;
   /** Test seam: `unavailable` simulates a host with neither a PID namespace nor a sandbox-exec write boundary. */
   boundary?: "auto" | "unavailable";
+  /** The resolved `conventions/feature-documents.md`; under the advisory convention a spec review never blocks. */
+  convention?: string;
 };
+
+/** The sentence only the advisory convention holds (docs/specs/criterion-verdict-review.md, Convention switch). */
+export const ADVISORY_SENTENCE = "A spec review is one advisory pass.";
 
 const QUIET_GIT = { GIT_OPTIONAL_LOCKS: "0" };
 
@@ -497,6 +502,10 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       model = attestation.model;
     } else if (!modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, not the requested ${request.route.model}`, reply };
     if (!commit.startsWith(parsed.target)) return { status: "pending", reason: `the reviewer reported target ${parsed.target}, not ${commit}`, reply };
+    // Under the advisory convention a spec reviewer never rates a finding blocking, so such a record is a
+    // reviewer error with nothing to store; under an older convention it is a record like any other.
+    if (request.kind === "spec" && request.convention?.includes(ADVISORY_SENTENCE) && /^SEVERITY: blocking[ \t]*\r?$/m.test(parsed.records))
+      return { status: "pending", reason: "an advisory spec review returned a blocking record", reply };
     return { status: "ready", model, target: commit, records: parsed.records, isolation: "procedural", reply };
   } finally {
     if (exportDir) removeExport(exportDir);

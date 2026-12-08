@@ -78,8 +78,8 @@ reports missing labels, create nothing and give its next step.
    handoff rule in `references/authority.md` before the first write. Otherwise work on the default branch
    in a worktree that holds it, without disturbing anyone's changes.
 4. When resuming spec work after acceptance, check Git and the Review Log since the last acceptance
-   before editing or dispatching a review. If the work began with a [drift re-review](#drift-re-reviews),
-   continue from the recorded pass and keep the same revision limit, even if the spec is now in draft.
+   before editing or dispatching a review. [Review mode](#review-mode) says how to continue work that an
+   older convention's drift rule began.
 
 ## Author mode
 
@@ -107,6 +107,52 @@ reports missing labels, create nothing and give its next step.
 - Run `vh-adlc lint` and fix what it reports before committing.
 
 ## Review mode
+
+Which steps apply depends on the resolved `conventions/feature-documents.md`. When it contains
+`A spec review is one advisory pass.`, follow [Advisory review](#advisory-review). Under a convention without
+that sentence, follow [Review under an older convention](#review-under-an-older-convention).
+
+### Advisory review
+
+Each draft gets at most one spec review before the owner accepts it. Its findings are advice: the reviewer never
+rates one blocking, and you never request a second review on your own.
+
+1. Commit the document first; a review targets an exact commit. Call it X. Changes on the default branch alone
+   need no new review.
+2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes, with the document, X, kind
+   `spec`, the docs revision, the binary path, the plugin pin and the JSON
+   `bun scripts/loop/cli.ts review-scope` prints for X, which carries the document's accepted limits. If
+   dispatch is impossible, write the handoff and leave the review pending.
+3. Apply the model eligibility rules in `references/review-protocol.md` before storing anything, as in step 3 of
+   the older steps below. Store the records under the next `### R-<n>` with a Review Log row at X, then run
+   `vh-adlc review check` against the same text. A reply that holds a `SEVERITY: blocking` record is a reviewer
+   error: store nothing and dispatch once more; a second such reply goes to the owner.
+4. Apply the findings you agree with as one revision commit. First list the behaviors the design touches and
+   every test, scenario and fixture the criteria and Test Plan name, and walk each finding through all of them.
+   You may answer a finding with a stated limit or a Deferred entry, as
+   [Under severity by consequence](#under-severity-by-consequence) describes. A judgement finding the owner
+   could plausibly decide differently becomes an Open Question first; fold the owner's answers into the
+   revision the owner accepts. Fix the nits in the sections the revision touches and list the rest. Do not
+   request another review.
+5. Present the owner-facing summary below. List every finding with its disposition: applied, stated limit,
+   deferred, or declined with a one-line reason. Place the acceptance item after it, naming the commit to
+   accept. In that item the revision you offer stands where the item below names X: link the document at
+   that commit and name it in the exact replies, and name the review and its commit X separately. On
+   acceptance in session, append the acceptance row naming the review at the accepted commit, run
+   `vh-adlc gate planned`, and on a pass move the status and commit with the gate's line. The owner may ask
+   for one more review at that commit; that is the owner's call, never yours.
+
+A normative revision of a `planned` or `in-progress` document, as
+[Revising a planned or in-progress document](#revising-a-planned-or-in-progress-document) describes, gets
+exactly one more advisory review before the owner accepts it again. It covers the whole document, and its
+dispatch names the diff `review-scope` computes. Never ask for renewed acceptance without it, and name that
+review in the acceptance item. The binary does not enforce this.
+
+### Review under an older convention
+
+Under a convention without that sentence, follow these steps. If the work began with a
+[drift re-review](#drift-re-reviews), continue from the recorded pass and keep the same revision limit, even if
+the spec is now in draft.
 
 1. Commit the document first; a review targets an exact commit. Call it X. When `vh-adlc fresh` shows the
    spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
@@ -209,6 +255,8 @@ Questions, the owner summary lists every unapplied nit, and there is no Deferred
   of the same reply.
 
 ## Drift re-reviews
+
+This section applies only under a convention without the advisory sentence.
 
 If a clean re-review leaves the accepted baseline intact, keep the acceptance and finish the review.
 When a blocking finding requires a revision, revise once against the accepted scope. Limit edits to

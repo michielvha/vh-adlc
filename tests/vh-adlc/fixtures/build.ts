@@ -139,8 +139,8 @@ function buildDocs(home: string, dir: string): { a: string; b: string; c: string
   const before = text;
   text = text.replace("default: docs/internal/plans", "default: plans");
   text = text.replace(
-    "planned: [no_open_questions, test_plan_complete, spec_review_fresh, spec_review_clean, accepted, on_feature_branch_if_set]",
-    "planned: [no_open_questions, test_plan_complete, spec_review_fresh, spec_review_clean, accepted, all_met, on_feature_branch_if_set]",
+    "planned: [no_open_questions, test_plan_complete, spec_review_clean, accepted, on_feature_branch_if_set]",
+    "planned: [no_open_questions, test_plan_complete, spec_review_clean, accepted, all_met, on_feature_branch_if_set]",
   );
   // Every sentence that names the default root follows it, so revision B agrees with itself.
   text = text.replaceAll("docs/internal/plans", "plans");

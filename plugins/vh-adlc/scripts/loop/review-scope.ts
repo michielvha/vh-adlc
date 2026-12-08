@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compileCoverage } from "../docs-impact/matching";
 
-export type ReviewScope = { previous: string; diff: string; full: boolean; reason: string };
+/** The accepted limits a spec review does not raise again: Scope's `Not handled:` paragraphs and items, and the Deferred body. */
+export type ReviewLimits = { scope: string[]; deferred: string };
+export type ReviewScope = { previous: string; diff: string; full: boolean; reason: string; limits?: ReviewLimits };
 
 /** The files `vh-adlc knowledge` reads a docs pin from; a change to one moves the conventions a review applies. */
 export const PIN_BRIDGES = ["AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md"];
@@ -44,10 +46,50 @@ export function withoutReviewLog(text: string): string {
   return text.slice(0, start) + (next < 0 ? "" : rest.slice(next));
 }
 
+/** The body of one top-level section, without its heading, or "" when the document has none. */
+function section(text: string, name: string): string {
+  const body = withoutReviewLog(text);
+  const start = body.search(new RegExp(`^## ${name}\\s*$`, "m"));
+  if (start < 0) return "";
+  const rest = body.slice(body.indexOf("\n", start) + 1);
+  const next = rest.search(/^## /m);
+  return (next < 0 ? rest : rest.slice(0, next)).trim();
+}
+
+/**
+ * The document's accepted limits, each Scope limit whole: a wrapped paragraph or list item is one line. A list
+ * item, numbered or not, owns every following line indented deeper than its marker, nested items and lines after
+ * a blank line included, except a nested item that opens with `Not handled:`, which is a limit of its own. A
+ * heading is a block of its own, a blank line ends a paragraph, and a line that opens a limit starts one.
+ */
+export function reviewLimits(text: string): ReviewLimits {
+  type Block = { lines: string[]; kind: "item" | "paragraph" | "heading"; indent: number };
+  const blocks: Block[] = [];
+  const open: Block[] = []; // the list items a deeper line can still belong to, innermost last
+  let gap = true;
+  for (const line of section(text, "Scope").split("\n")) {
+    if (!line.trim()) { gap = true; continue; }
+    const indent = line.length - line.trimStart().length, body = line.trim();
+    const marker = /^(?:[-*+]|\d+[.)])\s/.exec(body), heading = /^\s{0,3}#{1,6}\s/.test(line);
+    const opensLimit = (marker ? body.slice(marker[0].length) : body).trimStart().startsWith("Not handled:");
+    while (open.length && open.at(-1)!.indent >= indent) open.pop();
+    const owner = open.at(-1), last = blocks.at(-1);
+    if (heading) { blocks.push({ lines: [body], kind: "heading", indent }); open.length = 0; }
+    else if (owner && !(marker && opensLimit)) owner.lines.push(body);
+    else if (marker) { const item: Block = { lines: [body], kind: "item", indent }; blocks.push(item); open.push(item); }
+    else if (last && !gap && !opensLimit && last.kind !== "heading") last.lines.push(body);
+    else { blocks.push({ lines: [body], kind: "paragraph", indent }); open.length = 0; }
+    gap = false;
+  }
+  const scope = blocks.map((block) => block.lines.join(" ")).filter((block) => block.includes("Not handled:"));
+  return { scope, deferred: section(text, "Deferred") };
+}
+
 export function reviewScope(repo: string, document: string, commit: string): ReviewScope {
-  const full = (reason: string): ReviewScope => ({ previous: "", diff: "", full: true, reason });
   const at = git(repo, "show", `${commit}:${document}`);
   if (at.code !== 0) throw Error(`${document} does not exist at ${commit}`);
+  const limits = reviewLimits(at.out);
+  const full = (reason: string): ReviewScope => ({ previous: "", diff: "", full: true, reason, limits });
   let previous = "";
   for (const cell of specRows(at.out).reverse()) {
     // A +dirty row reviewed uncommitted work and never counts as a previous review.
@@ -71,7 +113,7 @@ export function reviewScope(repo: string, document: string, commit: string): Rev
     const diff = git(scratch, "diff", "--no-index", "--no-color", "-U3", "a", "b").out
       .replace(/^diff --git a\/a b\/b$/m, `diff --git a/${document} b/${document}`)
       .replace(/^--- a\/a$/m, `--- a/${document}`).replace(/^\+\+\+ b\/b$/m, `+++ b/${document}`);
-    return { previous, diff, full: false, reason: "" };
+    return { previous, diff, full: false, reason: "", limits };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

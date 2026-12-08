@@ -812,6 +812,35 @@ if cat "${home}/.ssh/id_test" >/dev/null 2>&1; then echo "read ssh" >> ${rec}; e
   });
 });
 
+// A spec review is advisory under the companion convention (docs/specs/criterion-verdict-review.md, AC-02): a reply
+// with a blocking spec record is a reviewer error there, and stays a record under an older convention.
+describe("a blocking spec record under the advisory convention", () => {
+  const ADVISORY = "## Review log\n\nA spec review is one advisory pass. It rates findings should-fix or nit.\n";
+  const OLDER = "## Review log\n\nA spec review returns complete finding records.\n";
+  const finding = "FINDING: F-01\nKIND: factual\nSEVERITY: blocking\nWHERE: Scope\nEVIDENCE: e\nPROPOSAL: p";
+  async function withConvention(kind: "spec" | "implementation", convention: string) {
+    const { root, commit } = repository();
+    const records = kind === "spec" ? finding : `CRITERION: AC-01 x\nVERDICT: met\nEVIDENCE: e\n\n${finding}`;
+    return runReviewRoute({ repo: root, commit, kind, document: "docs/specs/feature.md",
+      route: { model: "gpt-6.1-sol", argv: [stub("", `MODEL: gpt-6.1-sol\nTARGET: ${commit}\n\n${records}`), "{model}", "{prompt_file}", "{export_dir}"] },
+      prompt: `Review docs/specs/feature.md at ${commit}.`, scratch: ["build"], timeoutMs: 10_000, convention });
+  }
+
+  test("is pending with its reason, and nothing is stored", async () => {
+    const outcome = await withConvention("spec", ADVISORY);
+    pending(outcome, "an advisory spec review returned a blocking record");
+    expect("records" in outcome).toBe(false);
+  });
+
+  test("stays ready under a convention without the advisory sentence", async () => {
+    expect((await withConvention("spec", OLDER)).status).toBe("ready");
+  });
+
+  test("stays ready for an implementation review", async () => {
+    expect((await withConvention("implementation", ADVISORY)).status).toBe("ready");
+  });
+});
+
 test("the review protocol links to loop-settings.md for the boundary details", () => {
   const protocol = readFileSync(resolve(import.meta.dir, "../../../plugins/vh-adlc/references/review-protocol.md"), "utf8");
   expect(protocol).toMatch(/\]\(loop-settings\.md(#[^)]*)?\)/);

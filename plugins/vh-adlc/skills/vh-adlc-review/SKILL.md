@@ -85,6 +85,21 @@ commit X, the repository directory, the document, the docs revision, the binary 
 Never edit a returned record, never change a verdict, and never tick a criterion the review did not return
 as `met`.
 
+## Rounds under the advisory convention
+
+When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, these rules
+bound the implementation reviews:
+
+- Findings are advice: they never untick a criterion or start a review. List them in the report as follow-up
+  candidates; filing an issue for one keeps the authority rules in `references/authority.md`.
+- When a criterion is not `met` and the author has fixed it, one re-check review runs. Dispatch it with
+  `--recheck <AC-NN,...>` naming those criteria and `--since <commit>` naming the commit before the fix, or pass
+  the same two values in a host dispatch. It still returns every record.
+- A third implementation review needs the owner's yes before a third dispatch. Without it, report the criteria that
+  are still not `met` and ask the owner to residualise them or let the work wait.
+
+Under a convention without that sentence, the steps above apply as they stand, with no limit on reviews.
+
 ## Report
 
 The knowledge line; `fresh` and `review check`, quoted; the target commit; the model that ran and the
