@@ -358,7 +358,8 @@ process after the reply arrives.
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts -t "numbered item"`: 0 pass, 1 fail; today's parser runs "1. Greets in English. 2. Greets once per call." into the first limit and drops the continuation after the blank line, as R-5 found.
 - [x] T15 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` starts a block at every list marker, numbered ones too, and keeps indented lines with the item above them; T14 passes (AC-01)
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/loop/cli.test.ts`: 34 pass, 0 fail (T14 failed at `cd446720`); `bun test tests/vh-adlc/loop --timeout 60000`: 276 pass, 0 fail.
-- [ ] T16 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - the acceptance item names the commit offered for acceptance and its reply uses that commit, with the advisory review named separately, as Design's acceptance row requires (R-5 F-01); `direct-operation-compatibility.test.ts` moves its spec baseline after it and passes
+- [x] T16 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - the acceptance item names the commit offered for acceptance and its reply uses that commit, with the advisory review named separately, as Design's acceptance row requires (R-5 F-01); `direct-operation-compatibility.test.ts` moves its spec baseline after it and passes
+      Evidence: At `7c2eaa47` the advisory step 5 says the acceptance item links and names the revision offered, and names the review at X separately; the shared K-02 sentence of the owner-ask feature stays as its test pins it. `bun test tests/vh-adlc/criterion-verdict-review.test.ts tests/vh-adlc/owner-summary.test.ts tests/vh-adlc/loop/owner-asks.test.ts`: 25 pass. This commit moves the spec baseline of `direct-operation-compatibility.test.ts` to `7c2eaa47`: 8 pass.
 
 ## Open Questions
 

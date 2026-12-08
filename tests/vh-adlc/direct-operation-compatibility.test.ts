@@ -11,7 +11,7 @@ const baseline = "b313327b134bc5ecfa7167856d4b567f8701ba06";
 // (docs/specs/owner-ask-links.md, K-01 and K-02).
 // Criterion-verdict reviews (docs/specs/criterion-verdict-review.md, accepted 2026-12-08) add the advisory review
 // steps under the new convention and keep the older steps for older ones, in the spec and review skills.
-const specBaseline = "5c5ef1fd0d1d86c118b778ac5e15afca9822fb08";
+const specBaseline = "7c2eaa475861a67c9a8f1bdd28e07e77c3b48b61";
 const reviewBaseline = "93ca1c4cb42b25d8628cd57539d25b9bd72429c1";
 // The proportionality gate (michielvha/vh-adlc#148) adds the harm statement step to investigate.
 const investigateBaseline = "e53fe39e7461b95c27b7481514688ee998970e18";
