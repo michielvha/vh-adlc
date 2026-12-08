@@ -284,6 +284,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-81 | spec | `922e4773` | gpt-6.2-sol | procedural | 2 blocking findings: the global Identity exception and paid connectors still loading. Answered by reverting the exception in favour of an SEO-only boundary, where a tested sed strips user information and query strings from URLs before a saved page is read (AC-16, T42 and T43), and by not confirming while /mcp is loading. Should-fix: --compressed and a check of the skill text. |
 | 2026-12-08 | R-82 | spec | `b792e0e5` | gpt-6.2-sol | procedural | 6 blocking findings, five on R-81's sed redaction and one on symlinked exports. Answered by cutting the sed and the other-site mode into D-08: the run assesses only the adapter's own origins, and authority.md gets one narrow exception for the adopter's own published pages (AC-16). Symlinked exports are a stated limit, an unreadable robots.txt is a coverage gap, and --compressed is dropped. |
 | 2026-12-08 | R-83 | spec | `9e54168d` | gpt-6.2-sol | procedural | 2 blocking findings: the credential topic again, and symlinked exports. Answered by cutting saved response captures into D-08: curl prints the body to the session, nothing from a page is retained, and the authority exception is reverted (AC-16 is now the seo.md sentence, with T44 and T45). An export opens only when its realpath matches. Should-fix: a general paid-connector rule, Accept-Encoding identity, and the scope of a single named origin. |
+| 2026-12-08 | R-84 | spec | `06588603` | gpt-6.2-sol | procedural | 4 blocking findings, not yet answered. F-01 is the credential topic for the ninth review in a row: any page the session reads lands in the transcript, which the reviewer holds against the Identity rule and coding.md. This needs an owner decision. |
 
 ### R-1
 
@@ -5237,6 +5238,66 @@ SEVERITY: nit
 WHERE: Acceptance Criteria AC-16, Test Plan / static proof, Tasks T42 and T36
 EVIDENCE: The R-82 follow-up repurposes T42 from a procedure redaction check to an Identity check and adds the new Identity change to T36. The pinned feature-document Tasks section says new requirements get new task IDs.
 PROPOSAL: Give the Identity proof and change fresh task IDs, with the failing proof first.
+
+### R-84
+
+TARGET: 065886038962076470fc92d81104bd2e7f002b84
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / Not handled, Design / Entry and agent, Procedure and Run output, Acceptance Criteria AC-02, AC-07, AC-08, AC-14 and AC-16, Test Plan / static proof, Tasks T35, T36, T44 and T45
+EVIDENCE: Scope excludes “a credential the adopter's own site publishes in a page or URL path, which the session reads as any web fetch would”. The R-83 follow-up removes capture files but sends the raw response to Bash output. Claude Code records tool inputs and results in its session transcript. A token in a page can therefore be logged before the report omits it. A token in a URL path can also enter the Bash input and the saved evidence, which records origin and path. This conflicts with `plugins/vh-adlc/references/authority.md:69-74` and pinned `conventions/coding.md:111-113`. [Claude Code session storage](https://code.claude.com/docs/en/how-claude-code-works#work-with-sessions)
+PROPOSAL: Apply the credential boundary before URLs or response contents enter model-visible tool inputs, results or saved evidence. Record a coverage gap when that boundary cannot be respected.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Scope / Not handled, Design / Terminology, Entry and agent, Adapter, Procedure and Run output, Acceptance Criteria AC-02, AC-06, AC-07 and AC-14, Test Plan / static proof, Tasks T35 and T36
+EVIDENCE: Scope excludes “an export file changed between its path check and its read”. The R-83 follow-up adds a `realpath` equality check, then opens the path separately. The check confirms where the name resolved at one instant. If the file or a parent directory is replaced before the read, the open can resolve to a different file and disclose a credential before the agent can apply the reporting rules. The adapter authorizes the dated export. [Linux pathname resolution](https://man7.org/linux/man-pages/man7/path_resolution.7.html)
+PROPOSAL: Verify the identity of the approved export on the same opened file the run will read. Record a coverage gap whenever that identity cannot be established.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Frontmatter goal and opening outcome, Context / Owner summary, Scope / Out of scope, Design / Procedure and Run output, Acceptance Criteria AC-07, AC-08 and AC-16, Test Plan / static proof, Tasks T35, T36, T44 and T45
+EVIDENCE: Scope excludes “forward scenarios (D-08)”, and D-08 also defers “saved response captures”. The R-83 follow-up reduces page evidence to URL and status code. The required `observation` field can say a page has an indexing directive, but the spec does not require the record to preserve the observed directive, where it appeared or when it was seen. Once access ends, an HTTP 200 cannot establish that finding. The current checks can all pass while the run leaves page findings without usable evidence.
+PROPOSAL: Define the smallest safe observation each page finding must retain, such as a normalized robots directive, its location and observation time. Require a coverage gap when the run cannot retain enough evidence to support the finding.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Procedure, Acceptance Criteria AC-07 and AC-16, Test Plan / static proof, Tasks T35, T44, T36 and T45
+EVIDENCE: The R-83 follow-up puts the AC-16 sentence in Procedure, so AC-07 also requires it. T35 checks the Procedure rules as literal text, and T36 requires its Procedure cases to pass. T45 adds the sentence after T36. A T36 commit that leaves the sentence for T45 fails the AC-07 check. A T36 commit that adds it leaves T45 with no change to make.
+PROPOSAL: Use T44 as the failing check for both criteria, then add the sentence in T36. Remove T45 from the unchecked task list.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal and opening outcome, Context / Owner summary, Scope / Out of scope and Not handled, Design / Entry and agent, Procedure and Documentation and packaging, Acceptance Criteria AC-02, AC-07, AC-10, AC-12 and AC-13, Test Plan / static proof, Tasks T35, T36 and T38
+EVIDENCE: The R-83 follow-up extends the Procedure and workflow to every paid-provider connector. AC-13 still says the owner confirms “each” after naming the listed providers and says the run stops when it sees “one's tool”. A literal check for the listed providers can satisfy that wording while missing the general stop rule.
+PROPOSAL: Make AC-13 and its proof require the confirmation and stop rules for every paid-provider connector available to the invoking session. Keep the provider names as examples.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Scope / Not handled, Design / Procedure and Documentation and packaging, Acceptance Criteria AC-07, AC-10 and AC-13, Test Plan / static proof, Tasks T35, T36 and T38
+EVIDENCE: The R-83 follow-up tells adopters to confirm absence or denial in `/mcp` and wait while it is loading. Claude Code documents that an account connector can be missing at startup and appear after a background retry. The workflow gives the owner no positive check for effective absence or denial, so a visible panel without the connector can be mistaken for confirmation. [Claude Code account connector loading](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claudeai)
+PROPOSAL: Document a positive check for effective denial or absence in the invoking session. State that pending, retrying or uncertain inventory cannot support confirmation, and include that guidance in AC-10 and AC-13.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure, Run output and Documentation and packaging, Acceptance Criteria AC-06, AC-07, AC-10 and AC-11, Test Plan / static proof, Tasks T35, T36 and T38
+EVIDENCE: The R-83 follow-up defines requests naming one owned origin, none or an unlisted site. It leaves a request naming two owned origins undefined, so the session could include an unrequested third origin on the same adapter. It also brings all adapter exports into a single-origin run without requiring property attribution. The required source, path and date do not establish that an export applies to the selected origin.
+PROPOSAL: Define what the run does when a request names several owned origins. Label historical figures with their property or adapter-wide scope, and use only attributable figures to draw a visibility conclusion about one origin.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Run output and Documentation and packaging, Acceptance Criteria AC-07, AC-08, AC-10, AC-11 and AC-16, Test Plan / static proof, Tasks T35, T36, T38, T44 and T45, Sources / RFC 9309
+EVIDENCE: The R-83 follow-up moves response bodies to Bash output and puts the status code at the end. Claude Code documents an inline Bash output limit. A readable preview can omit the status or a rule later in `robots.txt` even when curl exits successfully. The procedure handles transfer failure and unreadable text but leaves this case undefined. RFC 9309 requires any parser-imposed limit to be at least 500 KiB. [Claude Code changelog](https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md) [RFC 9309 limits](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.5)
+PROPOSAL: Require the run to establish the transfer status and how much of the response it processed before using it. Treat an incomplete robots result as an origin coverage gap unless it was processed to a declared RFC-compatible limit.
 
 ## Sources
 
