@@ -354,6 +354,10 @@ process after the reply arrives.
 - [x] T13 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `tests/vh-adlc/criterion-verdict-review.test.ts` - the revision's review is one more advisory review of the whole document that names the diff, without "scoped"; the switch check pins that wording and fails on today's text first (AC-11)
       Evidence: `bun test tests/vh-adlc/criterion-verdict-review.test.ts -t vh-adlc-spec` failed on the old "scoped" wording, then the 9 tests passed with the new sentence at `5c5ef1fd`. The follow-up commit moves the spec baseline of `direct-operation-compatibility.test.ts` to `5c5ef1fd` (8 pass) and fixes three checks the T12 pin move broke: the re-check prompt assertion now looks for the dispatch line only, `proportional-review.test.ts` reads the reworded scope sentence, and the owner-asks live fixture and `fixtures/build.ts` follow the new pin and planned gate (39 and 15 pass).
 
+- [ ] T14 `tests/vh-adlc/loop/review-scope.test.ts` - failing tests from R-5: a stated limit followed by a numbered Scope item stays whole and alone, and a bulleted limit keeps its indented continuation, including one after a blank line; they fail on today's parser (AC-01)
+- [ ] T15 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` starts a block at every list marker, numbered ones too, and keeps indented lines with the item above them; T14 passes (AC-01)
+- [ ] T16 `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` - the acceptance item names the commit offered for acceptance and its reply uses that commit, with the advisory review named separately, as Design's acceptance row requires (R-5 F-01); `direct-operation-compatibility.test.ts` moves its spec baseline after it and passes
+
 ## Open Questions
 
 None.
