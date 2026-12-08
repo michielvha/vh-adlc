@@ -252,6 +252,44 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-08 | R-1 | spec | `4f7fbdd` | claude-opus-5-5 | procedural | Advisory pass on the Claude host (the Codex route hung; orchestrator decision); 4 should-fix, 1 nit |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria (AC-07), Test Plan (AC-07 row), Upgrade, rollback and delivery
+EVIDENCE: AC-07 requires that "the acceptance row names it at a later commit, and `vh-adlc gate planned` passed on that text". At acceptance time the plugin still pins vhco-pro/docs@1fbe501 (plugins/vh-adlc/knowledge.md:7). The companion PR is only authorized by acceptance, and AC-08 pins it later. The planned gate at 1fbe501 includes `spec_review_fresh` (conventions/feature-documents.md Rules: `planned: [..., spec_review_fresh, spec_review_clean, accepted, ...]`). internal/fresh/fresh.go:162-163 marks the review stale when "the normative baseline differs from the reviewed commit". So if revision Y applies any finding to Scope, Design, Acceptance Criteria, Test Plan or covers, R-1 at X goes stale and `vh-adlc gate planned` fails on this document under the pinned convention. The only way to pass is to apply no normative finding, which defeats the model this criterion is meant to demonstrate.
+PROPOSAL: Choose how this document is accepted before the companion exists. Either run AC-07's gate against the companion text through the `VH_ADLC_CONVENTION_DOCS` seam and re-run it with the pinned convention once AC-08 lands, or state that this document is accepted under today's rules and reword AC-07 to match.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (Spec skill, Companion convention), Acceptance Criteria
+EVIDENCE: Design says a normative revision of a planned or in-progress document "gets at most one new review, scoped to the diff by `review-scope`, before renewed acceptance". The companion drops `spec_review_fresh` from all three gates and from `next`. The binary's `accepted` compares the acceptance row's own commit with the current baseline (internal/gate/gate.go:143-157), and `spec_review_clean` still holds on the old review. After a revision, `next` therefore names `owner acceptance`, not `spec review`. A new acceptance row naming the old review at the revised commit then passes `planned`, `in-progress` and `complete` with the changed criteria never reviewed. The fresh check also stops rejecting a `+dirty` or unreachable reviewed commit for these gates. The evaluation names this exact risk as untested ("a defect that a later spec revision introduces gets no spec review at all", review-model-evaluation.md, Cost). No criterion covers it, and "at most" lets two implementers differ on whether the review is required.
+PROPOSAL: State whether a normative revision requires one scoped review before re-acceptance. If it does, add a criterion and a test showing the skill (or a rule the binary already composes) routes a revised document to `spec review` before `owner acceptance`. If it does not, say plainly that revisions go to the owner without review and that this is an accepted cost.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (Spec review, limits list), Owner summary
+EVIDENCE: The `limits` field takes every `Not handled:` Scope line and the Deferred body "from the document at the reviewed commit", and the reviewer "does not raise any of them, in any form". Under the new model the first review is the only review, and the limits in a first draft are written by the author, not decided by the owner. The convention makes adding a stated limit "the author's call, unless the limit excludes a case the goal, a criterion or a behavior Scope promises names; then it is an open question". Today's brief keeps an exception for a limit that "leaves an always-blocking defect" (plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:76-78). The design drops that exception. An author-written limit that hides a credential or data-loss gap, makes a criterion unmeetable or excludes a goal-named case is then invisible to the only independent check. The product profile names the user's repositories, branches and credentials as what is at stake. The evaluation's limit list was tested only on owner-accepted limits (review-model-evaluation.md, "AC-08 and the limit list").
+PROPOSAL: Keep the exception in the new brief: the reviewer may still raise, as should-fix, a listed limit that leaves a security, credential or data-loss defect, makes a criterion unmeetable or excludes a case the goal names. Or pass only limits the owner has already accepted (owner-sourced Deferred entries and limits present at an earlier acceptance).
+
+FINDING: F-04
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design (Implementation review), Acceptance Criteria, Scope
+EVIDENCE: The goal is that "review rounds stop growing". For implementation that depends on three rules: a second review focused on the not-met criteria and the fix's commits, a third review only with the owner's yes, and findings that never untick or start a review. No criterion or Test Plan row covers any of them. AC-06 checks only one reply's shape. The command-route prompt has no field for "the criteria to re-examine and the fix's commits" (plugins/vh-adlc/scripts/loop/cli.ts:55-76, `reviewPrompt` input), and Scope adds only the spec limit list to the dispatch. A build could meet AC-01 to AC-08 while implementation reviews still repeat without bound, or while the focused re-review is unavailable on the command route.
+PROPOSAL: Add a criterion, with a skill or route test, that a second implementation review's dispatch carries the named criteria and fix commits on both routes and that the skill asks the owner before a third. Add the matching `reviewPrompt` input to Scope.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: nit
+WHERE: Design (Upgrade, rollback and delivery)
+EVIDENCE: "documents accepted under the new model then need a clean old-style review only if their baseline changes." Under the old pin, `spec_review_fresh` fails as soon as the reviewed commit X and the current text differ in baseline (internal/fresh/fresh.go:162-163). Any document accepted at a revision Y that changed the baseline after X therefore fails `planned`, `in-progress` and `complete` right after rollback, with no further change.
+PROPOSAL: Say that after a rollback, every document whose accepted commit Y differs in baseline from its reviewed commit X needs a new old-style review.
 
 ## Sources
 
