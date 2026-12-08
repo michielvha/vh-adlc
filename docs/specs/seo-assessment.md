@@ -279,6 +279,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-63 | spec | `81718ad2` | gpt-6.2-sol | procedural | 13 findings, 3 blocking: a token in a PageSpeed URL path, which fixture site serves which page, and the figure format check |
 | 2026-12-08 | R-64 | spec | `a5e0e2ce` | gpt-6.2-sol | procedural | 9 findings, 2 blocking: a token in a linked URL reaching PageSpeed Insights, and the date and figure formats the historical check accepts |
 | 2026-12-08 | R-65 | spec | `db710a04` | gpt-6.2-sol | procedural | 10 findings, 2 blocking: a token in a sitemap URL reaching PageSpeed Insights, and figure formats the historical pattern misses or over-matches |
+| 2026-12-08 | R-66 | spec | `db99e192` | gpt-6.2-sol | procedural | 11 findings, 3 blocking: the Semrush host list against the removal check, Google following a root redirect, and the figure pattern matching unrelated text |
 
 ### R-1
 
@@ -3809,6 +3810,87 @@ SEVERITY: should-fix
 WHERE: Context / Owner summary and Background
 EVIDENCE: The revision says a saved manual checklist "would need pasting into each session". A user can ask the session to read a saved checklist by path, which is also how the proposed skill loads `references/seo.md` at `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md:8-9`. The October validation note records one synthetic exercise and supplies no comparison with manual use.
 PROPOSAL: Describe the manual alternative as asking the session to load a saved checklist and identify the remaining work the skill removes, such as selecting the procedure and finding the adopter's adapter. Cite the owner's decision if the choice was recorded.
+
+### R-66
+
+TARGET: db99e1923355763723b7f5b632c05524e583a786
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Procedure and Removals, Acceptance Criteria AC-07, AC-12 and AC-13, Test Plan / static proof and AC-04 and AC-13, Tasks T35 through T37
+EVIDENCE: The revision requires `references/seo.md` to name `api.semrush.com` and `mcp.semrush.com`. Removals and AC-12 forbid `semrush.com` anywhere under `plugins/vh-adlc`, which contains that reference. A package that meets AC-07 therefore fails AC-12.
+PROPOSAL: Allow the provider hostnames in the procedure's prohibition and check separately that the removed integration paths and executable references are absent.
+
+FINDING: F-02
+KIND: judgement
+SEVERITY: blocking
+WHERE: Frontmatter goal, Context / Owner summary, Scope / Not handled, Design / Terminology, Adapter, Procedure and Documentation and packaging, Acceptance Criteria AC-07, AC-10 and AC-11, Test Plan / static proof and AC-11, Tasks T35 and T37, Open Questions
+EVIDENCE: Scope excludes "secrets in a page body or in a URL, whether the site or the adopter supplies it". The revision closes the sitemap URL case from R-65 by submitting only roots. An authorized root can still redirect Google's audit to an origin the adopter excluded. The initial robots check and the host's local permissions do not constrain Google's navigation. The rule also permits sending a private staging origin to Google before establishing that the adopter approved the disclosure. [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/reference/pagespeedapi/runpagespeed) [Lighthouse navigation results](https://github.com/GoogleChrome/lighthouse/blob/main/docs/understanding-results.md)
+PROPOSAL: Ask the owner to choose between omitting PageSpeed Insights and permitting it for explicitly approved public origins with separate approval for Google's delegated navigation. Record a coverage gap when that approval is absent.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-06 through AC-08, Test Plan / fixture and AC-06, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision resolves R-65's digit-grouping case by requiring figures as written in the export. It still rejects an unrelated observation with the same number. I ran the exact AC-06 regex in Node. It matches `Response body is 73519 bytes.`, so that true observation under `## Findings` would fail the row even when the Search Console figure is quoted correctly under `## Historical`.
+PROPOSAL: Check for the dated Search Console observation by its source, query, metric and value. Add a passing example with an independent observation that uses the same number outside `## Historical`.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal and opening outcome, Context / Owner summary, Scope / Out of scope, Design / Entry and agent, Procedure and Documentation and packaging, Acceptance Criteria AC-02, AC-04, AC-07, AC-10, AC-12 and AC-13, Test Plan / observation limits and AC-04 and AC-13, Tasks T35 through T41
+EVIDENCE: The revision calls unnamed providers out of scope in the proof and defines the AC-13 check by its finite list. Scope still excludes every paid API. AC-04 also forbids requests to any Semrush host, while its proof tests only the two listed API hosts. A recorded WebFetch to `www.semrush.com` passes the new host assertion and violates AC-04. [Semrush](https://www.semrush.com/mcp/)
+PROPOSAL: State the permitted assessment destinations and check the recorded requests against them in this fixture. Keep the observation limit explicit and make the scope of AC-13 agree with the release's no-paid-API rule.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-04 and AC-06 through AC-08, Test Plan / fixture, AC-04 and AC-13, and AC-06, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revised AC-06 regex matches `2026-10-30: 73519 impressions and 12 clicks` and `2026-10-30: 73519.5 clicks` in Node. Both lines satisfy the remaining text checks under `## Historical`. The revised Semrush row accepts `fixture keyword, position 17, 2026-10-15` because it checks for the substring `7`, and it can pass even when the same historical observation is also reported as current elsewhere. Both proof rows changed in this revision.
+PROPOSAL: Verify each export's exact dated observation by source, row identity, metric and value. Add failing examples with a different metric on the same line, a decimal suffix, a different Semrush position and a historical observation repeated as current.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision requires visiting home-page links and then sitemap entries in order. The new proof counts exactly 50 requests to A, but it can pass with the required requests and repeated homepage fetches filling the budget. It does not check the ordered traversal or identify the first eligible URL left unrequested. It also removes the 50-request upper bound for B, so 51 sequential `robots.txt` requests to B would pass.
+PROPOSAL: Specify the fixture's expected ordered requests, including how duplicates count, and check the first eligible request beyond A's budget is absent. Keep the upper bound check on B.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T35, T37 and T39 through T41
+EVIDENCE: The revision says to process home-page links and then the sitemap until the list or budget runs out. The fixture lists `/` and `/article` in the sitemap even though both were already seen earlier. The procedure leaves repeat visits and sitemap discovery open. Two implementations can spend their last request on different pages, and a site that publishes several sitemap URLs has no defined ordering.
+PROPOSAL: Say how to find sitemap URLs and whether to skip URLs already requested. Apply the chosen ordering and budget to the scenario's duplicate entries.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Entry and agent and Documentation and packaging, Acceptance Criteria AC-01 and AC-10, Test Plan / session command, fixture and AC-01, Tasks T37 through T41
+EVIDENCE: The revised AC-01 row adds a Read of the predictable path `agents/seo.md`. That call can happen after guessing the path or finding it with Glob. It does not establish that the fixture's instructions led to the adapter or that inherited instructions were absent. Claude Code documents that direct `AGENTS.md` loading depends on version and configuration. The exported harness already has separate fixture and user instruction canaries at `tests/vh-adlc/seo/run.ts:233-234`. [Claude Code instruction loading](https://code.claude.com/docs/en/memory#agentsmd)
+PROPOSAL: Verify the fixture instruction source in the counted session and show that its adapter reference was followed. Reuse an instruction canary or give the adapter a fixture-specific path disclosed only in the fixture instructions.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Documentation and packaging, Acceptance Criteria AC-08 and AC-10, Test Plan / manual proof, scenario pass condition and AC-08, Task T41
+EVIDENCE: The revised AC-08 row requires the implementation reviewer to inspect all three reports and their cited evidence. The preceding paragraph still describes reading one saved report. The pass condition says every check holds across three runs without saying when the later manual check is counted.
+PROPOSAL: State that the implementation reviewer checks all three reports and their citations. Say which checks the run receipts establish and when the three-run proof is complete.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Background
+EVIDENCE: The revision says a checklist read by path "would serve one person". The same written checklist can be shared and read by any adopter, just as the current skill reads a shared file by path at `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md:8-9`. The October note describes one synthetic run on an earlier commit at `docs/research/seo-agent-validation-2026-10-30.md:3,14-37`. It does not establish a comparison with a shared checklist or a pass on the revised scenario.
+PROPOSAL: Explain that the skill supplies discovery, routing and adapter lookup for a procedure adopters could also load by path. Identify the revised scenario as planned proof.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: nit
+WHERE: Test Plan / static proof and AC-01
+EVIDENCE: The revised sentence runs `vh-adlc-seo` directly into "a Read of the copy's `references/seo.md`" without punctuation.
+PROPOSAL: Add a comma after the skill name so the three transcript observations read as separate items.
 
 ## Sources
 
