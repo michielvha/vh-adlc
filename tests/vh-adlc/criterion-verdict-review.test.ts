@@ -175,7 +175,7 @@ const SWITCHED: Record<string, { required: string[]; removedKeptOld: string[] }>
     removedKeptOld: ["Return every finding you can establish"],
   },
   "plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md": {
-    required: ["at most one spec review", "disposition", "one scoped advisory review"],
+    required: ["at most one spec review", "disposition", "exactly one more advisory review"],
     removedKeptOld: ["convergence trigger", "drift re-review", "A blocking pass is cleared only by a new independent pass"],
   },
   "plugins/vh-adlc/skills/vh-adlc-review/SKILL.md": {

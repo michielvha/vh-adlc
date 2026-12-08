@@ -142,8 +142,9 @@ rates one blocking, and you never request a second review on your own.
 
 A normative revision of a `planned` or `in-progress` document, as
 [Revising a planned or in-progress document](#revising-a-planned-or-in-progress-document) describes, gets
-exactly one scoped advisory review of its diff before the owner accepts it again. Never ask for renewed
-acceptance without it, and name that review in the acceptance item. The binary does not enforce this.
+exactly one more advisory review before the owner accepts it again. It covers the whole document, and its
+dispatch names the diff `review-scope` computes. Never ask for renewed acceptance without it, and name that
+review in the acceptance item. The binary does not enforce this.
 
 ### Review under an older convention
 
