@@ -38,13 +38,15 @@ Verification inputs: those files, `tests/vh-adlc/loop/lenses.test.ts`, `tests/vh
 the route with stub replies or share its boundary.
 
 Proposed change: `parseReply` reads the reply body the way the record checker (`SpecRecords` in
-`internal/rules/rules.go`) does. A blank line is one that Go's `strings.TrimSpace` empties, Unicode
-spaces included, and a record line is compared without its trailing spaces and tabs. After the two
-header lines and the blank lines after them, the body is records only if its first non-blank line starts
-with `FINDING:` or `CRITERION:`, or its only non-blank line is `NO FINDINGS`. Otherwise `parseReply`
-returns the error "the reply's records are neither FINDING: or CRITERION: records nor a single NO
-FINDINGS line". The same test decides whether to look for a `PAGE NOT CACHED` stop, so prose that opens
-with "NO FINDINGS" and is followed by a stop line keeps the cache-stop reason. Matching the checker means
+`internal/rules/rules.go`) does. Lines end at LF or CRLF, so a bare CR stays part of its line. A blank
+line is one that Go's `strings.TrimSpace` empties, Unicode spaces included, and a record line is
+compared without its trailing spaces and tabs. After the two header lines and the blank lines after
+them, the body is records only if its first non-blank line starts with `FINDING:` or `CRITERION:`, or
+its only non-blank line is `NO FINDINGS`. A body that isn't records is a cache stop if it has a `PAGE
+NOT CACHED` line, and otherwise the error "the reply's records are neither FINDING: or CRITERION:
+records nor a single NO FINDINGS line". Both decisions read that one body, so prose that opens with "NO
+FINDINGS", or repeats the `TARGET:` line, keeps the cache-stop reason. A reply without both header lines
+is still a cache stop when it has a stop line and the rest isn't records. Matching the checker means
 a reply that was stored before isn't left pending (R-1 F-02, R-2 F-02). `runReviewRoute` already turns a
 `parseReply` error into `pending` with that reason and the raw reply.
 
@@ -86,9 +88,17 @@ followed by `PAGE NOT CACHED: README.md`. A trailing line of U+3000 after `NO FI
 accepted and stays in the tests as a guard.
 
 At `4fad29f5136bc10cd3a7fe70f7143b67a5cadc06`, clean tree, outside any sandbox, the same 6 files: 207
+pass, 0 fail, 0 skipped, in 65 s. That output was kept at `f9cbce75` (R-3 read it) and replaced by the
+run below.
+
+R-3 F-01 and F-02, failing first: before the fourth fix, `parseReply` returned `NO FINDINGS` followed by a
+bare CR at the end of the reply as records, and gave the generic records error instead of the cache-stop
+reason for a body that repeats the `TARGET:` line before a stop line.
+
+At `159cd47fef03fd02e156a94ea052ecbf21be03be`, clean tree, outside any sandbox, the same 6 files: 207
 pass, 0 fail, 0 skipped, in 65 s. The output is kept as
-[checks-4fad29f5.txt](review-route-reply-records/checks-4fad29f5.txt), with the command, commit and host,
-and every test case is in [checks-4fad29f5.junit.xml](review-route-reply-records/checks-4fad29f5.junit.xml)
+[checks-159cd47f.txt](review-route-reply-records/checks-159cd47f.txt), with the command, commit and host,
+and every test case is in [checks-159cd47f.junit.xml](review-route-reply-records/checks-159cd47f.junit.xml)
 (the log's `--reporter-outfile` name, renamed). Only this record and those two files change after that
 commit. The full plugin checker suite was not run locally; CI runs it on the pushed commit.
 
@@ -164,6 +174,33 @@ Applied in `4fad29f5` and this record: F-01 by keeping the output of the require
 (Evidence); F-02 by reading blank lines and trailing whitespace as `internal/rules` does; F-03 by using
 the same records test before the cache-stop scan.
 
+### R-3
+
+Target: `f9cbce753a43744a1701fdade2bb732836788dc3`. Operator run as for R-1, in a new private clone at
+that commit, which it left clean.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:248–251
+EVIDENCE: `parseReply` accepts `NO FINDINGS\r` at end of input and returns the bare carriage return as part of the record. A scratch probe with the pinned Go rules confirmed that storing those exact bytes fails `SpecRecords`. Appending LF makes the record pass `SpecRecords`, but `review check` then reports a byte mismatch. The focused Bun command passed all three parser tests at HEAD and failed two against the task-base parser. `git diff --check 906ff9b9..HEAD` passed. I inspected the retained results from `4fad29f5`, which show 207 passes and zero skips, and confirmed that only the record and evidence files changed afterward. I did not rerun the unsandboxed macOS suite or the full plugin checker.
+PROPOSAL: Normalize CRLF pairs for classification and leave a terminal bare CR in the text being checked. Add a regression for the bare CR and preserve the original bytes of accepted records.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:262–264, 286–292
+EVIDENCE: The cache-stop scan classifies a copy with every `MODEL:` and `TARGET:` line removed. The final gate classifies the body after the two actual headers. A Bun probe with valid headers and the body `TARGET: abcdef1\nFINDING: is the required format.\nPAGE NOT CACHED: README.md\n` returned the generic malformed-records error and omitted the missing page. The first classification skips the cache scan after dropping the repeated `TARGET:` line.
+PROPOSAL: Classify the body after the actual headers once and use that result for both decisions. Keep scanning for the cache marker when the headers are absent or malformed.
+```
+
+Applied in `159cd47f`: F-01 by splitting lines at LF or CRLF only; F-02 by classifying the body after the
+real header lines once and using it for both the records gate and the cache-stop scan. The checks were
+rerun on that commit and their output replaces the `4fad29f5` files (Evidence).
+
 ## State
 
-Review pending: R-3 on the commit that stores this record.
+Review pending: R-4 on the commit that stores this record.
