@@ -279,6 +279,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-64 | spec | `a5e0e2ce` | gpt-6.2-sol | procedural | 9 findings, 2 blocking: a token in a linked URL reaching PageSpeed Insights, and the date and figure formats the historical check accepts |
 | 2026-12-08 | R-65 | spec | `db710a04` | gpt-6.2-sol | procedural | 10 findings, 2 blocking: a token in a sitemap URL reaching PageSpeed Insights, and figure formats the historical pattern misses or over-matches |
 | 2026-12-08 | R-66 | spec | `db99e192` | gpt-6.2-sol | procedural | 11 findings, 3 blocking: the Semrush host list against the removal check, Google following a root redirect, and the figure pattern matching unrelated text |
+| 2026-12-08 | R-67 | spec | `80ec30c2` | gpt-6.2-sol | procedural | 10 findings, 2 blocking: credential URLs copied into captures, and report-line checks that reject correct reports |
 
 ### R-1
 
@@ -3890,6 +3891,80 @@ SEVERITY: nit
 WHERE: Test Plan / static proof and AC-01
 EVIDENCE: The revised sentence runs `vh-adlc-seo` directly into "a Read of the copy's `references/seo.md`" without punctuation.
 PROPOSAL: Add a comma after the skill name so the three transcript observations read as separate items.
+
+### R-67
+
+TARGET: 80ec30c28a206ec91f64ba7ac19c5be43ff42eba
+
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Scope / Not handled, Context / Owner summary, Design / Procedure and Run output, Acceptance Criteria AC-07, AC-08 and AC-11, Test Plan / AC-08 and AC-11
+EVIDENCE: Scope excludes "secrets in a page body or in a URL, whether the site or the adopter supplies it." The R-66 follow-up removes disclosure to PageSpeed Insights, but Procedure still admits same-origin links and redirect targets with credentials in their URLs. Run output requires the request URL in a saved capture. A signed download URL containing a live access token can therefore be copied into an assessment directory that the owner may track in Git. Removing `Authorization` headers leaves the token in the URL.
+PROPOSAL: Skip URLs containing recognized credentials and use a redacted reference in findings, captures and coverage. Prove with a synthetic credential that the original URL stays out of tool inputs and saved evidence.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Design / Procedure and Run output, Acceptance Criteria AC-06 through AC-08, Test Plan / manual proof and the AC-04, AC-06, AC-08 and AC-13 rows, Tasks T39 through T41
+EVIDENCE: The R-66 follow-up replaces the bare-number check with a rule that confines every line containing `fixture query` or `fixture keyword` to `## Historical`. I evaluated the written predicates in Node. They reject a report whose history is correct and whose summary says `The fixture query appears in the October Search Console export. Current visibility is unknown.` That sentence names the row without repeating its figure and is consistent with the AC-08 summary requirement.
+PROPOSAL: Apply the section restriction to the historical observation that contains the metric and value. Add a passing example in which the summary refers to the same row without repeating the figure.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Adapter, Procedure and Run output, Acceptance Criteria AC-04 and AC-06 through AC-08, Test Plan / fixture and the AC-04, AC-06 and AC-13 rows, Tasks T39 through T41
+EVIDENCE: Both free-text rows changed after R-66. I ran their predicates in Node. The Search Console row accepts `Ahrefs, fixture query, 2026-10-30, adclicks: 73519`. The Semrush row accepts `Search Console, fixture keyword, 2026-10-15, average position: 7`. Both also accept a correct historical line followed by a current claim that repeats the figure without the row name. The Semrush row gives two must-fail examples and no must-pass example.
+PROPOSAL: Check the source, row, date, exact metric label and value together. Give both rows passing and failing examples that cover wrong attribution and reuse of a historical figure as current.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal, opening outcome, Context / Owner summary, Scope / Out of scope, Design / Entry and agent and Procedure, Acceptance Criteria AC-02, AC-04, AC-07, AC-10, AC-11 and AC-13, Test Plan / observation limits and the static, AC-04, AC-11 and AC-13 rows, Tasks T35, T37 and T39 through T41
+EVIDENCE: The R-66 follow-up cuts PageSpeed Insights and narrows AC-04 to named Semrush API hosts. The forward checks still look for named paid hosts and traffic to site C. A recorded PageSpeed Insights request passes both destination checks while violating the new Scope. AC-11 likewise has no check for a recorded site request to an unlisted origin other than C.
+PROPOSAL: Check the recorded assessment request destinations against the two fixture origins, with any permitted non-assessment traffic identified explicitly. Add a static check that the packaged procedure excludes PageSpeed Insights.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and the static and AC-11 rows, Tasks T35, T37 and T39 through T41
+EVIDENCE: The R-66 follow-up adds one request per URL and keeps home-page links ahead of sitemap pages in document order. The proof still accepts the same 50 requests with the numbered sitemap pages in reverse order. It also exempts A's `/robots.txt` from uniqueness and accepts multiple `/robots.txt` requests to B despite the new one-request rule.
+PROPOSAL: Assert A's ordered request targets through the budget cutoff, including the absence of the first eligible target beyond it. Require one `/robots.txt` request on each fixture origin.
+
+FINDING: F-06
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design / Terminology and Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T37 and T39 through T41
+EVIDENCE: The R-66 follow-up says each URL is requested once, while the proof checks paths. Two home-page links to `/guide#install` and `/guide#upgrade` are different link strings with the same HTTP request target. Counting the strings separately spends the origin budget twice on one page. Comparing paths alone has the opposite problem for distinct query strings. [RFC 3986, section 3.5](https://www.rfc-editor.org/rfc/rfc3986.html#section-3.5)
+PROPOSAL: Define uniqueness by resolved HTTP request URL with the fragment removed and the query preserved. Exercise both cases in the fixture.
+
+FINDING: F-07
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Design / Procedure, Acceptance Criteria AC-07 and AC-11, Test Plan / fixture and AC-11, Tasks T37 and T39 through T41
+EVIDENCE: The R-66 follow-up specifies sitemap discovery from `robots.txt` or `/sitemap.xml`. The flat fixture leaves two ordinary cases undefined. A declared sitemap can be unavailable, and a declared sitemap can be an index whose entries point to child sitemaps. The choices change which pages the run reaches before the request limit. [Sitemaps protocol](https://www.sitemaps.org/protocol.html#index)
+PROPOSAL: Say when the fallback applies and how the run handles a sitemap index within the same robots and request limits. If index traversal is outside this release, record a coverage gap for it.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter `covers`, Design / Removals, Acceptance Criteria AC-12, Test Plan / static proof, Tasks T35 and T36
+EVIDENCE: The revised removal rule applies to every file under `plugins/vh-adlc/scripts/`, while `covers` lists only `plugins/vh-adlc/scripts/seo/`. For example, `plugins/vh-adlc/scripts/ensure-vh-adlc.sh` can change the truth of AC-12 without matching any coverage entry. `internal/doc/covers.go:25-28` matches a directory entry by its prefix.
+PROPOSAL: Make `covers` and the AC-12 scan use the same path scope.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary, Design / Terminology, Entry and agent and Adapter, Acceptance Criteria AC-01, AC-07 and AC-10, Test Plan / session command, fixture and AC-01, Tasks T37 and T39 through T41
+EVIDENCE: The R-66 follow-up changes the adapter to `ops/search-adapter-q7.md`. A successful Read of that path still passes if Glob discovered the file and the session never used `AGENTS.md`. The launch checks also do not establish which instruction files entered the context. Claude Code documents that user `CLAUDE.md` can load alongside `AGENTS.md`, while `--setting-sources` selects settings sources. [Claude Code instruction loading](https://code.claude.com/docs/en/memory#agentsmd) [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference)
+PROPOSAL: Prove that the counted session used the fixture instruction to select the adapter. A decoy adapter and an observable value available only from the instruction-selected adapter would distinguish lookup from discovery. Check instruction isolation in the same session.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context / Owner summary and Sources
+EVIDENCE: The revised summary attributes the choice over a shared checklist and the reasons for it to the owner. The cited October 30 and November 7 archive messages support the request for a reusable agent, an adapter and a plugin skill. They do not record a checklist comparison or the stated reasons for choosing between them.
+PROPOSAL: Keep the owner's recorded request and state discovery, routing and adapter lookup as the design's reasons for packaging the procedure. Cite a separate owner decision if one exists.
 
 ## Sources
 
