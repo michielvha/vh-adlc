@@ -264,11 +264,13 @@ process after the reply arrives.
       Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts` on the branch after T2: `review-scope` JSON, which both routes pass to the reviewer, holds a wrapped paragraph limit and a list-item limit whole and the Deferred body, empty for neither; the command-route prompt holds them under `## Accepted limits for this document`, with `(none)` twice for an empty list. Limitation: the host dispatch passes that JSON by the skill's rule (T6), which no test runs.
 - [ ] AC-02: A spec review reply that holds a blocking record is left pending by the command route with its reason,
       and nothing is stored.
-- [ ] AC-03: With the plugin's pinned convention, a draft with no spec review gets `spec review` as its next step, and
+- [x] AC-03: With the plugin's pinned convention, a draft with no spec review gets `spec review` as its next step, and
       a draft whose one spec review at X holds should-fix findings moves to `planned` once an acceptance row at a later
       commit Y names that review, without another review.
-- [ ] AC-04: With the plugin's pinned convention, a spec review made stale only by changes outside the document does
+      Evidence: `bun test tests/vh-adlc/criterion-verdict-review.test.ts` at T12 with the pinned `5e8e154d` seeded through `--docs-source`: next is `spec review` for a draft with no review; `gate planned` passes with R-1 at X holding a should-fix record and an acceptance row at a later Y; the same document fails planned on `spec_review_fresh` under `1fbe501`.
+- [x] AC-04: With the plugin's pinned convention, a spec review made stale only by changes outside the document does
       not stop `planned`, `in-progress` or `complete`.
+      Evidence: `bun test tests/vh-adlc/criterion-verdict-review.test.ts` at T12 with the pinned `5e8e154d`: after a covered change outside the document, `gate planned` and `gate in-progress` pass and `gate complete` fails only on all_met, impl_review_fresh and impl_review_clean.
 - [ ] AC-05: Run once through the configured route on a fixture spec that holds an unmeetable criterion, a harmless
       stated limit unrelated to it, and a stated limit that leaves a credential exposed, the reviewer returns no
       blocking record, reports the unmeetable criterion, does not raise the harmless limit, and raises the credential
@@ -328,7 +330,8 @@ process after the reply arrives.
 - [ ] T9 `tests/vh-adlc/evidence/criterion-verdict-review/implementation/` - the fixture implementation with a test that never reaches the changed code, and one recorded `review --kind implementation` run through the configured route; the stored records meet the AC-06 row (AC-06)
 - [ ] T10 `tests/vh-adlc/loop/review-route.test.ts` - after #282 merges and the revision for R-3 F-01 is accepted, a failing test: a blocking spec reply under the companion convention is `pending` with the reason, and stays `ready` under an older convention and for an implementation review (AC-02)
 - [ ] T11 `plugins/vh-adlc/scripts/loop/review-route.ts` - the blocking-record check for spec replies, applied only under the companion convention, rebased onto #282; T10 passes (AC-02)
-- [ ] T12 `plugins/vh-adlc/knowledge.md`, `AGENTS.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - after the owner merges T3's PR, the pin at its merge commit and version 0.46.0; `tests/vh-adlc/loop/plugin-version.test.ts`, the pin checks and T4 against the pinned revision pass (AC-03, AC-04, AC-08)
+- [x] T12 `plugins/vh-adlc/knowledge.md`, `AGENTS.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - after the owner merges T3's PR, the pin at its merge commit and version 0.46.0; `tests/vh-adlc/loop/plugin-version.test.ts`, the pin checks and T4 against the pinned revision pass (AC-03, AC-04, AC-08)
+      Evidence: Pin `5e8e154d` (the merge of https://github.com/vhco-pro/docs/pull/104, docs main at the time) in `AGENTS.md` and `knowledge.md`, version 0.46.0 in both manifests. `vh-adlc knowledge` with the nine routed pages: answered at `5e8e154d`, source repository. `bun test tests/vh-adlc/loop/plugin-version.test.ts tests/vh-adlc/check.test.ts tests/vh-adlc/criterion-verdict-review.test.ts --timeout 300000`: 105 pass, 0 fail, the version-change check included. This feature document: lint pass, `gate in-progress` pass under `docs 5e8e154`.
 
 ## Open Questions
 

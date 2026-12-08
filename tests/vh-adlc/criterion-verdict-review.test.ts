@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { gitEnv, realBinary } from "./fixtures/build";
 
-// The companion convention: vhco-pro/docs PR 104's head until it merges, then the merge commit the plugin pins.
-export const ADVISORY_DOCS = "f3904c927c484a6a4a7c8210604372e9f82c80a2";
+// The companion convention: the merge of vhco-pro/docs PR 104, the revision the plugin pins.
+export const ADVISORY_DOCS = "5e8e154df41ad3c09f06c8231d8d47ccd7767e92";
 // The convention the plugin pinned before this feature, with the open-ended loop.
 const OLDER_DOCS = "1fbe501bb9cee3e672fbe698c968fe36d8919f4d";
 export const SWITCH = "A spec review is one advisory pass.";
