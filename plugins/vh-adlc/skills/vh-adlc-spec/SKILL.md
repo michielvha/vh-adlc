@@ -136,7 +136,9 @@ rates one blocking, and you never request a second review on your own.
    request another review.
 5. Present the owner-facing summary below. List every finding with its disposition: applied, stated limit,
    deferred, or declined with a one-line reason. Place the acceptance item after it, naming the commit to
-   accept. On acceptance in session, append the acceptance row naming the review at the accepted commit, run
+   accept. In that item the revision you offer stands where the item below names X: link the document at
+   that commit and name it in the exact replies, and name the review and its commit X separately. On
+   acceptance in session, append the acceptance row naming the review at the accepted commit, run
    `vh-adlc gate planned`, and on a pass move the status and commit with the gate's line. The owner may ask
    for one more review at that commit; that is the owner's call, never yours.
 
