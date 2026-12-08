@@ -201,6 +201,25 @@ wrapping it would need the terminal's width (R-1 F-02).
     expect(s.limits.deferred).toBe(DEFERRED);
   });
 
+  // From R-5 on AC-01: a numbered item right after a limit is its own item, and an indented continuation stays with it.
+  test("keeps a limit apart from a following numbered item and keeps an indented continuation, even after a blank line", () => {
+    const scopeText = `Not handled: a first limit, because one reason (R-1 F-01).
+1. Greets in English.
+2. Greets once per call.
+
+- Not handled: a second limit, because
+  another reason that wraps (R-1 F-02).
+
+  It continues after a blank line inside the item.
+- Greets loudly.`;
+    const { root, sha } = at(scopeText, null);
+    const s = scope(root, sha) as unknown as { limits: Limits };
+    expect(s.limits.scope).toEqual([
+      "Not handled: a first limit, because one reason (R-1 F-01).",
+      "- Not handled: a second limit, because another reason that wraps (R-1 F-02). It continues after a blank line inside the item.",
+    ]);
+  });
+
   test("is empty when the document has neither", () => {
     const { root, sha } = at("The command greets people.", null);
     const s = scope(root, sha) as unknown as { limits: Limits };
