@@ -237,16 +237,31 @@ export function removeExport(dir: string) {
   rmSync(dir, { recursive: true, force: true });
 }
 
+// A line the record checker skips as blank: Go's strings.TrimSpace leaves nothing of it (unicode.IsSpace).
+const BLANK_LINE = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/;
+
+/**
+ * Whether a reply body is review records as the record checker reads them (review-protocol.md, Records):
+ * its first non-blank line opens a finding or criterion record, or its only non-blank line is NO FINDINGS,
+ * ignoring trailing spaces and tabs.
+ */
+function isRecords(body: string): boolean {
+  const lines = body.split("\n").filter(text => !BLANK_LINE.test(text));
+  if (/^(?:FINDING:|CRITERION:)/.test(lines[0] ?? "")) return true;
+  return lines.length === 1 && lines[0]!.replace(/\r$/, "").replace(/[ \t]+$/, "") === "NO FINDINGS";
+}
+
 /** Splits a reply into its two header lines and the records after them. */
 export function parseReply(reply: string): { model: string; target: string; records: string } | { error: string } {
   // A reviewer that cannot read a convention page from the cache stops on its own line; that is a pending
-  // review for the dispatcher, never a record, whatever header lines came before it. Replies whose records
-  // open as records do (FINDING:, CRITERION: or NO FINDINGS) are records, even when they quote the marker.
+  // review for the dispatcher, never a record, whatever header lines came before it. Replies whose body is
+  // records are records, even when they quote the marker.
   // In any other reply a marker line stops the review, matched leniently: any case and spacing, list or quote
   // markers, emphasis, backticks, a colon, a dash or nothing after the words, code fences, a line of prose
   // before it and trailing text after it.
-  const lines = reply.split(/\r?\n/).map(text => text.trim()).filter(Boolean).filter(text => !/^(?:MODEL|TARGET): /.test(text));
-  if (!/^(?:FINDING:|CRITERION:|NO FINDINGS)/.test(lines[0] ?? "")) {
+  const body = reply.split("\n").filter(text => !/^(?:MODEL|TARGET): /.test(text.trim())).join("\n");
+  const lines = body.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
+  if (!isRecords(body)) {
     for (const text of lines) {
       const stop = /^PAGE\s+NOT\s+CACHED\b[*_`'"]*\s*[:\-\u2013\u2014]?[*_`'"\s]*(.*)$/i.exec(text.replace(/^[\s>*+\-\d.)`'"_]*/, ""));
       if (!stop) continue;
@@ -269,11 +284,11 @@ export function parseReply(reply: string): { model: string; target: string; reco
   const target = /^TARGET: ([0-9a-f]{7,40})$/.exec(line() ?? "");
   if (!target) return { error: "the reply has no TARGET: line after MODEL:" };
   let rest = reply.slice(at);
-  // A line of spaces and tabs is blank here, as it is to the record checker.
-  while (/^[ \t]*\r?\n/.test(rest)) rest = rest.replace(/^[ \t]*\r?\n/, "");
-  // Records are finding or criterion records, or the single NO FINDINGS line (review-protocol.md, Records).
-  // Anything else, such as prose saying the review could not start, is a failed run with nothing to store (#184).
-  if (!/^(?:FINDING:|CRITERION:)/.test(rest) && rest.trimEnd() !== "NO FINDINGS")
+  // Blank separator lines go, with blank meaning what it means to the record checker.
+  for (let end = rest.indexOf("\n"); end >= 0 && BLANK_LINE.test(rest.slice(0, end)); end = rest.indexOf("\n")) rest = rest.slice(end + 1);
+  // Anything but records, such as prose saying the review could not start, is a failed run with nothing to
+  // store (#184).
+  if (!isRecords(rest))
     return { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" };
   return { model: model[1]!, target: target[1]!, records: rest };
 }

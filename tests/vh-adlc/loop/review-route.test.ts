@@ -416,6 +416,9 @@ describe("reply bytes", () => {
       "MODEL: m\nTARGET: abcdef1\n\nFINDING: F-01\nEVIDENCE: the agent file prints\n- `PAGE NOT CACHED: README.md` (backticked)\n",
       "MODEL: m\nTARGET: abcdef1\n\nFINDING: F-01\nEVIDENCE: quoted:\n  PAGE NOT CACHED: <page>\n"])
       expect([reply, parseReply(reply)]).toMatchObject([reply, { model: "m", target: "abcdef1" }]);
+    // Prose that starts with NO FINDINGS is not a record, so a stop line after it still stops the review (R-2 F-03).
+    const prose = "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because I could not read the conventions.\nPAGE NOT CACHED: README.md\n";
+    expect([prose, parseReply(prose)]).toEqual([prose, { error: "the reviewer stopped: page not cached: README.md" }]);
   });
   test("a reply whose records are neither finding or criterion records nor a single NO FINDINGS line gives no records to store (#184)", async () => {
     const { parseReply } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
@@ -425,13 +428,17 @@ describe("reply bytes", () => {
       "MODEL: m\nTARGET: abcdef1\n\n```\nNO FINDINGS\n```\n", "MODEL: m\nTARGET: abcdef1\n\nno findings\n", "MODEL: m\nTARGET: abcdef1\n\n**FINDING:** F-01\n",
       "MODEL: m\nTARGET: abcdef1\n\n  CRITERION: AC-01 x\nVERDICT: met\n",
       // NO FINDINGS is a whole reply on its own line, not the start of a sentence (R-1 F-03).
-      "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because the command failed.\n", "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\nThe runner timed out.\n"])
+      "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because the command failed.\n", "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\nThe runner timed out.\n",
+      // The record checker trims only spaces and tabs from the end of a record line (R-2 F-02).
+      "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\u00a0\n"])
       expect([reply, parseReply(reply)]).toEqual([reply, { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" }]);
     for (const [reply, records] of [["MODEL: m\nTARGET: abcdef1\n\nCRITERION: AC-01 x\nVERDICT: met\nEVIDENCE: observed\n", "CRITERION: AC-01 x\nVERDICT: met\nEVIDENCE: observed\n"],
       ["MODEL: m\nTARGET: abcdef1\nFINDING: F-01\n", "FINDING: F-01\n"], ["MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS", "NO FINDINGS"],
       ["MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS \t\r\n\n", "NO FINDINGS \t\r\n\n"],
       // A separator line of spaces and tabs is blank, as the record checker reads it (R-1 F-02).
-      ["MODEL: m\nTARGET: abcdef1\n \t\nNO FINDINGS\n", "NO FINDINGS\n"], ["MODEL: m\r\nTARGET: abcdef1\r\n  \r\nFINDING: F-01\r\n", "FINDING: F-01\r\n"]] as const)
+      ["MODEL: m\nTARGET: abcdef1\n \t\nNO FINDINGS\n", "NO FINDINGS\n"], ["MODEL: m\r\nTARGET: abcdef1\r\n  \r\nFINDING: F-01\r\n", "FINDING: F-01\r\n"],
+      // A line of Unicode spaces is blank to the record checker too, between the headers and after the line (R-2 F-02).
+      ["MODEL: m\nTARGET: abcdef1\n\u00a0\nNO FINDINGS\n", "NO FINDINGS\n"], ["MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\n\u3000\n", "NO FINDINGS\n\u3000\n"]] as const)
       expect(parseReply(reply)).toEqual({ model: "m", target: "abcdef1", records });
   });
 });
