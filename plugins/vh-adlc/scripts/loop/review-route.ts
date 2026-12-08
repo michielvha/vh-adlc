@@ -243,32 +243,32 @@ const BLANK_LINE = /^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u20
 /**
  * Whether a reply body is review records as the record checker reads them (review-protocol.md, Records):
  * its first non-blank line opens a finding or criterion record, or its only non-blank line is NO FINDINGS,
- * ignoring trailing spaces and tabs.
+ * ignoring trailing spaces and tabs. Lines end at LF or CRLF; a bare CR stays part of its line.
  */
 function isRecords(body: string): boolean {
-  const lines = body.split("\n").filter(text => !BLANK_LINE.test(text));
+  const lines = body.split(/\r?\n/).filter(text => !BLANK_LINE.test(text));
   if (/^(?:FINDING:|CRITERION:)/.test(lines[0] ?? "")) return true;
-  return lines.length === 1 && lines[0]!.replace(/\r$/, "").replace(/[ \t]+$/, "") === "NO FINDINGS";
+  return lines.length === 1 && lines[0]!.replace(/[ \t]+$/, "") === "NO FINDINGS";
+}
+
+/**
+ * A reviewer that cannot read a convention page from the cache stops on its own line; that is a pending
+ * review for the dispatcher, never a record. The marker line is matched leniently: any case and spacing,
+ * list or quote markers, emphasis, backticks, a colon, a dash or nothing after the words, code fences, a
+ * line of prose before it and trailing text after it.
+ */
+function cacheStop(text: string): { error: string } | undefined {
+  for (const line of text.split(/\r?\n/).map(part => part.trim()).filter(Boolean)) {
+    const stop = /^PAGE\s+NOT\s+CACHED\b[*_`'"]*\s*[:\-\u2013\u2014]?[*_`'"\s]*(.*)$/i.exec(line.replace(/^[\s>*+\-\d.)`'"_]*/, ""));
+    if (!stop) continue;
+    const page = /[A-Za-z0-9_\/-][A-Za-z0-9._\/-]*/.exec(stop[1]!)?.[0]?.replace(/\.+$/, "");
+    return { error: `the reviewer stopped: page not cached: ${page || "unnamed"}` };
+  }
+  return undefined;
 }
 
 /** Splits a reply into its two header lines and the records after them. */
 export function parseReply(reply: string): { model: string; target: string; records: string } | { error: string } {
-  // A reviewer that cannot read a convention page from the cache stops on its own line; that is a pending
-  // review for the dispatcher, never a record, whatever header lines came before it. Replies whose body is
-  // records are records, even when they quote the marker.
-  // In any other reply a marker line stops the review, matched leniently: any case and spacing, list or quote
-  // markers, emphasis, backticks, a colon, a dash or nothing after the words, code fences, a line of prose
-  // before it and trailing text after it.
-  const body = reply.split("\n").filter(text => !/^(?:MODEL|TARGET): /.test(text.trim())).join("\n");
-  const lines = body.split(/\r?\n/).map(text => text.trim()).filter(Boolean);
-  if (!isRecords(body)) {
-    for (const text of lines) {
-      const stop = /^PAGE\s+NOT\s+CACHED\b[*_`'"]*\s*[:\-\u2013\u2014]?[*_`'"\s]*(.*)$/i.exec(text.replace(/^[\s>*+\-\d.)`'"_]*/, ""));
-      if (!stop) continue;
-      const page = /[A-Za-z0-9_\/-][A-Za-z0-9._\/-]*/.exec(stop[1]!)?.[0]?.replace(/\.+$/, "");
-      return { error: `the reviewer stopped: page not cached: ${page || "unnamed"}` };
-    }
-  }
   // Only the two header lines and the blank lines around them are removed; the records keep their bytes.
   let at = 0;
   const line = (): string | undefined => {
@@ -280,16 +280,20 @@ export function parseReply(reply: string): { model: string; target: string; reco
     return undefined;
   };
   const model = /^MODEL: (\S+)$/.exec(line() ?? "");
-  if (!model) return { error: "the reply does not open with a MODEL: line" };
-  const target = /^TARGET: ([0-9a-f]{7,40})$/.exec(line() ?? "");
-  if (!target) return { error: "the reply has no TARGET: line after MODEL:" };
+  const target = model ? /^TARGET: ([0-9a-f]{7,40})$/.exec(line() ?? "") : null;
+  if (!model || !target) {
+    // Without both header lines a stop line still stops the review, unless the rest is records that quote it.
+    const body = reply.split("\n").filter(text => !/^(?:MODEL|TARGET): /.test(text.trim())).join("\n");
+    const stop = isRecords(body) ? undefined : cacheStop(body);
+    return stop ?? { error: model ? "the reply has no TARGET: line after MODEL:" : "the reply does not open with a MODEL: line" };
+  }
   let rest = reply.slice(at);
   // Blank separator lines go, with blank meaning what it means to the record checker.
   for (let end = rest.indexOf("\n"); end >= 0 && BLANK_LINE.test(rest.slice(0, end)); end = rest.indexOf("\n")) rest = rest.slice(end + 1);
-  // Anything but records, such as prose saying the review could not start, is a failed run with nothing to
-  // store (#184).
+  // Records are records even when they quote the stop line. Anything else, such as prose saying the review
+  // could not start, is a failed run with nothing to store (#184): a stop when it has a stop line.
   if (!isRecords(rest))
-    return { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" };
+    return cacheStop(rest) ?? { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" };
   return { model: model[1]!, target: target[1]!, records: rest };
 }
 

@@ -419,6 +419,9 @@ describe("reply bytes", () => {
     // Prose that starts with NO FINDINGS is not a record, so a stop line after it still stops the review (R-2 F-03).
     const prose = "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because I could not read the conventions.\nPAGE NOT CACHED: README.md\n";
     expect([prose, parseReply(prose)]).toEqual([prose, { error: "the reviewer stopped: page not cached: README.md" }]);
+    // The body is classified once, after the real header lines; a repeated TARGET: line is body text (R-3 F-02).
+    const repeated = "MODEL: m\nTARGET: abcdef1\n\nTARGET: abcdef1\nFINDING: is the required format.\nPAGE NOT CACHED: README.md\n";
+    expect([repeated, parseReply(repeated)]).toEqual([repeated, { error: "the reviewer stopped: page not cached: README.md" }]);
   });
   test("a reply whose records are neither finding or criterion records nor a single NO FINDINGS line gives no records to store (#184)", async () => {
     const { parseReply } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
@@ -429,6 +432,8 @@ describe("reply bytes", () => {
       "MODEL: m\nTARGET: abcdef1\n\n  CRITERION: AC-01 x\nVERDICT: met\n",
       // NO FINDINGS is a whole reply on its own line, not the start of a sentence (R-1 F-03).
       "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because the command failed.\n", "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\nThe runner timed out.\n",
+      // Only a CR before LF ends a line; a bare CR at the end stays in the record line (R-3 F-01).
+      "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\r",
       // The record checker trims only spaces and tabs from the end of a record line (R-2 F-02).
       "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS\u00a0\n"])
       expect([reply, parseReply(reply)]).toEqual([reply, { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" }]);
