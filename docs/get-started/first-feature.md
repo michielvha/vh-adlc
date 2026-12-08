@@ -39,7 +39,11 @@ That is an illustration, not evidence that the example feature exists. The autho
 when scope, proof or decisions change. The detailed sections remain authoritative, and old specs stay
 valid without a bulk rewrite.
 
-Run `vh-adlc-spec review <path>` for an independent spec review. The reviewer rates each finding
+Run `vh-adlc-spec review <path>` for an independent spec review. Under the conventions plugin 0.46.0 pins, a
+spec gets one advisory review: the reviewer rates findings should-fix or nit and never blocking, leaves your
+stated limits and Deferred entries alone unless one hides a serious defect, and the agent answers the review
+in one revision and lists what it did with each finding. You then accept that revision without another review.
+A repository that pins an older convention keeps the loop the rest of this paragraph describes. The reviewer rates each finding
 blocking, should-fix or nit by its consequence for the product your `AGENTS.md` describes in its
 `## Product profile` section; security, data-loss and tenant-isolation defects are always blocking. After
 the first pass, a review covers what changed since the previous one and reports only blocking findings
@@ -78,7 +82,10 @@ confirm that it has stopped and hand it over before a new session writes to it.
 
 Invoke `vh-adlc-review` to review the committed implementation independently.
 The review targets an exact commit. Fix blocking findings and obtain a current
-review before completion; a changed implementation can make an older review stale.
+review before completion; a changed implementation can make an older review stale. Under the conventions
+plugin 0.46.0 pins, the review returns one verdict per criterion from checks it ran, and its other findings
+are advice that never block. Only a criterion that is not met leads to one re-check review, and a third
+review needs your yes.
 
 The binary checks the document, evidence, and review state before allowing
 `complete`. If the host cannot dispatch an independent reviewer, the review stays

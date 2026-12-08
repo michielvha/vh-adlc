@@ -373,6 +373,17 @@ users whose data matters. A false fact, an unmeetable criterion or a broken proo
 an always-blocking defect (a security, data-loss or tenant-isolation defect) is blocking on every
 product. A lens your repository declares keeps its own severity.
 
+Under the conventions plugin 0.46.0 pins, whose feature-document page says "A spec review is one advisory
+pass.", a spec gets one advisory review before you accept it. The reviewer reviews the whole document once,
+rates findings should-fix or nit and never blocking, and receives your stated limits and Deferred entries,
+which it leaves alone unless one hides a security, credential or data-loss defect, makes a criterion
+unmeetable or excludes a case the goal names. The agent applies what it agrees with in one revision, lists
+each finding's disposition and asks you to accept that revision; a later normative revision gets one more
+advisory review. An implementation review returns a verdict per criterion, checks that each criterion's test
+would fail if the criterion broke, and adds at most five advice findings; only a criterion that is not met
+leads to one re-check review, and a third needs your yes. A repository that pins an older convention keeps
+the rules below.
+
 The agent may answer a finding with a stated limit instead of a new mechanism: a `Not handled:` line in
 Scope that names the case, why, and the finding it answers. Later passes leave a stated limit alone unless
 it leaves an always-blocking defect, makes a criterion unmeetable or leaves the problem unsolved. After the
