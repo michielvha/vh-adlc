@@ -257,6 +257,22 @@ Not handled: a second limit, because another reason (R-1 F-02).`;
     ]);
   });
 
+  // From R-7 on AC-01: limits nested under a parent item are limits of their own, without their siblings.
+  test("keeps limits nested under a parent item apart from the parent and from a supported sibling", () => {
+    const scopeText = `- Supported behaviours:
+  - Not handled: a first nested limit, because a reason (R-1 F-01).
+  - Greets in English.
+  - Not handled: a second nested limit, because
+    another reason (R-1 F-02).
+- Greets loudly.`;
+    const { root, sha } = at(scopeText, null);
+    const s = scope(root, sha) as unknown as { limits: Limits };
+    expect(s.limits.scope).toEqual([
+      "- Not handled: a first nested limit, because a reason (R-1 F-01).",
+      "- Not handled: a second nested limit, because another reason (R-1 F-02).",
+    ]);
+  });
+
   test("is empty when the document has neither", () => {
     const { root, sha } = at("The command greets people.", null);
     const s = scope(root, sha) as unknown as { limits: Limits };

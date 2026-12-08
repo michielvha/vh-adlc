@@ -366,7 +366,8 @@ process after the reply arrives.
 - [x] T18 `plugins/vh-adlc/scripts/loop/review-scope.ts` - `reviewLimits` gives a list item every following line indented deeper than its marker, blank lines included, and makes a heading its own block; T14 and T17 pass (AC-01)
       Evidence: `bun test tests/vh-adlc/loop --timeout 60000`: 278 pass, 0 fail (T17 failed at `6ff46cd0`). A sweep of `reviewLimits` over all 61 specs in `docs/specs` found consecutive wrapped limits run together in two of them; a third test case for that failed first, and with the fix every spec's limit count matches its `Not handled:` lines (64 limits).
 
-- [ ] T19 `tests/vh-adlc/loop/review-scope.test.ts` - failing test from R-7: two `Not handled:` items nested under one parent bullet, with a supported behaviour between them, come back as two limits without the supported behaviour; it fails on the T18 parser (AC-01)
+- [x] T19 `tests/vh-adlc/loop/review-scope.test.ts` - failing test from R-7: two `Not handled:` items nested under one parent bullet, with a supported behaviour between them, come back as two limits without the supported behaviour; it fails on the T18 parser (AC-01)
+      Evidence: `bun test tests/vh-adlc/loop/review-scope.test.ts -t "nested under a parent"`: 0 pass, 1 fail; the T18 parser returns the parent bullet as one limit with both nested limits and the supported sibling in it, as R-7 found.
 - [ ] T20 `plugins/vh-adlc/scripts/loop/review-scope.ts` - a nested item that opens with `Not handled:` is its own limit, and every other deeper line stays with the innermost open item; T14, T17 and T19 pass (AC-01)
 - [ ] T21 `plugins/vh-adlc/references/review-protocol.md`, `tests/vh-adlc/criterion-verdict-review.test.ts` - under the advisory sentence the reviewer reviews the whole document and the computed scope only names the diff; the switch check requires that sentence and fails on today's protocol first (AC-10)
 
