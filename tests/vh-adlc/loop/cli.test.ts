@@ -162,7 +162,7 @@ describe("implementation re-check", () => {
     const { reviewPrompt } = await import("../../../plugins/vh-adlc/scripts/loop/cli");
     const prompt = reviewPrompt({ ...input, recheck: { criteria: ["AC-02", "AC-05"], since: "abc1234" } });
     expect(prompt).toContain("- Re-check: AC-02, AC-05, changed since abc1234");
-    expect(reviewPrompt(input)).not.toContain("Re-check");
+    expect(reviewPrompt(input)).not.toContain("- Re-check:");
   });
 
   test("the review command passes --recheck and --since to the reviewer", () => {

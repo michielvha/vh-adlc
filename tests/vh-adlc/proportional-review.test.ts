@@ -94,7 +94,8 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
   test("defines scoped re-review and when a pass is full", () => {
     expect(reviewLog).toContain("A spec review after the first is a scoped re-review");
     expect(reviewLog).toContain("every section that states a rule, ID or term the diff changes");
-    expect(reviewLog).toContain("outside that scope it reports only blocking findings");
+    // The advisory convention (docs/specs/criterion-verdict-review.md) rewords the scope limit without blocking spec findings.
+    expect(reviewLog).toContain("outside that scope it reports only findings the definitions above call blocking");
     expect(reviewLog).toContain("The pass is full when there is no previous spec review, or when a `covers` path outside the document or a docs pin bridge file changed");
   });
 
