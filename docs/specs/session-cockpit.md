@@ -1,0 +1,157 @@
+---
+status: draft
+status_description: "Draft for owner and independent review."
+issue: https://github.com/michielvha/vh-adlc/issues/279
+goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
+covers:
+  - .agents/plugins/marketplace.json
+  - .claude-plugin/marketplace.json
+  - .github/workflows/release.yml
+  - .goreleaser.yml
+  - cmd/vh-adlc/
+  - internal/
+  - plugins/vh-adlc/
+  - plugins/vh-adlc-cockpit/
+  - docs/get-started/installation.md
+  - docs/reference/compatibility.md
+  - tests/vh-adlc/
+---
+
+# Plan: Session Cockpit
+
+An optional vh-adlc plugin that opens a cockpit inside the coding harness. It shows the current conversation and its child agents and offers two idle policies on qualified sessions.
+
+## Context
+
+### Owner summary
+
+Open the cockpit from the conversation you are using. The panel shows its cache, context and plan usage where the harness reports them, then a tree and timeline for its agents and child runs. You can scan them while keeping the chat in view. The screenshot supplied with this request shows the interaction to aim for. The implementation and visual design will be original.
+
+Each session starts in Observe mode. Choose Keep warm for a session you expect to return to soon, or Compact when idle to shorten the context it carries into the next turn. Keep warm makes a metered request against the existing prompt prefix. Compaction asks the host to summarize the conversation and can lose details. It may also make the next request miss part of the old cache. Both actions require an exact session match, host support and clear idle state. You can turn either policy off from the cockpit. The panel shows the last observed outcome and why an action is unavailable or skipped.
+
+Both Claude Code desktop and Codex desktop need an in-app graphical view. Claude Code has a documented native mod pane. Codex documents an in-app browser for local development pages, so an embedded view is the first route to prove there. It must open beside the chat and follow the exact chat the user opened it from. Other supported harnesses can adopt the cockpit once their in-harness surface and session binding are demonstrated. Terminal surfaces can have an in-terminal view. The workstream dashboard and its future aggregation API are a separate feature.
+
+The draft records documentation and schema evidence. The two desktop journeys and the idle policies still need disposable-session trials. The draft awaits independent review and owner acceptance before implementation.
+
+### Background
+
+During a long conversation the user has to interrupt their flow to check context use, find the status of an agent they started and decide whether to keep the session warm or compact it. The simplest alternative is the harness's own context display, agent list and manual compaction command. An in-chat panel earns its place by showing those signals together while a child run is active and letting the user inspect the idle choice without losing their place in the conversation.
+
+The handoff skill already captures the current work item, state and next action for resumption (`docs/user-guides/workflows.md:274` and `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md`). Preserve the active session's existing handoff references through compaction when available.
+
+Mortitech's Cockpit combines a Claude status row and side pane with session counters and a nested run view. Its source selects a keep-warm request with a Claude model fork and stops on a cache miss. It also reads shell launchers and Codex session files to infer some run details. The vh-adlc design uses explicitly connected hosts and structured events for session identity. [Reference README](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/README.md) · [Reference hooks](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/cockpit/hooks/register.tsx#L228-L314) · [Reference renewal](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/cockpit/hooks/register.tsx#L388-L430)
+
+[Stale-session cache investigation](https://github.com/michielvha/vh-adlc/issues/252) asks how much resumed sessions reread and whether compaction helps. The experiment below answers that part for eligible cockpit sessions. [Token-usage investigation](https://github.com/michielvha/vh-adlc/issues/80) covers the broader spending question.
+
+## Scope
+
+- Ship an optional vh-adlc plugin with a graphical view beside the current conversation in both Codex desktop and Claude Code desktop. Qualify terminal and other supported harness views individually against their in-harness integration points.
+- Show the current root session and its confirmed descendants. Show session telemetry with source and age. Capabilities are per client, version, account/provider mode and session.
+- Offer Observe, Keep warm and Compact when idle for the currently bound root session. Each action needs its own host proof. The cockpit is local and its implementation, assets and layout are authored independently.
+- The [workstream dashboard](https://github.com/michielvha/vh-adlc/issues/259) and its future single-pane-of-glass API have their own scope. Session Cockpit covers the conversation in front of the user. Repository-wide queues, cross-harness session inventory and workstream actions belong to the dashboard project.
+
+## Design
+
+### Overview
+
+Open the cockpit on demand from the active conversation using a supported host entry point. Keep the composer available. On a wide surface, put the agent tree and timeline side by side. Stack them at narrow widths. A compact status strip can link to the panel where the harness supports one. Both desktop checks require a live panel inside the client beside the chat.
+
+Show the session's model, current activity, context used and capacity, last-turn cache read and write counts, cache expiry when available, and plan windows reported by the host. Show the selected idle policy, next scheduled action and last result. List only confirmed descendant agents or runs under the session. Each row shows observed state, elapsed time and a timeline span. Label permission waits in text, with color as an optional cue. A failed, stale or ambiguous read stays visible with its reason. Cached-input counts, window fill and plan usage keep their separate units and source labels.
+
+Bind the view using the host instance and exact conversation identifier at launch. Copy only confirmed metadata into the panel. A conversation switch must rebind the panel or leave it clearly pinned to the original conversation, with controls disabled while the displayed session differs from the active one. Ambiguous binding disables controls. Authorize idle actions only against the bound root session.
+
+Use the Claude Code mod for its native pane. For Codex desktop, qualify the documented embedded browser as a way to show a session-scoped local panel beside the thread. If the route needs a local renderer, bind it to loopback and use ephemeral per-launch access scoped to that session, with authorization and origin/host checks. A compatible native plugin view could also satisfy the same check once proven. Idle commands require owner confirmation through a host or local control that the agent cannot exercise on the owner's behalf. A renderer with read access alone can show telemetry and unavailable controls. The desktop path must be proven from opening the cockpit through a second-chat switch or reconnect before the spec can claim that surface is supported.
+
+### Host support at the start of this draft
+
+The existing host inventory is `docs/get-started/installation.md:14-114` and `docs/reference/compatibility.md:140-169` at `5d70d8a6101d9e62f81ede3c57fc3693dac4fb5a`. A supported vh-adlc install is the starting point. The in-harness renderer, exact-session metadata and each idle action need separate demonstrations.
+
+| Harness and surface | Overview route | Keep warm | Compact when idle |
+| --- | --- | --- | --- |
+| Claude Code desktop | Required. Native side pane through a Claude Code mod using its session and agent data. | Candidate. Verify exact cache prefix, hit, renewal, idle and tool restrictions on the supported account and version. | Candidate. Prove a callable native compaction surface, completion, preserved history and user-turn interlock. A user-entered `/compact` supplies manual guidance. |
+| Codex desktop | Required. Prove the in-app view and exact-thread attachment. App Server is a candidate source for metadata on a connected thread. | Unavailable until the installed adapter can verify same-prefix renewal, cache timing and a side-effect-free host action for that thread. | Candidate on a connected App Server thread using its native compaction request and completion notifications. Prove control of the exact displayed thread. |
+| Claude Code CLI and Codex CLI | In-terminal view where supported, verified per client. | Probe separately from desktop. | Probe separately from desktop. |
+| Native Claude extension, VS Code Local chat and Antigravity CLI, App and IDE | Qualify individually when an in-harness display and exact-session binding are available. | Qualify with native same-session evidence. | Check automated APIs independently of any documented manual action. |
+
+Claude documents native panes through mods and calls the module API early access. Mortitech reads `session.usage` and uses `model.fork` on its tested surface. OpenAI documents Codex desktop's in-app browser opening local pages. This makes an embedded panel testable. It leaves exact-thread attachment and the in-app placement to the desktop trial. Codex App Server documents thread status, token-usage events and a compaction request with asynchronous completion. OpenAI API cache retention varies by model and account and supplies no expiry promise for a particular Codex session. VS Code and Antigravity document user-facing compaction. Their automation still requires the same-session proof.
+
+On 2026-12-07, `codex --version` reported `codex-cli 0.167.2`. Its local `codex app-server generate-json-schema --out <temporary directory>` emitted `thread/compact/start`, `thread/status/changed`, and `thread/tokenUsage/updated`. The latter includes `cachedInputTokens` and a nullable `modelContextWindow`. This was a schema check without a session or model request. The runtime binding, completion and recovery checks are in the Test Plan.
+
+### Idle policies
+
+**Observe** is the initial policy. Enabling either action shows the target, trigger and consent scope. Keep warm discloses a metered model request. Compact when idle discloses a provider summary and the risk of lost detail. Each session has a single policy. A separate local budget limits model requests and supports both a per-session stop and a global stop. The first release requires explicit per-session opt-in after reconnect or restart and never automatically re-enables from repository configuration, restored state or a branch switch.
+
+**Keep warm** requires a host-reported, current expiry and evidence that the action reads and renews the same prefix using the same session, model and provider. Use the adapter's measured request lead time before expiry. Require a live, idle session, a minimum context size, an unspent request budget, and a finite time horizon shown before enabling the policy. Start the pilot with a cap of two renewal attempts per idle period and a hard stop no later than two original cache lifetimes after the last user activity. The host must constrain the action to renewal without tools, workspace access, or a new conversation turn. Stop on a miss, cache write, unconfirmed renewal, changed prefix identity or lost host connection. A cache-read counter alone is insufficient to confirm renewal.
+
+**Compact when idle** applies to sufficiently large conversations. With reliable cache timing, dispatch when the configured minimum idle time has elapsed and the live cache is within the adapter's measured lead time of expiry. If that window passes, skip the action for that idle period. For a host with a verified idle clock and native control but no authoritative expiry, allow an explicitly chosen elapsed-idle trigger and label it as such. Show the minimum idle duration and context threshold before enabling. Use the host's documented compaction action with its normal history and resume facilities. Preserve references to the vh-adlc work item, current branch and next known action outside the model context. Require native history to remain recoverable before enabling. A successful response means correlated host completion and a smaller active context when measured. If completion is confirmed but size is unavailable, show that distinction. Once per idle period is the limit. A new user turn takes priority, and no policy attempts a second action while the outcome of an earlier request is unknown.
+
+Before any automatic action, the adapter rechecks session identity, activity, permissions, running tools and child work, user-approval waits, opt-in and budget. A supported adapter must demonstrate that a user turn or a native action racing this preflight wins or safely prevents a second submission. Otherwise the automatic control stays unavailable. A missing signal gives a visible reason to skip. Capture a local receipt before dispatch and reconcile it with the matching host event. One controller owns dispatch for a session. On stop, refuse further dispatch and show an in-flight action until native confirmation. On lost acknowledgement, restart, duplicate UI action, disconnect or host update, expire consent, reconcile by action/session ID and require explicit rearm for an unresolved attempt. Opening or updating the plugin keeps Observe as the default. Disable/uninstall withdraws consent and stops the adapter. Already completed native compaction follows the provider's recovery path.
+
+Store only bound session identifiers, policy state, structured counters and outcomes. Bound and clear local receipts through the cockpit. Read metadata from the connected host and keep existing handoff references when available. Prompts, transcripts, credentials, tool output and raw host events stay with the harness. Convert externally sourced labels to plain text. An unknown host or plugin version downgrade falls back to Observe. An unknown local state format requires an explicit reset before new policies can be armed.
+
+### Measuring whether it helps
+
+Use matched disposable vh-adlc sessions with the same starting context, model, configuration, workload and return delays. Compare Observe, Keep warm and Compact when idle. Include returns before and after the cache window and a sample with no return. Record action and resumed-turn cache reads, cache writes, uncached input, output, time to first useful response, and comparable billed usage or plan quota where the host supplies it. Count the maintenance request, cold writes and abandoned idle sessions in the totals. A fixed synthetic repository task checks whether the resumed session identifies its issue, worktree, decisions and next action, then completes the same continuation check. Record provider/model/version and missing fields with each result. A lower last-turn read count alone does not establish lower total usage. Report measured benefit and misses at their actual scope, with separate totals for incomparable providers.
+
+### Packaging and release
+
+The optional plugin registers its host entries through `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`. Any companion binary uses the existing signed release and installer verification. Package and test the optional payload and any binary changes through `.github/workflows/release.yml` and `.goreleaser.yml`. Keep embedded UI assets bundled with the plugin. Validate actual in-harness use from each supported marketplace path and an uninstall that leaves core vh-adlc usable.
+
+### Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Observe | Show the current conversation and its agents with zero automatic model or compaction requests. |
+| Keep warm | Renew an idle session's existing prompt prefix via a verified, metered cache read. |
+| Compact when idle | Ask the harness to summarize the selected idle conversation and use a smaller active context on resume. |
+| Cache expiry | The host-reported time when the current cached prompt prefix is expected to expire. A modeled estimate may be displayed as such and carries no dispatch authority. |
+
+## Acceptance Criteria
+
+- [ ] AC-01: Users can open a graphical cockpit beside the current conversation in both Codex desktop and Claude Code desktop, keep the composer in view, and distinguish running, waiting and unknown child activity. Switching chats preserves an accurate session binding and isolates unrelated chat data.
+- [ ] AC-02: Users can inspect the current session's context, cache and policy capabilities with their source and age. Missing, estimated and stale values remain distinguishable. The child-agent tree and timeline stay readable when the pane gets narrower.
+- [ ] AC-03: With Keep warm enabled, an eligible idle session receives a bounded, verified same-prefix renewal. Observe, an unqualified host or session, a failed renewal, and exhausted budgets result in no further automatic requests.
+- [ ] AC-04: With Compact when idle enabled, an eligible session is compacted once in the idle period and can continue its vh-adlc work. The user can inspect the status and recover native history.
+- [ ] AC-05: Only the explicitly selected session can be affected. Concurrent, busy, pending-approval, uncertain and unsupported sessions retain their correct state and receive no duplicate automatic action. Disable and uninstall stop future dispatch.
+- [ ] AC-06: The installed cockpit uses local session metadata, keeps policy changes under owner control, rejects unauthenticated or foreign-origin requests to any local renderer, and clears optional state on request. The core vh-adlc workflow and its permissions remain intact through cockpit install, upgrade and removal.
+- [ ] AC-07: On each enabled policy/host combination, a matched comparison shows whether the maintenance action and next turn together reduce usage or latency while preserving task continuity. The user can see what was measured and where the result cannot be compared.
+- [ ] AC-08: The installed help and UI use the glossary terms with the same meaning, identify the two policies as alternatives and show a useful manual route when the host lacks a verified automatic control.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | Install from isolated marketplaces in Codex desktop and Claude Code desktop. In each app, start two disposable chats with distinct child agents. Open from the first chat, confirm the panel and composer are visible in the same client, observe a running child, a permission wait and a completed run, then switch to the second chat and reconnect. Check that the view binds to the right session, or stays visibly pinned and disables control after the switch, and shows no unrelated runs. Record the installed client version and screen evidence. Repeat the in-harness journey for every additional advertised surface. |
+| AC-02 | Feed a known exact cache expiry, a guessed timing, missing rate data and a stale adapter event. Verify labels, source, age and unavailable actions in each desktop panel. Use keyboard navigation, wide and narrow layouts, and reconnect. |
+| AC-03 | Use a fake clock and adapter calls for due, held-in-flight, unsupported, miss, expiry, budget, cancellation and repeated idle windows. On a disposable supported Claude session, observe native cache-read and renewal receipts. Verify the request carries no tools and the chat receives no additional turn. |
+| AC-04 | Compact a synthetic long session in each enabled native adapter, observe completion instead of accepting a submission ack, confirm the resumed task completes using the same work item, and open the harness's prior history. Repeat across expiry and elapsed-idle trigger paths. |
+| AC-05 | Race user activity, a pending approval, a native compact, two controllers, an external agent node with a matching label, a reconnect and a lost acknowledgement. Observe calls and receipts to confirm the same idle epoch dispatches at most once and control stays bound to its selected ID. |
+| AC-06 | Use two disposable user contexts. For any local renderer, send reads and writes with wrong origin, wrong authorization and stale launch credentials. From the agent and from read-only viewer access, attempt to arm a policy and verify the owner confirmation boundary. Inspect local state for forbidden payload fields. Upgrade and uninstall the plugin, exercise global stop and reset, and rerun a core vh-adlc resume through the existing release artifacts. |
+| AC-07 | Execute the matched-session procedure in Design. Verify totals include renewals and compaction, distinguish missing data, and retain every failed continuation or inconclusive result. Publish only aggregate results from disposable fixtures. |
+| AC-08 | Read installed help and inspect each mode, a supported manual compaction route and an unavailable automatic control in both desktop clients, using the glossary as the expected wording. |
+
+## Tasks
+
+None yet.
+
+## Open Questions
+
+None.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+
+## Sources
+
+- [vh-adlc support matrix at the assessed revision](https://github.com/michielvha/vh-adlc/blob/5d70d8a6101d9e62f81ede3c57fc3693dac4fb5a/docs/reference/compatibility.md#support-matrix). In-scope host variants and the distinction between historical, partial and unsupported runs.
+- [Mortitech Cockpit source at a06bbe0](https://github.com/mortitech/agent-plugins/tree/a06bbe0faa272bf4162fe9d7d887634a56979147/cockpit). Reference for live metrics, panes, agent tree and opt-in cache renewal. The [upstream MIT license](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/LICENSE) was checked at this revision.
+- [Anthropic's mod examples](https://github.com/anthropics/claude-code/tree/main/mods) and [mods overview](https://claude.com/changelog/claude-code-mods). Native plugin UI and early-access hook API.
+- [Claude Code hooks](https://code.claude.com/docs/en/hooks) and [Claude Code execution model](https://code.claude.com/docs/en/how-claude-code-works). Host lifecycle, native compaction and hook events.
+- [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [price factors](https://platform.claude.com/docs/en/about-claude/pricing). Provider cache lifetimes, renewal and model-dependent read/write charges.
+- [Codex in-app browser release note](https://learn.chatgpt.com/docs/changelog#browser-use-in-the-codex-app) and [Browser documentation](https://learn.chatgpt.com/docs/browser). OpenAI's documented route for opening local pages from a Codex desktop session.
+- [Codex App Server](https://learn.chatgpt.com/docs/app-server). Connected thread operations, usage notifications, status and asynchronous compaction completion.
+- [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching). Model-specific retention and cache usage. API retention alone does not establish behaviour for a Codex session.
+- [VS Code context management](https://code.visualstudio.com/docs/agents/concepts/context) and [chat participant API](https://code.visualstudio.com/api/extension-guides/ai/chat). Native chat compaction and Local extension capability boundary.
+- [Antigravity compact command](https://antigravity.google/docs/commands/compact/) and [SDK sessions](https://antigravity.google/docs/sdk/sessions/). Native command and SDK context threshold for SDK-managed sessions.

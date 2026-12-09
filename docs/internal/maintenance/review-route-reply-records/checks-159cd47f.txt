@@ -1,0 +1,13 @@
+commit: 159cd47fef03fd02e156a94ea052ecbf21be03be
+tree clean: yes
+host: Darwin 25.6.0 arm64, macOS 26.6.2, bun 1.4.5, outside any sandbox
+date: 2026-12-08T10:50:36Z
+command: bun test tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/triage/owned-process.test.ts tests/vh-adlc/check.test.ts --timeout 60000 --reporter=junit --reporter-outfile=checks.junit.xml
+
+bun test v1.4.5 (a7733435c)
+
+ 207 pass
+ 0 fail
+ 722 expect() calls
+Ran 207 tests across 6 files. [65.29s]
+exit: 0

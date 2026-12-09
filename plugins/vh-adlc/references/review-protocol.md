@@ -33,7 +33,8 @@ Before dispatching, read the reviewer role's route:
   `NO FINDINGS` has that line in any case and spacing, allowing list or quote markers, emphasis,
   backticks, a colon, a dash or nothing after the words, code fences, a line of prose before it and
   trailing text after it. A record that quotes the line stays a
-  record. A host dispatch also stores
+  record. It also returns `pending` for any other reply whose body is neither finding or criterion records
+  nor the single line `NO FINDINGS`. A host dispatch also stores
   nothing and reports `review pending` with that page.
 
 For a spec review, both routes take its scope from one computation:
@@ -54,7 +55,8 @@ If that canonical file cannot be read, leave the review pending rather than inve
 Both routes receive the repository directory, document path, exact commit, review kind, resolved docs
 revision, verified binary path and plugin pin, and a spec review also receives its scope. A dispatch never
 tells the reviewer to skip a check, except the scope `review-scope` computes, which the reviewer applies
-only when the resolved convention defines scoped re-review; nor does it tell the reviewer to judge from
+only when the resolved convention defines scoped re-review and is not the advisory convention described
+under Records; nor does it tell the reviewer to judge from
 stored results instead of running it. Neither route creates or switches a worktree. If the
 host has neither independent route, or dispatch fails, write a self-contained
 handoff the owner runs elsewhere and leave the review visibly pending: whenever no review is stored, the
@@ -139,6 +141,15 @@ it, then confirm with `review check` against the same text. Review IDs continue 
 the document.
 
 After a spec review, follow the [spec skill's review mode](../skills/vh-adlc-spec/SKILL.md#review-mode)
-to decide whether to revise, ask the owner or stop. Only a new independent pass clears a blocking pass.
-After an implementation review, untick every criterion it did not return as `met` and add an evidence line
-naming the review and its verdict.
+to decide whether to revise, ask the owner or stop. After an implementation review, untick every criterion it
+did not return as `met` and add an evidence line naming the review and its verdict.
+
+When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, a spec
+review is advisory: the reviewer rates its findings `should-fix` or `nit`, a reply with a `SEVERITY: blocking`
+spec record is a reviewer error that is stored nowhere, and each draft gets at most one spec review before the
+owner accepts it. There the reviewer reviews the whole document whatever scope the dispatch carries, and the
+computed scope only names the diff since the previous spec review. An implementation review that re-checks criteria after a fix runs the `review` command with
+`--recheck <AC-NN,...>` and `--since <commit>`, or passes those two values in a host dispatch.
+
+Under a convention without that sentence, spec reviews keep the older loop. Only a new independent pass clears
+a blocking pass.

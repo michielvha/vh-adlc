@@ -191,6 +191,12 @@ each task and runs once when ship verifies the feature, before push, completion 
 refuse the field, so update the plugin before adding it to `.vh-adlc/loop.yaml`. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#verification-rungs).
 
+Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
+need a fresh spec review once you have accepted the current text. Under that convention the spec and review
+skills follow the [criterion-verdict reviews](../specs/criterion-verdict-review.md) rules. A repository that
+pins an older convention keeps the earlier review loop. See the
+[spec skill](../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md#review-mode).
+
 ## Article operation
 
 The article and promotion procedure is packaged as `vh-adlc-blog`. Its source

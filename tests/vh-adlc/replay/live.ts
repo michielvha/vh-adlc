@@ -51,6 +51,8 @@ function recordsOf(doc: string, review: string): string {
 }
 const questions = (doc: string) => (doc.match(/^### Q\d+: /gm) ?? []).length;
 
+// The proportionality question belongs to the older loop; the replay cases pin conventions that predate the
+// advisory spec review (docs/specs/criterion-verdict-review.md).
 const OWNER = `This is a replay with a scripted owner, run in a throwaway clone. Whenever the procedure asks the owner
 anything, take the option you recommend as the owner's answer without waiting: adopt every Open Question's
 recommendation, and answer a proportionality question with "keep going". Follow the procedure otherwise.
