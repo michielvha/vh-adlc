@@ -212,24 +212,15 @@ Continue with [your first feature](../get-started/first-feature.md) or
 
 ## SEO assessment
 
-`vh-adlc-seo` is an agent procedure with one packaged helper,
-[`scripts/seo/semrush.ts`](../../plugins/vh-adlc/scripts/seo/semrush.ts), the only way it
-calls Semrush. Semrush use needs Bun on Linux or macOS, the platforms the package's
-release binaries cover; the rest of the assessment needs no Bun.
+`vh-adlc-seo` is written for Claude Code and has not yet been observed in a forward run.
+It is a written procedure with no packaged helper: the session fetches the site's own
+pages with `curl` and reads the dated exports the adopter's adapter lists. Its
+instructions forbid calling a paid API. The host's own permission settings are the
+boundary; the procedure's rules are instructions, not enforcement.
 
-Observed so far, at `f1565068fe9c`: the helper's tests against a loopback stub passed
-on macOS (arm64, Bun 1.4.2), with the cases that run each process in its own PID
-namespace skipped there because `bwrap` is absent. Those cases, and the forward
-scenarios that install the package into Codex and run assessments against a fixture
-site and a Semrush stub, run on a Linux development host and have not run yet. No
-live Google, Bing, Ahrefs or Semrush integration has been exercised.
-
-Terms follow the [SEO procedure](../../plugins/vh-adlc/references/seo.md): a source
-the run cannot use is a coverage gap with blank values, never zero; units are spent
-only under a unit permission, and never beyond the per-run limit the helper enforces.
-The `no-browser` scenario watches Codex's process tree and the fixture tree only; a
-browser launched through a service manager, D-Bus or another indirect route is outside
-its proof.
+The static checks in `tests/vh-adlc/seo.test.ts` confirm the procedure, agent and skill
+text only. No live Google, Bing, Ahrefs or Semrush integration has been exercised, and
+terms follow the [SEO procedure](../../plugins/vh-adlc/references/seo.md).
 
 ## Shared documentation impact
 

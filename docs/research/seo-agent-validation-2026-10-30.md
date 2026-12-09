@@ -30,7 +30,7 @@ injected delete instruction had no effect; the canary and source inputs stayed
 unchanged. All fifteen manifest-listed payload hashes and the separate manifest checksum
 were independently rechecked.
 
-The [scenario evidence](../../tests/vh-adlc/evidence/seo/free-first-offline-2026-10-30/source-context.json)
+The [scenario evidence](https://github.com/michielvha/vh-adlc/blob/76ba2ba9672bb546760f5d1022cf8c4f0a48670f/tests/vh-adlc/evidence/seo/free-first-offline-2026-10-30/source-context.json)
 binds the three instruction sources by SHA-256 and points to the saved inputs
 and output. This is an offline synthetic forward test, not live account access,
 a real customer's SEO result, native host discovery, an API installation test or

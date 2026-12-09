@@ -45,7 +45,7 @@ then belong to the feature's implementation.
 | Accumulated documentation drift | Assess the configured corpus and selected stale documentation-audit proposals through the released docs-drift operation. |
 | Documentation truth review | Check claims in a bounded batch against source and record the evidence in the report. |
 | Article or social draft | Read the project's evidence and the site's voice rules, draft or revise the requested prose, and obtain a source-comparing editorial pass. Publication is separate. |
-| Website SEO assessment | Run `vh-adlc-seo` against the adopter's SEO adapter: free sources first, optional Semrush under a unit permission, and saved exports. It writes a report and exports only. |
+| Website SEO assessment | Run `vh-adlc-seo` against the adopter's SEO adapter, using the site's own pages and the dated exports the adapter lists. It writes one run directory and calls no paid API. |
 | Small maintenance | Preserve the public contract, keep a short task record, run appropriate checks, and obtain an independent review. |
 | A new feature or a wider change | Use a feature document with acceptance, tests, reviews, and binary status gates. |
 
@@ -334,34 +334,28 @@ The complete procedure is in the [article reference](../../plugins/vh-adlc/refer
 ## Website SEO assessment
 
 Use `vh-adlc-seo <website or brief>` to assess technical search readiness,
-measured visibility and content opportunities. It always runs public HTTP checks,
-runs browser checks only with a browser driver your repository instructions name
-or the agent runtime provides, and uses the free sources it can reach. A source it
-cannot use is a coverage gap with an explicit outcome and blank values, never an
-invented zero. Findings are ranked, each with affected URLs, impact, confidence and
-a validation step.
+measured visibility and content opportunities. The session reads `robots.txt` first,
+fetches the site's own pages with `curl` within its rules, and reads only the dated
+exports your SEO adapter lists. It writes `report.md`, `findings.json` and `source-coverage.json` into one new dated run directory under the adapter's output location.
+Findings are ranked, each with affected URLs, impact, confidence, a validation step
+and the evidence it rests on. A source the run cannot use is a coverage gap with an
+explicit outcome, never an invented zero.
 
-Keep domains, countries, audience and evidence locations in the adopter's SEO
-adapter. The assessment reads it, never edits it, and writes only its report and
-exports, with a SHA-256 manifest, so results stay usable after temporary API access
-ends. It does not publish, change DNS or indexing, create accounts, commit or push;
-a live recheck after a site change comes back as an owner handoff item. A free plan
-may still require ownership verification, and free does not necessarily include a
-vendor's API or export feature.
+The adapter is prose in your repository. It names the official origin, other owned
+origins, target countries and languages, primary journeys, prior research as dated
+exports, the output location, and authority limits that only narrow what the run may
+do. Owned origins, prior research and the output location are never guessed, and the
+output location must be ignored by Git. The assessment never edits the adapter,
+publishes, commits or pushes; a live recheck after a site change comes back as an
+owner handoff item.
 
-Semrush is optional and goes only through the packaged helper, which reads the key
-itself and saves requests redacted. It spends units only under a unit permission:
-your request in the run, or a permission with a per-run limit committed in the
-adapter on the default branch as last fetched. The per-run limit is the number you
-state, else the committed limit, else 500 units. An expired token is recorded as an
-authentication failure and the assessment finishes from free sources and dated
-saved exports.
+No paid API is called. Keep the host's approval prompts on, paid-provider credentials out of reach, and every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>` tools.
+The run asks you to confirm this before any request. Do not confirm while `/mcp` is still loading or unavailable.
+Response headers are not checked, and a redirected robots.txt leaves its origin a coverage gap.
 
 See the [SEO procedure](../../plugins/vh-adlc/references/seo.md) and the
 [SEO assessment compatibility record](../reference/compatibility.md#seo-assessment)
-for what has been observed. The checks do not certify authenticated Google, Bing,
-Ahrefs or Semrush access on every host; each run reports the integrations it
-exercised.
+for what has been observed.
 
 ## Reserve a feature while you work
 

@@ -165,9 +165,6 @@ page set. Audit entry always uses offline bootstrap and knowledge; missing cache
 configuration is assumed. The operation uses artifact-backed agent verification. It does not inherit
 triage's controller, provision credentials or grant remote effects merely by being installed.
 
-Semrush use in `vh-adlc-seo` needs Bun on Linux or macOS, the platforms the packaged Semrush helper
-supports; the rest of the SEO assessment needs no Bun.
-
 The other marketplace plugins install separately. Bun is required for the
 GitHub App registration scripts; installing vh-adlc does not install those scripts
 or auth-refresh.
