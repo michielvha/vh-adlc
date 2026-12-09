@@ -8,6 +8,7 @@ import { isAbsolute, join } from "node:path";
 import { readYAML, settingsFile } from "../settings-file";
 import { resolveInside } from "../triage/settings";
 import { RUNG_STAGES, type Rung, type RungStage } from "./rungs";
+import type { ContractVerifiedMerge } from "./merge";
 
 export const LOOP_ROLES = ["author", "implementer", "spec_reviewer", "implementation_reviewer"] as const;
 export type LoopRole = typeof LOOP_ROLES[number];
@@ -48,10 +49,12 @@ export type LoopSettings = {
   analysis_dir: string;
   /** `isolated` keeps implement out of the primary worktree. */
   implement_worktree: "shared" | "isolated";
+  /** The repository's opt-in to merging contract-verified changes without a separate owner approval. */
+  contract_verified_merge?: ContractVerifiedMerge;
 };
 export type Lens = { name: string; check: string; severity: "blocking" | "should-fix" | "nit" };
 
-export const LOOP_SETTINGS_KEYS = ["schema_version", "roles", "review_scratch", "project_procedure", "instruction_files", "lenses", "verification_rungs", "ci_trigger", "post_merge_watch", "skip_ci_paths", "findings_document", "analysis_dir", "implement_worktree"];
+export const LOOP_SETTINGS_KEYS = ["schema_version", "roles", "review_scratch", "project_procedure", "instruction_files", "lenses", "verification_rungs", "ci_trigger", "post_merge_watch", "skip_ci_paths", "findings_document", "analysis_dir", "implement_worktree", "contract_verified_merge"];
 const PLACEHOLDERS = ["{model}", "{prompt}", "{prompt_file}", "{export_dir}"];
 
 function fail(field: string): never { throw Error(`invalid loop settings: ${field}`); }
@@ -161,6 +164,31 @@ function watch(value: unknown): LoopSettings["post_merge_watch"] {
   return { argv, ...(item.no_publication_pattern === undefined ? {} : { no_publication_pattern: item.no_publication_pattern as string }) };
 }
 
+function globs(value: unknown, field: string, options: { empty: boolean }): string[] {
+  if (!Array.isArray(value) || (!options.empty && !value.length)) fail(field);
+  const out = value.map((item, index) => text(item, `${field}[${index}]`));
+  if (new Set(out).size !== out.length) fail(`${field} duplicates`);
+  return out;
+}
+
+function contractVerifiedMerge(value: unknown, declared: Rung[]): ContractVerifiedMerge {
+  const item = object(value, "contract_verified_merge");
+  keys(item, ["classes", "owner_gated_paths"], "contract_verified_merge");
+  if (!Array.isArray(item.classes) || !item.classes.length) fail("contract_verified_merge.classes must list at least one class");
+  const classes = item.classes.map((entry, index) => {
+    const field = `contract_verified_merge.classes[${index}]`, cls = object(entry, field);
+    keys(cls, ["name", "contract", "paths", "rungs"], field);
+    const name = text(cls.name, `${field}.name`);
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) fail(`${field}.name`);
+    // A class's correctness is decided by executable checks, so it names at least one declared rung.
+    const rungs = globs(cls.rungs, `${field}.rungs must name at least one verification rung`, { empty: false });
+    for (const rung of rungs) if (!declared.some(item => item.name === rung)) fail(`${field}.rungs names ${rung}, which is not a declared verification rung`);
+    return { name, contract: text(cls.contract, `${field}.contract`), paths: globs(cls.paths, `${field}.paths`, { empty: false }), rungs };
+  });
+  if (new Set(classes.map(cls => cls.name)).size !== classes.length) fail("contract_verified_merge.classes duplicates");
+  return { classes, owner_gated_paths: item.owner_gated_paths === undefined ? [] : globs(item.owner_gated_paths, "contract_verified_merge.owner_gated_paths", { empty: true }) };
+}
+
 function route(role: LoopRole, value: unknown): RoleRoute {
   const field = `roles.${role}`, item = object(value, field);
   if (item.route !== "host" && item.route !== "command") fail(`${field}.route must be host or command`);
@@ -229,9 +257,11 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
     if (new Set(out).size !== out.length) fail("instruction_files duplicates");
     return out;
   })();
+  const declaredRungs = rungs(input.verification_rungs);
   return { schema_version: 1, root, configured: settingsRead.configured, settings_path: settingsRead.path, roles, review_scratch,
     ...(input.project_procedure === undefined ? {} : { project_procedure: file(root, input.project_procedure, "project_procedure") }),
-    instruction_files, lenses: lenses(input.lenses), verification_rungs: rungs(input.verification_rungs),
+    instruction_files, lenses: lenses(input.lenses), verification_rungs: declaredRungs,
+    ...(input.contract_verified_merge === undefined ? {} : { contract_verified_merge: contractVerifiedMerge(input.contract_verified_merge, declaredRungs) }),
     ...(input.post_merge_watch === undefined ? {} : { post_merge_watch: watch(input.post_merge_watch) }),
     ci_trigger: input.ci_trigger === undefined ? "automatic" : input.ci_trigger === "manual" || input.ci_trigger === "automatic" ? input.ci_trigger : fail("ci_trigger must be automatic or manual"),
     implement_worktree: input.implement_worktree === undefined ? "shared" : input.implement_worktree === "isolated" || input.implement_worktree === "shared" ? input.implement_worktree : fail("implement_worktree must be shared or isolated"),
