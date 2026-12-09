@@ -1,6 +1,7 @@
 ---
-status: planned
-status_description: "Owner accepted R-7 at f32624b9; ready for tasks and implementation."
+status: in-progress
+status_description: "Claimed on feat/seo-search-ai-discovery; implementing T19-T21."
+branch: feat/seo-search-ai-discovery
 issue: null
 goal: "An adopter can assess search and AI-answer discovery across major providers, measure visibility separately from technical readiness, and route authorized on-site repairs through existing vh-adlc procedures."
 covers:
