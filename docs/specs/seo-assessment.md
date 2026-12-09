@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, revised for the R-85 advisory review: static tests only, paid APIs forbidden, own origins only. Awaiting owner acceptance."
+status: planned
+status_description: "Accepted at 38d48f8d after the R-85 advisory review: static tests only, paid APIs forbidden, own origins only. Next: T35, T44, T36, T38."
 branch: feat/seo-agent
 issue: null
 goal: "An adopter can run a website SEO assessment through vh-adlc whose procedure uses only free sources, obeys robots rules and leaves evidence usable after access ends."
@@ -286,6 +286,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-83 | spec | `9e54168d` | gpt-6.2-sol | procedural | 2 blocking findings: the credential topic again, and symlinked exports. Answered by cutting saved response captures into D-08: curl prints the body to the session, nothing from a page is retained, and the authority exception is reverted (AC-16 is now the seo.md sentence, with T44 and T45). An export opens only when its realpath matches. Should-fix: a general paid-connector rule, Accept-Encoding identity, and the scope of a single named origin. |
 | 2026-12-08 | R-84 | spec | `06588603` | gpt-6.2-sol | procedural | 4 blocking findings. F-01, the credential topic for the ninth review in a row, was answered by the owner's choice to clarify the shared rule: vhco-pro/docs#105 and an Identity sentence in `references/authority.md` (AC-16). Exports read what the listed path holds, evidence quotes the element a finding rests on, T45 is dropped, connector confirmation names `/mcp` disable or a `deny` rule, exports name the origin they cover, and cut-short output is a coverage gap. |
 | 2026-12-09 | R-85 | spec | `8f912dbd` | gpt-6.2-sol | procedural | Advisory pass through Copilot (host-attested model). Three should-fix findings, all applied: robots.txt only 404 or 410 means no rules (F-01), evidence for an absent element or a status (F-02), adapter journeys requested first (F-03). |
+| 2026-12-09 | R-85 | spec | `38d48f8d` | n/a | n/a | accepted by owner |
 
 ### R-1
 
