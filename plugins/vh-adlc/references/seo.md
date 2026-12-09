@@ -20,6 +20,9 @@ boundary, as for every other vh-adlc operation.
 | Coverage gap | A source the run could not use, recorded with the reason and no value, never a zero. |
 | Historical export | An export the adapter lists, reported with its date and never as a current measurement. |
 | Run directory | The one new directory a run writes, and the only place it writes assessment output; vh-adlc's own binary and page caches are separate. |
+| Technical readiness | Observed ability for search and AI-retrieval crawlers to discover and read public content under the tested request conditions. |
+| Citation observation | A preserved dated record of one provider answer, its prompt, exposed run configuration, cited URLs and whether the brand or product was mentioned. |
+| Improvement mode | An explicit `vh-adlc-seo improve` request (or equivalent explicit natural-language request) that routes authorized repository repairs into existing vh-adlc procedures. |
 
 ## Adapter
 
@@ -33,6 +36,8 @@ are prose:
 - prior research, as export paths, each with its source, date and the origin it covers or `all`;
 - the output location;
 - authority limits, which only narrow what the run may do.
+
+Optional adapter keys (not required for existing adapters): brand and entity names, target unbranded category queries, and owner-approved prompt suites for citation observations.
 
 Owned origins, prior research and the output location are never guessed. A
 request naming site origins assesses only those, with the exports that cover them
@@ -84,6 +89,27 @@ robots.txt lists, or `/sitemap.xml` when it lists none; a sitemap that fails is 
 coverage gap. Requests stop when the list runs out or the origin reaches 50,
 robots.txt and sitemaps included, and go one at a time per origin.
 
+### Diagnostic crawler probes
+
+As an explicit exception to the `-A 'vh-adlc-seo'` and once-only homepage request rules above, after `GET /robots.txt` the run may send at most one bounded `GET <origin>/` per named provider search-crawler token (`OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot`, `Bingbot`) using:
+`curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n' <origin>/`
+never in a pipeline, with no saved body and no response headers. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
+
+## AI-search providers
+
+Last checked: `2026-12-09`. Distinguish search crawlers, training crawlers and user-triggered fetchers for every provider:
+
+| Provider | Search crawler | User fetcher | Training crawler | Official notes and limits |
+| --- | --- | --- | --- | --- |
+| Google Search and AI Overviews | `Googlebot` | n/a | `Google-Extended` (Gemini training opt-out, separate from Search) | Standard SEO eligibility applies; Google Search Console handles site verification and sitemaps. |
+| Bing and Microsoft Copilot | `Bingbot` | n/a | n/a | Bing Webmaster Tools handles verification, sitemaps, Bing AI Performance citation exports and IndexNow notifications. |
+| OpenAI (ChatGPT Search) | `OAI-SearchBot` | `ChatGPT-User` | `GPTBot` | Separate search and training controls; referral tracking uses `utm_source=chatgpt.com`; commerce feeds use `chatgpt.com/merchants`. |
+| Anthropic (Claude) | `Claude-SearchBot` | `Claude-User` | `ClaudeBot` | Separate search, user and training tokens; no public URL-submission webmaster console as of `2026-12-09`. |
+| Perplexity | `PerplexityBot` | `Perplexity-User` | n/a | Search and user fetchers; no public URL-submission webmaster console as of `2026-12-09`. |
+| xAI (Grok) | unverified | unverified | unverified | No official public crawler token list or webmaster submission portal found as of `2026-12-09`; mark unverified until official documentation is checked. |
+
+Parse `robots.txt` groups separately for search crawlers, training crawlers and wildcard `*`, noting Cloudflare Managed Content or `Content-Signal` directives when present. Preserve the effective AI-training crawler policy for every path a repair touches. Do not broaden or narrow training access as a side effect of allowing search crawlers.
+
 ## Exports
 
 Only exports the adapter lists are opened, Semrush exports included. Each figure
@@ -122,6 +148,14 @@ source: merged, built, deployed, crawlable and indexed are distinct states. A
 draft visible in a private preview is not a live page. Report noindex as an
 observed policy, considering the owner's launch intent.
 
+Check entity clarity and machine-readable signals in initial HTML: canonical link, title, description, main heading, and JSON-LD structured data (`Organization`, `Person`, `SoftwareApplication`, `Product`, `FAQPage`, `TechArticle`). Structured data must agree with visible content; flag missing canonicals, generic titles or descriptions, missing entity schema, and broken brand-to-product links across owned origins.
+
+Evaluate answer-first positioning against the adopter's declared user tasks and unbranded category queries in initial HTML (flagging pages that rely on client-side JavaScript to render core copy). Keep product claims grounded in canonical repository source; introduce no unsupported capability, testimonial, review score or commercial claim.
+
+Treat `/llms.txt` and `/llms-full.txt` as optional developer or agent documentation indexes rather than indexing blockers, and never claim a ranking boost from adding them. If selected for consumer repair, generate them from canonical public sources and check for stale or private links. Treat IndexNow and sitemap submission as discovery notifications, not indexing proof; local setup may be prepared in improvement mode, while sending any live notification requires separate submission authority.
+
+Include a provider registration and domain-verification checklist in `## Owner handoff`: Google Search Console (DNS TXT or hosted HTML file verification, sitemap submission), Bing Webmaster Tools (verification, sitemap, Bing AI Performance and IndexNow key file), and OpenAI search and merchant surfaces (allowing `OAI-SearchBot`, tracking `utm_source=chatgpt.com` referrals, and applying via `chatgpt.com/merchants` for commerce product feeds). Note that Anthropic Claude, Perplexity general web search and xAI Grok publish no general public URL-submission webmaster console as of `2026-12-09`. In improvement mode, when the owner supplies a verification file, meta tag or IndexNow key from an official portal, the session may prepare it in canonical source and test the built output; creating accounts, logging into portals, editing DNS and firing live submissions remain manual owner actions unless separately authorized.
+
 ### Measured visibility
 
 Measured visibility comes only from historical exports, such as a Search Console
@@ -133,6 +167,14 @@ language and a continent is not one regional database. Match paid keyword
 estimates to their provider and methodology; first-party clicks and estimated
 third-party traffic remain separate. A small sample or absent baseline warrants a
 limited conclusion.
+
+When the adapter lists Google Search Console, Bing Webmaster Tools or Bing AI Performance exports, record source, property or host, engine or surface, period, country, language, device, filters and export path. Mark unavailable dimensions as `null` in JSON with an explicit reason; never report missing data as zero or assign a country from an English answer. Keep clicks, impressions, index verdicts, referrals, provider estimates and AI citation counts separate.
+
+### Citation observations
+
+Accept owner-supplied answer exports or an explicitly authorized provider interface under current owner approval. Record exact prompt, branded or unbranded classification, provider, exposed model or product label (or `unknown`), timestamp, search or browsing mode, language, exposed locale (or `unknown`), cited URLs, whether the brand or product was mentioned, and completed versus failed counts. Never infer a fixed prompt suite from a domain; the owner supplies or approves the suite.
+
+Compare two dated citation runs only when prompts, provider surface, language, locale and search mode match, noting any change in exposed model identity or coverage. Keep mismatched runs separate without a comparative improvement claim. Report citation frequency only within that sample using its completed denominator, never as a universal rank or causal proof that a site repair changed placement.
 
 ### Content opportunity
 
@@ -171,9 +213,30 @@ names its path.
 If a write fails after the directory exists, the run reports what it saved and
 where. A run never changes an earlier run directory.
 
+## Improvement mode
+
+Improvement mode activates only on an explicit `vh-adlc-seo improve <repository and scope>` request or an equivalent explicit natural-language repair request naming a repository and scope. If scope is missing, run assessment and propose the concrete repair set before any edit.
+
+1. Run assessment first to produce the dated run directory and findings.
+2. For each selected repair, record the consumer repository, base commit, affected URLs and source paths, observed defect, proposed behavior, current authorization and concrete check.
+3. Route preserved-contract repository fixes (broken canonicals, duplicate titles, missing schema matching visible copy, repo-managed `robots.txt` defect repairs, or owner-supplied verification files) through `vh-adlc` bounded maintenance (`references/lifecycle.md`). Route new site behavior, new permissions, new publishing formats or delivery policy through a separate accepted consumer feature.
+4. When an observed defect's cause lies outside the consumer repository (such as a Cloudflare WAF rule, CDN bot-management setting, DNS record or third-party portal configuration), record the defect and evidence in `## Owner handoff` and never substitute a `robots.txt` or training-policy edit; only when the consumer repository manages that rule as infrastructure-as-code may improvement mode prepare a patch under owner authority.
+5. Observe a failing baseline or regression before editing, edit canonical source inputs rather than generated output, run the consumer's real build and checks, and hand off for independent review.
+6. Follow single-writer claim and handoff rules, preserve unrelated staged and untracked work, and stop if the base commit or selected source drifted incompatibly. A partial patch or failed required check stays visibly incomplete and resumes from actual Git state. Retrying an improvement request reuses the existing task and rechecks current authorization; it never replays an earlier ship or IndexNow submission permission.
+
 ## Primary references
 
 - [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html): robots.txt groups, matching, status codes and redirects.
 - [Google Search Console](https://support.google.com/webmasters/answer/9128668): verification and first-party search tooling.
 - [Bing Search performance](https://www.bing.com/webmasters/help/search-performance-c680da36): engine-specific metrics and exports.
 - [Ahrefs free access](https://help.ahrefs.com/en/articles/13002606-what-can-i-use-for-free-in-ahrefs): verified-site reports and allowances.
+- [OpenAI crawlers](https://developers.openai.com/api/docs/bots): `OAI-SearchBot`, `GPTBot`, `ChatGPT-User` and `utm_source=chatgpt.com` referrals (checked 2026-12-09).
+- [OpenAI ChatGPT Search merchants](https://chatgpt.com/merchants): official commerce product-feed pathway (checked 2026-12-09).
+- [Google AI features and your website](https://developers.google.com/search/docs/appearance/ai-features): conventional SEO eligibility (checked 2026-12-09).
+- [Google common crawlers](https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers): `Googlebot` and `Google-Extended` (checked 2026-12-09).
+- [Google Search Console verification](https://support.google.com/webmasters/answer/9008080): DNS TXT and hosted HTML verification (checked 2026-12-09).
+- [Bing Webmaster Tools](https://www.bing.com/webmasters/about): verification, sitemaps and exports (checked 2026-12-09).
+- [Bing AI Performance](https://blogs.bing.com/webmaster/2026/2/Introducing-AI-Performance-in-Bing-Webmaster-Tools-Public-Preview/): citation counts and limits (checked 2026-12-09).
+- [IndexNow setup](https://www.bing.com/indexnow/getstarted): ownership key file and submission steps (checked 2026-12-09).
+- [Anthropic crawler controls](https://privacy.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler): `Claude-SearchBot`, `Claude-User` and `ClaudeBot` (checked 2026-12-09).
+- [Perplexity crawlers](https://docs.perplexity.ai/docs/resources/perplexity-crawlers): `PerplexityBot` and `Perplexity-User` (checked 2026-12-09).

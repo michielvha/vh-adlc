@@ -10,6 +10,7 @@ additional execution or publication permission.
 | Action | Authority needed |
 | --- | --- |
 | Read files and run non-mutating checks | The current task |
+| Run `vh-adlc-seo improve` repository repairs | An explicit `vh-adlc-seo improve` request (or equivalent explicit repair request) naming repository and scope, plus bounded-maintenance eligibility or an accepted consumer feature; shipping, DNS edits, account signup and live IndexNow submissions keep separate authority |
 | Draft a requested spec or analysis | The request |
 | Commit and push a feature document without a `branch` field, with first-run onboarding files, to the default branch | Directly invoking `vh-adlc-spec` or `vh-adlc-tasks`, or the claim commit of a directly invoked `vh-adlc-implement`; generic selection needs a separate publication request |
 | Edit code, tests and docs, and commit on the feature branch | Accepted feature scope |
