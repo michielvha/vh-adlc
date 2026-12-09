@@ -1,7 +1,7 @@
 # Repository instructions
 
 Read the personal conventions at
-https://github.com/vhco-pro/docs/blob/5e8e154df41ad3c09f06c8231d8d47ccd7767e92/AGENTS.md
+https://github.com/vhco-pro/docs/blob/ad0abe541e165aef8a84c2dba682a7e51fdb2a31/AGENTS.md
 and follow the task routes there before implementation.
 
 ## Product profile
