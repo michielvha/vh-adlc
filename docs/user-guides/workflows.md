@@ -13,8 +13,8 @@ Use vh-adlc to repair this regression and finish locally.
 
 The generic `vh-adlc` entry reads lifecycle intake, which inspects the request and
 repository and selects a procedure. The candidate package combines this entry,
-eleven engineering operations, seven content operations, one host-cleanup
-operation and one coordination operation, giving twenty-one skills. Check
+eleven engineering operations, eight content operations, one host-cleanup
+operation and one coordination operation, giving twenty-two skills. Check
 [compatibility](../reference/compatibility.md) for the lifecycle trials and limits
 on your host.
 
@@ -45,6 +45,7 @@ then belong to the feature's implementation.
 | Accumulated documentation drift | Assess the configured corpus and selected stale documentation-audit proposals through the released docs-drift operation. |
 | Documentation truth review | Check claims in a bounded batch against source and record the evidence in the report. |
 | Article or social draft | Read the project's evidence and the site's voice rules, draft or revise the requested prose, and obtain a source-comparing editorial pass. Publication is separate. |
+| Website SEO assessment | Run `vh-adlc-seo` against the adopter's SEO adapter, using the site's own pages and the dated exports the adapter lists. It writes one run directory and calls no paid API. |
 | Small maintenance | Preserve the public contract, keep a short task record, run appropriate checks, and obtain an independent review. |
 | A new feature or a wider change | Use a feature document with acceptance, tests, reviews, and binary status gates. |
 
@@ -76,6 +77,7 @@ see [installation](../get-started/installation.md).
 | Retrospective | `vh-adlc-retro` | Review the current session, show a ranked report of environment changes that would have prevented its mistakes and waste, and save a small recurrence record so later runs see what comes back. Record which proposals you applied or declined, after your yes, and show how useful the retro has been. Report-only. |
 | Article and product copy | `vh-adlc-blog` | Draft, revise or review articles, announcements and community copy, with a rehearsal of reader actions. |
 | Portable session handoff | `vh-adlc-handoff` | Return a copyable Markdown note from the current conversation for the owner to review and save. |
+| Website SEO | `vh-adlc-seo` | Assess technical search readiness, measured visibility and content opportunities from free sources and saved evidence. |
 | Clean | `vh-adlc-clean` | Plan and remove what killed runs left in `/tmp` and the project's temp root; Compose projects and kind clusters only on request. |
 | Orchestrate | `vh-adlc-orchestrate` | Drive a workstream of sub-sessions: admit work the host can carry, keep a ledger and status passes, route owner decisions and close sessions without losing work. Changes no feature status. |
 
@@ -328,6 +330,32 @@ unavailable. Prompt checks and package installation do not establish a native
 connector run; consult the [compatibility record](../reference/compatibility.md).
 
 The complete procedure is in the [article reference](../../plugins/vh-adlc/references/blog.md).
+
+## Website SEO assessment
+
+Use `vh-adlc-seo <website or brief>` to assess technical search readiness,
+measured visibility and content opportunities. The session reads `robots.txt` first,
+fetches the site's own pages with `curl` within its rules, and reads only the dated
+exports your SEO adapter lists. It writes `report.md`, `findings.json` and `source-coverage.json` into one new dated run directory under the adapter's output location.
+Findings are ranked, each with affected URLs, impact, confidence, a validation step
+and the evidence it rests on. A source the run cannot use is a coverage gap with an
+explicit outcome, never an invented zero.
+
+The adapter is prose in your repository. It names the official origin, other owned
+origins, target countries and languages, primary journeys, prior research as dated
+exports, the output location, and authority limits that only narrow what the run may
+do. Owned origins, prior research and the output location are never guessed, and the
+output location must be ignored by Git. The assessment never edits the adapter,
+publishes, commits or pushes; a live recheck after a site change comes back as an
+owner handoff item.
+
+No paid API is called. Keep the host's approval prompts on, paid-provider credentials out of reach, and every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>` tools.
+The run asks you to confirm this before any request. Do not confirm while `/mcp` is still loading or unavailable.
+Response headers are not checked, and a redirected robots.txt leaves its origin a coverage gap.
+
+See the [SEO procedure](../../plugins/vh-adlc/references/seo.md) and the
+[SEO assessment compatibility record](../reference/compatibility.md#seo-assessment)
+for what has been observed.
 
 ## Reserve a feature while you work
 

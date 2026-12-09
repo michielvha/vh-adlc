@@ -70,7 +70,8 @@ implementation, feature shipment, merge, release or credential authority.
 Before any GitHub write, verify which repository and account the write goes to. Never switch a shared
 global CLI account; prefer credentials scoped to the one command. A 404 can mean missing or forbidden, so
 say which is known. Never try unrelated credentials. Never print tokens, credential-bearing URLs, cookies,
-signed URLs or keys.
+signed URLs or keys. Reading what a public site serves to any anonymous visitor is not printing a
+credential; output still quotes no token, key or signed URL from it.
 
 ## Preservation
 

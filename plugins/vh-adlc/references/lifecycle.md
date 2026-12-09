@@ -56,6 +56,7 @@ fallback and report its limitation. Do not claim an unexecuted gate passed.
 | Backlog triage | Use `skills/vh-adlc-triage/SKILL.md` to verify scope, rank ready work and save a report; GitHub writes require exact triage approval; every published verdict and local assessment patch also needs current proof in the confined controller from [the boundary guide](triage-boundary.md). |
 | Persistent codebase audit or selected audit-finding repair | Use `skills/vh-adlc-audit/SKILL.md` for the named mode/ledger/source scope; status reads history, reverify/full proposes before selection, and selected fixes use `audit-record.md` and independent audit review. |
 | Session retrospective, or changes to the agent's instructions, checks or tools after or about a session; recording that a retro proposal was applied or declined; showing how useful the retro has been | Use `skills/vh-adlc-retro/SKILL.md`; it reviews the current conversation, shows a ranked report and saves a recurrence record, or records or shows what became of its proposals, and is report-only. A request about a defect in the product or its code goes to the investigation row below. A request that asks what went wrong in a session without asking for either, such as "what went wrong in this session?", is ambiguous: ask whether a retrospective or an investigation is meant and run neither until the owner answers. |
+| Website SEO or search visibility assessment | Use `skills/vh-adlc-seo/SKILL.md` with the adopter's domains, markets and evidence locations. It assesses and exports findings; it does not publish pages or change indexing policy. |
 | Diagnosis or findings | Use `skills/vh-adlc-investigate/SKILL.md` with the selected investigation intent. Reproduce the issue and respect report-only limits. |
 | Article authoring and public-facing product copy | Use `skills/vh-adlc-blog/SKILL.md` for authoring, editing and rehearsing reader actions, including promotion drafts, standalone announcements, public task guides and community or support replies. Drafting needs no software feature document. A request for implementing a blog or changing application behavior stays in the feature procedure. |
 | Review documentation affected by a code change | Use `skills/vh-adlc-docs-impact/SKILL.md`, for example “which docs need updating for this patch?”. A mixed feature-code request retains its underlying feature procedure and integrated docs check. |
@@ -85,6 +86,7 @@ another route. Dependency/bot/advisory security sweeps stay maintenance, one-off
 stays investigation and backlog ranking stays triage, even with audit settings. Ambiguous "audit security"
 or "audit the code for security issues" needs one focused persistent/full/dependency/diagnosis scope
 question before dependent work. Never silently invoke full mode. Continue independent reads while waiting.
+A request to audit a website's SEO or search visibility routes to `vh-adlc-seo` and is not persistent source-audit intent.
 
 Feature intake and read-only review can identify a work item without acquiring it. When
 routing into feature writing, the selected operation follows the

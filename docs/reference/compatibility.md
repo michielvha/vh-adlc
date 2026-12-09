@@ -210,6 +210,18 @@ prose guide when the humanizer skill is unavailable.
 Continue with [your first feature](../get-started/first-feature.md) or
 [review requirements](../user-guides/workflows.md#reviews).
 
+## SEO assessment
+
+`vh-adlc-seo` is written for Claude Code and has not yet been observed in a forward run.
+It is a written procedure with no packaged helper: the session fetches the site's own
+pages with `curl` and reads the dated exports the adopter's adapter lists. Its
+instructions forbid calling a paid API. The host's own permission settings are the
+boundary; the procedure's rules are instructions, not enforcement.
+
+The static checks in `tests/vh-adlc/seo.test.ts` confirm the procedure, agent and skill
+text only. No live Google, Bing, Ahrefs or Semrush integration has been exercised, and
+terms follow the [SEO procedure](../../plugins/vh-adlc/references/seo.md).
+
 ## Shared documentation impact
 
 Plugin 0.9.0 is published through [PR #51](https://github.com/michielvha/vh-adlc/pull/51)
