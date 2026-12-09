@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Clean spec review R-7 at f32624b9; waiting for owner acceptance."
+status: planned
+status_description: "Owner accepted R-7 at f32624b9; ready for tasks and implementation."
 issue: null
 goal: "An adopter can assess search and AI-answer discovery across major providers, measure visibility separately from technical readiness, and route authorized on-site repairs through existing vh-adlc procedures."
 covers:
@@ -192,6 +192,7 @@ None. The owner confirmed on 18 November 2026 and 9 December 2026 to keep local 
 | 2026-12-09 | R-5 | spec | `f7ee4acdce0a091c2672b0140d62768f32c031f1` | claude-sonnet-5.5 | procedural | One should-fix finding (marketplace files have no version field) and two nits (AC-01 proof wording, Owner summary out-of-repo WAF note). |
 | 2026-12-09 | R-6 | spec | `ade690b5454f0d90f001f9cf0b484ab40c4a0a16` | claude-sonnet-5.5 | procedural | One should-fix finding (.agents/plugins/marketplace.json has no description field; drop both marketplace files from scope/AC-06/covers). |
 | 2026-12-09 | R-7 | spec | `f32624b9d8ab6b2413e0c6a16992ecb8c5ce0c71` | claude-sonnet-5.5 | procedural | No findings. |
+| 2026-12-09 | R-7 | spec | `f32624b9d8ab6b2413e0c6a16992ecb8c5ce0c71` | n/a | n/a | accepted by owner |
 
 
 ### R-1
