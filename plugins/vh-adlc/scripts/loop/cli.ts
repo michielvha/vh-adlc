@@ -28,6 +28,7 @@ import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, isolation } from "./claim";
+import { mergeEligibility } from "./merge";
 import { diffPaths, rangePaths } from "./git-paths";
 import { reviewScope, type ReviewScope } from "./review-scope";
 import { writeFileSync } from "node:fs";
@@ -109,6 +110,16 @@ ${scope.diff.trimEnd()}
 `;
 }
 
+/** Written-procedure rung results from --record: one record, or several joined by ";". */
+function records(value: string | undefined): Map<string, { state: "passed" | "failed"; reason: string }> {
+  const entries = (value ?? "").split("\0").flatMap(item => item.split(/;(?=\s*[a-z0-9-]+=(?:passed|failed):)/)).map(entry => entry.trim()).filter(Boolean);
+  return new Map(entries.map(entry => {
+    const match = /^([a-z0-9-]+)=(passed|failed):(.+)$/.exec(entry);
+    if (!match) throw Error(`--record expects <rung>=passed|failed:<what was observed>, got ${entry}`);
+    return [match[1]!, { state: match[2] as "passed" | "failed", reason: `recorded: ${match[3]}` }] as const;
+  }));
+}
+
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   const options = args(rest);
@@ -117,6 +128,11 @@ export async function main(argv: string[]): Promise<number> {
   if (command === "review-scope") {
     console.log(JSON.stringify(reviewScope(repo, need(options, "document"), need(options, "commit"))));
     return 0;
+  }
+  if (command === "merge-eligibility") {
+    // The policy comes from the default branch inside mergeEligibility, never from the working tree.
+    const result = await mergeEligibility(repo, { base: need(options, "base"), head: need(options, "head"), className: need(options, "class"), records: records(options.record) });
+    console.log(JSON.stringify(result)); return result.eligible ? 0 : 3;
   }
   const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "route") {
@@ -171,12 +187,7 @@ export async function main(argv: string[]): Promise<number> {
     // A procedure rung's result is recorded by the operation that performed it, at the current head.
     // Each --record holds one record or several joined by ";". A ";" splits only where another
     // <rung>=passed|failed: follows, so a record's own text may contain one.
-    const entries = (options.record ?? "").split("\0").flatMap(value => value.split(/;(?=\s*[a-z0-9-]+=(?:passed|failed):)/)).map(entry => entry.trim()).filter(Boolean);
-    const recorded = new Map(entries.map(entry => {
-      const match = /^([a-z0-9-]+)=(passed|failed):(.+)$/.exec(entry);
-      if (!match) throw Error(`--record expects <rung>=passed|failed:<what was observed>, got ${entry}`);
-      return [match[1]!, { state: match[2] as "passed" | "failed", reason: `recorded: ${match[3]}` }] as const;
-    }));
+    const recorded = records(options.record);
     const results = options.run === "true" ? (await runRungs(repo, applicable)).map(({ output, ...rest }) => {
       const record = recorded.get(rest.name);
       const procedure = applicable.find(rung => rung.name === rest.name)?.procedure !== undefined;
@@ -220,7 +231,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log(JSON.stringify({ role: route.role, ...outcome }));
     return outcome.status === "ready" ? 0 : 3;
   }
-  throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, review or review-scope`);
+  throw Error(`unknown command ${command ?? ""}; use route, context, rungs, ci, skip, delivery, isolation, claim, merge-eligibility, review or review-scope`);
 }
 
 if (import.meta.main) {

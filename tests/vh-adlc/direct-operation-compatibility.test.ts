@@ -77,7 +77,7 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     const next = current.indexOf("\n## ", start + 1), end = next < 0 ? current.length : next + 1;
     const section = current.slice(start, end).replace(/\s+/g, " ");
     for (const phrase of ["names the product profile as the context for severity", "pending Deferred entries", "On an older revision"]) expect(section).toContain(phrase);
-    if (name === "ship") for (const phrase of ["drop, follow-up or gap", "--operation follow-up", "gh issue list --state all", "`docs/follow-up-<slug>`", "Never merge it", "needs no feature writer entry or handoff"]) expect(section).toContain(phrase);
+    if (name === "ship") for (const phrase of ["drop, follow-up or gap", "--operation follow-up", "gh issue list --state all", "`docs/follow-up-<slug>`", "never merges the PR itself", "needs no feature writer entry or handoff"]) expect(section).toContain(phrase);
     current = (current.slice(0, start) + current.slice(end)).replace(/\n+$/, "\n");
   } else expect(current).not.toContain("## Follow-up review after merge\n");
   if (name === "ship") {
@@ -99,6 +99,9 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
       "references/branches.md",
       "contained in",
       "does not authorize a",
+      // Contract-verified merge (owner direction 2026-12-09): an opted-in repository's mechanical PR merges through its gates.
+      "contract-verified merge",
+      "merge-eligibility",
     ]) expect(cleanup).toContain(requirement);
     current = current.slice(0, start) + current.slice(end);
   }

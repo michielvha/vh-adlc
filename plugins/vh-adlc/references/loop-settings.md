@@ -17,6 +17,7 @@ no settings file, every loop role keeps the host default and no binary is needed
 | Primary worktree | The first entry of `git worktree list`; with `implement_worktree: isolated`, implement never writes there. |
 | No publication path | The delivery verdict for a merge commit that carries the skip marker and touches only skip-eligible paths. |
 | Delivered | A feature whose release paths have all published, or whose merge has no publication path. |
+| Contract-verified change | A PR whose correctness the checks of a declared class decide against a fixed contract; under `authority.md` it may merge without a separate owner approval. |
 | Instruction freshness | The state `context` reports for a listed file against origin's default branch tip, with the version an operation reads. |
 
 ## Roles
@@ -93,6 +94,43 @@ path and the watch does not run. Every other merge runs the watch: exit 0 means 
 whose output matches `no_publication_pattern` leaves the feature blocked until the owner confirms
 delivery; any other failure leaves it not delivered. Commands: `cli.ts ci`, `cli.ts skip` and
 `cli.ts delivery`.
+
+## Contract-verified merge
+
+The optional `contract_verified_merge` block is a repository's opt-in to the merge route in
+[authority.md](authority.md#contract-verified-merge): the owner decides open-ended work, and a change that
+executable checks fully decide against a fixed contract merges through its gates. Without the block,
+every merge keeps needing separate owner approval.
+
+| Field | Value |
+| --- | --- |
+| `contract_verified_merge.classes[].name` | Lowercase name, unique. The operator passes it as `--class`. |
+| `contract_verified_merge.classes[].contract` | One sentence naming the fixed contract and what decides it, such as "The API wire contract, decided by the acceptance suite against the live API." |
+| `contract_verified_merge.classes[].paths` | Globs. Every path the PR changes against the default branch must match one of them. |
+| `contract_verified_merge.classes[].rungs` | At least one declared verification rung. Each must pass at the exact PR head, whatever its path condition says; no allowance applies. |
+| `contract_verified_merge.owner_gated_paths` | Optional globs that always need the owner, even inside a class: security-sensitive code, a CI system outside `.github/workflows/`, release configuration. |
+
+Gate paths need the owner whatever the settings say: `.vh-adlc/**`, `.github/workflows/**`, every
+`AGENTS.md` and `CLAUDE.md`, the project procedure and every instruction file.
+
+```yaml
+contract_verified_merge:
+  owner_gated_paths: ["internal/auth/**"]
+  classes:
+    - name: provider-acceptance
+      contract: The API wire contract, decided by the acceptance suite against the live API.
+      paths: ["internal/**", "docs/**", "examples/**", "go.mod", "go.sum"]
+      rungs: [unit, acceptance]
+```
+
+`bun scripts/loop/cli.ts merge-eligibility --repo <checkout> --base origin/<default branch> --head <PR head sha> --class <name>`
+checks one PR head. It reads the block from `--base`, never from the working tree, so a PR cannot opt
+itself in or widen a class. The checkout must be exactly `--head` with no uncommitted change. It refuses
+a path outside the class, an owner-gated path or a gate path before running anything, then runs every
+rung the class names; a written-procedure rung counts only through `--record`, as with `rungs`. It prints
+`eligible`, `opted_in`, the class and contract, the changed paths, each refused path by reason, the rung
+results, `blocking` and `semantic_checks`, and exits 0 only when eligible, 3 otherwise. Exit 0 settles
+the mechanical half; the operator still confirms every entry of `semantic_checks` before merging.
 
 ## Investigation
 

@@ -143,6 +143,8 @@ A failed read is retried on the next status pass.
 
 Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its working directory and its name where the host shows one, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
 
+A merge question goes to the owner only when the PR is not a contract-verified change under `references/authority.md` in a repository that opted in. A sub-session whose PR qualifies merges it under that section and reports the helper's result and the semantic checks it confirmed; the orchestrator records that in the workstream ledger and asks the owner nothing about it. When a condition fails, the merge joins the batched owner questions with the helper's report.
+
 A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 Under a convention without that sentence, the one that makes a spec review one advisory pass, when the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own. Under the advisory convention a spec gets one advisory review, so there is no such question to batch.

@@ -191,6 +191,10 @@ each task and runs once when ship verifies the feature, before push, completion 
 refuse the field, so update the plugin before adding it to `.vh-adlc/loop.yaml`. See the
 [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#verification-rungs).
 
+Plugin 0.48.0 reads `contract_verified_merge` from `.vh-adlc/loop.yaml` and adds the
+`merge-eligibility` command. Older plugins refuse the field, so update every session's plugin before adding
+it. See the [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md#contract-verified-merge).
+
 Plugin 0.46.0 pins `vhco-pro/docs@5e8e154`, where a spec review is one advisory pass and the gates no longer
 need a fresh spec review once you have accepted the current text. Under that convention the spec and review
 skills follow the [criterion-verdict reviews](../specs/criterion-verdict-review.md) rules. A repository that

@@ -484,7 +484,8 @@ A repository may commit `.vh-adlc/loop.yaml` to tune the feature loop. It can:
   expensive rung to the completion stage so it runs once per feature instead of at every task;
 - set manual CI, a post-merge watch and extra skip-CI paths for delivery;
 - have implement continue in an isolated worktree, and have investigate always write
-  a findings document.
+  a findings document;
+- opt in to contract-verified merges, described under Authority and publication.
 
 Without the file, the loop runs as described above. A per-user file may replace only
 an external command's executable path. See the
@@ -505,7 +506,15 @@ publication, including when a sweep is selected through generic intake. It grant
 no dependency delivery permission.
 
 Merging, tagging, releasing, deploying, and destructive operations need separate
-approval. No approval allows rewriting a commit that a Review Log row names: the
+approval, with one exception for merging. You decide open-ended work; mechanical
+work that checks fully decide can merge through its gates. A repository opts in
+with `contract_verified_merge` in its loop settings, naming classes of change such
+as provider work against an API contract, each with its paths and the checks that
+decide it. A PR in such a class merges without asking you only when the
+`merge-eligibility` helper passes at its exact head, it implements accepted scope,
+and no open question, owner decision or security judgment is pending. Changes to
+the gates, spec acceptance, releases and open-ended features always come back to
+you. No approval allows rewriting a commit that a Review Log row names: the
 agent brings in default-branch work by merge, so every review stays reachable. See the [authority reference](../../plugins/vh-adlc/references/authority.md)
 for the full contracts.
 

@@ -1,0 +1,113 @@
+// Contract-verified merge (references/authority.md, Contract-verified merge; references/loop-settings.md,
+// Contract-verified merge): the mechanical half of deciding whether a PR head may merge without a
+// separate owner approval. The policy is read from the default branch, never from the PR, so a PR cannot
+// opt itself in. Every changed path must fall inside the selected class, none may touch the gates or a
+// declared owner-gated path, and every rung the class names must pass at the exact head. The semantic
+// conditions (accepted scope, no open question or pending owner decision, no security judgment) are the
+// operator's to confirm; this check reports them and never decides them.
+import { loadLoopSettingsAt, type LoopSettings } from "./settings";
+import { runRungs, type RungResult } from "./rungs";
+import { diffPaths, statusEntries } from "./git-paths";
+
+export type MergeClass = { name: string; contract: string; paths: string[]; rungs: string[] };
+export type ContractVerifiedMerge = { classes: MergeClass[]; owner_gated_paths: string[] };
+
+/** Paths that hold the gates themselves: a change to any of them always needs the owner. */
+export const GATE_PATHS = [".vh-adlc/**", ".github/workflows/**", "AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md"];
+
+/** What the operator confirms before relying on a mechanically eligible result. */
+export const SEMANTIC_CHECKS = [
+  "accepted-scope: the change implements accepted scope (an accepted spec, an approved follow-up, a bot update) and decides no open-ended scope, product behavior, UX or design direction",
+  "no-pending-decision: no open question and no owner-only decision is pending on the change, its spec or its PR",
+  "no-security-judgment: correctness needs no security judgment beyond what the named checks decide",
+  "pr-head: the PR's current head is the head checked here, and the forge's required checks and branch protection pass on it",
+  "review: every independent review the repository's procedure requires is current at this head with no open finding",
+];
+
+export type MergeEligibility = {
+  eligible: boolean;
+  opted_in: boolean;
+  class?: string;
+  contract?: string;
+  head: string;
+  policy_ref: string;
+  paths: string[];
+  gate_paths: string[];
+  owner_gated_paths: string[];
+  outside_class: string[];
+  results: Omit<RungResult, "output">[];
+  blocking: string[];
+  semantic_checks: string[];
+  reason: string;
+};
+
+function matches(patterns: string[], path: string): boolean {
+  return patterns.some(pattern => new Bun.Glob(pattern).match(path));
+}
+
+/** The paths that are gates under `settings`: the built-in list, the project procedure and every instruction file. */
+export function gatePatterns(settings: LoopSettings): string[] {
+  return [...GATE_PATHS, ...(settings.project_procedure ? [settings.project_procedure] : []), ...settings.instruction_files];
+}
+
+/**
+ * Classifies a delta's paths against one class. Pure, so the policy is testable without Git.
+ * `blocking` names every reason the class does not cover the delta; empty means the paths qualify.
+ */
+export function classifyPaths(settings: LoopSettings, policy: ContractVerifiedMerge, className: string, paths: string[]) {
+  const selected = policy.classes.find(item => item.name === className);
+  if (!selected) return { selected: undefined, gate: [], ownerGated: [], outside: [], blocking: [`no class named ${className}`] };
+  const gates = gatePatterns(settings);
+  const gate = paths.filter(path => matches(gates, path));
+  const ownerGated = paths.filter(path => matches(policy.owner_gated_paths, path));
+  const outside = paths.filter(path => !matches(selected.paths, path));
+  const blocking = [
+    ...(paths.length === 0 ? ["the change has no paths"] : []),
+    ...gate.map(path => `gate path ${path}`),
+    ...ownerGated.map(path => `owner-gated path ${path}`),
+    ...outside.map(path => `outside class ${selected.name}: ${path}`),
+  ];
+  return { selected, gate, ownerGated, outside, blocking };
+}
+
+function git(repo: string, args: string[]): string {
+  const run = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
+  if (run.exitCode !== 0) throw Error(`git ${args.join(" ")} failed: ${run.stderr.toString().trim()}`);
+  return run.stdout.toString();
+}
+
+/**
+ * Whether the checked-out head may merge as a contract-verified change of `className`.
+ * `base` is the default branch ref the PR merges into, such as `origin/main`; the policy is read there.
+ * `head` is the PR head the operator observed on the forge; the checkout must be exactly that commit,
+ * with no uncommitted change. `records` are written-procedure rung results recorded at this head.
+ */
+export async function mergeEligibility(repo: string, options: { base: string; head: string; className: string; records?: Map<string, { state: "passed" | "failed"; reason: string }>; timeoutMs?: number }): Promise<MergeEligibility> {
+  const policyRef = git(repo, ["rev-parse", "--verify", `${options.base}^{commit}`]).trim();
+  const settings = loadLoopSettingsAt(repo, policyRef);
+  const head = git(repo, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
+  const empty = { head, policy_ref: policyRef, paths: [], gate_paths: [], owner_gated_paths: [], outside_class: [], results: [], semantic_checks: SEMANTIC_CHECKS };
+  const policy = settings.contract_verified_merge;
+  if (!policy) return { ...empty, eligible: false, opted_in: false, blocking: ["not opted in"], reason: `the default branch's loop settings declare no contract_verified_merge; every merge needs separate owner approval` };
+  const expected = git(repo, ["rev-parse", "--verify", `${options.head}^{commit}`]).trim();
+  if (expected !== head) return { ...empty, eligible: false, opted_in: true, blocking: ["head mismatch"], reason: `the checkout is at ${head}, not the PR head ${expected}` };
+  const dirty = statusEntries(repo, ["--untracked-files=all"]).map(entry => entry.path);
+  if (dirty.length) return { ...empty, eligible: false, opted_in: true, blocking: ["uncommitted changes"], reason: `uncommitted changes are not part of the PR head: ${dirty.join(", ")}` };
+  const delta = { paths: diffPaths(repo, git(repo, ["merge-base", policyRef, "HEAD"]).trim(), "HEAD") };
+  const classified = classifyPaths(settings, policy, options.className, delta.paths);
+  const base = { head, policy_ref: policyRef, paths: delta.paths, gate_paths: classified.gate, owner_gated_paths: classified.ownerGated,
+    outside_class: classified.outside, semantic_checks: SEMANTIC_CHECKS, opted_in: true };
+  if (!classified.selected) return { ...base, eligible: false, results: [], blocking: classified.blocking, reason: classified.blocking[0]! };
+  const selected = classified.selected;
+  const named = selected.rungs.map(name => settings.verification_rungs.find(rung => rung.name === name)!);
+  // Paths that need the owner are reported before any check runs, so a long suite is not spent on a change that cannot qualify.
+  if (classified.blocking.length) return { ...base, class: selected.name, contract: selected.contract, eligible: false, results: [], blocking: classified.blocking, reason: "the change touches paths this class does not cover" };
+  const results = (await runRungs(repo, named, { timeoutMs: options.timeoutMs })).map(({ output: _output, ...rest }) => {
+    const record = options.records?.get(rest.name);
+    return named.find(rung => rung.name === rest.name)?.procedure !== undefined && record ? { ...rest, ...record } : rest;
+  });
+  // Unlike delivery, no allowance applies: a check that did not pass leaves the decision with the owner.
+  const blocking = results.filter(result => result.state !== "passed" || result.commit !== head).map(result => `rung ${result.name}: ${result.state}`);
+  return { ...base, class: selected.name, contract: selected.contract, eligible: blocking.length === 0, results, blocking,
+    reason: blocking.length ? "a required check did not pass at this head" : "every changed path is inside the class and every named check passed at this head; confirm the semantic checks before merging" };
+}

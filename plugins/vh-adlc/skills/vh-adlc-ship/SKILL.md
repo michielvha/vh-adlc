@@ -123,8 +123,13 @@ checks release state and prepares drafts under its own requested scope.
 
 ## After an authorized merge
 
-Use trunk-based development. A separate owner-authorized merge ends the PR
-branch's lifetime, and the merge is not finished until that branch is gone.
+Use trunk-based development. An authorized merge ends the PR branch's
+lifetime, and the merge is not finished until that branch is gone. Authority
+comes from the Merge row of `references/authority.md`: a separate owner
+approval, or, in a repository whose default-branch loop settings opt in, a
+contract-verified merge with every condition that section lists, including an
+exit-0 `bun scripts/loop/cli.ts merge-eligibility` at the exact PR head and the
+semantic checks it prints, recorded in the report.
 Merge without `--delete-branch`, then run `after-merge` for that PR as
 `references/branches.md` describes. It removes the remote branch, its stale
 tracking ref and the local branch, but only while their tips are contained in
@@ -138,7 +143,8 @@ Report every outcome and kept reason. A feature shipped from its owning
 worktree is removed, with its branch, by the next sweep. When GitHub's
 `delete_branch_on_merge` setting is off, say so and suggest a branch-hygiene
 plan, which proposes enabling it. A ship request alone does not authorize a
-merge or repository-setting changes.
+merge or repository-setting changes; outside a contract-verified merge, ask
+the owner for the merge.
 
 ## Follow-up review after merge
 
@@ -176,8 +182,10 @@ section, on its own branch, and needs no feature writer entry or handoff.
    Deferred section there, and each issue link right after that issue is created. A `Verdict:` reads
    `drop, <reason>`, `follow-up <issue link>`, `gap <issue link>`, `follow-up, not filed (owner declined)`
    or `gap, not filed (owner declined)`. Make one documentation-only commit, push the branch, open its PR
-   or update the existing one, and remove the temporary worktree. Never merge it, and never push to the
-   default branch.
+   or update the existing one, and remove the temporary worktree. Never push to the default branch. This
+   step never merges the PR itself; it merges later only under the Merge row of `references/authority.md`,
+   which in an opted-in repository includes a contract-verified merge through a class that covers the
+   document's path.
 6. **Partial runs.** If an issue creation fails, still commit and push what was recorded, report the step
    as partial, and stop. A rerun asks the owner again for the entries still pending and adds its commit to
    the same branch and PR; matching through the issue list files only what is missing.
