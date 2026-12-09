@@ -1,8 +1,8 @@
 ---
-status: planned
-status_description: "Accepted at 38d48f8d after the R-85 advisory review: static tests only, paid APIs forbidden, own origins only. Next: T35, T44, T36, T38."
+status: in-progress
+status_description: "Accepted at 38d48f8d; being built on feat/seo-agent: T35, T44, T36, T38, test-first."
 branch: feat/seo-agent
-issue: null
+issue: https://github.com/michielvha/vh-adlc/issues/287
 goal: "An adopter can run a website SEO assessment through vh-adlc whose procedure uses only free sources, obeys robots rules and leaves evidence usable after access ends."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-seo/
