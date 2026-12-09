@@ -372,3 +372,12 @@ describe("documentation and packaging (AC-10)", () => {
     expect(note).not.toContain("../../tests/vh-adlc/evidence/seo/");
   });
 });
+
+describe("public site content and the Identity rule (AC-16)", () => {
+  test("authority.md's Identity section says reading a public site is not printing a credential", () => {
+    const identity = flat(section(raw("plugins/vh-adlc/references/authority.md"), "## Identity"));
+    expect(identity).toContain(
+      "Reading what a public site serves to any anonymous visitor is not printing a credential; output still quotes no token, key or signed URL from it.",
+    );
+  });
+});
