@@ -1,5 +1,5 @@
 ---
-issue: null
+issue: https://github.com/michielvha/vh-adlc/issues/283
 ---
 
 # Analysis: Netflix's agent-ready SDLC compared with vh-adlc
@@ -10,7 +10,8 @@ change how vh-adlc works, and which do we already have? The conclusions come fro
 the talk's abstract, the vh-adlc tree at that commit, the pinned conventions, the repository's GitHub settings and
 its pull request history. Every figure about Netflix comes from a secondary source, and the table below labels it.
 
-No tracking issue exists yet; `issue: null` stays until the owner approves one (see [Next decision](#next-decision)).
+[#283](https://github.com/michielvha/vh-adlc/issues/283) tracks the follow-up: the orchestrator folded all three
+proposals into it with their triggers on 2026-12-09, under the owner's delegation.
 
 ## Sources
 
@@ -148,11 +149,11 @@ Ranked by harm avoided per unit of cost. Each states the harm, the simplest alte
 
 1. **Fold a small fixed metric set into [#283](https://github.com/michielvha/vh-adlc/issues/283).**
    Harm: without a baseline, nobody can tell whether the new review model or any later change helped or hurt;
-   #283 already exists because the owner asked whether quality degraded. Proposal: when #283 runs, record in one
+   that issue exists because the owner asked whether quality degraded. Proposal: when its check runs, record in one
    dated file, for the last three features under each model, the escaped defects, review rounds, review tokens and
-   merged PRs per week. Cost: an hour of `gh` queries inside work already planned. Simplest alternative: #283 as
-   written, without throughput. Evidence: the measured PR counts above and #283's body. Verdict: act now, inside
-   #283.
+   merged PRs per week. Cost: an hour of `gh` queries inside work already planned. Simplest alternative: the check
+   as written, without throughput. Evidence: the measured PR counts above and the issue's body. Verdict: act now,
+   inside that check.
 
 2. **Have review findings name the rule they break.**
    Harm: an advice finding that names no rule is hard for the owner to accept or decline quickly, and it is hard to
@@ -160,7 +161,7 @@ Ranked by harm avoided per unit of cost. Each states the harm, the simplest alte
    reviewer brief asking `EVIDENCE` to quote the convention sentence, criterion or instruction the finding breaks,
    or to name the concrete failure when it breaks none. No new record field, so no binary or convention change.
    Cost: one sentence and one scenario check. Evidence: the record formats above; Netflix's claim is second-hand.
-   Verdict: track. Changing the brief now would muddy the comparison #283 makes; revisit when #283 reports, or
+   Verdict: track. Changing the brief now would muddy the comparison [#283](https://github.com/michielvha/vh-adlc/issues/283) makes; revisit when it reports, or
    sooner if the owner declines advice findings as taste in two features.
 
 3. **Keep an index of vh-adlc's own product decisions.**
@@ -188,7 +189,5 @@ real differences are that our findings do not cite rules and that we have no thr
 
 ## Next decision
 
-The documentation convention asks for a tracking issue for this document's follow-up. The smallest next decision is
-whether to file one, titled "Netflix SDLC comparison: rule citation in review findings and a decisions index (track)",
-linking here, or to fold proposals 1 and 2 into [#283](https://github.com/michielvha/vh-adlc/issues/283) and record
-that issue here instead.
+None in this document. [#283](https://github.com/michielvha/vh-adlc/issues/283) carries proposal 1 as part of its
+check, proposal 2 as a decision for when that check reports, and proposal 3 as tracked until its trigger fires.
