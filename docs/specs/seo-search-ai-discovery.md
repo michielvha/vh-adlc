@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Owner accepted R-3 and eighteen implementation tasks are written. Implementation waits for the base SEO assessment feature to finish and land."
+status: draft
+status_description: "Returned to draft to align with the merged v0.58.0 free-sources SEO assessment and refreshed AI-discovery findings."
 issue: null
 goal: "An adopter can identify and prepare verified repository repairs for conventional search and AI-search discovery while measuring visibility separately from technical readiness."
 covers:
