@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after R-5 to fix manifest version scope, AC-01 proof wording and Owner summary out-of-repo WAF note; ready for R-6 spec review."
+status_description: "Revised after R-6 to drop marketplace files from scope, AC-06 and covers; ready for R-7 spec review."
 issue: null
 goal: "An adopter can assess search and AI-answer discovery across major providers, measure visibility separately from technical readiness, and route authorized on-site repairs through existing vh-adlc procedures."
 covers:
@@ -11,8 +11,6 @@ covers:
   - plugins/vh-adlc/references/lifecycle.md
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
-  - .claude-plugin/marketplace.json
-  - .agents/plugins/marketplace.json
   - docs/user-guides/workflows.md
   - docs/reference/compatibility.md
   - tests/vh-adlc/seo.test.ts
@@ -69,7 +67,7 @@ In scope:
 - Provider registration and domain-verification guidance: report official indexing/profile portals (Google Search Console, Bing Webmaster Tools and IndexNow, OpenAI search and merchant surfaces where applicable, and note providers without a public submission portal such as Anthropic, Perplexity general web and xAI), inspect existing on-site verification artifacts, and in improvement mode prepare owner-supplied verification files, meta tags or IndexNow key files in canonical source.
 - Rules for recording supplied search exports (Google Search Console, Bing Webmaster Tools, Bing AI Performance) and dated citation observations (branded and unbranded prompt suites, comparable-run limits).
 - Explicit `vh-adlc-seo improve <repository and scope>` routing into existing vh-adlc bounded maintenance or accepted consumer features, preserving training policy on touched paths and keeping publication and submission separate.
-- Static contract tests in `tests/vh-adlc/seo.test.ts` and documentation/manifest updates in `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
+- Static contract tests in `tests/vh-adlc/seo.test.ts` and documentation/manifest updates in `docs/user-guides/workflows.md`, `docs/reference/compatibility.md`, `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`.
 
 Out of scope:
 - Re-introducing Semrush, any paid API, or a headless-agent forward-scenario harness.
@@ -152,7 +150,7 @@ For concurrent runs, retries and rollback:
 - Retrying an improvement request reuses the existing task and rechecks current authorization; it never replays an earlier ship or IndexNow submission permission.
 - Rolling back the plugin leaves consumer commits and run directories intact; consumer source rollback uses normal Git review and production rollback requires its own authority.
 
-Update the existing skill, agent, SEO reference, authority and lifecycle references, user guides (`docs/user-guides/workflows.md`, `docs/reference/compatibility.md`), and both plugin manifests (`plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`) together; update the marketplace entries (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`) only where their description changes (they do not carry a version field). Do not add a second SEO skill. Keep all existing v0.58.0 `tests/vh-adlc/seo.test.ts` assertions passing (including paid-provider exclusions and Semrush absence) and bump the plugin version in both plugin manifests from current `main` (`0.48.0`) per repository version policy.
+Update the existing skill, agent, SEO reference, authority and lifecycle references, user guides (`docs/user-guides/workflows.md`, `docs/reference/compatibility.md`), and both plugin manifests (`plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`) together; the marketplace files (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`) stay unchanged. Do not add a second SEO skill. Keep all existing v0.58.0 `tests/vh-adlc/seo.test.ts` assertions passing (including paid-provider exclusions and Semrush absence) and bump the plugin version in both plugin manifests from current `main` (`0.48.0`) per repository version policy.
 
 ## Acceptance Criteria
 
@@ -161,7 +159,7 @@ Update the existing skill, agent, SEO reference, authority and lifecycle referen
 - [ ] AC-03: `plugins/vh-adlc/references/seo.md` defines entity-clarity checks (canonicals, titles/descriptions, JSON-LD matching visible content, brand-to-product links), answer-first positioning checks grounded in source, conditional rules for optional `llms.txt` and IndexNow without unsupported ranking claims, and a provider registration and domain-verification guide (Google Search Console, Bing Webmaster Tools and IndexNow, OpenAI search/merchant surfaces, plus noting non-portal providers) allowing improvement mode to prepare owner-supplied verification files or meta tags without automatic account signup or DNS edits.
 - [ ] AC-04: `plugins/vh-adlc/references/seo.md` preserves source, property, period, engine/surface and dimension provenance for GSC, Bing Webmaster Tools and Bing AI Performance exports, keeps unavailable dimensions `null`, and defines scoped citation-observation recording and comparable-run rules (exact prompts, branded/unbranded split, completed/failed denominators, separate mismatched runs, no unapproved queries or paid APIs).
 - [ ] AC-05: `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/references/lifecycle.md` and `plugins/vh-adlc/references/authority.md` specify the improvement-mode repair route (assessment first, maintenance vs. accepted consumer feature, out-of-repo WAF/CDN/DNS defects routed to `## Owner handoff` without substituting `robots.txt` edits, failing baseline before edit, canonical source edits, single-writer handoff, base-drift stop, no replayed ship/submission permission, preserved unrelated work).
-- [ ] AC-06: Both plugin manifests (`plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`) carry the same bumped plugin version above `0.48.0`, `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json` descriptions agree with the updated SEO operation, `docs/user-guides/workflows.md` and `docs/reference/compatibility.md` agree on assessment versus improvement mode, existing v0.58.0 adapters remain compatible without new mandatory keys, and `bun test tests/vh-adlc --parallel --timeout 60000` passes including expanded `tests/vh-adlc/seo.test.ts` contract tests.
+- [ ] AC-06: Both plugin manifests (`plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`) carry the same bumped plugin version above `0.48.0`, `docs/user-guides/workflows.md` and `docs/reference/compatibility.md` agree on assessment versus improvement mode, existing v0.58.0 adapters remain compatible without new mandatory keys, and `bun test tests/vh-adlc --parallel --timeout 60000` passes including expanded `tests/vh-adlc/seo.test.ts` contract tests.
 
 ## Test Plan
 
@@ -172,7 +170,7 @@ Update the existing skill, agent, SEO reference, authority and lifecycle referen
 | AC-03 | Extend `tests/vh-adlc/seo.test.ts` to verify entity-clarity rules (canonical, JSON-LD agreement with visible content, brand-to-product linking), answer-first positioning rules grounded in canonical source, conditional `llms.txt` / IndexNow rules with no promised ranking gain, and provider registration/verification guidance (Google Search Console, Bing Webmaster Tools, OpenAI search/merchant surfaces, no automatic account signup or DNS edits) in `references/seo.md`. |
 | AC-04 | Extend `tests/vh-adlc/seo.test.ts` to verify GSC/Bing/Bing AI Performance export provenance and `null` unavailable dimensions, citation-observation fields (prompt, branded/unbranded, provider, exposed model/locale, cited URLs, mention count, completed/failed counts), comparable-run mismatch rules, and retained paid-provider exclusions (`SEO_ABSENT` checks still pass). |
 | AC-05 | Extend `tests/vh-adlc/seo.test.ts` to verify improvement-mode lifecycle routing (maintenance vs. accepted feature), out-of-repo WAF/CDN/DNS handoff without substituting `robots.txt` or training-policy edits, failing-baseline requirement, canonical-source edits, concurrent assessment directory isolation, single-writer handoff, base-drift stop, and non-replay of prior ship or IndexNow submission authority across `references/seo.md`, `references/lifecycle.md`, `references/authority.md` and `vh-adlc-seo.agent.md`. |
-| AC-06 | Run `bun test tests/vh-adlc --parallel --timeout 60000` on the final source. Assert in `tests/vh-adlc/seo.test.ts` that `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` share the same bumped plugin version above `0.48.0`, and confirm `tests/vh-adlc/check.test.ts` and `tests/vh-adlc/triage/discovery.test.ts` pass with agreeing marketplace descriptions, updated `workflows.md` and `compatibility.md`, single `vh-adlc-seo` skill count, and backward compatibility with existing adapter keys. |
+| AC-06 | Run `bun test tests/vh-adlc --parallel --timeout 60000` on the final source. Assert in `tests/vh-adlc/seo.test.ts` that `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` share the same bumped plugin version above `0.48.0`, and confirm `tests/vh-adlc/check.test.ts` and `tests/vh-adlc/triage/discovery.test.ts` pass with updated `workflows.md` and `compatibility.md`, single `vh-adlc-seo` skill count, and backward compatibility with existing adapter keys. |
 
 ## Tasks
 
@@ -192,6 +190,7 @@ None. The owner confirmed on 18 November 2026 and 9 December 2026 to keep local 
 | 2026-11-19 | R-3 | spec | `2ad0443a658b40fd2d69a1d958370c620f730c49` | n/a | n/a | accepted by owner |
 | 2026-12-09 | R-4 | spec | `1b09c444da98b0bec4cceaedec4e3e222ec809fc` | claude-sonnet-5.5 | procedural | Four should-fix findings (diagnostic curl exception, dated sources, out-of-repo WAF handoff, NL trigger examples) and one nit (manifest version agreement). |
 | 2026-12-09 | R-5 | spec | `f7ee4acdce0a091c2672b0140d62768f32c031f1` | claude-sonnet-5.5 | procedural | One should-fix finding (marketplace files have no version field) and two nits (AC-01 proof wording, Owner summary out-of-repo WAF note). |
+| 2026-12-09 | R-6 | spec | `ade690b5454f0d90f001f9cf0b484ab40c4a0a16` | claude-sonnet-5.5 | procedural | One should-fix finding (.agents/plugins/marketplace.json has no description field; drop both marketplace files from scope/AC-06/covers). |
 
 
 ### R-1
@@ -277,6 +276,15 @@ SEVERITY: nit
 WHERE: Context > Owner summary
 EVIDENCE: The summary says `improve` "hands reproduced, authorized repairs" into maintenance. It does not say that defects whose cause lies outside the repository, such as the Cloudflare WAF 403 on `vhco.pro` that the summary itself cites, are only reported in `## Owner handoff`. Design > Repair route, step 3 limits this to infrastructure-as-code the consumer repository manages. An owner reading only the summary may expect `improve` to fix the 403.
 PROPOSAL: Add one sentence to the Owner summary stating that out-of-repo WAF, CDN and DNS causes are recorded for the owner and not edited, except where the repository manages them as code.
+
+### R-6
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria > AC-06; Test Plan > AC-06; Design (final packaging paragraph); Scope (documentation and manifest updates bullet); frontmatter covers
+EVIDENCE: The R-5 revision made marketplace files conditional in the Design: "update the marketplace entries (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`) only where their description changes (they do not carry a version field)". AC-06 still requires that "`.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json` descriptions agree with the updated SEO operation", and the AC-06 proof requires "agreeing marketplace descriptions". At ade690b5, the `vh-adlc` entry in `.agents/plugins/marketplace.json` (lines 17-28) has `name`, `source`, `policy` and `category` but no `description` field, so there is nothing to agree and the criterion cannot be checked there. The `vh-adlc` entry in `.claude-plugin/marketplace.json` line 20 already says "free-first website SEO assessment", so it may need no change. The spec names no assertion for either file, and the Scope bullet still lists both files as updated unconditionally. A correct implementation that leaves them untouched cannot be told apart from one that skipped them.
+PROPOSAL: Decide per file. Either state that `.claude-plugin/marketplace.json` gets a named description change and `.agents/plugins/marketplace.json` gets a new `description` for the `vh-adlc` entry, with a `seo.test.ts` assertion for each, or drop both files from AC-06, its proof, the Scope bullet and `covers`. Make the Design paragraph match.
 
 ## Sources
 
