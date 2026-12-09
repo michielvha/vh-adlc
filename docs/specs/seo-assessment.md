@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Cut down on 2026-12-08 after R-60 and revised for R-61 to R-84: the procedure is short written rules in references/seo.md, one run directory, static tests only, paid APIs forbidden; awaits a follow-up review and renewed acceptance"
+status_description: "Draft, revised for the R-85 advisory review: static tests only, paid APIs forbidden, own origins only. Awaiting owner acceptance."
 branch: feat/seo-agent
 issue: null
 goal: "An adopter can run a website SEO assessment through vh-adlc whose procedure uses only free sources, obeys robots rules and leaves evidence usable after access ends."
@@ -93,15 +93,15 @@ Prose keys: official origin; other owned origins; target countries and languages
 
 - Before reading exports or making any site request, the run needs the owner's confirmation, in the request or when asked, that every paid-provider connector, the providers listed below being examples, is disabled in `/mcp` or denied by a `deny` permission rule for its `mcp__<server>` tools; while `/mcp` is still loading or unavailable, the owner does not confirm. Without it, or if the session sees a paid-provider tool, the run stops.
 - Site requests go only to site origins, as GET with `curl -q -g -s --max-time 20 -A 'vh-adlc-seo' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n'`, never in a pipeline: the body and then the final status code are printed, and no header reaches the session. Response headers, `X-Robots-Tag` included, are not checked, and the report's Coverage says so. A non-zero exit is a transfer failure, named by its exit code. A 2xx body that is not readable text is a coverage gap for that URL. If the printed output is cut short or lacks the final status line, that URL is a coverage gap, and for robots.txt so is its origin. The run saves no response body or header. A redirect is recorded by its status, and its target is not requested. A URL with user information, a query string, or a `.` or `..` path segment is never requested. Robots rules are matched against the path sent, with RFC 9309's comparison rules; the once-only rule compares paths as sent.
-- `GET /robots.txt` is the first request to each origin, made once, and obeyed as RFC 9309 says; a 4xx answer means no rules. A redirected robots.txt is not followed, unlike RFC 9309's advice, and a 2xx one that is not readable text is unreachable. If it is unreachable (5xx, a transfer failure, a redirect or unreadable), nothing else on that origin is requested and the origin is a coverage gap.
-- A URL is requested at most once. Pages come from the home page's links first, then from the sitemaps robots.txt lists, or `/sitemap.xml` when it lists none; a sitemap that fails is a coverage gap. Requests stop when the list runs out or the origin reaches 50, robots.txt and sitemaps included, and go one at a time per origin.
+- `GET /robots.txt` is the first request to each origin, made once, and obeyed as RFC 9309 says; a 404 or 410 means no rules. Any other 4xx counts as unreachable, unlike RFC 9309, because a proxy's 403 or 407 looks the same as the site's. A redirected robots.txt is not followed, unlike RFC 9309's advice, and a 2xx one that is not readable text is unreachable. If it is unreachable (any other 4xx, a 5xx, a transfer failure, a redirect or unreadable), nothing else on that origin is requested and the origin is a coverage gap.
+- A URL is requested at most once. Pages come from the adapter's primary journeys on the site origins first, then the home page's links, then from the sitemaps robots.txt lists, or `/sitemap.xml` when it lists none; a sitemap that fails is a coverage gap. Requests stop when the list runs out or the origin reaches 50, robots.txt and sitemaps included, and go one at a time per origin.
 - Only exports the adapter lists are opened, Semrush exports included. Each figure from one is reported under `## Historical` only, with its source, export path, the origin it covers or `all`, row, metric and ISO date (`YYYY-MM-DD`), and the export's `source-coverage.json` entry has `status` `historical`, its path and its date.
 - `references/seo.md` names the paid providers and their API hosts: Semrush (`api.semrush.com`, `mcp.semrush.com`), Ahrefs (`api.ahrefs.com`), Moz (`lsapi.seomoz.com`, `api.moz.com`), DataForSEO (`api.dataforseo.com`), SerpApi (`serpapi.com`), Similarweb (`api.similarweb.com`), SE Ranking (`api.seranking.com`) and Majestic (`api.majestic.com`). None is called, and nor is any other paid API. Search Console, Bing Webmaster Tools and Ahrefs without a listed export are coverage gaps.
 - When the request, the adapter or a page mentions Semrush, source coverage has one entry with `source` `Semrush`, `status` `gap` and `outcome` `Semrush is not called in this release`, beside any historical entry for a listed Semrush export.
 
 ### Run output
 
-The run directory is `<output location>/<YYYY-MM-DD>-<host>`, created with `mkdir -m 700` without `-p`, adding `-2`, `-3` and so on when the name exists. It holds `report.md` (`## Summary`, `## Findings`, `## Coverage`, `## Historical`, `## Owner handoff`), `findings.json` (ranked; each with `rank`, `urls`, `impact`, `confidence`, `observation`, `validation`, `evidence`), and `source-coverage.json` (each with `source`, `status` of `used`, `historical` or `gap`, `date` and `outcome`). A finding's `evidence` names, for each page it rests on, the URL, the request time and the status code curl printed, and quotes the element or directive the finding rests on, such as `<meta name="robots" content="noindex">`; for an export it names the path and row; the `source-coverage.json` entry for an export names its path. If a write fails after the directory exists, the run reports what it saved and where. A run never changes an earlier run directory.
+The run directory is `<output location>/<YYYY-MM-DD>-<host>`, created with `mkdir -m 700` without `-p`, adding `-2`, `-3` and so on when the name exists. It holds `report.md` (`## Summary`, `## Findings`, `## Coverage`, `## Historical`, `## Owner handoff`), `findings.json` (ranked; each with `rank`, `urls`, `impact`, `confidence`, `observation`, `validation`, `evidence`), and `source-coverage.json` (each with `source`, `status` of `used`, `historical` or `gap`, `date` and `outcome`). A finding's `evidence` names, for each page it rests on, the URL, the request time and the status code curl printed, and quotes the element or directive the finding rests on, such as `<meta name="robots" content="noindex">`, or says what was absent, such as no `<title>`, or that the status code is the finding; for an export it names the path and row; the `source-coverage.json` entry for an export names its path. If a write fails after the directory exists, the run reports what it saved and where. A run never changes an earlier run directory.
 
 ### Removals
 
@@ -285,6 +285,7 @@ None. The defaults in the owner summary were set under the owner's standing inst
 | 2026-12-08 | R-82 | spec | `b792e0e5` | gpt-6.2-sol | procedural | 6 blocking findings, five on R-81's sed redaction and one on symlinked exports. Answered by cutting the sed and the other-site mode into D-08: the run assesses only the adapter's own origins, and authority.md gets one narrow exception for the adopter's own published pages (AC-16). Symlinked exports are a stated limit, an unreadable robots.txt is a coverage gap, and --compressed is dropped. |
 | 2026-12-08 | R-83 | spec | `9e54168d` | gpt-6.2-sol | procedural | 2 blocking findings: the credential topic again, and symlinked exports. Answered by cutting saved response captures into D-08: curl prints the body to the session, nothing from a page is retained, and the authority exception is reverted (AC-16 is now the seo.md sentence, with T44 and T45). An export opens only when its realpath matches. Should-fix: a general paid-connector rule, Accept-Encoding identity, and the scope of a single named origin. |
 | 2026-12-08 | R-84 | spec | `06588603` | gpt-6.2-sol | procedural | 4 blocking findings. F-01, the credential topic for the ninth review in a row, was answered by the owner's choice to clarify the shared rule: vhco-pro/docs#105 and an Identity sentence in `references/authority.md` (AC-16). Exports read what the listed path holds, evidence quotes the element a finding rests on, T45 is dropped, connector confirmation names `/mcp` disable or a `deny` rule, exports name the origin they cover, and cut-short output is a coverage gap. |
+| 2026-12-09 | R-85 | spec | `8f912dbd` | gpt-6.2-sol | procedural | Advisory pass through Copilot (host-attested model). Three should-fix findings, all applied: robots.txt only 404 or 410 means no rules (F-01), evidence for an absent element or a status (F-02), adapter journeys requested first (F-03). |
 
 ### R-1
 
@@ -5298,6 +5299,31 @@ SEVERITY: should-fix
 WHERE: Frontmatter goal, Context / Owner summary, Design / Procedure, Run output and Documentation and packaging, Acceptance Criteria AC-07, AC-08, AC-10, AC-11 and AC-16, Test Plan / static proof, Tasks T35, T36, T38, T44 and T45, Sources / RFC 9309
 EVIDENCE: The R-83 follow-up moves response bodies to Bash output and puts the status code at the end. Claude Code documents an inline Bash output limit. A readable preview can omit the status or a rule later in `robots.txt` even when curl exits successfully. The procedure handles transfer failure and unreadable text but leaves this case undefined. RFC 9309 requires any parser-imposed limit to be at least 500 KiB. [Claude Code changelog](https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md) [RFC 9309 limits](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.5)
 PROPOSAL: Require the run to establish the transfer status and how much of the response it processed before using it. Treat an incomplete robots result as an origin coverage gap unless it was processed to a declared RFC-compatible limit.
+
+### R-85
+
+TARGET: 8f912dbdf8568fe747b06db4bc56275d25273468
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Procedure; Acceptance Criteria AC-07
+EVIDENCE: `docs/specs/seo-assessment.md:95-96` treats every robots.txt 4xx as permission to proceed. In a read-only loopback check, the specified curl command received a 403 from an HTTP proxy without reaching the origin and exited 0. The spec itself records a host proxy returning a 403 at line 5326. Neither response establishes that the site's robots.txt is unavailable.
+PROPOSAL: Apply the 4xx rule only to a response attributable to the site. Record an origin coverage gap and stop requests to that origin when the host proxy denies the request or the response cannot be attributed.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Procedure and Run output; Context / Owner summary; Acceptance Criteria AC-07
+EVIDENCE: `docs/specs/seo-assessment.md:104` requires page evidence to quote the element or directive behind each finding. A broken sitemap has an HTTP status but may have no relevant element, and a missing title has no element to quote. The rule leaves no way to record those findings without an irrelevant quotation.
+PROPOSAL: Specify evidence by observation: retain the URL, time and status for an HTTP finding, the check and result for an absent element, and a safe excerpt for a finding about content that is present.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design / Adapter and Procedure; Acceptance Criteria AC-07
+EVIDENCE: `docs/specs/seo-assessment.md:88` includes the adapter's primary journeys, but line 97 builds the request list from home-page links and sitemaps and stops when the list runs out. An in-scope signup or install page listed in the adapter can therefore be skipped if neither discovery source links to it, despite the retained evaluation rule to check those journeys in `plugins/vh-adlc/references/seo.md:250-252`.
+PROPOSAL: Put eligible primary-journey URLs named by the adapter ahead of discretionary discovery, subject to the same origin, robots and request-budget rules.
 
 ## Sources
 
