@@ -217,6 +217,72 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-11 | R-1 | spec | `d3b14d17` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Close-out (S-55 and S-57).
+EVIDENCE: S-55 requires same-turn archive after the forge and cleanup checks. S-57 omits the finished-work route. `plugins/vh-adlc/references/loop.md:227-235` tells the worker to retain and report resources that open work still depends on. A merged work item can therefore have a valid cleanup report and a retained worktree containing uncommitted changes. A host archive that removes that worktree can erase those changes despite the summary's preservation promise.
+PROPOSAL: Apply the worktree preservation check to the finished-work route before archive. If preservation is unknown or the archive would destroy retained work, leave the session open and list the reason in the status pass.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Scope. Design, S-25, S-31, S-78 and Orchestration handover. Acceptance Criteria and Test Plan, AC-05.
+EVIDENCE: The new handover treats the archived state as confirmation that the previous writer stopped. The pinned `conventions/delivery.md:106-108` and `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:63-66` still require the owner to confirm that stop. Resume can therefore halt on the path this feature promises to continue. In a scratch copy, AC-05's selected test also passed after the handover paragraph was changed to require a fresh owner handoff.
+PROPOSAL: Resolve the pinned convention conflict by recording the owner's bounded exception in the governing rules and referencing it from Resume. Exercise the normal Resume path and check that the accepted handover reaches writer entry without another owner prompt.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, S-77, S-78 and Orchestration handover. Acceptance Criteria and Test Plan, AC-05.
+EVIDENCE: S-77 records the handover before starting the replacement, while `plugins/vh-adlc/references/authority.md:274-284` requires the ledger to name the exact fresh session before it writes. The procedure gives no order for binding that identity or reconciling a launch that succeeded but returned no confirmation. If the first replacement began writing and the orchestrator reassigns the entry to a second, the original worker's archive proves nothing about whether the first replacement stopped. The reservation helper verifies the supplied operation and stop attestation, but does not check the host session (`plugins/vh-adlc/scripts/ownership/handoff.ts:26-54`).
+PROPOSAL: Start the replacement read-only, bind the observed host session ID to the handover, and verify that the archived worker is still the writer being replaced before enabling writes. Reconcile an uncertain start against that same ledger entry before starting or authorizing another session.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary. Scope. Design, Admission (S-71), Suspending (S-73), and Project procedure fields.
+EVIDENCE: S-71 checks the running count only before a start. S-73 lets a blocked session remain live during the grace period, and `plugins/vh-adlc/references/orchestrate.md:156` tells dependent sessions as soon as a blocker clears. With a limit of three, the orchestrator can admit a third runnable session while a fourth waits for a merge. If the merge lands before that fourth session is suspended, all four become runnable without another admission check.
+PROPOSAL: Apply the running limit when a live session returns from a blocker as well as when a new one starts. Keep newly unblocked work queued until it has a slot, and check this case at the configured limit.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Status pass (S-80) and Suspending (S-77).
+EVIDENCE: The periodic status pass runs only while a sub-session is active (`plugins/vh-adlc/references/orchestrate.md:129`). Suspended blockers are checked on the next pass (`plugins/vh-adlc/references/orchestrate.md:193-195`). Once every sub-session is archived, an external dependency merge can leave the orchestrator with no active worker, incoming report or admission to trigger that pass.
+PROPOSAL: Keep blocker checks due while the ledger contains suspended work waiting on external state. Exercise the case where the last live sub-session is archived and its dependency merges without an owner message.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary. Design, Glossary (Pending owner conversation), S-74, S-79 and S-82.
+EVIDENCE: The glossary checks whether the owner wrote after the worker's last report. S-74 itself asks for a new handoff report. If the owner wrote just before that report and the exchange is still open, the report moves the cutoff past the owner's message. S-82 can then allow the archive even though the summary promises to preserve an active conversation.
+PROPOSAL: Track whether the owner exchange has been resolved or explicitly moved to the ledger. A handoff report alone should leave that state unchanged.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Admission (S-72), Glossary (Suspended), and Suspending (S-75 and S-77).
+EVIDENCE: S-72 requires queued work to wait as a suspended item with a handoff. The glossary requires a suspended worker to have sent that handoff and been archived. A fourth new item queued under the default cap has never had a worker, branch or worktree, so it cannot produce that record or resume through S-77.
+PROPOSAL: Keep a ledger entry for never-started work and send it through normal admission when a slot opens. Require a suspension handoff only for work that already had a session.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter goal. Context, Owner summary. Acceptance Criteria and Test Plan, AC-01 through AC-05.
+EVIDENCE: The five targeted package checks passed on the export. They exercise text and structure, so they can pass even if the host archives during an owner conversation, loses the worktree or fails to resume suspended work. The pinned `conventions/testing.md`, under Test against the real system, requires proof through the state the user ends in. No Test Plan row exercises that state.
+PROPOSAL: Keep the package checks and add a small manual scenario on a supported host. Check that finished work closes in the same turn, suspended work preserves a dirty worktree and resumes from it, and owner activity or exhausted capacity holds the appropriate action.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Project procedure fields, Incident and Test changes. Test Plan, AC-03 and AC-04.
+EVIDENCE: In a scratch copy, the AC-03 tests passed with `Running-session limit` moved out of the field list and incident 17 mapped only to S-07. The tests search for field names across the whole reference and accept any existing incident ID (`tests/vh-adlc/check.test.ts:760-772`). The existing manifest check accepts any version different from the default branch's (`tests/vh-adlc/check.test.ts:226-234`), so a patch bump or downgrade can pass AC-04's proof.
+PROPOSAL: Check each field in the project procedure list and assert the specified IDs for incident 17. Compare both manifest versions against the actual default-branch version and require the next minor.
 
 ## Sources
 
