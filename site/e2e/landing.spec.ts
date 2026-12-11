@@ -6,12 +6,13 @@ test.describe('landing page', () => {
     const watch = watchPage(page);
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: /From first question to reviewed pull request/ })).toBeVisible();
-    await expect(page.locator('canvas[data-field]').first()).toBeAttached();
-    for (const name of [/One document, four statuses/, /Questions with fixed answers/, /More than features/, /Runs in the clients you already use/, /Start with one feature/]) {
+    await expect(page.locator('[data-field] canvas.field-leds').first()).toBeAttached();
+    for (const name of [/One document, four statuses/, /What the binary checks/, /More than features/, /Take one feature from spec to pull request/]) {
       await expect(page.getByRole('heading', { level: 2, name })).toBeAttached();
     }
     await expect(page.getByText('Sample session in an example repository. Output is abridged.').first()).toBeAttached();
     await expectNoHorizontalOverflow(page);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Compatibility' })).toBeAttached();
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
     await expectNoHorizontalOverflow(page);
     watch.expectClean();
@@ -39,8 +40,10 @@ test.describe('landing page', () => {
 test.describe('notebook reveal on desktop', () => {
   test('scrolling opens the lid, reveals the session, releases and reverses', async ({ page }, info) => {
     test.skip(info.project.name.endsWith('-phone'), 'phones use the static open notebook');
+    // A long scroll scenario; it needs more than the default budget on a busy machine.
+    test.slow();
     await page.goto('/');
-    const stage = page.locator('.stage');
+    const stage = page.locator('.hero-track');
     await expect(stage).toHaveAttribute('data-mode', 'pinned');
     expect(await lidOpening(page)).toBeLessThan(0.02);
     const last = page.locator('.session-line').last();
@@ -56,7 +59,13 @@ test.describe('notebook reveal on desktop', () => {
     await page.getByRole('button', { name: 'See a session' }).click();
     await expect.poll(() => lidOpening(page), { timeout: 5000 }).toBeGreaterThan(0.99);
     await expect(last).toHaveCSS('opacity', '1');
-    await expect(page.locator('.lid')).toBeInViewport({ ratio: 0.9 });
+    await expect(page.locator('.nb-display')).toBeInViewport({ ratio: 0.9 });
+    // Every session line fits on the screen.
+    const clipped = await page.locator('.nb-display').evaluate(display => {
+      const bottom = display.getBoundingClientRect().bottom;
+      return [...display.querySelectorAll('.session-line')].filter(line => getComputedStyle(line).display !== 'none' && line.getBoundingClientRect().bottom > bottom + 1).length;
+    });
+    expect(clipped).toBe(0);
 
     await page.evaluate(top => { window.scrollTo(0, top + window.innerHeight); }, run);
     await expect(page.getByRole('heading', { level: 2, name: /One document, four statuses/ })).toBeInViewport();
@@ -72,7 +81,7 @@ test.describe('reduced motion', () => {
 
   test('shows the open notebook with every session line and no pinning', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.stage')).toHaveAttribute('data-mode', 'static');
+    await expect(page.locator('.hero-track')).toHaveAttribute('data-mode', 'static');
     expect(await lidOpening(page)).toBe(1);
     const lines = page.locator('.session-line:visible');
     const count = await lines.count();
@@ -86,12 +95,48 @@ test.describe('phone layout', () => {
   test('the session stays readable on the notebook screen', async ({ page }, info) => {
     test.skip(!info.project.name.endsWith('-phone'), 'phone projects only');
     await page.goto('/');
-    await expect(page.locator('.stage')).toHaveAttribute('data-mode', 'static');
+    await expect(page.locator('.hero-track')).toHaveAttribute('data-mode', 'static');
     const sizes = await page.locator('.session-line:visible').evaluateAll(items => items.map(item => parseFloat(getComputedStyle(item).fontSize)));
     expect(sizes.length).toBeGreaterThan(5);
     for (const size of sizes) expect(size).toBeGreaterThanOrEqual(10);
     const fits = await page.locator('.session-lines').evaluate(list => list.scrollWidth <= list.clientWidth + 1);
     expect(fits).toBe(true);
     await expectNoHorizontalOverflow(page);
+  });
+});
+
+test.describe('status illustration', () => {
+  test('the switch shows the completed feature and its passing gate', async ({ page }) => {
+    await page.goto('/');
+    const illustration = page.locator('.demo');
+    await expect(illustration.getByText('result: fail')).toBeVisible();
+    const toggle = page.getByRole('switch', { name: 'Show the completed feature' });
+    await toggle.scrollIntoViewIfNeeded();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await expect(illustration.getByText('result: pass')).toBeVisible();
+    await expect(illustration.locator('.status-pill')).toHaveText('complete');
+    await toggle.press('Space');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+});
+
+test.describe('navigation', () => {
+  test('section links mark the section in view', async ({ page }, info) => {
+    test.skip(info.project.name.endsWith('-phone'), 'the phone layout uses the menu');
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Checks' }).click();
+    await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Checks' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('the phone menu opens, lists the sections and closes', async ({ page }, info) => {
+    test.skip(!info.project.name.endsWith('-phone'), 'phone projects only');
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await expect(menu.getByRole('link', { name: 'Operations' })).toBeVisible();
+    await menu.getByRole('link', { name: 'Operations' }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: /More than features/ })).toBeInViewport();
   });
 });

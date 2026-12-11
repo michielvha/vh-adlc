@@ -1,7 +1,8 @@
 # vh-adlc website
 
-The landing page at `/` and the user documentation under `/docs`. The documentation is built
-from the repository's [docs/](../docs) folder with [vhcopress](https://github.com/vhco-pro/vhcopress)
+The landing page at `/` follows the VH & Co product landing template (its tokens, type scale,
+notebook reveal, lit-dot backgrounds and section order). The user documentation under `/docs` is
+built from the repository's [docs/](../docs) folder with [vhcopress](https://github.com/vhco-pro/vhcopress)
 and served from Cloudflare Workers Static Assets.
 
 ## What gets published
@@ -33,7 +34,8 @@ taken.
 `bun run verify` is the verification path. It needs the Playwright browsers once per machine:
 `bunx playwright install chromium firefox`. The checks run in Chromium and Firefox at a desktop
 size and a phone size. They cover the landing page, the notebook reveal (initial, midpoint, open,
-release and reverse), reduced motion, phone legibility, the docs index, a deep link after reload,
+release and reverse, with every session line on the screen), the status illustration's switch,
+the section navigation and the phone menu, reduced motion, phone legibility, the docs index, a deep link after reload,
 rewritten links, unpublished pages and the docs theme switch. The site has no account or backend,
 so the repository's `docs/` folder is its fixture.
 

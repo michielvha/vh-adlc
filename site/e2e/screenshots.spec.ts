@@ -12,9 +12,9 @@ test.describe('review captures', () => {
     await page.goto('/');
     await page.waitForTimeout(400);
     await page.screenshot({ path: name('landing-hero') });
-    const pinned = await page.locator('.stage').getAttribute('data-mode') === 'pinned';
+    const pinned = await page.locator('.hero-track').getAttribute('data-mode') === 'pinned';
     if (pinned) {
-      const run = await page.locator('.stage').evaluate((element: HTMLElement) => element.offsetHeight - window.innerHeight);
+      const run = await page.locator('.hero-track').evaluate((element: HTMLElement) => element.offsetHeight - window.innerHeight);
       await page.evaluate(top => { window.scrollTo(0, top); }, run * 0.5);
       await page.waitForTimeout(300);
       await page.screenshot({ path: name('landing-midpoint') });
@@ -22,7 +22,7 @@ test.describe('review captures', () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: name('landing-open') });
     } else {
-      await page.locator('.laptop').scrollIntoViewIfNeeded();
+      await page.locator('.nb-stage').scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       await page.screenshot({ path: name('landing-notebook') });
     }
@@ -44,7 +44,7 @@ test.describe('review captures', () => {
     const context = await browser.newContext({ ...info.project.use, deviceScaleFactor: 2, reducedMotion: 'reduce' });
     const page = await context.newPage();
     await page.goto('/');
-    await page.locator('.laptop').scrollIntoViewIfNeeded();
+    await page.locator('.nb-stage').scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${dir}/${info.project.name}-reduced-motion.png` });
     await context.close();
