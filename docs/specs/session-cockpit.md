@@ -142,6 +142,52 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-11 | R-1 | spec | `b48600628141c70146e4752574936b5cc7fd7e35` | claude-opus-5.5 | procedural | Advisory pass via GitHub Copilot. Five should-fix findings and one nit. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Overview; Design > Host support at the start of this draft (Codex desktop row); Acceptance Criteria AC-06; Test Plan AC-06
+EVIDENCE: Design says "Idle commands require owner confirmation through a host or local control that the agent cannot exercise on the owner's behalf" and names the Codex in-app browser as the route for the panel. The cited Browser documentation (https://learn.chatgpt.com/docs/browser, "Computer Use in the browser") says: "Computer Use lets ChatGPT Work or Codex operate the built-in browser directly. The selected experience can open pages, click, type, inspect rendered state". The agent also opens the page, so it holds the "ephemeral per-launch access" credential. Claude's mods overview says Claude "can install and hot reload" a mod in the session, and that a mod can "submit a prompt as if you had typed it". The document names no control on Codex desktop that the agent cannot operate. An implementer who puts the arm and confirm buttons in the browser panel lets the agent arm metered renewals or a lossy compaction for the owner. The AC-06 row would then fail on Codex. Either the boundary is broken, or the Codex "Candidate" for Compact when idle cannot be met.
+PROPOSAL: For each host, name the consent surface and why the agent cannot drive it. On Codex desktop, this could be an OS dialog or a host approval prompt outside the built-in browser. If no such surface exists, mark Codex idle actions unavailable and say so in the Owner summary and the host table.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Idle policies (Keep warm); Test Plan AC-03; Acceptance Criteria AC-03
+EVIDENCE: The Keep warm rules require that the action "reads and renews the same prefix using the same session, model and provider" and is constrained to "renewal without tools". The AC-03 row says "Verify the request carries no tools". The cited Claude prompt caching page says: "Prompt caching covers the full prefix: `tools`, `system`, and `messages` (in that order)" and "Cache hits require 100 percent identical prompt segments". A Claude Code session's prefix includes its tool definitions, so a request that carries no tools cannot read that prefix. Keep warm also says to "Stop on a miss, cache write". When the breakpoint moves forward, a successful renewal usually writes the small appended suffix. Read literally, the proof fails a correct same-prefix renewal, and the stop rule ends the policy after its first success.
+PROPOSAL: Change "no tools" to "the same tool definitions with tool use disabled or rejected, and no tool executed". Define a renewal as a full read of the prior prefix, with any write limited to the appended suffix, and stop only on a prefix miss or a write that exceeds that suffix.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-05; Test Plan AC-05, AC-06; Design > Idle policies ("Disable/uninstall withdraws consent and stops the adapter")
+EVIDENCE: AC-05 promises "Disable and uninstall stop future dispatch". The AC-05 row races activity, approvals, controllers and reconnects but never disables or uninstalls while a policy is armed. The AC-06 row checks "Upgrade and uninstall the plugin, exercise global stop and reset" only for continued core vh-adlc use. On Codex, the design may start a separate loopback renderer, and uninstalling a Codex plugin runs no plugin code. Such a process could keep sending App Server compaction or renewal requests after removal, and both rows would still pass.
+PROPOSAL: Add an AC-05 proof step on each host: arm a policy, disable it and then uninstall it with an idle period due, and observe that no further host request or receipt appears. In Design, name the mechanism that stops any detached process.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context > Background; Design > Idle policies (Compact when idle, storage paragraph); Acceptance Criteria AC-04
+EVIDENCE: Background says "Preserve the active session's existing handoff references through compaction when available", and Compact when idle says "Preserve references to the vh-adlc work item, current branch and next known action outside the model context." `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md` says "Use no tools", says it returns one Markdown block in the reply, and says "The user chooses whether and where to save the note". It stores no reference outside the context. The storage paragraph then says "Store only bound session identifiers, policy state, structured counters and outcomes", which leaves out the work item, branch and next action. One implementer would store those references in cockpit state, and another would store nothing. AC-04's continuity result ("can continue its vh-adlc work") depends on which one is built.
+PROPOSAL: State where the work item, branch and next action come from, for example the binary's `next` or `fresh` output or the Git checkout, and add them to the stored fields. Otherwise, drop the preservation requirement and rely on native history.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-07; Design > Measuring whether it helps; Context > Owner summary
+EVIDENCE: AC-07 reads "a matched comparison shows whether the maintenance action and next turn together reduce usage or latency". It is a report criterion, and the standard warns that "A criterion whose subject is a report ... can go green while the problem remains." No rule says what happens to a policy/host combination whose comparison shows higher total usage or lost continuity. A Keep warm that costs the user more than it saves would still ship and be offered.
+PROPOSAL: Add an end state: a policy/host combination is offered only when its matched comparison shows a net benefit without lost continuity. Otherwise it stays unavailable and shows the measured reason. Summarize that rule in the Owner summary.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: nit
+WHERE: Design > Host support at the start of this draft; Sources (mods entry)
+EVIDENCE: The document says "Claude documents native panes through mods and calls the module API early access", and Sources lists an "early-access hook API". The cited changelog (https://claude.com/changelog/claude-code-mods) is marked "Generally available Oct 1, 2026". The mods overview refers to early access only in the past ("If you set `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` during early access, remove it") and says mods work in "the Code tab of the Claude Desktop app ... from v2.1.286".
+PROPOSAL: Describe mods as generally available. Cite the mods overview and the minimum desktop version.
+
 
 ## Sources
 
