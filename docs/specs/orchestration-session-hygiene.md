@@ -15,6 +15,7 @@ covers:
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
   - docs/reference/compatibility.md
+  - AGENTS.md
 ---
 
 # Plan: Orchestration session hygiene
@@ -50,8 +51,9 @@ With this feature:
 - A sub-session whose loop context reports `plugin.stale` is suspended at once, without waiting for a
   status pass or a batched archive approval. It still writes nothing: it sends its handoff by message.
 - The orchestrator runs at most three sub-sessions with runnable work at a time, or the project's
-  `Running-session limit`. The limit also holds when a live session's blocker clears: with no free slot,
-  that session is suspended. Queued work waits in the ledger, as a handoff when it already had a session.
+  `Running-session limit`. The limit also holds when a live session's blocker clears: the orchestrator
+  checks for a free slot before it tells that session anything, and with no free slot it suspends the
+  session instead. Queued work waits in the ledger, as a handoff when it already had a session.
   Status passes keep running while suspended work waits, so a cleared blocker is seen even when no
   session is live.
 - Every status pass checks each live sub-session against these rules and acts on them in that turn.
@@ -60,8 +62,9 @@ With this feature:
 
 - The owner's request to orchestrate counts as the handover of a suspended feature. A fresh session that
   resumes a sub-session the same orchestrator suspended takes the feature over without the owner saying so
-  in that session. It stays read-only until the ledger entry records the suspension, the archive and the
-  handover to its own host session ID. Any other change
+  in that session. It stays read-only until the orchestrator messages it that its ledger entry is ready,
+  naming its host session ID, and the entry records the suspension, the archive and the handover to that
+  ID. Any other change
   of writer still needs the owner in the receiving session (OQ-1, answered by the owner on 2026-12-11).
 
 What stays: the forge check before a work-finished archive, and the rule that an archive keeps the
@@ -70,10 +73,28 @@ worktree, branch and uncommitted changes.
 Planned proof is the package checker's sentence, glossary, field, incident and authority checks, and a
 recorded version comparison. Nothing here has run in a live workstream; that scenario is deferred (D-01).
 
-The handover departs from the pinned central `conventions/delivery.md` (One writer per feature), which
-says another session takes over only after the owner confirms the earlier writer has stopped. This
-feature treats the owner's request to orchestrate as that confirmation, given in advance for the bounded
-case. The central page needs the same exception; that change belongs in the conventions repository.
+The central `conventions/delivery.md` (One writer per feature) says another session takes over only after
+the owner confirms the earlier writer has stopped. This feature treats the owner's request to orchestrate
+as that confirmation, given in advance for the bounded case. The central page names that exception from
+`vhco-pro/docs` revision `bde4301` on, and this repository's `AGENTS.md` pins a revision that carries it
+(R-2 F-03).
+
+### Follow-up after implementation review R-2
+
+The first implementation merged in #300. Implementation review R-2 met AC-01 to AC-04, found AC-05's
+test too weak to fail when the authority text was weakened, and raised four should-fix findings. This
+revision answers them:
+
+- F-01: the orchestrator starts the fresh session before it can record that session's host ID, so a
+  session that read its entry at once found it incomplete and would ask the owner. The fresh session now
+  waits read-only for a ready message that names it, and reads its entry only after that (S-77, S-78
+  and the authority paragraph).
+- F-02: the status pass told dependents a blocker had cleared before admission checked the running
+  cap. Admission now comes first (S-20 and S-83).
+- F-03: the `AGENTS.md` pin moves to a conventions revision that carries the handover.
+- F-04: R-1 reviewed `d3b14d17`, which the squash merge of #300 left outside main's history, so
+  `vh-adlc fresh` reports it unreachable. This revision gets a fresh advisory review, which is the basis
+  for acceptance, and the follow-up lands by merge commit so the commits its reviews name stay reachable.
 
 ### Background
 
@@ -112,19 +133,20 @@ support; the rules are procedure text, as the rest of the orchestration referenc
 
 ### Required sentences
 
-Each is stated exactly in the reference, under the section its heading names. S-18, S-25, S-30, S-31,
+Each is stated exactly in the reference, under the section its heading names. S-18, S-20, S-25, S-30, S-31,
 S-36, S-37, S-45, S-55 and S-57 replace the sentences with those IDs; the rest are new. IDs S-64, S-66, S-67, S-69 and S-70 stay
 unused.
 
 **Admission** (`## Admission`):
 
 - S-71: Before every start, count the workstream's running sub-sessions, those with runnable work, and start none that would bring the count above the running-session limit, three unless the project procedure sets another.
-- S-83: When a recorded blocker clears for a live sub-session and the running-session limit has no free slot, suspend that sub-session instead of telling it to continue, so newly unblocked work waits in the queue like any other.
+- S-83: When a recorded blocker clears for a live sub-session, check the running-session limit before telling that sub-session anything, and when the limit has no free slot, record the cleared blocker and suspend the sub-session instead of telling it to continue, so newly unblocked work waits in the queue like any other.
 - S-72: Queued work waits in the workstream ledger, as a suspended item with its handoff when it already had a session and as an entry admission starts when it never had one, never as an idle session.
 
 **Status pass** (`## Status pass`):
 
 - S-18: Run a status pass before every admission, after every sub-session report, and at least every 2 hours while any sub-session is active or the workstream ledger holds suspended work, unless the project procedure sets another interval.
+- S-20: For every recorded blocker, read its PR or issue state with the forge CLI, and when it clears, tell each dependent session only after Admission has checked the running-session limit for it.
 - S-80: Each status pass checks every live sub-session against the Close-out, Suspending and Plugin upgrades rules and acts in the same turn: it archives the finished, suspends the idle and the stale, and records the rest.
 
 **Suspending** (`## Suspending`):
@@ -133,8 +155,8 @@ unused.
 - S-74: To suspend a sub-session, message it to write its handoff and report it, then archive it under the Close-out rules for a suspended session.
 - S-75: The handoff names the branch and its head commit, the worktree, any slot or other provisioned resource, the evidence paths, what is done, what is left in order, and what it waits on.
 - S-76: A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
-- S-77: The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; when the blocker clears it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
-- S-78: A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session stays read-only until that entry records the suspension, the archive and the handover to its own host ID, and any other change of writer still needs the owner in the receiving session.
+- S-77: The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; when the blocker clears it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry and messages that session that its entry is ready, naming its host ID, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
+- S-78: A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session waits read-only for the orchestrator's message that the entry is ready and names its own host ID, then stays read-only until that entry records the suspension, the archive and the handover to its own host ID, and any other change of writer still needs the owner in the receiving session.
 - S-79: An owner question suspends its sub-session: the question joins the batched owner questions and the status pass table beside the suspended item, and no session stays open for it.
 
 **Communication and stops** (`## Communication and stops`):
@@ -168,7 +190,10 @@ orchestrate is the handoff for one case only: a fresh session the orchestrator s
 sub-session the same orchestrator suspended, for the same feature, once the ledger records the suspension,
 the archive and the handover. The orchestrator starts the fresh session first and then records its host
 session ID and the handover in the ledger entry; when the start's result is unknown it lists the host's
-sessions and settles that entry before starting or naming another. The fresh session stays read-only
+sessions and settles that entry before starting or naming another. Once the entry is settled, the
+orchestrator messages the fresh session that its entry is ready and names its host ID. The fresh session
+waits read-only for that message and reads the entry only after it arrives, so it never finds the entry
+before its own host ID is in it. It then stays read-only
 until the brief's ledger entry names its own host ID and the host shows the suspended session archived, and where the repository uses reservations it runs the existing transfer
 with the ledger entry as the approval, the archive as the stop and the kept worktree as the preserved
 work. A session another orchestrator suspended, a different feature or a session the host does not show
@@ -190,8 +215,11 @@ Incident 17 records the 2026-12-11 session list and names S-55, S-71, S-73, S-79
 of this document's sentences is in its section with exact spelling, that the glossary rows above are in
 the reference's glossary, that the reference names the eleven project procedure fields, and that seventeen
 incidents map to existing IDs. An authority check asserts the handover paragraph and its three bounds
-(same orchestrator, same feature, ledger record) and that the request is the owner's handoff; the resume
-skill must name the handover. The field check reads the project procedure list itself, and incident 17
+(same orchestrator, same feature, ledger record), the wait for the ready message, and that the request is
+the owner's handoff; the resume skill must name the handover. It matches each of those as a whole
+sentence of the Handoff section and the whole grant clause of the orchestration row, so a mutation that
+makes the ledger record optional, drops the ready message or excludes the handover from the grant fails
+(R-2 AC-05). The field check reads the project procedure list itself, and incident 17
 must name exactly its IDs. The archive rules' replace-by-ID check moves from S-36, which this document
 replaces, to S-02.
 
@@ -199,29 +227,29 @@ replaces, to S-02.
 
 The rules apply to every sub-session in the ledger once the orchestrator runs the release that carries
 them. Sessions the release makes stale are suspended under the new S-30. Reverting the commit restores the
-old text in the next release. Both manifests move to 0.49.0.
+old text in the next release. Both manifests moved to 0.49.0 in #300; the R-2 follow-up moves them to
+0.50.0. The follow-up lands by merge commit, never a squash, so every commit its Review Log names stays
+in main's history.
 
 ## Acceptance Criteria
 
-- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
-      Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000` on main at `422c02ce`, Linux: 97 pass, 0 fail, including the merged sentence check, the exact-spelling check and the missing-S-80, S-82 and old-S-55 cases. Full plugin suite `bun test tests/vh-adlc --parallel --timeout 300000` under Bun 1.4.5 (CI's pin) at `c3c5f1c5`, Linux: 5029 pass, 30 skip, 0 fail. Limitations: text checks only; the live scenario is D-01.
-- [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
-      Evidence: the same run at `422c02ce`: the session hygiene glossary test passes, and deleting each of its three rows reports that row. Limitations: none beyond AC-01's.
-- [x] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
-      Evidence: the same run at `422c02ce`: the eleven fields are lines of the project procedure list, moving `Running-session limit` out of it fails, seventeen incidents map to existing IDs, and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
-- [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
-      Evidence: recorded comparison: both manifests read 0.48.0 at `ad6c708e`, the default branch before the merge, and 0.49.0 at `422c02ce`: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
-- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
+- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+- [ ] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
+- [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's.
+- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+- [ ] AC-06: The repository's `AGENTS.md` pins a `vhco-pro/docs` revision whose `conventions/delivery.md` names the orchestration handover under One writer per feature.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/check.test.ts`: the merged sentence check and an exact-spelling check over this document's sentences; a copy without S-80 reports `["S-80"]`, and a copy whose S-82 drops "pending owner conversation" fails. |
+| AC-01 | `tests/vh-adlc/check.test.ts`: the merged sentence check and an exact-spelling check over this document's sentences; a copy without S-80 reports `["S-80"]`, a copy whose S-82 drops "pending owner conversation" fails, a copy of S-78 without the ready message fails, and a copy of S-20 that tells dependents before Admission fails. |
 | AC-02 | `tests/vh-adlc/check.test.ts`: each row is in `## Glossary`; deleting one reports it. |
 | AC-03 | `tests/vh-adlc/check.test.ts`: each of the eleven fields is a `- \`Field\`:` line of the project procedure list, a field moved out of the list fails, the incident check expects seventeen rows, and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. |
-| AC-04 | `tests/vh-adlc/check.test.ts`, the existing manifest checks, plus a recorded comparison with `origin/main` fetched: both manifests have its major, its minor plus one and patch 0; anything else fails. |
-| AC-05 | `tests/vh-adlc/check.test.ts`: the Handoff section holds the paragraph with each bound and the statement that the request is the owner's handoff; removing any one fails, the orchestration row names the handover, and the resume skill names it. |
+| AC-04 | `tests/vh-adlc/check.test.ts`, the existing manifest checks, plus a recorded comparison with `origin/main` fetched: both manifests have its major, its minor plus one and patch 0 (0.49.0 to 0.50.0); anything else fails. |
+| AC-05 | `tests/vh-adlc/check.test.ts`: the Handoff section holds each bound, the ready-message wait and the statement that the request is the owner's handoff as whole sentences, and the orchestration row holds the whole grant clause; the resume skill names the handover. Each of these mutations fails the check: the ledger record made optional, the ready message removed, the same-orchestrator bound removed, and the handover excluded from the row's grant. |
+| AC-06 | `tests/vh-adlc/check.test.ts`: the `AGENTS.md` pin is a full 40-character revision, and a recorded check that `git merge-base --is-ancestor bde4301 <pin>` succeeds in a `vhco-pro/docs` clone and that `conventions/delivery.md` at the pin contains `orchestration handover`. |
 
 ## Tasks
 
@@ -233,6 +261,10 @@ old text in the next release. Both manifests move to 0.49.0.
       Evidence: both manifests at 0.49.0 and the compatibility note in `docs/reference/compatibility.md`; see AC-04.
 - [x] T4 `plugins/vh-adlc/references/authority.md` - the orchestration handover and its row grant, with the T1 authority check passing (AC-05)
       Evidence: the authority check passes at `4fc135b5` and `422c02ce`; see AC-05.
+
+- [ ] T5 `tests/vh-adlc/check.test.ts` - whole-sentence authority checks and the four AC-05 mutations, plus the S-20 and S-78 mutations; they fail on the current reference (AC-01, AC-05)
+- [ ] T6 `plugins/vh-adlc/references/orchestrate.md` and `plugins/vh-adlc/references/authority.md` - S-20, S-77, S-78, S-83 and the ready-message wait; the T5 checks pass (AC-01, AC-05)
+- [ ] T7 `AGENTS.md`, the pinned docs links and both manifests - the conventions pin at a revision carrying `bde4301`, and 0.50.0 (AC-04, AC-06)
 
 ## Open Questions
 
