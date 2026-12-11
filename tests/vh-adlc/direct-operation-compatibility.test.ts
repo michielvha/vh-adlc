@@ -105,6 +105,13 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     ]) expect(cleanup).toContain(requirement);
     current = current.slice(0, start) + current.slice(end);
   }
+  // Orchestration session hygiene (docs/specs/orchestration-session-hygiene.md) adds the orchestration
+  // handover to resume's same-feature handoff rule.
+  if (name === "resume") {
+    const handover = ", except the orchestration\nhandover in `references/authority.md` (Handoff), where the owner's request to orchestrate is that\nconfirmation.";
+    expect(current).toContain(handover);
+    current = current.replace(handover, ".");
+  }
   const prefix = current.slice(current.indexOf("## Generic intake"), current.indexOf("The plugin directory is two levels"));
   expect(prefix).toBe("## Generic intake\n\nFor generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.\n\n");
   // A newer baseline can include sections the test checks separately above.
