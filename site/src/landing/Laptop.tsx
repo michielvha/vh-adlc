@@ -1,43 +1,54 @@
 import { Session } from './Session';
 
 const rows: [string, number][][] = [
-  [['esc', 1.5], ['F1', 1], ['F2', 1], ['F3', 1], ['F4', 1], ['F5', 1], ['F6', 1], ['F7', 1], ['F8', 1], ['F9', 1], ['F10', 1], ['F11', 1], ['F12', 1], ['', 1]],
-  [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['delete', 1.5]],
-  [['tab', 1.5], ['Q', 1], ['W', 1], ['E', 1], ['R', 1], ['T', 1], ['Y', 1], ['U', 1], ['I', 1], ['O', 1], ['P', 1], ['[', 1], [']', 1], ['\\', 1]],
-  [['caps', 1.8], ['A', 1], ['S', 1], ['D', 1], ['F', 1], ['G', 1], ['H', 1], ['J', 1], ['K', 1], ['L', 1], [';', 1], ["'", 1], ['return', 1.7]],
-  [['shift', 2.3], ['Z', 1], ['X', 1], ['C', 1], ['V', 1], ['B', 1], ['N', 1], ['M', 1], [',', 1], ['.', 1], ['/', 1], ['shift', 2.3]],
-  [['fn', 1], ['ctrl', 1], ['opt', 1], ['cmd', 1.25], ['', 5.2], ['cmd', 1.25], ['opt', 1], ['', 3.1]],
+  [['esc', 1.5], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1]],
+  [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['', 1.5]],
+  [['', 1.5], ['Q', 1], ['W', 1], ['E', 1], ['R', 1], ['T', 1], ['Y', 1], ['U', 1], ['I', 1], ['O', 1], ['P', 1], ['[', 1], [']', 1], ['\\', 1]],
+  [['', 1.8], ['A', 1], ['S', 1], ['D', 1], ['F', 1], ['G', 1], ['H', 1], ['J', 1], ['K', 1], ['L', 1], [';', 1], ["'", 1], ['', 1.7]],
+  [['', 2.3], ['Z', 1], ['X', 1], ['C', 1], ['V', 1], ['B', 1], ['N', 1], ['M', 1], [',', 1], ['.', 1], ['/', 1], ['', 2.3]],
+  [['fn', 1], ['', 1], ['', 1], ['', 1.25], ['', 5.2], ['', 1.25], ['', 1], ['', 3.1]],
 ];
 
-/** A notebook drawn in CSS. Its lid opens with --open (0 to 1), set by the hero scroll. */
+/**
+ * A notebook built in CSS 3D. The stage's --p (0 closed, seen from above; 1 open, seen from
+ * the front) drives the camera, the hinge and the lid. --tx and --ty tilt it towards the pointer
+ * near the end of the reveal.
+ */
 export function Laptop() {
   return (
-    <div className="laptop">
-      <figure className="lid">
-        <div className="lid-face">
-          <div className="lid-notch" aria-hidden="true" />
-          <div className="screen">
-            <Session />
-          </div>
-        </div>
-        <figcaption className="sr-only">Sample session in an example repository. Output is abridged.</figcaption>
-      </figure>
-      <div className="lid-edge" aria-hidden="true" />
-      <div className="base" aria-hidden="true">
-        <div className="hinge" />
-        <div className="deck">
-          <div className="grille" />
-          <div className="keyboard">
-            {rows.map((row, r) => (
-              <div className={`key-row${r === 0 ? ' is-fn' : ''}`} key={r}>
-                {row.map(([label, grow], k) => <span className="key" style={{ flexGrow: grow }} key={k}>{label}</span>)}
+    <div className="nb-stage">
+      <div className="nb-scene">
+        <div className="nb-device">
+          <figure className="nb-lid">
+            <div className="nb-lid-top" aria-hidden="true" />
+            <div className="nb-display">
+              <div className="nb-content"><Session /></div>
+              <div className="nb-screen-off" aria-hidden="true" />
+              <div className="nb-glare" aria-hidden="true" />
+            </div>
+            <div className="nb-notch" aria-hidden="true"><i /></div>
+            <div className="nb-glow" aria-hidden="true" />
+            <figcaption className="sr-only">Sample session in an example repository. Output is abridged.</figcaption>
+          </figure>
+          <div className="nb-base" aria-hidden="true">
+            <div className="nb-deck">
+              <div className="nb-grille" />
+              <div className="nb-keyboard">
+                {rows.map((row, r) => (
+                  <div className={`nb-row${r === 0 ? ' is-fn' : ''}`} key={r}>
+                    {row.map(([label, grow], k) => <span className="nb-key" style={{ flexGrow: grow }} key={k}>{label}</span>)}
+                  </div>
+                ))}
               </div>
-            ))}
+              <div className="nb-grille" />
+            </div>
+            <div className="nb-trackpad" />
+            <div className="nb-deck-shade" />
+            <div className="nb-front"><i /></div>
           </div>
-          <div className="grille" />
         </div>
-        <div className="trackpad" />
       </div>
+      <div className="nb-shadow" aria-hidden="true" />
     </div>
   );
 }
