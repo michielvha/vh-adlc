@@ -18,7 +18,7 @@ The file lives in the repository's feature root. Your `AGENTS.md` names it with 
 
 ```mermaid
 flowchart TB
-  fm["Frontmatter<br/>status, goal, issue, covers, branch"]
+  fm["Frontmatter<br/>status, goal, issue, branch,<br/>covers (part of the baseline)"]
   subgraph baseline [Normative baseline: changing it needs a new review and acceptance]
     scope[Scope] --> design[Design] --> ac[Acceptance Criteria] --> tp[Test Plan]
   end
@@ -31,7 +31,7 @@ flowchart TB
 | Section | Holds | Who writes it |
 | --- | --- | --- |
 | Frontmatter | `status`, `status_description`, `issue`, `goal`, `covers`, and `branch` once work starts | The agent, through gates |
-| Context | An owner summary of 250 to 400 words, then background with citations | Spec author |
+| Context | An owner summary, usually 250 to 400 words, then background with citations | Spec author |
 | Scope | What is in, what is out, and `Not handled:` lines for stated limits | Spec author |
 | Design | How it works, with `file:line` citations and settled choices | Spec author |
 | Acceptance Criteria | End states `AC-01`, `AC-02` and so on, each ticked only with evidence | Spec author; implementer ticks |

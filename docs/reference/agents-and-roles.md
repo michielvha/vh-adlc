@@ -13,7 +13,7 @@ and the loop roles a repository routes to a host or an external CLI.
 
 | Who | Does | Never does |
 | --- | --- | --- |
-| You, the owner | Answer open questions, accept scope, ask to ship, approve merges, releases and destructive actions | Nothing is delegated that needs your judgement |
+| You, the owner | Answer open questions, accept scope, ask to ship, approve merges, releases and destructive actions | Not applicable |
 | The working session | Runs an operation: spec, tasks, implement, ship and the rest | Review its own work and call it independent |
 | The orchestrator | Starts, steers and closes sub-sessions; keeps the ledger | Change a feature status or write a claimed feature document |
 | A sub-session | Runs one work item's operations in its own worktree | Write the ledger; it reports to the orchestrator |

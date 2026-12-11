@@ -223,6 +223,11 @@ Use `vh-adlc-blog promote <project or article>` for promotion drafts.
 6. The handoff reports rendered checks on desktop and phone in each theme, or says why they are
    unverified.
 
+A shorter new article may record a no-visual exception instead of a treatment. A plain revision changes
+no treatment and only reports presentation gaps; adding visuals to an existing article needs an explicit
+request. Private preview links stay in the owner handoff. When no independent editor can run, the
+handoff says the edit was a self-edit.
+
 Keep personal samples and site-specific frontmatter in the site repository. Publication, commits and
 posting stay outside the operation. The full procedure is in the
 [article reference](../../plugins/vh-adlc/references/blog.md).

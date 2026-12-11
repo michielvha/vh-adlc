@@ -65,7 +65,7 @@ Each column is one gate. A tick means that gate checks the condition.
 | `no_open_questions` | Open Questions has no `### Q` heading left | ✓ | ✓ | ✓ |
 | `test_plan_complete` | Every criterion ID appears in the Test Plan | ✓ | ✓ | ✓ |
 | `spec_review_clean` | The latest spec review is well formed with no blocking finding | ✓ | ✓ | ✓ |
-| `accepted` | The latest acceptance names a clean spec review whose commit has today's normative baseline | ✓ | ✓ | ✓ |
+| `accepted` | The latest acceptance names a clean spec review whose commit has the current normative baseline | ✓ | ✓ | ✓ |
 | `on_feature_branch_if_set` | The document has no `branch`, or you are on it | ✓ | ✓ | ✓ |
 | `tasks_populated` | At least one task line exists | | ✓ | |
 | `all_met` | Every criterion is ticked with evidence, or unticked with a residual | | | ✓ |
@@ -104,7 +104,7 @@ that matches:
 | `planned` | no tasks yet | tasks |
 | `planned` | tasks exist | implement |
 | `in-progress` | a task is open, or covered changes are uncommitted | implement |
-| `in-progress` | the implementation review is stale | review |
+| `in-progress` | the implementation review is missing or stale | review |
 | `in-progress` | the review is not clean, or a criterion is not met | tasks |
 | `in-progress` | everything holds | ship |
 | `blocked` or `parked` | | your decision |

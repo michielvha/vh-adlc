@@ -45,9 +45,10 @@ sequenceDiagram
   A->>A: One revision: applied findings and answers, commit Y
   A->>O: Summary, each finding's disposition, accept item for Y
   O-->>A: accept <feature> at Y
+  A->>A: Append acceptance row naming R-1 at Y
   A->>B: gate planned
   B-->>A: pass
-  A->>A: Acceptance row, status planned, commit with gate line
+  A->>A: Status planned, commit with gate line
 ```
 
 ### The spec review
@@ -73,7 +74,9 @@ what the product is, who uses it, its stage and what is at stake. Without a prof
 production software whose users' data matters.
 
 Three kinds of defect are serious on every product, whatever the profile says: a security defect, a
-data-loss defect and a tenant-isolation defect. The reviewer lists those first.
+data-loss defect and a tenant-isolation defect. Any finding the convention would call blocking,
+including these three, a false fact that changes what gets built and an unmeetable criterion, is rated
+`should-fix` and listed first.
 
 ### What the author does with the findings
 

@@ -142,7 +142,7 @@ Reconstructs where a feature stands and continues the next safe step.
 | Use it when | You come back to a feature, or a session was interrupted. |
 | You give | An issue, a document, a branch or just "continue". |
 | It changes | Nothing until the next operation runs; it then follows that operation's rules. |
-| It stops | When the owning worktree is unusable or the feature has another writer. Missing state is a blocker, never a reason to restart. |
+| It stops | At every decision or acceptance of yours, before ship (which needs your explicit request), and when the owning worktree is unusable or the feature has another writer. Missing state is a blocker, never a reason to restart. |
 
 ```text
 /vh-adlc:vh-adlc-resume https://github.com/OWNER/REPO/issues/42
@@ -337,7 +337,7 @@ product defect.
 
 ### vh-adlc-clean
 
-Frees the space killed runs left behind.
+Frees the space that killed runs left behind.
 
 | | |
 | --- | --- |

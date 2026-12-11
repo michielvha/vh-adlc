@@ -24,7 +24,7 @@ run, an earlier approval or the word "continue" never stands in for one.
 | Tag, release, deploy, restart a shared app, end a live session | Your approval of that exact action |
 | Destructive Git or data operations, history rewrites, credential changes | Your approval of that exact action |
 | Change GitHub issues or labels from triage | Your approval of the exact batch the report shows |
-| Run `vh-adlc clean` | You asked for cleanup, or the session is blocked on space |
+| Run `vh-adlc clean` | You asked for cleanup, the session is blocked on space, or the session's work is done and the dry run shows no failing finding |
 | Work in another repository, account or feature | A new scope decision from you |
 
 The [authority reference](../../plugins/vh-adlc/references/authority.md#what-each-action-needs)
@@ -48,7 +48,7 @@ When you invoke an operation by name, it keeps the publication rights its own co
 
 ## Contract-verified merge
 
-You decide open-ended work. Some changes need no judgement at all: a provider resource that passes its
+You decide open-ended work. Some changes need no judgment at all: a provider resource that passes its
 acceptance suite against the live API, or a dependency update whose checks pass. A repository can let
 the agent merge those without asking you.
 
@@ -70,7 +70,7 @@ operator confirms are:
 
 - the change implements accepted scope and decides no scope, product behavior, UX or design direction;
 - no open question or owner decision is pending on the change, its spec or its PR;
-- correctness needs no security judgement beyond what the checks decide;
+- correctness needs no security judgment beyond what the checks decide;
 - the forge's required checks and branch protection pass on the checked head;
 - every independent review the repository requires is current at that head with no open finding.
 

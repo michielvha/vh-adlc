@@ -14,7 +14,7 @@ Four parties take part, and each has a fixed job.
 | You, the owner | Answer open questions, accept the scope, ask to ship and decide merges. |
 | The agent | Runs the operations: writes the spec, the tasks and the code, and records evidence. |
 | An independent reviewer | Reviews the spec and the implementation at an exact commit, in a separate context. |
-| The `vh-adlc` binary | Answers yes or no before every status change. It never edits anything. |
+| The `vh-adlc` binary | Answers yes or no before every status change. It never edits the feature document or your code. |
 
 ## The lifecycle
 
@@ -52,7 +52,7 @@ the document and Git, asks the binary for the next step and continues from there
 
 ## The binary decides each move
 
-The agent never moves a feature on its own judgement. Every status change follows the same order:
+The agent never moves a feature on its own judgment. Every status change follows the same order:
 
 1. Fetch the default branch, because the binary never fetches.
 2. Run `vh-adlc gate <target-status> <doc>` while the document still has its current status.
@@ -76,7 +76,7 @@ pinned revision.
 - A repository pins a revision in its root `AGENTS.md`.
 - Without a pin, the plugin uses its own pin from
   [knowledge.md](../../plugins/vh-adlc/knowledge.md).
-- Every operation opens its report with the revision it used, for example
+- Every loop operation opens its report with the revision it used, for example
   `Conventions: vhco-pro/docs@ad0abe5 (repository pin, AGENTS.md)`.
 
 The same feature document format and the same gates therefore apply in every repository that pins the

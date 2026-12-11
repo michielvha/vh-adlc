@@ -64,7 +64,7 @@ commit, for example `accept status-json at 4567def`.
 **You decide:** reply with that line, or `hold status-json: <reason>`. Accepting lets the agent build
 this scope on a feature branch. It does not let it push, open a PR or merge.
 
-The binary runs `gate planned`. On a pass the document moves to `planned`.
+The agent records your acceptance and runs `gate planned`; on a pass the document moves to `planned`.
 
 ## 4. Plan the tasks
 
@@ -75,7 +75,7 @@ The binary runs `gate planned`. On a pass the document moves to `planned`.
 The agent adds one-commit tasks in dependency order, each test before the change it checks:
 
 ```markdown
-- [ ] T1 `cmd/status/json_test.go` - the failing test for JSON output (AC-01)
+- [ ] T1 `cmd/status/json_test.go` - the failing test for JSON output; fails because the flag does not exist (AC-01)
 - [ ] T2 `cmd/status/json.go` - add the flag; T1 passes (AC-01)
 ```
 

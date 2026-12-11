@@ -44,7 +44,7 @@ flowchart TB
 | Editing the ledger and archiving finished sub-sessions | Restarting a stopped session, recreating a failed one |
 
 Your request to orchestrate grants exactly these writes: the ledger, dated comments recording your
-answers on work-item issues, its own handoffs in the ledger, and archiving the workstream's sub-sessions
+answers on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions
 under the close-out rules. It never writes a claimed feature document.
 
 ## Admission
@@ -54,15 +54,18 @@ Before starting any work, the orchestrator checks, in this order:
 1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to
    you first.
 2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits.
-3. **Capacity.** `scripts/host/capacity.sh` on the checkout and the temp directory passes. Nothing
+3. **Capacity and live sessions.** `scripts/host/capacity.sh` on the checkout and the temp directory
+   passes, and a start stays within any live-session limit the project sets. Nothing
    overrides `capacity: blocked`, not even an urgent request from you.
 4. **Batch limit.** At most three new sessions per batch, unless the project procedure sets another
    limit.
 5. **Exclusive resources.** One heavy job at a time on each.
 
 Batches ramp up. The next batch starts only when every session in the current one has reported its first
-step, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because
+step or been recorded as pending or failed, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because
 the check reads the one-minute load average, which lags sessions that have not started building yet.
+
+With a project batch limit of nine, the ramp looks like this:
 
 ```mermaid
 flowchart LR

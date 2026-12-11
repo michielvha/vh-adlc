@@ -63,8 +63,9 @@ instruction_files: [AGENTS.md, CLAUDE.md]
 ```
 
 Every loop operation runs `bun scripts/loop/cli.ts context` before acting. It fetches the default branch
-and reads each listed file at the default branch's tip when your checkout is behind, so a stale checkout
-never applies old rules.
+and reads each listed file at the default branch's tip when your checkout is behind, so a checkout behind
+the default branch still reads the current rules. When the tip cannot be found, it reads the local copies
+and says so.
 
 ### Add review lenses
 
@@ -183,7 +184,8 @@ The `author` and `implementer` roles accept only `host`, optionally with a `mode
 
 ## Allow contract-verified merges
 
-To let the agent merge changes whose checks fully decide them, declare classes:
+To let the agent merge changes whose checks fully decide them, declare classes. This example assumes
+`unit` and `acceptance` rungs are declared under `verification_rungs`:
 
 ```yaml
 contract_verified_merge:
