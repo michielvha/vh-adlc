@@ -698,7 +698,7 @@ describe("workstream orchestration reference", () => {
   test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
     const listed = sentencesFrom(SESSION_HYGIENE_SPEC);
     expect(listed.map((s) => s.id).sort()).toEqual(
-      ["S-30", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82"],
+      ["S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82"],
     );
     expect(misspelledSentences(reference, listed)).toEqual([]);
     const text = (id: string) => listed.find((s) => s.id === id)?.text ?? "";
@@ -803,6 +803,19 @@ function orchestrationRows(authority: string): string[] {
   return authority.split("\n").filter((l) => l.startsWith("|") && l.includes("skills/vh-adlc-orchestrate/SKILL.md"));
 }
 
+// The three bounds of the orchestration handover in authority.md, Handoff (session hygiene AC-05).
+const HANDOVER_BOUNDS = [
+  "a sub-session that the same\norchestrator suspended",
+  "for the same feature",
+  "the\nworkstream ledger records the suspension, the suspended session's archive and the handover",
+];
+
+function missingHandoverBounds(authority: string): string[] {
+  const handoff = referenceSection(authority, "## Handoff");
+  const paragraph = handoff.split("\n\n").find((p) => p.startsWith("**Orchestration handover.**")) ?? "";
+  return HANDOVER_BOUNDS.filter((b) => !paragraph.includes(b));
+}
+
 function missingGrants(row: string): string[] {
   const text = normalise(row);
   return ORCHESTRATION_GRANT.filter((w) => !text.includes(normalise(w)));
@@ -830,6 +843,19 @@ describe("workstream orchestration authority", () => {
     expect(row).toContain(normalise("under the Close-out rules"));
     expect(row).toContain(normalise("outside the workstream"));
     expect(row).not.toContain(normalise("once each is done"));
+  });
+
+  test("Handoff states the orchestration handover with its three bounds, and the row grants it (session hygiene AC-05)", () => {
+    expect(missingHandoverBounds(authority)).toEqual([]);
+    for (const bound of HANDOVER_BOUNDS) {
+      const without = authority.replace(bound, "");
+      expect(without).not.toBe(authority);
+      expect(missingHandoverBounds(without)).toEqual([bound]);
+    }
+    // A bound stated outside the Handoff paragraph does not count.
+    const moved = authority.replace(HANDOVER_BOUNDS[1], "") + `\n${HANDOVER_BOUNDS[1]}\n`;
+    expect(missingHandoverBounds(moved)).toEqual([HANDOVER_BOUNDS[1]]);
+    expect(normalise(orchestrationRows(authority)[0] ?? "")).toContain(normalise("the orchestration handover in Handoff"));
   });
 
   test("the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)", () => {

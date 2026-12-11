@@ -181,9 +181,9 @@ The handoff names the branch and its head commit, the worktree, any slot or othe
 
 A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
 
-The orchestrator records each handoff, and its file path where there is one, in the workstream ledger, and when the blocker clears resumes the work in a fresh session started from that handoff, in the same worktree, through admission.
+The orchestrator records each handoff, and its file path where there is one, in the workstream ledger, and when the blocker clears records the handover to a fresh session in the same entry and starts that session from the handoff, in the same worktree, through admission.
 
-A fresh session that takes over a claimed feature still needs the owner's handoff in its own session, so list that handoff with the batched owner questions when the blocker clears; waiting for it does not count toward suspending.
+A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry that records the suspension, the archive and the handover, and any other change of writer still needs the owner in the receiving session.
 
 An owner question suspends its sub-session: the question joins the batched owner questions and the status pass table beside the suspended item, and no session stays open for it.
 
@@ -204,7 +204,7 @@ final. The glossary defines an emergency stop; steer everything else by message.
 
 Record each owner answer, dated, as a comment on the work item's issue, or in the workstream ledger when the work item has no issue, and point the sub-session there.
 
-A feature handoff needs the owner to say it in the receiving session.
+A feature handoff needs the owner to say it in the receiving session, except the orchestration handover of a suspended sub-session's feature that `references/authority.md` (Handoff) describes.
 
 Verify every fact and link before relaying it.
 
@@ -227,7 +227,7 @@ When a plugin release makes a sub-session stale, suspend it at once without wait
 
 A stale session writes nothing; it reports its state to the orchestrator by message only.
 
-Ask the owner for every replacement's handoff in one batch; a replacement writes only after the owner hands it the feature in its own session.
+A fresh session that resumes a stale sub-session this orchestrator suspended takes its feature over under the orchestration handover; any other replacement writes only after the owner hands it the feature in its own session.
 
 A stale orchestrator sends its handoff to the owner by message, stops steering and writes nothing; the owner starts the replacement orchestrator first, and the replacement asks each paused sub-session to report its state again by message, records those reports and replaces the sub-sessions.
 

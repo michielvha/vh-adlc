@@ -140,7 +140,9 @@ has no runnable work or runs a stale plugin, and cap the sub-sessions with runna
 procedure may set `Running-session limit`, `Suspend after` and `Scratch directory` in its
 `## Orchestration` section; without them the defaults are three sessions, two status passes or 24 hours,
 and `.tmp/`. Make sure the scratch directory is ignored in the repository, or sub-sessions send their
-handoffs by message only. [Feature document](../specs/orchestration-session-hygiene.md)
+handoffs by message only. The request to orchestrate also hands a suspended feature to the fresh
+session that resumes it, so the owner no longer confirms that handover in the new session.
+[Feature document](../specs/orchestration-session-hygiene.md)
 
 ## Support matrix
 
