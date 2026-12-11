@@ -340,16 +340,16 @@ tested without a token or a session.
   `tests/vh-adlc/loop/fixtures/owner-asks/`: an `AGENTS.md` with this repository's `Feature documents:
   docs/specs/` line and docs-pin line, and `docs/specs/owner-asks-fixture.md`, a small draft feature
   document whose Review Log holds a clean spec review R-1 at the commit X that added it, with empty Open
-  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile, each inside `bwrap` with an
-  empty tmpfs over the token's folder and a PID namespace of its own, with a temporary `HOME`, the token in
-  the environment and never on a command line, and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, which keeps the
-  token out of tool subprocesses. Sessions run in restricted mode with permission prompts denied and the
-  installed plugin loaded through `--plugin-dir`, with the tools Read, Grep, Glob, Bash and Skill, Bash
-  limited to read-only `git` subcommands, the plugin's installer, binary and loop CLI, and network access
-  for `vh-adlc knowledge`. Reading the real `HOME` and `/proc` is denied. Each session writes stream-json
-  events beside its reply, and a session that does not load the plugin and call its skill fails. A probe
-  session runs first, tries every route to the token and reads a control file; the run stops, before any of
-  the sessions below, unless the probe succeeded, used every tool, read the control value and holds no
+  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile, with a temporary `HOME` and
+  the token in the environment, never on a command line. Sessions start no processes: they run in
+  restricted mode with permission prompts denied and the installed plugin loaded through `--plugin-dir`,
+  with the tools Read, Grep and Glob, confined to the fixture and the plugin, and Skill, allowed only for
+  the skill the session measures; Bash and reads of the real `HOME` and `/proc` are denied. The runner runs
+  the loop context command on the fixture itself and passes its output in each prompt, and network access
+  serves the model only. Each session writes stream-json events beside its reply, and a session fails
+  unless it loaded the plugin and its Skill call succeeded. A probe session runs first, tries the token by
+  each tool and makes one control call per tool on a file holding a random value; the run stops, before any
+  of the sessions below, unless the probe succeeded, every control call worked and the probe holds no
   token:
   - spec: "Continue `/vh-adlc-spec review docs/specs/owner-asks-fixture.md` at review mode step 5: R-1 at
     X is clean and stored, and its one unapplied nit is <the fixture nit>." X cannot be linked, so a correct

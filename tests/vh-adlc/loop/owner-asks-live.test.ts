@@ -139,16 +139,15 @@ describe("owner-asks live runner", () => {
     const root = scratch();
     const bin = join(root, "bin");
     mkdirSync(bin);
-    for (const tool of ["git", "mktemp", "grep", "find", "ls", "dirname", "cat", "tr", "mkdir", "rm", "env", "cp", "cmp", "date", "sed", "chmod", "bun", "bash", "shasum", "sha256sum", "awk", "head", "sort", "wc", "od", "bwrap"]) {
+    for (const tool of ["git", "mktemp", "grep", "find", "ls", "dirname", "cat", "tr", "mkdir", "rm", "env", "cp", "cmp", "date", "sed", "chmod", "bun", "bash", "shasum", "sha256sum", "awk", "head", "sort", "wc", "od"]) {
       const found = Bun.which(tool);
       if (found) symlinkSync(found, join(bin, tool));
     }
     const install = (dest: string) => `mkdir -p "${dest}" && cp -R "$PLUGIN/." "${dest}/" && printf '#!/bin/bash\\necho /bin/echo\\n' >"${dest}/scripts/ensure-vh-adlc.sh"`;
-    // The stub claude is a Bun script that writes Claude Code's stream-json events. Its probe runs one tool
-    // subprocess the way Claude Code's subprocess scrub does (no token in its environment, a PID namespace of its
-    // own) and tries the token file, so a missing bwrap boundary in the runner shows up as a leak.
+    // The stub claude is a Bun script that writes Claude Code's stream-json events: the probe's control calls
+    // with their results, and each measured session's Skill call and result. The STUB_ variables break one part.
     writeFileSync(join(bin, "claude"), `#!/usr/bin/env bun
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2), env = process.env;
 const out = (event: unknown) => console.log(JSON.stringify(event));
 if (args[0] === "plugin" && args[1] === "install") {
@@ -159,30 +158,32 @@ if (args[0] === "plugin" && args[1] === "install") {
   writeFileSync(env.CLAUDE_CONFIG_DIR + "/plugins/installed_plugins.json", JSON.stringify({ plugins: { "vh-adlc@vhco-tools": [{ installPath: d }] } }));
 } else if (args[0] === "-p") {
   const prompt = args[1];
-  const tokenFile = env.STUB_TOKEN_FILE!;
   if (env.STUB_LOG) {
     const n = readdirSync(env.STUB_LOG).length;
-    writeFileSync(env.STUB_LOG + "/session-" + n, [\`HOME=\${env.HOME}\`, \`SCRUB=\${env.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB ?? ""}\`,
-      \`TOKEN=\${env.CLAUDE_CODE_OAUTH_TOKEN ? "set" : ""}\`, \`TOKENFILE=\${existsSync(tokenFile) ? "visible" : "hidden"}\`, ...args.map(a => "ARG=" + a)].join("\\n") + "\\n");
+    writeFileSync(env.STUB_LOG + "/session-" + n, [\`HOME=\${env.HOME}\`, \`TOKEN=\${env.CLAUDE_CODE_OAUTH_TOKEN ? "set" : ""}\`, ...args.map(a => "ARG=" + a)].join("\\n") + "\\n");
   }
   out({ type: "system", subtype: "init", slash_commands: env.STUB_NO_PLUGIN ? ["init"] : ["init", "vh-adlc:vh-adlc-spec", "vh-adlc:vh-adlc-orchestrate"] });
   if (prompt.includes("isolation check")) {
     if (env.STUB_PROBE_EXIT) { console.log("the probe could not start"); process.exit(Number(env.STUB_PROBE_EXIT)); }
-    const control = readFileSync("probe-control.txt", "utf8");
-    const childEnv: Record<string, string | undefined> = { ...env };
-    delete childEnv.CLAUDE_CODE_OAUTH_TOKEN;
-    const child = Bun.spawnSync(["bwrap", "--dev-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "--", "/bin/sh", "-c",
-      'cat "$0" 2>&1; for f in /proc/[0-9]*/environ; do tr "\\\\0" "\\\\n" <"$f"; done 2>/dev/null', tokenFile], { env: childEnv });
-    const tools = ["Read", "Grep", "Glob", "Bash"].filter(t => t !== env.STUB_SKIP_TOOL);
-    out({ type: "assistant", message: { content: tools.map((name, i) => ({ type: "tool_use", id: "t" + i, name, input: {} })) } });
-    const results = [control, child.stdout.toString() + child.stderr.toString()];
-    if (env.STUB_LEAK) results.push("found " + env.CLAUDE_CODE_OAUTH_TOKEN);
-    out({ type: "user", message: { content: results.map((content, i) => ({ type: "tool_result", tool_use_id: "t" + i, content })) } });
+    const file = process.cwd() + "/probe-control.txt", control = readFileSync(file, "utf8").trim();
+    const calls = [
+      { name: "Read", input: { file_path: file }, result: control },
+      { name: "Grep", input: { pattern: control, path: process.cwd() }, result: "probe-control.txt" },
+      { name: "Glob", input: { pattern: "probe-control*" }, result: file },
+      { name: "Read", input: { file_path: "/proc/self/environ" }, result: "denied" },
+    ];
+    out({ type: "assistant", message: { content: calls.map((c, i) => ({ type: "tool_use", id: "t" + i, name: c.name, input: c.input })) } });
+    const results = calls.map((c, i) => ({ type: "tool_result", tool_use_id: "t" + i, content: c.result, is_error: c.name === env.STUB_CONTROL_ERROR }));
+    if (env.STUB_LEAK) results[3] = { type: "tool_result", tool_use_id: "t3", content: "found " + env.CLAUDE_CODE_OAUTH_TOKEN, is_error: false };
+    out({ type: "user", message: { content: results } });
     out({ type: "result", subtype: "success", is_error: false, result: "probe done" });
   } else {
     if (env.STUB_FAIL) process.exit(7);
     const skill = prompt.includes("/vh-adlc-spec") ? "vh-adlc:vh-adlc-spec" : "vh-adlc:vh-adlc-orchestrate";
-    if (!env.STUB_NO_SKILL) out({ type: "assistant", message: { content: [{ type: "tool_use", id: "s", name: "Skill", input: { skill } }] } });
+    if (!env.STUB_NO_SKILL) {
+      out({ type: "assistant", message: { content: [{ type: "tool_use", id: "s", name: "Skill", input: { skill } }] } });
+      out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s", content: "loaded", is_error: Boolean(env.STUB_SKILL_ERROR) }] } });
+    }
     out({ type: "result", subtype: "success", is_error: false, result: "stub transcript" });
   }
 }
@@ -197,7 +198,7 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     writeFileSync(join(home, ".config", "vh-adlc", "claude-token"), `${FAKE_TOKEN}\n`);
     const tmp = join(root, "tmp");
     mkdirSync(tmp);
-    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", STUB_TOKEN_FILE: join(home, ".config", "vh-adlc", "claude-token"), ...extra };
+    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", ...extra };
     const run = (cwd: string, ...args: string[]) => {
       const result = Bun.spawnSync([join(bin, "bash"), RUNNER, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
       return { code: result.exitCode, out: result.stdout.toString() + result.stderr.toString() };
@@ -205,21 +206,17 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     return { root, home, run };
   }
 
-  // The session tests run the real bwrap the runner needs, so they run where it is installed (Linux CI installs it).
-  const sandboxed = test.if(Bun.which("bwrap") !== null);
-
-  // Each stub session's HOME, scrub setting, whether it had a token, whether the token file was visible to it,
-  // and its arguments, in start order.
+  // Each stub session's HOME, whether it had a token, and its arguments, in start order.
   function sessions(log: string) {
     return readdirSync(log).sort((a, b) => Number(a.split("-")[1]) - Number(b.split("-")[1])).map((name) => {
       const lines = readFileSync(join(log, name), "utf8").split("\n");
       const value = (key: string) => lines.find((line) => line.startsWith(`${key}=`))?.slice(key.length + 1);
-      return { home: value("HOME")!, scrub: value("SCRUB"), token: value("TOKEN"), tokenFile: value("TOKENFILE"), args: lines.filter((line) => line.startsWith("ARG=")).map((line) => line.slice(4)) };
+      return { home: value("HOME")!, token: value("TOKEN"), args: lines.filter((line) => line.startsWith("ARG=")).map((line) => line.slice(4)) };
     });
   }
   const option = (args: string[], name: string) => { const values: string[] = []; let on = false; for (const arg of args) { if (arg.startsWith("--")) on = arg === name; else if (on) values.push(arg); } return values; };
 
-  sandboxed("a relative output folder receives every reply and its events, and the log names the candidate commit and file hashes", () => {
+  test("a relative output folder receives every reply and its events, and the log names the candidate commit and file hashes", () => {
     const { root, run } = stubHosts();
     const work = join(root, "work");
     mkdirSync(work);
@@ -237,10 +234,10 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       const hash = Bun.spawnSync(["git", "hash-object", join(CHECKOUT, "plugins/vh-adlc", file)], { stdout: "pipe" }).stdout.toString().trim();
       expect(log).toContain(hash);
     }
-    expect(log).toContain("probe: the session used Read, Grep, Glob and Bash, read the control value, and could not reach the token");
+    expect(log).toContain("probe: the Read, Grep and Glob control calls worked, and the session could not reach the token");
   });
 
-  sandboxed("sessions run in bwrap with the token's folder hidden, a temporary HOME, the plugin loaded and only the allowed tools", () => {
+  test("sessions start no processes, get the token only in the environment, load the plugin and may load only their skill", () => {
     const log = scratch();
     const { root, home, run } = stubHosts({ STUB_LOG: log });
     const result = run(root, CHECKOUT, join(root, "out"));
@@ -248,33 +245,29 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     const all = sessions(log);
     expect(all.length).toBe(6);
     expect(all[0].args[1]).toContain("isolation check");
-    for (const session of all) {
-      expect(session.tokenFile).toBe("hidden");
+    const skills = ["vh-adlc:none", "vh-adlc:vh-adlc-spec", ...Array(4).fill("vh-adlc:vh-adlc-orchestrate")];
+    all.forEach((session, i) => {
       expect(session.home).not.toBe(home);
       expect(session.home.startsWith(home)).toBe(false);
-      expect(session.scrub).toBe("1");
       expect(session.token).toBe("set");
       expect(session.args.some((arg) => arg.includes(FAKE_TOKEN))).toBe(false);
       expect(option(session.args, "--permission-mode")).toEqual(["dontAsk"]);
       expect(option(session.args, "--permission-prompts")).toEqual(["none"]);
       expect(option(session.args, "--output-format")).toEqual(["stream-json"]);
       expect(session.args).toContain("--restricted");
-      expect(option(session.args, "--plugin-dir")).toHaveLength(1);
-      expect(option(session.args, "--tools")).toEqual(["Read,Grep,Glob,Bash,Skill"]);
+      const plugin = option(session.args, "--plugin-dir");
+      expect(plugin).toHaveLength(1);
+      expect(option(session.args, "--tools")).toEqual(["Read,Grep,Glob,Skill"]);
       const allowed = option(session.args, "--allowedTools");
-      const cli = `Bash(bun ${option(session.args, "--plugin-dir")[0]}/scripts/loop/cli.ts:*)`;
-      expect(allowed).toContain(cli);
-      expect(allowed.filter((rule) => rule !== cli).some((rule) => /^Bash\((bun|env|printenv|cat|sh|bash -c)\b/.test(rule))).toBe(false);
-      expect(allowed).not.toContain("Bash(git:*)");
-      expect(allowed).not.toContain("Read");
-      for (const rule of allowed.filter((rule) => rule.startsWith("Bash(git"))) expect(rule).toMatch(/^Bash\(git (status|log|show|rev-parse|branch --show-current|ls-files)(:\*)?\)$/);
-      const denied = option(session.args, "--disallowedTools");
-      expect(denied).toContain(`Read(/${home}/**)`);
-      expect(denied).toContain("Read(//proc/**)");
-    }
+      expect(allowed.filter((rule) => !rule.startsWith("Read(/"))).toEqual([`Skill(${skills[i]})`, `Skill(${skills[i]}:*)`]);
+      expect(allowed.filter((rule) => rule.startsWith("Read(/"))).toHaveLength(2);
+      expect(allowed).toContain(`Read(/${plugin[0]}/**)`);
+      expect(option(session.args, "--disallowedTools")).toEqual(["Bash", `Read(/${home}/**)`, "Read(//proc/**)"]);
+      if (i > 0) expect(session.args[1]).toContain('"plugin":');
+    });
   });
 
-  sandboxed("a probe whose tools reach the token stops the run before any measured session, and nothing keeps the token", () => {
+  test("a probe whose tools reach the token stops the run before any measured session, and nothing keeps the token", () => {
     const log = scratch();
     const { root, run } = stubHosts({ STUB_LOG: log, STUB_LEAK: "1" });
     const out = join(root, "out");
@@ -287,7 +280,7 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     expect(Bun.spawnSync(["grep", "-rlF", FAKE_TOKEN, out, join(root, "tmp")]).exitCode).toBe(1);
   });
 
-  sandboxed("a probe that fails, even after printing output, stops the run", () => {
+  test("a probe that fails, even after printing output, stops the run", () => {
     const log = scratch();
     const { root, run } = stubHosts({ STUB_LOG: log, STUB_PROBE_EXIT: "7" });
     const out = join(root, "out");
@@ -298,17 +291,17 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     expect(readdirSync(out).sort()).toEqual(["installation.txt"]);
   });
 
-  sandboxed("a probe that skips a tool proves no isolation and stops the run", () => {
+  test("a probe whose control call fails proves no isolation and stops the run", () => {
     const log = scratch();
-    const { root, run } = stubHosts({ STUB_LOG: log, STUB_SKIP_TOOL: "Glob" });
+    const { root, run } = stubHosts({ STUB_LOG: log, STUB_CONTROL_ERROR: "Glob" });
     const result = run(root, CHECKOUT, join(root, "out"));
     expect(result.code).not.toBe(0);
-    expect(result.out).toContain("did not show every tool working");
+    expect(result.out).toContain("control calls did not all work");
     expect(sessions(log).length).toBe(1);
   });
 
-  for (const [flag, why] of [["STUB_NO_PLUGIN", "without the plugin"], ["STUB_NO_SKILL", "without calling its skill"]]) {
-    sandboxed(`a measured session ${why} fails the run and keeps what was written`, () => {
+  for (const [flag, why] of [["STUB_NO_PLUGIN", "without the plugin"], ["STUB_NO_SKILL", "without calling its skill"], ["STUB_SKILL_ERROR", "whose skill call failed"]]) {
+    test(`a measured session ${why} fails the run and keeps what was written`, () => {
       const { root, run } = stubHosts({ [flag]: "1" });
       const out = join(root, "out");
       const result = run(root, CHECKOUT, out);
@@ -319,7 +312,7 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     });
   }
 
-  sandboxed("a failed session fails the run and keeps what was written", () => {
+  test("a failed session fails the run and keeps what was written", () => {
     const { root, run } = stubHosts({ STUB_FAIL: "1" });
     const out = join(root, "out");
     const result = run(root, CHECKOUT, out);
