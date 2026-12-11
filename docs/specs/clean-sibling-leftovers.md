@@ -254,3 +254,90 @@ system engine's firewall rules on hosts where firewalld manages Docker.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | R-1 | spec | `f362bd80` | gpt-6.2-sol | procedural | 0 blocking, 12 should-fix, 0 nits (advisory) |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Operation rules, AC-07, Open Questions Q1
+EVIDENCE: `docs/specs/host-cleanup.md:117` records the owner's decision that unattended cleanup may remove only `/tmp` entries and the project's temp-root entries. `plugins/vh-adlc/references/authority.md:32` requires separate approval for destructive Git or data operations. The draft's recommended option lets the skill pass `--siblings` at session close without a user request. The question asks whether a flag is required, leaving unattended use of that flag assumed.
+PROPOSAL: Ask the owner who may authorize sibling deletion and whether session close may ever qualify. Carry the decision into the authority table, lifecycle routing, loop and skill, and verify that an ordinary session close stays within the approved boundary.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Planning, AC-03, AC-04, Test Plan
+EVIDENCE: The summary promises to preserve any Git worktree or repository. Planning checks for a `.git` child only at the matched top level, and the archive branch sends children directly to `decide`, which has no Git check (`internal/clean/files.go:192`). A temporary bare repository was recognized by Git and had no `.git` child. An independent worktree inside an archive also bypasses the proposed Git check. The legacy maintenance directory itself held full clones, so the treatment of nested repositories affects both safety and reclamation. [Issue #281](https://github.com/michielvha/vh-adlc/issues/281)
+PROPOSAL: Define which Git repositories and worktrees must be preserved at the unit of deletion, including bare repositories, archive children and repositories nested in a whole-directory candidate. Specify how the cleaner distinguishes disposable run clones from independently owned checkouts, and add fixtures for both.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Planning, Flag and report, AC-04, Test Plan
+EVIDENCE: `internal/clean/files.go:192` checks paths during planning, and `internal/clean/files.go:258` later opens the parent by pathname and removes the current entry by name. If an archive directory or candidate is replaced between those steps, deletion can act on a different object from the one checked. `os.OpenRoot` limits operations beneath the directory it opens.
+PROPOSAL: Specify how removal stays bound to the verified parent and candidate, and keep an entry when its identity or safe ancestry cannot be established at deletion time. Add a fixture that replaces a planned path before apply and checks that the replacement survives.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Planning, AC-03, AC-04, Test Plan
+EVIDENCE: The `entries: true` branch checks the archive's ownership and type before deciding individual children. The reused predicates in `internal/clean/files.go:283` test whether a mount or usage path is at or below the child. A mount at the archive directory itself, or a container binding that directory, therefore leaves its old children eligible. `go doc os.Root` confirms that it permits traversal of Linux bind mounts.
+PROPOSAL: Define the mount and in-use protections for the archive directory and its children. Include an archive mounted at its own path and a container binding the archive root in the proof.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where siblings are, Planning, Flag and report, AC-02, AC-04, Test Plan, Open Questions Q1
+EVIDENCE: If the main checkout sits directly under `/tmp`, the existing `/tmp` scanner and the sibling scanner can both select the same path. The current `/tmp` path uses its own rules and applies them independently (`internal/clean/files.go:118`, `internal/clean/clean.go:285`). The draft gives no precedence rule, so a plain run can remove a path shown under `needs_flag`, and a flagged run can plan the same bytes twice.
+PROPOSAL: Define how overlapping file rules resolve flags, keep decisions and accounting. Add a fixture whose repository parent is the fake `/tmp` and whose candidate matches both rule sets.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Where siblings are, AC-06, Test Plan
+EVIDENCE: The design uses a `/.git` suffix to identify the main checkout. In a temporary `git init --separate-git-dir` fixture, `--show-toplevel` returned `checkouts/project` while `--git-common-dir` returned `git-data/.git`. The rule would scan the parent of the Git data directory instead of the checkout parent. A bare repository can also be named `.git`.
+PROPOSAL: Verify the relationship between the common directory and the main checkout before deriving the sibling directory. Exercise ordinary, linked, bare and separate-Git-directory cases, including a common directory named `.git` in an unsupported layout.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Operation rules, AC-07, Test Plan, Open Questions Q3
+EVIDENCE: The scratch proposal falls back to `$TMPDIR`, with no behavior defined when it is unset or points into the checkout parent. Even a valid fallback can land outside anything this cleaner ages. `vh-adlc env` reads the working-tree manifest (`internal/clean/env.go:59`), while `clean` consults `origin/HEAD` (`internal/clean/clean.go:111`), so a branch-only temp-root declaration can create scratch that routine cleanup never sees. AC-07's text assertions would pass in all these cases.
+PROPOSAL: Define a fallback outside the checkout parent and say how it gets cleaned when the project has no usable default-branch temp-root rule. Verify the actual scratch location for a representative fresh operation and document the existing exception for the registered maintenance report worktree.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Scope, Planning, Flag and report, AC-05, Test Plan
+EVIDENCE: The summary promises that root-owned files inside a match produce `removal-failed`. The reused planner checks only the candidate's owner and keeps a directory as `unreadable` when it cannot inspect a descendant (`internal/clean/files.go:198`, `internal/clean/files.go:225`). A foreign-owned file can also be unlinkable or removable depending on the containing directory's permissions. The proposed unwritable-directory fixture exercises only the apply failure, while the largest motivating leftover contained root-owned Docker data. [Issue #281](https://github.com/michielvha/vh-adlc/issues/281)
+PROPOSAL: Define what the user sees for unreadable descendants, protected ownership and partial removal. Verify each promised outcome with a mixed-permission fixture and state what space an unprivileged run can reclaim from a directory like the one in the issue.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Manifest, Operation rules, AC-07, AC-08, Test Plan
+EVIDENCE: Scope puts the binary release and lock update after merge. The clean skill uses the binary on `PATH` without checking the lock (`plugins/vh-adlc/references/loop.md:7`). That binary has no `--siblings` flag and strictly rejects an unknown `siblings` manifest key (`cmd/vh-adlc/main.go:131`, `internal/clean/manifest.go:73`, `internal/clean/manifest.go:259`). An adopter who enables the documented section before upgrading can lose ordinary project cleanup and `env` as well.
+PROPOSAL: Specify activation and rollback for mixed plugin and binary versions. Verify ordinary cleanup on the previous manifest, the unsupported-feature guidance on the old binary, and a dry run with the released binary before enabling sibling rules.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope, Where siblings are, AC-06, Test Plan, frontmatter `covers`
+EVIDENCE: `siblings-unavailable` is a new finding code, but the report code list and `schema/vh-adlc.schema.json` are outside the declared coverage. `cmd/vh-adlc/schema_test.go:50` requires the binary's code list to match the schema enum.
+PROPOSAL: Include the report codes and published schema in Scope and `covers`. Add the schema check to the proof for the new note.
+
+FINDING: F-11
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-02, AC-06, Test Plan
+EVIDENCE: Both proofs run only in `internal/clean`. Its fixture calls `Clean` directly (`internal/clean/clean_test.go:50`), while flag parsing and option forwarding live in `cmd/vh-adlc/main.go:131`. Those proofs can pass with an unrecognized or unwired flag. The existing command probe in this review reached the host guard and returned `pid-namespace`, so it supplied no evidence of successful command execution.
+PROPOSAL: Add a check at the command entry point that proves flag parsing, forwarding and the JSON result. Use isolated fixtures and state the host conditions required for any live apply proof.
+
+FINDING: F-12
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-08, Test Plan
+EVIDENCE: The named version-change test reads only the Claude manifest and compares it with `origin/main` (`tests/vh-adlc/check.test.ts:226`). It can pass while the portable manifest still carries the old version. The same file's portable metadata test at line 169 compares both manifests.
+PROPOSAL: Name both checks in the AC-08 proof so it establishes a version advance and equality between the two manifests.
