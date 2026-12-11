@@ -1,7 +1,8 @@
 ---
-status: in-progress
-status_description: "Accepted at 4fc135b5 and merged in #300 (422c02c). Implementation review R-2 met AC-01 to AC-04 and left AC-05 untested, with four should-fix findings for a follow-up."
+status: draft
+status_description: "Merged in #300 (422c02c). Back in draft to answer implementation review R-2: a ready message before the fresh session reads its entry, admission before a cleared blocker is announced, a stronger AC-05 proof and the conventions pin that carries the handover."
 issue: null
+branch: feat/orchestration-hygiene-followup
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
 covers:
   - docs/specs/workstream-orchestration.md
