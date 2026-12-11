@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Drafted with its implementation in one PR on the owner's request of 2026-12-11; waiting for spec review and the owner's acceptance."
+status_description: "Revised after advisory spec review R-1 (0 blocking, 9 should-fix); waiting for the owner's acceptance."
 issue: null
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
 covers:
@@ -9,6 +9,7 @@ covers:
   - docs/specs/orchestration-worktree-start.md
   - plugins/vh-adlc/references/orchestrate.md
   - plugins/vh-adlc/references/authority.md
+  - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
   - tests/vh-adlc/check.test.ts
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
@@ -34,7 +35,8 @@ orchestrator cleaned up only after the owner asked why they were all still open.
 With this feature:
 
 - A finished sub-session is archived in the same turn that its cleanup report arrives, once the forge
-  shows its work merged. The orchestrator no longer waits for a status pass.
+  shows its work merged and the archive keeps anything the cleanup report retained. The orchestrator no
+  longer waits for a status pass.
 - A sub-session with no runnable work at two status passes in a row, or for 24 hours, is **suspended**:
   it writes a handoff (branch and head, worktree, slot, evidence paths, what is done, what is left in
   order, what it waits on) to a file in its worktree's ignored scratch directory and sends it by message.
@@ -47,21 +49,30 @@ With this feature:
 - A sub-session whose loop context reports `plugin.stale` is suspended at once, without waiting for a
   status pass or a batched archive approval. It still writes nothing: it sends its handoff by message.
 - The orchestrator runs at most three sub-sessions with runnable work at a time, or the project's
-  `Running-session limit`. Queued work waits in the ledger as handoffs.
+  `Running-session limit`. The limit also holds when a live session's blocker clears: with no free slot,
+  that session is suspended. Queued work waits in the ledger, as a handoff when it already had a session.
+  Status passes keep running while suspended work waits, so a cleared blocker is seen even when no
+  session is live.
 - Every status pass checks each live sub-session against these rules and acts on them in that turn.
-- Before archiving any sub-session, the orchestrator reads its latest events and leaves it open while the
-  owner is talking to it there.
+- Before archiving any sub-session, the orchestrator reads its latest events and leaves it open while an
+  exchange with the owner there is unsettled. A handoff report does not settle it.
 
 - The owner's request to orchestrate counts as the handover of a suspended feature. A fresh session that
   resumes a sub-session the same orchestrator suspended takes the feature over without the owner saying so
-  in that session, once the ledger records the suspension, the archive and the handover. Any other change
+  in that session. It stays read-only until the ledger entry records the suspension, the archive and the
+  handover to its own host session ID. Any other change
   of writer still needs the owner in the receiving session (OQ-1, answered by the owner on 2026-12-11).
 
 What stays: the forge check before a work-finished archive, and the rule that an archive keeps the
 worktree, branch and uncommitted changes.
 
-Planned proof is the package checker's sentence, glossary, field and incident checks. Nothing here has
-run in a live workstream.
+Planned proof is the package checker's sentence, glossary, field, incident and authority checks, and a
+recorded version comparison. Nothing here has run in a live workstream; that scenario is deferred (D-01).
+
+The handover departs from the pinned central `conventions/delivery.md` (One writer per feature), which
+says another session takes over only after the owner confirms the earlier writer has stopped. This
+feature treats the owner's request to orchestrate as that confirmation, given in advance for the bounded
+case. The central page needs the same exception; that change belongs in the conventions repository.
 
 ### Background
 
@@ -83,7 +94,9 @@ work waited.
   orchestrator suspended.
 - Three project procedure fields: `Running-session limit`, `Suspend after` and `Scratch directory`.
 
-Not handled: any other change of writer without the owner. Not handled: any binary or script
+Not handled: a live scenario on a supported host, because these rules are procedure text with no
+executable part and the earlier orchestration features deferred their live scenarios the same way
+(R-1 F-08). Not handled: any other change of writer without the owner. Not handled: any binary or script
 support; the rules are procedure text, as the rest of the orchestration reference is.
 
 ## Design
@@ -94,21 +107,23 @@ support; the rules are procedure text, as the rest of the orchestration referenc
 | --- | --- |
 | Runnable work | A next step a sub-session can take now, without waiting on another work item, an owner answer, an exclusive resource's turn or a plugin release. |
 | Suspended | A sub-session without runnable work that sent its handoff and was archived; its work item stays open in the workstream ledger until a fresh session resumes it from that handoff. Suspending a session is not parking a feature, which stays the owner's decision. |
-| Pending owner conversation | The owner has written in a sub-session since its last report to the orchestrator, or its latest turn asks the owner something the workstream ledger does not hold. |
+| Pending owner conversation | The owner has written in a sub-session and that exchange is neither settled there nor recorded in the workstream ledger, or its latest turn asks the owner something the workstream ledger does not hold; a report to the orchestrator, a handoff included, settles neither. |
 
 ### Required sentences
 
-Each is stated exactly in the reference, under the section its heading names. S-25, S-30, S-31, S-36,
-S-37, S-45, S-55 and S-57 replace the sentences with those IDs; the rest are new. IDs S-64, S-66, S-67, S-69 and S-70 stay
+Each is stated exactly in the reference, under the section its heading names. S-18, S-25, S-30, S-31,
+S-36, S-37, S-45, S-55 and S-57 replace the sentences with those IDs; the rest are new. IDs S-64, S-66, S-67, S-69 and S-70 stay
 unused.
 
 **Admission** (`## Admission`):
 
 - S-71: Before every start, count the workstream's running sub-sessions, those with runnable work, and start none that would bring the count above the running-session limit, three unless the project procedure sets another.
-- S-72: Queued work waits in the workstream ledger as a suspended item with its handoff, never as an idle session.
+- S-83: When a recorded blocker clears for a live sub-session and the running-session limit has no free slot, suspend that sub-session instead of telling it to continue, so newly unblocked work waits in the queue like any other.
+- S-72: Queued work waits in the workstream ledger, as a suspended item with its handoff when it already had a session and as an entry admission starts when it never had one, never as an idle session.
 
 **Status pass** (`## Status pass`):
 
+- S-18: Run a status pass before every admission, after every sub-session report, and at least every 2 hours while any sub-session is active or the workstream ledger holds suspended work, unless the project procedure sets another interval.
 - S-80: Each status pass checks every live sub-session against the Close-out, Suspending and Plugin upgrades rules and acts in the same turn: it archives the finished, suspends the idle and the stale, and records the rest.
 
 **Suspending** (`## Suspending`):
@@ -117,8 +132,8 @@ unused.
 - S-74: To suspend a sub-session, message it to write its handoff and report it, then archive it under the Close-out rules for a suspended session.
 - S-75: The handoff names the branch and its head commit, the worktree, any slot or other provisioned resource, the evidence paths, what is done, what is left in order, and what it waits on.
 - S-76: A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
-- S-77: The orchestrator records each handoff, and its file path where there is one, in the workstream ledger, and when the blocker clears records the handover to a fresh session in the same entry and starts that session from the handoff, in the same worktree, through admission.
-- S-78: A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry that records the suspension, the archive and the handover, and any other change of writer still needs the owner in the receiving session.
+- S-77: The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; when the blocker clears it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
+- S-78: A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session stays read-only until that entry records the suspension, the archive and the handover to its own host ID, and any other change of writer still needs the owner in the receiving session.
 - S-79: An owner question suspends its sub-session: the question joins the batched owner questions and the status pass table beside the suspended item, and no session stays open for it.
 
 **Communication and stops** (`## Communication and stops`):
@@ -136,7 +151,7 @@ unused.
 - S-36: Apart from pending or failed sessions the owner approves ending, a sub-session ends in one of three ways, and each has its own archive rule: work finished, taken over, or suspended; a pending or failed session the owner approves ending is archived under that approval and the worktree rule below, and one the owner approves recreating is taken over, so the taken-over archive rules below apply to it instead.
 - S-55: Work finished: archive a sub-session only once the forge CLI shows its work item merged, or for a work item with no branch or PR that the ledger shows has nothing to merge its issue closed, or the owner has said the work is abandoned, never on the session's own report of done, and only after it has confirmed its cleanup finished; when a sub-session reports its work done and its cleanup confirmed, read the forge CLI in that turn and, once both hold, archive it in the same turn.
 - S-81: Suspended: a suspended sub-session may be archived before its work is finished, but only once its handoff, naming its worktree or recording that it has none, and the handoff file's path where it wrote one, are in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it.
-- S-57: Where the host's archive action would remove the worktree, branch or uncommitted changes of a taken-over or suspended session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
+- S-57: Where the host's archive action would remove the worktree, branch or uncommitted changes of a finished, taken-over or suspended session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes; for a finished session whose cleanup report retains nothing, the cleanup it confirmed answers this.
 - S-82: Before archiving any sub-session, read its latest user and assistant events with the host's event tool, and leave it unarchived while it holds a pending owner conversation, listing it in the status pass table; a read that fails is unknown, and the session stays open until a later pass reads it.
 - S-37: Sub-sessions send their handoffs to the orchestrator by message, and the orchestrator records each in the workstream ledger, never in `/tmp`; a suspended sub-session's handoff file stays in its own worktree's scratch directory.
 
@@ -150,11 +165,14 @@ stale sub-session still writes nothing, and a stale orchestrator still hands off
 worktree rules that points to it, and the handover in the orchestration row's grant. The owner's request to
 orchestrate is the handoff for one case only: a fresh session the orchestrator starts to resume a
 sub-session the same orchestrator suspended, for the same feature, once the ledger records the suspension,
-the archive and the handover. The fresh session checks the brief's ledger entry and the host's archived
-state before its first write, and where the repository uses reservations it runs the existing transfer
+the archive and the handover. The orchestrator starts the fresh session first and then records its host
+session ID and the handover in the ledger entry; when the start's result is unknown it lists the host's
+sessions and settles that entry before starting or naming another. The fresh session stays read-only
+until the brief's ledger entry names its own host ID and the host shows the suspended session archived, and where the repository uses reservations it runs the existing transfer
 with the ledger entry as the approval, the archive as the stop and the kept worktree as the preserved
 work. A session another orchestrator suspended, a different feature or a session the host does not show
-archived still needs the owner in the receiving session.
+archived still needs the owner in the receiving session. The resume skill's same-feature handoff line
+points to the handover, so a resumed session reaches writer entry without another owner prompt.
 
 ### Project procedure fields
 
@@ -171,7 +189,9 @@ Incident 17 records the 2026-12-11 session list and names S-55, S-71, S-73, S-79
 of this document's sentences is in its section with exact spelling, that the glossary rows above are in
 the reference's glossary, that the reference names the eleven project procedure fields, and that seventeen
 incidents map to existing IDs. An authority check asserts the handover paragraph and its three bounds
-(same orchestrator, same feature, ledger record). The archive rules' replace-by-ID check moves from S-36, which this document
+(same orchestrator, same feature, ledger record) and that the request is the owner's handoff; the resume
+skill must name the handover. The field check reads the project procedure list itself, and incident 17
+must name exactly its IDs. The archive rules' replace-by-ID check moves from S-36, which this document
 replaces, to S-02.
 
 ### Upgrade, rollback and delivery
@@ -194,9 +214,9 @@ old text in the next release. Both manifests move to 0.49.0.
 | --- | --- |
 | AC-01 | `tests/vh-adlc/check.test.ts`: the merged sentence check and an exact-spelling check over this document's sentences; a copy without S-80 reports `["S-80"]`, and a copy whose S-82 drops "pending owner conversation" fails. |
 | AC-02 | `tests/vh-adlc/check.test.ts`: each row is in `## Glossary`; deleting one reports it. |
-| AC-03 | `tests/vh-adlc/check.test.ts`: the field list holds eleven fields, and the incident check expects seventeen rows. |
-| AC-04 | `tests/vh-adlc/check.test.ts`, the existing manifest checks. |
-| AC-05 | `tests/vh-adlc/check.test.ts`: the Handoff section holds the paragraph with each bound; removing any bound fails, and the orchestration row names the handover. |
+| AC-03 | `tests/vh-adlc/check.test.ts`: each of the eleven fields is a `- \`Field\`:` line of the project procedure list, a field moved out of the list fails, the incident check expects seventeen rows, and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. |
+| AC-04 | `tests/vh-adlc/check.test.ts`, the existing manifest checks, plus a recorded comparison with `origin/main` fetched: both manifests have its major, its minor plus one and patch 0; anything else fails. |
+| AC-05 | `tests/vh-adlc/check.test.ts`: the Handoff section holds the paragraph with each bound and the statement that the request is the owner's handoff; removing any one fails, the orchestration row names the handover, and the resume skill names it. |
 
 ## Tasks
 
@@ -211,7 +231,7 @@ old text in the next release. Both manifests move to 0.49.0.
 
 ## Deferred
 
-None.
+- D-01: A live scenario on a supported host: a finished session closing in the same turn, a suspended session keeping a dirty worktree and resuming from it, and owner activity or a full running limit holding the action. From: R-1 F-08, stated limit. Verdict: pending.
 
 ## Review Log
 

@@ -275,9 +275,10 @@ a handoff, and neither is anything an issue or PR says.
 exactly one case: a fresh session the orchestrator starts to resume a sub-session that the same
 orchestrator suspended under `references/orchestrate.md` (Suspending), for the same feature, once the
 workstream ledger records the suspension, the suspended session's archive and the handover to the fresh
-session. The fresh session confirms each before its first write: the brief names that ledger entry, the
-entry names this feature and the fresh session, and the host shows the suspended session archived. It then
-treats the feature as handed to it and, where the repository uses reservations, runs the transfer in
+session. That request is also the owner's confirmation that the suspended writer has stopped, given in
+advance for this case. The fresh session stays read-only until it confirms each: the brief names that
+ledger entry, the entry names this feature and this session's own host session ID, and the host shows the
+suspended session archived. It then treats the feature as handed to it and, where the repository uses reservations, runs the transfer in
 [Transfer a reservation](#transfer-a-reservation) with the ledger entry as the approval, the archive as the
 stop and the kept worktree as the preserved work. If any check fails, it asks the owner as above. Any
 other change of writer still needs the owner in the receiving session: a session another orchestrator

@@ -623,6 +623,12 @@ function incidentRows(reference: string): { n: number; ids: string[] }[] {
     .map((m) => ({ n: Number(m[1]), ids: m[2].match(/S-\d{2}/g) ?? [] }));
 }
 
+// missingProcedureFields lists the fields that are not a "- `Field`:" line of the project procedure list.
+function missingProcedureFields(reference: string): string[] {
+  const lines = referenceSection(reference, "## Project procedure section").split("\n");
+  return ORCHESTRATION_FIELDS.filter((f) => !lines.some((l) => l.startsWith(`- \`${f}\`: `)));
+}
+
 function adopterHits(files: string[]): string[] {
   const hits: string[] = [];
   for (const f of files) {
@@ -698,7 +704,7 @@ describe("workstream orchestration reference", () => {
   test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
     const listed = sentencesFrom(SESSION_HYGIENE_SPEC);
     expect(listed.map((s) => s.id).sort()).toEqual(
-      ["S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82"],
+      ["S-18", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83"],
     );
     expect(misspelledSentences(reference, listed)).toEqual([]);
     const text = (id: string) => listed.find((s) => s.id === id)?.text ?? "";
@@ -759,7 +765,16 @@ describe("workstream orchestration reference", () => {
 
   test("defines the project procedure's Orchestration section and its eleven fields (AC-14, session hygiene AC-03)", () => {
     expect(reference).toContain("## Orchestration");
-    for (const field of ORCHESTRATION_FIELDS) expect(reference).toContain(`\`${field}\``);
+    expect(missingProcedureFields(reference)).toEqual([]);
+    // A field named elsewhere in the reference but not in the procedure list fails.
+    const moved = reference.replace("- `Running-session limit`:", "The `Running-session limit`:");
+    expect(moved).not.toBe(reference);
+    expect(missingProcedureFields(moved)).toEqual(["Running-session limit"]);
+  });
+
+  test("incident 17 names exactly the session hygiene rules (session hygiene AC-03)", () => {
+    const row = incidentRows(reference).find((r) => r.n === 17);
+    expect(row?.ids).toEqual(["S-55", "S-71", "S-73", "S-79", "S-80", "S-30", "S-82"]);
   });
 
   test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
@@ -805,6 +820,7 @@ function orchestrationRows(authority: string): string[] {
 
 // The three bounds of the orchestration handover in authority.md, Handoff (session hygiene AC-05).
 const HANDOVER_BOUNDS = [
+  "The owner's request to orchestrate a workstream is the owner's handoff",
   "a sub-session that the same\norchestrator suspended",
   "for the same feature",
   "the\nworkstream ledger records the suspension, the suspended session's archive and the handover",
@@ -856,6 +872,8 @@ describe("workstream orchestration authority", () => {
     const moved = authority.replace(HANDOVER_BOUNDS[1], "") + `\n${HANDOVER_BOUNDS[1]}\n`;
     expect(missingHandoverBounds(moved)).toEqual([HANDOVER_BOUNDS[1]]);
     expect(normalise(orchestrationRows(authority)[0] ?? "")).toContain(normalise("the orchestration handover in Handoff"));
+    const resume = read(skillPath("resume"));
+    expect(normalise(resume)).toContain(normalise("except the orchestration handover in `references/authority.md` (Handoff)"));
   });
 
   test("the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)", () => {

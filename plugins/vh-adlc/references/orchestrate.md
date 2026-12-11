@@ -25,7 +25,7 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 | Taken over | Another session carries a sub-session's feature on, or the owner has approved one to: the replacement of a paused or stale session, including one archived before its replacement starts, or a resumed copy. Taking over keeps the work item open and passes it to the session taking over; it closes when it meets a work-finished condition. |
 | Runnable work | A next step a sub-session can take now, without waiting on another work item, an owner answer, an exclusive resource's turn or a plugin release. |
 | Suspended | A sub-session without runnable work that sent its handoff and was archived; its work item stays open in the workstream ledger until a fresh session resumes it from that handoff. Suspending a session is not parking a feature, which stays the owner's decision. |
-| Pending owner conversation | The owner has written in a sub-session since its last report to the orchestrator, or its latest turn asks the owner something the workstream ledger does not hold. |
+| Pending owner conversation | The owner has written in a sub-session and that exchange is neither settled there nor recorded in the workstream ledger, or its latest turn asks the owner something the workstream ledger does not hold; a report to the orchestrator, a handoff included, settles neither. |
 
 ## Decision boundary
 
@@ -82,7 +82,9 @@ Pending and paused sessions count toward the live-session limit until they are a
 
 Before every start, count the workstream's running sub-sessions, those with runnable work, and start none that would bring the count above the running-session limit, three unless the project procedure sets another.
 
-Queued work waits in the workstream ledger as a suspended item with its handoff, never as an idle session.
+Queued work waits in the workstream ledger, as a suspended item with its handoff when it already had a session and as an entry admission starts when it never had one, never as an idle session.
+
+When a recorded blocker clears for a live sub-session and the running-session limit has no free slot, suspend that sub-session instead of telling it to continue, so newly unblocked work waits in the queue like any other.
 
 The live-session limit counts every live session on the host and protects the host. The running-session
 limit counts only the workstream's sub-sessions with runnable work and keeps the owner's session list to
@@ -126,7 +128,7 @@ The sub-session verifies the brief's claims before acting on them and reports an
 
 ## Status pass
 
-Run a status pass before every admission, after every sub-session report, and at least every 2 hours while any sub-session is active, unless the project procedure sets another interval.
+Run a status pass before every admission, after every sub-session report, and at least every 2 hours while any sub-session is active or the workstream ledger holds suspended work, unless the project procedure sets another interval.
 
 Each status pass first re-runs `bun scripts/loop/cli.ts context`; when the orchestrator's own `plugin.stale` is true, it follows the stale-orchestrator rule under Plugin upgrades before anything else.
 
@@ -181,9 +183,9 @@ The handoff names the branch and its head commit, the worktree, any slot or othe
 
 A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
 
-The orchestrator records each handoff, and its file path where there is one, in the workstream ledger, and when the blocker clears records the handover to a fresh session in the same entry and starts that session from the handoff, in the same worktree, through admission.
+The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; when the blocker clears it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
 
-A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry that records the suspension, the archive and the handover, and any other change of writer still needs the owner in the receiving session.
+A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session stays read-only until that entry records the suspension, the archive and the handover to its own host ID, and any other change of writer still needs the owner in the receiving session.
 
 An owner question suspends its sub-session: the question joins the batched owner questions and the status pass table beside the suspended item, and no session stays open for it.
 
@@ -266,7 +268,7 @@ Taken over: a sub-session that is taken over may be archived before its work is 
 
 Suspended: a suspended sub-session may be archived before its work is finished, but only once its handoff, naming its worktree or recording that it has none, and the handoff file's path where it wrote one, are in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it.
 
-Where the host's archive action would remove the worktree, branch or uncommitted changes of a taken-over or suspended session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes.
+Where the host's archive action would remove the worktree, branch or uncommitted changes of a finished, taken-over or suspended session, or of a pending or failed session the owner approves ending, or the orchestrator cannot tell whether it keeps them, leave the session unarchived and ask the owner how to proceed, keeping its worktree, branch and uncommitted changes; for a finished session whose cleanup report retains nothing, the cleanup it confirmed answers this.
 
 Before archiving any sub-session, read its latest user and assistant events with the host's event tool, and leave it unarchived while it holds a pending owner conversation, listing it in the status pass table; a read that fails is unknown, and the session stays open until a later pass reads it.
 
