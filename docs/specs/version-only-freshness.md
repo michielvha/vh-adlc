@@ -1,13 +1,21 @@
 ---
 status: draft
-status_description: "Written; waiting for its advisory spec review."
+status_description: "R-1 findings applied; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/211
-goal: "A change to a covered manifest or lock file that only moves the fields the repository declares as version fields leaves a review current."
+goal: "A release that only moves the version and the fields written with it in a covered manifest or lock file leaves a review current."
 covers:
   - internal/fresh/
+  - internal/gate/gate.go
+  - internal/next/next.go
   - internal/report/codes.go
   - schema/vh-adlc.schema.json
+  - cmd/vh-adlc/fresh_version_test.go
   - .vh-adlc/fresh.yaml
+  - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+  - tests/vh-adlc/direct-operation-compatibility.test.ts
+  - tests/vh-adlc/version-only-freshness.test.ts
   - docs/concepts/reviews-and-acceptance.md
   - docs/concepts/statuses-and-gates.md
   - docs/user-guides/configuring-a-repository.md
@@ -15,9 +23,9 @@ covers:
 
 # Plan: Version-only freshness
 
-A repository lists the files whose version fields move on every release, and `vh-adlc fresh` stops
-counting a change to those fields alone as a covered change. Any other change to the same files still
-makes the review stale.
+A repository lists the JSON files whose version moves on every release, and `vh-adlc fresh` stops
+counting a release's version bump in those files as a covered change. Any other change to the same
+files, including a digest change without a new version, still makes the review stale.
 
 ## Context
 
@@ -25,76 +33,92 @@ makes the review stale.
 
 Many feature documents cover the plugin manifests and the binary lock because the feature ships with the
 plugin. Every release moves the version in those files, and the lock workflow rewrites the lock with the
-new version and digests. `vh-adlc fresh` counts each of those moves as a covered change, so a review goes
-stale even though nothing it judged changed.
+new version, asset names, URLs and digests. `vh-adlc fresh` counts each of those moves as a covered
+change, so a review goes stale although nothing it judged changed.
 
-Under the current conventions revision, spec review freshness no longer gates a status, so the cost now
-falls on implementation reviews: merging the default branch into a feature branch before shipping brings
-the release's version bump with it, the implementation review goes stale, `complete` fails its gate and
-the next step becomes another independent review that finds nothing new. Repositories that still pin an
-older conventions revision pay the same cost for spec reviews too.
+Under the conventions revision vh-adlc pins, spec review freshness no longer gates a status, so the cost
+now falls on implementation reviews: merging the default branch into a feature branch before shipping
+brings the release's bump with it, the implementation review goes stale, `complete` fails its gate and
+the ship operation asks for another independent review that finds nothing new. Repositories that pin an
+older conventions revision pay the same cost for spec reviews.
 
-This feature adds `.vh-adlc/fresh.yaml`, a repository declaration that lists exact paths and the keys
-whose values may change without counting as drift, for example `version` in a plugin manifest. `fresh`
-reads the declaration from the reviewed commit, compares the file before and after as data with those
-keys removed, and leaves it out of the stale reasons when the rest is equal. The output names each path
-it left out, so nothing is hidden. vh-adlc declares its own manifests and lock.
+This feature adds `.vh-adlc/fresh.yaml`. Each entry names one JSON file, the top-level key that holds
+its version, and the keys the release writes with it. A change to that file counts as version-only, and
+is left out of the stale reasons, only when the version is a string on both sides and changed, and the
+two files are byte for byte the same once the declared keys' string values are blanked. So a reformatted
+lock, a removed or nulled version, or a new digest under the same version still counts. The exemption
+applies only where both the reviewed commit's declaration and the current one allow it, so adding an
+entry later grants nothing to an old review and removing one withdraws it. `fresh` lists each path it
+left out, and an invalid declaration is reported by `fresh`, `gate` and `next`. The ship operation then
+asks for another review only when `fresh` reports the implementation review stale.
 
-Not included: a built-in list of version files, globs in the declaration, and the scope of a spec
-re-review under older conventions, which still widens to a full pass on any covered change because the
-pinned convention text says so.
+Not included: YAML or other file formats, a built-in list of version files, globs in the declaration,
+and the scope of a spec re-review under older conventions, which still widens to a full pass on any
+covered change because the pinned convention text says so.
 
-Nothing here is verified yet; the Test Plan lists the planned checks. Acceptance authorizes the binary
-change, the declaration file, the user documentation and a new binary release through the normal lock
-workflow.
+Nothing here is verified yet; the Test Plan lists the planned checks. Acceptance authorizes
+implementation on the feature branch. Shipping, merging and the release that follows go through their own
+approvals; once merged, the release and lock workflows publish the binary as usual.
 
 ### Background
 
 Harm: every release turns current reviews stale. On 2026-11-28 the release bot's lock commits and the
 version bumps of feature merges moved main from 0.34.0 to 0.37.2 in a few hours, and each move made the
-spec reviews of four in-flight features stale with only version lines changed ([#211](https://github.com/michielvha/vh-adlc/issues/211)).
-Each cost a reviewer pass that found nothing. The conventions revision vh-adlc now pins
-(`AGENTS.md:4`, `ad0abe54`) removed `spec_review_fresh` from the gates, but `complete` still needs
-`impl_review_fresh`, and `in-progress` with a stale implementation review still names `review` as the
-next step (conventions `feature-documents.md:391`, `:403` at `ad0abe54`).
+spec reviews of four in-flight features stale with only version lines changed
+([#211](https://github.com/michielvha/vh-adlc/issues/211)). Each cost a reviewer pass that found nothing.
+The conventions revision vh-adlc now pins (`AGENTS.md:4`, `ad0abe54`) removed `spec_review_fresh` from the
+gates, but `complete` still needs `impl_review_fresh`, and `in-progress` with a stale implementation
+review still names `review` as the next step (conventions `feature-documents.md:391`, `:403` at
+`ad0abe54`). The ship skill tells the operation to obtain another review after any covered change it
+commits (`plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:79-84`).
 
 Simplest alternative without machinery: stop listing the manifests and lock in `covers`. The convention
 defines `covers` as every path whose change can affect the feature, and a feature that adds a manifest
 field or a platform to the lock is affected by those files, so dropping them would let a real change
 through unreviewed. A second alternative is a rule to merge the default branch only right before
 shipping; the merge still brings the version bump after the review. Neither removes the stale review a
-version-only change causes, which this design does with one comparison per declared file.
+release causes, which this design does with one text comparison per declared file.
 
 Current state:
 
-- `vh-adlc fresh` diffs the reviewed commit against HEAD for an implementation review and the merge base
-  against the default branch for a spec review, then counts every changed path that matches `covers`
-  (`internal/fresh/fresh.go:165-183`, `covered` at `:186`).
+- `vh-adlc fresh` diffs the reviewed commit against HEAD for an implementation review and the reviewed
+  commit's merge base with the default branch ref against that ref for a spec review, then counts every
+  changed path that matches `covers` (`internal/fresh/fresh.go:165-183`, `covered` at `:186`). The
+  default branch is named by ref, not by commit ID (`fresh.go:96-109`).
 - `scripts/release/lock-binary.sh:18` rewrites the version in `plugins/vh-adlc/plugin.json` and
-  `plugins/vh-adlc/.claude-plugin/plugin.json`, and the lock workflow commits those with the rewritten
-  `plugins/vh-adlc/vh-adlc.lock.json` (commit `16d5ff4b`: 19 insertions, 19 deletions across the three).
+  `plugins/vh-adlc/.claude-plugin/plugin.json`, writes the lock, and does nothing when the version is
+  already locked (`:26-29`). Commit `16d5ff4b` is one such lock: 19 insertions and 19 deletions across the
+  three files.
+- The installer reads the lock line by line and uses the URL and both digests to fetch and verify the
+  binary (`plugins/vh-adlc/scripts/ensure-vh-adlc.sh:52-71`, `:118`, `:162-167`), and the package check
+  requires a dotted numeric manifest version (`tests/vh-adlc/check.test.ts:169-179`).
 - Specs list these files in `covers`: 28 list `plugins/vh-adlc/plugin.json`, 25 the
   `.claude-plugin` copy and 3 the lock (`grep -h -A12 "^covers:" docs/specs/*.md`).
+- `gate` collects freshness findings but returns only condition failures, and `next` returns no
+  findings on its answered path (`internal/gate/gate.go:53-64`, `:227-249`; `internal/next/next.go:27-69`).
 - The binary already reads one repository declaration with a strict decoder, `.vh-adlc/cleanup.yaml`
-  (`internal/clean/manifest.go:21`, `ParseManifest` at `:110`).
+  (`internal/clean/manifest.go:21`, `ParseManifest` at `:110`, `decodeStrict` at `:246`).
 
 ## Scope
 
 In scope:
 
 - `.vh-adlc/fresh.yaml`, read by `vh-adlc fresh` and therefore by `vh-adlc gate` and `vh-adlc next`.
-- Leaving a declared path out of covered drift (spec reviews) and covered changes (implementation
-  reviews) when its change is confined to the declared keys.
-- A `version_only` list in each review's state in the `fresh` output, and a finding when the declaration
-  is invalid.
+- Leaving a declared JSON file out of covered drift (spec reviews) and covered changes (implementation
+  reviews) when its change is version-only.
+- Pinning the commits each comparison reads, so the diff and every object read see the same tree.
+- A `version_only` list in each review's state in the `fresh` output, and a `fresh-settings-invalid`
+  finding that `fresh`, `gate` and `next` all report.
+- The ship skill asking for another review only when `fresh` reports the implementation review stale.
 - vh-adlc's own declaration for its plugin manifests and the binary lock.
 - The user documentation for freshness and repository configuration.
 
 Out of scope, by name:
 
+- YAML, TOML or any format other than JSON.
 - A built-in default list. A repository without the file keeps today's behavior.
 - Globs or directories in `path`; each entry names one file.
-- `feature_tree_clean`, which concerns uncommitted work and never compares versions.
+- `feature_tree_clean`, which concerns uncommitted work.
 - The scope `review-scope` computes for a spec re-review under a pre-advisory convention. That
   convention says a pass is full when a covered path changed, and the plugin does not override the
   pinned convention text.
@@ -105,7 +129,7 @@ Out of scope, by name:
 
 | Term | Meaning |
 | --- | --- |
-| Version-only change | A change to a declared file whose two versions are equal as data once every declared key with a scalar value is removed |
+| Version-only change | A change to a declared JSON file whose top-level version string changed and whose text is otherwise identical once the declared keys' string values are blanked |
 | Freshness declaration | The repository file `.vh-adlc/fresh.yaml` |
 
 ### The declaration
@@ -115,24 +139,32 @@ Out of scope, by name:
 ```yaml
 schema_version: 1
 version_only:
-  - path: plugins/vh-adlc/plugin.json
-    keys: [version]
+  - path: plugins/vh-adlc/vh-adlc.lock.json
+    version: version
+    with: [name, url, asset_sha256, binary_sha256]
 ```
 
 - `schema_version` must be `1`.
 - `version_only` is a list. Each entry has `path`, a repository-relative file path with no glob
-  characters, no `..` segment and no leading `/`, and `keys`, a non-empty list of non-empty strings. A
-  path appears at most once.
-- No other field is accepted, matching the strict decoding of `cleanup.yaml` (`decodeStrict` in
-  `internal/clean/manifest.go`). The new reader lives in `internal/fresh` and uses the same strict
-  decoding rules rather than sharing the cleanup type.
+  characters, no `..` or `.` segment, no empty segment and no leading `/`; `version`, the name of the
+  top-level key that holds the file's version; and optionally `with`, a list of other key names the
+  release writes along with the version. Names are non-empty strings. A path appears at most once.
+- No other field is accepted. The reader lives in `internal/fresh` and decodes with the same strict
+  rules as `cleanup.yaml` (`decodeStrict`), without sharing its types.
 
-`fresh` reads the declaration from each review's reviewed commit with `git show <commit>:.vh-adlc/fresh.yaml`.
-A declaration added or changed after a review does not apply to it. This keeps a feature branch from
-exempting its own files after its review, and the declaration a reviewer could see is the one in force.
-A missing file means no exemptions. A file that does not decode or fails a rule above adds one finding
-with the new code `fresh-settings-invalid` naming the reviewed commit, and that review counts every
-covered change as today. The answer stays `answered`.
+### Which declaration applies
+
+Each review uses two declarations: the one at its reviewed commit, read with
+`git show <reviewed commit>:.vh-adlc/fresh.yaml`, and the current one, at HEAD for an implementation
+review and at the default branch's commit for a spec review. An entry applies only when both list its
+path with the same `version` key, and only the `with` keys both list are blanked. So an entry added after
+a review grants that review nothing, and an entry removed or narrowed later stops covering it. A missing
+file means no exemptions.
+
+A declaration that fails to decode or breaks a rule above adds one finding with the new code
+`fresh-settings-invalid`, naming the commit, and that review counts every covered change as today. The
+answer stays `answered`. Requiring both declarations is the stricter choice; no case was found where
+honoring an entry one side lacks would be wanted.
 
 The file lives beside `cleanup.yaml` rather than in `loop.yaml`, because the binary is its only reader;
 `loop.yaml` is read by the TypeScript operations, and a second strict reader for one key would duplicate
@@ -140,26 +172,39 @@ its schema.
 
 ### The comparison
 
-For each covered path in a review's diff that the declaration lists:
+`state` resolves every endpoint to a commit ID once, before diffing: the reviewed commit, HEAD, and for a
+spec review the default branch's commit and the merge base of the reviewed commit with it. The diff and
+every object read below use those IDs, so a concurrent fetch cannot make them see different trees.
 
-1. Read the file at the two commits the diff compares: the reviewed commit and HEAD for an
-   implementation review, the merge base and the default branch ref for a spec review.
-2. If either side is missing (added or deleted), the change counts.
-3. Decode both sides as YAML, which also reads JSON. If either side fails, the change counts.
-4. Remove, at every depth, each mapping entry whose key is one of the declared keys and whose value is a
-   scalar (string, number, boolean or null). Entries in sequences are walked too. A declared key whose
-   value is a mapping or sequence stays and is compared.
-5. If the two results are equal, the path is a version-only change: it is left out of the stale reasons
-   and listed in the state's `version_only`. Otherwise it counts as today.
+For each covered path in a review's diff that an applicable entry lists:
 
-Equality is as data, so whitespace, key order and comments do not count. A path whose change is
-version-only produces no `covered-drift` or `covered-changed` finding. The review is still stale for any
-other reason.
+1. Read the file at the two commits the diff compares. If either side is missing, the change counts.
+2. Both sides must parse as JSON objects with the declared `version` key at the top level holding a
+   string, and the two strings must differ. Otherwise the change counts.
+3. Blank each declared value in the raw text: every object member whose key is the `version` key or a
+   `with` key and whose value is a JSON string has that string replaced by `""`, at any depth. Members
+   with any other value type are left as they are.
+4. If the two blanked texts are byte for byte equal, the path is a version-only change: it is left out of
+   the stale reasons and listed in the state's `version_only`. Otherwise it counts as today.
 
-### Output
+Because the comparison is on text, a reformatted file, a removed or reordered member, a version replaced
+by `null` and a digest changed under the same version all count. A version-only path produces no
+`covered-drift` or `covered-changed` finding; the review is still stale for any other reason.
 
-`State` gains `version_only`, a sorted list of the covered paths left out, always present and `[]` when
-none. `schema/vh-adlc.schema.json` gains the new code. No other field changes.
+### Output and diagnostics
+
+`State` gains `version_only`, the sorted covered paths left out, always present and `[]` when none.
+`schema/vh-adlc.schema.json` gains the new code. `gate` appends every `fresh-settings-invalid` finding
+from its freshness evaluation to its findings, and `next` returns them with its answer; neither changes
+its result, failing conditions, line or action.
+
+### The ship operation
+
+In `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md` (Make the feature shippable, step 1), the rule that a
+covered fix makes the implementation review stale becomes: after committing a fix or a change
+verification requires, run `vh-adlc fresh`; obtain a new review only when it reports the implementation
+review stale. `tests/vh-adlc/direct-operation-compatibility.test.ts` gains a ship baseline at this
+feature's commit, with a comment naming this document. The plugin's patch version moves.
 
 ### vh-adlc's declaration
 
@@ -167,47 +212,60 @@ none. `schema/vh-adlc.schema.json` gains the new code. No other field changes.
 schema_version: 1
 version_only:
   - path: plugins/vh-adlc/plugin.json
-    keys: [version]
+    version: version
   - path: plugins/vh-adlc/.claude-plugin/plugin.json
-    keys: [version]
+    version: version
   - path: plugins/vh-adlc/vh-adlc.lock.json
-    keys: [version, name, url, asset_sha256, binary_sha256]
+    version: version
+    with: [name, url, asset_sha256, binary_sha256]
 ```
 
-plus the `plugin.json` pair of each other plugin under `plugins/` that has one. The lock keys are every
-leaf the lock script writes, so a lock that adds or removes a platform still changes its shape and
-counts.
+plus an entry with `version: version` for each other plugin manifest under `plugins/` that has a
+`version` field.
+
+### Release path
+
+The change touches one artifact, the `vh-adlc` binary. It ships by the normal path: a merge to `main`,
+the shared GitVersion tag, `.github/workflows/release.yml` (GoReleaser, signed checksums), then
+`.github/workflows/lock.yml`, which runs `scripts/release/lock-binary.sh` and merges the lock PR. Before
+merge, `goreleaser build --snapshot --clean` builds the binary for every platform the configuration
+names. Plugin tests run the locked binary, so the plugin text in this feature does not depend on the new
+binary: until the lock moves, `fresh` simply reports what it reports today.
 
 ### Failure and upgrade
 
 `fresh` only reads Git objects; there is no state to recover. A repository that upgrades the binary
-without adding the file sees no change. An older binary ignores the file, so a review it reports stale
-stays stale until the binary is upgraded. A review recorded before the file existed gets no exemption,
-because the file is read from its reviewed commit; its next review does.
+without adding the file sees no change except the new, empty `version_only` field. An older binary
+ignores the file. A review recorded before the file existed gets no exemption, because its reviewed
+commit has no declaration.
 
 ### Tests that change
 
-`internal/fresh/fresh_test.go` gains the cases below. Existing cases keep their expectations because
-their fixtures have no declaration; their expected JSON gains `"version_only": []` where it compares the
-whole state.
+`internal/fresh/fresh_test.go` gains the cases below. Existing cases keep their expectations; where one
+compares a whole state, its expected value gains `version_only: []`.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: With a declaration at the reviewed commit listing a JSON file and `keys: [version]`, a
-      commit that changes only that file's `version` leaves the implementation review fresh, and the
-      state's `version_only` names the file.
-- [ ] AC-02: With the same declaration, a commit that changes another field of that file, or adds or
-      deletes the file, makes the implementation review stale with `covered-changed` for the file.
-- [ ] AC-03: On the default branch, a version-only change to a declared covered file after the reviewed
-      commit leaves the spec review fresh, and a change to another field makes it stale with
-      `covered-drift`.
-- [ ] AC-04: A declaration added after the reviewed commit gives that review no exemption.
-- [ ] AC-05: An invalid declaration at the reviewed commit adds one `fresh-settings-invalid` finding and
-      the version-only change counts as a covered change.
-- [ ] AC-06: A declared key whose value is a mapping is compared, so a change inside it counts.
-- [ ] AC-07: vh-adlc's `.vh-adlc/fresh.yaml` declares its plugin manifests and lock, and running
-      `vh-adlc fresh` from that commit's binary on a fixture copy of a feature document covering them,
-      across a real lock commit, reports the implementation review fresh.
+- [ ] AC-01: With a declaration at the reviewed commit and at HEAD listing a JSON file with
+      `version: version`, a commit that changes only that string leaves the implementation review fresh,
+      and the state's `version_only` names the file.
+- [ ] AC-02: With the same declarations, each of these makes the implementation review stale with
+      `covered-changed` for the file: changing another field, reformatting the file, removing the version
+      member, replacing the version with `null`, adding or deleting the file, and, for a lock entry with
+      `with` keys, changing a digest while the version stays the same.
+- [ ] AC-03: On a default branch that diverged from the reviewed commit, with different manifest contents
+      at the merge base and the reviewed commit, a version-only change after the merge base leaves the
+      spec review fresh, and a change to another field makes it stale with `covered-drift`.
+- [ ] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
+      reviewed commit's declaration and removed from the current one, gives no exemption.
+- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+      counts as covered, and `gate complete` and `next` report the same finding while their result,
+      failing conditions and action are what they would be without it.
+- [ ] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
+      the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
+      the implementation review fresh and `version_only` equal to the three paths.
+- [ ] AC-07: The ship skill's step 1 tells the operation to obtain another review only when
+      `vh-adlc fresh` reports the implementation review stale.
 - [ ] AC-08: `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and
       `docs/user-guides/configuring-a-repository.md` describe the declaration and the version-only rule.
 
@@ -215,10 +273,12 @@ whole state.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01, AC-02, AC-04, AC-05, AC-06 | `go test -count=1 ./internal/fresh/`: table cases on a `testrepo` fixture with a declaration committed before the reviewed commit (or after, for AC-04, or invalid, for AC-05), a reviewed commit, then the named change on HEAD. Each case asserts `Stale`, `Reasons`, `version_only` and the finding codes. Each new case is watched failing on today's code first. |
-| AC-03 | Same package: a remote fixture where the default branch gains the change after the reviewed commit; asserts spec `Stale` and `covered-drift` per case. |
-| AC-07 | `go test -count=1 ./internal/fresh/` case that copies vh-adlc's committed `.vh-adlc/fresh.yaml` and the three files at `16d5ff4b^` and `16d5ff4b` into a fixture, with a document covering them reviewed at the first commit; the implementation review is fresh at the second. |
-| AC-08 | Reading the three pages at the final commit: each states that a change confined to declared version keys does not make a review stale, and the configuration guide shows the file's fields. |
+| AC-01, AC-02, AC-04 | `go test -count=1 ./internal/fresh/`: table cases on a `testrepo` fixture with the declarations committed as each case needs, a reviewed commit, then the named change at HEAD. Each case asserts `Stale`, `Reasons`, `version_only` and the finding codes. Each new case is watched failing on today's code first. |
+| AC-03 | Same package: a remote fixture where the feature branch changes the manifest's description after the merge base and the default branch then bumps only the version; asserts the spec review fresh, then stale after a description change on the default branch. |
+| AC-05 | Same package for `fresh`; `go test -count=1 ./internal/gate/ ./internal/next/` for a fixture whose declaration is invalid, comparing result, `failing` and action with the same fixture without the file, and asserting the finding is present. |
+| AC-06 | `go test -count=1 ./cmd/vh-adlc/ -run TestFreshVersionOnly`: builds the binary as the golden tests do, writes the fixture from `git show 16d5ff4b^:<path>` and `git show 16d5ff4b:<path>` for the three files, runs `fresh`, and asserts exit 0, the parsed JSON's implementation review `stale: false` and `version_only`. |
+| AC-07 | `bun test tests/vh-adlc/version-only-freshness.test.ts`: the ship skill's Make the feature shippable section contains `vh-adlc fresh` and `reports the implementation review stale` in one sentence, and no longer contains `A fix under \`covers\` makes the implementation review stale.` Must pass: ``Obtain a new review only when `vh-adlc fresh` reports the implementation review stale.`` Must fail: today's step 1. `bun test tests/vh-adlc/direct-operation-compatibility.test.ts` passes with the new ship baseline. |
+| AC-08 | Reading the three pages at the final commit: each states that a version-only change to a declared file does not make a review stale, and the configuration guide shows the file's fields and the both-declarations rule. |
 
 ## Tasks
 
