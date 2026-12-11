@@ -202,11 +202,16 @@ old text in the next release. Both manifests move to 0.49.0.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
-- [ ] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
-- [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
-- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's.
-- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+      Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000` on main at `422c02ce`, Linux: 97 pass, 0 fail, including the merged sentence check, the exact-spelling check and the missing-S-80, S-82 and old-S-55 cases. Full plugin suite `bun test tests/vh-adlc --parallel --timeout 300000` under Bun 1.4.5 (CI's pin) at `c3c5f1c5`, Linux: 5029 pass, 30 skip, 0 fail. Limitations: text checks only; the live scenario is D-01.
+- [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
+      Evidence: the same run at `422c02ce`: the session hygiene glossary test passes, and deleting each of its three rows reports that row. Limitations: none beyond AC-01's.
+- [x] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+      Evidence: the same run at `422c02ce`: the eleven fields are lines of the project procedure list, moving `Running-session limit` out of it fails, seventeen incidents map to existing IDs, and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
+- [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
+      Evidence: recorded comparison: both manifests read 0.48.0 at `ad6c708e`, the default branch before the merge, and 0.49.0 at `422c02ce`: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
+- [x] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
+      Evidence: the same run at `422c02ce`: the Handoff paragraph holds all four checked phrases, removing any one fails, a bound moved out of the paragraph fails, the orchestration row names the handover, and the resume skill names it; the direct-operation test accepts resume's body only with the handover clause. Limitations: none beyond AC-01's.
 
 ## Test Plan
 
@@ -220,10 +225,14 @@ old text in the next release. Both manifests move to 0.49.0.
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/check.test.ts` - merge this document, add the exact-spelling, glossary, field and incident checks; they fail on the current reference (AC-01, AC-02, AC-03)
-- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the sentences, glossary rows, fields and incident; the T1 checks pass (AC-01, AC-02, AC-03)
-- [ ] T3 both manifests and `docs/reference/compatibility.md` - 0.49.0 and a compatibility note (AC-04)
-- [ ] T4 `plugins/vh-adlc/references/authority.md` - the orchestration handover and its row grant, with the T1 authority check passing (AC-05)
+- [x] T1 `tests/vh-adlc/check.test.ts` - merge this document, add the exact-spelling, glossary, field and incident checks; they fail on the current reference (AC-01, AC-02, AC-03)
+      Evidence: with the reference at `origin/main`, `bun test tests/vh-adlc/check.test.ts -t "workstream orchestration"` gave 11 pass, 8 fail, including the new sentence, glossary, field and incident checks.
+- [x] T2 `plugins/vh-adlc/references/orchestrate.md` - the sentences, glossary rows, fields and incident; the T1 checks pass (AC-01, AC-02, AC-03)
+      Evidence: with the new reference, `bun test tests/vh-adlc/check.test.ts`: 87 pass, 0 fail at `8bfd9c24`; 89 pass after the R-1 revision at `4fc135b5`.
+- [x] T3 both manifests and `docs/reference/compatibility.md` - 0.49.0 and a compatibility note (AC-04)
+      Evidence: both manifests at 0.49.0 and the compatibility note in `docs/reference/compatibility.md`; see AC-04.
+- [x] T4 `plugins/vh-adlc/references/authority.md` - the orchestration handover and its row grant, with the T1 authority check passing (AC-05)
+      Evidence: the authority check passes at `4fc135b5` and `422c02ce`; see AC-05.
 
 ## Open Questions
 
