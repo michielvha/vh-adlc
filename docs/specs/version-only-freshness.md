@@ -232,3 +232,69 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | R-1 | spec | `5de57627` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The comparison and vh-adlc's declaration; Acceptance Criteria AC-07; Test Plan AC-07
+EVIDENCE: The declaration removes `name`, `url`, `asset_sha256` and `binary_sha256` from the lock even when its `version` stays fixed. The release script skips a lock rewrite for the same version (`scripts/release/lock-binary.sh:26-29`). The installer uses the URL and both digests to fetch and verify the binary (`plugins/vh-adlc/scripts/ensure-vh-adlc.sh:66-71,118,162-167`). A same-version digest correction can change which binary the installer accepts while the implementation review stays current.
+PROPOSAL: Exempt lock metadata changes only as part of a version transition with asset names and URLs that match the corresponding releases. Pair the real lock update in AC-07 with a same-version digest change that must produce `covered-changed`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, The comparison and vh-adlc's declaration; Test Plan AC-02 and AC-07
+EVIDENCE: In a temporary fixture, the exported installer accepted the committed lock with `--offline`. The same command on a compact serialization of identical JSON exited 1 with `the lock has no version`. Design explicitly ignores whitespace, so this installer-breaking change would be reported as version-only. The installer's line-based parser and the package check both require the lock's format (`plugins/vh-adlc/scripts/ensure-vh-adlc.sh:52-64`, `tests/vh-adlc/check.test.ts:441-454`).
+PROPOSAL: Require both lock snapshots to satisfy the format the installer reads before applying the exemption. Add the compact lock as a negative case, and parse declared JSON manifests as JSON so YAML-only syntax cannot qualify.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal; Scope; Design, Glossary and The comparison; Acceptance Criteria AC-01, AC-02 and AC-06; Test Plan AC-01, AC-02 and AC-06
+EVIDENCE: Removing matching scalar entries independently from each side makes a deleted `version` and a `version` changed to `null` look like ordinary version changes. Both can break a plugin manifest. The repository's manifest check requires a dotted numeric version (`tests/vh-adlc/check.test.ts:169-179`). The planned negatives cover deleting the whole file and changing a mapping, so they can pass while deletion or a type change of the version field still slips through.
+PROPOSAL: Compare the trees in pairs and exempt only value changes at declared fields present on both sides with the same valid type. Add negative cases for removing the field and replacing it with `null`.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary and Background; Scope; Design; Test Plan
+EVIDENCE: The summary promises fewer repeat reviews during shipping, but `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:79-87` tells the ship operation to obtain another review for a covered change required by verification before it runs `gate complete`. The spec updates the binary and three user pages but leaves that instruction in force. A verification-required default-branch merge can therefore still trigger the repeat review this feature is meant to remove.
+PROPOSAL: Make the ship procedure use the binary's freshness result when deciding whether covered changes require another review. Verify that a version-only merge proceeds without another review and a substantive covered change still sends the feature back.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary
+EVIDENCE: The summary says acceptance authorizes a new binary release. `plugins/vh-adlc/references/authority.md:15,27-31` gives acceptance authority to implement, requires an explicit ship request, and reserves tagging and release for separate approval of the exact action.
+PROPOSAL: Describe the release and lock workflow as the expected delivery path. State that acceptance authorizes implementation on the feature branch and that shipping, merging and release follow their own approvals.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-07; Test Plan AC-07; Design, Tests that change
+EVIDENCE: AC-07 requires running the built `vh-adlc fresh` command. Its proof can pass through the existing `internal/fresh` fixture, which calls `Compute` directly (`internal/fresh/fresh_test.go:72-80`). That would miss a broken command or missing JSON output. The plan also omits the pre-merge artifact build required by `conventions/delivery.md:111-115`, even though `.github/workflows/release.yml:3-15` and `.github/workflows/lock.yml:3-8,38-42` define the delivery path.
+PROPOSAL: Run the candidate CLI on a fixture using the two snapshots from the cited lock commit. Assert the exit status, the review's `stale` value and the exact `version_only` paths. Name the release and lock workflows and record the pre-merge build check for the release artifact.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, The comparison and Failure and upgrade; Test Plan AC-03
+EVIDENCE: The comparison adds object reads after enumerating changed paths. The current diff uses a symbolic default-branch ref (`internal/fresh/fresh.go:96-109,165-175`). A concurrent fetch can advance that ref between the diff and the reads. If the new tip reverts a manifest edit and changes another covered file, the comparison can clear the only listed path without ever seeing the second one. The AC-03 fixture also allows the merge base and reviewed commit to be the same, so it cannot catch use of the wrong starting point.
+PROPOSAL: Resolve the comparison endpoints to commit IDs once and use the same IDs for the diff and every object read. Give AC-03 diverged branches with different manifest contents at the merge base and reviewed commit.
+
+FINDING: F-08
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Design, The declaration and Failure and upgrade; Acceptance Criteria AC-04; Test Plan AC-04
+EVIDENCE: The reviewed-commit rule prevents a later declaration from granting an exemption, but it also keeps an old exemption in force after the repository removes it. `internal/fresh/fresh.go:175-189` counts only paths in the feature's `covers`, so an existing feature that does not cover `.vh-adlc/fresh.yaml` can keep a review current under a rule the owner has withdrawn. AC-04 checks only a later addition.
+PROPOSAL: Decide how owners revoke an exemption for existing reviews. Recommend honoring an exemption only while it is allowed by both the reviewed declaration and current policy. Add a case for a removed exemption alongside the later-addition case.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design, The declaration and Output; Acceptance Criteria AC-05; Test Plan AC-05
+EVIDENCE: An invalid declaration falls back to counting every covered change. The gate evaluator collects freshness findings, but `gate` returns only condition failures and `next` returns no findings on its answered path (`internal/gate/gate.go:53-64,227-249`, `internal/next/next.go:63-69`). Someone using either command can see another review requested without learning that the declaration was invalid. The pinned `conventions/coding.md:97-100` requires a fallback to announce itself.
+PROPOSAL: Surface `fresh-settings-invalid` when `gate` or `next` evaluates freshness and uses the fallback. Check that the diagnostic reaches callers without changing the existing gate result or next action.
