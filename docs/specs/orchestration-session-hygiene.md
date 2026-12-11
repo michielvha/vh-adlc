@@ -238,6 +238,7 @@ old text in the next release. Both manifests move to 0.49.0.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | R-1 | spec | `d3b14d17` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
+| 2026-12-11 | R-1 | spec | `4fc135b5` | n/a | n/a | accepted by owner |
 
 ### R-1
 
