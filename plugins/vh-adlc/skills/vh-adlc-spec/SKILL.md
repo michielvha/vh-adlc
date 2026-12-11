@@ -296,7 +296,7 @@ from executed checks and spec review from implementation verification. Link the 
 details; a link, review verdict or list of criterion IDs does not replace the summary. The document
 remains the canonical scope and the existing acceptance and status gates still apply.
 
-Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature>: <reason>`.
+Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature> at <X>: <reason>`.
 
 ## Revising a planned or in-progress document
 

@@ -98,7 +98,7 @@ your call.
 Before asking, the agent summarizes the feature in the conversation: the problem and outcome, what is
 included and excluded, defaults, permissions and side effects, the validation plan and what remains
 open. The request ends with one item naming the exact commit and the replies you can give, for example
-`accept status-json at 4567def` or `hold status-json: <reason>`.
+`accept status-json at 4567def` or `hold status-json at 4567def: <reason>`.
 
 Your acceptance authorizes building that scope on a feature branch. It does not authorize pushing the
 branch, opening a pull request or merging; those need their own requests.

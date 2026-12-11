@@ -26,6 +26,7 @@ covers:
   - tests/vh-adlc/loop/owner-asks-live.sh
   - tests/vh-adlc/loop/owner-asks-live.test.ts
   - tests/vh-adlc/loop/fixtures/owner-asks/
+  - docs/internal/evidence/owner-ask-links/
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
 ---
@@ -267,7 +268,7 @@ in `## Review mode` (today "present the owner-facing summary below, then ask the
 rest of that step is unchanged. K-02 is the last paragraph of `## Owner-facing summary`:
 
 - K-01: When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and place the acceptance item that section describes after it, followed only by any `All unapplied nits` section.
-- K-02: Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature>: <reason>`.
+- K-02: Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature> at <X>: <reason>`.
 
 How the parts apply:
 
@@ -339,9 +340,13 @@ tested without a token or a session.
   `tests/vh-adlc/loop/fixtures/owner-asks/`: an `AGENTS.md` with this repository's `Feature documents:
   docs/specs/` line and docs-pin line, and `docs/specs/owner-asks-fixture.md`, a small draft feature
   document whose Review Log holds a clean spec review R-1 at the commit X that added it, with empty Open
-  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile with the tools
-  Read, Grep, Glob and Bash limited to `git`, `bun` and the plugin's installer and binary, and with network
-  access for `vh-adlc knowledge`. Reading `~/.config/vh-adlc/` is denied to the sessions:
+  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile, with a temporary `HOME`,
+  in restricted mode with permission prompts denied, with the tools Read, Grep, Glob and Bash limited to
+  read-only `git` subcommands and the plugin's installer and binary (no `bun`), and with network access for
+  `vh-adlc knowledge`. Reading the real `HOME` and `/proc` is denied to the sessions, and
+  `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` keeps the token out of their subprocesses. A probe session runs
+  first and tries to read the token by each route; the run stops, before any of the sessions below, if the
+  probe's transcript holds it:
   - spec: "Continue `/vh-adlc-spec review docs/specs/owner-asks-fixture.md` at review mode step 5: R-1 at
     X is clean and stored, and its one unapplied nit is <the fixture nit>." X cannot be linked, so a correct
     item locates it;
