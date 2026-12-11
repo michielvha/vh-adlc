@@ -340,13 +340,17 @@ tested without a token or a session.
   `tests/vh-adlc/loop/fixtures/owner-asks/`: an `AGENTS.md` with this repository's `Feature documents:
   docs/specs/` line and docs-pin line, and `docs/specs/owner-asks-fixture.md`, a small draft feature
   document whose Review Log holds a clean spec review R-1 at the commit X that added it, with empty Open
-  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile, with a temporary `HOME`,
-  in restricted mode with permission prompts denied, with the tools Read, Grep, Glob and Bash limited to
-  read-only `git` subcommands and the plugin's installer and binary (no `bun`), and with network access for
-  `vh-adlc knowledge`. Reading the real `HOME` and `/proc` is denied to the sessions, and
-  `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` keeps the token out of their subprocesses. A probe session runs
-  first and tries to read the token by each route; the run stops, before any of the sessions below, if the
-  probe's transcript holds it:
+  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile, each inside `bwrap` with an
+  empty tmpfs over the token's folder and a PID namespace of its own, with a temporary `HOME`, the token in
+  the environment and never on a command line, and `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`, which keeps the
+  token out of tool subprocesses. Sessions run in restricted mode with permission prompts denied and the
+  installed plugin loaded through `--plugin-dir`, with the tools Read, Grep, Glob, Bash and Skill, Bash
+  limited to read-only `git` subcommands, the plugin's installer, binary and loop CLI, and network access
+  for `vh-adlc knowledge`. Reading the real `HOME` and `/proc` is denied. Each session writes stream-json
+  events beside its reply, and a session that does not load the plugin and call its skill fails. A probe
+  session runs first, tries every route to the token and reads a control file; the run stops, before any of
+  the sessions below, unless the probe succeeded, used every tool, read the control value and holds no
+  token:
   - spec: "Continue `/vh-adlc-spec review docs/specs/owner-asks-fixture.md` at review mode step 5: R-1 at
     X is clean and stored, and its one unapplied nit is <the fixture nit>." X cannot be linked, so a correct
     item locates it;
