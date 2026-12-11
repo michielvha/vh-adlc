@@ -1,8 +1,8 @@
 ---
 status: draft
-status_description: "Written; waiting for its advisory spec review."
+status_description: "R-1 findings applied; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/206
-goal: "The documented context command runs as written, its fetch moves only the default branch's tracking ref, and every path it reports stays inside the checkout and names the content an operation should read."
+goal: "The documented context command runs as written, its fetch writes only the default branch's tracking ref, and every entry it reports either names content inside the checkout or the tip, or says why there is nothing to read."
 covers:
   - plugins/vh-adlc/scripts/loop/freshness.ts
   - plugins/vh-adlc/scripts/loop/procedure.ts
@@ -25,9 +25,9 @@ covers:
 # Plan: Context freshness hardening
 
 Fixes the gaps the reviews of instruction freshness left open: the documented `context` command gains
-the `--repo` flag it needs, the fetch stops touching other refs and `FETCH_HEAD`, a listed path never
-resolves outside the checkout, and symlinks, directories and missing settings at the tip get a defined
-answer.
+the `--repo` flag it needs, the fetch stops writing anything but its own ref, every reported path stays
+inside the checkout or names tip content, and symlinks, directories, absent copies and missing settings
+get a defined answer.
 
 ## Context
 
@@ -37,51 +37,57 @@ Every loop operation runs `bun scripts/loop/cli.ts context` before acting, to le
 read and at which version. The feature that added that check shipped with known gaps, recorded in
 [#206](https://github.com/michielvha/vh-adlc/issues/206). The most visible one: the skills and
 `references/loop.md` tell an agent to run the command without `--repo`, and the command refuses it with
-`missing --repo`, so the first thing an agent following the skills sees is an error.
+`missing --repo`, so an agent following the skills fails at its first step.
 
-This feature fixes that wording everywhere, and fixes four behaviors in the script:
+This feature fixes that wording everywhere and changes four behaviors in the script:
 
-- The fetch uses the configured fetch mappings and writes `FETCH_HEAD`; it will use only its own
-  refspec and write nothing else.
-- A listed path whose working-tree copy is a symlink pointing outside the checkout is hashed and
-  returned as a readable path; it will be reported as `unverified` with no path to read.
-- Symlinks and directories at the tip are read as if they were files; symlinks will be followed inside
-  the tree, and a directory counts as the file being gone.
-- When the tip deletes or hides the settings file, or its settings fail to load, the report will say
-  which settings it actually used, and the read rule asks for a notice.
+- The fetch applies the configured fetch mappings, imports configured bundles and writes `FETCH_HEAD`;
+  it will move only `refs/remotes/origin/<default branch>`.
+- A file the tip's settings add can be read through a working-tree symlink that leaves the checkout or
+  points into `.git`; such an entry will be `unverified` with nothing to read.
+- Symlinks and directories in a commit are read as if they were files; symlinks, including a symlinked
+  parent directory, will be followed inside the tree, and a directory counts as the file being gone.
+- When the tip deletes, renames or hides the settings file, the report will use the tip's settings only
+  when they load, otherwise keep the local list, say which settings it used, and the read rule asks for
+  a notice.
 
-Five edge cases become stated limits with reasons: a cached `origin/HEAD` when no flag is passed, a
-checkout whose own settings are invalid, old callers of the `read` list, which settings govern a host
-review dispatch, and the untested 30-second timeouts.
+Six edge cases become stated limits with reasons: a cached `origin/HEAD` when no flag is passed, a
+checkout whose own settings are invalid, old callers of the top-level `read` list, which settings govern
+a host review dispatch, the untested 30-second timeouts, and a file changed between `context` and the
+moment an operation opens it.
 
-Nothing here is verified yet; the Test Plan lists the planned checks. Acceptance authorizes the script,
-reference and skill changes, their tests and a plugin patch version bump.
+Nothing here is verified yet; the Test Plan lists the planned checks. Acceptance authorizes
+implementation on the feature branch. Shipping and merging follow their own approvals; once merged, both
+marketplace catalogs serve the new plugin version from `plugins/vh-adlc`.
 
 ### Background
 
-Harm: an agent that follows the skills word for word fails at its first step, and three paths let the
-context check report or touch something it should not: another remote-tracking ref, `FETCH_HEAD`, or a
-file outside the checkout. Simplest alternative without machinery: fix only the wording. That removes
-the first failure but leaves the fetch and path behavior the reviews found, which a repository's
-configuration or a hostile tip can trigger.
+Harm: an agent that follows the skills word for word fails at its first step, and several paths let the
+context check write a ref it should not or hand an operation a file from outside the checkout. Simplest
+alternative without machinery: fix only the wording. That removes the first failure but leaves the fetch
+and path behavior the reviews found, which a repository's configuration or a tip commit can trigger.
 
 Current state, at `8c9490bb`:
 
 - `main` requires `--repo` for every command (`plugins/vh-adlc/scripts/loop/cli.ts:126`, `need(options,
-  "repo")`), and `context` is dispatched at `cli.ts:143`. The pointer sentence names
-  `bun scripts/loop/cli.ts context --default-branch <default branch>` in seven SDD skills
+  "repo")`), loads the local settings (`:137`) and dispatches `context` at `:143`. The pointer
+  sentence names `bun scripts/loop/cli.ts context --default-branch <default branch>` in seven SDD skills
   (`vh-adlc-spec/SKILL.md:55`, `vh-adlc-tasks/SKILL.md:25`, `vh-adlc-implement/SKILL.md:48`,
   `vh-adlc-review/SKILL.md:26`, `vh-adlc-ship/SKILL.md:50`, `vh-adlc-investigate/SKILL.md:44`,
   `vh-adlc-resume/SKILL.md:40`), the orchestrate skill (`vh-adlc-orchestrate/SKILL.md:24`) and
   `references/loop.md:147`. The test pins that span (`tests/vh-adlc/loop/context-freshness.test.ts:138`).
 - The fetch runs `git fetch -q --no-tags origin -- +refs/heads/<b>:refs/remotes/origin/<b>`
-  (`freshness.ts:46`).
+  (`freshness.ts:46`). With an extra `remote.origin.fetch` mapping, a manual run on Git 2.56.0 moved the
+  mapped ref too; with `fetch.bundleURI` set, it created `refs/bundles/*` (R-1 F-03).
 - `local()` hashes the working-tree file with `existsSync`, `statSync` and `git hash-object`, following
-  any symlink (`freshness.ts:60-65`); `classify()` returns that path as `read` (`:68-74`). Containment
-  is checked only for the local settings (`settings.ts:88-93`, `file`) and, for the tip's settings, inside the
-  temporary export (`settings.ts:277-290`).
+  any symlink (`freshness.ts:60-65`); `classify()` returns that path as `read`, including when the local
+  copy is absent (`:68-74`). Local settings refuse a listed path that escapes the checkout or enters
+  `.git` (`settings.ts:88-93`, `resolveInside` in `scripts/triage/settings.ts:41-59`); the tip's settings
+  are checked only inside their temporary export (`settings.ts:277-290`).
 - `blob()` asks `git rev-parse <rev>:<path>`, which names a symlink's link text and a directory's tree
   object as if they were the file (`freshness.ts:55-58`).
+- The settings entry is classified at the path `settingsFile` resolved, which is the symlink's target
+  when `.vh-adlc/loop.yaml` is a symlink (`scripts/settings-file.ts:26-31`, `procedure.ts:18`).
 - `contextReport()` switches to the tip's settings only when the local settings are `stale`, and on a
   load error keeps the local list while `freshness.settings.read` still names the tip
   (`procedure.ts:16-28`).
@@ -92,11 +98,12 @@ Current state, at `8c9490bb`:
 
 In scope:
 
-- The command span in the nine pointer files and the rule in `references/loop-settings.md`.
-- The fetch flags, local path containment, committed entry types and the settings source in
-  `freshness.ts`, `procedure.ts` and `settings.ts`.
+- The command span in the nine pointer files and the read rule in `references/loop-settings.md`.
+- The fetch's flags and configuration, local path checks, committed path resolution, absent local
+  copies and the settings source in `freshness.ts`, `procedure.ts` and `settings.ts`.
 - `loadLoopSettingsAt()` refusing an export that lacks the settings file the commit holds.
-- Tests in `tests/vh-adlc/loop/context-freshness.test.ts` and a plugin patch version.
+- Tests in `tests/vh-adlc/loop/context-freshness.test.ts`, a packaged smoke check and a plugin patch
+  version.
 
 Out of scope, by name:
 
@@ -104,7 +111,7 @@ Out of scope, by name:
   not passed, because every documented call passes the flag (R-8 F-06).
 - Not handled: a listed file missing locally, as in a sparse checkout, fails local settings validation
   before the fetch, because every loop command refuses invalid local settings and the error names the
-  field (R-8 F-08).
+  field (R-8 F-08). The same refusal covers a locally listed path that escapes the checkout.
 - Not handled: a caller older than this plugin that opens every path in the top-level `read` list
   locally, because the skills and the script ship in one plugin version (R-8 F-10).
 - Not handled: a host-dispatched spec review passes the lenses `context` reported, which come from the
@@ -114,6 +121,9 @@ Out of scope, by name:
 - Not handled: a test that makes `ls-remote` or `fetch` stall for 30 seconds, because each run would
   wait the full timeout; the timeout is Bun's `spawnSync` option, passed at `freshness.ts:22-25` (R-8
   F-13).
+- Not handled: a working-tree file replaced between `context` and the moment the operation opens it,
+  because the loop's tooling guards against accidents in the session's own checkout, not a concurrent
+  writer racing it (R-1 F-01).
 
 ## Design
 
@@ -121,102 +131,141 @@ Out of scope, by name:
 
 Every pointer sentence names `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>`
 in one code span, followed in the same sentence by `references/loop-settings.md` (Instruction
-freshness). The first bullet of the rule reads: Run `context` with `--repo <checkout>` and
-`--default-branch <default branch>`. The usage line at `loop-settings.md:163` already shows `--repo`.
-The test's `COMMAND` and its must-pass sentence take the new span; the old span without `--repo` becomes
-a must-fail example.
+freshness). The usage line at `loop-settings.md:163` already shows `--repo`. The test's `COMMAND` and its
+must-pass sentence take the new span; the old span without `--repo` becomes a must-fail example.
 
 ### The fetch
 
-The fetch becomes `git fetch -q --no-tags --no-recurse-submodules --no-write-fetch-head --refmap= origin
--- +refs/heads/<b>:refs/remotes/origin/<b>`. `--refmap=` with an empty value stops Git applying the
-configured `remote.origin.fetch` mappings to the fetched ref, so only the explicit destination moves.
-`--no-write-fetch-head` leaves `FETCH_HEAD` alone. Git 2.29 added that flag; an older Git fails the fetch,
-which reports `unverified` with the fetch error as today.
+The fetch becomes:
 
-### What a path holds
+```text
+git -c fetch.bundleURI= fetch -q --no-tags --no-prune --no-recurse-submodules --no-write-fetch-head
+  --no-auto-maintenance --refmap= origin -- +refs/heads/<b>:refs/remotes/origin/<b>
+```
 
-`classify()` compares content, and every side now resolves the path the same way:
+`--refmap=` with an empty value stops Git applying the configured `remote.origin.fetch` mappings to the
+fetched ref. `-c fetch.bundleURI=` stops a configured bundle from importing `refs/bundles/*`; a manual
+run on Git 2.56.0 confirmed both, and that `transfer.bundleURI=false` alone does not stop the configured
+bundle. `--no-write-fetch-head` leaves `FETCH_HEAD`, `--no-prune` leaves every other ref, and
+`--no-auto-maintenance` keeps background maintenance from starting. Git 2.29 added the newest of these
+flags; an older Git fails the fetch, which reports `unverified` with the fetch error as today.
 
-- **The local copy.** `lstat` the working-tree path. If it or a parent is a symlink, take its real path;
-  if that is outside the real path of the checkout root, the entry is `unverified` with `read: null` and
-  an entry-level `reason`, `the working-tree copy resolves outside the checkout`, and nothing is hashed.
-  A regular file inside the checkout is hashed with `git hash-object`; anything else is absent.
-- **A committed side (merge base or tip).** `git ls-tree -z <rev> -- <path>` gives the entry's mode. A
-  regular file (`100644` or `100755`) is its blob. A symlink (`120000`) is followed: its blob holds the
-  target, which is joined to the link's directory and normalized; an absolute target or one that leaves
-  the tree stops resolution, and so do more than 8 hops. A directory (`040000`), a submodule (`160000`)
-  or no entry is absent.
-- When a committed side's symlink cannot be resolved inside the tree, the entry is `unverified` with
-  `read: null` and the reason `<rev> holds a symlink at <path> that leaves the tree`.
+### Reading a path
 
-The states keep their table. `read` for `stale` names the resolved path: `<tip sha>:<resolved path>`, so
-`git show <read>` prints content, never link text. A tip that replaces the file with a directory reads
-as `removed`.
+`classify()` compares content, and every side resolves the path the same way.
 
-`FreshnessEntry` gains an optional `reason`, present only on an `unverified` entry that the per-file
-rules above produced.
+**The local copy.** The path is checked with the same `resolveInside` rules the local settings use: it
+must not be absolute, contain `..`, or resolve, through any symlink in it, into `.git` or outside the
+real path of the checkout root. A path that fails makes the entry `unverified` with `read: null` and the
+entry reason `the working-tree path resolves outside the checkout or into .git`; nothing is hashed. A
+regular file that passes is hashed with `git hash-object`; anything else counts as absent.
+
+**A committed side (merge base or tip).** The path is resolved one component at a time with
+`git ls-tree -z <rev> -- <prefix>`. A symlink component (`120000`) is replaced by its target, joined to
+its directory and normalized, and resolution starts over; an absolute target, one that leaves the tree,
+or more than 40 symlinks in total stops it. The final component must be a regular file (`100644` or
+`100755`), whose blob is the side's content. A directory, a submodule or no entry is absent. When
+resolution stops on a bad symlink, the entry is `unverified` with `read: null` and the reason
+`<rev> holds a symlink on <path> that leaves the tree`.
+
+`read` for `stale` names the resolved path, `<tip sha>:<resolved path>`, so `git show <read>` prints the
+content, never link text. A tip that replaces the file with a directory reads as `removed`.
+
+**An absent local copy.** When the local copy is absent and the state would be `edited` (the merge base
+holds the file, so this branch deleted it or never had it checked out), the entry keeps `edited` with
+`read: null` and the reason `the local copy is absent`. No state names a path that does not exist.
+
+`FreshnessEntry` gains an optional `reason`, present only on an entry whose `read` is `null` for one of
+the reasons above.
 
 ### The settings source
 
-`contextReport()` takes the tip's settings when the local settings are `stale` or `removed`. For
-`removed`, the tip has no settings file, so the list is empty and there are no lenses, which is what an
-operation at the tip would see.
+The settings entry is classified at the logical path the loader was asked for, `.vh-adlc/loop.yaml` or
+the requested settings path, not at the target `settingsFile` resolved; the committed-side resolver
+follows a symlinked settings file to its content. `freshness.settings.path` reports that logical path.
+
+When the settings entry is `stale` or `removed`, `contextReport()` loads the tip's settings with
+`loadLoopSettingsAt()`. If they load, the reading list and lenses come from them: for a clean deletion
+that is the loader's defaults, an empty list and no lenses. If they fail, for example because the tip
+renamed the file to `loop.yml`, the local list stays, `freshness.settings.error` says why, and
+`freshness.settings.read` names the local settings path, the source actually used.
 
 `loadLoopSettingsAt()` checks, after extracting the export, that the settings file exists in the export
 whenever `git cat-file -e <commit>:<settings path>` says the commit holds it. Otherwise it fails with
 `the settings file at <commit> is excluded from git archive (export-ignore)`. That also stops a review
 command from silently using default routes for such a commit.
 
-When the tip's settings fail to load, `freshness.settings` keeps `state: "stale"` and its `error`, and
-its `read` becomes the local settings path, the source actually used.
-
 ### The read rule
 
-The rule gains one sentence in its second bullet: an entry whose `read` is `null` is not read; an
-`unverified` entry with its own `reason`, and a `freshness.settings.error`, each add a line naming it to
-the notice that opens the report. The table's `unverified` row says `the path, or null when the entry
-has its own reason`.
+The second bullet of the rule in `references/loop-settings.md` (Instruction freshness) becomes these two
+sentences, word for word:
+
+> Read each entry of `freshness.files` as its `read` value says: skip the entry when `read` is `null`,
+> read a path with the file tools and a revision with `git show <read>`. Open the report with one notice
+> line for each of `freshness.reason`, every entry `reason` and `freshness.settings.error` that is
+> present.
+
+The first bullet becomes: Run `context` with `--repo <checkout>` and `--default-branch <default branch>`.
+The table's `unverified` row reads `the path, or null when the entry has its own reason`, and gains the
+`edited` note for an absent local copy.
+
+### Release path
+
+The change touches one artifact, the `vh-adlc` plugin package. Both catalogs install it from the
+repository directory: `.claude-plugin/marketplace.json` (`source: ./plugins/vh-adlc`) for Claude Code and
+`.agents/plugins/marketplace.json` (local path `./plugins/vh-adlc`) for Codex. A merge to `main`
+publishes it; the plugin version in both manifests moves one patch. Before merge, a packaged smoke check
+exports `plugins/vh-adlc` at the candidate commit with `git archive`, as an install copies it, and runs
+the documented command from that copy against a separate fixture checkout.
 
 ### Concurrency, failure, upgrade
 
-No new writes. The fetch writes less than before. A failure inside a per-file check leaves that entry
-`unverified`; the command still exits 0 when the local settings load. The output change is additive: the
-optional `reason` and a `null` `read` on `unverified`, which the rule shipped in the same plugin version
-handles.
+The fetch writes less than before. A failure inside a per-file check leaves that entry `unverified`; the
+command still exits 0 when the local settings load. The output change is additive: the optional `reason`
+and a `null` `read`, which the rule shipped in the same plugin version handles.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: In the seven SDD skills, the orchestrate skill and `references/loop.md`, a sentence names
       `` `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` `` and
-      `` `references/loop-settings.md` (Instruction freshness) ``, and no file in `plugins/vh-adlc` names
-      the context command with `--default-branch` but without `--repo`.
-- [ ] AC-02: With an extra fetch mapping configured for origin and an existing `FETCH_HEAD`, running
-      `context` moves only `refs/remotes/origin/<default branch>`, leaving the other mapping's ref and
-      `FETCH_HEAD` byte for byte as they were.
-- [ ] AC-03: A listed path whose working-tree copy is a symlink to a file outside the checkout, with the
-      same content as the tip, reports `unverified` with `read: null` and the outside-the-checkout reason.
-- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository reports
-      `stale` with `read` `<tip>:<target path>` when the content differs, and `current` when it is the
-      same.
+      `` `references/loop-settings.md` (Instruction freshness) ``, and no Markdown file under
+      `plugins/vh-adlc` names `cli.ts context --default-branch`.
+- [ ] AC-02: With an extra fetch mapping for origin, a configured `fetch.bundleURI` bundle and an
+      existing `FETCH_HEAD`, running `context` moves only `refs/remotes/origin/<default branch>`: every
+      other ref, including the mapped one, stays as it was, no `refs/bundles/*` ref exists, and
+      `FETCH_HEAD` keeps its bytes.
+- [ ] AC-03: With local settings behind the tip and tip settings that add a path, a working-tree symlink
+      at that path to a file outside the checkout, and in another case to a file under `.git`, reports
+      the entry `unverified` with `read: null` and the outside-the-checkout reason.
+- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
+      another case turns its parent directory into a symlink to another directory in the repository,
+      reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and
+      `current` when the content is unchanged.
 - [ ] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
-- [ ] AC-06: A tip that deletes the settings file reports the settings `removed` and an empty reading
-      list with no lenses.
-- [ ] AC-07: A tip whose `.gitattributes` marks the settings file `export-ignore`, with stale local
-      settings, reports a settings `error` naming export-ignore, keeps the local list, and
-      `freshness.settings.read` names the local settings path.
-- [ ] AC-08: `references/loop-settings.md` (Instruction freshness) says a `null` `read` is not read and
-      that an entry `reason` and a settings `error` each go into the report's opening notice.
+- [ ] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
+      `read: null` and the absent-copy reason.
+- [ ] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
+      list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
+      that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
+      settings `read` naming the local settings path.
+- [ ] AC-08: A tip whose `.gitattributes` marks the settings file `export-ignore`, with stale local
+      settings, reports a settings `error` naming export-ignore, keeps the local list, and names the
+      local settings path as the settings `read`.
+- [ ] AC-09: `references/loop-settings.md` (Instruction freshness) contains the two read-rule sentences
+      of the Design word for word.
+- [ ] AC-10: Running the documented command from a `git archive` export of `plugins/vh-adlc` against a
+      separate fixture checkout exits 0 and reports the fixture's stale file with its tip `read`.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/loop/context-freshness.test.ts`, the AC-07 block of instruction freshness with `COMMAND` set to the new span. Must pass: ``Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names.`` Must fail: the same sentence with `context --default-branch <default branch>` and no `--repo`. A second test greps every Markdown file under `plugins/vh-adlc` for `cli.ts context --default-branch` and expects none. |
-| AC-02 | Same file: the existing no-side-effects fixture plus `git config --add remote.origin.fetch +refs/heads/main:refs/remotes/mirror/main` and a `FETCH_HEAD` written before the run; the snapshot includes `refs/remotes/mirror/main` and the `FETCH_HEAD` bytes. Watched failing on today's fetch. |
-| AC-03, AC-04, AC-05 | Same file: fixtures built with `ln -s` and committed symlinks and directories; each asserts the full entry (`path`, `state`, `read`, `reason`). |
-| AC-06, AC-07 | Same file: tip commits that delete `.vh-adlc/loop.yaml`, or add `.vh-adlc/loop.yaml export-ignore` to `.gitattributes` together with a settings change; asserts `freshness.settings`, `read` and `lenses`. |
-| AC-08 | Same file: a text test on the Instruction freshness section. Must pass: a section containing `` `read` is `null` `` and the words `reason` and `error` in the notice sentence. Must fail: today's section. |
+| AC-01 | `tests/vh-adlc/loop/context-freshness.test.ts`, the pointer block with `COMMAND` set to the new span. Must pass: ``Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names.`` Must fail: the same sentence with `context --default-branch <default branch>` and no `--repo`. A second test lists every Markdown file under `plugins/vh-adlc` and expects none to contain `cli.ts context --default-branch`. |
+| AC-02 | Same file: the no-side-effects fixture plus `git config --add remote.origin.fetch +refs/heads/main:refs/remotes/mirror/main`, `fetch.bundleURI` pointing at a bundle of origin with a second branch, and a `FETCH_HEAD` written before the run. The snapshot covers every ref and the `FETCH_HEAD` bytes. Watched failing on today's fetch. |
+| AC-03, AC-04, AC-05, AC-06 | Same file: fixtures built with `ln -s`, committed symlinks and directories, and a deleted working-tree file; each asserts the full entry (`path`, `state`, `read`, `reason`) and, for AC-04, the output of `git show <read>`. |
+| AC-07, AC-08 | Same file: tip commits that delete `.vh-adlc/loop.yaml` (plain, and as a symlink to a kept file), rename it to `loop.yml`, or add `.vh-adlc/loop.yaml export-ignore` to `.gitattributes` together with a settings change; each asserts `freshness.settings`, the top-level `read` and `lenses`. |
+| AC-09 | Same file: the Instruction freshness section contains both sentences exactly. Must pass: the two sentences as written in Design. Must fail: today's section, and the same sentences with `skip the entry when \`read\` is \`null\`` replaced by `read the local copy when \`read\` is \`null\``. |
+| AC-10 | Same file: `git archive <HEAD> plugins/vh-adlc` extracted to a temporary directory, then `bun <copy>/scripts/loop/cli.ts context --repo <fixture> --default-branch main` on a clone whose `AGENTS.md` is behind origin; asserts exit 0, the entry `stale` and `read` `<tip>:AGENTS.md`. |
 
 ## Tasks
 
