@@ -27,6 +27,7 @@ and check [existing feature documents](docs/specs/) before starting a feature.
 | `plugins/github-app-registration/` | GitHub App registration plugin and Bun scripts. |
 | `.agents/plugins/`, `.claude-plugin/` | Native marketplace catalogs. |
 | `docs/` | User documentation, maintainer guides, and feature documents. |
+| `site/` | The documentation website: landing page and the published `docs/` guides, built with vhcopress. |
 | `tests/vh-adlc/` | Package checks, scenario fixtures, and host evidence. |
 
 Auth-refresh is a separate component. Make its implementation changes in
@@ -68,6 +69,12 @@ For the GitHub App registration scripts, run:
 
 ```sh
 bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts
+```
+
+For the documentation website, see [site/README.md](site/README.md):
+
+```sh
+cd site && bun install --frozen-lockfile && bun run verify
 ```
 
 Documentation changes should keep relative links working and commands consistent
