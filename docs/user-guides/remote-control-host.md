@@ -1,4 +1,8 @@
-[Documentation](../README.md) / Remote Control host
+---
+title: "Remote Control host"
+description: "Keep claude remote-control running as a per-user service on macOS or Linux."
+nav_order: 4
+---
 
 # Remote Control host
 

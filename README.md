@@ -19,26 +19,38 @@ A development workflow for coding agents, from first question to reviewed pull r
 
 </div>
 
-vh-adlc helps you investigate problems, maintain a project, and build features with
-Codex, Claude Code, and VS Code Local chat. Describe the work you want done, or
-choose an operation yourself.
+vh-adlc is a plugin that gives coding agents in Codex, Claude Code and VS Code Local chat a fixed way
+to work. Describe the work, or choose one of its 22 operations yourself.
 
-For features, a single document holds the spec, plan, and review history. A Go
-binary checks that the work meets the requirements for each status change.
-The agent runs the workflow; you accept the feature scope and decide when to ship.
+For a feature, one Markdown document holds the spec, the plan, the evidence and every review. A small Go
+binary checks that document before each status change. Independent reviewers check the spec and the
+code. The agent runs the workflow; you accept the scope and decide when to ship and merge.
 
-## Why use it?
+```mermaid
+flowchart TB
+  subgraph before [Before you accept]
+    direction LR
+    spec[Spec] --> review1[Spec review] --> accept{You accept}
+  end
+  subgraph after [After you accept]
+    direction LR
+    tasks[Tasks] --> impl[Implement] --> review2[Implementation review] --> ship[Ship a PR] --> merge{You merge}
+  end
+  before --> after
+```
 
-- Find docs affected by selected code changes with [shared documentation impact](plugins/vh-adlc/examples/docs-impact/README.md).
-- Audit accumulated documentation drift and resolve selected stale audit PRs with the released `vh-adlc-docs-drift` operation. Start with its [greenfield example](plugins/vh-adlc/examples/docs-drift/README.md) and check [migration acceptance](docs/reference/compatibility.md#shared-documentation-drift).
-- Keep a feature's requirements, tasks, and evidence together in Git.
-- Check review freshness and completion with deterministic commands.
-- Get independent spec and implementation reviews before completing a feature.
-- Handle documentation and small maintenance tasks without creating a feature spec.
-- Sweep dependency and security work through [shared maintenance](docs/user-guides/workflows.md#dependency-and-security-maintenance), keeping project rules local and selecting work from an evidence-based report.
-- Audit software bugs and reliability through a [persistent finding ledger](docs/user-guides/workflows.md#persistent-codebase-audit), then reverify findings or repair selected work under local project rules.
-- Free space that killed runs left in `/tmp` with [host cleanup](docs/user-guides/workflows.md#host-cleanup), limited to what each project declares on its default branch.
-- Triage backlog issues against source and observed checks. [Every published triage verdict requires the managed verification controller](plugins/vh-adlc/references/triage-boundary.md) and exact approval; local reports work across harnesses.
+## What it does
+
+| Area | Operations |
+| --- | --- |
+| Build features | Spec, tasks, implement, review and ship, with [binary-checked gates](docs/concepts/statuses-and-gates.md) and independent reviews. |
+| Diagnose | Investigate a failure or question against the live code and report, without fixing. |
+| Look after a codebase | Triage a backlog, sweep [dependencies and security alerts](docs/user-guides/workflows.md#dependency-and-security-maintenance), keep a [persistent finding ledger](docs/user-guides/workflows.md#persistent-codebase-audit). |
+| Keep docs true | Find the docs a change affects, verify claims, and audit a whole corpus for drift. |
+| Write and draw | Draft articles and product copy, author architecture diagrams, assess a site's SEO. |
+| Run many sessions | [Orchestrate](docs/concepts/orchestration.md) a workstream of sub-sessions, hand off a session, run a retrospective, and [free the space](docs/user-guides/workflows.md#host-cleanup) that killed runs left behind. |
+
+The [operations reference](docs/reference/operations.md) covers each one.
 
 ## Get started
 
@@ -71,11 +83,13 @@ Host coverage varies by plugin version and operation; check
 
 ## Find your way
 
-| I want to… | Read |
+| I want to | Read |
 | --- | --- |
 | Build a feature from spec to PR | [Your first feature](docs/get-started/first-feature.md) |
-| Triage and prioritize a backlog | [Workflows](docs/user-guides/workflows.md) |
-| Choose an operation or resume work | [Workflows](docs/user-guides/workflows.md) |
+| Understand how the loop works | [Concepts](docs/concepts/README.md) |
+| Pick the right operation | [Operations](docs/reference/operations.md) and [workflows](docs/user-guides/workflows.md) |
+| Set it up for my repository | [Configuring a repository](docs/user-guides/configuring-a-repository.md) |
+| Know which agent reviews and where | [Agents and roles](docs/reference/agents-and-roles.md) |
 | Update or remove the plugin | [Managing plugins](docs/user-guides/managing-plugins.md) |
 | Check which hosts have been tested | [Compatibility](docs/reference/compatibility.md) |
 | Use the binary directly | [CLI reference](docs/reference/cli.md) |

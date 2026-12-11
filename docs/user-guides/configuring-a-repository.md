@@ -1,0 +1,226 @@
+---
+title: "Configuring a repository"
+description: "Set up AGENTS.md, loop settings and a project procedure so vh-adlc follows your repository's rules, checks and review routes."
+nav_order: 1
+---
+
+# Configuring a repository
+
+vh-adlc works in a repository with no configuration at all: every role runs on your host, verification
+commands come from `AGENTS.md`, and the plugin's own conventions pin applies. Add configuration when you
+want the loop to know more about your project.
+
+| File | What it sets | Needed? |
+| --- | --- | --- |
+| `AGENTS.md` | Conventions pin, feature root, product profile, documentation roots | Recommended; the first writing operation adds the pin |
+| `.vh-adlc/loop.yaml` | Review routes, project procedure, lenses, verification rungs, delivery, merge policy | Optional |
+| Project procedure (any path) | Local rules every loop operation reads, including orchestration settings | Optional |
+| `~/.config/vh-adlc/loop.local.yaml` | Your machine's path to a reviewer CLI | Optional, per user |
+
+## Set up AGENTS.md
+
+The first spec, tasks, implement or ship run in an unpinned repository adds a pinned root `AGENTS.md` and
+its bridges (`CLAUDE.md` with `@AGENTS.md`, and `.github/copilot-instructions.md`) in a separate commit.
+You can also write it yourself. The parts vh-adlc reads:
+
+```markdown
+# Repository instructions
+
+Read the personal conventions at
+https://github.com/vhco-pro/docs/blob/<full 40-character SHA>/AGENTS.md
+and follow the task routes there before implementation.
+
+## Local commands and constraints
+
+Feature documents: docs/specs/
+
+- Tests: `go test ./...`
+- Lint: `golangci-lint run`
+
+## Product profile
+
+A command-line tool for platform engineers that changes cloud infrastructure. Used in production by
+small teams; it holds cloud credentials, so security and data loss outweigh convenience.
+```
+
+| Part | What vh-adlc does with it |
+| --- | --- |
+| The pin | One full commit SHA of [vhco-pro/docs](https://github.com/vhco-pro/docs). Operations read the feature document format, delivery rules and prose guide at that revision. Move it in a reviewed change. |
+| `Feature documents:` | Names the folder for feature documents. Leave it out to use the convention's default. |
+| The commands | Implement and ship run them as verification when no rungs are declared. |
+| `## Product profile` | Tells reviewers what is at stake: what the product is, who uses it, its stage, and what could go wrong (tenants, user data, money, credentials). Spec reviews rate findings by it. A few lines are enough. |
+| `Documentation impact roots: ["docs/"]` | Optional. Makes implement and ship run the documentation impact check on those roots. |
+
+## Add loop settings
+
+`.vh-adlc/loop.yaml` is block YAML with `schema_version: 1`. The smallest useful file names a project
+procedure and the instruction files every operation reads:
+
+```yaml
+schema_version: 1
+project_procedure: docs/agents/project-procedure.md
+instruction_files: [AGENTS.md, CLAUDE.md]
+```
+
+Every loop operation runs `bun scripts/loop/cli.ts context` before acting. It fetches the default branch
+and reads each listed file at the default branch's tip when your checkout is behind, so a checkout behind
+the default branch still reads the current rules. When the tip cannot be found, it reads the local copies
+and says so.
+
+### Add review lenses
+
+A lens is a named check every spec review applies, at its own severity:
+
+```yaml
+lenses:
+  - name: migration-safety
+    check: Every schema change states how a running older version reads the new data.
+    severity: should-fix
+```
+
+Severity is `blocking`, `should-fix` or `nit`.
+
+## Write the project procedure
+
+The project procedure is a Markdown file of local rules: anything every loop operation should know that
+is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `## Orchestration`, used by
+[orchestration](../concepts/orchestration.md):
+
+```markdown
+## Orchestration
+
+- Ledger location: https://github.com/OWNER/REPO/issues/120
+- Tracking issues: https://github.com/OWNER/REPO/issues/121 (merge order)
+- Exclusive resources: the kind test cluster
+- Heavy jobs: `make test-e2e`, `make images`
+- Worktree provisioning: `scripts/new-worktree.sh <branch>`
+- Batch limit: 6
+- Live-session limit: 12
+- Status pass interval: 90 minutes
+```
+
+Missing fields keep the defaults: batches of three, a status pass at least every two hours, and a
+question to you for the ledger location.
+
+## Declare verification rungs
+
+Rungs replace the commands in `AGENTS.md` with named checks that run at the right moments:
+
+```yaml
+verification_rungs:
+  - name: unit
+    when: always
+    command: go test ./...
+  - name: e2e
+    when: {paths: ["web/**", "api/**"]}
+    stages: [completion]
+    command: make test-e2e
+    timeout_minutes: 45
+```
+
+| Field | Meaning |
+| --- | --- |
+| `when` | `always`, or path globs matched against the whole feature change |
+| `stages` | `task` (each task's verification) and `completion` (before push, completion and delivery). Default both; `completion` is required. Use `[completion]` for an expensive check that should run once per feature. |
+| `command` | Exit 0 passes; 126 or 127 means it could not run; any other exit fails |
+| `procedure` | Instead of a command: written steps the agent performs and records |
+| `timeout_minutes` | Default 60 |
+
+A failed rung always blocks. A rung that could not run blocks unless you allow that exact rung for that
+run. With rungs declared, a feature lands by merge commit only.
+
+## Set delivery options
+
+```yaml
+ci_trigger: manual
+post_merge_watch:
+  argv: [scripts/watch-release.sh, "{merge_sha}"]
+```
+
+- `ci_trigger: manual` makes ship report CI as not triggered by policy and dispatch nothing.
+- `post_merge_watch` runs after a merge; exit 0 means every release path published.
+- `skip_ci_paths` adds skip-eligible paths, when your pinned delivery convention allows it.
+
+## Route a reviewer to another CLI
+
+To have Claude Code write and Codex review, route both reviewer roles to the Codex CLI:
+
+```yaml
+roles:
+  spec_reviewer:
+    route: command
+    model: <model id>
+    model_attestation: codex-session
+    argv: [sh, -c, 'f=$1; shift; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
+  implementation_reviewer:
+    route: command
+    model: <model id>
+    model_attestation: codex-session
+    argv: [sh, -c, 'f=$1; shift; exec "$@" - < "$f"', sh, "{prompt_file}", codex, exec, -m, "{model}", --skip-git-repo-check, --json]
+```
+
+- `argv` must contain `{prompt}` or `{prompt_file}`; prefer `{prompt_file}`, since a large re-review
+  prompt can pass Linux's 128 KiB argument limit.
+- `model_attestation: codex-session` reads the served model from Codex's session log and needs `--json`.
+- On macOS, add `-s danger-full-access` to the Codex arguments: the route runs Codex inside its own
+  `sandbox-exec` profile, where Codex's sandbox cannot start.
+- On Linux the route needs unprivileged user namespaces. Ubuntu 23.10 and later restrict them through
+  AppArmor; allow them, for example with
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+- `review_scratch` lists directories a reviewer may write to without leaving the review pending, such as
+  build output.
+
+The executable path is machine-specific. Each user can replace it, and only it, in
+`~/.config/vh-adlc/loop.local.yaml`:
+
+```yaml
+schema_version: 1
+roles:
+  spec_reviewer:
+    executable: /home/me/bin/codex
+```
+
+The `author` and `implementer` roles accept only `host`, optionally with a `model`.
+
+## Allow contract-verified merges
+
+To let the agent merge changes whose checks fully decide them, declare classes. This example assumes
+`unit` and `acceptance` rungs are declared under `verification_rungs`:
+
+```yaml
+contract_verified_merge:
+  owner_gated_paths: ["internal/auth/**"]
+  classes:
+    - name: provider-acceptance
+      contract: The API wire contract, decided by the acceptance suite against the live API.
+      paths: ["internal/**", "docs/**", "examples/**", "go.mod", "go.sum"]
+      rungs: [unit, acceptance]
+```
+
+Every rung a class names must be declared under `verification_rungs`. Paths under `.vh-adlc/`,
+`.github/workflows/`, every `AGENTS.md` and `CLAUDE.md`, the project procedure and instruction files
+always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
+
+## Other options
+
+| Setting | Effect |
+| --- | --- |
+| `implement_worktree: isolated` | Implement never claims or edits in the primary worktree. |
+| `findings_document: always` | Investigate always writes a findings document. |
+| `analysis_dir` | Where findings documents go; default `docs/analysis`. |
+
+Other operations read their own settings files in `.vh-adlc/`:
+
+| File | Operation | Reference |
+| --- | --- | --- |
+| `triage.yaml` | Triage, label mapping | [triage settings](../../plugins/vh-adlc/references/triage-settings.md) |
+| `maintenance.yaml` | Maintenance, security settings | [maintenance settings](../../plugins/vh-adlc/references/maintenance-settings.md) |
+| `audit.yaml` | Audit | [audit settings](../../plugins/vh-adlc/references/audit-settings.md) |
+| `docs-drift.yaml` | Documentation drift | [docs-drift settings](../../plugins/vh-adlc/references/docs-drift-settings.md) |
+| `docs-truth.md` | Documentation truth review | [docs-truth procedure](../../plugins/vh-adlc/references/docs-truth.md) |
+| `projects.yaml` | Projects | [projects reference](../../plugins/vh-adlc/references/projects.md) |
+| `cleanup.yaml` | Clean | [clean reference](../../plugins/vh-adlc/references/clean.md) |
+| `work-ownership.yaml` | Feature reservations | [reservation adoption](../../plugins/vh-adlc/references/authority.md#reservation-adoption) |
+
+The [loop settings reference](../../plugins/vh-adlc/references/loop-settings.md) has every field and
+its exact rules.

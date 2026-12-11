@@ -1,4 +1,8 @@
-[Documentation](../README.md) / Managing plugins
+---
+title: "Managing plugins"
+description: "Update, reinstall and uninstall vh-adlc and the other vhco-tools plugins."
+nav_order: 3
+---
 
 # Managing plugins
 
