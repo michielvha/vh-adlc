@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after advisory spec review R-1 (0 blocking, 9 should-fix); waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner on 2026-12-11 at 4fc135b5 after advisory spec review R-1; implemented and merged in #300 (422c02c)."
 issue: null
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
 covers:
