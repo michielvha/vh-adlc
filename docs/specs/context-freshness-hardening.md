@@ -230,3 +230,69 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-12 | R-1 | spec | `138a568d` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (What a path holds, The read rule); Acceptance Criteria AC-03; Test Plan row AC-03/AC-04/AC-05
+EVIDENCE: `plugins/vh-adlc/scripts/triage/settings.ts:41-59` excludes Git metadata as well as paths outside the checkout. `plugins/vh-adlc/scripts/loop/procedure.ts:21-26` takes names validated in the tip export and classifies them against the live checkout. The proposed local check at lines 141-144 checks the checkout boundary alone, so a tip-listed path that resolves into Git metadata locally can become an instruction read.
+PROPOSAL: Apply the existing metadata exclusion and containment rules to every local read candidate. Require the operation to recheck the resolved path when it opens a local file, and cover the rejected result in the test plan.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary); Design (What a path holds); Acceptance Criteria AC-03; Test Plan row AC-03/AC-04/AC-05
+EVIDENCE: `plugins/vh-adlc/scripts/loop/cli.ts:137-143` loads local settings before calling `contextReport`. `plugins/vh-adlc/scripts/loop/settings.ts:88-93,254-263` rejects an outside-resolving path already listed in those settings. The proposed classifier is therefore unreachable for that case, although AC-03 requires an `unverified` entry with `read: null`. The fixture leaves unspecified which settings supply the path.
+PROPOSAL: State which settings supply the path in AC-03. If the existing refusal for locally configured paths is intentional, specify it separately and test the per-entry response with a valid tip that introduces the path.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal; Context (Owner summary); Design (The fetch, Concurrency, failure, upgrade); Acceptance Criteria AC-02; Test Plan row AC-02
+EVIDENCE: On Git 2.56.0, the exact proposed fetch created `refs/bundles/heads/main` and `refs/bundles/heads/secondary` in a temporary clone with `fetch.bundleURI` configured. Bundle imports use a separate refspec before the origin fetch, so `--refmap=` does not confine those writes. [Git bundle URI documentation](https://git-scm.com/docs/bundle-uri#_fetching_with_bundle_uris)
+PROPOSAL: Ensure the context fetch cannot import bundle refs into the checkout. Extend the ref snapshot test to cover a clone with a configured local bundle.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The settings source); Acceptance Criteria AC-06; Test Plan row AC-06/AC-07
+EVIDENCE: `plugins/vh-adlc/scripts/settings-file.ts:26-31` returns the canonical target path, and `plugins/vh-adlc/scripts/loop/procedure.ts:18` uses that path for the freshness comparison. In a temporary clone, removing the committed `.vh-adlc/loop.yaml` symlink at the tip while keeping its target produced settings `current` at `policy.yaml` and retained `rules.md`. The proposed content comparison still receives `policy.yaml`, so it cannot detect deletion of the settings entry.
+PROPOSAL: Compare the logical `.vh-adlc/loop.yaml` entry across snapshots and resolve its target separately for reading. Add a deletion fixture that keeps the old symlink target in the tip.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (What a path holds); Acceptance Criteria AC-04; Test Plan row AC-03/AC-04/AC-05
+EVIDENCE: The proposed `git ls-tree -z <rev> -- <path>` lookup cannot see symlinks in a parent component. In a temporary repository, `git ls-tree HEAD -- guide/rules.md` returned no entry when `guide` linked to an in-tree directory, while the archived tip exposed the correct contents at `guide/rules.md`. The design treats no entry as absence, so a valid instruction path can be classified as removed.
+PROPOSAL: Resolve committed paths component by component, including links in parent directories. Add a fixture that asserts the reported revision path and the content it opens after an in-tree directory is replaced by a symlink.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal; Design (What a path holds, The read rule); Test Plan row AC-03/AC-04/AC-05
+EVIDENCE: The design retains the state table, and `plugins/vh-adlc/scripts/loop/freshness.ts:68-73` returns the working-tree path whenever the local value differs from the merge base. In a temporary clone, the tip began listing a file already present at the merge base. The local settings had never listed it, and its local copy was absent. `context` loaded both settings files successfully and returned `edited` with a `read` path that did not exist. The proposed resolver still treats the absent local copy as a value and preserves that result.
+PROPOSAL: Define what the operation reads when the selected settings list a file whose local copy is absent. Test that the result either names readable content or returns `read: null` with a reason.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context (Owner summary); Design (The settings source); Acceptance Criteria AC-06; Test Plan row AC-06/AC-07
+EVIDENCE: Lines 162-164 equate a `removed` settings entry with valid empty settings at the tip. `plugins/vh-adlc/scripts/settings-file.ts:21-31` rejects an alternate settings suffix and attempts to read an existing directory at the expected filename. A tip operation in a temporary checkout refused a rename from `.vh-adlc/loop.yaml` to `.vh-adlc/loop.yml`. The proposed `removed` shortcut would report an empty list without the settings error promised in the Owner summary.
+PROPOSAL: Use the empty list only when the tip settings loader confirms valid defaults. Preserve the local list and report the loader error when the tip has invalid settings, and test that case separately from clean deletion.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (The read rule); Acceptance Criteria AC-08; Test Plan row AC-08
+EVIDENCE: `plugins/vh-adlc/references/loop-settings.md:235-238` directs the operation to open the local copies on `unverified`. The proposed additional sentence says to skip `read: null`, leaving two directions for the same entry. The planned text check can also accept a notice sentence that mentions `reason` and `error` while directing the reader to omit them.
+PROPOSAL: Rewrite the read rule as one instruction whose first condition skips every null `read`, then state when each diagnostic appears in the notice. Give the proof a must-fail example that retains the relevant words while directing the wrong behavior.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design (The documented command); Test Plan
+EVIDENCE: The pinned `conventions/delivery.md` Feature delivery section requires the affected artifacts, their publication paths and a pre-merge check through those paths. The spec names a plugin version bump and tests against the source tree. The Codex and Claude marketplace catalogs both source `plugins/vh-adlc`, and the Test Plan has no check that invokes the documented command through either installed package.
+PROPOSAL: Name the two marketplace install paths and add a pre-merge smoke check that runs the packaged context command against a separate checkout.
