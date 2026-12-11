@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by the owner on 2026-12-11 at 4fc135b5 after advisory spec review R-1; implemented and merged in #300 (422c02c)."
+status: in-progress
+status_description: "Accepted at 4fc135b5 and merged in #300 (422c02c). Implementation review R-2 met AC-01 to AC-04 and left AC-05 untested, with four should-fix findings for a follow-up."
 issue: null
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
 covers:
@@ -210,8 +210,7 @@ old text in the next release. Both manifests move to 0.49.0.
       Evidence: the same run at `422c02ce`: the eleven fields are lines of the project procedure list, moving `Running-session limit` out of it fails, seventeen incidents map to existing IDs, and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
 - [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
       Evidence: recorded comparison: both manifests read 0.48.0 at `ad6c708e`, the default branch before the merge, and 0.49.0 at `422c02ce`: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
-- [x] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
-      Evidence: the same run at `422c02ce`: the Handoff paragraph holds all four checked phrases, removing any one fails, a bound moved out of the paragraph fails, the orchestration row names the handover, and the resume skill names it; the direct-operation test accepts resume's body only with the handover clause. Limitations: none beyond AC-01's.
+- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
 
 ## Test Plan
 
@@ -248,6 +247,7 @@ old text in the next release. Both manifests move to 0.49.0.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | R-1 | spec | `d3b14d17` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
 | 2026-12-11 | R-1 | spec | `4fc135b5` | n/a | n/a | accepted by owner |
+| 2026-12-11 | R-2 | implementation | `ba636dec` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 untested; 4 should-fix |
 
 ### R-1
 
@@ -313,6 +313,56 @@ SEVERITY: should-fix
 WHERE: Design, Project procedure fields, Incident and Test changes. Test Plan, AC-03 and AC-04.
 EVIDENCE: In a scratch copy, the AC-03 tests passed with `Running-session limit` moved out of the field list and incident 17 mapped only to S-07. The tests search for field names across the whole reference and accept any existing incident ID (`tests/vh-adlc/check.test.ts:760-772`). The existing manifest check accepts any version different from the default branch's (`tests/vh-adlc/check.test.ts:226-234`), so a patch bump or downgrade can pass AC-04's proof.
 PROPOSAL: Check each field in the project procedure list and assert the specified IDs for incident 17. Compare both manifest versions against the actual default-branch version and require the next minor.
+
+### R-2
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000` with Bun 1.4.5 at `ba636dec` returned 97 passes and 0 failures. The checker matched all 22 sentences verbatim in their named sections and caught missing S-80, altered S-82 and superseded S-55 in its negative cases. This establishes the reference text.
+
+CRITERION: AC-02 The reference's glossary carries this document's three glossary rows verbatim.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts` at `ba636dec` matched all three rows verbatim in `## Glossary` and detected each row when removed from the test input.
+
+CRITERION: AC-03 The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts` at `ba636dec` found `Running-session limit`, `Suspend after` and `Scratch directory` in the project procedure list. Incident 17 maps to S-55, S-71, S-73, S-79, S-80, S-30 and S-82, all present in the merged sentence set checked against the reference.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's.
+VERDICT: met
+EVIDENCE: I read both manifests with `git show` and checked their version components. Both were `0.48.0` at `ad6c708e`, the first parent of the landing commit `422c02ce`, and both were `0.49.0` at the landing commit and at `ba636dec`. The comparison uses the pre-merge default branch.
+
+CRITERION: AC-05 `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
+VERDICT: untested
+EVIDENCE: The authority text at `ba636dec` contains the bounds and grant. The focused Bun test also passed two separate scratch-copy mutations. One made the ledger record optional, and the other explicitly excluded the handover from the orchestration row's grant. The test checks for phrases that occur in both versions.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md:186` and `plugins/vh-adlc/references/authority.md:279-285`.
+EVIDENCE: The orchestrator starts the fresh session before writing its host ID to the ledger. A worker that reads the entry before that write sees an incomplete record and is told to ask the owner, so a normal launch can require the extra handoff the procedure was meant to remove.
+PROPOSAL: Have the fresh session wait read-only for a message that its ledger entry is ready, then verify the entry, its host ID and the archive before proceeding.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md:83-87` and `plugins/vh-adlc/references/orchestrate.md:158`.
+EVIDENCE: The status pass tells every dependent session as soon as its blocker clears. Admission separately says to suspend a live dependent when the cap is full. If the status pass announces a dependency merge before applying admission, the dependent can act on that message as a fourth runnable session under the default cap of three.
+PROPOSAL: Check admission before notifying a live dependent that its blocker cleared. When the cap is full, record the cleared blocker and send a suspension instruction that keeps the work queued.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/authority.md:274-285` and pinned `conventions/delivery.md:106-108`.
+EVIDENCE: The local handover treats the orchestration request as advance confirmation that a future suspended writer has stopped. The central page at `ad0abe541e165aef8a84c2dba682a7e51fdb2a31` still requires owner confirmation that the earlier writer has stopped before another session takes over. A worker following the pinned rule can halt even after it verifies the ledger and archive.
+PROPOSAL: Resolve the conflict in the pinned conventions by recording the owner's bounded exception and adopting the revision that carries it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/orchestration-session-hygiene.md`, Review Log.
+EVIDENCE: At `ba636dec`, the pinned `vh-adlc fresh` command reports R-1 stale with `commit-unreachable` because `d3b14d17` is outside HEAD's ancestry. The planned gate passes, so an operator following both checks gets conflicting signals about the review state.
+PROPOSAL: Reconcile the stale review record through the documented review process. Preserve the reviewed commits in the integration branch's ancestry on future merges.
 
 ## Sources
 
