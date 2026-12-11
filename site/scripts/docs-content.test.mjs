@@ -5,6 +5,7 @@ describe('isPublished', () => {
   test('keeps the public guides and drops maintainer material', () => {
     expect(isPublished('README.md')).toBe(true);
     expect(isPublished('get-started')).toBe(true);
+    expect(isPublished('concepts/how-the-loop-works.md')).toBe(true);
     expect(isPublished('reference/cli.md')).toBe(true);
     expect(isPublished('assets')).toBe(true);
     expect(isPublished('assets/README.md')).toBe(false);

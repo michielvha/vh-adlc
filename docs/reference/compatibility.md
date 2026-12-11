@@ -1,4 +1,8 @@
-[Documentation](../README.md) / Compatibility
+---
+title: "Compatibility"
+description: "Tested hosts, plugin versions and known limits for each operation."
+nav_order: 4
+---
 
 # Compatibility
 
@@ -212,7 +216,7 @@ drafting from supplied voice references works. The operation can use the pinned
 prose guide when the humanizer skill is unavailable.
 
 Continue with [your first feature](../get-started/first-feature.md) or
-[review requirements](../user-guides/workflows.md#reviews).
+[review requirements](../concepts/reviews-and-acceptance.md).
 
 ## SEO assessment
 

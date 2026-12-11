@@ -5,7 +5,7 @@ import { posix } from 'node:path';
 export const repositoryUrl = 'https://github.com/michielvha/vh-adlc';
 
 /** Top-level folders under docs/ that the site publishes. Everything else stays in the repository. */
-export const publishedFolders = ['get-started', 'user-guides', 'reference', 'security', 'comparisons', 'assets'];
+export const publishedFolders = ['get-started', 'concepts', 'user-guides', 'reference', 'security', 'comparisons', 'assets'];
 
 /** True for docs/README.md and for files and folders under a published folder. */
 export function isPublished(path) {

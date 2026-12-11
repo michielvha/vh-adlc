@@ -1,4 +1,8 @@
-[Documentation](../README.md) / Marketplace
+---
+title: "The vhco-tools marketplace"
+description: "The plugins in the vhco-tools marketplace and how to install each one."
+nav_order: 5
+---
 
 # The vhco-tools marketplace
 

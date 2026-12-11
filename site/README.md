@@ -8,7 +8,7 @@ and served from Cloudflare Workers Static Assets.
 ## What gets published
 
 [scripts/docs-content.mjs](scripts/docs-content.mjs) decides. The site publishes
-`docs/README.md` and the `get-started`, `user-guides`, `reference`, `security`, `comparisons`
+`docs/README.md` and the `get-started`, `concepts`, `user-guides`, `reference`, `security`, `comparisons`
 and `assets` folders. Maintainer material (`internal`, `specs`, `history`, `research`) stays in
 the repository. A link to anything that is not published, such as a feature document or a file
 under `plugins/`, is rewritten to the file on GitHub at `main`.

@@ -1,4 +1,8 @@
-[Documentation](../README.md) / CLI
+---
+title: "CLI reference"
+description: "The vh-adlc binary: its commands, JSON output and exit codes."
+nav_order: 3
+---
 
 # CLI reference
 

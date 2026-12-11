@@ -1,0 +1,163 @@
+---
+title: "Orchestration"
+description: "How one orchestrator session starts, steers and closes many sub-sessions across a workstream without overloading the host or losing work."
+nav_order: 6
+---
+
+# Orchestration
+
+Large workstreams run as many sessions at once, one per issue or feature. `vh-adlc-orchestrate` turns one
+session into the orchestrator: it admits work the host can carry, keeps a ledger, relays your decisions
+and closes sessions without losing their work. Each sub-session still runs its own operations and gates.
+The orchestrator changes no feature status itself.
+
+```mermaid
+flowchart TB
+  owner([You]) <-->|batched questions,<br/>your answers| orch[Orchestrator session]
+  orch -->|edits| ledger[(Workstream ledger<br/>a tracking issue)]
+  orch -->|start, message| s1[Sub-session A<br/>worktree A]
+  orch -->|start, message| s2[Sub-session B<br/>worktree B]
+  orch -->|start, message| s3[Sub-session C<br/>worktree C]
+  s1 & s2 & s3 -->|reports, handoffs,<br/>turn requests| orch
+  s1 & s2 & s3 -->|own spec, implement,<br/>review, ship| repo[(Repository)]
+```
+
+## Words used here
+
+| Term | Meaning |
+| --- | --- |
+| Workstream ledger | The one durable record of every sub-session: work item, worktree, state, blockers, next step, merge order, queues and handoffs. It lives in a tracking issue you name. Only the orchestrator writes it. |
+| Batch | The sub-sessions started together between two capacity checks. |
+| Heavy job | A run that loads the host for minutes or more: a full test suite, an image build, a cluster run. |
+| Exclusive resource | Something only one heavy job may use at a time, such as a single test cluster. |
+| Status pass | One sweep over every sub-session and every recorded blocker. |
+| Emergency stop | Interrupting a session about to destroy data, push to a protected branch or exhaust the host. Nothing else qualifies. |
+
+## What the orchestrator decides, and what it asks
+
+| The orchestrator decides alone | It asks you |
+| --- | --- |
+| Sequencing and batch membership | Scope, accepting or parking a feature |
+| Applying a recorded decision of yours to the case it names | Any change to, or bending of, a repository rule |
+| Pausing its own admissions | Merging, unless the PR is a [contract-verified change](authority.md#contract-verified-merge) |
+| Messaging sub-sessions | Releasing |
+| Editing the ledger and archiving finished sub-sessions | Restarting a stopped session, recreating a failed one |
+
+Your request to orchestrate grants exactly these writes: the ledger, dated comments recording your
+answers on work-item issues, its own handoffs in the ledger, and archiving the workstream's sub-sessions
+under the close-out rules. It never writes a claimed feature document.
+
+## Admission
+
+Before starting any work, the orchestrator checks, in this order:
+
+1. **Proportion.** The work has a harm statement, and machinery out of proportion to the harm goes to
+   you first.
+2. **Gates.** If the next gate the work reaches is blocked for everyone, it waits.
+3. **Capacity.** `scripts/host/capacity.sh` on the checkout and the temp directory passes. Nothing
+   overrides `capacity: blocked`, not even an urgent request from you.
+4. **Batch limit.** At most three new sessions per batch, unless the project procedure sets another
+   limit.
+5. **Exclusive resources.** One heavy job at a time on each.
+
+Batches ramp up. The next batch starts only when every session in the current one has reported its first
+step, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because
+the check reads the one-minute load average, which lags sessions that have not started building yet.
+
+```mermaid
+flowchart LR
+  b1[Batch of 3] -->|all reported, 10 min,<br/>check passed first time| b2[Batch of up to 6]
+  b2 -->|counted toward the ramp| b3[Batch of up to 9]
+  b2 -->|a member pending or failed,<br/>or check failed first| back[Next batch back to 3]
+```
+
+A session that stays pending without a worker is a capacity signal. The orchestrator records it, starts
+nothing new until another session is archived, and never archives running sessions to recover from
+overload.
+
+## Heavy jobs take turns
+
+Each exclusive resource has one queue in the ledger. A sub-session asks for its turn before a heavy job
+and reports when the job ends.
+
+```mermaid
+sequenceDiagram
+  participant A as Sub-session A
+  participant O as Orchestrator
+  participant B as Sub-session B
+  A->>O: Turn on the test cluster?
+  O-->>A: Granted (queue: A)
+  B->>O: Turn on the test cluster?
+  O-->>B: Queued behind A (queue: A, B)
+  A->>O: Cluster run finished
+  O-->>B: Granted (queue: B)
+```
+
+## Status passes
+
+The orchestrator runs a status pass before every admission, after every sub-session report, and at least
+every two hours while any sub-session is active. Each pass:
+
+- re-reads the repository context and checks its own plugin version;
+- records each sub-session's state on the host: working, idle, pending, failed or archived;
+- reads every recorded blocker's PR or issue with the forge CLI, and tells dependent sessions as soon as
+  one clears; a read that fails is unknown, never "merged" or "clear";
+- reports sessions waiting on a permission prompt, without answering the prompt;
+- ends with one table of every sub-session and every open question for you, or one line saying nothing
+  waits on you.
+
+## Messages, not interrupts
+
+The orchestrator steers by message. A message can be followed by another; an interrupt makes the
+session treat itself as stopped by you, and archiving is final. So it interrupts only for an emergency
+stop, tells you at once, and leaves resuming to you.
+
+Every fact and link is verified before it is relayed. Your answers are recorded, dated, on the work
+item's issue, and the sub-session is pointed there.
+
+## Plugin upgrades: pause and replace
+
+A new plugin release makes running sessions stale; `plugin.stale` turns true and a stale session writes
+nothing.
+
+```mermaid
+sequenceDiagram
+  participant O as Orchestrator
+  participant S as Stale sub-session
+  participant U as You
+  participant N as Replacement session
+  O->>S: Report your state and pause
+  S-->>O: State report (worktree, branch, next step)
+  O->>O: Record the report in the ledger
+  O->>U: One batch: approve archiving paused sessions,<br/>hand each feature to its replacement
+  U-->>O: Approved
+  O->>S: Archive, keeping worktree and branch
+  O->>N: Start through admission
+  U->>N: Hand over the feature in this session
+  N->>N: Continue with vh-adlc-resume
+```
+
+If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the
+replacement orchestrator first, and it collects the reports again.
+
+## Close-out
+
+A sub-session ends in one of two ways:
+
+- **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you
+  said the work is abandoned. A session's own report of "done" is not enough. It is archived once its
+  cleanup has finished.
+- **Taken over.** Another session carries the feature on. It may be archived early, but only once its
+  handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes.
+
+Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge,
+the orchestrator removes what it created and runs `vh-adlc clean`.
+
+## Project settings
+
+A repository sets its specifics in the `## Orchestration` section of its project procedure: ledger
+location, tracking issues, exclusive resources, heavy jobs, worktree provisioning, batch limit,
+live-session limit and status pass interval. See
+[configuring a repository](../user-guides/configuring-a-repository.md#write-the-project-procedure).
+The [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md) holds every rule and the
+incidents that produced them.
