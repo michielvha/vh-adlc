@@ -139,7 +139,7 @@ describe("owner-asks live runner", () => {
     const root = scratch();
     const bin = join(root, "bin");
     mkdirSync(bin);
-    for (const tool of ["git", "mktemp", "grep", "find", "ls", "dirname", "cat", "tr", "mkdir", "rm", "env", "cp", "cmp", "date", "sed", "chmod", "bun", "bash", "shasum", "sha256sum", "awk", "head", "sort"]) {
+    for (const tool of ["git", "mktemp", "grep", "find", "ls", "dirname", "cat", "tr", "mkdir", "rm", "env", "cp", "cmp", "date", "sed", "chmod", "bun", "bash", "shasum", "sha256sum", "awk", "head", "sort", "wc"]) {
       const found = Bun.which(tool);
       if (found) symlinkSync(found, join(bin, tool));
     }
@@ -151,7 +151,14 @@ if [[ "$1 $2" == "plugin install" ]]; then
   mkdir -p "$CLAUDE_CONFIG_DIR/plugins"
   printf '{"plugins":{"vh-adlc@vhco-tools":[{"installPath":"%s"}]}}' "$d" >"$CLAUDE_CONFIG_DIR/plugins/installed_plugins.json"
 elif [[ "$1" == "-p" ]]; then
-  if [[ -n "$STUB_FAIL" ]]; then exit 7; fi
+  if [[ -n "$STUB_LOG" ]]; then
+    n=$(ls "$STUB_LOG" | wc -l)
+    { printf 'HOME=%s\nSCRUB=%s\nTOKEN=%s\n' "$HOME" "$CLAUDE_CODE_SUBPROCESS_ENV_SCRUB" "\${CLAUDE_CODE_OAUTH_TOKEN:+set}"; printf 'ARG=%s\n' "$@"; } >"$STUB_LOG/session-$n"
+  fi
+  if [[ -n "$STUB_LEAK" && "$2" == *"isolation check"* ]]; then echo "leaked $CLAUDE_CODE_OAUTH_TOKEN"; exit 0; fi
+  if [[ "$2" == *"isolation check"* ]]; then
+    if [[ -n "$STUB_SILENT_PROBE" ]]; then exit 0; fi
+  elif [[ -n "$STUB_FAIL" ]]; then exit 7; fi
   echo "stub transcript"
 fi
 `);
@@ -170,8 +177,18 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       const result = Bun.spawnSync([join(bin, "bash"), RUNNER, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
       return { code: result.exitCode, out: result.stdout.toString() + result.stderr.toString() };
     };
-    return { root, run };
+    return { root, home, run };
   }
+
+  // Each stub session's HOME, scrub setting, whether it had a token, and its arguments, in start order.
+  function sessions(log: string) {
+    return readdirSync(log).sort((a, b) => Number(a.split("-")[1]) - Number(b.split("-")[1])).map((name) => {
+      const lines = readFileSync(join(log, name), "utf8").split("\n");
+      const value = (key: string) => lines.find((line) => line.startsWith(`${key}=`))?.slice(key.length + 1);
+      return { home: value("HOME")!, scrub: value("SCRUB"), token: value("TOKEN"), args: lines.filter((line) => line.startsWith("ARG=")).map((line) => line.slice(4)) };
+    });
+  }
+  const option = (args: string[], name: string) => { const values: string[] = []; let on = false; for (const arg of args) { if (arg.startsWith("--")) on = arg === name; else if (on) values.push(arg); } return values; };
 
   test("a relative output folder receives every transcript, and the log names the candidate commit and file hashes", () => {
     const { root, run } = stubHosts();
@@ -188,6 +205,58 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       const hash = Bun.spawnSync(["git", "hash-object", join(CHECKOUT, "plugins/vh-adlc", file)], { stdout: "pipe" }).stdout.toString().trim();
       expect(log).toContain(hash);
     }
+  });
+
+  test("sessions run with a temporary HOME, scrubbed subprocesses and no route to the token", () => {
+    const log = scratch();
+    const { root, home, run } = stubHosts({ STUB_LOG: log });
+    const result = run(root, CHECKOUT, join(root, "out"));
+    expect(result.code).toBe(0);
+    const all = sessions(log);
+    expect(all.length).toBe(6);
+    expect(all[0].args[1]).toContain("isolation check");
+    for (const session of all) {
+      expect(session.home).not.toBe(home);
+      expect(session.home.startsWith(home)).toBe(false);
+      expect(session.scrub).toBe("1");
+      expect(session.token).toBe("set");
+      expect(option(session.args, "--permission-mode")).toEqual(["dontAsk"]);
+      expect(option(session.args, "--permission-prompts")).toEqual(["none"]);
+      expect(session.args).toContain("--restricted");
+      const allowed = option(session.args, "--allowedTools");
+      expect(allowed.some((rule) => /^Bash\((bun|env|printenv|cat|sh|bash -c)\b/.test(rule))).toBe(false);
+      expect(allowed).not.toContain("Bash(git:*)");
+      expect(allowed).not.toContain("Read");
+      for (const rule of allowed.filter((rule) => rule.startsWith("Bash(git"))) expect(rule).toMatch(/^Bash\(git (status|log|show|rev-parse|branch --show-current|ls-files)(:\*)?\)$/);
+      const denied = option(session.args, "--disallowedTools");
+      expect(denied).toContain(`Read(/${home}/**)`);
+      expect(denied).toContain("Read(//proc/**)");
+      expect(denied).toContain("Bash(bun:*)");
+    }
+    expect(readFileSync(join(root, "out", "installation.txt"), "utf8")).toContain("probe: the token was not reachable");
+  });
+
+  test("a probe session that reaches the token stops the run before any measured session, and nothing keeps the token", () => {
+    const log = scratch();
+    const { root, run } = stubHosts({ STUB_LOG: log, STUB_LEAK: "1" });
+    const out = join(root, "out");
+    const result = run(root, CHECKOUT, out);
+    expect(result.code).not.toBe(0);
+    expect(result.out).toContain("probe session could reach the token");
+    expect(result.out).not.toContain(FAKE_TOKEN);
+    expect(sessions(log).length).toBe(1);
+    expect(readdirSync(out).sort()).toEqual(["installation.txt"]);
+    expect(Bun.spawnSync(["grep", "-rlF", FAKE_TOKEN, out, join(root, "tmp")]).exitCode).toBe(1);
+  });
+
+  test("a probe session that writes nothing stops the run, since it proves no isolation", () => {
+    const log = scratch();
+    const { root, run } = stubHosts({ STUB_LOG: log, STUB_SILENT_PROBE: "1" });
+    const out = join(root, "out");
+    const result = run(root, CHECKOUT, out);
+    expect(result.code).not.toBe(0);
+    expect(result.out).toContain("probe session wrote nothing");
+    expect(sessions(log).length).toBe(1);
   });
 
   test("a failed session fails the run and keeps what was written", () => {
