@@ -139,6 +139,15 @@ sub-sessions. It is unverified on every host: the package tests check the proced
 scenario run has exercised it in a live workstream.
 [Feature document](../specs/workstream-orchestration.md)
 
+Plugin 0.49.0 makes the orchestrator archive a finished sub-session in the same turn, suspend one that
+has no runnable work or runs a stale plugin, and cap the sub-sessions with runnable work. A project
+procedure may set `Running-session limit`, `Suspend after` and `Scratch directory` in its
+`## Orchestration` section; without them the defaults are three sessions, two status passes or 24 hours,
+and `.tmp/`. Make sure the scratch directory is ignored in the repository, or sub-sessions send their
+handoffs by message only. The request to orchestrate also hands a suspended feature to the fresh
+session that resumes it, so the owner no longer confirms that handover in the new session.
+[Feature document](../specs/orchestration-session-hygiene.md)
+
 ## Support matrix
 
 Supported means the scenario run in `tests/vh-adlc/evidence/` passed on that host. Everything else is

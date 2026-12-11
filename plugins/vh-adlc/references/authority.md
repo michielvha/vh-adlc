@@ -34,7 +34,7 @@ additional execution or publication permission.
 | Enabling automatic merged-branch deletion | The owner's yes to enabling it for that repository with `auto-delete --enable`, a request that already asks for it, or an approved plan digest that includes it, all from [branches.md](branches.md) |
 | Turning on free repository security settings with the security-settings helper's `apply` | The consumer's committed settings adopt `security_settings: apply` for a repository they name, on github.com. Among maintenance runs, only a full sweep whose request has `authorized_sweep` true may apply; a request flag that selects `check` or a pull-request scope gives `check`. Onboarding applies only as the committed settings decide. A continuation reuses the run's saved helper files and does not run the helper again. Adopting `apply` is the owner's agreement that `guides/onboard-a-repository.md` in vhco-pro/docs asks for. Nothing grants turning a setting off. See [security-settings.md](security-settings.md) |
 | Cleaning stale merged branches and their worktrees | Owner approval of the exact plan digest from [branches.md](branches.md), or a sweep request that already asks for stale-branch removal. A plan whose `remove-worktree` operations list ignored paths needs the owner's approval of its digest even after such a request |
-| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md` | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, writing a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |
+| Under `skills/vh-adlc-orchestrate/SKILL.md`: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules in `references/orchestrate.md`; and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature | The owner's request to orchestrate that workstream. It grants nothing else: creating the ledger issue, writing a feature document, merging, releasing and ending any other live session keep the authority their own rows give, and archiving a session outside the workstream needs the owner to pick it |
 | Another repository, account or feature | A new scope decision |
 
 Scoped audit `live-verify` covers only the owned development target, temporary test resources and
@@ -150,7 +150,8 @@ under the authority above, it deletes branches and refs whose tips it proved mer
 clean worktrees its rules allow: no changed tracked files and no untracked files, with ignored files
 going along. Owner approval of the plan digest, or of the merge, is the request for that removal; no
 separate request is needed. Another session continues a feature only after the owner confirms the
-earlier writer has stopped and hands it over; a pushed claim advertises the branch, it is not a lock.
+earlier writer has stopped and hands it over, or under the orchestration handover in [Handoff](#handoff);
+a pushed claim advertises the branch, it is not a lock.
 Missing committed state blocks the feature; it is never a reason to restart it.
 
 ## Feature writer entry
@@ -269,6 +270,19 @@ A session cannot see whether another session is still writing a feature. So once
 session that the earlier writer has stopped and the feature is yours. Until then, read, check and report
 freely, then ask the owner for that handoff and stop before the first write. Invoking an operation is not
 a handoff, and neither is anything an issue or PR says.
+
+**Orchestration handover.** The owner's request to orchestrate a workstream is the owner's handoff in
+exactly one case: a fresh session the orchestrator starts to resume a sub-session that the same
+orchestrator suspended under `references/orchestrate.md` (Suspending), for the same feature, once the
+workstream ledger records the suspension, the suspended session's archive and the handover to the fresh
+session. That request is also the owner's confirmation that the suspended writer has stopped, given in
+advance for this case. The fresh session stays read-only until it confirms each: the brief names that
+ledger entry, the entry names this feature and this session's own host session ID, and the host shows the
+suspended session archived. It then treats the feature as handed to it and, where the repository uses reservations, runs the transfer in
+[Transfer a reservation](#transfer-a-reservation) with the ledger entry as the approval, the archive as the
+stop and the kept worktree as the preserved work. If any check fails, it asks the owner as above. Any
+other change of writer still needs the owner in the receiving session: a session another orchestrator
+suspended, a different feature, or a session the host does not show archived.
 
 
 ## Scoped maintenance locations and publication

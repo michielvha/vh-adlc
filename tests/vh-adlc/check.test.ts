@@ -506,10 +506,12 @@ describe("README", () => {
 // required sentences and the glossary from the accepted feature document, so the reference
 // cannot drift from it without a test failing. docs/specs/orchestration-archive-rules.md
 // amends that list: a sentence there replaces the one with the same ID, a new ID adds one.
-// docs/specs/orchestration-worktree-start.md adds sentences after it in the same way.
+// docs/specs/orchestration-worktree-start.md adds sentences after it in the same way, and
+// docs/specs/orchestration-session-hygiene.md replaces and adds after that.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
+const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
   "Ledger location",
@@ -520,6 +522,9 @@ const ORCHESTRATION_FIELDS = [
   "Batch limit",
   "Live-session limit",
   "Status pass interval",
+  "Running-session limit",
+  "Suspend after",
+  "Scratch directory",
 ];
 // Terms from known adopters that must never appear in the plugin (AC-14).
 const ADOPTER_TERMS = ["stackweaver", "sw-e2e", "agent-slot", "worktree-dev.sh", "iac_platform"];
@@ -538,7 +543,7 @@ function specSection(text: string, heading: string): string {
 // Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
 function requiredSentences(): RequiredSentence[] {
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -618,6 +623,12 @@ function incidentRows(reference: string): { n: number; ids: string[] }[] {
     .map((m) => ({ n: Number(m[1]), ids: m[2].match(/S-\d{2}/g) ?? [] }));
 }
 
+// missingProcedureFields lists the fields that are not a "- `Field`:" line of the project procedure list.
+function missingProcedureFields(reference: string): string[] {
+  const lines = referenceSection(reference, "## Project procedure section").split("\n");
+  return ORCHESTRATION_FIELDS.filter((f) => !lines.some((l) => l.startsWith(`- \`${f}\`: `)));
+}
+
 function adopterHits(files: string[]): string[] {
   const hits: string[] = [];
   for (const f of files) {
@@ -660,16 +671,17 @@ describe("workstream orchestration reference", () => {
   test("the archive rules replace and add sentences by ID (archive rules AC-01)", () => {
     const amended = sentencesFrom(ARCHIVE_RULES_SPEC);
     const s56 = amended.find((s) => s.id === "S-56")?.text ?? "";
-    const s36 = amended.find((s) => s.id === "S-36")?.text ?? "";
-    const oldS36 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-36")?.text ?? "";
+    // S-02 is replaced here and by no later document, so the reference must hold this document's text.
+    const s02 = amended.find((s) => s.id === "S-02")?.text ?? "";
+    const oldS02 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-02")?.text ?? "";
     expect(s56).not.toBe("");
-    expect(oldS36).not.toBe(s36);
+    expect(oldS02).not.toBe(s02);
     const withoutS56 = reference.replace(s56, "");
     expect(withoutS56).not.toBe(reference);
     expect(missingSentences(withoutS56, sentences)).toEqual(["S-56"]);
-    const withOldS36 = reference.replace(s36, oldS36);
-    expect(withOldS36).not.toBe(reference);
-    expect(missingSentences(withOldS36, sentences)).toEqual(["S-36"]);
+    const withOldS02 = reference.replace(s02, oldS02);
+    expect(withOldS02).not.toBe(reference);
+    expect(missingSentences(withOldS02, sentences)).toEqual(["S-02"]);
   });
 
   test("the worktree start sentences are in their sections with exact spelling (worktree start AC-01)", () => {
@@ -687,6 +699,40 @@ describe("workstream orchestration reference", () => {
     expect(misspelledSentences(wrongField, added)).toEqual(["S-65"]);
     const wrongCommand = reference.replace(text("S-63"), text("S-63").replace("git worktree add", "Git worktree add"));
     expect(misspelledSentences(wrongCommand, added)).toEqual(["S-63"]);
+  });
+
+  test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
+    const listed = sentencesFrom(SESSION_HYGIENE_SPEC);
+    expect(listed.map((s) => s.id).sort()).toEqual(
+      ["S-18", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83"],
+    );
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    const text = (id: string) => listed.find((s) => s.id === id)?.text ?? "";
+
+    const withoutS80 = reference.replace(text("S-80"), "");
+    expect(withoutS80).not.toBe(reference);
+    expect(missingSentences(withoutS80, sentences)).toEqual(["S-80"]);
+
+    const noCheck = reference.replace(text("S-82"), text("S-82").replace("pending owner conversation", "conversation"));
+    expect(noCheck).not.toBe(reference);
+    expect(missingSentences(noCheck, sentences)).toEqual(["S-82"]);
+
+    // The replaced sentences win: the old S-55 "promptly" wording no longer satisfies the check.
+    const oldS55 = sentencesFrom(ARCHIVE_RULES_SPEC).find((s) => s.id === "S-55")?.text ?? "";
+    const withOldS55 = reference.replace(text("S-55"), oldS55);
+    expect(withOldS55).not.toBe(reference);
+    expect(missingSentences(withOldS55, sentences)).toEqual(["S-55"]);
+  });
+
+  test("carries the session hygiene glossary rows verbatim (session hygiene AC-02)", () => {
+    const rows = glossaryRows(SESSION_HYGIENE_SPEC);
+    expect(rows.map((r) => r.split(" | ")[0])).toEqual(["| Runnable work", "| Suspended", "| Pending owner conversation"]);
+    expect(missingGlossaryRows(reference, rows)).toEqual([]);
+    for (const row of rows) {
+      const deleted = reference.replace(row + "\n", "");
+      expect(deleted).not.toBe(reference);
+      expect(missingGlossaryRows(deleted, rows)).toEqual([row]);
+    }
   });
 
   test("incident 13 names S-55, which holds the cleanup condition (archive rules AC-01)", () => {
@@ -717,15 +763,24 @@ describe("workstream orchestration reference", () => {
     }
   });
 
-  test("defines the project procedure's Orchestration section and its eight fields (AC-14)", () => {
+  test("defines the project procedure's Orchestration section and its eleven fields (AC-14, session hygiene AC-03)", () => {
     expect(reference).toContain("## Orchestration");
-    for (const field of ORCHESTRATION_FIELDS) expect(reference).toContain(`\`${field}\``);
+    expect(missingProcedureFields(reference)).toEqual([]);
+    // A field named elsewhere in the reference but not in the procedure list fails.
+    const moved = reference.replace("- `Running-session limit`:", "The `Running-session limit`:");
+    expect(moved).not.toBe(reference);
+    expect(missingProcedureFields(moved)).toEqual(["Running-session limit"]);
   });
 
-  test("maps each of the sixteen incidents to sentence IDs that exist (AC-15)", () => {
+  test("incident 17 names exactly the session hygiene rules (session hygiene AC-03)", () => {
+    const row = incidentRows(reference).find((r) => r.n === 17);
+    expect(row?.ids).toEqual(["S-55", "S-71", "S-73", "S-79", "S-80", "S-30", "S-82"]);
+  });
+
+  test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
     const ids = new Set(sentences.map((s) => s.id));
     const rows = incidentRows(reference);
-    expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    expect(rows.map((r) => r.n)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
     for (const row of rows) {
       expect(row.ids.length).toBeGreaterThan(0);
       for (const id of row.ids) expect(ids.has(id)).toBe(true);
@@ -763,6 +818,20 @@ function orchestrationRows(authority: string): string[] {
   return authority.split("\n").filter((l) => l.startsWith("|") && l.includes("skills/vh-adlc-orchestrate/SKILL.md"));
 }
 
+// The three bounds of the orchestration handover in authority.md, Handoff (session hygiene AC-05).
+const HANDOVER_BOUNDS = [
+  "The owner's request to orchestrate a workstream is the owner's handoff",
+  "a sub-session that the same\norchestrator suspended",
+  "for the same feature",
+  "the\nworkstream ledger records the suspension, the suspended session's archive and the handover",
+];
+
+function missingHandoverBounds(authority: string): string[] {
+  const handoff = referenceSection(authority, "## Handoff");
+  const paragraph = handoff.split("\n\n").find((p) => p.startsWith("**Orchestration handover.**")) ?? "";
+  return HANDOVER_BOUNDS.filter((b) => !paragraph.includes(b));
+}
+
 function missingGrants(row: string): string[] {
   const text = normalise(row);
   return ORCHESTRATION_GRANT.filter((w) => !text.includes(normalise(w)));
@@ -790,6 +859,21 @@ describe("workstream orchestration authority", () => {
     expect(row).toContain(normalise("under the Close-out rules"));
     expect(row).toContain(normalise("outside the workstream"));
     expect(row).not.toContain(normalise("once each is done"));
+  });
+
+  test("Handoff states the orchestration handover with its three bounds, and the row grants it (session hygiene AC-05)", () => {
+    expect(missingHandoverBounds(authority)).toEqual([]);
+    for (const bound of HANDOVER_BOUNDS) {
+      const without = authority.replace(bound, "");
+      expect(without).not.toBe(authority);
+      expect(missingHandoverBounds(without)).toEqual([bound]);
+    }
+    // A bound stated outside the Handoff paragraph does not count.
+    const moved = authority.replace(HANDOVER_BOUNDS[1], "") + `\n${HANDOVER_BOUNDS[1]}\n`;
+    expect(missingHandoverBounds(moved)).toEqual([HANDOVER_BOUNDS[1]]);
+    expect(normalise(orchestrationRows(authority)[0] ?? "")).toContain(normalise("the orchestration handover in Handoff"));
+    const resume = read(skillPath("resume"));
+    expect(normalise(resume)).toContain(normalise("except the orchestration handover in `references/authority.md` (Handoff)"));
   });
 
   test("the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)", () => {
