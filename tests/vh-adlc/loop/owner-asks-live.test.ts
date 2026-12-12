@@ -135,7 +135,7 @@ describe("owner-asks live runner", () => {
 
   // Stub hosts: install copies the candidate into the profile, and a session writes one line (or fails when
   // STUB_FAIL is set), so the runner's own path handling and exit status can be checked without a token or a model.
-  function stubHosts(extra: Record<string, string> = {}) {
+  function stubHosts(extra: Record<string, string> = {}, runnerEnv: Record<string, string> = {}) {
     const root = scratch();
     const bin = join(root, "bin");
     mkdirSync(bin);
@@ -214,7 +214,7 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     const tmp = join(root, "tmp");
     mkdirSync(tmp);
     // A caller's endpoint and token, which the runner must not pass on.
-    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", ANTHROPIC_BASE_URL: "http://127.0.0.1:9", CLAUDE_CODE_OAUTH_TOKEN: "caller-token" };
+    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", ANTHROPIC_BASE_URL: "http://127.0.0.1:9", CLAUDE_CODE_OAUTH_TOKEN: "caller-token", OWNER_ASKS_MANAGED_DIR: join(root, "no-managed-settings"), ...runnerEnv };
     const run = (cwd: string, ...args: string[]) => {
       const result = Bun.spawnSync([join(bin, "bash"), RUNNER, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
       return { code: result.exitCode, out: result.stdout.toString() + result.stderr.toString() };
@@ -331,6 +331,26 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       expect(sessions(log).length).toBe(1);
     });
   }
+
+  test("managed settings with hooks or MCP servers stop the run before any session; plain ones are listed", () => {
+    for (const [name, content, stops] of [
+      ["managed-settings.json", JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "true" }] }] } }), true],
+      ["managed-mcp.json", JSON.stringify({ mcpServers: { local: { command: "true" } } }), true],
+      ["managed-settings.json", JSON.stringify({ permissions: { deny: ["WebFetch"] } }), false],
+    ] as const) {
+      const log = scratch(), managed = scratch();
+      writeFileSync(join(managed, name), content);
+      const { root, run } = stubHosts({ STUB_LOG: log }, { OWNER_ASKS_MANAGED_DIR: managed });
+      const out = join(root, "out");
+      const result = run(root, CHECKOUT, out);
+      expect(readFileSync(join(out, "installation.txt"), "utf8")).toContain(`managed settings: ${join(managed, name)}`);
+      if (stops) {
+        expect(result.code).not.toBe(0);
+        expect(result.out).toContain("could see the token");
+        expect(sessions(log).length).toBe(0);
+      } else expect(result.code).toBe(0);
+    }
+  });
 
   for (const [flag, why] of [["STUB_IO_ERROR", "a tool error that is not a refusal"], ["STUB_NO_FINAL", "no final event"]]) {
     test(`a probe with ${why} proves no isolation and stops the run`, () => {

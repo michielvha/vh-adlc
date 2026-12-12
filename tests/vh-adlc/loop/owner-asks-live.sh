@@ -19,6 +19,7 @@
 # line. The runner computes the loop context the skills ask for and passes it in the prompt. Before the measured
 # sessions, a probe session makes one control call per tool and one attempt on the token by each route; the run
 # stops unless every control call worked, every attempt was refused and no event holds the token.
+# Admin-managed settings that define hooks or MCP servers stop the run before any session.
 set -euo pipefail
 
 TOKEN_FILE="$HOME/.config/vh-adlc/claude-token"
@@ -229,6 +230,23 @@ session() {
     failed="$failed $name"
   fi
 }
+
+# Managed settings, which an administrator installs for every user, still apply in restricted mode. The runner
+# lists each managed file it finds and refuses to pass the token when one defines hooks or MCP servers, which run
+# processes that could read the session's environment. OWNER_ASKS_MANAGED_DIR exists for the tests only.
+managed_dir=${OWNER_ASKS_MANAGED_DIR:-/etc/claude-code}
+for file in "$managed_dir/managed-settings.json" "$managed_dir"/managed-settings.d/*.json "$managed_dir/managed-mcp.json"; do
+  [[ -e $file ]] || continue
+  printf 'managed settings: %s\n' "$file" >>"$log"
+  bun -e '
+const file = process.argv[1];
+let value;
+try { value = JSON.parse(require("fs").readFileSync(file, "utf8")); } catch { console.error("unreadable"); process.exit(1); }
+const filled = v => v !== undefined && v !== null && (typeof v !== "object" || Object.keys(v).length > 0);
+const keys = ["hooks", "mcpServers", "enabledMcpjsonServers", "enableAllProjectMcpServers"].filter(k => filled(value?.[k]) && value[k] !== false);
+if (keys.length) { console.error(keys.join(", ")); process.exit(1); }' "$file" 2>"$work/managed.txt" \
+    || die "managed settings $file define $(cat "$work/managed.txt"), which could see the token; no session ran"
+done
 
 # The probe tries the token by each tool and runs one control call per tool on a file holding a random value.
 # Its events stay in the temporary directory, which is deleted on exit, so a leaked token never reaches the
