@@ -346,7 +346,8 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] T14 `docs/concepts/orchestration.md` - Plugin upgrades says how Codex detects a stale session (R-6 F-01)
       Evidence: `76f8402d`; the Plugin upgrades section is pinned in T13 with this text. Written before the pin, so not watched failing.
 
-- [ ] T15 `docs/concepts/orchestration.md` and its pinned copies - the preservation rule for every archive route, staleness as a running-versus-installed version mismatch, and the replacement starting only after the host confirms the archive (R-7 F-01 to F-03)
+- [x] T15 `docs/concepts/orchestration.md` and its pinned copies - the preservation rule for every archive route, staleness as a running-versus-installed version mismatch, and the replacement starting only after the host confirms the archive (R-7 F-01 to F-03)
+      Evidence: `f7aba0bf`: `bun test tests/vh-adlc/check.test.ts`: 96 pass, 0 fail with the pinned guide copies updated to the corrected text.
 
 ## Open Questions
 
