@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "R-1 findings applied; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted at 5e79166d; tasks written, ready to implement."
 issue: https://github.com/michielvha/vh-adlc/issues/206
 goal: "The documented context command runs as written, its fetch writes only the default branch's tracking ref, and every entry it reports either names content inside the checkout or the tip, or says why there is nothing to read."
 covers:
@@ -269,7 +269,12 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/loop/context-freshness.test.ts` - failing tests for the `--repo` pointers and the read rule; fail on today's text (AC-01, AC-09)
+- [ ] T2 `plugins/vh-adlc/skills/*/SKILL.md`, `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/loop-settings.md` - the new command span and read rule; T1 passes (AC-01, AC-09)
+- [ ] T3 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing no-side-effects test with an extra mapping, a bundle and `FETCH_HEAD`, then the fetch flags; it passes (AC-02)
+- [ ] T4 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing path tests, then local containment, committed resolution and the absent-copy rule; they pass (AC-03, AC-04, AC-05, AC-06)
+- [ ] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
+- [ ] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)
 
 ## Open Questions
 
