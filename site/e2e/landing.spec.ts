@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoHorizontalOverflow, lidOpening, watchPage } from './helpers';
 
@@ -16,6 +17,19 @@ test.describe('landing page', () => {
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
     await expectNoHorizontalOverflow(page);
     watch.expectClean();
+  });
+
+  test('renders the original Content Intelligence MacBook photo and key crops', async ({ page }) => {
+    await page.goto('/');
+    const deck = page.locator('.nb-deck');
+    await expect(deck).toHaveJSProperty('naturalWidth', 1912);
+    await expect(deck).toHaveJSProperty('naturalHeight', 823);
+    const url = await deck.evaluate((image: HTMLImageElement) => image.currentSrc);
+    const response = await page.request.get(url);
+    expect(response.ok()).toBe(true);
+    expect(createHash('sha256').update(await response.body()).digest('hex'))
+      .toBe('fa587702a8fe734074543542b44678cf8c913e9c7739adf5cbdead03380f34b8');
+    await expect(page.locator('.nb-key').first()).toHaveCSS('background-image', `url("${url}")`);
   });
 
   test('the motion switch pauses and resumes the background', async ({ page }) => {
