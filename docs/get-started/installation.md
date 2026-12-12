@@ -1,4 +1,8 @@
-[Documentation](../README.md) / Installation
+---
+title: "Install vh-adlc"
+description: "Install the plugin in Codex, Claude Code, VS Code or Antigravity, and see what it puts on your machine."
+nav_order: 1
+---
 
 # Install vh-adlc
 

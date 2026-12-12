@@ -1,0 +1,11 @@
+# The vh-adlc site: the landing page at / and the documentation under /docs,
+# served as Workers Static Assets. The deploy workflow runs `wrangler deploy` here.
+name = "vh-adlc-docs"
+compatibility_date = "2026-12-11"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "vh-adlc.vhco.pro", custom_domain = true }]
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

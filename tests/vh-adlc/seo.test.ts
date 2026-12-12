@@ -295,7 +295,8 @@ describe("documentation and packaging (AC-10)", () => {
   const countWord = NUMBER_WORDS[skillCount];
 
   test("the guides and the discovery test count the package's skills", () => {
-    expect(read("docs/user-guides/workflows.md")).toContain(`${countWord} skills`);
+    // The operations reference now carries the full list that the workflows guide used to hold.
+    expect(read("docs/reference/operations.md")).toContain(`vh-adlc ships ${skillCount} operations as skills`);
     expect(read("docs/get-started/installation.md")).toContain(`${countWord} skills`);
     const discovery = raw("tests/vh-adlc/triage/discovery.test.ts");
     expect(discovery).toContain(`toHaveLength(${skillCount})`);
@@ -341,14 +342,17 @@ describe("documentation and packaging (AC-10)", () => {
     expect(workflows).not.toContain("Semrush is optional");
   });
 
-  test("both workflows tables list SEO", () => {
+  test("the workflows table and the operations reference list SEO", () => {
     const workflows = raw("docs/user-guides/workflows.md");
     const choosing = section(workflows, "## Choosing the work").split("\n");
     const row = choosing.find((line) => line.startsWith("| Website SEO assessment |"));
     expect(row).toContain("`vh-adlc-seo`");
     expect(row).not.toContain("Semrush");
-    const operations = section(workflows, "## Operations").split("\n");
-    expect(operations.some((line) => line.startsWith("| Website SEO | `vh-adlc-seo` |"))).toBe(true);
+    // The operations table moved to the operations reference, which groups operations by area.
+    const operations = raw("docs/reference/operations.md").split("\n");
+    const group = operations.find((line) => line.startsWith("| Documentation and content |"));
+    expect(group).toContain("[seo](#vh-adlc-seo)");
+    expect(operations).toContain("### vh-adlc-seo");
   });
 
   test("installation names no Semrush requirement and lists the SEO assessor", () => {

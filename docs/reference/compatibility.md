@@ -1,4 +1,8 @@
-[Documentation](../README.md) / Compatibility
+---
+title: "Compatibility"
+description: "Tested hosts, plugin versions and known limits for each operation."
+nav_order: 4
+---
 
 # Compatibility
 
@@ -135,6 +139,21 @@ sub-sessions. It is unverified on every host: the package tests check the proced
 scenario run has exercised it in a live workstream.
 [Feature document](../specs/workstream-orchestration.md)
 
+Plugin 0.49.0 makes the orchestrator archive a finished sub-session in the same turn, suspend one that
+has no runnable work or runs a stale plugin, and cap the sub-sessions with runnable work. A project
+procedure may set `Running-session limit`, `Suspend after` and `Scratch directory` in its
+`## Orchestration` section; without them the defaults are three sessions, two status passes or 24 hours,
+and `.tmp/`. Make sure the scratch directory is ignored in the repository, or sub-sessions send their
+handoffs by message only. The request to orchestrate also hands a suspended feature to the fresh
+session that resumes it, so the owner no longer confirms that handover in the new session.
+[Feature document](../specs/orchestration-session-hygiene.md)
+
+Plugin 0.50.0 has the fresh session wait for the orchestrator's ready message before it reads its
+ledger entry, and checks the running-session limit before a dependent session hears that its blocker
+cleared. The handover applies only when the conventions the receiving checkout resolves name it, which
+needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
+fallback pin moves to that revision.
+
 ## Support matrix
 
 Supported means the scenario run in `tests/vh-adlc/evidence/` passed on that host. Everything else is
@@ -212,7 +231,7 @@ drafting from supplied voice references works. The operation can use the pinned
 prose guide when the humanizer skill is unavailable.
 
 Continue with [your first feature](../get-started/first-feature.md) or
-[review requirements](../user-guides/workflows.md#reviews).
+[review requirements](../concepts/reviews-and-acceptance.md).
 
 ## SEO assessment
 

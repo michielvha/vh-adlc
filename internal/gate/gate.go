@@ -53,6 +53,24 @@ func (e *Evaluator) Reason(cond string) string { return e.reasons[cond] }
 // FreshFindings returns the findings freshness produced, if it was computed.
 func (e *Evaluator) FreshFindings() []report.Finding { return e.findings }
 
+// DiagnosticFindings returns the freshness findings a caller reports
+// without them changing its verdict: an invalid freshness declaration. It
+// computes freshness when no condition needed it, so a verdict reached
+// before any freshness rule still reports the declaration; an error there
+// leaves the diagnostics empty and the verdict as it was.
+func (e *Evaluator) DiagnosticFindings() []report.Finding {
+	if e.fresh == nil {
+		_, _ = e.freshness()
+	}
+	var out []report.Finding
+	for _, f := range e.findings {
+		if f.Code == report.CodeFreshSettingsInvalid {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 func (e *Evaluator) freshness() (*fresh.Result, error) {
 	if e.fresh == nil {
 		res, findings, err := fresh.Compute(e.ctx, e.g, e.d)
@@ -236,6 +254,7 @@ func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc, target, revision st
 		}
 	}
 	failures = append(failures, data.Failing...)
+	findings = append(findings, e.DiagnosticFindings()...)
 	short := revision
 	if len(short) > 7 {
 		short = short[:7]

@@ -75,7 +75,7 @@ test("the adapter retains report frontmatter/index rules and a scope-limited rol
 
 test("every shared triage entry forwards to the all-verdict enforcement guide",()=>{
  const repo=resolve(import.meta.dir,"../../..");
- for(const path of ["README.md","plugins/vh-adlc/skills/vh-adlc-triage/SKILL.md","plugins/vh-adlc/references/authority.md","plugins/vh-adlc/references/lifecycle.md","docs/get-started/installation.md","docs/reference/compatibility.md","docs/user-guides/workflows.md"]){
+ for(const path of ["README.md","plugins/vh-adlc/skills/vh-adlc-triage/SKILL.md","plugins/vh-adlc/references/authority.md","plugins/vh-adlc/references/lifecycle.md","docs/get-started/installation.md","docs/reference/compatibility.md","docs/reference/operations.md"]){
   expect(readFileSync(join(repo,path),"utf8")).toContain("triage-boundary.md");
  }
  const guide=readFileSync(join(repo,"plugins/vh-adlc/references/triage-boundary.md"),"utf8");

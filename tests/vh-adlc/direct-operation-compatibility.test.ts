@@ -11,7 +11,8 @@ const baseline = "b313327b134bc5ecfa7167856d4b567f8701ba06";
 // (docs/specs/owner-ask-links.md, K-01 and K-02).
 // Criterion-verdict reviews (docs/specs/criterion-verdict-review.md, accepted 2026-12-08) add the advisory review
 // steps under the new convention and keep the older steps for older ones, in the spec and review skills.
-const specBaseline = "7c2eaa475861a67c9a8f1bdd28e07e77c3b48b61";
+// The hold reply example in K-02 names the reviewed commit (michielvha/vh-adlc#229, R-18 F-06).
+const specBaseline = "ed06a3f88725f306cdee49189cca4a70c39beb7e";
 const reviewBaseline = "93ca1c4cb42b25d8628cd57539d25b9bd72429c1";
 // The proportionality gate (michielvha/vh-adlc#148) adds the harm statement step to investigate.
 const investigateBaseline = "e53fe39e7461b95c27b7481514688ee998970e18";
@@ -104,6 +105,20 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
       "merge-eligibility",
     ]) expect(cleanup).toContain(requirement);
     current = current.slice(0, start) + current.slice(end);
+  }
+  // Orchestration session hygiene (docs/specs/orchestration-session-hygiene.md) adds the orchestration
+  // handover to resume's same-feature handoff rule.
+  if (name === "resume") {
+    const handover = ", except the orchestration\nhandover in `references/authority.md` (Handoff), where the owner's request to orchestrate is that\nconfirmation.";
+    expect(current).toContain(handover);
+    current = current.replace(handover, ".");
+  }
+  // Version-only freshness (docs/specs/version-only-freshness.md, accepted 2026-12-12) has ship ask
+  // `vh-adlc fresh` before obtaining another implementation review.
+  if (name === "ship") {
+    const fresh = "only its paths. After committing a fix, or any change verification requires, run `vh-adlc fresh`.\n   Obtain a new review only when `vh-adlc fresh` reports the implementation review stale, as\n   `../vh-adlc-review/SKILL.md` describes, against the commit that holds the change. Continue only if it\n   returns every current criterion as `met`. Otherwise report the review and stop.";
+    expect(current).toContain(fresh);
+    current = current.replace(fresh, "only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this\n   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if\n   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside\n   `covers` needs no new review. The same applies to any covered change verification requires.");
   }
   const prefix = current.slice(current.indexOf("## Generic intake"), current.indexOf("The plugin directory is two levels"));
   expect(prefix).toBe("## Generic intake\n\nFor generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.\n\n");
