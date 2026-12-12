@@ -263,9 +263,10 @@ compares a whole state, its expected value gains `version_only: []`.
 - [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
       Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
-- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+- [x] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
+      Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T7 commit: TestVersionOnlyInvalidDeclaration passes for ten invalid declarations, including `with: [12]`, `version: 1` and `version_only: null` from implementation review R-2, each adding `fresh-settings-invalid` with the version change counted as `covered-changed`; gate and next TestInvalidFreshnessDeclarationIsReported pass with the same verdicts as without the file, plus the finding.
 - [x] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
@@ -302,7 +303,8 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: `bun test tests/vh-adlc/version-only-freshness.test.ts` failed on today's ship step (1 fail) and passes after it; `tests/vh-adlc/direct-operation-compatibility.test.ts` passes with the ship sentences mapped back to the pinned body, which proved simpler than a new ship baseline: a later baseline carries sections the test strips from the current text.
 - [x] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)
       Evidence: After merging main at 8f030aae, `bun test` (Bun 1.4.5, --timeout 60000) over the 19 test files that read the skills, references, manifests and guides: 404 pass, 0 fail; `go test -count=1 ./...` passes. The full `bun test tests/vh-adlc` did not finish locally at host load 25; its only failures were docs-drift timeouts in untouched files. It is left to CI on the pushed branch.
-- [ ] T7 `internal/fresh/` - tests first: a number in `with`, a number `version`, `version_only: null` and a version bump with a mode change; then string-typed declaration values, a required list and a mode check (AC-05; R-2 F-01)
+- [x] T7 `internal/fresh/` - tests first: a number in `with`, a number `version`, `version_only: null` and a version bump with a mode change; then string-typed declaration values, a required list and a mode check (AC-05; R-2 F-01)
+      Evidence: The four cases failed at the test commit; after the change `go test -count=1 ./...` passes and `golangci-lint run ./...` reports 0 issues.
 
 ## Open Questions
 

@@ -199,7 +199,7 @@ func (c *computer) state(kind, base string) (State, error) {
 	exempt := intersect(c.declaration(reviewed), c.declaration(current))
 	var paths []string
 	for _, p := range c.covered(gitcmd.SplitZ(out)) {
-		if e, ok := exempt[p]; ok && e.versionOnly(c.blob(from, p), c.blob(to, p)) {
+		if e, ok := exempt[p]; ok && c.mode(from, p) == c.mode(to, p) && e.versionOnly(c.blob(from, p), c.blob(to, p)) {
 			s.VersionOnly = append(s.VersionOnly, p)
 			continue
 		}
@@ -239,6 +239,16 @@ func (c *computer) declaration(commit string) declaration {
 	}
 	c.declarations[commit] = d
 	return d
+}
+
+// mode returns the path's Git file mode at commit, or "" when it has none.
+func (c *computer) mode(commit, path string) string {
+	out, err := c.g.Output(c.ctx, "--literal-pathspecs", "ls-tree", commit, "--", path)
+	if err != nil {
+		return ""
+	}
+	mode, _, _ := strings.Cut(out, " ")
+	return mode
 }
 
 // blob returns the file at commit, or nil when it has none.

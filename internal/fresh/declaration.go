@@ -28,14 +28,26 @@ type entry struct {
 type declaration map[string]entry
 
 type rawDeclaration struct {
-	SchemaVersion *int       `yaml:"schema_version"`
-	VersionOnly   []rawEntry `yaml:"version_only"`
+	SchemaVersion *int        `yaml:"schema_version"`
+	VersionOnly   *[]rawEntry `yaml:"version_only"`
 }
 
 type rawEntry struct {
-	Path    *string  `yaml:"path"`
-	Version *string  `yaml:"version"`
-	With    []string `yaml:"with"`
+	Path    *yamlString  `yaml:"path"`
+	Version *yamlString  `yaml:"version"`
+	With    []yamlString `yaml:"with"`
+}
+
+// yamlString takes only a YAML string. The library would also read a
+// number or a boolean into a string field.
+type yamlString string
+
+func (s *yamlString) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.ScalarNode || n.Tag != "!!str" {
+		return errors.New("not a string")
+	}
+	*s = yamlString(n.Value)
+	return nil
 }
 
 // parseDeclaration decodes and checks a declaration with the strict settings
@@ -58,21 +70,29 @@ func parseDeclaration(b []byte) (declaration, error) {
 	if raw.SchemaVersion == nil || *raw.SchemaVersion != 1 {
 		return nil, errors.New("schema_version must be 1")
 	}
+	if raw.VersionOnly == nil {
+		return nil, errors.New("version_only must be a list")
+	}
 	out := declaration{}
-	for i, e := range raw.VersionOnly {
-		if e.Path == nil || !plainPath(*e.Path) {
+	for i, e := range *raw.VersionOnly {
+		if e.Path == nil || !plainPath(string(*e.Path)) {
 			return nil, fmt.Errorf("version_only[%d].path must be a repository-relative file path without globs", i)
 		}
 		if e.Version == nil || *e.Version == "" {
 			return nil, fmt.Errorf("version_only[%d].version must name a key", i)
 		}
-		if slices.Contains(e.With, "") {
-			return nil, fmt.Errorf("version_only[%d].with holds an empty key", i)
+		with := make([]string, len(e.With))
+		for k, w := range e.With {
+			if w == "" {
+				return nil, fmt.Errorf("version_only[%d].with holds an empty key", i)
+			}
+			with[k] = string(w)
 		}
-		if _, dup := out[*e.Path]; dup {
-			return nil, fmt.Errorf("version_only lists %s twice", *e.Path)
+		path := string(*e.Path)
+		if _, dup := out[path]; dup {
+			return nil, fmt.Errorf("version_only lists %s twice", path)
 		}
-		out[*e.Path] = entry{version: *e.Version, with: e.With}
+		out[path] = entry{version: string(*e.Version), with: with}
 	}
 	return out, nil
 }
