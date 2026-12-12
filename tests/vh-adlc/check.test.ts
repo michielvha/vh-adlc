@@ -704,7 +704,7 @@ describe("workstream orchestration reference", () => {
   test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
     const listed = sentencesFrom(SESSION_HYGIENE_SPEC);
     expect(listed.map((s) => s.id).sort()).toEqual(
-      ["S-18", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83"],
+      ["S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83", "S-84", "S-85", "S-86"],
     );
     expect(misspelledSentences(reference, listed)).toEqual([]);
     const text = (id: string) => listed.find((s) => s.id === id)?.text ?? "";
@@ -716,6 +716,28 @@ describe("workstream orchestration reference", () => {
     const noCheck = reference.replace(text("S-82"), text("S-82").replace("pending owner conversation", "conversation"));
     expect(noCheck).not.toBe(reference);
     expect(missingSentences(noCheck, sentences)).toEqual(["S-82"]);
+
+    // R-2 F-01: a fresh session that does not wait for the ready message fails.
+    const noReady = reference.replace(
+      text("S-78"),
+      text("S-78").replace("the session waits read-only for the orchestrator's message that the entry is ready and names its own host ID, then ", "the session "),
+    );
+    expect(noReady).not.toBe(reference);
+    expect(missingSentences(noReady, sentences)).toEqual(["S-78"]);
+
+    // R-2 F-02: telling dependents before Admission has checked the running-session limit fails.
+    const oldS20 = sentencesFrom(ORCHESTRATION_SPEC).find((s) => s.id === "S-20")?.text ?? "";
+    expect(oldS20).toContain("as soon as it clears");
+    const tellsFirst = reference.replace(text("S-20"), oldS20);
+    expect(tellsFirst).not.toBe(reference);
+    expect(missingSentences(tellsFirst, sentences)).toEqual(["S-20"]);
+
+    // R-3: each new sentence is required on its own.
+    for (const id of ["S-84", "S-85", "S-86"]) {
+      const without = reference.replace(text(id), "");
+      expect(without).not.toBe(reference);
+      expect(missingSentences(without, sentences)).toEqual([id]);
+    }
 
     // The replaced sentences win: the old S-55 "promptly" wording no longer satisfies the check.
     const oldS55 = sentencesFrom(ARCHIVE_RULES_SPEC).find((s) => s.id === "S-55")?.text ?? "";
@@ -818,18 +840,49 @@ function orchestrationRows(authority: string): string[] {
   return authority.split("\n").filter((l) => l.startsWith("|") && l.includes("skills/vh-adlc-orchestrate/SKILL.md"));
 }
 
-// The three bounds of the orchestration handover in authority.md, Handoff (session hygiene AC-05).
+// The bounds of the orchestration handover in authority.md, Handoff (session hygiene AC-05). Each is a
+// whole statement of the Handoff paragraph, matched with whitespace collapsed, so rewording one into a
+// weaker rule (an optional ledger record, no ready message, any orchestrator) fails instead of passing on
+// a phrase both versions share (R-2 AC-05).
 const HANDOVER_BOUNDS = [
-  "The owner's request to orchestrate a workstream is the owner's handoff",
-  "a sub-session that the same\norchestrator suspended",
-  "for the same feature",
-  "the\nworkstream ledger records the suspension, the suspended session's archive and the handover",
+  "The owner's request to orchestrate a workstream is the owner's handoff in exactly one case",
+  "a sub-session that the same orchestrator suspended",
+  "for the same feature, once the workstream ledger records the suspension, the suspended session's archive and the handover to the fresh session.",
+  "The fresh session waits read-only for the orchestrator's message that its ledger entry is ready, naming this session's host session ID, and reads the entry only after that message arrives.",
+  "It uses the handover only when the conventions its own checkout resolves name the orchestration handover in `conventions/delivery.md` (One writer per feature); a checkout that still resolves an older pin asks the owner as above.",
+  "the reservation operation the handoff recorded as the expected operation; when `status` reports a different operation, the feature has moved to another writer and it asks the owner.",
 ];
 
-function missingHandoverBounds(authority: string): string[] {
+// Wording that would weaken a bound while keeping its text: a bound made optional or excepted.
+const HANDOVER_WEAKENERS = /\b(optional|optionally|whether or not|need not|needs no|unless)\b/i;
+
+function handoverParagraph(authority: string): string {
   const handoff = referenceSection(authority, "## Handoff");
-  const paragraph = handoff.split("\n\n").find((p) => p.startsWith("**Orchestration handover.**")) ?? "";
-  return HANDOVER_BOUNDS.filter((b) => !paragraph.includes(b));
+  return handoff.split("\n\n").find((p) => p.startsWith("**Orchestration handover.**")) ?? "";
+}
+
+function missingHandoverBounds(authority: string): string[] {
+  const paragraph = normalise(handoverParagraph(authority));
+  const missing = HANDOVER_BOUNDS.filter((b) => !paragraph.includes(normalise(b)));
+  if (HANDOVER_WEAKENERS.test(paragraph)) missing.push("weakened");
+  return missing;
+}
+
+// The orchestration row's whole grant of the handover, and wording that would take it back.
+const HANDOVER_GRANT = "and the orchestration handover in Handoff, from a sub-session it suspended to the fresh session that resumes the same feature |";
+const GRANT_EXCLUSION = /\b(not|never|except|excluding|without)\b[^|]{0,60}\borchestration handover\b|\borchestration handover\b[^|]{0,60}\b(is not|is never|excluded)\b/i;
+
+function grantsHandover(row: string): boolean {
+  const text = normalise(row);
+  return text.includes(normalise(HANDOVER_GRANT)) && !GRANT_EXCLUSION.test(text);
+}
+
+// locate finds a bound in raw text, letting each run of whitespace in the bound match any whitespace.
+function locate(text: string, bound: string): [number, number] {
+  const pattern = new RegExp(bound.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"));
+  const match = pattern.exec(text);
+  if (!match) return [0, 0];
+  return [match.index, match.index + match[0].length];
 }
 
 function missingGrants(row: string): string[] {
@@ -861,19 +914,47 @@ describe("workstream orchestration authority", () => {
     expect(row).not.toContain(normalise("once each is done"));
   });
 
-  test("Handoff states the orchestration handover with its three bounds, and the row grants it (session hygiene AC-05)", () => {
+  test("Handoff states the orchestration handover with each bound, and the row grants it (session hygiene AC-05)", () => {
     expect(missingHandoverBounds(authority)).toEqual([]);
     for (const bound of HANDOVER_BOUNDS) {
-      const without = authority.replace(bound, "");
+      const paragraph = handoverParagraph(authority);
+      const [start, end] = locate(paragraph, bound);
+      const without = authority.replace(paragraph, paragraph.slice(0, start) + paragraph.slice(end));
       expect(without).not.toBe(authority);
       expect(missingHandoverBounds(without)).toEqual([bound]);
     }
     // A bound stated outside the Handoff paragraph does not count.
-    const moved = authority.replace(HANDOVER_BOUNDS[1], "") + `\n${HANDOVER_BOUNDS[1]}\n`;
+    const paragraph = handoverParagraph(authority);
+    const [start, end] = locate(paragraph, HANDOVER_BOUNDS[1]);
+    const moved = authority.replace(paragraph, paragraph.slice(0, start) + paragraph.slice(end)) + `\n${HANDOVER_BOUNDS[1]}\n`;
     expect(missingHandoverBounds(moved)).toEqual([HANDOVER_BOUNDS[1]]);
-    expect(normalise(orchestrationRows(authority)[0] ?? "")).toContain(normalise("the orchestration handover in Handoff"));
+    expect(grantsHandover(orchestrationRows(authority)[0] ?? "")).toBe(true);
     const resume = read(skillPath("resume"));
     expect(normalise(resume)).toContain(normalise("except the orchestration handover in `references/authority.md` (Handoff)"));
+  });
+
+  test("the handover check fails on each weakened authority text (session hygiene AC-05, R-2)", () => {
+    const paragraph = handoverParagraph(authority);
+    const weaken = (from: RegExp, to: string) => {
+      const changed = paragraph.replace(from, to);
+      expect(changed).not.toBe(paragraph);
+      return authority.replace(paragraph, changed);
+    };
+    // The ledger record made optional.
+    expect(missingHandoverBounds(weaken(/once the\s+workstream ledger records/, "whether or not the workstream ledger records"))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/the handover to the fresh session\./, "the handover to the fresh session, though that record is optional."))).not.toEqual([]);
+    // The ready message removed.
+    expect(missingHandoverBounds(weaken(/The fresh session waits read-only[\s\S]*?that message arrives\.\s*/, ""))).not.toEqual([]);
+    // The same-orchestrator bound removed.
+    expect(missingHandoverBounds(weaken(/that the same\s+orchestrator suspended/, "that an orchestrator suspended"))).not.toEqual([]);
+    // The recorded-operation bound removed.
+    expect(missingHandoverBounds(weaken(/the reservation operation the handoff recorded as the expected operation/, "the operation `status` reports as the expected operation"))).not.toEqual([]);
+    // The resolved-conventions condition removed.
+    expect(missingHandoverBounds(weaken(/It uses the handover only when[\s\S]*?asks the owner as above\.\s*/, ""))).not.toEqual([]);
+    // The handover excluded from the row's grant.
+    const row = orchestrationRows(authority)[0] ?? "";
+    expect(grantsHandover(row.replace(" | The owner's request", "; the orchestration handover is not granted | The owner's request"))).toBe(false);
+    expect(grantsHandover(row.replace("and the orchestration handover in Handoff", "but not the orchestration handover in Handoff"))).toBe(false);
   });
 
   test("the orchestrate reference no longer grants archiving once each is done (archive rules AC-03)", () => {
@@ -901,5 +982,39 @@ describe("coordination operations", () => {
 
   test("lifecycle intake routes to the orchestrate skill (AC-01)", () => {
     expect(read(join(PKG, "references", "lifecycle.md"))).toContain("skills/vh-adlc-orchestrate/SKILL.md");
+  });
+});
+
+describe("session hygiene follow-up after R-2", () => {
+  // AC-06: the repository pin and the plugin's fallback pin name the same conventions revision. That
+  // revision carries the orchestration handover (bde4301 or later); the ancestry check is recorded evidence.
+  test("AGENTS.md and the plugin knowledge page pin the same full docs revision (session hygiene AC-06)", () => {
+    const pin = (path: string) => read(path).match(/vhco-pro\/docs\/blob\/([0-9a-f]{40})\/AGENTS\.md/)?.[1];
+    const repository = pin(join(ROOT, "AGENTS.md"));
+    const plugin = pin(join(PKG, "knowledge.md"));
+    expect(repository).toMatch(/^[0-9a-f]{40}$/);
+    expect(plugin).toBe(repository);
+    expect(read(join(PKG, "knowledge.md"))).toContain(`Pass \`${repository}\` as \`--plugin-pin\``);
+    // The handover needs bde4301 or later; the old pin, which predates it, fails.
+    expect(repository).not.toBe("ad0abe541e165aef8a84c2dba682a7e51fdb2a31");
+  });
+
+  // AC-07: the public orchestration guide says what the reference says.
+  test("the public orchestration guide matches the status pass and plugin upgrade rules (session hygiene AC-07)", () => {
+    const guide = read(join(ROOT, "docs", "concepts", "orchestration.md"));
+    const section = (heading: string) => {
+      const lines = guide.split("\n");
+      const start = lines.indexOf(heading);
+      const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+      return normalise(lines.slice(start + 1, end < 0 ? undefined : end).join("\n"));
+    };
+    const passes = section("## Status passes");
+    expect(passes).toContain(normalise("or the ledger holds suspended work"));
+    expect(passes).toContain(normalise("checks the running-session limit before it tells a dependent session"));
+    expect(passes).not.toContain(normalise("as soon as one clears"));
+    const upgrades = section("## Plugin upgrades: suspend and resume");
+    expect(upgrades).toContain(normalise("without waiting for an archive approval"));
+    expect(upgrades).toContain(normalise("orchestration handover"));
+    expect(upgrades).not.toContain(normalise("Hand over the feature in this session"));
   });
 });
