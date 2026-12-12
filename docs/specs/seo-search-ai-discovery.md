@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Implementation review R-8 at 1c076a6e: AC-01 to AC-05 met with zero defects; AC-06 full suite not verified locally on macOS (hosted Linux CI needed)."
+status_description: "Merged origin/main (0.52.0); R-9 at 73eb985d met AC-01 to AC-05 with zero defects; AC-06 full suite awaits hosted Linux CI or owner residual."
 branch: feat/seo-search-ai-discovery
 issue: null
 goal: "An adopter can assess search and AI-answer discovery across major providers, measure visibility separately from technical readiness, and route authorized on-site repairs through existing vh-adlc procedures."
@@ -202,6 +202,7 @@ None. The owner confirmed on 18 November 2026 and 9 December 2026 to keep local 
 | 2026-12-09 | R-7 | spec | `f32624b9d8ab6b2413e0c6a16992ecb8c5ce0c71` | claude-sonnet-5.5 | procedural | No findings. |
 | 2026-12-09 | R-7 | spec | `f32624b9d8ab6b2413e0c6a16992ecb8c5ce0c71` | n/a | n/a | accepted by owner |
 | 2026-12-09 | R-8 | implementation | `1c076a6ebba7f471815c9e0db74948d96f5e8b67` | claude-sonnet-5.5 | procedural | AC-01 to AC-05 met with zero findings; AC-06 not verified locally due to unrelated macOS/Linux environment limits in full suite. |
+| 2026-12-12 | R-9 | implementation | `73eb985d80f2af81ca600c897ff7ab250586fb65` | claude-sonnet-5.5 | procedural | AC-01 to AC-05 met at 0.52.0 after origin/main merge with zero findings; AC-06 not verified locally on macOS (needs hosted Linux CI). |
 
 
 ### R-1
@@ -326,6 +327,32 @@ EVIDENCE: Ran the two named test files at the target (all pass, including the AC
 CRITERION: AC-06 Both plugin manifests (`plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`) carry the same bumped plugin version above `0.48.0`, `docs/user-guides/workflows.md` and `docs/reference/compatibility.md` agree on assessment versus improvement mode, existing v0.58.0 adapters remain compatible without new mandatory keys, and `bun test tests/vh-adlc --parallel --timeout 60000` passes including expanded `tests/vh-adlc/seo.test.ts` contract tests.
 VERDICT: not verified
 EVIDENCE: Both manifests carry `"version": "0.49.0"` (`plugin.json` line 4, `.claude-plugin/plugin.json` line 3). `workflows.md` line 356 and `compatibility.md` line 224 describe assessment versus improvement mode. `seo.md` marks the new adapter keys optional. `seo.test.ts` and `discovery.test.ts` pass, 46 of 46. I ran the full `bun test tests/vh-adlc --parallel --timeout 60000` on the primary macOS checkout and stopped it before it finished. It showed failures in unrelated tests: "Linux and system Bubblewrap are required", `safe.bareRepository is 'explicit'` and publish and export tests. These come from this machine, which is macOS with a restrictive git config, and none touch the SEO feature. I did not see the full command pass, and the untracked `.claude/worktrees/` in the primary checkout would also make the `check.test.ts` "portable and Claude metadata" scan fail here. This is a limitation of this environment, not a defect found in the commit. The criterion is composite, so the passing subset does not upgrade it.
+
+### R-9
+
+CRITERION: AC-01 Ordinary `vh-adlc-seo` assessment runs keep the v0.58.0 report-only boundary (writing only the run directory and never editing repository files or adapters), while explicit `vh-adlc-seo improve` requests and the documented natural-language improvement examples route authorized fixes into the consumer's existing vh-adlc lifecycle and assessment examples stay report-only.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/triage/discovery.test.ts` at 73eb985d: 46 pass, 0 fail. I inspected `SKILL.md` (assessment versus improvement section, three must-route and three must-stay-in-assessment examples, missing-scope rule), `vh-adlc-seo.agent.md`, `references/seo.md` (Improvement mode), `lifecycle.md` line 59 and `authority.md` line 13. Limitation: the checks are static text assertions only.
+
+CRITERION: AC-02 `plugins/vh-adlc/references/seo.md` includes a dated official provider matrix covering Google, Bing/Copilot, OpenAI, Anthropic Claude, Perplexity and xAI/Grok (marking undocumented xAI tokens unverified), separates search crawlers, training crawlers and user-triggered fetchers, defines the exact diagnostic homepage `curl` command as an explicit exception to `-A 'vh-adlc-seo'` and once-only requests (respecting `robots.txt` disallows and counting toward the 50-request cap, flagging 403/WAF blocks without calling them verified crawler traffic), and preserves training policy on touched paths.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/triage/discovery.test.ts`: 46 pass, 0 fail, including the AC-02 tests. I read `references/seo.md` lines 94 to 111: the diagnostic `GET <origin>/` exception, the robots.txt disallow skip, the per-origin request-cap accounting and the training-policy parsing and preservation. Limitation: static text assertions only.
+
+CRITERION: AC-03 `plugins/vh-adlc/references/seo.md` defines entity-clarity checks (canonicals, titles/descriptions, JSON-LD matching visible content, brand-to-product links), answer-first positioning checks grounded in source, conditional rules for optional `llms.txt` and IndexNow without unsupported ranking claims, and a provider registration and domain-verification guide (Google Search Console, Bing Webmaster Tools and IndexNow, OpenAI search/merchant surfaces, plus noting non-portal providers) allowing improvement mode to prepare owner-supplied verification files or meta tags without automatic account signup or DNS edits.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/triage/discovery.test.ts`: 46 pass, 0 fail, including the AC-03 tests. I inspected `references/seo.md` (registration checklist at line 157 and the improvement routing at line 222 for owner-supplied verification files; `authority.md` line 13 keeps signup, DNS edits and live IndexNow submissions under separate authority). Limitation: static text assertions only.
+
+CRITERION: AC-04 `plugins/vh-adlc/references/seo.md` preserves source, property, period, engine/surface and dimension provenance for GSC, Bing Webmaster Tools and Bing AI Performance exports, keeps unavailable dimensions `null`, and defines scoped citation-observation recording and comparable-run rules (exact prompts, branded/unbranded split, completed/failed denominators, separate mismatched runs, no unapproved queries or paid APIs).
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/triage/discovery.test.ts`: 46 pass, 0 fail, including the AC-04 tests. I inspected `references/seo.md` for the provenance, null-dimension and comparable-run rules. Limitation: static text assertions only.
+
+CRITERION: AC-05 `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/references/lifecycle.md` and `plugins/vh-adlc/references/authority.md` specify the improvement-mode repair route (assessment first, maintenance vs. accepted consumer feature, out-of-repo WAF/CDN/DNS defects routed to `## Owner handoff` without substituting `robots.txt` edits, failing baseline before edit, canonical source edits, single-writer handoff, base-drift stop, no replayed ship/submission permission, preserved unrelated work).
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/seo.test.ts tests/vh-adlc/triage/discovery.test.ts`: 46 pass, 0 fail, including the AC-05 tests. I read `references/seo.md` lines 215 to 225, which cover every listed element in steps 1 to 6. I also read `vh-adlc-seo.agent.md` line 17, `lifecycle.md` line 59 and `authority.md` line 13. Limitation: static text assertions only.
+
+CRITERION: AC-06 Both plugin manifests (`plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`) carry the same bumped plugin version above `0.48.0`, `docs/user-guides/workflows.md` and `docs/reference/compatibility.md` agree on assessment versus improvement mode, existing v0.58.0 adapters remain compatible without new mandatory keys, and `bun test tests/vh-adlc --parallel --timeout 60000` passes including expanded `tests/vh-adlc/seo.test.ts` contract tests.
+VERDICT: not verified
+EVIDENCE: I observed both manifests at version 0.52.0, which is above 0.48.0. `workflows.md` line 259 and `compatibility.md` line 243 agree on report-only assessment versus explicit `improve`. The two targeted test files pass (46 pass, 0 fail). I did not observe the full `bun test tests/vh-adlc --parallel --timeout 60000` suite pass, because this macOS host cannot pass the Linux-only Bubblewrap tests. The composite criterion therefore stays not verified; it needs a hosted Linux run.
 
 ## Sources
 
