@@ -235,6 +235,53 @@ describe("a symlink whose target ends in / (implementation re-check R-3)", () =>
   });
 });
 
+describe("a link target that climbs out of another link (implementation re-check R-4)", () => {
+  // guide -> alias/../docs/ with alias -> nested/section resolves, as the file system does, to nested/docs,
+  // not to the lexical docs/ at the root.
+  function chained(listLocally: boolean) {
+    const made = fixture({ ".vh-adlc/loop.yaml": settings(listLocally ? ["AGENTS.md", "./guide/rules.md"] : ["AGENTS.md"]),
+      "AGENTS.md": "rules\n", "docs/rules.md": "unrelated root rules\n", "nested/docs/rules.md": "v1\n", "nested/section/keep.md": "k\n" });
+    return made;
+  }
+  function linkChain(seed: string, settingsFiles: string[]) {
+    link(seed, "alias", "nested/section");
+    link(seed, "guide", "alias/../docs/");
+    write(seed, { ".vh-adlc/loop.yaml": settings(settingsFiles) });
+    git(seed, "add", "-A"); git(seed, "commit", "-q", "-m", "chain links"); git(seed, "push", "-q", "origin", "main");
+  }
+
+  test("changed content behind the chain reports stale with the physical path (AC-04)", () => {
+    const { seed, clone, advance } = chained(false);
+    linkChain(seed, ["AGENTS.md", "./guide/rules.md"]);
+    git(clone, "pull", "-q", "--ff-only");
+    const tip = advance({ "nested/docs/rules.md": "v2\n" });
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "stale", read: `${tip}:nested/docs/rules.md` });
+    expect(git(clone, "show", `${tip}:nested/docs/rules.md`)).toBe("v2");
+  });
+
+  test("a directory at the physical path reports removed (AC-05)", () => {
+    const { seed, clone, advance } = chained(false);
+    linkChain(seed, ["AGENTS.md", "./guide/rules.md"]);
+    git(clone, "pull", "-q", "--ff-only");
+    advance({ "nested/docs/rules.md": null, "nested/docs/rules.md/inner.md": "now a directory\n" });
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "removed", read: null });
+  });
+
+  test("a missing local copy behind the chain has nothing to read (AC-06)", () => {
+    const { seed, clone, advance } = chained(false);
+    // Without a root docs/rules.md, a lexical lookup finds nothing at either commit.
+    write(seed, { "docs/rules.md": null });
+    linkChain(seed, ["AGENTS.md"]);
+    git(clone, "pull", "-q", "--ff-only");
+    advance({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", "./guide/rules.md"]) });
+    rmSync(join(clone, "nested/docs/rules.md"));
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "edited", read: null, reason: ABSENT });
+  });
+});
+
 describe("export-ignore on the settings directory (implementation re-check R-3)", () => {
   test("a tip that marks .vh-adlc export-ignore reports the error and keeps the local list", () => {
     const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });

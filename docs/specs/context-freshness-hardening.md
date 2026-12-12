@@ -293,6 +293,7 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: The four cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T7 commit: 43 pass, 0 fail.
 - [x] T8 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - tests first for a symlink target ending in `/` and for `export-ignore` on the `.vh-adlc` directory; then drop empty components in committed resolution and decide export eligibility from the archive itself in both `context` and the review loader (AC-04, AC-05, AC-06, AC-08; R-3 F-01)
       Evidence: The four cases failed at the test commit (the AC-06 fixture was then corrected so only the tip's settings list the file, and still fails without the fix); after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T8 commit: 47 pass, 0 fail; the new cases fail with the previous `freshness.ts`.
+- [ ] T9 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - tests first for a link target that climbs out of another link; then resolve `..` against the resolved components instead of lexically, and limit the export check's archive to the settings path (AC-04, AC-05, AC-06; R-4 F-01)
 
 ## Open Questions
 
