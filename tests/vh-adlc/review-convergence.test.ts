@@ -72,22 +72,24 @@ describe("resolved feature-document convention", () => {
 });
 
 describe("user guides", () => {
-  const guides = ["docs/get-started/first-feature.md", "docs/user-guides/workflows.md"].map((path) => ({
-    path,
-    // Prose wraps at any word, so phrases are matched with whitespace collapsed.
-    text: readFileSync(join(repo, path), "utf8").replace(/\s+/g, " "),
-  }));
+  // Prose wraps at any word, so phrases are matched with whitespace collapsed.
+  const read = (path: string) => readFileSync(join(repo, path), "utf8").replace(/\s+/g, " ");
+  // The docs restructure moved the review rules out of the walkthrough and the workflows guide: the
+  // reviews concept page carries the older-convention loop and the authority concept page the commit ban.
+  const reviews = read("docs/concepts/reviews-and-acceptance.md");
 
-  for (const guide of guides) {
-    test(`${guide.path} describes the severities, the nit rule and one revision per pass (AC-08)`, () => {
-      expect(guide.text).toContain("blocking, should-fix or nit");
-      expect(guide.text).toContain("never causes a revision on its own");
-      expect(guide.text).toContain("as one revision");
-    });
-  }
+  test("docs/concepts/reviews-and-acceptance.md describes the severities, the nit rule and one revision per pass (AC-08)", () => {
+    expect(reviews).toContain("blocking, should-fix or nit");
+    expect(reviews).toContain("never causes a revision on its own");
+    expect(reviews).toContain("as one revision");
+  });
 
-  test("docs/user-guides/workflows.md says no approval allows rewriting a reviewed commit (AC-08)", () => {
-    expect(guides[1].text).toContain("No approval allows rewriting a commit that a Review Log row names");
+  test("docs/get-started/first-feature.md links the older-convention review rules (AC-08)", () => {
+    expect(read("docs/get-started/first-feature.md")).toContain("](../concepts/reviews-and-acceptance.md#under-an-older-convention)");
+  });
+
+  test("docs/concepts/authority.md says no approval allows rewriting a reviewed commit (AC-08)", () => {
+    expect(read("docs/concepts/authority.md")).toContain("No approval allows rewriting a commit that a Review Log row names");
   });
 });
 

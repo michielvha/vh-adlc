@@ -46,21 +46,18 @@ test("the procedure describes complete collection, evidence, report history and 
 
 test("public guides agree on engineering and content operations, runtime needs and unverified new surfaces", () => {
   const guide = readFileSync(resolve(root, "docs/user-guides/workflows.md"), "utf8");
+  const operations = readFileSync(resolve(root, "docs/reference/operations.md"), "utf8");
   const install = readFileSync(resolve(root, "docs/get-started/installation.md"), "utf8");
   const compatibility = readFileSync(resolve(root, "docs/reference/compatibility.md"), "utf8");
-  expect(guide).toContain("twenty-two skills");
-  expect(guide).toContain("one coordination operation");
-  expect(guide).toMatch(/\| [^|]+ \| `vh-adlc-orchestrate` \|/);
-  expect(guide).toContain("`vh-adlc-clean`");
-  expect(guide).toContain("eleven engineering operations");
-  expect(guide).toContain("`vh-adlc-triage`");
-  expect(guide).toContain("`vh-adlc-blog`");
-  expect(guide).toContain("eight content operations");
-  expect(guide).toMatch(/\| [^|]+ \| `vh-adlc-retro` \|/);
-  expect(guide).toMatch(/\| Architecture diagram \| `vh-adlc-diagram` \|/);
+  // The operations reference now carries the full list the workflows guide used to hold: every
+  // packaged skill gets its own section there, and the count matches the package.
+  const skills = readdirSync(resolve(plugin, "skills"));
+  expect(skills).toHaveLength(22);
+  expect(operations).toContain("vh-adlc ships 22 operations as skills");
+  for (const name of skills) expect(operations).toContain(`\n### ${name}\n`);
+  expect(guide).toContain("lists all 22");
   expect(guide).toMatch(/exact.*batch/i);
 
-  expect(guide).toMatch(/\| Portable session handoff \| `vh-adlc-handoff` \|/);
   expect(install).toContain("twenty-two skills");
   expect(install).toContain("`vh-adlc-retro`");
   expect(install).toContain("eleven engineering operations");

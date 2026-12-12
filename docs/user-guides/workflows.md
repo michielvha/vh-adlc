@@ -33,6 +33,7 @@ has been tested on your host.
 | Persistent code audit | [Audit](#persistent-codebase-audit) keeps a finding ledger and repairs what you select. |
 | Documentation checks | [Impact](#documentation-impact) for a change, [truth](#documentation-truth-review) for claims, [drift](#documentation-drift) for the whole corpus. |
 | Articles and product copy | [Blog](#articles-and-promotion) drafts, edits and rehearses; publication is separate. |
+| Website SEO assessment | [`vh-adlc-seo`](#website-seo-assessment) assesses search readiness and visibility from free sources and your saved exports. |
 
 Changes to public interfaces, permissions, stored data or release policy always use the feature loop.
 Your repository's own instructions can be stricter.
@@ -138,7 +139,7 @@ Bring a repository to the set with the labels helper:
 bun plugins/vh-adlc/scripts/labels/cli.ts plan --repo . --output labels-plan.json
 ```
 
-The plan shows each standard label as present, missing or different, every write with its before and
+The label plan shows each standard label as present, missing or different, every write with its before and
 after values, and a digest. Nothing changes until you approve that digest and the agent runs `apply`
 with it. Apply refuses if the account, repository, label set, mapping or labels changed since the plan.
 It never deletes or renames a label. A repository that keeps its own name for a standard label maps it
@@ -215,9 +216,10 @@ Use `vh-adlc-blog promote <project or article>` for promotion drafts.
 1. The writer reads your agent entry point, voice guide and article schema, and the project's evidence.
 2. It drafts or revises. Exact-wording requests protect the supplied copy; a factual error in it is
    reported beside it, not silently fixed.
-3. A new article of 800 words or more gets a visual reading pass: illustrations, product images or
-   exact quotes from your notes placed inside the body. It never invents a quote and creates images only
-   with permission.
+3. A new long-form article, with 800 words of body prose or more, gets a visual reading pass:
+   illustrations, product images or exact quotes from your notes placed inside the body. It never invents
+   a quote and creates images only with permission. Pull quotes must differ from those in the current
+   batch or related articles.
 4. The writer follows every action the copy asks readers to take and reports obstacles.
 5. An independent editor checks prose and presentation against the sources.
 6. The handoff reports rendered checks on desktop and phone in each theme, or says why they are
@@ -240,19 +242,20 @@ posting stay outside the operation. The full procedure is in the
 
 The session reads `robots.txt` first, fetches the site's own pages with `curl` within its rules, and
 reads only the dated exports your SEO adapter lists. It writes `report.md`, `findings.json` and
-`source-coverage.json` into one new dated run directory. Each finding has affected URLs, impact,
+`source-coverage.json` into one new dated run directory under the adapter's output location. Each finding has affected URLs, impact,
 confidence, a validation step and its evidence. A source the run cannot use is a coverage gap, never an
 invented zero.
 
 The adapter is prose in your repository: the official origin, other owned origins, target countries and
 languages, primary journeys, prior research as dated exports, an output location ignored by Git, and
-any limits on what the run may do. The assessment never edits the adapter, publishes, commits or pushes.
+authority limits on what the run may do. The assessment never edits the adapter, publishes, commits or pushes.
 
 No paid API is called. Keep the host's approval prompts on, paid-provider credentials out of reach, and
 every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>`
-tools. The run asks you to confirm this before any request; do not confirm while `/mcp` is still loading.
-Response headers are not checked, and a redirected `robots.txt` leaves its origin a coverage gap. See the
-[SEO procedure](../../plugins/vh-adlc/references/seo.md).
+tools. The run asks you to confirm this before any request. Do not confirm while `/mcp` is still
+loading or unavailable. Response headers are not checked, and a redirected robots.txt leaves its origin
+a coverage gap. See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
+[compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.
 
 ## Reserve a feature while you work
 
