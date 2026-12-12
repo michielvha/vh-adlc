@@ -73,7 +73,7 @@ export function committed(repo: string, revision: string, path: string): Committ
   // A listed path may be written as ./a/b; Git's tree paths never are.
   const normal = posix.normalize(path);
   if (normal === "." || normal === ".." || normal.startsWith("../") || normal.startsWith("/")) return { kind: "absent" };
-  let parts = normal.split("/"), done: string[] = [], links = 0;
+  let parts = normal.split("/").filter(part => part !== ""), done: string[] = [], links = 0;
   for (let i = 0; i < parts.length;) {
     const prefix = [...done, parts[i]].join("/");
     const listed = git(repo, ["--literal-pathspecs", "ls-tree", "-z", revision, "--", prefix]);
@@ -87,7 +87,8 @@ export function committed(repo: string, revision: string, path: string): Committ
       if (!target.ok || target.out.startsWith("/")) return { kind: "escape" };
       const joined = posix.normalize(posix.join(posix.dirname(prefix), target.out));
       if (joined === ".." || joined.startsWith("../") || joined.startsWith("/")) return { kind: "escape" };
-      parts = [...(joined === "." ? [] : joined.split("/")), ...parts.slice(i + 1)];
+      // A target written as dir/ would otherwise leave an empty component.
+      parts = [...joined.split("/").filter(part => part !== "" && part !== "."), ...parts.slice(i + 1)];
       done = []; i = 0;
       continue;
     }

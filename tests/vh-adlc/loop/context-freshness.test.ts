@@ -223,8 +223,12 @@ describe("a symlink whose target ends in / (implementation re-check R-3)", () =>
   });
 
   test("a missing local copy has nothing to read (AC-06)", () => {
-    const { clone, advance } = linked();
-    advance({ "other.md": "unrelated\n" });
+    // Only the tip's settings list the file, so the local settings still load without it.
+    const { seed, clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n", "real/rules.md": "v1\n" });
+    link(seed, "guide", "real/");
+    git(seed, "add", "-A"); git(seed, "commit", "-q", "-m", "link guide"); git(seed, "push", "-q", "origin", "main");
+    git(clone, "pull", "-q", "--ff-only");
+    advance({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", "./guide/rules.md"]) });
     rmSync(join(clone, "real/rules.md"));
     const { json } = context(clone, "--default-branch", "main");
     expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "edited", read: null, reason: ABSENT });

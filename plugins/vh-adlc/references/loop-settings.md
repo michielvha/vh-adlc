@@ -230,7 +230,7 @@ reading list and lenses come from the tip's settings, so a rule file added on th
 listed too, and a deleted settings file leaves an empty list. If the tip's settings fail to load, for
 example because the tip renamed the file or marked it `export-ignore`, `freshness.settings.error` says
 why, the local list stays, and `freshness.settings.read` names the local settings file. A tip that marks
-an unchanged settings file `export-ignore` gets the same error, because a review of that commit would
+an unchanged settings file, or a directory holding it, `export-ignore` gets the same error, because a review of that commit would
 refuse it.
 
 A path in a commit is resolved one component at a time, following symlinks inside the tree, so a

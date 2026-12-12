@@ -291,6 +291,7 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
     let exported = true;
     try { lstatSync(join(dir, entry)); } catch { exported = false; }
     if (held && !exported) fail(`the settings file at ${commit} is excluded from git archive (export-ignore)`);
+    // context reports the same refusal through exportIgnored, which lists this same archive.
     const settings = loadLoopSettings(dir, options);
     return { ...settings, root: repo };
   } finally {
@@ -298,13 +299,18 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
   }
 }
 
-/** Why `loadLoopSettingsAt` would refuse `commit` because `git archive` drops its settings file, or null. */
+/**
+ * Why `loadLoopSettingsAt` refuses `commit` because `git archive` drops its settings file, or null. The
+ * archive itself decides, so an export-ignore on the file or on any parent directory counts.
+ */
 export function exportIgnored(repo: string, commit: string, entry = ".vh-adlc/loop.yaml"): string | null {
   const held = Bun.spawnSync(["git", "cat-file", "-e", `${commit}:${entry}`], { cwd: repo, stdout: "ignore", stderr: "ignore" }).exitCode === 0;
   if (!held) return null;
-  const attr = Bun.spawnSync(["git", "check-attr", "--source", commit, "export-ignore", "--", entry], { cwd: repo, stdout: "pipe", stderr: "ignore" });
-  return attr.exitCode === 0 && /: export-ignore: set$/m.test(attr.stdout.toString())
-    ? `invalid loop settings: the settings file at ${commit} is excluded from git archive (export-ignore)` : null;
+  const archive = Bun.spawnSync(["git", "archive", "--format=tar", commit], { cwd: repo, stdout: "pipe", stderr: "ignore" });
+  const listed = Bun.spawnSync(["tar", "-t"], { stdin: archive.stdout, stdout: "pipe", stderr: "ignore" });
+  if (archive.exitCode !== 0 || listed.exitCode !== 0) return null;
+  return listed.stdout.toString().split("\n").includes(entry) ? null
+    : `invalid loop settings: the settings file at ${commit} is excluded from git archive (export-ignore)`;
 }
 
 /** The role and route an operation runs on. Resume follows the operation it continues. */
