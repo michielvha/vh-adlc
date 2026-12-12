@@ -219,23 +219,33 @@ listed file with that tip and with the merge base of `HEAD` and the tip:
 | State | When | `read` |
 | --- | --- | --- |
 | `current` | The local copy equals the tip's | the path |
-| `edited` | The local copy differs from the tip's and from the merge base's: this branch changed it | the path |
+| `edited` | The local copy differs from the tip's and from the merge base's: this branch changed it | the path, or `null` with a `reason` when the local copy is absent |
 | `stale` | The local copy equals the merge base's, and the tip changed it | `<tip sha>:<path>` |
 | `removed` | The local copy equals the merge base's, and the tip deleted it | `null` |
-| `unverified` | No tip or merge base could be found; `freshness.reason` says why | the path |
+| `unverified` | No tip or merge base could be found, and `freshness.reason` says why; or the entry's own `reason` says why this path cannot be read | the path, or `null` when the entry has its own `reason` |
 
-When the settings file itself is `stale`, the reading list and lenses come from the tip's settings, so
-a rule file added on the default branch is listed too. If the tip's settings fail to load,
-`freshness.settings.error` says why and the local list stays.
+The settings file is compared at `.vh-adlc/loop.yaml` itself, so deleting a symlinked settings file
+reads as `removed` even when its target stays. When the settings file is `stale` or `removed`, the
+reading list and lenses come from the tip's settings, so a rule file added on the default branch is
+listed too, and a deleted settings file leaves an empty list. If the tip's settings fail to load, for
+example because the tip renamed the file or marked it `export-ignore`, `freshness.settings.error` says
+why, the local list stays, and `freshness.settings.read` names the local settings file. A tip that marks
+an unchanged settings file, or a directory holding it, `export-ignore` gets the same error, because a review of that commit would
+refuse it.
+
+A path in a commit is resolved one component at a time, following symlinks inside the tree, so a
+`stale` entry's `read` names the file `git show` prints. A directory or submodule counts as no file. A
+working-tree copy that resolves outside the checkout or into `.git`, or a committed symlink that leaves
+the tree, makes the entry `unverified` with a `reason` and nothing to read.
 
 Every operation that reads these files follows the same rule:
 
-- Run `context` with `--default-branch <default branch>`. Without it, `context` uses `origin/HEAD` or
-  asks origin with `git ls-remote`.
-- Read each entry of `freshness.files` at its `read` value: a path with the file tools, a revision with
-  `git show <read>`. Skip `removed` entries. On `unverified`, read the local copies and open the report
-  with a line naming `freshness.reason`. `freshness.settings` is not read; it says which settings
-  supplied the list.
+- Run `context` with `--repo <checkout>` and `--default-branch <default branch>`. Without the branch,
+  `context` uses `origin/HEAD` or asks origin with `git ls-remote`.
+- Read each entry of `freshness.files` as its `read` value says: skip the entry when `read` is `null`,
+  read a path with the file tools and a revision with `git show <read>`. Open the report with one notice
+  line for each of `freshness.reason`, every entry `reason` and `freshness.settings.error` that is
+  present. `freshness.settings` is not read; it says which settings supplied the list.
 - The conventions revision is always the one `vh-adlc knowledge` resolves from the checkout. A pin line
   in a copy read from the tip changes neither the revision the operation follows nor the one it passes
   to the binary and reviewers, so the operation and the binary's gates judge by the same conventions.
