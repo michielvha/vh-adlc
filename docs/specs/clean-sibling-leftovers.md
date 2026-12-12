@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built on feat/clean-sibling-leftovers; implementation review R-2 and recheck R-3 met every criterion but AC-06, a residual for #311 by the owner's choice of 2026-12-12; PR next."
+status: complete
+status_description: "Complete on feat/clean-sibling-leftovers at plugin 0.52.0: implementation review R-8 met every criterion but AC-06, a residual for #311 by the owner's choice; the binary change ships in the next release and its lock update after merge."
 issue: https://github.com/michielvha/vh-adlc/issues/281
 branch: feat/clean-sibling-leftovers
 goal: "Long operation runs leave nothing beside the repository, and vh-adlc clean finds and removes the work directories and review archives a repository's manifest says it owns there, with the same age, ownership and in-use checks it applies in /tmp, never touching another directory."
