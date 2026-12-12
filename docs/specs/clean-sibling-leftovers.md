@@ -316,6 +316,7 @@ summary, Scope and Design.
 | 2026-12-12 | R-3 | implementation | `5030d32e` | gpt-6.2-sol | procedural | recheck of AC-01, AC-06, AC-07 since `fc4f9f95`: AC-01 met, AC-06 and AC-07 not met; 1 should-fix |
 | 2026-12-12 | R-4 | implementation | `ec88d5e1` | gpt-6.2-sol | procedural | AC-01 to AC-03, AC-05 and AC-08 to AC-10 met; AC-04, AC-06 (residual #311) and AC-07 not met |
 | 2026-12-12 | R-5 | implementation | `8a55cef8` | gpt-6.2-sol | procedural | every criterion met but AC-06 (residual #311); 2 should-fix |
+| 2026-12-12 | R-5 | spec | `8a55cef8` | n/a | n/a | accepted by owner |
 
 ### R-1
 
