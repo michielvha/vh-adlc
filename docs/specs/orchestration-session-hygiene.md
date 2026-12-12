@@ -360,6 +360,7 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - D-03: S-71 counts sub-sessions with runnable work while S-84 reserves a slot for a fresh session waiting for its ready message, so the count can exceed the limit; the limit should count occupied slots from admission to confirmed suspension or archive. From: R-4 F-02, deferred for the same reason. Verdict: pending.
 - D-04: S-77 starts the fresh session before it records the host ID; if the orchestrator stops between the two, S-86 has no ID to resend to. The ledger should record the pending start first and reconcile it against the host's sessions on recovery. From: R-5 F-01, deferred because it changes S-77 and S-86. Verdict: pending.
 - D-05: The owner-picked cleanup rule (S-59, archive rules) omits suspension from the archive cases, so a suspendable session with its handoff in the ledger still gets the abandonment question. From: R-6 F-02, deferred because it changes S-59. Verdict: pending.
+- D-06: Public docs wording after R-8: the 0.49.0 compatibility paragraph should name the receiving checkout's conventions condition, the guide should label the status pass interval and the suspension threshold as defaults with their project settings, and its close-out should point to the end-of-work cleanup procedure and its dry run instead of a bare `vh-adlc clean`. From: R-8 F-01 to F-03, recorded as follow-ups because every criterion is met. Verdict: pending.
 
 ## Review Log
 
@@ -374,6 +375,7 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 | 2026-12-12 | R-5 | implementation | `8b6af02d` | gpt-6.2-sol | procedural | AC-01, AC-02, AC-04, AC-06 met; AC-03, AC-05, AC-07 untested; 2 should-fix |
 | 2026-12-12 | R-6 | implementation | `96e9deb0` | gpt-6.2-sol | procedural | AC-01, AC-02, AC-04, AC-06, AC-07 met; AC-03, AC-05 untested; 3 should-fix |
 | 2026-12-12 | R-7 | implementation | `5e2a6ae9` | gpt-6.2-sol | procedural | AC-01 to AC-07 met; 3 should-fix on the public guide |
+| 2026-12-12 | R-8 | implementation | `d6e8e0bb` | gpt-6.2-sol | procedural | AC-01 to AC-07 met; 3 should-fix follow-ups on public docs |
 
 ### R-1
 
@@ -751,6 +753,57 @@ SEVERITY: should-fix
 WHERE: `docs/concepts/orchestration.md:120` and `docs/concepts/orchestration.md:147`, Status passes and Plugin upgrades
 EVIDENCE: The status-pass prose names a cleared blocker and a free slot as the conditions for starting a replacement. The diagram shows the replacement starting after the archive request and checking the archive itself. `plugins/vh-adlc/references/orchestrate.md:190` requires the orchestrator to see the archived state before starting the replacement. Following the guide can leave a newly started session waiting on an archive the host has yet to confirm.
 PROPOSAL: Add host confirmation of the archive before replacement admission in the prose and the diagram.
+
+### R-8
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts --timeout 60000` passed all 96 tests under Bun 1.4.5 in a scratch copy of `d6e8e0bb`. The exact-spelling check verified all 26 sentences in their required sections and failed when I removed S-80. This verifies procedure text. The review clone's working tree, index and refs remained unchanged.
+
+CRITERION: AC-02 The reference's glossary carries this document's three glossary rows verbatim.
+VERDICT: met
+EVIDENCE: The glossary check passed at `d6e8e0bb` and exercised deletion of each row. Removing Pending owner conversation from the scratch copy also failed the checker.
+
+CRITERION: AC-03 The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+VERDICT: met
+EVIDENCE: The checker passed the field list, incident 17's exact mapping and the check that all mapped IDs exist at `d6e8e0bb`. Moving `Running-session limit` out of the list and shifting incident 17's Rules cell with an extra pipe each failed the relevant check in the scratch copy.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's.
+VERDICT: met
+EVIDENCE: `git ls-remote --symref` reported GitHub's default branch as `main` at `77ddb4ec`. `git show` returned `0.49.1` for both manifests there and `0.50.0` for both at `d6e8e0bb`. Both comparisons passed the same-major, minor-plus-one and patch-zero checks.
+
+CRITERION: AC-05 `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+VERDICT: met
+EVIDENCE: The Handoff, authority row and Resume checks passed at `d6e8e0bb`. Removing the ready-message wait failed the Handoff check. Adding a second owner approval to the orchestration row failed the full authority check. This verifies procedure text.
+
+CRITERION: AC-06 The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
+VERDICT: met
+EVIDENCE: The pin check passed at `d6e8e0bb`. Both files name `bde4301e1da4e73f3fb564a1323dcaa6310819f0`, and the dispatched binary's `fresh` command resolved it from `AGENTS.md`. The cached `conventions/delivery.md:106` names the bounded orchestration handover under One writer per feature.
+
+CRITERION: AC-07 `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+VERDICT: met
+EVIDENCE: The guide checks passed at `d6e8e0bb`. Telling a dependent before checking admission and removing host confirmation of the archive from the upgrade diagram each failed the checker in the scratch copy. `bun test tests/vh-adlc/loop/plugin-version.test.ts` also passed all 11 tests, including the Claude Code mismatch and Codex cases. The guide checks cover prose and diagram source.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/reference/compatibility.md:142`, Workstream orchestration
+EVIDENCE: The 0.49.0 paragraph says the owner no longer confirms the handover in the receiving session. The 0.49.0 plugin at `422c02ce` still used fallback pin `ad0abe541e165aef8a84c2dba682a7e51fdb2a31`. The 0.50.0 paragraph correctly says that a receiving checkout on an older pin needs owner confirmation. A reader using the 0.49.0 fallback could rely on the earlier paragraph to skip that confirmation.
+PROPOSAL: Qualify the 0.49.0 handover claim with the receiving checkout's conventions requirement.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/concepts/orchestration.md:101` and `docs/concepts/orchestration.md:118`, Status passes
+EVIDENCE: The guide gives two hours as the status-pass interval and two passes or 24 hours as the suspension threshold. The reference at `plugins/vh-adlc/references/orchestrate.md:133` and `plugins/vh-adlc/references/orchestrate.md:182` applies those defaults only when the project procedure leaves the corresponding settings unset. A reader following the guide could suspend a session earlier than the project allows.
+PROPOSAL: Label both timings as defaults and name the project setting that overrides each one.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/concepts/orchestration.md:188`, Close-out
+EVIDENCE: The guide tells the orchestrator to run `vh-adlc clean` after the last merge. `plugins/vh-adlc/references/loop.md:227` requires preserving resources that open work still depends on and running a dry run before applying cleanup. Following the guide can skip the check that should stop cleanup when the dry run reports a failure.
+PROPOSAL: Link to the end-of-work cleanup procedure and say to apply cleanup only after its dry run passes.
 
 ## Sources
 
