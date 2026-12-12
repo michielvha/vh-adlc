@@ -131,8 +131,9 @@ item's issue, and the sub-session is pointed there.
 
 ## Plugin upgrades: suspend and resume
 
-A new plugin release makes running sessions stale; `plugin.stale` turns true and a stale session writes
-nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval,
+A new plugin release makes running sessions stale. Claude Code reports it as `plugin.stale`; Codex cannot
+compare versions, so there a session is stale once you confirm its profile has a different installed
+version. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval,
 and resumes the work in a fresh session once the release has landed.
 
 ```mermaid
