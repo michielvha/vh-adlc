@@ -273,17 +273,17 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
       Evidence: the same run: the three glossary rows, including the revised Pending owner conversation row, are verbatim in `## Glossary`. Limitations: none beyond AC-01's.
 - [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
-      R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
+      Evidence: R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the eleven fields are lines of the project procedure list and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
 - [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
       Evidence: recorded comparison with `origin/main` fetched at `6d65f6d8`: both manifests read 0.49.0 there and 0.50.0 on the branch: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
 - [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
-      R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
+      Evidence: R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the Handoff paragraph holds all six whole-statement bounds and the row the whole grant clause; removing each bound reports that bound, and each weakening fails the check: the ledger record made optional (two wordings), the ready message removed, "any orchestrator" for the same orchestrator, the recorded operation replaced by the one `status` reports, the resolved-conventions condition removed, and two exclusions of the handover from the row's grant. Before the reference change at `e5f47edb` these tests failed (82 pass, 10 fail). Limitations: text checks; the reservation helper itself does not link the operation to the archived session (Scope).
 - [x] AC-06: The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
       Evidence: the same run: `AGENTS.md` and `plugins/vh-adlc/knowledge.md` both pin `bde4301e1da4e73f3fb564a1323dcaa6310819f0`. Recorded in a `vhco-pro/docs` clone: `git merge-base --is-ancestor bde4301 bde4301e1da4e73f3fb564a1323dcaa6310819f0` succeeds and `conventions/delivery.md` there contains `orchestration handover`; `vh-adlc fresh` (0.49.0 binary) on this document reports `knowledge.revision` `bde4301e1da4e73f3fb564a1323dcaa6310819f0` from the repository pin. Limitations: none.
 - [ ] AC-07: `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
-      R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
+      Evidence: R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the guide's Status passes section states the suspended-work interval and the admission check and no longer says "as soon as one clears"; Plugin upgrades: suspend and resume names suspension without an archive approval and the orchestration handover, and no longer has the owner hand over in the replacement session. Limitations: prose checks; the site build passed at `b7abf650`.
 
 ## Test Plan
@@ -318,6 +318,9 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] T8 `docs/concepts/orchestration.md` - status passes and plugin upgrades as the reference states them, with its check (AC-07)
       Evidence: `7c66c7e6`; see AC-07.
 
+- [ ] T9 `tests/vh-adlc/check.test.ts` - the incident 17 check reads its Rules cell, the handover bound covers the whole suspension-only clause, and the guide check names the handover statements and rejects a second owner handoff; each R-4 mutation fails (AC-03, AC-05, AC-07)
+- [ ] T10 `docs/concepts/orchestration.md` - Close-out names suspension with its ledger and worktree conditions (R-4 F-03)
+
 ## Open Questions
 
 - OQ-1 (answered): Should the owner's request to orchestrate a workstream also hand a suspended claimed feature to the fresh session that resumes it, so the owner need not say it in that session? The draft recommended keeping the owner's handoff. The owner answered on 2026-12-11, in the orchestrator's session: "recommend the opposite it should indeed count as a handover the goal is to be autonomous not just need me for useless stuff to say go ahead if the ibtebt is already clear" ("ibtebt" is a typo for "intent"). Applied as the orchestration handover, bounded to sessions the same orchestrator suspended, the same feature and a ledger record of the handover.
@@ -325,6 +328,8 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 ## Deferred
 
 - D-01: A live scenario on a supported host: a finished session closing in the same turn, a suspended session keeping a dirty worktree and resuming from it, and owner activity or a full running limit holding the action. From: R-1 F-08, stated limit. Verdict: pending.
+- D-02: The status pass reads an owner answer from the ledger, while the orchestrator records answers on the work-item issue; the ledger entry should link the answer comment and the pass should read it. From: R-4 F-01, deferred because it changes S-20 and S-79 and needs a new revision and acceptance. Verdict: pending.
+- D-03: S-71 counts sub-sessions with runnable work while S-84 reserves a slot for a fresh session waiting for its ready message, so the count can exceed the limit; the limit should count occupied slots from admission to confirmed suspension or archive. From: R-4 F-02, deferred for the same reason. Verdict: pending.
 
 ## Review Log
 
