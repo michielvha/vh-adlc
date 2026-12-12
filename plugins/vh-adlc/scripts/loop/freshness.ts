@@ -70,7 +70,10 @@ type Committed = { kind: "file"; path: string; blob: string } | { kind: "absent"
  * parent directory. A directory, a submodule or no entry is absent.
  */
 export function committed(repo: string, revision: string, path: string): Committed {
-  let parts = path.split("/"), done: string[] = [], links = 0;
+  // A listed path may be written as ./a/b; Git's tree paths never are.
+  const normal = posix.normalize(path);
+  if (normal === "." || normal === ".." || normal.startsWith("../") || normal.startsWith("/")) return { kind: "absent" };
+  let parts = normal.split("/"), done: string[] = [], links = 0;
   for (let i = 0; i < parts.length;) {
     const prefix = [...done, parts[i]].join("/");
     const listed = git(repo, ["--literal-pathspecs", "ls-tree", "-z", revision, "--", prefix]);

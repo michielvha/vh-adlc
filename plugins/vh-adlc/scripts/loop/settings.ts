@@ -298,6 +298,15 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
   }
 }
 
+/** Why `loadLoopSettingsAt` would refuse `commit` because `git archive` drops its settings file, or null. */
+export function exportIgnored(repo: string, commit: string, entry = ".vh-adlc/loop.yaml"): string | null {
+  const held = Bun.spawnSync(["git", "cat-file", "-e", `${commit}:${entry}`], { cwd: repo, stdout: "ignore", stderr: "ignore" }).exitCode === 0;
+  if (!held) return null;
+  const attr = Bun.spawnSync(["git", "check-attr", "--source", commit, "export-ignore", "--", entry], { cwd: repo, stdout: "pipe", stderr: "ignore" });
+  return attr.exitCode === 0 && /: export-ignore: set$/m.test(attr.stdout.toString())
+    ? `invalid loop settings: the settings file at ${commit} is excluded from git archive (export-ignore)` : null;
+}
+
 /** The role and route an operation runs on. Resume follows the operation it continues. */
 export function routeFor(settings: LoopSettings, operation: LoopOperation, options: { continues?: Exclude<LoopOperation, "resume"> } = {}): RoleRoute & { role: LoopRole } {
   let target: Exclude<LoopOperation, "resume">;

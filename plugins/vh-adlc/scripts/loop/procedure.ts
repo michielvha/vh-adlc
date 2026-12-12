@@ -1,6 +1,6 @@
 // What every SDD operation reads before acting, and the lenses a spec review applies
 // (references/loop-settings.md). The procedure and lenses are the consumer's; this only lists them.
-import { loadLoopSettingsAt, type Lens, type LoopSettings } from "./settings";
+import { exportIgnored, loadLoopSettingsAt, type Lens, type LoopSettings } from "./settings";
 import { classify, fetchTip, settingsEntry, unverified, type Freshness } from "./freshness";
 import { pluginStatus, type PluginStatus } from "./plugin-version";
 
@@ -27,6 +27,11 @@ export function contextReport(settings: LoopSettings, defaultBranch?: string): L
       settingsState.error = error instanceof Error ? error.message : String(error);
       settingsState.read = settings.configured ? settings.settings_entry : null;
     }
+  }
+  // Unchanged settings that the tip marks export-ignore would still be refused by a review of the tip.
+  else if ("tip" in tip && settings.configured) {
+    const ignored = exportIgnored(settings.root, tip.tip, settings.settings_entry);
+    if (ignored) { settingsState.error = ignored; settingsState.read = settings.settings_entry; }
   }
   const freshness: Freshness = "tip" in tip
     ? { default_branch: tip.branch, tip: tip.tip, settings: settingsState, files: listed.read.map(path => classify(settings.root, tip, path)) }

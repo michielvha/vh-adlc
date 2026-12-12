@@ -229,7 +229,9 @@ reads as `removed` even when its target stays. When the settings file is `stale`
 reading list and lenses come from the tip's settings, so a rule file added on the default branch is
 listed too, and a deleted settings file leaves an empty list. If the tip's settings fail to load, for
 example because the tip renamed the file or marked it `export-ignore`, `freshness.settings.error` says
-why, the local list stays, and `freshness.settings.read` names the local settings file.
+why, the local list stays, and `freshness.settings.read` names the local settings file. A tip that marks
+an unchanged settings file `export-ignore` gets the same error, because a review of that commit would
+refuse it.
 
 A path in a commit is resolved one component at a time, following symlinks inside the tree, so a
 `stale` entry's `read` names the file `git show` prints. A directory or submodule counts as no file. A
