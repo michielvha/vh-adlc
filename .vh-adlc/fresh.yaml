@@ -1,0 +1,27 @@
+# Files whose version moves on every release. `vh-adlc fresh` leaves a change to one of these out of a
+# review's covered changes only when the version string changed and the file is otherwise byte for byte
+# the same with the listed keys' string values blanked, and only where both the reviewed commit's copy
+# of this file and the current one list the entry (docs/specs/version-only-freshness.md).
+schema_version: 1
+version_only:
+  - path: plugins/vh-adlc/vh-adlc.lock.json
+    version: version
+    with: [name, url, asset_sha256, binary_sha256]
+  - path: plugins/codex-qr-pairing/.claude-plugin/plugin.json
+    version: version
+  - path: plugins/codex-qr-pairing/plugin.json
+    version: version
+  - path: plugins/github-app-registration/.claude-plugin/plugin.json
+    version: version
+  - path: plugins/paseo-hosts/.claude-plugin/plugin.json
+    version: version
+  - path: plugins/paseo-hosts/plugin.json
+    version: version
+  - path: plugins/remote-gui/.claude-plugin/plugin.json
+    version: version
+  - path: plugins/remote-gui/plugin.json
+    version: version
+  - path: plugins/vh-adlc/.claude-plugin/plugin.json
+    version: version
+  - path: plugins/vh-adlc/plugin.json
+    version: version

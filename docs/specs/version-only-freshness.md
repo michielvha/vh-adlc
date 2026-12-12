@@ -267,9 +267,10 @@ compares a whole state, its expected value gains `version_only: []`.
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
       Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T3 commit: TestVersionOnlyInvalidDeclaration passes for seven invalid declarations (each adds `fresh-settings-invalid` and the version change counts as `covered-changed`); gate and next TestInvalidFreshnessDeclarationIsReported pass, with `gate complete` giving the same result, failing conditions and transition, and `next` the same rule and action, as the fixture without the file, plus the finding. The command-level output of `next` carries it through `env.Report` (read, not run).
-- [ ] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
+- [x] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
+      Evidence: `go test -count=1 ./cmd/vh-adlc/ -run TestFreshVersionOnly` at the T4 commit: the binary built from the tree runs `fresh` on a fixture with the committed `.vh-adlc/fresh.yaml`, reviewed at the three files' `16d5ff4b^` versions with their `16d5ff4b` versions at HEAD; exit 0, implementation review `stale: false`, `version_only` the three paths. Removing the digest keys from the declaration makes it fail.
 - [ ] AC-07: The ship skill's step 1 tells the operation to obtain another review only when
       `vh-adlc fresh` reports the implementation review stale.
 - [ ] AC-08: `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and
@@ -294,7 +295,8 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: `go test -count=1 ./...`, `go vet ./...`, `golangci-lint run ./...` (v2.15.0, 0 issues) and `go mod tidy -diff` pass at the T2 commit. The golden `fresh` output gains `version_only: []`, the schema the new code. Replacing `intersect` with either declaration alone fails TestVersionOnlyNeedsBothDeclarations.
 - [x] T3 `internal/gate/`, `internal/next/` - tests first, then `gate` and `next` report the invalid-declaration finding without changing their verdicts (AC-05)
       Evidence: Before the change, `go test -count=1 ./internal/gate/ -run InvalidFreshness` failed with `findings = [], want fresh-settings-invalid` and `./internal/next/` failed to build against the new `Evaluate` signature. After it, `go test -count=1 ./...` and `golangci-lint run ./...` (0 issues) pass.
-- [ ] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
+- [x] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
+      Evidence: `go test -count=1 ./cmd/vh-adlc/ -run TestFreshVersionOnly` passes at the T4 commit, and fails when `.vh-adlc/fresh.yaml` lists only `name` and `url` for the lock. The fixture files in `cmd/vh-adlc/testdata/fresh-version/` were written with `git show 16d5ff4b^:<path>` and `git show 16d5ff4b:<path>`, so the test does not need that commit in a shallow clone.
 - [ ] T5 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `tests/vh-adlc/version-only-freshness.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, plugin manifests - text test first, then the ship rule, a ship baseline and a patch version (AC-07)
 - [ ] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)
 

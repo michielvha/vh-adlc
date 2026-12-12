@@ -1,0 +1,10 @@
+{
+  "name": "vh-adlc",
+  "version": "0.37.1",
+  "description": "Shared lifecycle, dependency/security maintenance and article/promotion drafting and documentation impact, with project-specific rules and independent review.",
+  "author": {
+    "name": "Michiel VH"
+  },
+  "homepage": "https://github.com/michielvha/vh-adlc",
+  "repository": "https://github.com/michielvha/vh-adlc"
+}
