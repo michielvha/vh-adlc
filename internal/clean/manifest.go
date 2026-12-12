@@ -40,6 +40,7 @@ type Manifest struct {
 	Tmp      []TmpRule
 	Compose  []ComposeRule
 	Kind     []KindRule
+	Siblings []SiblingRule
 }
 
 // TempRootRule ages the entries inside the project's temp root.
@@ -49,6 +50,15 @@ type TempRootRule struct{ MaxAge time.Duration }
 type TmpRule struct {
 	Glob   string
 	MaxAge time.Duration
+}
+
+// SiblingRule matches names in the directory that holds the repository. With
+// Entries, the entries inside a matched directory are aged one by one and the
+// directory itself stays.
+type SiblingRule struct {
+	Glob    string
+	MaxAge  time.Duration
+	Entries bool
 }
 
 // ComposeRule matches Compose project names.
@@ -77,6 +87,13 @@ type rawManifest struct {
 	Tmp           []rawTmp      `yaml:"tmp"`
 	Compose       []rawCompose  `yaml:"compose"`
 	Kind          []rawKindRule `yaml:"kind"`
+	Siblings      []rawSibling  `yaml:"siblings"`
+}
+
+type rawSibling struct {
+	Glob    *string    `yaml:"glob"`
+	MaxAge  *string    `yaml:"max_age"`
+	Entries strictBool `yaml:"entries"`
 }
 
 type rawAge struct {
@@ -177,6 +194,21 @@ func (raw *rawManifest) check() (*Manifest, error) {
 			return nil, fmt.Errorf("%s.liveness.label must be a label key", where)
 		}
 		m.Kind = append(m.Kind, KindRule{Cluster: glob, Liveness: Liveness{Kind: kind, Label: *r.Liveness.Label}})
+	}
+	for i, r := range raw.Siblings {
+		where := fmt.Sprintf("siblings[%d]", i)
+		glob, err := checkGlob(where+".glob", r.Glob)
+		if err != nil {
+			return nil, err
+		}
+		if strings.Trim(glob, ".") == "" {
+			return nil, fmt.Errorf("%s.glob is only dots", where)
+		}
+		age, err := checkAge(where+".max_age", r.MaxAge)
+		if err != nil {
+			return nil, err
+		}
+		m.Siblings = append(m.Siblings, SiblingRule{Glob: glob, MaxAge: age, Entries: bool(r.Entries)})
 	}
 	return m, nil
 }
