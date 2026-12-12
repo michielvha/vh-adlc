@@ -1,7 +1,7 @@
 // The loop context reports, for every file it lists, whether the local copy matches origin's default
 // branch tip and which version an operation reads (docs/specs/instruction-freshness.md).
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { loopContext } from "../../../plugins/vh-adlc/scripts/loop/procedure";
@@ -45,7 +45,7 @@ function fixture(files: Record<string, string>) {
   return { seed, origin, clone, advance };
 }
 
-type Entry = { path: string; state: string; read: string | null };
+type Entry = { path: string; state: string; read: string | null; reason?: string };
 type Freshness = { default_branch: string; tip: string | null; reason?: string; settings: Entry & { error?: string }; files: Entry[] };
 function context(repo: string, ...extra: string[]) {
   const run = Bun.spawnSync([process.execPath, CLI, "context", "--repo", repo, ...extra], { stdout: "pipe", stderr: "pipe",
@@ -93,6 +93,79 @@ describe("per-file states against the default branch tip", () => {
     expect(json.freshness.settings.state).toBe("edited");
     expect(byPath(json.freshness)["d.md"]).toEqual({ path: "d.md", state: "removed", read: null });
     expect(byPath(json.freshness)["AGENTS.md"].state).toBe("current");
+  });
+});
+
+// docs/specs/context-freshness-hardening.md: what a reported path holds.
+const OUTSIDE = "the working-tree path resolves outside the checkout or into .git";
+const ABSENT = "the local copy is absent";
+/** Replaces path with a symlink to target (relative to the link's directory) and commits it. */
+function link(root: string, path: string, target: string) {
+  rmSync(join(root, path), { recursive: true, force: true });
+  mkdirSync(dirname(join(root, path)), { recursive: true });
+  symlinkSync(target, join(root, path));
+}
+
+describe("what a reported path holds", () => {
+  test.each([
+    ["a file outside the checkout", (clone: string) => { const outside = join(scratch("vh-fresh-outside-"), "x.md"); writeFileSync(outside, "extra\n"); return outside; }],
+    ["a file under .git", (clone: string) => join(clone, ".git", "HEAD")],
+  ])("a tip-listed path whose working-tree copy is a symlink to %s is unverified with nothing to read (AC-03)", (_name, target) => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n" });
+    advance({ "extra.md": "extra\n", ".vh-adlc/loop.yaml": settings(["AGENTS.md", "extra.md"]) });
+    link(clone, "extra.md", target(clone));
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.state).toBe("stale");
+    expect(byPath(json.freshness)["extra.md"]).toEqual({ path: "extra.md", state: "unverified", read: null, reason: OUTSIDE });
+  });
+
+  test("a tip that turns a listed file into an in-tree symlink names the target's content (AC-04)", () => {
+    const { seed, clone } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", "SAME.md"]), "AGENTS.md": "v1\n", "SAME.md": "same\n" });
+    write(seed, { "docs/rules.md": "v2\n", "docs/same.md": "same\n" });
+    link(seed, "AGENTS.md", "docs/rules.md");
+    link(seed, "SAME.md", "docs/same.md");
+    git(seed, "add", "-A"); git(seed, "commit", "-q", "-m", "links"); git(seed, "push", "-q", "origin", "main");
+    const tip = git(seed, "rev-parse", "HEAD");
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    const files = byPath(json.freshness);
+    expect(files["AGENTS.md"]).toEqual({ path: "AGENTS.md", state: "stale", read: `${tip}:docs/rules.md` });
+    expect(git(clone, "show", files["AGENTS.md"].read!)).toBe("v2");
+    expect(files["SAME.md"]).toEqual({ path: "SAME.md", state: "current", read: "SAME.md" });
+  });
+
+  test("a tip that turns a listed file's parent directory into an in-tree symlink names the target's content (AC-04)", () => {
+    const { seed, clone } = fixture({ ".vh-adlc/loop.yaml": settings(["guide/rules.md", "kept/rules.md"]), "guide/rules.md": "v1\n", "kept/rules.md": "k\n" });
+    write(seed, { "real/rules.md": "v2\n", "realkept/rules.md": "k\n" });
+    link(seed, "guide", "real");
+    link(seed, "kept", "realkept");
+    git(seed, "add", "-A"); git(seed, "commit", "-q", "-m", "linked directories"); git(seed, "push", "-q", "origin", "main");
+    const tip = git(seed, "rev-parse", "HEAD");
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    const files = byPath(json.freshness);
+    expect(files["guide/rules.md"]).toEqual({ path: "guide/rules.md", state: "stale", read: `${tip}:real/rules.md` });
+    expect(git(clone, "show", files["guide/rules.md"].read!)).toBe("v2");
+    expect(files["kept/rules.md"]).toEqual({ path: "kept/rules.md", state: "current", read: "kept/rules.md" });
+  });
+
+  test("a tip that puts a directory where a listed file was reports it removed (AC-05)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", "d.md"]), "AGENTS.md": "rules\n", "d.md": "d\n" });
+    advance({ "d.md": null, "d.md/inner.md": "now a directory\n" });
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(byPath(json.freshness)["d.md"]).toEqual({ path: "d.md", state: "removed", read: null });
+  });
+
+  test("a listed file the merge base holds and this checkout lacks has nothing to read (AC-06)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n", "b.md": "b\n" });
+    advance({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", "b.md"]) });
+    rmSync(join(clone, "b.md"));
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.state).toBe("stale");
+    expect(byPath(json.freshness)["b.md"]).toEqual({ path: "b.md", state: "edited", read: null, reason: ABSENT });
   });
 });
 
