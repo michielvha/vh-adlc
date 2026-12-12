@@ -241,16 +241,13 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       at that path to a file outside the checkout, and in another case to a file under `.git`, reports
       the entry `unverified` with `read: null` and the outside-the-checkout reason.
       Evidence: AC-03 cases for a symlink to a file outside the checkout and to `.git/HEAD`, each reported `unverified`, `read: null` and the outside reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [x] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
+- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
       another case turns its parent directory into a symlink to another directory in the repository,
       reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and
       `current` when the content is unchanged.
-      Evidence: AC-04 cases: `AGENTS.md` turned into a symlink to `docs/rules.md` reads `<tip>:docs/rules.md` and `git show` prints `v2`; `guide` turned into a symlink to `real` reads `<tip>:real/rules.md`; the unchanged-content links report `current`: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [x] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
-      Evidence: AC-05 case, `d.md` replaced by a directory, reports `removed` with `read: null`: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [x] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
+- [ ] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
+- [ ] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
       `read: null` and the absent-copy reason.
-      Evidence: AC-06 case, `b.md` deleted from the working tree while the tip's settings list it, reports `edited`, `read: null` and the absent reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
 - [x] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
       list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
       that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
@@ -303,6 +300,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | R-1 | spec | `138a568d` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
 | 2026-12-12 | R-1 | spec | `5e79166d` | n/a | n/a | accepted by owner |
+| 2026-12-12 | R-2 | implementation | `8a80a685` | gpt-6.2-sol | procedural | 7 met, 3 not met; 0 blocking, 1 should-fix, 0 nit |
 
 ### R-1
 
@@ -368,3 +366,52 @@ SEVERITY: should-fix
 WHERE: Scope; Design (The documented command); Test Plan
 EVIDENCE: The pinned `conventions/delivery.md` Feature delivery section requires the affected artifacts, their publication paths and a pre-merge check through those paths. The spec names a plugin version bump and tests against the source tree. The Codex and Claude marketplace catalogs both source `plugins/vh-adlc`, and the Test Plan has no check that invokes the documented command through either installed package.
 PROPOSAL: Name the two marketplace install paths and add a pre-merge smoke check that runs the packaged context command against a separate checkout.
+
+### R-2
+
+CRITERION: AC-01 In the seven SDD skills, the orchestrate skill and `references/loop.md`, a sentence names `` `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` `` and `` `references/loop-settings.md` (Instruction freshness) ``, and no Markdown file under `plugins/vh-adlc` names `cli.ts context --default-branch`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` passed all nine pointer checks. An independent `git grep` of the commit's plugin Markdown exited 1 with no matches for `cli.ts context --default-branch`.
+
+CRITERION: AC-02 With an extra fetch mapping for origin, a configured `fetch.bundleURI` bundle and an existing `FETCH_HEAD`, running `context` moves only `refs/remotes/origin/<default branch>`: every other ref, including the mapped one, stays as it was, no `refs/bundles/*` ref exists, and `FETCH_HEAD` keeps its bytes.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` with Git 2.56.0 passed the fixture with all three conditions. The tracking ref moved to the new tip, every other ref matched the snapshot, no bundle refs existed, and `FETCH_HEAD` kept its sentinel bytes.
+
+CRITERION: AC-03 With local settings behind the tip and tip settings that add a path, a working-tree symlink at that path to a file outside the checkout, and in another case to a file under `.git`, reports the entry `unverified` with `read: null` and the outside-the-checkout reason.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` passed both fixtures. Each reported `unverified`, `read: null` and `the working-tree path resolves outside the checkout or into .git` for the path introduced by the tip settings.
+
+CRITERION: AC-04 A tip that turns a listed file into a symlink to another file in the repository, and in another case turns its parent directory into a symlink to another directory in the repository, reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and `current` when the content is unchanged.
+VERDICT: not met
+EVIDENCE: The repository tests passed at `8a80a685`. In two independent temporary clones listing `./guide/rules.md`, `bun plugins/vh-adlc/scripts/loop/cli.ts context --repo <clone> --default-branch main` reported `edited` with `read: "./guide/rules.md"` after the tip replaced either the file or its parent with an in-tree symlink to changed content. `freshness.ts:73-79` splits the listed path without removing its leading `./`, so committed lookup misses the file.
+
+CRITERION: AC-05 A tip that deletes a listed file and puts a directory at its path reports `removed`.
+VERDICT: not met
+EVIDENCE: The repository test passed at `8a80a685`. In a temporary clone listing `./guide/rules.md`, `bun plugins/vh-adlc/scripts/loop/cli.ts context --repo <clone> --default-branch main` reported `edited` with `read: "./guide/rules.md"` after the tip replaced the file with a directory. The clean clone still held the original file.
+
+CRITERION: AC-06 A listed file that the merge base holds and the local checkout lacks reports `edited` with `read: null` and the absent-copy reason.
+VERDICT: not met
+EVIDENCE: The repository test passed at `8a80a685`. In a temporary clone where the tip settings added `./guide/rules.md`, I removed the local copy of the file held by the merge base. `bun plugins/vh-adlc/scripts/loop/cli.ts context --repo <clone> --default-branch main` reported `current` with `read: null` and `the local copy is absent`.
+
+CRITERION: AC-07 A tip that deletes the settings file reports the settings `removed` with an empty reading list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a settings `read` naming the local settings path.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` passed the plain and symlink deletion fixtures, including the empty reading list and lenses. The rename fixture kept the local list and lens, reported an error naming `loop.yml`, and set the settings `read` to `.vh-adlc/loop.yaml`.
+
+CRITERION: AC-08 A tip whose `.gitattributes` marks the settings file `export-ignore`, with stale local settings, reports a settings `error` naming export-ignore, keeps the local list, and names the local settings path as the settings `read`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` passed the fixture that changed the tip settings and excluded them from export. The report named `export-ignore`, kept the local list and lens, and set the settings `read` to `.vh-adlc/loop.yaml`.
+
+CRITERION: AC-09 `references/loop-settings.md` (Instruction freshness) contains the two read-rule sentences of the Design word for word.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` passed the exact sentence check after folding line breaks and whitespace. The test rejected the old rule and the variant that directed readers to open a local copy for a null `read`.
+
+CRITERION: AC-10 Running the documented command from a `git archive` export of `plugins/vh-adlc` against a separate fixture checkout exits 0 and reports the fixture's stale file with its tip `read`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `8a80a685` exported the plugin with `git archive` and ran the documented command from the export against a separate clone. The command exited 0 and reported `AGENTS.md` as `stale` with `read` set to `<tip>:AGENTS.md`. The check covered the archive installation path.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/loop/procedure.ts:24-25` and `plugins/vh-adlc/scripts/loop/settings.ts:289-294`
+EVIDENCE: In a temporary clone at `8a80a685` of the implementation, the fixture tip changed only `.gitattributes` to exclude `.vh-adlc/loop.yaml`. `context` reported the settings as `current` without an error, and `loadLoopSettingsAt` refused the same fixture tip because the settings file was excluded from the archive. A maintainer can see a clean context report immediately before a command review refuses the commit.
+PROPOSAL: Check export eligibility even when the local and tip settings bytes match, and report the exclusion while keeping the local reading list.
