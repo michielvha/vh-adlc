@@ -132,7 +132,14 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 
 ## Tasks
 
-None yet.
+- [ ] T1 `tests/vh-adlc/cockpit/` - qualify the native panel launch and session binding routes in both desktop clients with two disposable chats per client, and record which owner approval controls the agent cannot exercise (AC-01, AC-06).
+- [ ] T2 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - build the Observe view and reject missing, stale or mismatched chat bindings in the fixture checks. Render source and age for telemetry and keep unrelated chats out of the panel (AC-01, AC-02).
+- [ ] T3 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - connect the two qualified native views and pass the placement, composer, child-activity, chat-switch and reconnect journeys on both desktop clients (AC-01, AC-02).
+- [ ] T4 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - enforce exact owner approval, origin and authorization checks, one controller per session and bounded receipts. Pass the activity, reconnect, failed-acknowledgement, disable and uninstall checks (AC-05, AC-06).
+- [ ] T5 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - qualify Keep warm per host. Verify same-prefix renewal, bounded writes, native outcome and no tool or chat activity. Show the unavailable state when any required proof is missing (AC-03, AC-05, AC-06, AC-08).
+- [ ] T6 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - qualify Compact when idle per host. Verify one completed compaction, correct work continuation, native history recovery and cancellation or manual guidance where applicable (AC-04, AC-05, AC-06, AC-08).
+- [ ] T7 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - run matched usage and continuation trials. Verify that only proved no-extra-usage actions can be offered and that ineligible or inconclusive results show the reason (AC-07, AC-08).
+- [ ] T8 `.agents/plugins/marketplace.json`, `.claude-plugin/marketplace.json`, `.github/workflows/release.yml`, `.goreleaser.yml`, `docs/get-started/installation.md`, `docs/reference/compatibility.md` and `tests/vh-adlc/` - verify isolated marketplace installs on both native desktops, build the release artifacts, and check upgrade, rollback, removal, help and resumed core vh-adlc work (AC-01, AC-06, AC-08).
 
 ## Open Questions
 
