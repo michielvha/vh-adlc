@@ -112,6 +112,13 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current).toContain(handover);
     current = current.replace(handover, ".");
   }
+  // Version-only freshness (docs/specs/version-only-freshness.md, accepted 2026-12-12) has ship ask
+  // `vh-adlc fresh` before obtaining another implementation review.
+  if (name === "ship") {
+    const fresh = "only its paths. After committing a fix, or any change verification requires, run `vh-adlc fresh`.\n   Obtain a new review only when `vh-adlc fresh` reports the implementation review stale, as\n   `../vh-adlc-review/SKILL.md` describes, against the commit that holds the change. Continue only if it\n   returns every current criterion as `met`. Otherwise report the review and stop.";
+    expect(current).toContain(fresh);
+    current = current.replace(fresh, "only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this\n   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if\n   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside\n   `covers` needs no new review. The same applies to any covered change verification requires.");
+  }
   const prefix = current.slice(current.indexOf("## Generic intake"), current.indexOf("The plugin directory is two levels"));
   expect(prefix).toBe("## Generic intake\n\nFor generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.\n\n");
   // A newer baseline can include sections the test checks separately above.
