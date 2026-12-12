@@ -346,6 +346,8 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] T14 `docs/concepts/orchestration.md` - Plugin upgrades says how Codex detects a stale session (R-6 F-01)
       Evidence: `76f8402d`; the Plugin upgrades section is pinned in T13 with this text. Written before the pin, so not watched failing.
 
+- [ ] T15 `docs/concepts/orchestration.md` and its pinned copies - the preservation rule for every archive route, staleness as a running-versus-installed version mismatch, and the replacement starting only after the host confirms the archive (R-7 F-01 to F-03)
+
 ## Open Questions
 
 - OQ-1 (answered): Should the owner's request to orchestrate a workstream also hand a suspended claimed feature to the fresh session that resumes it, so the owner need not say it in that session? The draft recommended keeping the owner's handoff. The owner answered on 2026-12-11, in the orchestrator's session: "recommend the opposite it should indeed count as a handover the goal is to be autonomous not just need me for useless stuff to say go ahead if the ibtebt is already clear" ("ibtebt" is a typo for "intent"). Applied as the orchestration handover, bounded to sessions the same orchestrator suspended, the same feature and a ledger record of the handover.
@@ -370,6 +372,7 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 | 2026-12-12 | R-4 | implementation | `2b5b31be` | gpt-6.2-sol | procedural | AC-01, AC-02, AC-04, AC-06 met; AC-03, AC-05, AC-07 untested; 3 should-fix |
 | 2026-12-12 | R-5 | implementation | `8b6af02d` | gpt-6.2-sol | procedural | AC-01, AC-02, AC-04, AC-06 met; AC-03, AC-05, AC-07 untested; 2 should-fix |
 | 2026-12-12 | R-6 | implementation | `96e9deb0` | gpt-6.2-sol | procedural | AC-01, AC-02, AC-04, AC-06, AC-07 met; AC-03, AC-05 untested; 3 should-fix |
+| 2026-12-12 | R-7 | implementation | `5e2a6ae9` | gpt-6.2-sol | procedural | AC-01 to AC-07 met; 3 should-fix on the public guide |
 
 ### R-1
 
@@ -696,6 +699,57 @@ SEVERITY: should-fix
 WHERE: `tests/vh-adlc/check.test.ts:1118`, public guide Close-out check
 EVIDENCE: The Close-out test passed when I changed the guide in a scratch copy of `96e9deb0` to permit archiving during an unsettled owner exchange. The check covers reading the events and keeping the session open when the read fails, but has no assertion for the hold after a successful read.
 PROPOSAL: Check that the guide requires the session to stay open while an owner exchange is unsettled. Verify that removing that requirement fails the check.
+
+### R-7
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts` passed all 96 tests at `5e2a6ae9`, including the exact section and spelling checks for all 26 sentences. Changing S-80 in a scratch copy failed the check. The initial checker run briefly created and removed its adopter-scan fixture inside the review clone. I reran the checker in a scratch copy and verified that the review clone was clean and its index and refs matched their original hashes.
+
+CRITERION: AC-02 The reference's glossary carries this document's three glossary rows verbatim.
+VERDICT: met
+EVIDENCE: The glossary check in `bun test tests/vh-adlc/check.test.ts` passed at `5e2a6ae9` and rejected deletion of each row. Renaming Pending owner conversation in the scratch copy also failed the check.
+
+CRITERION: AC-03 The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+VERDICT: met
+EVIDENCE: All three AC-03 checks passed at `5e2a6ae9`. In the scratch copy, moving `Running-session limit` out of the field list failed the field check. Adding an unescaped pipe to incident 17 or changing `S-55` to `S-550` failed the incident checks.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's.
+VERDICT: met
+EVIDENCE: `git ls-remote --symref` reported GitHub's default branch as `main` at `77ddb4ec`. `git show` returned `0.49.1` for both manifests there and `0.50.0` for both at `5e2a6ae9`. Both comparisons passed the major, minor and patch check.
+
+CRITERION: AC-05 `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+VERDICT: met
+EVIDENCE: All three AC-05 checks passed at `5e2a6ae9`, including the Handoff bounds, the authority row and the Resume reference. Removing the ready-message wait or adding a second owner approval to the authority row failed the checker in the scratch copy. These checks cover procedure text.
+
+CRITERION: AC-06 The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
+VERDICT: met
+EVIDENCE: The pin check passed at `5e2a6ae9`. Both files name `bde4301e1da4e73f3fb564a1323dcaa6310819f0`, and the dispatched binary's `fresh` command resolved it from `AGENTS.md`. The cached `conventions/delivery.md:106` names the bounded orchestration handover under One writer per feature.
+
+CRITERION: AC-07 `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+VERDICT: met
+EVIDENCE: All three AC-07 checks passed at `5e2a6ae9`. The scratch checker failed when the guide told dependents before checking admission or when the upgrade diagram made the replacement ask the owner for a second handoff. The Close-out check also failed when the guide allowed archiving during an unsettled owner exchange. These checks cover prose and diagram source.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/concepts/orchestration.md:168`, Close-out
+EVIDENCE: The finished-work bullet tells the reader to archive once cleanup finishes. `plugins/vh-adlc/references/orchestrate.md:277` requires leaving the session open if archive would remove a retained worktree, branch or uncommitted changes, or if preservation is uncertain. The guide states that safeguard for takeover and suspension but omits it for finished work.
+PROPOSAL: State the preservation rule for every archive route. Tell readers to leave the session open and ask the owner when the archive might remove retained work.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/concepts/orchestration.md:134`, Plugin upgrades
+EVIDENCE: The guide says a new release makes running sessions stale. `plugins/vh-adlc/scripts/loop/plugin-version.ts:45` checks the applicable local install record in Claude Code. The tests for a matching install, a missing install record and a version mismatch passed at `5e2a6ae9`. A published release alone leaves a session on a matching local install eligible to keep working.
+PROPOSAL: Say that Claude Code reports stale when the running and locally installed versions differ. For Codex, name the two versions the operator compares.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/concepts/orchestration.md:120` and `docs/concepts/orchestration.md:147`, Status passes and Plugin upgrades
+EVIDENCE: The status-pass prose names a cleared blocker and a free slot as the conditions for starting a replacement. The diagram shows the replacement starting after the archive request and checking the archive itself. `plugins/vh-adlc/references/orchestrate.md:190` requires the orchestrator to see the archived state before starting the replacement. Following the guide can leave a newly started session waiting on an archive the host has yet to confirm.
+PROPOSAL: Add host confirmation of the archive before replacement admission in the prose and the diagram.
 
 ## Sources
 
