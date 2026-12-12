@@ -315,6 +315,7 @@ summary, Scope and Design.
 | 2026-12-12 | R-2 | implementation | `fc4f9f95` | gpt-6.2-sol | procedural | AC-02 to AC-05 and AC-08 to AC-10 met; AC-01, AC-06 and AC-07 not met; 2 should-fix |
 | 2026-12-12 | R-3 | implementation | `5030d32e` | gpt-6.2-sol | procedural | recheck of AC-01, AC-06, AC-07 since `fc4f9f95`: AC-01 met, AC-06 and AC-07 not met; 1 should-fix |
 | 2026-12-12 | R-4 | implementation | `ec88d5e1` | gpt-6.2-sol | procedural | AC-01 to AC-03, AC-05 and AC-08 to AC-10 met; AC-04, AC-06 (residual #311) and AC-07 not met |
+| 2026-12-12 | R-5 | implementation | `8a55cef8` | gpt-6.2-sol | procedural | every criterion met but AC-06 (residual #311); 2 should-fix |
 
 ### R-1
 
@@ -548,3 +549,59 @@ EVIDENCE: `TestSiblingsChanged` passed uncached. The fixture replaced the planne
 CRITERION: AC-10 The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON report; `siblings-unavailable` is in the published schema.
 VERDICT: met
 EVIDENCE: `TestCleanSiblingsFlag` and `TestSchema` passed uncached. The command test captured the forwarded flag in a stubbed cleanup call and decoded the JSON report. The schema check confirmed `siblings-unavailable` in the published finding-code enum.
+
+### R-5
+
+CRITERION: AC-01 A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or invalid glob, an age under an hour, a non-boolean `entries` or an unknown key fails as `manifest-invalid`.
+VERDICT: met
+EVIDENCE: `TestManifestSiblings` passed uncached at the target. Independent `Clean` fixtures accepted a valid default-branch manifest and returned `manifest-invalid` for every invalid category, including numeric and null `entries`.
+
+CRITERION: AC-02 In a fixture parent directory, `clean --dry-run` lists an old directory matching a sibling rule under `needs_flag` with `needs --siblings`, and `clean --siblings --dry-run` lists it under `removed` with its size; `clean --siblings` removes it, and a plain `clean` leaves it.
+VERDICT: met
+EVIDENCE: `TestSiblingsFlag` passed uncached at the target. It checked the report and filesystem across all four combinations, including the `needs --siblings` reason, the planned size and removal only in the applied run with `--siblings`.
+
+CRITERION: AC-03 With `entries: true`, `clean --siblings` removes only the old entries inside the matched directory and keeps the directory and its younger entries; when the matched directory is a mount point or held by a process or container, every entry inside is kept.
+VERDICT: met
+EVIDENCE: `TestSiblingsEntries` passed uncached at the target and removed only the old entry in an unprotected archive. Independent applied fixtures reported both entries as kept and verified their files survived when the archive appeared in the fixture mount table, was the fixture process's working directory, or was a bind source reported by the fixture Docker Engine API.
+
+CRITERION: AC-04 A matching candidate that is or holds the main checkout, holds a registered worktree, is a Git repository with a `.git` entry or a bare Git directory, is a symlink, is held by a process, or is younger than its age is kept with its reason, and no file outside the removed candidates changes.
+VERDICT: met
+EVIDENCE: `TestSiblingsKeep` and `TestSiblingsSymlinkToTempBase` passed uncached at the target. They checked keep reasons, preserved paths in the fixture snapshot and the reason for a symlink to the temp base. Independent applied fixtures also preserved the main checkout and a directory holding a registered worktree, with the expected reasons for both values of `entries`.
+
+CRITERION: AC-05 A candidate holding an unreadable directory is kept as `unreadable` and not counted; a candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the rest of the plan is still decided.
+VERDICT: met
+EVIDENCE: `TestSiblingsUnremovable` passed uncached at the target as UID 1000 and kept the unreadable candidate with zero bytes. An independent applied fixture removed one file from a candidate, preserved a file that could not be removed, and reported `removal-failed`. The run failed and still removed the separate eligible sibling, which accounted for all reported freed bytes.
+
+CRITERION: AC-06 The sibling directory is the main checkout's parent for an ordinary checkout, a linked worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
+VERDICT: not met
+EVIDENCE: `TestSiblingDirectory` and `TestSiblingsUnavailableStillCleans` passed uncached at the target. An independent dry run from an ordinary checkout with a commit and only `.git` on disk reported `siblings-unavailable` and omitted a known old sibling. The checked-in `.git`-only fixture uses an unborn HEAD. The document records this case under residual #311.
+
+CRITERION: AC-07 `references/loop.md` and `references/maintenance.md` carry the scratch location and container engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe the section, the flag, when a session passes it and the binary check that tells a binary with `--siblings` from an older one.
+VERDICT: met
+EVIDENCE: All five tests in `bun test tests/vh-adlc/clean-siblings.test.ts` passed at the target. The loop gives the scratch and engine rules, maintenance refers to the loop's scratch location, and the clean skill delegates the cleanup procedure to the clean reference. Each of the four guides names `vh-adlc clean --dry-run --siblings`. The dispatched 0.49.0 binary returned unknown-flag `usage`. The build from the target accepted the flag and reached the `pid-namespace` guard.
+
+CRITERION: AC-08 Both plugin manifests carry the same new version, newer than the default branch's.
+VERDICT: met
+EVIDENCE: Both named Bun manifest checks passed at the target. Direct reads showed `0.51.0` in both target manifests and `0.50.0` in both manifests on GitHub's default branch. The clone's `origin/main` was older than the GitHub branch.
+
+CRITERION: AC-09 A candidate replaced between plan and removal is kept with reason `changed`, and the replacement is untouched.
+VERDICT: met
+EVIDENCE: `TestSiblingsChanged` passed uncached at the target. The fixture replaced the planned directory before the removal check, observed `changed` in the report and read the replacement file back unchanged.
+
+CRITERION: AC-10 The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON report; `siblings-unavailable` is in the published schema.
+VERDICT: met
+EVIDENCE: `TestCleanSiblingsFlag` and `TestSchema` passed uncached at the target. The command test captured the forwarded flag in a stubbed cleanup call and decoded the JSON report. The schema check matched the binary's finding codes, including `siblings-unavailable`, to the published enum.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Sibling readability checks in `internal/clean/files.go:263` and the Siblings section of `plugins/vh-adlc/references/clean.md`
+EVIDENCE: In an applied fixture as UID 1000, reading a mode `0000` regular file failed with permission denied. `Clean` removed the aged sibling containing it, returned `pass` and counted 8192 freed bytes. The walk checks file metadata, so this file passed the check even though the clean reference promises to keep candidates containing unreadable data.
+PROPOSAL: Check whether regular files are readable before marking a sibling eligible for removal. Add a fixture that verifies the entire candidate stays and contributes zero freed bytes.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/clean-sibling-leftovers.md`, Scope, Operation rules, AC-07, Test Plan and Review Log
+EVIDENCE: The target replaced the minimum-version requirement with a capability probe in the normative baseline. `vh-adlc gate in-progress` reported that the baseline changed after the latest recorded owner acceptance at `6d65f6d8`.
+PROPOSAL: Run the pinned convention's advisory review for the normative diff and record the owner's acceptance of that revision before shipping.
