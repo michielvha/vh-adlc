@@ -231,10 +231,11 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       `` `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` `` and
       `` `references/loop-settings.md` (Instruction freshness) ``, and no Markdown file under
       `plugins/vh-adlc` names `cli.ts context --default-branch`.
-- [ ] AC-02: With an extra fetch mapping for origin, a configured `fetch.bundleURI` bundle and an
+- [x] AC-02: With an extra fetch mapping for origin, a configured `fetch.bundleURI` bundle and an
       existing `FETCH_HEAD`, running `context` moves only `refs/remotes/origin/<default branch>`: every
       other ref, including the mapped one, stays as it was, no `refs/bundles/*` ref exists, and
       `FETCH_HEAD` keeps its bytes.
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts -t AC-02` (Bun 1.4.5, Git 2.56.0) at the T3 commit: with an extra `remote.origin.fetch` mapping, `fetch.bundleURI` pointing at a bundle holding a second branch and a sentinel `FETCH_HEAD`, every ref but `refs/remotes/origin/main` is unchanged, no `refs/bundles/*` ref exists and `FETCH_HEAD` still reads the sentinel. It failed before the change.
 - [ ] AC-03: With local settings behind the tip and tip settings that add a path, a working-tree symlink
       at that path to a file outside the checkout, and in another case to a file under `.git`, reports
       the entry `unverified` with `read: null` and the outside-the-checkout reason.
@@ -274,7 +275,8 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts -t "read rule|points|Markdown"` (Bun 1.4.5) at the T1 commit: 12 fail on today's text (nine pointers, the rule, the word-for-word rule, the Markdown sweep), 3 pattern tests pass.
 - [x] T2 `plugins/vh-adlc/skills/*/SKILL.md`, `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/loop-settings.md` - the new command span and read rule; T1 passes (AC-01, AC-09)
       Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T2 commit: 26 pass, 0 fail.
-- [ ] T3 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing no-side-effects test with an extra mapping, a bundle and `FETCH_HEAD`, then the fetch flags; it passes (AC-02)
+- [x] T3 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing no-side-effects test with an extra mapping, a bundle and `FETCH_HEAD`, then the fetch flags; it passes (AC-02)
+      Evidence: The AC-02 test failed at its own commit (the mirror ref moved and `refs/bundles/*` appeared) and passes after the flag change; `bun test tests/vh-adlc/loop/context-freshness.test.ts`: 27 pass, 0 fail.
 - [ ] T4 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing path tests, then local containment, committed resolution and the absent-copy rule; they pass (AC-03, AC-04, AC-05, AC-06)
 - [ ] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
 - [ ] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)

@@ -3,8 +3,8 @@
 // operation reads. A checkout behind the default branch otherwise hands every operation outdated rules
 // without any sign of it (docs/specs/instruction-freshness.md).
 //
-// The only write is the fetch, which moves `refs/remotes/origin/<branch>` and nothing else: no tags,
-// no branch, index or working tree. Every failure to reach a tip reports `unverified` with a reason and
+// The only write is the fetch, which moves `refs/remotes/origin/<branch>` and nothing else: no tags, no
+// other mapped or bundle ref, no FETCH_HEAD, no branch, index or working tree. Every failure to reach a tip reports `unverified` with a reason and
 // never fails the command.
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -43,7 +43,11 @@ export function fetchTip(repo: string, requested?: string): Tip {
   }
   if (branch === undefined) return { branch: null, reason: "origin's default branch could not be resolved; pass --default-branch <default branch>" };
   if (!git(repo, ["check-ref-format", "--branch", branch]).ok) return { branch: null, reason: `${JSON.stringify(branch)} is not a valid branch name; pass --default-branch <default branch>` };
-  const fetch = git(repo, ["fetch", "-q", "--no-tags", "origin", "--", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], NETWORK_TIMEOUT_MS);
+  // --refmap= stops the configured fetch mappings from moving other refs, and fetch.bundleURI= stops a
+  // configured bundle from importing refs/bundles/*; the rest keeps FETCH_HEAD, other refs and
+  // background maintenance untouched (docs/specs/context-freshness-hardening.md).
+  const fetch = git(repo, ["-c", "fetch.bundleURI=", "fetch", "-q", "--no-tags", "--no-prune", "--no-recurse-submodules",
+    "--no-write-fetch-head", "--no-auto-maintenance", "--refmap=", "origin", "--", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], NETWORK_TIMEOUT_MS);
   if (!fetch.ok) return { branch, reason: `fetching origin/${branch} failed${fetch.err ? `: ${fetch.err.split("\n")[0]}` : " (timed out or interrupted)"}` };
   const tip = git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}^{commit}`]);
   if (!tip.ok) return { branch, reason: `origin/${branch} is missing after the fetch` };
