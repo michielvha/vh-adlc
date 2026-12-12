@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Independently reviewed. The usage trade-off needs an owner decision."
+status_description: "Usage decision recorded. Awaiting owner acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
 covers:
@@ -31,17 +31,17 @@ Each session starts in Observe mode. Choose Keep warm for a session you expect t
 
 Both Claude Code desktop and Codex desktop need an in-app graphical view. Claude Code has a documented native mod pane. Codex documents an in-app browser for local development pages, so an embedded view is the first route to prove there. It must open beside the chat and follow the exact chat the user opened it from. Other supported harnesses can adopt the cockpit once their in-harness surface and session binding are demonstrated. Terminal surfaces can have an in-terminal view. The workstream dashboard and its future aggregation API are a separate feature.
 
-The draft has an independent Copilot review. The two desktop journeys and idle policies still need disposable-session trials. Offer a policy only when trials show a benefit and preserve work continuity. Before accepting the draft, decide whether faster resumption can justify additional model usage.
+The draft has an independent Copilot review. The two desktop journeys and idle policies still need disposable-session trials. Offer an idle action only when a matched trial shows that work can continue and the action saves usage or time without increasing total usage. A host whose counters cannot establish this stays in Observe mode.
 
 ### Background
 
 During a long conversation the user has to interrupt their flow to check context use, find the status of an agent they started and decide whether to keep the session warm or compact it. The simplest alternative is the harness's own context display, agent list and manual compaction command. An in-chat panel earns its place by showing those signals together while a child run is active and letting the user inspect the idle choice without losing their place in the conversation.
 
-The handoff skill already captures the current work item, state and next action in a note the owner can save (`docs/user-guides/workflows.md:274` and `plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md`). A saved handoff remains available through the existing workflow after compaction.
+The handoff skill already captures the current work item, state and next action in a note the owner can save ([Portable session handoff](../user-guides/workflows.md#portable-session-handoff) and [handoff skill](../../plugins/vh-adlc/skills/vh-adlc-handoff/SKILL.md)). A saved handoff remains available through the existing workflow after compaction.
 
 Mortitech's Cockpit combines a Claude status row and side pane with session counters and a nested run view. Its source selects a keep-warm request with a Claude model fork and stops on a cache miss. It also reads shell launchers and Codex session files to infer some run details. The vh-adlc design uses explicitly connected hosts and structured events for session identity. [Reference README](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/README.md) · [Reference hooks](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/cockpit/hooks/register.tsx#L228-L314) · [Reference renewal](https://github.com/mortitech/agent-plugins/blob/a06bbe0faa272bf4162fe9d7d887634a56979147/cockpit/hooks/register.tsx#L388-L430)
 
-[Stale-session cache investigation](https://github.com/michielvha/vh-adlc/issues/252) asks how much resumed sessions reread and whether compaction helps. The experiment below answers that part for eligible cockpit sessions. [Token-usage investigation](https://github.com/michielvha/vh-adlc/issues/80) covers the broader spending question.
+The [stale-session cache trial](https://github.com/michielvha/vh-adlc/blob/4bd834093a012cd61efb792b63be5dbe34374eb6/docs/internal/analysis/session-resume-cache-trial.md) compared ordinary resume, native compaction and a fresh handoff in disposable CLI sessions. Codex reused 30,592 cached input tokens after 33 minutes, and its App Server did not report the compaction request usage. The cockpit trials below still need to establish eligibility on each native desktop host. [Token-usage investigation](https://github.com/michielvha/vh-adlc/issues/80) covers the broader spending question.
 
 ## Scope
 
@@ -91,7 +91,7 @@ Store only bound session identifiers, policy state, structured counters and outc
 
 ### Measuring whether it helps
 
-Use matched disposable vh-adlc sessions with the same starting context, model, configuration, workload and return delays. Compare Observe, Keep warm and Compact when idle. Include returns before and after the cache window and a sample with no return. Record action and resumed-turn cache reads, cache writes, uncached input, output, time to first useful response, and comparable billed usage or plan quota where the host supplies it. Count the maintenance request, cold writes and abandoned idle sessions in the totals. A fixed synthetic repository task checks whether the resumed session identifies its issue, worktree, decisions and next action, then completes the same continuation check. Record provider/model/version and missing fields with each result. A lower last-turn read count alone does not establish lower total usage. Report measured benefit and misses at their actual scope, with separate totals for incomparable providers. Keep a policy unavailable for a host when the comparison loses work continuity, shows no benefit or is inconclusive. Q1 decides whether a measured time saving can qualify when it costs more usage.
+Use matched disposable vh-adlc sessions with the same starting context, model, configuration, workload and return delays. Compare Observe, Keep warm and Compact when idle. Include returns before and after the cache window and a sample with no return. Record action and resumed-turn cache reads, cache writes, uncached input, output, time to first useful response, and comparable billed usage or plan quota where the host supplies it. Count the maintenance request, cold writes and abandoned idle sessions in the totals. A fixed synthetic repository task checks whether the resumed session identifies its issue, worktree, decisions and next action, then completes the same continuation check. Record provider/model/version and missing fields with each result. A lower last-turn read count alone does not establish lower total usage. Report measured benefit and misses at their actual scope, with separate totals for incomparable providers. The owner chose to require no extra usage. An idle action qualifies only when it preserves work continuity, uses no more in total than Observe over the measured idle period and next turn, and either lowers usage or improves time to the first useful response. A faster return with higher usage stays unavailable. Missing or incomparable usage leaves the action unavailable and shows why.
 
 ### Packaging and release
 
@@ -114,7 +114,7 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 - [ ] AC-04: With Compact when idle enabled, an eligible session is compacted once in the idle period and can continue its vh-adlc work. The user can inspect the status and recover native history.
 - [ ] AC-05: Only the explicitly selected session can be affected. Concurrent, busy, pending-approval, uncertain and unsupported sessions retain their correct state and receive no duplicate automatic action. Disable and uninstall stop future dispatch.
 - [ ] AC-06: The installed cockpit uses local session metadata, keeps policy changes under owner control, rejects unauthenticated or foreign-origin requests to any local renderer, and clears optional state on request. The core vh-adlc workflow and its permissions remain intact through cockpit install, upgrade and removal.
-- [ ] AC-07: A policy is available for a host only when a matched comparison of the idle period and next turn shows a benefit and the task can still continue. The cockpit shows why a policy stays unavailable. Apply the usage trade-off from Q1 when judging a speed gain.
+- [ ] AC-07: An idle action is available for a host only when a matched comparison preserves work continuity and shows lower total usage or a faster return at the same usage as Observe. The cockpit shows why an action is unavailable when usage is higher, usage is unknown, or the comparison fails to show a benefit.
 - [ ] AC-08: The installed help and UI use the glossary terms with the same meaning, identify the two policies as alternatives and show a useful manual route when the host lacks a verified automatic control.
 
 ## Test Plan
@@ -127,7 +127,7 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 | AC-04 | Compact a synthetic long session in each enabled native adapter. Observe completion separately from submission. Confirm the resumed task completes using the same work item and open the harness's prior history. Repeat across expiry and elapsed-idle triggers and with and without an independently saved handoff. Confirm any saved handoff remains accessible at its original location. |
 | AC-05 | Race user activity, a pending approval, a native compact, two controllers, an external agent node with a matching label, a reconnect and a lost acknowledgement. Observe calls and receipts to confirm control stays bound to its selected ID and dispatch stays within the stated limits. On each enabled host, separately disable the plugin and uninstall it while an armed action is about to become due. Observe zero new host requests or dispatch receipts past the due time, including with a renderer left open. |
 | AC-06 | Use two disposable user contexts. For any local renderer, send reads and writes with wrong origin, wrong authorization and stale launch credentials. Attempt to arm a policy from the agent's available tool surfaces, including Codex browser automation, and from read-only viewer access. Only the exact owner approval may arm it. Inspect local state for excluded payload fields. Upgrade and uninstall the plugin, exercise global stop and reset, and rerun a core vh-adlc resume through the existing release artifacts. |
-| AC-07 | Execute the matched-session procedure in Design. Verify totals include renewals and compaction, distinguish missing data, and retain every failed continuation or inconclusive result. Exercise the policy availability rule with a qualifying result, a higher-usage faster result, a failed continuation and an inconclusive result. Publish only aggregate results from disposable fixtures. |
+| AC-07 | Execute the matched-session procedure in Design. Verify totals include renewals and compaction, distinguish missing data, and retain every failed continuation or inconclusive result. Exercise the rule with lower total usage, a faster return at equal usage, a faster return at higher usage, a failed continuation and missing or incomparable usage. Verify that only the first two qualify when the task can continue. Verify that the cockpit gives the reason for each unavailable result. Publish only aggregate results from disposable fixtures. |
 | AC-08 | Read installed help and inspect each mode, a supported manual compaction route and an unavailable automatic control in both desktop clients, using the glossary as the expected wording. |
 
 ## Tasks
@@ -136,16 +136,7 @@ None yet.
 
 ## Open Questions
 
-### Q1: Should a faster resume be available when it increases total model usage?
-
-**Recommendation:** A. Keep the action unavailable if it uses more over the measured idle period and next turn.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Require no extra usage** | A policy is available when it preserves continuity, uses no more and improves usage or time to resume. | Some faster resumes stay unavailable. |
-| **B. Allow explicit opt-in** | A policy that preserves continuity and saves time may be enabled with a separate acknowledgement of the measured extra usage. | Faster resumes can consume more of the user's quota. |
-
-**Why this is yours:** This sets when the cockpit can offer to spend more of your quota for lower latency.
+None.
 
 ## Review Log
 
