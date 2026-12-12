@@ -620,7 +620,8 @@ function incidentRows(reference: string): { n: number; ids: string[] }[] {
     .split("\n")
     .map((l) => l.match(/^\| (\d+) \|(.*)\|$/))
     .filter((m): m is RegExpMatchArray => m !== null)
-    .map((m) => ({ n: Number(m[1]), ids: m[2].match(/S-\d{2}/g) ?? [] }));
+    // Only the last cell, Rules, maps an incident; an ID the description mentions does not count.
+    .map((m) => ({ n: Number(m[1]), ids: m[2].split("|").pop()?.match(/S-\d{2}/g) ?? [] }));
 }
 
 // missingProcedureFields lists the fields that are not a "- `Field`:" line of the project procedure list.
@@ -797,6 +798,13 @@ describe("workstream orchestration reference", () => {
   test("incident 17 names exactly the session hygiene rules (session hygiene AC-03)", () => {
     const row = incidentRows(reference).find((r) => r.n === 17);
     expect(row?.ids).toEqual(["S-55", "S-71", "S-73", "S-79", "S-80", "S-30", "S-82"]);
+    // R-4: an empty Rules cell fails even when the description names the IDs.
+    const line = referenceSection(reference, "## Incidents").split("\n").find((l) => l.startsWith("| 17 |")) ?? "";
+    const cells = line.split(" | ");
+    const emptied = `${cells.slice(0, -1).join(" | ").replace(/\|?$/, "")} (S-55, S-71, S-73, S-79, S-80, S-30, S-82) |  |`;
+    const mutated = reference.replace(line, emptied);
+    expect(mutated).not.toBe(reference);
+    expect(incidentRows(mutated).find((r) => r.n === 17)?.ids).toEqual([]);
   });
 
   test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
@@ -845,16 +853,14 @@ function orchestrationRows(authority: string): string[] {
 // weaker rule (an optional ledger record, no ready message, any orchestrator) fails instead of passing on
 // a phrase both versions share (R-2 AC-05).
 const HANDOVER_BOUNDS = [
-  "The owner's request to orchestrate a workstream is the owner's handoff in exactly one case",
-  "a sub-session that the same orchestrator suspended",
-  "for the same feature, once the workstream ledger records the suspension, the suspended session's archive and the handover to the fresh session.",
+  "The owner's request to orchestrate a workstream is the owner's handoff in exactly one case: a fresh session the orchestrator starts to resume a sub-session that the same orchestrator suspended under `references/orchestrate.md` (Suspending), for the same feature, once the workstream ledger records the suspension, the suspended session's archive and the handover to the fresh session.",
   "The fresh session waits read-only for the orchestrator's message that its ledger entry is ready, naming this session's host session ID, and reads the entry only after that message arrives.",
   "It uses the handover only when the conventions its own checkout resolves name the orchestration handover in `conventions/delivery.md` (One writer per feature); a checkout that still resolves an older pin asks the owner as above.",
   "the reservation operation the handoff recorded as the expected operation; when `status` reports a different operation, the feature has moved to another writer and it asks the owner.",
 ];
 
 // Wording that would weaken a bound while keeping its text: a bound made optional or excepted.
-const HANDOVER_WEAKENERS = /\b(optional|optionally|whether or not|need not|needs no|unless)\b/i;
+const HANDOVER_WEAKENERS = /\b(optional|optionally|whether or not|need not|needs no|unless|taken over|took over|takes over)\b/i;
 
 function handoverParagraph(authority: string): string {
   const handoff = referenceSection(authority, "## Handoff");
@@ -951,6 +957,9 @@ describe("workstream orchestration authority", () => {
     expect(missingHandoverBounds(weaken(/the\s+reservation\s+operation\s+the\s+handoff\s+recorded\s+as\s+the\s+expected\s+operation/, "the operation `status` reports as the expected operation"))).not.toEqual([]);
     // The resolved-conventions condition removed.
     expect(missingHandoverBounds(weaken(/It\s+uses\s+the\s+handover\s+only\s+when[\s\S]*?asks\s+the\s+owner\s+as\s+above\.\s*/, ""))).not.toEqual([]);
+    // R-4: the handover broadened to sessions taken over under Close-out.
+    expect(missingHandoverBounds(weaken(/under\s+`references\/orchestrate\.md`\s+\(Suspending\),/, "under `references/orchestrate.md` (Suspending) or took over under Close-out,"))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/If\s+any\s+check\s+fails,/, "The same holds for a session taken over under Close-out. If any check fails,"))).not.toEqual([]);
     // The handover excluded from the row's grant.
     const row = orchestrationRows(authority)[0] ?? "";
     expect(grantsHandover(row.replace(" | The owner's request", "; the orchestration handover is not granted | The owner's request"))).toBe(false);
@@ -1000,21 +1009,63 @@ describe("session hygiene follow-up after R-2", () => {
   });
 
   // AC-07: the public orchestration guide says what the reference says.
+  const guide = read(join(ROOT, "docs", "concepts", "orchestration.md"));
+  const guideSection = (text: string, heading: string) => {
+    const lines = text.split("\n");
+    const start = lines.indexOf(heading);
+    if (start < 0) return "";
+    const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+    return normalise(lines.slice(start + 1, end < 0 ? undefined : end).join("\n"));
+  };
+  const GUIDE_PASSES = [
+    "at least every two hours while any sub-session is active or the ledger holds suspended work",
+    "checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free",
+  ];
+  const GUIDE_UPGRADES = [
+    "The orchestrator suspends a stale sub-session at once, without waiting for an archive approval",
+    "orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature",
+    "It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover",
+  ];
+  // Wording that puts the owner back into an eligible handover.
+  const SECOND_HANDOFF = /U->>N|hand over the feature|hand each feature|second (owner )?hand(off|over)|you hand|you confirm the handover|approve archiving/i;
+
+  function guideGaps(text: string): string[] {
+    const passes = guideSection(text, "## Status passes");
+    const upgrades = guideSection(text, "## Plugin upgrades: suspend and resume");
+    const gaps = [
+      ...GUIDE_PASSES.filter((p) => !passes.includes(normalise(p))),
+      ...GUIDE_UPGRADES.filter((p) => !upgrades.includes(normalise(p))),
+    ];
+    if (passes.includes(normalise("as soon as one clears"))) gaps.push("tells dependents at once");
+    if (SECOND_HANDOFF.test(upgrades)) gaps.push("second owner handoff");
+    return gaps;
+  }
+
+  // AC-07: the public orchestration guide says what the reference says.
   test("the public orchestration guide matches the status pass and plugin upgrade rules (session hygiene AC-07)", () => {
-    const guide = read(join(ROOT, "docs", "concepts", "orchestration.md"));
-    const section = (heading: string) => {
-      const lines = guide.split("\n");
-      const start = lines.indexOf(heading);
-      const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
-      return normalise(lines.slice(start + 1, end < 0 ? undefined : end).join("\n"));
+    expect(guideGaps(guide)).toEqual([]);
+  });
+
+  test("the guide check fails on each weakened guide (session hygiene AC-07, R-4)", () => {
+    const mutate = (from: string, to: string) => {
+      const changed = guide.replace(from, to);
+      expect(changed).not.toBe(guide);
+      return guideGaps(changed);
     };
-    const passes = section("## Status passes");
-    expect(passes).toContain(normalise("or the ledger holds suspended work"));
-    expect(passes).toContain(normalise("checks the running-session limit before it tells a dependent session"));
-    expect(passes).not.toContain(normalise("as soon as one clears"));
-    const upgrades = section("## Plugin upgrades: suspend and resume");
-    expect(upgrades).toContain(normalise("without waiting for an archive approval"));
-    expect(upgrades).toContain(normalise("orchestration handover"));
-    expect(upgrades).not.toContain(normalise("Hand over the feature in this session"));
+    // A second owner handoff for an eligible replacement, in prose and in the diagram.
+    expect(mutate("Any other change of writer still\nneeds you in the receiving session.", "You still hand over the feature in the new session.")).not.toEqual([]);
+    expect(mutate("  O->>N: Your ledger entry is ready\n", "  O->>N: Your ledger entry is ready\n  U->>N: Hand over the feature in this session\n")).not.toEqual([]);
+    // Dependents told before admission.
+    expect(mutate("checks the running-session limit before it tells", "tells dependent sessions as soon as one clears; it checks the running-session limit before it tells")).not.toEqual([]);
+    // An archive approval before suspending a stale session.
+    expect(mutate("without waiting for an archive approval", "after you approve archiving it")).not.toEqual([]);
+  });
+
+  // R-4 F-03: the guide's Close-out names suspension as its own way to end.
+  test("the guide's Close-out names suspension with its ledger and worktree conditions (R-4 F-03)", () => {
+    const closeOut = guideSection(guide, "## Close-out");
+    expect(closeOut).toContain(normalise("**Suspended.**"));
+    expect(closeOut).toContain(normalise("only once its handoff, naming its worktree, is in the ledger"));
+    expect(closeOut).toContain(normalise("keeps its worktree, branch and uncommitted changes for the session that resumes it"));
   });
 });
