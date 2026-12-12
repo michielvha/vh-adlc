@@ -241,16 +241,13 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       at that path to a file outside the checkout, and in another case to a file under `.git`, reports
       the entry `unverified` with `read: null` and the outside-the-checkout reason.
       Evidence: AC-03 cases for a symlink to a file outside the checkout and to `.git/HEAD`, each reported `unverified`, `read: null` and the outside reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [x] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
+- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
       another case turns its parent directory into a symlink to another directory in the repository,
       reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and
       `current` when the content is unchanged.
-      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T8 commit: 47 pass, 0 fail; the new cases fail with the previous `freshness.ts`. The AC-04 cases pass for a file link, a directory link, a `./` listed path through a directory link, and, after re-check R-3, `guide -> real/` with a trailing slash (`read` `<tip>:real/rules.md`, which `git show` prints as `v2`); unchanged links report `current`.
-- [x] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
-      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T8 commit: 47 pass, 0 fail; the new cases fail with the previous `freshness.ts`. The AC-05 cases pass for `d.md`, `./guide/rules.md`, and a directory placed at `real/rules.md` behind `guide -> real/`, each `removed` with `read: null`.
-- [x] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
+- [ ] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
+- [ ] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
       `read: null` and the absent-copy reason.
-      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T8 commit: 47 pass, 0 fail; the new cases fail with the previous `freshness.ts`. The AC-06 cases pass for `b.md`, `./guide/rules.md`, and `./guide/rules.md` behind `guide -> real/` with `real/rules.md` deleted locally, each `edited` with `read: null` and the absent reason.
 - [x] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
       list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
       that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
@@ -309,6 +306,7 @@ None.
 | 2026-12-12 | R-1 | spec | `5e79166d` | n/a | n/a | accepted by owner |
 | 2026-12-12 | R-2 | implementation | `8a80a685` | gpt-6.2-sol | procedural | 7 met, 3 not met; 0 blocking, 1 should-fix, 0 nit |
 | 2026-12-12 | R-3 | implementation | `09cb459a` | gpt-6.2-sol | procedural | 7 met, 3 not met; 0 blocking, 1 should-fix, 0 nit |
+| 2026-12-12 | R-4 | implementation | `ee15e80f` | gpt-6.2-sol | procedural | 7 met, 3 not met; 0 blocking, 1 should-fix, 0 nit |
 
 ### R-1
 
@@ -472,3 +470,52 @@ SEVERITY: should-fix
 WHERE: `plugins/vh-adlc/scripts/loop/procedure.ts:31-35` and `plugins/vh-adlc/scripts/loop/settings.ts:301-307`
 EVIDENCE: In a CLI fixture at 09cb459a, the tip added `.vh-adlc export-ignore` without changing the settings file. `git archive` omitted the settings directory, but `context` reported the settings as `current` without an error. The notice check queries the attribute on the settings file alone, while the review loader checks whether the archive actually contains it.
 PROPOSAL: Use the same export eligibility check for context and review loading. Add a fixture where `export-ignore` applies to the settings file's parent directory.
+
+### R-4
+
+CRITERION: AC-01 In the seven SDD skills, the orchestrate skill and `references/loop.md`, a sentence names `` `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` `` and `` `references/loop-settings.md` (Instruction freshness) ``, and no Markdown file under `plugins/vh-adlc` names `cli.ts context --default-branch`.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` at `ee15e80f` passed all 47 tests on Bun 1.4.3 and Git 2.56.0, including the nine pointer checks. A separate `git grep` of the commit's plugin Markdown exited 1 with no matches for the old command.
+
+CRITERION: AC-02 With an extra fetch mapping for origin, a configured `fetch.bundleURI` bundle and an existing `FETCH_HEAD`, running `context` moves only `refs/remotes/origin/<default branch>`: every other ref, including the mapped one, stays as it was, no `refs/bundles/*` ref exists, and `FETCH_HEAD` keeps its bytes.
+VERDICT: met
+EVIDENCE: The focused Bun suite at `ee15e80f` passed the Git 2.56.0 fixture with all three settings in place. Only `refs/remotes/origin/main` advanced, the other refs matched the snapshot, no bundle ref appeared, and `FETCH_HEAD` retained the sentinel.
+
+CRITERION: AC-03 With local settings behind the tip and tip settings that add a path, a working-tree symlink at that path to a file outside the checkout, and in another case to a file under `.git`, reports the entry `unverified` with `read: null` and the outside-the-checkout reason.
+VERDICT: met
+EVIDENCE: Both CLI fixtures in the focused Bun suite at `ee15e80f` passed. The links to a file outside the checkout and to `.git/HEAD` each returned `unverified`, `read: null`, and `the working-tree path resolves outside the checkout or into .git`.
+
+CRITERION: AC-04 A tip that turns a listed file into a symlink to another file in the repository, and in another case turns its parent directory into a symlink to another directory in the repository, reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and `current` when the content is unchanged.
+VERDICT: not met
+EVIDENCE: The checked-in cases passed at `ee15e80f`, including `guide -> real/`. In a separate CLI fixture, the tip replaced `guide` with a symlink to `alias/../docs/`, where `alias -> nested/section`. The archived checkout resolved `guide/rules.md` to `nested/docs/rules.md`, which contained `updated rules`. `context` reported `stale` with `<tip>:docs/rules.md`, and `git show` printed `unrelated root rules`. `freshness.ts:84-92` collapses `..` before following `alias`.
+
+CRITERION: AC-05 A tip that deletes a listed file and puts a directory at its path reports `removed`.
+VERDICT: not met
+EVIDENCE: The checked-in cases passed at `ee15e80f`. In a separate CLI fixture using `guide -> alias/../docs/` and `alias -> nested/section`, the merge-base export resolved `./guide/rules.md` to a regular file. The tip export resolved it to the directory that replaced that file. `context` reported `edited` with `read: "./guide/rules.md"` because the committed lookup missed the merge-base file.
+
+CRITERION: AC-06 A listed file that the merge base holds and the local checkout lacks reports `edited` with `read: null` and the absent-copy reason.
+VERDICT: not met
+EVIDENCE: The checked-in cases passed at `ee15e80f`. In a separate CLI fixture using `guide -> alias/../docs/` and `alias -> nested/section`, both the merge-base and tip exports held the file at `./guide/rules.md`. Only the tip settings listed it, and I removed the working-tree copy. `context` returned `current` with `read: null` and `the local copy is absent`.
+
+CRITERION: AC-07 A tip that deletes the settings file reports the settings `removed` with an empty reading list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a settings `read` naming the local settings path.
+VERDICT: met
+EVIDENCE: The focused Bun suite at `ee15e80f` passed both deletion cases, including deletion of the symlink with its target kept. Both returned `removed` with an empty list and no lenses. A separate CLI rename fixture with different local and tip lists retained the local list and lens, named `loop.yml` in the error, and returned `.vh-adlc/loop.yaml` as the settings `read`.
+
+CRITERION: AC-08 A tip whose `.gitattributes` marks the settings file `export-ignore`, with stale local settings, reports a settings `error` naming export-ignore, keeps the local list, and names the local settings path as the settings `read`.
+VERDICT: met
+EVIDENCE: The focused Bun suite at `ee15e80f` passed the stale-settings fixture. A separate CLI fixture with different local and tip lists reported `stale`, named `export-ignore` in the error, retained the local list and lens, and returned `.vh-adlc/loop.yaml` as the settings `read`. The unchanged-settings case with `export-ignore` on `.vh-adlc` also reported the error.
+
+CRITERION: AC-09 `references/loop-settings.md` (Instruction freshness) contains the two read-rule sentences of the Design word for word.
+VERDICT: met
+EVIDENCE: The focused Bun suite at `ee15e80f` passed the exact-text and negative cases. A separate comparison extracted both sentences from Design and found them in the shipped section after folding line wraps.
+
+CRITERION: AC-10 Running the documented command from a `git archive` export of `plugins/vh-adlc` against a separate fixture checkout exits 0 and reports the fixture's stale file with its tip `read`.
+VERDICT: met
+EVIDENCE: The packaged smoke test archived `plugins/vh-adlc` at `ee15e80f` and ran the documented command from the extracted copy against a separate clone. It exited 0 and reported `AGENTS.md` as `stale` with `read` set to `<tip>:AGENTS.md`. The check exercised the archive path.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/loop/settings.ts:306-312`
+EVIDENCE: The unchanged-settings check buffers the entire tip archive in memory to see whether it contains one settings file. In a temporary repo with one 64 MiB tracked asset and unchanged settings, `/usr/bin/time` measured peak RSS of 230,220 KiB at `ee15e80f` and 45,356 KiB at `09cb459a`. An archive restricted to `.vh-adlc/loop.yaml` included the file before I marked its parent `export-ignore` and omitted it afterwards.
+PROPOSAL: Restrict the archive used by `exportIgnored` to the settings path. Retain the parent-directory regression test.
