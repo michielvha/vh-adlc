@@ -295,7 +295,8 @@ None. The owner answered Q1 to Q4 on 2026-12-12 with B, A, A, A; the answers are
 summary, Scope and Design.
 - [x] T18 `internal/clean/siblings_test.go`, `internal/clean/siblings.go` - a matching symlink to the temp base is kept as `symlink`: the temp base check resolves the entry's parent, not the entry; `go test -count=1 ./internal/clean` passes (AC-04)
       Evidence: `TestSiblingsSymlinkToTempBase` failed before the change (`kept [], removed []`) and passes after it; `go test -count=1 ./internal/clean` passes.
-- [ ] T19 `docs/reference/cli.md` - say when a session passes `--siblings`; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
+- [x] T19 `docs/reference/cli.md` - say when a session passes `--siblings`; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 5 pass, with the new CLI reference sentence checked.
 
 ## Deferred
 

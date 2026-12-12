@@ -60,6 +60,7 @@ test("the clean skill, the CLI reference and the workflows guide describe --sibl
   expect(skill).toContain("when the user asked for cleanup");
   expect(skill).toContain(CHECK);
   const cli = flat(read("docs/reference/cli.md"));
+  expect(cli).toContain("A session passes `--siblings` when you ask for cleanup and at the end of its work.");
   for (const phrase of ["`clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]`", "`siblings`", "`siblings-unavailable`", "An older binary refuses"]) expect(cli).toContain(phrase);
   const workflows = flat(section(read("docs/user-guides/workflows.md"), "## Host cleanup"));
   expect(workflows).toContain("`--siblings`");
