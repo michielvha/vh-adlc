@@ -293,6 +293,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | R-1 | spec | `5de57627` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
+| 2026-12-12 | R-1 | spec | `f1e863d0` | n/a | n/a | accepted by owner |
 
 ### R-1
 
