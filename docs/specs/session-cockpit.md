@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner. Ready for task breakdown."
+status: in-progress
+status_description: "Implementation claimed. Native desktop qualification is the first task."
 issue: https://github.com/michielvha/vh-adlc/issues/279
+branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
 covers:
   - .agents/plugins/marketplace.json
