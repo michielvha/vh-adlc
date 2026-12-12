@@ -22,15 +22,19 @@ func gitIn(t *testing.T, home, dir string, args ...string) {
 	}
 }
 
-// initRepo makes a repository with one commit at dir, with any extra init
-// arguments, and returns dir.
+// initRepo makes a repository with one committed file at dir, with any extra
+// init arguments, and returns dir.
 func initRepo(t *testing.T, home, dir string, initArgs ...string) string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t, home, dir, append([]string{"init", "-q", "-b", "main"}, initArgs...)...)
-	gitIn(t, home, dir, "-c", "user.name=f", "-c", "user.email=f@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "fixture")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("fixture\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, home, dir, "add", "README.md")
+	gitIn(t, home, dir, "-c", "user.name=f", "-c", "user.email=f@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "fixture")
 	return dir
 }
 
@@ -48,7 +52,12 @@ func TestSiblingDirectory(t *testing.T) {
 	main := initRepo(t, home, filepath.Join(parent, "example"))
 	linked := filepath.Join(outer, "elsewhere", "example-wt")
 	gitIn(t, home, main, "worktree", "add", "-q", linked)
+	if err := os.MkdirAll(filepath.Join(outer, "git-data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	separate := initRepo(t, home, filepath.Join(parent, "separate"), "--separate-git-dir", filepath.Join(outer, "git-data", ".git"))
+	separateLinked := filepath.Join(outer, "elsewhere", "separate-wt")
+	gitIn(t, home, separate, "worktree", "add", "-q", separateLinked)
 	bare := filepath.Join(parent, "bare.git")
 	if err := os.MkdirAll(bare, 0o755); err != nil {
 		t.Fatal(err)
@@ -65,6 +74,7 @@ func TestSiblingDirectory(t *testing.T) {
 		{"linked worktree", linked, parent, ""},
 		{"separate Git directory", separate, parent, ""},
 		{"bare repository", bare, "", "bare"},
+		{"linked worktree of a separate Git directory", separateLinked, "", "cannot be located"},
 		{"repository directly in /tmp", inTmp, "", "/tmp"},
 		{"repository inside the temp base", inBase, "", "temp base"},
 	}
