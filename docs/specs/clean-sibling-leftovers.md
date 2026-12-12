@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Accepted by the owner at 49dcc1d9 with B,A,A,A on 2026-12-12; the answers are folded in."
+status: planned
+status_description: "Accepted by the owner at 6d65f6d8 on 2026-12-12 with the answers B,A,A,A folded in; tasks written, implementation next."
 issue: https://github.com/michielvha/vh-adlc/issues/281
 goal: "Long operation runs leave nothing beside the repository, and vh-adlc clean finds and removes the work directories and review archives a repository's manifest says it owns there, with the same age, ownership and in-use checks it applies in /tmp, never touching another directory."
 covers:
@@ -245,7 +245,17 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 
 ## Tasks
 
-None yet. They follow acceptance.
+- [ ] T1 `internal/clean/manifest_test.go` - `TestManifestSiblings` with the valid and refused `siblings` forms; fails because the section does not exist (AC-01)
+- [ ] T2 `internal/clean/manifest.go` - the `siblings` section and its checks; `go test ./internal/clean -run TestManifestSiblings` passes (AC-01)
+- [ ] T3 `internal/clean/siblings_test.go` - `TestSiblingDirectory` for an ordinary repository, a linked worktree, a separate Git directory, a bare repository, a parent that is the fake `/tmp` and one inside the fake temp base; fails because nothing resolves the sibling directory (AC-06)
+- [ ] T4 `internal/clean/siblings.go`, `internal/report/codes.go`, `schema/vh-adlc.schema.json` - resolve the sibling directory from `git worktree list --porcelain` and report `siblings-unavailable`; `go test ./internal/clean -run TestSiblingDirectory` and `go test ./cmd/vh-adlc` pass (AC-06, AC-10)
+- [ ] T5 `internal/clean/siblings_test.go` - `TestSiblings` for the flag, `entries`, every keep reason, unreadable and failed removals, and a candidate replaced between plan and removal; fails because siblings are not planned (AC-02, AC-03, AC-04, AC-05, AC-09)
+- [ ] T6 `internal/clean/siblings.go`, `internal/clean/files.go`, `internal/clean/clean.go` - plan siblings and sibling entries, list them under `needs_flag` without the flag, and remove them with the identity check; `go test ./internal/clean` passes (AC-02, AC-03, AC-04, AC-05, AC-09)
+- [ ] T7 `cmd/vh-adlc/main_test.go` - `TestCleanSiblingsFlag`; fails because the command has no `--siblings` (AC-10)
+- [ ] T8 `cmd/vh-adlc/main.go` - the `--siblings` flag passed to `clean.Options`; `go test ./cmd/vh-adlc` passes, and `go vet ./...` and `golangci-lint run` are clean (AC-10)
+- [ ] T9 `tests/vh-adlc/clean-siblings.test.ts` - the scratch, container engine and `--siblings` sentences; fails because the references do not hold them (AC-07)
+- [ ] T10 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/maintenance.md`, `plugins/vh-adlc/references/clean.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/reference/cli.md`, `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md` - the rules and documentation Design names; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
+- [ ] T11 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version in both; the version and metadata checks in `tests/vh-adlc/check.test.ts` pass (AC-08)
 
 ## Open Questions
 
