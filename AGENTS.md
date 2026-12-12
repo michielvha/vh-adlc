@@ -1,7 +1,7 @@
 # Repository instructions
 
 Read the personal conventions at
-https://github.com/vhco-pro/docs/blob/ad0abe541e165aef8a84c2dba682a7e51fdb2a31/AGENTS.md
+https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/AGENTS.md
 and follow the task routes there before implementation.
 
 For all code, read conventions/coding.md at that revision. Before diagnosing a failure,

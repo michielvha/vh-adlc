@@ -276,13 +276,20 @@ exactly one case: a fresh session the orchestrator starts to resume a sub-sessio
 orchestrator suspended under `references/orchestrate.md` (Suspending), for the same feature, once the
 workstream ledger records the suspension, the suspended session's archive and the handover to the fresh
 session. That request is also the owner's confirmation that the suspended writer has stopped, given in
-advance for this case. The fresh session stays read-only until it confirms each: the brief names that
-ledger entry, the entry names this feature and this session's own host session ID, and the host shows the
-suspended session archived. It then treats the feature as handed to it and, where the repository uses reservations, runs the transfer in
-[Transfer a reservation](#transfer-a-reservation) with the ledger entry as the approval, the archive as the
-stop and the kept worktree as the preserved work. If any check fails, it asks the owner as above. Any
-other change of writer still needs the owner in the receiving session: a session another orchestrator
-suspended, a different feature, or a session the host does not show archived.
+advance for this case. The fresh session waits read-only for the orchestrator's message that its ledger
+entry is ready, naming this session's host session ID, and reads the entry only after that message
+arrives. It then stays read-only until it confirms each: the brief names that ledger entry, the entry
+names this feature and this session's own host session ID, and the host shows the suspended session
+archived. It uses the handover only when the conventions its own checkout resolves name the
+orchestration handover in `conventions/delivery.md` (One writer per feature); a checkout that still
+resolves an older pin asks the owner as above. It then treats the feature as handed to it and, where the
+repository uses reservations, runs the transfer in [Transfer a reservation](#transfer-a-reservation) with
+the ledger entry as the approval, the archive as the stop, the kept worktree as the preserved work and
+the reservation operation the handoff recorded as the expected operation; when `status` reports a
+different operation, the feature has moved to another writer and it asks the owner. If any check fails,
+it asks the owner as above. Any other change of writer still needs the owner in the receiving session: a
+session another orchestrator suspended, a different feature, or a session the host does not show
+archived.
 
 
 ## Scoped maintenance locations and publication
