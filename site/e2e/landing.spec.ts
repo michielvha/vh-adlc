@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { expectNoHorizontalOverflow, lidOpening, watchPage } from './helpers';
 
@@ -16,6 +17,19 @@ test.describe('landing page', () => {
     await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
     await expectNoHorizontalOverflow(page);
     watch.expectClean();
+  });
+
+  test('renders the original Content Intelligence MacBook photo and key crops', async ({ page }) => {
+    await page.goto('/');
+    const deck = page.locator('.nb-deck');
+    await expect(deck).toHaveJSProperty('naturalWidth', 1912);
+    await expect(deck).toHaveJSProperty('naturalHeight', 823);
+    const url = await deck.evaluate((image: HTMLImageElement) => image.currentSrc);
+    const response = await page.request.get(url);
+    expect(response.ok()).toBe(true);
+    expect(createHash('sha256').update(await response.body()).digest('hex'))
+      .toBe('fa587702a8fe734074543542b44678cf8c913e9c7739adf5cbdead03380f34b8');
+    await expect(page.locator('.nb-key').first()).toHaveCSS('background-image', `url("${url}")`);
   });
 
   test('the motion switch pauses and resumes the background', async ({ page }) => {
@@ -45,6 +59,11 @@ test.describe('notebook reveal on desktop', () => {
     await page.goto('/');
     const stage = page.locator('.hero-track');
     await expect(stage).toHaveAttribute('data-mode', 'pinned');
+    const action = page.getByRole('button', { name: 'See a session' });
+    await action.evaluate(async button => {
+      await document.fonts.ready;
+      await Promise.all((button.parentElement?.getAnimations() ?? []).map(animation => animation.finished));
+    });
     expect(await lidOpening(page)).toBeLessThan(0.02);
     const last = page.locator('.session-line').last();
     await expect(last).toHaveCSS('opacity', '0');
@@ -56,7 +75,8 @@ test.describe('notebook reveal on desktop', () => {
 
     await page.evaluate(() => { window.scrollTo(0, 0); });
     await expect.poll(() => lidOpening(page)).toBeLessThan(0.02);
-    await page.getByRole('button', { name: 'See a session' }).click();
+    await expect(stage).toHaveAttribute('data-copy', 'shown');
+    await action.click();
     await expect.poll(() => lidOpening(page), { timeout: 5000 }).toBeGreaterThan(0.99);
     await expect(last).toHaveCSS('opacity', '1');
     await expect(page.locator('.nb-display')).toBeInViewport({ ratio: 0.9 });

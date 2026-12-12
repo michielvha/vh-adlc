@@ -137,6 +137,7 @@
               "covered-drift",
               "covered-changed",
               "feature-tree-dirty",
+              "fresh-settings-invalid",
               "default-branch-unknown",
               "git-too-old",
               "transition-not-allowed",

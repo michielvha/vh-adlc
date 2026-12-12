@@ -259,7 +259,11 @@ No paid API is called. Keep the host's approval prompts on, paid-provider creden
 every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>`
 tools. The run asks you to confirm this before any request. Do not confirm while `/mcp` is still
 loading or unavailable. Response headers are not checked, and a redirected robots.txt leaves its origin
-a coverage gap. See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
+a coverage gap.
+
+Assessment runs also check AI-search provider crawler rules, bounded diagnostic homepage probes (detecting WAF blocks such as HTTP 403 while respecting `robots.txt` disallows), entity and JSON-LD alignment, answer-first positioning, optional `llms.txt` and IndexNow readiness, and a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
+
+See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
 [compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.
 
 ## Reserve a feature while you work
@@ -350,3 +354,7 @@ It needs a local draw.io Desktop executable and a graphical environment, Bun, `x
 no-replace support, the local XML schema and provider shape assets with their expected SHA-256 digests.
 The [diagram procedure](../../plugins/vh-adlc/references/diagram.md) details the inputs and the export
 command.
+
+For an interactive diagram that readers can explore offline, use the bundled
+[Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md). It takes a JSON
+diagram with references to a pinned source revision and produces standalone HTML.
