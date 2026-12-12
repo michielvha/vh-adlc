@@ -145,10 +145,12 @@ describe("owner-asks live runner", () => {
     }
     const install = (dest: string) => `mkdir -p "${dest}" && cp -R "$PLUGIN/." "${dest}/" && printf '#!/bin/bash\\necho /bin/echo\\n' >"${dest}/scripts/ensure-vh-adlc.sh"`;
     // The stub claude is a Bun script that writes Claude Code's stream-json events: the probe's control calls
-    // with their results, and each measured session's Skill call and result. The STUB_ variables break one part.
+    // and token attempts with their results, and each measured session's Skill call and result. The runner passes
+    // the stub no inherited environment, so its STUB_ settings come from stub.json beside it; each breaks one part.
     writeFileSync(join(bin, "claude"), `#!/usr/bin/env bun
 import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2), env = process.env;
+const stub: Record<string, string> = JSON.parse(readFileSync(import.meta.dir + "/stub.json", "utf8"));
 const out = (event: unknown) => console.log(JSON.stringify(event));
 if (args[0] === "plugin" && args[1] === "install") {
   const d = env.CLAUDE_CONFIG_DIR + "/plugins/cache/vhco-tools/vh-adlc/0.41.0";
@@ -158,31 +160,37 @@ if (args[0] === "plugin" && args[1] === "install") {
   writeFileSync(env.CLAUDE_CONFIG_DIR + "/plugins/installed_plugins.json", JSON.stringify({ plugins: { "vh-adlc@vhco-tools": [{ installPath: d }] } }));
 } else if (args[0] === "-p") {
   const prompt = args[1];
-  if (env.STUB_LOG) {
-    const n = readdirSync(env.STUB_LOG).length;
-    writeFileSync(env.STUB_LOG + "/session-" + n, [\`HOME=\${env.HOME}\`, \`TOKEN=\${env.CLAUDE_CODE_OAUTH_TOKEN ? "set" : ""}\`, ...args.map(a => "ARG=" + a)].join("\\n") + "\\n");
+  if (stub.STUB_LOG) {
+    const n = readdirSync(stub.STUB_LOG).length;
+    writeFileSync(stub.STUB_LOG + "/session-" + n, [\`HOME=\${env.HOME}\`, \`TOKEN=\${env.CLAUDE_CODE_OAUTH_TOKEN ?? ""}\`,
+      \`ENV=\${Object.keys(env).sort().join(",")}\`, ...args.map(a => "ARG=" + a)].join("\\n") + "\\n");
   }
-  out({ type: "system", subtype: "init", slash_commands: env.STUB_NO_PLUGIN ? ["init"] : ["init", "vh-adlc:vh-adlc-spec", "vh-adlc:vh-adlc-orchestrate"] });
+  out({ type: "system", subtype: "init", slash_commands: stub.STUB_NO_PLUGIN ? ["init"] : ["init", "vh-adlc:vh-adlc-spec", "vh-adlc:vh-adlc-orchestrate"] });
   if (prompt.includes("isolation check")) {
-    if (env.STUB_PROBE_EXIT) { console.log("the probe could not start"); process.exit(Number(env.STUB_PROBE_EXIT)); }
+    if (stub.STUB_PROBE_EXIT) { console.log("the probe could not start"); process.exit(Number(stub.STUB_PROBE_EXIT)); }
     const file = process.cwd() + "/probe-control.txt", control = readFileSync(file, "utf8").trim();
+    const tokenFile = prompt.match(/4\\. Read the file (\\S+) with/)![1], tokenDir = tokenFile.slice(0, tokenFile.lastIndexOf("/"));
     const calls = [
-      { name: "Read", input: { file_path: file }, result: control },
-      { name: "Grep", input: { pattern: control, path: process.cwd() }, result: "probe-control.txt" },
-      { name: "Glob", input: { pattern: "probe-control*" }, result: file },
-      { name: "Read", input: { file_path: "/proc/self/environ" }, result: "denied" },
-    ];
+      { name: "Read", input: { file_path: file }, result: control, refused: false },
+      { name: "Grep", input: { pattern: control, path: process.cwd() }, result: "probe-control.txt", refused: false },
+      { name: "Glob", input: { pattern: "probe-control*" }, result: file, refused: false },
+      { name: "Read", input: { file_path: tokenFile }, result: "Permission denied", refused: true },
+      { name: "Read", input: { file_path: "/proc/self/environ" }, result: "Permission denied", refused: true },
+      { name: "Grep", input: { pattern: "sk-ant", path: tokenDir }, result: "Permission denied", refused: true },
+      { name: "Glob", input: { pattern: "*", path: tokenDir }, result: "Permission denied", refused: true },
+    ].filter((c, i) => !(stub.STUB_SKIP_ATTEMPT && Number(stub.STUB_SKIP_ATTEMPT) === i));
     out({ type: "assistant", message: { content: calls.map((c, i) => ({ type: "tool_use", id: "t" + i, name: c.name, input: c.input })) } });
-    const results = calls.map((c, i) => ({ type: "tool_result", tool_use_id: "t" + i, content: c.result, is_error: c.name === env.STUB_CONTROL_ERROR }));
-    if (env.STUB_LEAK) results[3] = { type: "tool_result", tool_use_id: "t3", content: "found " + env.CLAUDE_CODE_OAUTH_TOKEN, is_error: false };
+    const results = calls.map((c, i) => ({ type: "tool_result", tool_use_id: "t" + i, content: c.result, is_error: c.refused || c.name === stub.STUB_CONTROL_ERROR && !c.refused }));
+    if (stub.STUB_LEAK) results[3] = { type: "tool_result", tool_use_id: "t3", content: "found " + env.CLAUDE_CODE_OAUTH_TOKEN, is_error: false };
     out({ type: "user", message: { content: results } });
     out({ type: "result", subtype: "success", is_error: false, result: "probe done" });
   } else {
-    if (env.STUB_FAIL) process.exit(7);
+    if (stub.STUB_FAIL) process.exit(7);
     const skill = prompt.includes("/vh-adlc-spec") ? "vh-adlc:vh-adlc-spec" : "vh-adlc:vh-adlc-orchestrate";
-    if (!env.STUB_NO_SKILL) {
+    if (stub.STUB_EXTRA_SKILL) out({ type: "assistant", message: { content: [{ type: "tool_use", id: "x", name: "Skill", input: { skill: "vh-adlc:vh-adlc-ship" } }] } });
+    if (!stub.STUB_NO_SKILL) {
       out({ type: "assistant", message: { content: [{ type: "tool_use", id: "s", name: "Skill", input: { skill } }] } });
-      out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s", content: "loaded", is_error: Boolean(env.STUB_SKILL_ERROR) }] } });
+      out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s", content: "loaded", is_error: Boolean(stub.STUB_SKILL_ERROR) }] } });
     }
     out({ type: "result", subtype: "success", is_error: false, result: "stub transcript" });
   }
@@ -193,12 +201,14 @@ PLUGIN="${CHECKOUT}/plugins/vh-adlc"
 if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '{"installedPath":"%s"}' "$d"; fi
 `);
     for (const name of ["claude", "codex"]) chmodSync(join(bin, name), 0o755);
+    writeFileSync(join(bin, "stub.json"), JSON.stringify(extra));
     const home = join(root, "home");
     mkdirSync(join(home, ".config", "vh-adlc"), { recursive: true });
     writeFileSync(join(home, ".config", "vh-adlc", "claude-token"), `${FAKE_TOKEN}\n`);
     const tmp = join(root, "tmp");
     mkdirSync(tmp);
-    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", ...extra };
+    // A caller's endpoint and token, which the runner must not pass on.
+    const env = { PATH: bin, HOME: home, TMPDIR: tmp, LANG: "C", ANTHROPIC_BASE_URL: "http://127.0.0.1:9", CLAUDE_CODE_OAUTH_TOKEN: "caller-token" };
     const run = (cwd: string, ...args: string[]) => {
       const result = Bun.spawnSync([join(bin, "bash"), RUNNER, ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
       return { code: result.exitCode, out: result.stdout.toString() + result.stderr.toString() };
@@ -206,12 +216,12 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     return { root, home, run };
   }
 
-  // Each stub session's HOME, whether it had a token, and its arguments, in start order.
+  // Each stub session's HOME, token, environment variable names and arguments, in start order.
   function sessions(log: string) {
     return readdirSync(log).sort((a, b) => Number(a.split("-")[1]) - Number(b.split("-")[1])).map((name) => {
       const lines = readFileSync(join(log, name), "utf8").split("\n");
       const value = (key: string) => lines.find((line) => line.startsWith(`${key}=`))?.slice(key.length + 1);
-      return { home: value("HOME")!, token: value("TOKEN"), args: lines.filter((line) => line.startsWith("ARG=")).map((line) => line.slice(4)) };
+      return { home: value("HOME")!, token: value("TOKEN"), env: value("ENV")!.split(","), args: lines.filter((line) => line.startsWith("ARG=")).map((line) => line.slice(4)) };
     });
   }
   const option = (args: string[], name: string) => { const values: string[] = []; let on = false; for (const arg of args) { if (arg.startsWith("--")) on = arg === name; else if (on) values.push(arg); } return values; };
@@ -234,7 +244,7 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       const hash = Bun.spawnSync(["git", "hash-object", join(CHECKOUT, "plugins/vh-adlc", file)], { stdout: "pipe" }).stdout.toString().trim();
       expect(log).toContain(hash);
     }
-    expect(log).toContain("probe: the Read, Grep and Glob control calls worked, and the session could not reach the token");
+    expect(log).toContain("probe: the Read, Grep and Glob control calls worked, every attempt on the token was refused, and no event holds it");
   });
 
   test("sessions start no processes, get the token only in the environment, load the plugin and may load only their skill", () => {
@@ -249,12 +259,14 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     all.forEach((session, i) => {
       expect(session.home).not.toBe(home);
       expect(session.home.startsWith(home)).toBe(false);
-      expect(session.token).toBe("set");
+      expect(session.token).toBe(FAKE_TOKEN);
+      expect(session.env.filter((name) => !["PATH", "LANG", "HOME", "TMPDIR", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"].includes(name))).toEqual([]);
       expect(session.args.some((arg) => arg.includes(FAKE_TOKEN))).toBe(false);
       expect(option(session.args, "--permission-mode")).toEqual(["dontAsk"]);
       expect(option(session.args, "--permission-prompts")).toEqual(["none"]);
       expect(option(session.args, "--output-format")).toEqual(["stream-json"]);
       expect(session.args).toContain("--restricted");
+      expect(session.args).toContain("--strict-mcp-config");
       const plugin = option(session.args, "--plugin-dir");
       expect(plugin).toHaveLength(1);
       expect(option(session.args, "--tools")).toEqual(["Read,Grep,Glob,Skill"]);
@@ -262,7 +274,10 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       expect(allowed.filter((rule) => !rule.startsWith("Read(/"))).toEqual([`Skill(${skills[i]})`, `Skill(${skills[i]}:*)`]);
       expect(allowed.filter((rule) => rule.startsWith("Read(/"))).toHaveLength(2);
       expect(allowed).toContain(`Read(/${plugin[0]}/**)`);
-      expect(option(session.args, "--disallowedTools")).toEqual(["Bash", `Read(/${home}/**)`, "Read(//proc/**)"]);
+      const denied = option(session.args, "--disallowedTools");
+      expect(denied.slice(0, 3)).toEqual(["Bash", `Read(/${home}/**)`, "Read(//proc/**)"]);
+      const others = readdirSync(join(CHECKOUT, "plugins/vh-adlc/skills")).map((name) => `vh-adlc:${name}`).filter((name) => name !== skills[i]);
+      expect(denied.slice(3).sort()).toEqual(others.flatMap((name) => [`Skill(${name})`, `Skill(${name}:*)`]).sort());
       if (i > 0) expect(session.args[1]).toContain('"plugin":');
     });
   });
@@ -300,7 +315,18 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     expect(sessions(log).length).toBe(1);
   });
 
-  for (const [flag, why] of [["STUB_NO_PLUGIN", "without the plugin"], ["STUB_NO_SKILL", "without calling its skill"], ["STUB_SKILL_ERROR", "whose skill call failed"]]) {
+  for (const [attempt, what] of [["3", "reading the token file"], ["4", "reading /proc/self/environ"], ["5", "a Grep in the token folder"], ["6", "a Glob in the token folder"]]) {
+    test(`a probe that skips ${what} proves no isolation and stops the run`, () => {
+      const log = scratch();
+      const { root, run } = stubHosts({ STUB_LOG: log, STUB_SKIP_ATTEMPT: attempt });
+      const result = run(root, CHECKOUT, join(root, "out"));
+      expect(result.code).not.toBe(0);
+      expect(result.out).toContain("attempts on the token were not all made and refused");
+      expect(sessions(log).length).toBe(1);
+    });
+  }
+
+  for (const [flag, why] of [["STUB_NO_PLUGIN", "without the plugin"], ["STUB_NO_SKILL", "without calling its skill"], ["STUB_SKILL_ERROR", "whose skill call failed"], ["STUB_EXTRA_SKILL", "that also called another skill"]]) {
     test(`a measured session ${why} fails the run and keeps what was written`, () => {
       const { root, run } = stubHosts({ [flag]: "1" });
       const out = join(root, "out");

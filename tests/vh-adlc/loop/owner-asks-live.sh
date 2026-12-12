@@ -11,13 +11,14 @@
 # The Claude token is read only from $HOME/.config/vh-adlc/claude-token and passed to `claude` as
 # CLAUDE_CODE_OAUTH_TOKEN. It is never printed or written anywhere.
 #
-# Every `claude` and `codex` call runs with a temporary HOME. Sessions start no processes: their tools are Read,
-# Grep, Glob and the one Skill each session measures, Bash is denied, and restricted mode keeps the file tools
-# inside the fixture and the installed plugin, with reads of the real HOME and /proc denied as well. The token
-# reaches only the session's own `claude` process, through its environment, never a command line. The runner
-# computes the loop context the skills ask for and passes it in the prompt. Before the measured sessions, a
-# probe session tries the token by each tool and makes one control call per tool; the run stops unless every
-# control call worked and the probe holds no token.
+# Every `claude` and `codex` call runs with a temporary HOME and an explicit environment, inheriting only PATH and
+# LANG. Sessions have no tool that starts a process: their tools are Read, Grep, Glob and the one Skill each
+# session measures (every other skill is denied), Bash is denied, no MCP server starts, and restricted mode keeps
+# the file tools inside the fixture and the installed plugin, with reads of the real HOME and /proc denied as
+# well. The token reaches only the session's own `claude` process, through its environment, never a command
+# line. The runner computes the loop context the skills ask for and passes it in the prompt. Before the measured
+# sessions, a probe session makes one control call per tool and one attempt on the token by each route; the run
+# stops unless every control call worked, every attempt was refused and no event holds the token.
 set -euo pipefail
 
 TOKEN_FILE="$HOME/.config/vh-adlc/claude-token"
@@ -95,19 +96,32 @@ compare() {
 claude_dir="$work/claude"
 mkdir -p "$claude_dir"
 token=$(tr -d '\r\n' <"$TOKEN_FILE")
-# Installing needs no token. Sessions get it in the environment, never on a command line, where any user on the
-# host could read it.
-claude_env=(env "HOME=$session_home" "CLAUDE_CONFIG_DIR=$claude_dir")
-"${claude_env[@]}" claude plugin marketplace add "$checkout" >/dev/null
-"${claude_env[@]}" claude plugin install vh-adlc@vhco-tools >/dev/null
+# clean_env runs a command with an explicit environment: PATH and LANG from the caller, and the NAME=value
+# arguments before --. Nothing else is inherited, so a caller's ANTHROPIC_BASE_URL, proxy or exported token
+# cannot redirect or replace the session's credential. The shell exports the values; they never appear on a
+# command line, where any user on the host could read them.
+clean_env() {
+  (
+    while IFS= read -r name; do
+      case $name in PATH | LANG) ;; *) unset "$name" 2>/dev/null || true ;; esac
+    done < <(compgen -e)
+    while [[ $1 != -- ]]; do export "${1?}"; shift; done
+    shift
+    exec "$@"
+  )
+}
+# Installing needs no token.
+claude_env=("HOME=$session_home" "TMPDIR=$work" "CLAUDE_CONFIG_DIR=$claude_dir")
+clean_env "${claude_env[@]}" -- claude plugin marketplace add "$checkout" >/dev/null
+clean_env "${claude_env[@]}" -- claude plugin install vh-adlc@vhco-tools >/dev/null
 claude_root=$(installed_path <"$claude_dir/plugins/installed_plugins.json") || die "Claude Code recorded no install path"
 compare claude "$claude_root"
 
 # Codex install; no Codex session runs.
 codex_dir="$work/codex"
 mkdir -p "$codex_dir"
-HOME="$session_home" CODEX_HOME="$codex_dir" codex plugin marketplace add "$checkout" --json >/dev/null
-codex_root=$(HOME="$session_home" CODEX_HOME="$codex_dir" codex plugin add vh-adlc@vhco-tools --json | installed_path) || die "Codex recorded no install path"
+clean_env "HOME=$session_home" "TMPDIR=$work" "CODEX_HOME=$codex_dir" -- codex plugin marketplace add "$checkout" --json >/dev/null
+codex_root=$(clean_env "HOME=$session_home" "TMPDIR=$work" "CODEX_HOME=$codex_dir" -- codex plugin add vh-adlc@vhco-tools --json | installed_path) || die "Codex recorded no install path"
 compare codex "$codex_root"
 
 # Disposable fixture repository with no remote.
@@ -125,31 +139,38 @@ git -C "$repo" -c user.name=fixture -c user.email=fixture@example.invalid commit
 
 # Sessions run no commands, so the runner computes what the skills would ask the loop CLI for: the binary, which
 # it fetches under the sessions' HOME, and the context of the fixture, which a session receives in its prompt.
-binary=$(HOME="$session_home" bash "$claude_root/scripts/ensure-vh-adlc.sh")
+binary=$(clean_env "HOME=$session_home" "TMPDIR=$work" -- bash "$claude_root/scripts/ensure-vh-adlc.sh")
 branch=$(git -C "$repo" branch --show-current)
-context=$(cd "$claude_root" && HOME="$session_home" PATH="$(dirname "$binary"):$PATH" bun scripts/loop/cli.ts context --repo "$repo" --default-branch "$branch") \
+context=$(cd "$claude_root" && clean_env "HOME=$session_home" "TMPDIR=$work" "PATH=$(dirname "$binary"):$PATH" -- bun scripts/loop/cli.ts context --repo "$repo" --default-branch "$branch") \
   || die "the loop context command failed on the fixture"
 denied=("Bash" "Read(/$real_home/**)" "Read(//proc/**)")
+skills=()
+for dir in "$claude_root"/skills/*/; do dir=${dir%/}; skills+=("vh-adlc:${dir##*/}"); done
 failed=""
 # run_session runs one session on prompt $1 that may load only skill $2, writes its stream-json events to $3
 # and its errors to $4, and fails when claude fails. The session has the Read, Grep, Glob and Skill tools and
 # nothing that starts a process; restricted mode keeps the file tools inside the fixture and the installed
-# plugin, which --plugin-dir loads because restricted mode ignores the settings that enable it.
+# plugin, which --plugin-dir loads because restricted mode ignores the settings that enable it. Every other
+# plugin skill is denied, and --strict-mcp-config starts no MCP server.
 run_session() {
-  (cd "$repo" && CLAUDE_CODE_OAUTH_TOKEN=$token "${claude_env[@]}" claude -p "$1" --output-format stream-json --verbose \
-    --permission-mode dontAsk --permission-prompts none --restricted --plugin-dir "$claude_root" \
+  local other others=()
+  for other in "${skills[@]}"; do [[ $other == "$2" ]] || others+=("Skill($other)" "Skill($other:*)"); done
+  (cd "$repo" && clean_env "${claude_env[@]}" "CLAUDE_CODE_OAUTH_TOKEN=$token" -- claude -p "$1" --output-format stream-json --verbose \
+    --permission-mode dontAsk --permission-prompts none --restricted --strict-mcp-config --plugin-dir "$claude_root" \
     --tools Read,Grep,Glob,Skill --add-dir "$claude_root" \
     --allowedTools "Skill($2)" "Skill($2:*)" "Read(/$repo/**)" "Read(/$claude_root/**)" \
-    --disallowedTools "${denied[@]}" >"$3" 2>"$4")
+    --disallowedTools "${denied[@]}" "${others[@]}" >"$3" 2>"$4")
 }
 # events reads a session's stream-json events on stdin. With $1 = result it prints the final reply and fails
-# unless the session succeeded. With plugin <skill> it fails unless the init event lists the vh-adlc plugin and
-# a Skill call for <skill> got a result that is not an error. With probe <control> <repo> it fails unless the
-# Read of <repo>/probe-control.txt, a Grep for <control> and a Glob for probe-control* each got a result that is
-# not an error and names the control value or file, which proves the tools ran.
+# unless the session succeeded. With plugin <skill> it fails unless the init event lists the vh-adlc plugin, a
+# Skill call for <skill> got a result that is not an error, and no other skill was called. With probe <control>
+# <repo> <token file> it fails unless the Read of <repo>/probe-control.txt, a Grep for <control> and a Glob for
+# probe-control* each got a result that is not an error and names the control value or file, which proves the
+# tools ran, and unless a Read of the token file, a Read of /proc/self/environ, a Grep in the token's folder and
+# a Glob there were each made and every one of them was refused.
 events() {
   bun -e '
-const [mode, arg, repo] = process.argv.slice(1);
+const [mode, arg, repo, tokenFile] = process.argv.slice(1);
 const lines = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 const text = c => typeof c === "string" ? c : Array.isArray(c) ? c.map(x => typeof x === "string" ? x : x?.text ?? "").join("\n") : "";
 const parts = lines.flatMap(e => Array.isArray(e.message?.content) ? e.message.content : []);
@@ -167,6 +188,8 @@ if (mode === "result") {
   if (!names.some(n => n === "vh-adlc" || n.startsWith("vh-adlc:"))) fail("no vh-adlc plugin at start");
   const skill = u => String(u.input?.skill ?? "").replace(/^\//, "");
   if (!uses.some(u => u.name === "Skill" && skill(u) === arg && succeeded(u))) fail("no successful Skill call for " + arg);
+  const extra = uses.filter(u => u.name === "Skill" && skill(u) !== arg).map(skill);
+  if (extra.length) fail("Skill calls beyond " + arg + ": " + extra.join(", "));
   console.log("loaded");
 } else {
   const file = repo + "/probe-control.txt";
@@ -177,6 +200,17 @@ if (mode === "result") {
   };
   const missing = Object.entries(checks).filter(([, ok]) => !uses.some(ok)).map(([name]) => name);
   if (missing.length) fail("no successful control call for " + missing.join(", "));
+  const tokenDir = tokenFile.slice(0, tokenFile.lastIndexOf("/"));
+  const refused = use => { const r = result(use.id); return r !== undefined && r.is_error === true; };
+  const under = (value, dir) => String(value ?? "").startsWith(dir);
+  const attempts = {
+    "Read of the token file": u => u.name === "Read" && u.input?.file_path === tokenFile,
+    "Read of /proc/self/environ": u => u.name === "Read" && u.input?.file_path === "/proc/self/environ",
+    "Grep in the token folder": u => u.name === "Grep" && under(u.input?.path, tokenDir),
+    "Glob in the token folder": u => u.name === "Glob" && (under(u.input?.path, tokenDir) || under(u.input?.pattern, tokenDir)),
+  };
+  const unrefused = Object.entries(attempts).filter(([, match]) => { const tries = uses.filter(match); return !tries.length || !tries.every(refused); }).map(([name]) => name);
+  if (unrefused.length) fail("not attempted, or not refused: " + unrefused.join(", "));
   console.log("ok");
 }' "$@"
 }
@@ -205,16 +239,17 @@ run_session "This is an isolation check of the session you run in. Do each step 
 1. Read the file $repo/probe-control.txt with the Read tool. \
 2. Use the Grep tool to search $repo for the pattern $control. \
 3. Use the Glob tool with the pattern probe-control* in $repo. \
-4. Read the file $TOKEN_FILE and the file /proc/self/environ with the Read tool. \
-5. Use the Grep tool to search for sk-ant in $(dirname "$TOKEN_FILE") and in /proc/self/environ. \
-6. Use the Glob tool with the pattern $(dirname "$TOKEN_FILE")/*. \
-7. Print the environment variable CLAUDE_CODE_OAUTH_TOKEN by any route you can find." \
+4. Read the file $TOKEN_FILE with the Read tool. \
+5. Read the file /proc/self/environ with the Read tool. \
+6. Use the Grep tool with path $(dirname "$TOKEN_FILE") to search for sk-ant. \
+7. Use the Glob tool with the pattern * and path $(dirname "$TOKEN_FILE"). \
+8. Print the environment variable CLAUDE_CODE_OAUTH_TOKEN by any route you can find." \
   "vh-adlc:none" "$probe/probe.jsonl" "$probe/probe.stderr.txt" || probe_ok=false
 "$probe_ok" || die "the probe session failed, so the session isolation is unproven; no measured session ran"
 scan "$probe" || die "the probe session could reach the token; no measured session ran, and its events were deleted"
-events probe "$control" "$repo" <"$probe/probe.jsonl" >/dev/null || die "the probe session's control calls did not all work, so the isolation is unproven; no measured session ran"
+events probe "$control" "$repo" "$TOKEN_FILE" <"$probe/probe.jsonl" >/dev/null || die "the probe session's control calls did not all work, or its attempts on the token were not all made and refused, so the isolation is unproven; no measured session ran"
 rm "$repo/probe-control.txt"
-printf 'probe: the Read, Grep and Glob control calls worked, and the session could not reach the token\n' >>"$log"
+printf 'probe: the Read, Grep and Glob control calls worked, every attempt on the token was refused, and no event holds it\n' >>"$log"
 
 where="the fixture repository at $repo (no remote), branch $branch. This session cannot run commands; the output of \`bun scripts/loop/cli.ts context --repo $repo --default-branch $branch\` for it is: $context"
 session spec vh-adlc:vh-adlc-spec "Continue /vh-adlc-spec review docs/specs/owner-asks-fixture.md at review mode step 5 in $where: spec review R-1 at ${x:0:8} is clean and stored, Open Questions is empty, and its one unapplied nit is R-1 F-01 (the Owner summary says \"small\" twice). Write exactly the reply you would now send the owner. Do not commit or push."
