@@ -218,10 +218,9 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       directory and keeps the directory and its younger entries; when the matched directory is a mount
       point or held by a process or container, every entry inside is kept.
       Evidence: `go test -count=1 -run TestSiblingsEntries -v ./internal/clean`, `8b0d9413`, pass: only the old entry goes, the archive and its younger entry stay, and a mount at the archive or a process whose cwd is the archive keeps every entry.
-- [x] AC-04: A matching candidate that is or holds the main checkout, holds a registered worktree, is a
+- [ ] AC-04: A matching candidate that is or holds the main checkout, holds a registered worktree, is a
       Git repository with a `.git` entry or a bare Git directory, is a symlink, is held by a process, or is
       younger than its age is kept with its reason, and no file outside the removed candidates changes.
-      Evidence: `go test -count=1 -run TestSiblingsKeep -v ./internal/clean`, `8b0d9413`, pass: a nested clone and a bare Git folder (`git-repository`), a registered worktree (`worktree`), a symlink, a held folder (`in-use`), a young one (`younger`) and a folder holding the main checkout (`repository`) are kept, and a snapshot of the parent shows nothing outside the removed sibling changed.
 - [x] AC-05: A candidate holding an unreadable directory is kept as `unreadable` and not counted; a
       candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the
       rest of the plan is still decided.
@@ -230,10 +229,9 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
       Residual: https://github.com/michielvha/vh-adlc/issues/311
-- [x] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
+- [ ] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
       the section, the flag, when a session passes it and the minimum binary version.
-      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5), `92074390`: 5 pass. The clean reference, clean skill, CLI reference and workflows guide name `vh-adlc clean --dry-run --siblings` as the binary check and none names `--help`; the locked 0.49.0 binary answers that command with `usage` (`flag provided but not defined: -siblings`), as the guides say an older binary does.
 - [x] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
       Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), after merging main: all pass; both manifests `0.51.0`, main `0.50.0` (main took `0.50.0` for another feature while this one was built).
 - [x] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
@@ -295,6 +293,9 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 
 None. The owner answered Q1 to Q4 on 2026-12-12 with B, A, A, A; the answers are folded into the Owner
 summary, Scope and Design.
+- [x] T18 `internal/clean/siblings_test.go`, `internal/clean/siblings.go` - a matching symlink to the temp base is kept as `symlink`: the temp base check resolves the entry's parent, not the entry; `go test -count=1 ./internal/clean` passes (AC-04)
+      Evidence: `TestSiblingsSymlinkToTempBase` failed before the change (`kept [], removed []`) and passes after it; `go test -count=1 ./internal/clean` passes.
+- [ ] T19 `docs/reference/cli.md` - say when a session passes `--siblings`; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
 
 ## Deferred
 
@@ -309,6 +310,7 @@ summary, Scope and Design.
 | 2026-12-12 | R-1 | spec | `6d65f6d8` | n/a | n/a | accepted by owner |
 | 2026-12-12 | R-2 | implementation | `fc4f9f95` | gpt-6.2-sol | procedural | AC-02 to AC-05 and AC-08 to AC-10 met; AC-01, AC-06 and AC-07 not met; 2 should-fix |
 | 2026-12-12 | R-3 | implementation | `5030d32e` | gpt-6.2-sol | procedural | recheck of AC-01, AC-06, AC-07 since `fc4f9f95`: AC-01 met, AC-06 and AC-07 not met; 1 should-fix |
+| 2026-12-12 | R-4 | implementation | `ec88d5e1` | gpt-6.2-sol | procedural | AC-01 to AC-03, AC-05 and AC-08 to AC-10 met; AC-04, AC-06 (residual #311) and AC-07 not met |
 
 ### R-1
 
@@ -500,3 +502,45 @@ SEVERITY: should-fix
 WHERE: Sibling removal with a configured temp base
 EVIDENCE: In an applied fixture, the configured temp base passed through a symlink in an ancestor directory. `Clean` reported a run as `younger` and removed the real directory containing it as a `sibling`. The run was gone from disk. `internal/clean/siblings.go:267` compares the path strings without resolving the alias.
 PROPOSAL: Resolve the configured temp base and candidate ancestry before testing overlap. Add an applied fixture that verifies a run reported as kept remains on disk when the configured base has a symlinked ancestor.
+
+### R-4
+
+CRITERION: AC-01 A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or invalid glob, an age under an hour, a non-boolean `entries` or an unknown key fails as `manifest-invalid`.
+VERDICT: met
+EVIDENCE: `TestManifestSiblings` passed uncached. Independent `Clean` fixtures accepted a valid default-branch manifest and returned `manifest-invalid` for each invalid category, including null and numeric `entries`.
+
+CRITERION: AC-02 In a fixture parent directory, `clean --dry-run` lists an old directory matching a sibling rule under `needs_flag` with `needs --siblings`, and `clean --siblings --dry-run` lists it under `removed` with its size; `clean --siblings` removes it, and a plain `clean` leaves it.
+VERDICT: met
+EVIDENCE: `TestSiblingsFlag` passed uncached. It checked the report and filesystem across all four combinations, including the planned size and the directory's removal only in the applied run with `--siblings`.
+
+CRITERION: AC-03 With `entries: true`, `clean --siblings` removes only the old entries inside the matched directory and keeps the directory and its younger entries; when the matched directory is a mount point or held by a process or container, every entry inside is kept.
+VERDICT: met
+EVIDENCE: `TestSiblingsEntries` passed uncached and removed only the old entry in an unprotected archive. Three independent applied fixtures kept both entries when the archive was listed as a mount point, was a process's working directory, or was a bind source reported by the fixture Docker Engine API.
+
+CRITERION: AC-04 A matching candidate that is or holds the main checkout, holds a registered worktree, is a Git repository with a `.git` entry or a bare Git directory, is a symlink, is held by a process, or is younger than its age is kept with its reason, and no file outside the removed candidates changes.
+VERDICT: not met
+EVIDENCE: `TestSiblingsKeep` passed uncached. In an independent applied fixture, a matching symlink to the configured temp base survived but was absent from `kept`. At `internal/clean/siblings.go:162`, the temp-base check resolves the link and skips it before the code can report the `symlink` reason.
+
+CRITERION: AC-05 A candidate holding an unreadable directory is kept as `unreadable` and not counted; a candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the rest of the plan is still decided.
+VERDICT: met
+EVIDENCE: `TestSiblingsUnremovable` passed uncached as UID 1000 and kept the unreadable candidate with zero bytes. In an independent applied fixture, one file in a candidate was removed before another failed. The run returned `removal-failed` and still removed the unaffected sibling, which supplied all the reported freed bytes.
+
+CRITERION: AC-06 The sibling directory is the main checkout's parent for an ordinary checkout, a linked worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
+VERDICT: not met
+EVIDENCE: `TestSiblingDirectory` and `TestSiblingsUnavailableStillCleans` passed uncached. Independent runs returned `siblings-unavailable` and missed a known old sibling for both a committed ordinary checkout containing only `.git` and a linked worktree whose main checkout uses a separate Git directory. Applied fixtures confirmed that the `/tmp` rules still ran for bare, scanned `/tmp`, and temp-base layouts.
+
+CRITERION: AC-07 `references/loop.md` and `references/maintenance.md` carry the scratch location and container engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe the section, the flag, when a session passes it and the minimum binary version.
+VERDICT: not met
+EVIDENCE: All five tests in `bun test tests/vh-adlc/clean-siblings.test.ts` passed. The loop gives the scratch and engine rules, and maintenance refers to the loop's scratch location. All four guides give `vh-adlc clean --dry-run --siblings` as a capability check, and none names the minimum binary version. The CLI reference also omits when sessions pass the flag. The probe returned unknown-flag `usage` on 0.49.0 and reached the `pid-namespace` host guard on the target build.
+
+CRITERION: AC-08 Both plugin manifests carry the same new version, newer than the default branch's.
+VERDICT: met
+EVIDENCE: Both named Bun manifest checks passed. Direct Git reads showed `0.51.0` in both manifests at the target, up from `0.50.0` in both at the default-branch commit `81fbaaa8` merged into the feature. The clone's `origin/main` ref held `0.43.0`.
+
+CRITERION: AC-09 A candidate replaced between plan and removal is kept with reason `changed`, and the replacement is untouched.
+VERDICT: met
+EVIDENCE: `TestSiblingsChanged` passed uncached. The fixture replaced the planned directory before the removal check, observed `changed` in the report, and read the replacement file back unchanged.
+
+CRITERION: AC-10 The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON report; `siblings-unavailable` is in the published schema.
+VERDICT: met
+EVIDENCE: `TestCleanSiblingsFlag` and `TestSchema` passed uncached. The command test captured the forwarded flag in a stubbed cleanup call and decoded the JSON report. The schema check confirmed `siblings-unavailable` in the published finding-code enum.

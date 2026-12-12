@@ -492,3 +492,24 @@ func TestSiblingsTempBaseThroughSymlink(t *testing.T) {
 		t.Fatalf("the plan removes %s, which holds the temp base reached through %s", holder, link)
 	}
 }
+
+// TestSiblingsSymlinkToTempBase covers R-4 on AC-04: a matching symlink that
+// points at the temp base is kept and reported as a symlink.
+func TestSiblingsSymlinkToTempBase(t *testing.T) {
+	f := newSiblingFixture(t)
+	base := filepath.Join(t.TempDir(), "vh-tmp")
+	f.host.write(filepath.Join(base, "example", "data"), "x", 100*time.Hour)
+	link := filepath.Join(f.parent, "example-maintenance-link-to-base")
+	if err := os.Symlink(base, link); err != nil {
+		t.Fatal(err)
+	}
+	use, err := scanUsage(f.host.files())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sib := Siblings{Dir: f.parent, Main: f.repo.Dir, TempBase: base}
+	plan := planSiblings(f.host.files(), use, sib, []SiblingRule{{Glob: "example-maintenance-*", MaxAge: 72 * time.Hour}}, 0)
+	if kept, ok := itemNamed(plan.Keep, link); !ok || kept.Reason != ReasonSymlink {
+		t.Fatalf("kept %+v, removed %+v: want the link kept as a symlink", plan.Keep, plan.Remove)
+	}
+}

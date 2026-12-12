@@ -264,13 +264,16 @@ func (sib Siblings) protects(dir string) string {
 }
 
 // holdsTempBase reports an entry that is the temp base, sits in it, or holds
-// it, after resolving symlinks on both sides, since the base may be named
-// through a symlinked folder.
+// it, after resolving symlinks in the base and in the entry's parent, since
+// the base may be named through a symlinked folder.
 func (sib Siblings) holdsTempBase(entry string) bool {
 	if sib.TempBase == "" {
 		return false
 	}
-	base, e := resolvedBase(sib.TempBase), resolved(entry)
+	// The entry's own name stays unresolved, so a symlink is judged as a
+	// symlink rather than as what it points at.
+	base := resolvedBase(sib.TempBase)
+	e := filepath.Join(resolved(filepath.Dir(entry)), filepath.Base(entry))
 	return within(e, base) || within(base, e)
 }
 
