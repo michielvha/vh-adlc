@@ -70,30 +70,39 @@ type Committed = { kind: "file"; path: string; blob: string } | { kind: "absent"
  * parent directory. A directory, a submodule or no entry is absent.
  */
 export function committed(repo: string, revision: string, path: string): Committed {
-  // A listed path may be written as ./a/b; Git's tree paths never are.
+  // A listed path may be written as ./a/b; Git's tree paths never are. The listed path itself is read
+  // lexically, as the settings validation reads it; a link target's .. is resolved against the
+  // directories already resolved, as the file system does.
   const normal = posix.normalize(path);
   if (normal === "." || normal === ".." || normal.startsWith("../") || normal.startsWith("/")) return { kind: "absent" };
-  let parts = normal.split("/").filter(part => part !== ""), done: string[] = [], links = 0;
-  for (let i = 0; i < parts.length;) {
-    const prefix = [...done, parts[i]].join("/");
+  let parts = normal.split("/").filter(part => part !== "");
+  const done: string[] = [];
+  let links = 0;
+  while (parts.length) {
+    const [part, ...rest] = parts;
+    parts = rest;
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (!done.length) return { kind: "escape" };
+      done.pop();
+      continue;
+    }
+    const prefix = [...done, part].join("/");
     const listed = git(repo, ["--literal-pathspecs", "ls-tree", "-z", revision, "--", prefix]);
     if (!listed.ok) return { kind: "absent" };
     const record = listed.out.split("\0").map(line => /^(\d+) \w+ ([0-9a-f]+)\t([\s\S]*)$/.exec(line)).find(match => match?.[3] === prefix);
     if (!record) return { kind: "absent" };
-    const [, mode, oid] = record, last = i === parts.length - 1;
+    const [, mode, oid] = record;
     if (mode === "120000") {
       if (++links > MAX_LINKS) return { kind: "escape" };
       const target = git(repo, ["cat-file", "blob", oid]);
       if (!target.ok || target.out.startsWith("/")) return { kind: "escape" };
-      const joined = posix.normalize(posix.join(posix.dirname(prefix), target.out));
-      if (joined === ".." || joined.startsWith("../") || joined.startsWith("/")) return { kind: "escape" };
-      // A target written as dir/ would otherwise leave an empty component.
-      parts = [...joined.split("/").filter(part => part !== "" && part !== "."), ...parts.slice(i + 1)];
-      done = []; i = 0;
+      // The link's own directory is what done already holds; its target continues from there.
+      parts = [...target.out.split("/"), ...parts];
       continue;
     }
-    if (mode === "040000" && !last) { done.push(parts[i]); i++; continue; }
-    if (last && (mode === "100644" || mode === "100755")) return { kind: "file", path: prefix, blob: oid };
+    if (mode === "040000" && parts.length) { done.push(part); continue; }
+    if (!parts.length && (mode === "100644" || mode === "100755")) return { kind: "file", path: prefix, blob: oid };
     return { kind: "absent" };
   }
   return { kind: "absent" };

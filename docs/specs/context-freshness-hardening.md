@@ -241,13 +241,16 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       at that path to a file outside the checkout, and in another case to a file under `.git`, reports
       the entry `unverified` with `read: null` and the outside-the-checkout reason.
       Evidence: AC-03 cases for a symlink to a file outside the checkout and to `.git/HEAD`, each reported `unverified`, `read: null` and the outside reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
+- [x] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
       another case turns its parent directory into a symlink to another directory in the repository,
       reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and
       `current` when the content is unchanged.
-- [ ] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
-- [ ] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The AC-04 cases pass for a file link, a directory link, a `./` path, `guide -> real/`, and, after re-check R-4, `guide -> alias/../docs/` with `alias -> nested/section` (`read` `<tip>:nested/docs/rules.md`, which `git show` prints as `v2`); unchanged links report `current`.
+- [x] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The AC-05 cases pass for `d.md`, `./guide/rules.md`, a directory behind `guide -> real/`, and a directory at `nested/docs/rules.md` behind the chained links, each `removed` with `read: null`.
+- [x] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
       `read: null` and the absent-copy reason.
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The AC-06 cases pass for `b.md`, `./guide/rules.md`, the path behind `guide -> real/`, and the path behind the chained links with `nested/docs/rules.md` deleted locally, each `edited` with `read: null` and the absent reason.
 - [x] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
       list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
       that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
@@ -293,7 +296,8 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: The four cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T7 commit: 43 pass, 0 fail.
 - [x] T8 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - tests first for a symlink target ending in `/` and for `export-ignore` on the `.vh-adlc` directory; then drop empty components in committed resolution and decide export eligibility from the archive itself in both `context` and the review loader (AC-04, AC-05, AC-06, AC-08; R-3 F-01)
       Evidence: The four cases failed at the test commit (the AC-06 fixture was then corrected so only the tip's settings list the file, and still fails without the fix); after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T8 commit: 47 pass, 0 fail; the new cases fail with the previous `freshness.ts`.
-- [ ] T9 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - tests first for a link target that climbs out of another link; then resolve `..` against the resolved components instead of lexically, and limit the export check's archive to the settings path (AC-04, AC-05, AC-06; R-4 F-01)
+- [x] T9 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - tests first for a link target that climbs out of another link; then resolve `..` against the resolved components instead of lexically, and limit the export check's archive to the settings path (AC-04, AC-05, AC-06; R-4 F-01)
+      Evidence: The three chained-link cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The export-ignore cases, including the `.vh-adlc` directory, still pass with the archive limited to the settings path.
 
 ## Open Questions
 

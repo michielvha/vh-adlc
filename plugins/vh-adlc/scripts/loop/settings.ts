@@ -306,9 +306,11 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
 export function exportIgnored(repo: string, commit: string, entry = ".vh-adlc/loop.yaml"): string | null {
   const held = Bun.spawnSync(["git", "cat-file", "-e", `${commit}:${entry}`], { cwd: repo, stdout: "ignore", stderr: "ignore" }).exitCode === 0;
   if (!held) return null;
-  const archive = Bun.spawnSync(["git", "archive", "--format=tar", commit], { cwd: repo, stdout: "pipe", stderr: "ignore" });
+  // Only the settings path is archived, so a large tree is never buffered; export-ignore on the file or
+  // on a parent directory still leaves it out.
+  const archive = Bun.spawnSync(["git", "archive", "--format=tar", commit, "--", entry], { cwd: repo, stdout: "pipe", stderr: "ignore" });
   const listed = Bun.spawnSync(["tar", "-t"], { stdin: archive.stdout, stdout: "pipe", stderr: "ignore" });
-  if (archive.exitCode !== 0 || listed.exitCode !== 0) return null;
+  if (listed.exitCode !== 0) return null;
   return listed.stdout.toString().split("\n").includes(entry) ? null
     : `invalid loop settings: the settings file at ${commit} is excluded from git archive (export-ignore)`;
 }
