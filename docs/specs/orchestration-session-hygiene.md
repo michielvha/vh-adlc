@@ -272,15 +272,18 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
       Evidence: `tests/vh-adlc/check.test.ts` at `03592bb3`: the session hygiene sentence check matches all 26 listed IDs verbatim in their sections; the old S-20 wording, an S-78 without the ready message, and removing S-84, S-85 or S-86 each report exactly that ID. Full plugin suite `bun test tests/vh-adlc --parallel=4 --timeout 60000` under Bun 1.4.5, Linux, at `b7abf650`: 5031 pass, 30 skip, 1 fail (the owner-asks fixture pin, fixed in `03592bb3`); at `03592bb3` `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts`: 102 pass, 0 fail. Limitations: text checks only; the live scenario is D-01.
 - [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
       Evidence: the same run: the three glossary rows, including the revised Pending owner conversation row, are verbatim in `## Glossary`. Limitations: none beyond AC-01's.
-- [x] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+- [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+      R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the eleven fields are lines of the project procedure list and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
 - [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
       Evidence: recorded comparison with `origin/main` fetched at `6d65f6d8`: both manifests read 0.49.0 there and 0.50.0 on the branch: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
-- [x] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+      R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the Handoff paragraph holds all six whole-statement bounds and the row the whole grant clause; removing each bound reports that bound, and each weakening fails the check: the ledger record made optional (two wordings), the ready message removed, "any orchestrator" for the same orchestrator, the recorded operation replaced by the one `status` reports, the resolved-conventions condition removed, and two exclusions of the handover from the row's grant. Before the reference change at `e5f47edb` these tests failed (82 pass, 10 fail). Limitations: text checks; the reservation helper itself does not link the operation to the archived session (Scope).
 - [x] AC-06: The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
       Evidence: the same run: `AGENTS.md` and `plugins/vh-adlc/knowledge.md` both pin `bde4301e1da4e73f3fb564a1323dcaa6310819f0`. Recorded in a `vhco-pro/docs` clone: `git merge-base --is-ancestor bde4301 bde4301e1da4e73f3fb564a1323dcaa6310819f0` succeeds and `conventions/delivery.md` there contains `orchestration handover`; `vh-adlc fresh` (0.49.0 binary) on this document reports `knowledge.revision` `bde4301e1da4e73f3fb564a1323dcaa6310819f0` from the repository pin. Limitations: none.
-- [x] AC-07: `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+- [ ] AC-07: `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+      R-4 at `2b5b31be`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the guide's Status passes section states the suspended-work interval and the admission check and no longer says "as soon as one clears"; Plugin upgrades: suspend and resume names suspension without an archive approval and the orchestration handover, and no longer has the owner hand over in the replacement session. Limitations: prose checks; the site build passed at `b7abf650`.
 
 ## Test Plan
@@ -332,6 +335,7 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 | 2026-12-11 | R-2 | implementation | `ba636dec` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 untested; 4 should-fix |
 | 2026-12-12 | R-3 | spec | `e47b6051` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
 | 2026-12-12 | R-3 | spec | `f0b7f4b0` | n/a | n/a | accepted by owner |
+| 2026-12-12 | R-4 | implementation | `2b5b31be` | gpt-6.2-sol | procedural | AC-01, AC-02, AC-04, AC-06 met; AC-03, AC-05, AC-07 untested; 3 should-fix |
 
 ### R-1
 
@@ -512,6 +516,57 @@ SEVERITY: nit
 WHERE: Follow-up after implementation review R-2. Design, Upgrade, rollback and delivery.
 EVIDENCE: The delivery plan says the follow-up merge will keep every commit in the Review Log in main's history. GitHub's comparison of `d3b14d17` to the #300 landing commit `422c02ce` reports diverged histories. A merge of the follow-up preserves its own reviewed commits and leaves the historical R-1 target outside that ancestry. [GitHub commit comparison](https://github.com/michielvha/vh-adlc/compare/d3b14d17...422c02ce)
 PROPOSAL: Limit the reachability promise to the follow-up's review commits and retain R-1 as a historical record.
+
+### R-4
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts` passed all 102 tests on Bun 1.4.5 at `2b5b31be`. The checker matched all 26 required sentences verbatim under their named headings. I stopped the broader suite after repeated triage confinement failures. The YAML confinement check also failed at the merge base `6d65f6d8`.
+
+CRITERION: AC-02 The reference's glossary carries this document's three glossary rows verbatim.
+VERDICT: met
+EVIDENCE: The package checker at `2b5b31be` found all three exact rows under `## Glossary` and detected each row's deletion.
+
+CRITERION: AC-03 The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+VERDICT: untested
+EVIDENCE: The field and incident checks passed at `2b5b31be`. In a scratch copy, `bun test tests/vh-adlc/check.test.ts -t 'session hygiene AC-03'` still passed all three checks with an empty Rules cell and the seven IDs mentioned only as examples in the incident description. The checks accept a row with no rule mapping.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's.
+VERDICT: met
+EVIDENCE: `git ls-remote` identified upstream `main` at `77ddb4ec`. Reading both manifests there returned `0.49.1`. Both manifests at `2b5b31be` returned `0.50.0`, the next minor version.
+
+CRITERION: AC-05 `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+VERDICT: untested
+EVIDENCE: Both authority checks passed at `2b5b31be`. In a scratch copy, I broadened the handover to include sessions taken over under Close-out. `bun test tests/vh-adlc/check.test.ts -t 'session hygiene AC-05'` still passed both checks, leaving the suspension-only bound unguarded.
+
+CRITERION: AC-06 The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
+VERDICT: met
+EVIDENCE: Both files at `2b5b31be` pin `bde4301e1da4e73f3fb564a1323dcaa6310819f0`. `vh-adlc fresh` resolved it from `AGENTS.md`, and `vh-adlc knowledge` resolved the same revision from the plugin pin in a scratch repository without a repository pin. The cached `conventions/delivery.md:106` names the orchestration handover under One writer per feature.
+
+CRITERION: AC-07 `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+VERDICT: untested
+EVIDENCE: The guide check passed at `2b5b31be`. In a scratch copy, I changed the guide and its diagram to require a second owner handoff even for an eligible replacement. `bun test tests/vh-adlc/check.test.ts -t 'session hygiene AC-07'` still passed because the guide retained the phrase `orchestration handover`.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md`, Status pass and Communication and stops
+EVIDENCE: Line 162 checks the ledger for an owner answer. Line 213 records the answer on the work-item issue when one exists. A suspended item can stay blocked after its owner has answered.
+PROPOSAL: Record the answer comment's link in the suspended item's ledger entry and have the status pass check the linked answer.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md`, Admission
+EVIDENCE: Line 83 counts sessions with runnable work. Line 89 reserves a slot for a replacement waiting for its ready message. With two runnable sessions and one replacement waiting, counting only runnable work can admit a fourth slot holder under the default cap of three.
+PROPOSAL: Count occupied slots from admission through confirmed suspension or archive. When a blocker clears, let a session continue in the slot it already holds.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/concepts/orchestration.md`, Close-out
+EVIDENCE: The guide at line 165 lists only finished work and takeover as ways a session can end. `plugins/vh-adlc/references/orchestrate.md:275` gives suspension its own archive rule so unfinished work can resume from a recorded handoff.
+PROPOSAL: Add suspension to the Close-out section and state the ledger and worktree preservation conditions.
 
 ## Sources
 
