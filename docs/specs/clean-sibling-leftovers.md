@@ -206,32 +206,42 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or
+- [x] AC-01: A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or
       invalid glob, an age under an hour, a non-boolean `entries` or an unknown key fails as
       `manifest-invalid`.
-- [ ] AC-02: In a fixture parent directory, `clean --dry-run` lists an old directory matching a sibling
+      Evidence: `go test -count=1 -run TestManifestSiblings -v ./internal/clean`, `8b0d9413`, pass: the valid section parses and its twelve refused forms fail as manifest errors.
+- [x] AC-02: In a fixture parent directory, `clean --dry-run` lists an old directory matching a sibling
       rule under `needs_flag` with `needs --siblings`, and `clean --siblings --dry-run` lists it under
       `removed` with its size; `clean --siblings` removes it, and a plain `clean` leaves it.
-- [ ] AC-03: With `entries: true`, `clean --siblings` removes only the old entries inside the matched
+      Evidence: `go test -count=1 -run TestSiblingsFlag -v ./internal/clean`, `8b0d9413`, pass: a plain dry run lists the old sibling under `needs_flag` with `needs --siblings` and no freed bytes, `--siblings --dry-run` plans it with its size, a plain run leaves it and `--siblings` removes it; a younger and an unmatched sibling stay. Temporary fixtures only.
+- [x] AC-03: With `entries: true`, `clean --siblings` removes only the old entries inside the matched
       directory and keeps the directory and its younger entries; when the matched directory is a mount
       point or held by a process or container, every entry inside is kept.
-- [ ] AC-04: A matching candidate that is or holds the main checkout, holds a registered worktree, is a
+      Evidence: `go test -count=1 -run TestSiblingsEntries -v ./internal/clean`, `8b0d9413`, pass: only the old entry goes, the archive and its younger entry stay, and a mount at the archive or a process whose cwd is the archive keeps every entry.
+- [x] AC-04: A matching candidate that is or holds the main checkout, holds a registered worktree, is a
       Git repository with a `.git` entry or a bare Git directory, is a symlink, is held by a process, or is
       younger than its age is kept with its reason, and no file outside the removed candidates changes.
-- [ ] AC-05: A candidate holding an unreadable directory is kept as `unreadable` and not counted; a
+      Evidence: `go test -count=1 -run TestSiblingsKeep -v ./internal/clean`, `8b0d9413`, pass: a nested clone and a bare Git folder (`git-repository`), a registered worktree (`worktree`), a symlink, a held folder (`in-use`), a young one (`younger`) and a folder holding the main checkout (`repository`) are kept, and a snapshot of the parent shows nothing outside the removed sibling changed.
+- [x] AC-05: A candidate holding an unreadable directory is kept as `unreadable` and not counted; a
       candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the
       rest of the plan is still decided.
-- [ ] AC-06: The sibling directory is the main checkout's parent for an ordinary checkout, a linked
+      Evidence: `go test -count=1 -run TestSiblingsUnremovable -v ./internal/clean`, `8b0d9413`, pass, not as root: a sibling with a 0000 folder is kept `unreadable` with 0 bytes, one with a file in a read-only folder is `removal-failed` and fails the run, and the removable sibling still goes.
+- [x] AC-06: The sibling directory is the main checkout's parent for an ordinary checkout, a linked
       worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
-- [ ] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
+      Evidence: `go test -count=1 -run TestSiblingDirectory -v ./internal/clean`, `8b0d9413`, pass: the main checkout's parent for an ordinary checkout, a linked worktree and a separate Git directory; `siblings-unavailable` reasons for a bare repository, a linked worktree of a separate Git directory, a repository directly in the fake `/tmp` and one inside the fake temp base. `TestSiblingsUnavailableStillCleans` runs a full clean whose repository sits in the scanned folder: it reports `siblings-unavailable`, still removes an old `go-build*` entry, and leaves the matching sibling.
+- [x] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
       the section, the flag, when a session passes it and the minimum binary version.
-- [ ] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
-- [ ] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5), `8b0d9413`: 4 pass.
+- [x] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
+      Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), `8b0d9413`: 89 pass; both manifests `0.50.0`, main `0.49.1`.
+- [x] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
       replacement is untouched.
-- [ ] AC-10: The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON
+      Evidence: `go test -count=1 -run TestSiblingsChanged -v ./internal/clean`, `8b0d9413`, pass: a sibling swapped for a new folder between plan and removal is kept `changed` and the new folder keeps its file.
+- [x] AC-10: The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON
       report; `siblings-unavailable` is in the published schema.
+      Evidence: `go test -count=1 ./cmd/vh-adlc`, `8b0d9413`, pass: `TestCleanSiblingsFlag` sees `--siblings` reach the run and a JSON report printed, and the schema test covers `siblings-unavailable`.
 
 ## Test Plan
 

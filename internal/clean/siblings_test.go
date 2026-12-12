@@ -393,3 +393,27 @@ func TestSiblingsChanged(t *testing.T) {
 		t.Fatalf("the replacement is gone: %v", err)
 	}
 }
+
+// TestSiblingsUnavailableStillCleans covers AC-06's last part: with no sibling
+// directory, clean reports siblings-unavailable and the /tmp rules still run.
+func TestSiblingsUnavailableStillCleans(t *testing.T) {
+	f := newSiblingFixture(t)
+	o := f.options()
+	// The repository's parent is the /tmp clean scans, so no siblings rule runs.
+	o.Files.Tmp = f.parent
+	build := filepath.Join(f.parent, "go-build123")
+	f.host.write(filepath.Join(build, "data"), "x", 48*time.Hour)
+	f.host.age(build, 48*time.Hour)
+	maintenance := f.sibling("example-maintenance-old", 100*time.Hour)
+	o.Siblings = true
+	rep, data := runClean(t, o)
+	if !slices.Contains(codes(rep), report.CodeSiblingsUnavailable) {
+		t.Fatalf("findings %v lack siblings-unavailable", codes(rep))
+	}
+	if _, ok := itemNamed(data.Removed, build); !ok || exists(build) {
+		t.Fatalf("the /tmp rule did not run: removed %+v", data.Removed)
+	}
+	if !exists(maintenance) {
+		t.Fatal("a sibling went although no siblings rule ran")
+	}
+}
