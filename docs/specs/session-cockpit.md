@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Implementation resumed on the claimed branch. Desktop qualification is the first task."
+status_description: "Read-only desktop routes qualified. The Observe view is next."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
@@ -137,7 +137,8 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/cockpit/` - qualify the native panel launch and session binding routes in both desktop clients with two disposable chats per client, and record which owner approval controls the agent cannot exercise (AC-01, AC-06).
+- [x] T1 `tests/vh-adlc/cockpit/` - qualify the native panel launch and session binding routes in both desktop clients with two disposable chats per client, and record which owner approval controls the agent cannot exercise (AC-01, AC-06).
+      Evidence: `tests/vh-adlc/cockpit/macos/verify-pane-ids.sh` matched both native windows' IDs through A, B and back to A, and rejected swapped Codex IDs. The [trial record](../../tests/vh-adlc/cockpit/README.md) records the manual Codex launch, Claude mod and unavailable owner-only controls.
 - [ ] T2 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - build the Observe view and reject missing, stale or mismatched chat bindings in the fixture checks. Render source and age for telemetry and keep unrelated chats out of the panel (AC-01, AC-02).
 - [ ] T3 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - connect the two qualified native views and pass the placement, composer, child-activity, chat-switch and reconnect journeys on both desktop clients (AC-01, AC-02).
 - [ ] T4 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - enforce exact owner approval, origin and authorization checks, one controller per session and bounded receipts. Pass the activity, reconnect, failed-acknowledgement, disable and uninstall checks (AC-05, AC-06).
