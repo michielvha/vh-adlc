@@ -196,6 +196,53 @@ describe("a listed path written with ./ (implementation review R-2)", () => {
   });
 });
 
+describe("a symlink whose target ends in / (implementation re-check R-3)", () => {
+  /** A repository where guide -> real/ holds rules.md at the merge base. */
+  function linked() {
+    const made = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n", "real/rules.md": "v1\n" });
+    link(made.seed, "guide", "real/");
+    write(made.seed, { ".vh-adlc/loop.yaml": settings(["AGENTS.md", "./guide/rules.md"]) });
+    git(made.seed, "add", "-A"); git(made.seed, "commit", "-q", "-m", "link guide"); git(made.seed, "push", "-q", "origin", "main");
+    git(made.clone, "pull", "-q", "--ff-only");
+    return made;
+  }
+
+  test("changed content behind the link reports stale with the resolved path (AC-04)", () => {
+    const { clone, advance } = linked();
+    const tip = advance({ "real/rules.md": "v2\n" });
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "stale", read: `${tip}:real/rules.md` });
+    expect(git(clone, "show", `${tip}:real/rules.md`)).toBe("v2");
+  });
+
+  test("a directory at the resolved path reports removed (AC-05)", () => {
+    const { clone, advance } = linked();
+    advance({ "real/rules.md": null, "real/rules.md/inner.md": "now a directory\n" });
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "removed", read: null });
+  });
+
+  test("a missing local copy has nothing to read (AC-06)", () => {
+    const { clone, advance } = linked();
+    advance({ "other.md": "unrelated\n" });
+    rmSync(join(clone, "real/rules.md"));
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "edited", read: null, reason: ABSENT });
+  });
+});
+
+describe("export-ignore on the settings directory (implementation re-check R-3)", () => {
+  test("a tip that marks .vh-adlc export-ignore reports the error and keeps the local list", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
+    advance({ ".gitattributes": ".vh-adlc export-ignore\n" });
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.error).toMatch(/export-ignore/);
+    expect(json.freshness.settings.read).toBe(".vh-adlc/loop.yaml");
+    expect(json.read).toEqual(["AGENTS.md"]);
+  });
+});
+
 describe("export-ignore on unchanged settings (implementation review R-2)", () => {
   test("a tip that only marks the settings file export-ignore reports the error and keeps the local list (AC-08)", () => {
     const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
