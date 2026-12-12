@@ -323,6 +323,7 @@ summary, Scope and Design.
 | 2026-12-12 | R-1 | spec | `8a55cef8` | n/a | n/a | accepted by owner |
 | 2026-12-12 | R-6 | implementation | `2faf834e` | gpt-6.2-sol | procedural | recheck of AC-05, AC-07, AC-08 since `8a55cef8`: every criterion met but AC-06 (residual #311); 2 should-fix |
 | 2026-12-12 | R-7 | implementation | `7ef97a5e` | gpt-6.2-sol | procedural | recheck of AC-04, AC-05 since `2faf834e`: AC-05 met, AC-04 not met, AC-06 residual #311; no findings |
+| 2026-12-12 | R-8 | implementation | `ea0ac8a0` | gpt-6.2-sol | procedural | recheck of AC-04 since `7ef97a5e`: every criterion met but AC-06 (residual #311); 2 should-fix |
 
 ### R-1
 
@@ -710,3 +711,59 @@ EVIDENCE: `TestSiblingsChanged` passed uncached. Its hook replaced the planned d
 CRITERION: AC-10 The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON report; `siblings-unavailable` is in the published schema.
 VERDICT: met
 EVIDENCE: `TestCleanSiblingsFlag` and `TestSchema` passed uncached. The command test captured the forwarded flag in a stubbed cleanup call and decoded the JSON report. The schema check matched the binary's finding codes to the published enum, which includes `siblings-unavailable`.
+
+### R-8
+
+CRITERION: AC-01 A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or invalid glob, an age under an hour, a non-boolean `entries` or an unknown key fails as `manifest-invalid`.
+VERDICT: met
+EVIDENCE: `TestManifestSiblings` passed uncached. Independent `Clean` fixtures accepted a valid default-branch manifest and returned `manifest-invalid` for every invalid category, including numeric and null `entries`.
+
+CRITERION: AC-02 In a fixture parent directory, `clean --dry-run` lists an old directory matching a sibling rule under `needs_flag` with `needs --siblings`, and `clean --siblings --dry-run` lists it under `removed` with its size; `clean --siblings` removes it, and a plain `clean` leaves it.
+VERDICT: met
+EVIDENCE: `TestSiblingsFlag` passed uncached. It checked the report and filesystem across all four flag combinations, including the `needs --siblings` reason, the planned size and actual removal with `--siblings`.
+
+CRITERION: AC-03 With `entries: true`, `clean --siblings` removes only the old entries inside the matched directory and keeps the directory and its younger entries; when the matched directory is a mount point or held by a process or container, every entry inside is kept.
+VERDICT: met
+EVIDENCE: `TestSiblingsEntries` passed uncached and removed only the old entry in an unprotected archive. Independent applied fixtures kept both entries and their files when the archive appeared in the fixture mount table, was the fixture process's working directory, or was a bind source reported by the fixture Docker Engine API.
+
+CRITERION: AC-04 A matching candidate that is or holds the main checkout, holds a registered worktree, is a Git repository with a `.git` entry or a bare Git directory, is a symlink, is held by a process, or is younger than its age is kept with its reason, and no file outside the removed candidates changes.
+VERDICT: met
+EVIDENCE: `TestSiblingsKeep`, `TestSiblingsProtectArchiveAndTempBase` and `TestSiblingsSymlinkToTempBase` passed uncached. As UID 1000, `TestSiblingsHeldBeforeUnreadable` failed against `7ef97a5e` with `unreadable` for both fixtures and passed ten runs at the target with `in-use` and `mount-point`. Independent applied runs with both values of `entries` checked the reasons for the matching main checkout and worktree holder, preserved the protected files, and removed only the eligible candidate.
+
+CRITERION: AC-05 A candidate holding an unreadable directory is kept as `unreadable` and not counted; a candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the rest of the plan is still decided.
+VERDICT: met
+EVIDENCE: `TestSiblingsUnremovable` and `TestSiblingsUnreadableFile` passed uncached as UID 1000. An independent applied run kept the candidate containing a mode `0000` directory with zero bytes counted. It removed one file from a second candidate, left the file in its read-only subdirectory, reported `removal-failed` and returned `fail`. It also removed a third candidate, which accounted for all 8192 reported freed bytes.
+
+CRITERION: AC-06 The sibling directory is the main checkout's parent for an ordinary checkout, a linked worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
+VERDICT: not met
+EVIDENCE: `TestSiblingDirectory` and `TestSiblingsUnavailableStillCleans` passed uncached. An independent dry run from an ordinary checkout with a commit and only `.git` on disk reported `siblings-unavailable` and omitted an eligible old sibling. The checked-in `.git`-only fixture uses an unborn HEAD. Residual #311 covers the observed case.
+
+CRITERION: AC-07 `references/loop.md` and `references/maintenance.md` carry the scratch location and container engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe the section, the flag, when a session passes it and the binary check that tells a binary with `--siblings` from an older one.
+VERDICT: met
+EVIDENCE: All five checks in `bun test tests/vh-adlc/clean-siblings.test.ts` passed. The loop gives both rules, maintenance points to the loop's scratch location, and the clean skill points to the clean reference for the procedure. All four guides document the probe. It returned unknown-flag `usage` on 0.49.0. The target build accepted the flag and reached the host's `pid-namespace` guard.
+
+CRITERION: AC-08 Both plugin manifests carry the same new version, newer than the default branch's.
+VERDICT: met
+EVIDENCE: Both named manifest checks in `tests/vh-adlc/check.test.ts` passed. Both target manifests read `0.52.0`. `git ls-remote --symref` identified GitHub's default branch as `main` at `c1eb16bf6cebd21e3938ef0de3d33d90b0dbdbc1`, where both manifests read `0.50.1`. [Portable manifest](https://raw.githubusercontent.com/michielvha/vh-adlc/c1eb16bf6cebd21e3938ef0de3d33d90b0dbdbc1/plugins/vh-adlc/plugin.json) and [Claude manifest](https://raw.githubusercontent.com/michielvha/vh-adlc/c1eb16bf6cebd21e3938ef0de3d33d90b0dbdbc1/plugins/vh-adlc/.claude-plugin/plugin.json).
+
+CRITERION: AC-09 A candidate replaced between plan and removal is kept with reason `changed`, and the replacement is untouched.
+VERDICT: met
+EVIDENCE: `TestSiblingsChanged` passed uncached. Its hook replaced the planned directory before the removal check. The report gave reason `changed`, and the replacement file retained its contents.
+
+CRITERION: AC-10 The `vh-adlc clean` command accepts `--siblings`, passes it to the run, and prints the JSON report; `siblings-unavailable` is in the published schema.
+VERDICT: met
+EVIDENCE: `TestCleanSiblingsFlag` and `TestSchema` passed uncached. The command test captured the forwarded flag in a stubbed cleanup call and decoded the JSON report. The schema check matched the binary's finding codes to the published enum, including `siblings-unavailable`. The broader CLI suite stalled in Bubblewrap setup. A retry that skipped the two Bubblewrap tests hit the host's `pid-namespace` guard in two other tests.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/authority.md:33`, `plugins/vh-adlc/references/loop.md:238` and `plugins/vh-adlc/references/clean.md:18`
+EVIDENCE: The authority table requires the user to request `--compose` and `--kind`. The loop and clean reference direct sessions to pass both at close without separate permission. Following that procedure can remove abandoned projects or clusters without the request the authority table requires.
+PROPOSAL: Make the end-of-session procedure honor the authority table for `--compose` and `--kind`, or record an owner decision that authorizes their use at session close.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/loop.md:227` and `docs/user-guides/workflows.md:192`
+EVIDENCE: For a checkout at `/tmp/example`, `/tmp` is the repository's parent. If the project temp root is unavailable and `TMPDIR` is unset, the scratch rule directs sessions to `/tmp` and forbids that same location. `TestSiblingsUnavailableStillCleans` also confirmed that sibling rules are skipped when the repository's parent is the scanned `/tmp`.
+PROPOSAL: Define a fallback outside the repository's parent for this layout and carry it into the workflows guide.
