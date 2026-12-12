@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 status_description: "Merged in #300 (422c02c). The R-2 follow-up revision was accepted by the owner on 2026-12-12 at f0b7f4b0 after advisory spec review R-3; implementation on feat/orchestration-hygiene-followup."
 issue: null
 branch: feat/orchestration-hygiene-followup
