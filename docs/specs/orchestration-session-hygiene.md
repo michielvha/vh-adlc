@@ -281,6 +281,7 @@ in main's history.
 | 2026-12-11 | R-1 | spec | `d3b14d17` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
 | 2026-12-11 | R-1 | spec | `4fc135b5` | n/a | n/a | accepted by owner |
 | 2026-12-11 | R-2 | implementation | `ba636dec` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 untested; 4 should-fix |
+| 2026-12-12 | R-3 | spec | `e47b6051` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
 
 ### R-1
 
@@ -396,6 +397,71 @@ SEVERITY: should-fix
 WHERE: `docs/specs/orchestration-session-hygiene.md`, Review Log.
 EVIDENCE: At `ba636dec`, the pinned `vh-adlc fresh` command reports R-1 stale with `commit-unreachable` because `d3b14d17` is outside HEAD's ancestry. The planned gate passes, so an operator following both checks gets conflicting signals about the review state.
 PROPOSAL: Reconcile the stale review record through the documented review process. Preserve the reviewed commits in the integration branch's ancestry on future merges.
+
+### R-3
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary. Design, S-75, S-77, S-78 and Orchestration handover. Acceptance Criteria and Test Plan, AC-05.
+EVIDENCE: The handover uses the archived session as proof that the previous writer stopped. The reservation procedure reads the current operation before transferring it (`plugins/vh-adlc/references/authority.md:242-264`). If the owner has since handed the feature to another writer, the fresh session can read that writer's operation and transfer it using the original session's archive as proof. `plugins/vh-adlc/scripts/ownership/handoff.ts:26-54` checks the supplied operation and stop attestation. It has no link between the operation and the archived session. AC-05 can pass with that link missing.
+PROPOSAL: Bind the handover to the reservation operation observed for the outgoing writer and use that operation for transfer and retry. Require the proof to reject a handover when the reservation has moved to another writer.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary and Follow-up after implementation review R-2. Design, S-25, S-31, S-78, Orchestration handover and Upgrade, rollback and delivery. Acceptance Criteria and Test Plan, AC-06. Task T7.
+EVIDENCE: `AGENTS.md:4` still pins `ad0abe541e165aef8a84c2dba682a7e51fdb2a31`. At that revision, `conventions/delivery.md:106-108` requires owner confirmation that the earlier writer stopped. T7 plans a pin change, but AC-06 can pass while a resumed feature's preserved checkout still resolves the old pin. `internal/knowledge/knowledge.go:157-196` gives that checkout's pin precedence over the plugin pin, and `plugins/vh-adlc/references/loop-settings.md:231-241` says reading a newer instruction file from the default branch leaves the resolved pin unchanged.
+PROPOSAL: Describe the pin upgrade as planned and make the bounded handover depend on the receiving checkout's resolved convention. Update and verify the plugin fallback and the repository pin, and specify how Resume proceeds when a preserved checkout still resolves the older rule.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Goal. Owner summary and Follow-up after implementation review R-2. Design, Glossary and S-20, S-71, S-72, S-77, S-78 and S-83. Test Plan, AC-01.
+EVIDENCE: S-20 and S-83 check the limit before the orchestrator sends a message. The live worker has no instruction to wait for admission after observing the blocker clear on its own. With three admitted workers, a fourth worker that sees its dependency merge during the suspension grace period can continue before a message arrives. A fresh worker awaiting its ready message also has no runnable work under the glossary, so a later start can take its slot before it is activated.
+PROPOSAL: Make admission an explicit permission to start or resume runnable work. Count the slot from the admission decision through activation, and require a blocked worker to wait for that permission even if it observes the blocker clear.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary. Design, Status pass and Suspending (S-20, S-73, S-77 and S-79).
+EVIDENCE: S-73 makes an exclusive resource queue a reason to suspend, and S-79 does the same for an owner question. S-20 instructs the status pass to read every blocker's PR or issue state. A free test lane or an owner answer recorded in the ledger can leave the forge state unchanged. The existing queue instructions send the next live worker its turn (`plugins/vh-adlc/references/orchestrate.md:122-125`). They give no resume path for the archived worker at the head of the queue.
+PROPOSAL: Have the status pass check the source that clears each blocker. Specify how a suspended worker keeps its queue position and receives its turn after admission.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary. Design, Glossary and S-74, S-79 and S-82.
+EVIDENCE: The summary says an unsettled owner exchange keeps the session open. The glossary clears the protection once the exchange is recorded in the ledger. An orchestrator can record that the owner and worker are still discussing a decision, then archive the session under S-82 because the exchange has been recorded.
+PROPOSAL: Keep the archive hold until the exchange is settled or explicitly moved to the workstream, with the outstanding question and how the owner can answer it recorded there.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary. Design, Glossary and S-74, S-77, S-80, S-81 and S-82.
+EVIDENCE: S-80 requires suspension in the status pass's turn, and the glossary says suspension is complete when the old session is archived. S-74 first requests a handoff, which can arrive on a later turn. S-77 ties the new start to a recorded handoff and a cleared blocker, even though S-82 can still hold the old session open after both are present. A careful reader can start a replacement that waits read-only in a worktree still occupied by the outgoing worker.
+PROPOSAL: Require the pass to request suspension in that turn, then record it as complete when the archive is confirmed. Make that confirmation a prerequisite for starting a replacement from the handoff.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary and Follow-up after implementation review R-2. Design, S-77, S-78 and Orchestration handover.
+EVIDENCE: S-77 has a recovery rule for an uncertain launch. If the launch succeeds and the ledger update lands but the ready message fails, S-78 keeps the worker read-only. The entry can already look handed over on the next pass, with no instruction to detect the undelivered message and resume from that point.
+PROPOSAL: Make each status pass reconcile a started replacement that is still waiting for its ready message. Recheck the existing handover and resend to the same session ID while the entry still names it.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope. Design, Upgrade, rollback and delivery. Frontmatter covers. Acceptance Criteria and Test Plan.
+EVIDENCE: `docs/concepts/orchestration.md:99-109` tells operators to notify dependents immediately when a blocker clears and to run periodic passes only while a sub-session is active. Its upgrade sequence at lines 121-140 asks for archive approval and a fresh owner handoff. Those instructions contradict S-18, S-20, S-30, S-45 and S-78. Every proposed check can pass while those instructions remain in the public guide.
+PROPOSAL: Include the orchestration guide in the covered paths and update its status-pass and upgrade instructions to match the release.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: nit
+WHERE: Follow-up after implementation review R-2. Design, Upgrade, rollback and delivery.
+EVIDENCE: The delivery plan says the follow-up merge will keep every commit in the Review Log in main's history. GitHub's comparison of `d3b14d17` to the #300 landing commit `422c02ce` reports diverged histories. A merge of the follow-up preserves its own reviewed commits and leaves the historical R-1 target outside that ancestry. [GitHub commit comparison](https://github.com/michielvha/vh-adlc/compare/d3b14d17...422c02ce)
+PROPOSAL: Limit the reachability promise to the follow-up's review commits and retain R-1 as a historical record.
 
 ## Sources
 
