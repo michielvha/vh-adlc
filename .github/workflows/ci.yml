@@ -15,10 +15,20 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      product-changed: ${{ steps.product.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.ref_name == github.event.repository.default_branch && '0' || '1' }}
+      - name: Check whether shipped product inputs changed
+        id: product
+        if: github.ref_name == github.event.repository.default_branch
+        shell: bash
+        run: |
+          changed=$(bash scripts/release/has-product-changes.sh "$GITHUB_SHA")
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - uses: michielvha/go-ci-action@287fb749175237391a3513e87eb1a1cba9a84a49 # v0.1.8
 
   checker:
@@ -196,10 +206,11 @@ jobs:
       - name: Check the independently installed package
         run: bun test tests/paseo-hosts
 
-  # Tags main, and a branch whose open PR has the release:preview label at this
-  # commit. Every other run only calculates the version.
+  # Main versions shipped product changes. Branches keep the preview label check.
   version:
-    if: github.ref != 'refs/heads/vh-adlc/work-ownership'
+    if: >-
+      github.ref != 'refs/heads/vh-adlc/work-ownership' &&
+      (github.ref_name != github.event.repository.default_branch || needs.verify.outputs.product-changed == 'true')
     needs: [verify, checker, checker-macos, remote-gui, paseo-hosts]
     permissions:
       contents: read
