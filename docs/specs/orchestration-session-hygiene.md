@@ -272,7 +272,8 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
       Evidence: `tests/vh-adlc/check.test.ts` at `03592bb3`: the session hygiene sentence check matches all 26 listed IDs verbatim in their sections; the old S-20 wording, an S-78 without the ready message, and removing S-84, S-85 or S-86 each report exactly that ID. Full plugin suite `bun test tests/vh-adlc --parallel=4 --timeout 60000` under Bun 1.4.5, Linux, at `b7abf650`: 5031 pass, 30 skip, 1 fail (the owner-asks fixture pin, fixed in `03592bb3`); at `03592bb3` `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts`: 102 pass, 0 fail. Limitations: text checks only; the live scenario is D-01.
 - [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
       Evidence: the same run: the three glossary rows, including the revised Pending owner conversation row, are verbatim in `## Glossary`. Limitations: none beyond AC-01's.
-- [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+- [x] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+      Evidence: at `9aec5045`, `bun test tests/vh-adlc/check.test.ts`: 96 pass, 0 fail. Incident 17's row is compared whole and every incident row must have exactly its three cells, so R-6's unescaped pipe that shifts the IDs out of the Rules column maps to nothing and fails, as do R-5's `S-550` and R-4's empty Rules cell. Limitations: none beyond AC-01's.
       Evidence: R-6 at `96e9deb0`: untested; the check still passed on a weakened copy.
       Evidence: at `7bf75316`, `bun test tests/vh-adlc/check.test.ts`: 96 pass, 0 fail. The Rules cell must be a list of whole `S-nn` IDs: an empty cell with the IDs in the description and R-5's `S-550` copy both map to nothing and fail. Limitations: none beyond AC-01's.
       Evidence: R-5 at `8b6af02d`: untested; the check still passed on a weakened copy.
@@ -281,7 +282,8 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
       Evidence: the same run: the eleven fields are lines of the project procedure list and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
 - [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
       Evidence: recorded comparison with `origin/main` fetched at `6d65f6d8`: both manifests read 0.49.0 there and 0.50.0 on the branch: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
-- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+- [x] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+      Evidence: the same run: the orchestration authority row is compared whole, so R-6's added owner approval in its Authority cell fails, alongside the whole-section Handoff pin (R-5) and the earlier bound mutations. Limitations: changing the handover or the row needs the pinned copy updated with it, by design.
       Evidence: R-6 at `96e9deb0`: untested; the check still passed on a weakened copy.
       Evidence: the same run: the whole Handoff section is compared with the accepted text (whitespace collapsed), so R-5's separate widening paragraph fails, as do the bound and weakening mutations from R-2 and R-4. Limitations: changing the handover now needs the pinned copy updated with it, by design.
       Evidence: R-5 at `8b6af02d`: untested; the check still passed on a weakened copy.
@@ -339,8 +341,10 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] T12 `docs/concepts/orchestration.md` - Close-out requires the event read before every archive and holds it while an owner conversation is pending (R-5 F-02)
       Evidence: `7bf75316`. The guide change was written before its check, so the check was not watched failing; it fails when the paragraph is removed.
 
-- [ ] T13 `tests/vh-adlc/check.test.ts` - pin incident 17's row and the orchestration authority row whole, require each incident row to have exactly its three cells, and pin the guide's Close-out section (AC-03, AC-05, R-6 F-03)
-- [ ] T14 `docs/concepts/orchestration.md` - Plugin upgrades says how Codex detects a stale session (R-6 F-01)
+- [x] T13 `tests/vh-adlc/check.test.ts` - pin incident 17's row and the orchestration authority row whole, require each incident row to have exactly its three cells, and pin the guide's Close-out section (AC-03, AC-05, R-6 F-03)
+      Evidence: `9aec5045`: each R-6 mutation fails its check; 96 pass, 0 fail.
+- [x] T14 `docs/concepts/orchestration.md` - Plugin upgrades says how Codex detects a stale session (R-6 F-01)
+      Evidence: `76f8402d`; the Plugin upgrades section is pinned in T13 with this text. Written before the pin, so not watched failing.
 
 ## Open Questions
 
