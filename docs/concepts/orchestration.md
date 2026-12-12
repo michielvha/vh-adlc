@@ -99,15 +99,26 @@ sequenceDiagram
 ## Status passes
 
 The orchestrator runs a status pass before every admission, after every sub-session report, and at least
-every two hours while any sub-session is active. Each pass:
+every two hours while any sub-session is active or the ledger holds suspended work. Each pass:
 
 - re-reads the repository context and checks its own plugin version;
 - records each sub-session's state on the host: working, idle, pending, failed or archived;
-- reads every recorded blocker's PR or issue with the forge CLI, and tells dependent sessions as soon as
-  one clears; a read that fails is unknown, never "merged" or "clear";
+- reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the
+  ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read
+  that fails is unknown, never "merged" or "clear";
+- checks the running-session limit before it tells a dependent session that its blocker cleared, and
+  suspends that session instead when no slot is free;
+- archives finished sub-sessions, starts suspending the idle and the stale, and resends a ready message
+  that never reached a resumed session;
 - reports sessions waiting on a permission prompt, without answering the prompt;
 - ends with one table of every sub-session and every open question for you, or one line saying nothing
   waits on you.
+
+At most three sub-sessions with runnable work run at once, unless your project procedure sets another
+`Running-session limit`. A session that has had no runnable work for two passes or 24 hours is
+suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session,
+keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot
+is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.
 
 ## Messages, not interrupts
 
@@ -118,40 +129,61 @@ stop, tells you at once, and leaves resuming to you.
 Every fact and link is verified before it is relayed. Your answers are recorded, dated, on the work
 item's issue, and the sub-session is pointed there.
 
-## Plugin upgrades: pause and replace
+## Plugin upgrades: suspend and resume
 
-A new plugin release makes running sessions stale; `plugin.stale` turns true and a stale session writes
-nothing.
+A session is stale when the plugin version it runs differs from the version installed locally, which
+happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot,
+so there the session is stale once you confirm that its running version differs from the one installed in
+its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval,
+and resumes the work in a fresh session once the host shows the stale session archived and the release has
+landed.
 
 ```mermaid
 sequenceDiagram
   participant O as Orchestrator
   participant S as Stale sub-session
-  participant U as You
-  participant N as Replacement session
-  O->>S: Report your state and pause
-  S-->>O: State report (worktree, branch, next step)
-  O->>O: Record the report in the ledger
-  O->>U: One batch: approve archiving paused sessions,<br/>hand each feature to its replacement
-  U-->>O: Approved
+  participant N as Fresh session
+  O->>S: Send your handoff
+  S-->>O: Handoff (worktree, branch, next step)
+  O->>O: Record the handoff in the ledger
   O->>S: Archive, keeping worktree and branch
+  O->>O: Wait until the host shows S archived
   O->>N: Start through admission
-  U->>N: Hand over the feature in this session
-  N->>N: Continue with vh-adlc-resume
+  O->>O: Record N's session ID and the handover
+  O->>N: Your ledger entry is ready
+  N->>N: Check the entry and the archive, then continue
 ```
+
+The fresh session takes the feature over under the
+[orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to
+orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature.
+It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when
+a check fails or its checkout pins conventions older than the handover. Any other change of writer still
+needs you in the receiving session.
 
 If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the
 replacement orchestrator first, and it collects the reports again.
 
 ## Close-out
 
-A sub-session ends in one of two ways:
+A sub-session ends in one of three ways:
 
 - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you
   said the work is abandoned. A session's own report of "done" is not enough. It is archived once its
   cleanup has finished.
 - **Taken over.** Another session carries the feature on. It may be archived early, but only once its
   handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes.
+- **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may
+  be archived before the work is finished, but only once its handoff, naming its worktree, is in the
+  ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
+  resumes it.
+
+On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept,
+or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you.
+
+Before any archive, the orchestrator reads the session's latest events. While you have an unsettled
+exchange there, the session stays open and the status pass lists it; a read that fails leaves it open
+until a later pass reads it.
 
 Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge,
 the orchestrator removes what it created and runs `vh-adlc clean`.
@@ -160,7 +192,8 @@ the orchestrator removes what it created and runs `vh-adlc clean`.
 
 A repository sets its specifics in the `## Orchestration` section of its project procedure: ledger
 location, tracking issues, exclusive resources, heavy jobs, worktree provisioning, batch limit,
-live-session limit and status pass interval. See
+live-session limit, status pass interval, running-session limit, how long a session may wait before it is
+suspended, and the scratch directory for handoff files. See
 [configuring a repository](../user-guides/configuring-a-repository.md#write-the-project-procedure).
 The [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md) holds every rule and the
 incidents that produced them.
