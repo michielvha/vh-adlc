@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "R-1 findings applied; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted at f1e863d0; tasks written, ready to implement."
 issue: https://github.com/michielvha/vh-adlc/issues/211
 goal: "A release that only moves the version and the fields written with it in a covered manifest or lock file leaves a review current."
 covers:
@@ -282,7 +282,12 @@ compares a whole state, its expected value gains `version_only: []`.
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `internal/fresh/fresh_test.go` - failing cases for the declaration, the version-only comparison, both-declarations rule, a diverged default branch and an invalid declaration; fail because `fresh` has no declaration support (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [ ] T2 `internal/fresh/` - declaration reader, pinned commit IDs, the text comparison, `version_only` output, the `fresh-settings-invalid` code in `internal/report/codes.go` and `schema/vh-adlc.schema.json`; T1 passes, `go test ./...` passes (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [ ] T3 `internal/gate/`, `internal/next/` - tests first, then `gate` and `next` report the invalid-declaration finding without changing their verdicts (AC-05)
+- [ ] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
+- [ ] T5 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `tests/vh-adlc/version-only-freshness.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, plugin manifests - text test first, then the ship rule, a ship baseline and a patch version (AC-07)
+- [ ] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)
 
 ## Open Questions
 
