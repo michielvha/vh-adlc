@@ -941,16 +941,16 @@ describe("workstream orchestration authority", () => {
       return authority.replace(paragraph, changed);
     };
     // The ledger record made optional.
-    expect(missingHandoverBounds(weaken(/once the\s+workstream ledger records/, "whether or not the workstream ledger records"))).not.toEqual([]);
-    expect(missingHandoverBounds(weaken(/the handover to the fresh session\./, "the handover to the fresh session, though that record is optional."))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/once\s+the\s+workstream\s+ledger\s+records/, "whether or not the workstream ledger records"))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/the\s+handover\s+to\s+the\s+fresh\s+session\./, "the handover to the fresh session, though that record is optional."))).not.toEqual([]);
     // The ready message removed.
-    expect(missingHandoverBounds(weaken(/The fresh session waits read-only[\s\S]*?that message arrives\.\s*/, ""))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/The\s+fresh\s+session\s+waits\s+read-only[\s\S]*?that\s+message\s+arrives\.\s*/, ""))).not.toEqual([]);
     // The same-orchestrator bound removed.
-    expect(missingHandoverBounds(weaken(/that the same\s+orchestrator suspended/, "that an orchestrator suspended"))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/that\s+the\s+same\s+orchestrator\s+suspended/, "that an orchestrator suspended"))).not.toEqual([]);
     // The recorded-operation bound removed.
-    expect(missingHandoverBounds(weaken(/the reservation operation the handoff recorded as the expected operation/, "the operation `status` reports as the expected operation"))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/the\s+reservation\s+operation\s+the\s+handoff\s+recorded\s+as\s+the\s+expected\s+operation/, "the operation `status` reports as the expected operation"))).not.toEqual([]);
     // The resolved-conventions condition removed.
-    expect(missingHandoverBounds(weaken(/It uses the handover only when[\s\S]*?asks the owner as above\.\s*/, ""))).not.toEqual([]);
+    expect(missingHandoverBounds(weaken(/It\s+uses\s+the\s+handover\s+only\s+when[\s\S]*?asks\s+the\s+owner\s+as\s+above\.\s*/, ""))).not.toEqual([]);
     // The handover excluded from the row's grant.
     const row = orchestrationRows(authority)[0] ?? "";
     expect(grantsHandover(row.replace(" | The owner's request", "; the orchestration handover is not granted | The owner's request"))).toBe(false);
