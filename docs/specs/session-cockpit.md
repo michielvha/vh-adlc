@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Implementation claimed. Native desktop qualification is the first task."
+status: draft
+status_description: "Reopened on the feature branch to revise the idle policy trade-off."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
