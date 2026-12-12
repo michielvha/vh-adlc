@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Merged in #300 (422c02c). The R-2 follow-up revision was accepted by the owner on 2026-12-12 at f0b7f4b0 after advisory spec review R-3; implementation on feat/orchestration-hygiene-followup."
+status: complete
+status_description: "Complete. Merged in #300 (422c02c); the R-2 follow-up was accepted at f0b7f4b0 and met every criterion in implementation review R-8 at d6e8e0bb. D-01 to D-06 stay open as follow-ups."
 issue: null
 branch: feat/orchestration-hygiene-followup
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
