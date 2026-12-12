@@ -162,13 +162,17 @@ replacement orchestrator first, and it collects the reports again.
 
 ## Close-out
 
-A sub-session ends in one of two ways:
+A sub-session ends in one of three ways:
 
 - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you
   said the work is abandoned. A session's own report of "done" is not enough. It is archived once its
   cleanup has finished.
 - **Taken over.** Another session carries the feature on. It may be archived early, but only once its
   handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes.
+- **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may
+  be archived before the work is finished, but only once its handoff, naming its worktree, is in the
+  ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
+  resumes it.
 
 Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge,
 the orchestrator removes what it created and runs `vh-adlc clean`.
@@ -177,7 +181,8 @@ the orchestrator removes what it created and runs `vh-adlc clean`.
 
 A repository sets its specifics in the `## Orchestration` section of its project procedure: ledger
 location, tracking issues, exclusive resources, heavy jobs, worktree provisioning, batch limit,
-live-session limit and status pass interval. See
+live-session limit, status pass interval, running-session limit, how long a session may wait before it is
+suspended, and the scratch directory for handoff files. See
 [configuring a repository](../user-guides/configuring-a-repository.md#write-the-project-procedure).
 The [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md) holds every rule and the
 incidents that produced them.
