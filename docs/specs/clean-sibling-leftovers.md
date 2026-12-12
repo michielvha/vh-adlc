@@ -281,7 +281,8 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       Evidence: `go test -count=1 ./...` passes, T12's cases included; `go vet ./...`, `golangci-lint run ./...` (0 issues) and `go mod tidy -diff` are clean. The temp base and anything holding it are skipped without an item, as the `/tmp` scan skips the temp base.
 - [x] T14 `tests/vh-adlc/clean-siblings.test.ts` - the clean skill and the workflows guide name the binary `--siblings` needs; fails because they do not (AC-07)
       Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 3 pass, 1 fail, on the clean skill's missing binary guidance.
-- [ ] T15 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/user-guides/workflows.md` - that guidance; T14 passes (AC-07)
+- [x] T15 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/user-guides/workflows.md` - that guidance; T14 passes (AC-07)
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts tests/vh-adlc/check.test.ts` (Bun 1.4.5): all pass.
 
 ## Open Questions
 

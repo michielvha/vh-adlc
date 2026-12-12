@@ -17,7 +17,10 @@ one allow rule matches, and it runs no installer and no `knowledge` call.
 3. Add `--compose` or `--kind` only when the user asks for that by name, on the dry run and the applied
    run alike. A session that is only blocked on space passes neither.
 4. Add `--siblings` when the user asked for cleanup, on the dry run and the applied run alike, so the
-   abandoned entries beside the repository that the manifest's `siblings` rules match go too.
+   abandoned entries beside the repository that the manifest's `siblings` rules match go too. It needs a
+   binary whose `vh-adlc clean --help` lists `--siblings`; an older one answers the flag with `usage` and
+   refuses a manifest with a `siblings` section, so give the user the install line `references/clean.md`
+   gives and stop.
 
 Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps. When the
 binary is missing or answers `clean` with `usage`, or refuses with `pid-namespace`, give the user the one
