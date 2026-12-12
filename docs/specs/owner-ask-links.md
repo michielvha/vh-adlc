@@ -465,6 +465,7 @@ None.
 | 2026-11-28 | R-17 | spec | `40e40ef9` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
 | 2026-11-28 | R-17 | spec | `40e40ef9` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-18 | implementation | `11c69eb4` | gpt-6.2-sol | procedural | AC-01 to AC-04 and AC-06 met, AC-05 not met (residual #224); 2 blocking, 4 should-fix |
+| 2026-12-12 | R-18 | spec | `47a05c00` | n/a | n/a | accepted by owner |
 
 ### R-1
 
