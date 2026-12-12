@@ -186,8 +186,11 @@ Use vh-adlc-clean to free space.
 
 The operation runs `vh-adlc clean --dry-run`, shows the plan, and applies it when you asked for cleanup
 or the session is blocked because `/tmp` is full. By default it removes only `/tmp` entries and the
-project's temp root. Name `--compose` or `--kind` to also remove an abandoned Compose project or a kind
-cluster whose runs have all ended.
+project's temp root. When you ask for cleanup, and at the end of a session's work, it adds `--siblings`,
+which removes old entries beside the repository that the project's `siblings` rules match, such as an
+abandoned run folder or old reviews in an archive. Name `--compose` or `--kind` to also remove an
+abandoned Compose project or a kind cluster whose runs have all ended. Operations keep their scratch
+under the temp root or `/tmp`, so new runs leave nothing beside the repository.
 
 A project opts in with `.vh-adlc/cleanup.yaml` on its default branch. The binary's own `go-build*` and
 `gopls-tempmod*` globs apply in every repository. Build and test scripts can take their temp directory

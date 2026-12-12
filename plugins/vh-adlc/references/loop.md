@@ -224,12 +224,20 @@ unless the run was started with an explicit keep-for-retry option. It pulls imag
 a reusable cache it can find again, not into a fresh per-run directory, so a retry does not download the
 same gigabytes again.
 
+Create per-run scratch, work directories, clones and retained review output under the project's temp
+root from `vh-adlc env`, or under `$TMPDIR`, or `/tmp` when `$TMPDIR` is unset or inside the
+repository's parent directory; never in the repository's parent directory. The maintenance report
+candidate worktree is the one exception. A run that needs a container engine uses the host's existing
+one and never starts its own daemon, whose root-owned data the user cannot remove and which can change
+the host's firewall rules.
+
 1. Remove what this session created and no longer needs: scratch directories, temporary worktrees and
    their branches, worktree slots, Compose projects and clusters it started for itself, and background
    processes it launched. Keep what open work still depends on, and never touch what another session
    created.
-2. Run `vh-adlc clean --dry-run --compose --kind` from the repository. When it answers with no failing
-   finding, run `vh-adlc clean --compose --kind`. The binary removes only what its built-in rules and
-   the repository's cleanup manifest declare, and only Compose projects and clusters whose runs have
-   ended, so this needs no separate permission. Follow `references/clean.md` for its findings.
+2. Run `vh-adlc clean --dry-run --compose --kind --siblings` from the repository. When it answers with
+   no failing finding, run `vh-adlc clean --compose --kind --siblings`. The binary removes only what its
+   built-in rules and the repository's cleanup manifest declare, only Compose projects and clusters whose
+   runs have ended, and only abandoned entries beside the repository that the manifest's `siblings` rules
+   match, so this needs no separate permission. Follow `references/clean.md` for its findings.
 3. Name what you removed and the space it freed in the final report, and list anything you kept.
