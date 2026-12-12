@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Revised after advisory spec review R-1 at f362bd80; waits for the owner's answers to Q1 to Q4 and acceptance."
+status_description: "Accepted by the owner at 49dcc1d9 with B,A,A,A on 2026-12-12; the answers are folded in."
 issue: https://github.com/michielvha/vh-adlc/issues/281
 goal: "Long operation runs leave nothing beside the repository, and vh-adlc clean finds and removes the work directories and review archives a repository's manifest says it owns there, with the same age, ownership and in-use checks it applies in /tmp, never touching another directory."
 covers:
@@ -42,8 +42,8 @@ With this feature:
   repository's parent directory, each with an age, and optionally `entries: true` to age the entries
   inside a matched directory one by one (a retention rule for review archives).
 - `vh-adlc clean --dry-run` lists what those rules match. Removal needs `clean --siblings`, which a
-  session passes only when the user asks for it, never on its own at the end of its work. Without the
-  flag a dry run still lists abandoned siblings under `needs_flag`.
+  session passes when the user asks for cleanup and at the end of its work, as it does `--compose` and
+  `--kind`. Without the flag a dry run still lists abandoned siblings under `needs_flag`.
 - A sibling is kept when it is the repository, a Git repository of any layout, holds a registered
   worktree, is a symlink, another user's, a mount point, in use, or younger than its age, or when it
   changed between the plan and the removal. A candidate holding data the user cannot read, such as a
@@ -55,10 +55,14 @@ names there, because the parent directory is shared with other repositories and 
 Adopters add rules for their legacy shapes, such as `<repo>-maintenance-*`, once their hosts run a binary
 release that has the section; an older binary refuses the manifest.
 
-Four decisions are yours (Open Questions): who may ask for sibling removal, how archives are retained,
-where resumable runs keep scratch, and the container engine rule. The advisory spec review R-1 found 12
-should-fix items; all are applied below or stated as limits. No check has run yet; the Test Plan uses
-temporary fixtures only, never real directories on any host.
+You decided on 2026-12-12 ("accept clean-sibling-leftovers at 49dcc1d9 with B,A,A,A"): a session removes
+abandoned siblings at the end of its work without asking, within the safety rules (Q1: B); archives are
+retained by age per entry (Q2: A); resumable runs keep scratch in the temp root and re-clone after a long
+pause (Q3: A); and operations never start their own container daemon (Q4: A). This widens your host
+cleanup decision that unattended cleanup removes only `/tmp` and temp-root entries
+(`docs/specs/host-cleanup.md:117`) to the siblings a repository's default-branch manifest declares. The
+advisory spec review R-1 found 12 should-fix items; all are applied below or stated as limits. No check has
+run yet; the Test Plan uses temporary fixtures only, never real directories on any host.
 
 ### Facts
 
@@ -72,7 +76,7 @@ temporary fixtures only, never real directories on any host.
 - An entry is kept for symlink, other owner, mount point, in use, unreadable or younger, and removed
   through `os.OpenRoot` on its parent (`internal/clean/files.go:192`, `internal/clean/files.go:261`).
 - The owner decided for host cleanup that unattended cleanup removes only `/tmp` and temp-root entries
-  (`docs/specs/host-cleanup.md:117`).
+  (`docs/specs/host-cleanup.md:117`); Q1's answer widens that to declared siblings.
 - `vh-adlc env` reads the working-tree manifest, while `clean` reads `origin/HEAD`'s
   (`internal/clean/env.go:59`, `internal/clean/clean.go:111`).
 - Finding codes must match the published schema's enum (`cmd/vh-adlc/schema_test.go:50`).
@@ -196,9 +200,8 @@ scratch paragraph:
 
 `references/clean.md` documents the section, the flag, the kinds, the reasons, `siblings-unavailable`,
 that `temp_root` must be on the default branch for `clean` to age it, and the minimum binary version. It
-and the clean skill say `--siblings` is passed only when the user asks for sibling removal in this
-session; the end-of-work cleanup in `references/loop.md` never passes it, and its dry run reports
-`needs_flag` siblings to the user instead.
+and the clean skill pass `--siblings` when the user asks for cleanup and at the end of a session's work,
+as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs `clean` with all three.
 
 ## Acceptance Criteria
 
@@ -222,7 +225,7 @@ session; the end-of-work cleanup in `references/loop.md` never passes it, and it
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
 - [ ] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
-      the section, the flag, who may ask for it and the minimum binary version.
+      the section, the flag, when a session passes it and the minimum binary version.
 - [ ] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
 - [ ] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
       replacement is untouched.
@@ -236,7 +239,7 @@ session; the end-of-work cleanup in `references/loop.md` never passes it, and it
 | AC-01 | `go test ./internal/clean -run TestManifestSiblings`: table cases for each valid and refused form. |
 | AC-02, AC-03, AC-04, AC-05, AC-09 | `go test ./internal/clean -run TestSiblings`: a temporary parent directory holding a Git repository and fixture siblings, with the fake file host's clock, owner function, process table and mount table; each case checks the report and the directory listing before and after. AC-03 adds a fake mount at the archive directory and a fake process holding it. AC-04 adds a nested `.git` directory, a bare Git directory and a registered worktree. AC-05 uses a 0000-mode directory for `unreadable` and a read-only directory holding a file for `removal-failed`, both skipped when running as root. AC-09 swaps a planned directory for a new one between the plan and the removal through a test hook and checks the new one survives. |
 | AC-06 | `go test ./internal/clean -run TestSiblingDirectory`: an ordinary repository, a linked worktree, a `git init --separate-git-dir` repository, a bare repository, a repository whose parent is the fake `/tmp`, and one inside the fake temp base. |
-| AC-07 | `tests/vh-adlc/clean-siblings.test.ts`: the two sentences in their sections of `loop.md` and `maintenance.md`, and `siblings`, `--siblings`, `siblings-unavailable` and the minimum version in the clean reference, the clean skill, `docs/reference/cli.md` and `docs/user-guides/workflows.md`; the clean skill and reference say the end-of-work cleanup never passes `--siblings`. |
+| AC-07 | `tests/vh-adlc/clean-siblings.test.ts`: the two sentences in their sections of `loop.md` and `maintenance.md`, and `siblings`, `--siblings`, `siblings-unavailable` and the minimum version in the clean reference, the clean skill, `docs/reference/cli.md` and `docs/user-guides/workflows.md`; the clean skill, the clean reference and `loop.md`'s end-of-work cleanup pass `--siblings` with `--compose` and `--kind`. |
 | AC-08 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package". |
 | AC-10 | `go test ./cmd/vh-adlc -run TestCleanSiblingsFlag`: the command with `--siblings --dry-run` on a fixture reaches `Clean` with the flag set and prints a JSON report, with the host refusals stubbed as the existing command tests do; the existing schema test covers the new code. |
 
@@ -246,54 +249,8 @@ None yet. They follow acceptance.
 
 ## Open Questions
 
-### Q1: Who may ask for sibling removal?
-
-**Recommendation:** A. Your host cleanup decision keeps unattended cleanup to `/tmp` and the temp root,
-and the parent directory holds other repositories and your own files.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Only the user, per session** | A session passes `--siblings` only when you ask in that session; end-of-work cleanup only reports what is waiting | You run or ask for the removal yourself |
-| **B. Also at end of work** | Leftovers go without anyone asking | An unattended session deletes in a shared directory on a manifest rule alone |
-
-**Why this is yours:** it widens what cleanup may delete without you.
-
-### Q2: How are review archives retained?
-
-**Recommendation:** A. Age per entry fits how archives grow (one folder or log per review) and reuses the
-existing age checks.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Age per entry (`entries: true`)** | Old review folders go, recent ones stay, the archive folder stays | Evidence a feature document cites can age out; the document keeps only its copied records |
-| **B. Keep the newest N entries** | A bounded count regardless of age | A new field and a second retention model |
-| **C. Whole archive by age** | Simplest | An active archive is never old enough, so it is never cleaned |
-
-**Why this is yours:** it decides how long review evidence outside Git survives.
-
-### Q3: Where do resumable runs keep scratch?
-
-**Recommendation:** A. The temp root is the one place `clean` already ages, and durable maintenance state
-already lives in the run's journal under the Git common directory.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Temp root, aged by `temp_root.max_age`** | One rule for every operation; nothing beside the repository | A run paused longer than the age loses its scratch and re-clones on resume |
-| **B. A `runs/` folder in the temp base with its own longer age** | Paused runs keep their clones longer | A second aged location and a new manifest field |
-
-**Why this is yours:** it trades disk use against resume cost for long runs.
-
-### Q4: Should the loop forbid starting a private container engine?
-
-**Recommendation:** A. A private daemon left root-owned data the user could not remove and can drop the
-system engine's firewall rules on hosts where firewalld manages Docker.
-
-| Option | You get | It costs |
-| --- | --- | --- |
-| **A. Forbid; use the host's engine** | No root-owned leftovers and no firewall changes | A check that needs an isolated engine runs elsewhere, such as a VM, or is reported unrun |
-| **B. Allow with cleanup** | Isolated engines stay possible on the host | Cleanup of root-owned data needs privileges `clean` never has |
-
-**Why this is yours:** it limits what operations may start on a user's host.
+None. The owner answered Q1 to Q4 on 2026-12-12 with B, A, A, A; the answers are folded into the Owner
+summary, Scope and Design.
 
 ## Review Log
 
