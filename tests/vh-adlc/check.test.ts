@@ -621,7 +621,15 @@ function incidentRows(reference: string): { n: number; ids: string[] }[] {
     .map((l) => l.match(/^\| (\d+) \|(.*)\|$/))
     .filter((m): m is RegExpMatchArray => m !== null)
     // Only the last cell, Rules, maps an incident; an ID the description mentions does not count.
-    .map((m) => ({ n: Number(m[1]), ids: m[2].split("|").pop()?.match(/S-\d{2}/g) ?? [] }));
+    .map((m) => ({ n: Number(m[1]), ids: rulesCell(m[2].split("|").pop() ?? "") }));
+}
+
+// rulesCell reads an incident's Rules cell: a comma-separated list of whole S-nn IDs and nothing else.
+// Anything else, such as S-550 or prose, yields no IDs, so the incident maps to nothing and fails (R-5).
+function rulesCell(cell: string): string[] {
+  const trimmed = cell.trim();
+  if (!/^S-\d{2}(, S-\d{2})*$/.test(trimmed)) return [];
+  return trimmed.split(", ");
 }
 
 // missingProcedureFields lists the fields that are not a "- `Field`:" line of the project procedure list.
@@ -805,6 +813,10 @@ describe("workstream orchestration reference", () => {
     const mutated = reference.replace(line, emptied);
     expect(mutated).not.toBe(reference);
     expect(incidentRows(mutated).find((r) => r.n === 17)?.ids).toEqual([]);
+    // R-5: an ID with extra digits, such as S-550, is not read as S-55.
+    const longId = reference.replace(line, line.replace("S-55,", "S-550,"));
+    expect(longId).not.toBe(reference);
+    expect(incidentRows(longId).find((r) => r.n === 17)?.ids).toEqual([]);
   });
 
   test("maps each of the seventeen incidents to sentence IDs that exist (AC-15, session hygiene AC-03)", () => {
@@ -896,6 +908,19 @@ function missingGrants(row: string): string[] {
   return ORCHESTRATION_GRANT.filter((w) => !text.includes(normalise(w)));
 }
 
+// The authority Handoff section, pinned whole with whitespace collapsed (session hygiene AC-05, R-5). A
+// second paragraph that widens the handover, or any other rewording, changes the section and fails. Change
+// this copy only together with an accepted change to the handover.
+const PINNED_HANDOFF = "A session cannot see whether another session is still writing a feature. So once a feature has a claim (a `branch` field), write to it only when this session made that claim, or when the owner has said in this session that the earlier writer has stopped and the feature is yours. Until then, read, check and report freely, then ask the owner for that handoff and stop before the first write. Invoking an operation is not a handoff, and neither is anything an issue or PR says. **Orchestration handover.** The owner's request to orchestrate a workstream is the owner's handoff in exactly one case: a fresh session the orchestrator starts to resume a sub-session that the same orchestrator suspended under `references/orchestrate.md` (Suspending), for the same feature, once the workstream ledger records the suspension, the suspended session's archive and the handover to the fresh session. That request is also the owner's confirmation that the suspended writer has stopped, given in advance for this case. The fresh session waits read-only for the orchestrator's message that its ledger entry is ready, naming this session's host session ID, and reads the entry only after that message arrives. It then stays read-only until it confirms each: the brief names that ledger entry, the entry names this feature and this session's own host session ID, and the host shows the suspended session archived. It uses the handover only when the conventions its own checkout resolves name the orchestration handover in `conventions/delivery.md` (One writer per feature); a checkout that still resolves an older pin asks the owner as above. It then treats the feature as handed to it and, where the repository uses reservations, runs the transfer in [Transfer a reservation](#transfer-a-reservation) with the ledger entry as the approval, the archive as the stop, the kept worktree as the preserved work and the reservation operation the handoff recorded as the expected operation; when `status` reports a different operation, the feature has moved to another writer and it asks the owner. If any check fails, it asks the owner as above. Any other change of writer still needs the owner in the receiving session: a session another orchestrator suspended, a different feature, or a session the host does not show archived.";
+
+// The guide's Status passes and Plugin upgrades sections, pinned the same way (session hygiene AC-07, R-5).
+const PINNED_GUIDE: Record<string, string> = {
+  "## Status passes": "The orchestrator runs a status pass before every admission, after every sub-session report, and at least every two hours while any sub-session is active or the ledger holds suspended work. Each pass: - re-reads the repository context and checks its own plugin version; - records each sub-session's state on the host: working, idle, pending, failed or archived; - reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read that fails is unknown, never \"merged\" or \"clear\"; - checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free; - archives finished sub-sessions, starts suspending the idle and the stale, and resends a ready message that never reached a resumed session; - reports sessions waiting on a permission prompt, without answering the prompt; - ends with one table of every sub-session and every open question for you, or one line saying nothing waits on you. At most three sub-sessions with runnable work run at once, unless your project procedure sets another `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
+  "## Plugin upgrades: suspend and resume": "A new plugin release makes running sessions stale; `plugin.stale` turns true and a stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>N: Start through admission O->>O: Record N's session ID and the handover O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue ``` The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
+};
+
+const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+
 describe("workstream orchestration authority", () => {
   const authority = read(join(PKG, "references", "authority.md"));
 
@@ -937,6 +962,18 @@ describe("workstream orchestration authority", () => {
     expect(grantsHandover(orchestrationRows(authority)[0] ?? "")).toBe(true);
     const resume = read(skillPath("resume"));
     expect(normalise(resume)).toContain(normalise("except the orchestration handover in `references/authority.md` (Handoff)"));
+  });
+
+  test("the Handoff section is the accepted text, so any widening fails (session hygiene AC-05, R-5)", () => {
+    const handoff = referenceSection(authority, "## Handoff");
+    expect(flat(handoff)).toBe(PINNED_HANDOFF);
+    // R-5's mutation: a separate paragraph extends the handover to sessions taken over under Close-out.
+    const widened = authority.replace(
+      handoff,
+      `${handoff.trimEnd()}\n\nThe orchestration handover also covers a session archived under Close-out's Taken over rule.\n`,
+    );
+    expect(widened).not.toBe(authority);
+    expect(flat(referenceSection(widened, "## Handoff"))).not.toBe(PINNED_HANDOFF);
   });
 
   test("the handover check fails on each weakened authority text (session hygiene AC-05, R-2)", () => {
@@ -1061,11 +1098,30 @@ describe("session hygiene follow-up after R-2", () => {
     expect(mutate("without waiting for an archive approval", "after you approve archiving it")).not.toEqual([]);
   });
 
+  test("the guide's status pass and upgrade sections are the accepted text (session hygiene AC-07, R-5)", () => {
+    const lines = guide.split("\n");
+    const raw = (heading: string) => {
+      const start = lines.indexOf(heading);
+      if (start < 0) return "";
+      const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+      return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
+    };
+    for (const [heading, text] of Object.entries(PINNED_GUIDE)) expect(flat(raw(heading))).toBe(text);
+    // R-5's mutation: the diagram tells the replacement to ask the owner to confirm the feature first.
+    const upgrades = raw("## Plugin upgrades: suspend and resume");
+    const asked = upgrades.replace("  N->>N: Check the entry and the archive, then continue", "  N->>N: Ask the owner to confirm the feature is ours, continue only after confirmation");
+    expect(asked).not.toBe(upgrades);
+    expect(flat(asked)).not.toBe(PINNED_GUIDE["## Plugin upgrades: suspend and resume"]);
+  });
+
   // R-4 F-03: the guide's Close-out names suspension as its own way to end.
   test("the guide's Close-out names suspension with its ledger and worktree conditions (R-4 F-03)", () => {
     const closeOut = guideSection(guide, "## Close-out");
     expect(closeOut).toContain(normalise("**Suspended.**"));
     expect(closeOut).toContain(normalise("only once its handoff, naming its worktree, is in the ledger"));
     expect(closeOut).toContain(normalise("keeps its worktree, branch and uncommitted changes for the session that resumes it"));
+    // R-5 F-02: every archive waits for a successful event read and for any owner conversation to settle.
+    expect(closeOut).toContain(normalise("Before any archive, the orchestrator reads the session's latest events."));
+    expect(closeOut).toContain(normalise("a read that fails leaves it open until a later pass reads it"));
   });
 });
