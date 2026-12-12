@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Claimed on feat/clean-sibling-leftovers on 2026-12-12; implementing T1 to T11."
+status_description: "Built on feat/clean-sibling-leftovers; implementation review R-2 and recheck R-3 met every criterion but AC-06, a residual for #311 by the owner's choice of 2026-12-12; PR next."
 issue: https://github.com/michielvha/vh-adlc/issues/281
 branch: feat/clean-sibling-leftovers
 goal: "Long operation runs leave nothing beside the repository, and vh-adlc clean finds and removes the work directories and review archives a repository's manifest says it owns there, with the same age, ownership and in-use checks it applies in /tmp, never touching another directory."
@@ -229,6 +229,7 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 - [ ] AC-06: The sibling directory is the main checkout's parent for an ordinary checkout, a linked
       worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
+      Residual: https://github.com/michielvha/vh-adlc/issues/311
 - [x] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
       the section, the flag, when a session passes it and the minimum binary version.
@@ -294,6 +295,10 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 
 None. The owner answered Q1 to Q4 on 2026-12-12 with B, A, A, A; the answers are folded into the Owner
 summary, Scope and Design.
+
+## Deferred
+
+- D-01: AC-06's two layouts where Git does not record the main checkout's folder (a linked worktree of a separate-Git-directory repository, and a main checkout whose tracked top-level paths are all deleted) get `siblings-unavailable` rather than a guessed folder. Follow-up: https://github.com/michielvha/vh-adlc/issues/311. From: owner cut on 2026-12-12. Verdict: pending.
 
 ## Review Log
 
