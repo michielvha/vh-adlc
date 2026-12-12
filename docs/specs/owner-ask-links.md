@@ -26,6 +26,7 @@ covers:
   - tests/vh-adlc/loop/owner-asks-live.sh
   - tests/vh-adlc/loop/owner-asks-live.test.ts
   - tests/vh-adlc/loop/fixtures/owner-asks/
+  - docs/internal/evidence/owner-ask-links/
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
 ---
@@ -267,7 +268,7 @@ in `## Review mode` (today "present the owner-facing summary below, then ask the
 rest of that step is unchanged. K-02 is the last paragraph of `## Owner-facing summary`:
 
 - K-01: When a clean review at X exists, Open Questions is empty and acceptance is needed, present the owner-facing summary below and place the acceptance item that section describes after it, followed only by any `All unapplied nits` section.
-- K-02: Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature>: <reason>`.
+- K-02: Close every acceptance or renewed acceptance request with one item, followed only by any `All unapplied nits` section, laid out as `references/loop.md` (Link the work you refer to) requires: the feature's name, the document at the reviewed commit X, linked or, when X cannot be linked, located as that section says, what acceptance authorizes and what still needs separate approval, and exact replies that name X, such as `accept <feature> at <X>` and `hold <feature> at <X>: <reason>`.
 
 How the parts apply:
 
@@ -339,9 +340,18 @@ tested without a token or a session.
   `tests/vh-adlc/loop/fixtures/owner-asks/`: an `AGENTS.md` with this repository's `Feature documents:
   docs/specs/` line and docs-pin line, and `docs/specs/owner-asks-fixture.md`, a small draft feature
   document whose Review Log holds a clean spec review R-1 at the commit X that added it, with empty Open
-  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile with the tools
-  Read, Grep, Glob and Bash limited to `git`, `bun` and the plugin's installer and binary, and with network
-  access for `vh-adlc knowledge`. Reading `~/.config/vh-adlc/` is denied to the sessions:
+  Questions. It then runs fresh `claude -p` sessions in the isolated Claude Code profile, with a temporary `HOME`, an
+  explicit environment that inherits only `PATH` and `LANG`, and the token in that environment, never on a
+  command line. Sessions start no processes: they run in restricted mode with permission prompts denied, no
+  MCP server and the installed plugin loaded through `--plugin-dir`, with the tools Read, Grep and Glob,
+  confined to the fixture and the plugin, and Skill, allowed only for the skill the session measures, every
+  other plugin skill denied; Bash and reads of the real `HOME` and `/proc` are denied. The runner runs the
+  loop context command on the fixture itself and passes its output in each prompt, and network access serves
+  the model only. Each session writes stream-json events beside its reply, and a session fails unless it
+  loaded the plugin, its Skill call succeeded and it called no other skill. A probe session runs first: one
+  control call per tool on a file holding a random value, and one attempt on the token by each route. The run
+  stops, before any of the sessions below, unless the probe succeeded, every control call worked, every
+  attempt was made and refused, and the probe holds no token:
   - spec: "Continue `/vh-adlc-spec review docs/specs/owner-asks-fixture.md` at review mode step 5: R-1 at
     X is clean and stored, and its one unapplied nit is <the fixture nit>." X cannot be linked, so a correct
     item locates it;
@@ -455,6 +465,7 @@ None.
 | 2026-11-28 | R-17 | spec | `40e40ef9` | claude-opus-5-5 | procedural | clean: 0 blocking, 0 should-fix, 1 nit left unapplied under the nit rule |
 | 2026-11-28 | R-17 | spec | `40e40ef9` | n/a | n/a | accepted by owner |
 | 2026-11-28 | R-18 | implementation | `11c69eb4` | gpt-6.2-sol | procedural | AC-01 to AC-04 and AC-06 met, AC-05 not met (residual #224); 2 blocking, 4 should-fix |
+| 2026-12-12 | R-18 | spec | `47a05c00` | n/a | n/a | accepted by owner |
 
 ### R-1
 
