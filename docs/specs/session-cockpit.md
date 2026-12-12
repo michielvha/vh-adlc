@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Usage decision recorded. Awaiting owner acceptance."
+status: planned
+status_description: "Accepted by the owner. Ready for task breakdown."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
 covers:
@@ -143,6 +143,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | R-1 | spec | `b48600628141c70146e4752574936b5cc7fd7e35` | claude-opus-5.5 | procedural | Advisory pass via GitHub Copilot. Five should-fix findings and one nit. |
+| 2026-12-12 | R-1 | spec | `1339d171aecd3668fe001a4f877301496eb35f28` | n/a | n/a | accepted by owner |
 
 ### R-1
 
