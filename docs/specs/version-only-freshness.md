@@ -263,10 +263,10 @@ compares a whole state, its expected value gains `version_only: []`.
 - [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
       Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
-- [x] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
-      Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T9 commit: TestVersionOnlyInvalidDeclaration passes for thirteen invalid declarations, each adding `fresh-settings-invalid` with the version change counted as `covered-changed`; gate and next TestInvalidFreshnessDeclarationIsReported pass with the same verdicts as without the file, plus the finding; TestInvalidFreshnessDeclarationIsReportedWithOpenTasks, under rules without a spec freshness rule as at the pinned conventions, gets `implement` and the finding, which re-check R-4 found missing.
+      Residual: https://github.com/michielvha/vh-adlc/issues/312 (follows the orchestrator's recommendation, which the owner's reply quoted on 2026-12-12; the fix after review R-4 is tested locally but not re-reviewed)
 - [x] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
