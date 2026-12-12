@@ -52,6 +52,12 @@ test('versions shipped Go or plugin changes across the complete unreleased range
     git('tag', 'v1.0.1');
     verify(false);
 
+    write('plugins/vh-adlc/skills/fixture/SKILL.md', '# Skill change');
+    commit();
+    verify(true);
+    git('tag', 'v1.0.2');
+    verify(false);
+
     git('mv', 'internal/feature/main.go', 'docs/get-started/former-source.txt');
     commit();
     write('site/index.html', 'new site');

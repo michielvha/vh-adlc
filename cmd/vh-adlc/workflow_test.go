@@ -33,6 +33,7 @@ type workflow struct {
 		Permissions map[string]string `yaml:"permissions"`
 		Secrets     map[string]string `yaml:"secrets"`
 		With        map[string]string `yaml:"with"`
+		Outputs     map[string]string `yaml:"outputs"`
 		Steps       []step            `yaml:"steps"`
 	} `yaml:"jobs"`
 }
@@ -92,8 +93,15 @@ func TestCIWorkflow(t *testing.T) {
 		t.Error("ci.yml does not run on pushes")
 	}
 	verify := w.Jobs["verify"]
-	if len(verify.Steps) != 2 || !strings.HasPrefix(verify.Steps[1].Uses, "michielvha/go-ci-action@") {
-		t.Error("CI-only verification is checkout plus the Go CI action, nothing else")
+	if len(verify.Steps) != 3 || !strings.HasPrefix(verify.Steps[0].Uses, "actions/checkout@") ||
+		!strings.HasPrefix(verify.Steps[2].Uses, "michielvha/go-ci-action@") {
+		t.Fatal("verify must check out the source, classify shipped inputs, and run Go CI")
+	}
+	product := verify.Steps[1]
+	if product.ID != "product" || product.If != "github.ref_name == github.event.repository.default_branch" ||
+		!strings.Contains(product.Run, `bash scripts/release/has-product-changes.sh "$GITHUB_SHA"`) ||
+		verify.Outputs["product-changed"] != "${{ steps.product.outputs.changed }}" {
+		t.Error("verify must expose the shipped-input result for the exact default-branch commit")
 	}
 	if !slices.Contains(runs(w), "bun test tests/vh-adlc --parallel --timeout 60000") {
 		t.Error("CI must retain the existing plugin checker")
@@ -102,6 +110,10 @@ func TestCIWorkflow(t *testing.T) {
 		t.Error("the shared version workflow decides when to tag; the caller has no gate of its own")
 	}
 	version := w.Jobs["version"]
+	wantIf := "github.ref != 'refs/heads/vh-adlc/work-ownership' && (github.ref_name != github.event.repository.default_branch || needs.verify.outputs.product-changed == 'true')"
+	if strings.Join(strings.Fields(version.If), " ") != wantIf {
+		t.Error("version must keep the branch preview path and require a product change on the default branch")
+	}
 	if !strings.HasPrefix(version.Uses, "vhco-pro/version-workflow/.github/workflows/version.yml@") ||
 		!slices.Equal(dependencies(t, version.Needs), []string{"verify", "checker", "checker-macos", "remote-gui", "paseo-hosts"}) {
 		t.Error("versioning must call the shared version workflow after every check, through native needs")
