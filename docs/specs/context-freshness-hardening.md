@@ -236,16 +236,20 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       other ref, including the mapped one, stays as it was, no `refs/bundles/*` ref exists, and
       `FETCH_HEAD` keeps its bytes.
       Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts -t AC-02` (Bun 1.4.5, Git 2.56.0) at the T3 commit: with an extra `remote.origin.fetch` mapping, `fetch.bundleURI` pointing at a bundle holding a second branch and a sentinel `FETCH_HEAD`, every ref but `refs/remotes/origin/main` is unchanged, no `refs/bundles/*` ref exists and `FETCH_HEAD` still reads the sentinel. It failed before the change.
-- [ ] AC-03: With local settings behind the tip and tip settings that add a path, a working-tree symlink
+- [x] AC-03: With local settings behind the tip and tip settings that add a path, a working-tree symlink
       at that path to a file outside the checkout, and in another case to a file under `.git`, reports
       the entry `unverified` with `read: null` and the outside-the-checkout reason.
-- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
+      Evidence: AC-03 cases for a symlink to a file outside the checkout and to `.git/HEAD`, each reported `unverified`, `read: null` and the outside reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
+- [x] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
       another case turns its parent directory into a symlink to another directory in the repository,
       reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and
       `current` when the content is unchanged.
-- [ ] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
-- [ ] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
+      Evidence: AC-04 cases: `AGENTS.md` turned into a symlink to `docs/rules.md` reads `<tip>:docs/rules.md` and `git show` prints `v2`; `guide` turned into a symlink to `real` reads `<tip>:real/rules.md`; the unchanged-content links report `current`: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
+- [x] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
+      Evidence: AC-05 case, `d.md` replaced by a directory, reports `removed` with `read: null`: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
+- [x] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
       `read: null` and the absent-copy reason.
+      Evidence: AC-06 case, `b.md` deleted from the working tree while the tip's settings list it, reports `edited`, `read: null` and the absent reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
 - [ ] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
       list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
       that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
@@ -277,7 +281,8 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T2 commit: 26 pass, 0 fail.
 - [x] T3 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing no-side-effects test with an extra mapping, a bundle and `FETCH_HEAD`, then the fetch flags; it passes (AC-02)
       Evidence: The AC-02 test failed at its own commit (the mirror ref moved and `refs/bundles/*` appeared) and passes after the flag change; `bun test tests/vh-adlc/loop/context-freshness.test.ts`: 27 pass, 0 fail.
-- [ ] T4 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing path tests, then local containment, committed resolution and the absent-copy rule; they pass (AC-03, AC-04, AC-05, AC-06)
+- [x] T4 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing path tests, then local containment, committed resolution and the absent-copy rule; they pass (AC-03, AC-04, AC-05, AC-06)
+      Evidence: Six cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
 - [ ] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
 - [ ] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)
 
