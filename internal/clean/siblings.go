@@ -20,6 +20,8 @@ type Siblings struct {
 	Dir       string
 	Main      string
 	Worktrees []string
+	// TempBase is never a sibling, and neither is anything holding it.
+	TempBase string
 }
 
 // siblingDirectory reads git worktree list in the repository. The first record
@@ -75,8 +77,8 @@ func siblingDirectory(ctx context.Context, g gitcmd.Git, tmp, tempBase string) (
 // worktree list names the Git directory's parent, so the checkout clean runs
 // in counts when its .git file points straight at the common directory, and
 // otherwise the listed path counts only when its .git is that common
-// directory and it holds something besides it. An empty result means the
-// checkout cannot be located.
+// directory and it holds one of the top-level names its HEAD tracks, or HEAD
+// tracks none. An empty result means the checkout cannot be located.
 func mainCheckout(ctx context.Context, g gitcmd.Git, listed string) (string, error) {
 	common, err := g.Output(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
@@ -98,12 +100,19 @@ func mainCheckout(ctx context.Context, g gitcmd.Git, listed string) (string, err
 	if err != nil || !info.IsDir() || !sameDir(filepath.Join(listed, ".git"), common) {
 		return "", nil
 	}
-	entries, err := os.ReadDir(listed)
+	if _, err := g.Output(ctx, "--git-dir="+common, "rev-parse", "--verify", "-q", "HEAD^{tree}"); err != nil {
+		return listed, nil // an unborn HEAD tracks nothing to check
+	}
+	out, err := g.Run(ctx, "--git-dir="+common, "ls-tree", "--name-only", "-z", "HEAD")
 	if err != nil {
 		return "", nil
 	}
-	for _, e := range entries {
-		if e.Name() != ".git" {
+	names := gitcmd.SplitZ(out)
+	if len(names) == 0 {
+		return listed, nil
+	}
+	for _, name := range names {
+		if _, err := os.Lstat(filepath.Join(listed, name)); err == nil {
 			return listed, nil
 		}
 	}
@@ -150,6 +159,9 @@ func planSiblings(h FileHost, use usage, sib Siblings, rules []SiblingRule, olde
 			continue
 		}
 		full := filepath.Join(sib.Dir, e.Name())
+		if sib.holdsTempBase(full) {
+			continue // as the /tmp scan skips it
+		}
 		age := max(rule.MaxAge, olderThan)
 		it := Item{Kind: KindSibling, Name: full, Rule: rule.Glob}
 		if !rule.Entries {
@@ -168,6 +180,9 @@ func planSiblings(h FileHost, use usage, sib Siblings, rules []SiblingRule, olde
 			reason = ReasonNotADirectory
 		case h.Owner(full, info) != h.UID:
 			reason = ReasonOtherOwner
+		}
+		if reason == "" {
+			reason = sib.protects(full)
 		}
 		if reason != "" {
 			it.Reason = reason
@@ -222,20 +237,35 @@ func (p *filePlan) decideSibling(h FileHost, use usage, sib Siblings, it Item, a
 		it.Reason = reason
 		p.Keep = append(p.Keep, it)
 	}
+	if sib.holdsTempBase(it.Name) {
+		return
+	}
 	if info.Mode()&fs.ModeSymlink == 0 {
-		switch {
-		case sib.Main != "" && within(sib.Main, it.Name):
-			keep(ReasonRepository)
-			return
-		case holdsWorktree(sib.Worktrees, it.Name):
-			keep(ReasonWorktree)
-			return
-		case info.IsDir() && gitRepository(it.Name):
-			keep(ReasonGitRepository)
+		if reason := sib.protects(it.Name); reason != "" {
+			keep(reason)
 			return
 		}
 	}
 	p.decide(h, use, it, info, age)
+}
+
+// protects names why a directory that is not a symlink is never removed: it
+// is or holds the main checkout, holds a worktree, or is a Git repository.
+func (sib Siblings) protects(dir string) string {
+	switch {
+	case sib.Main != "" && within(sib.Main, dir):
+		return ReasonRepository
+	case holdsWorktree(sib.Worktrees, dir):
+		return ReasonWorktree
+	case gitRepository(dir):
+		return ReasonGitRepository
+	}
+	return ""
+}
+
+// holdsTempBase reports an entry that is the temp base, sits in it, or holds it.
+func (sib Siblings) holdsTempBase(entry string) bool {
+	return sib.TempBase != "" && (within(entry, sib.TempBase) || within(sib.TempBase, entry))
 }
 
 func holdsWorktree(worktrees []string, entry string) bool {

@@ -91,9 +91,11 @@ type rawManifest struct {
 }
 
 type rawSibling struct {
-	Glob    *string    `yaml:"glob"`
-	MaxAge  *string    `yaml:"max_age"`
-	Entries strictBool `yaml:"entries"`
+	Glob   *string `yaml:"glob"`
+	MaxAge *string `yaml:"max_age"`
+	// Entries is read as a node, so a null or empty value is refused rather
+	// than read as false; a missing key leaves the zero node.
+	Entries yaml.Node `yaml:"entries"`
 }
 
 type rawAge struct {
@@ -208,7 +210,15 @@ func (raw *rawManifest) check() (*Manifest, error) {
 		if err != nil {
 			return nil, err
 		}
-		m.Siblings = append(m.Siblings, SiblingRule{Glob: glob, MaxAge: age, Entries: bool(r.Entries)})
+		entries := false
+		if r.Entries.Kind != 0 {
+			var b strictBool
+			if err := b.UnmarshalYAML(&r.Entries); err != nil {
+				return nil, fmt.Errorf("%s.entries is not a boolean", where)
+			}
+			entries = bool(b)
+		}
+		m.Siblings = append(m.Siblings, SiblingRule{Glob: glob, MaxAge: age, Entries: entries})
 	}
 	return m, nil
 }

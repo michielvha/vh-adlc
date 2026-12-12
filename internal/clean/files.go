@@ -176,7 +176,9 @@ func planFiles(h FileHost, in fileInputs) (filePlan, error) {
 		plan.decide(h, use, it, info, max(rule.MaxAge, in.OlderThan))
 	}
 
-	siblings := planSiblings(h, use, in.Siblings, in.SiblingRules, in.OlderThan)
+	sib := in.Siblings
+	sib.TempBase = in.TempBase
+	siblings := planSiblings(h, use, sib, in.SiblingRules, in.OlderThan)
 	plan.Remove = append(plan.Remove, siblings.Remove...)
 	plan.Keep = append(plan.Keep, siblings.Keep...)
 
