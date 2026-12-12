@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 6d65f6d8 on 2026-12-12 with the answers B,A,A,A folded in; tasks written, implementation next."
+status: in-progress
+status_description: "Claimed on feat/clean-sibling-leftovers on 2026-12-12; implementing T1 to T11."
 issue: https://github.com/michielvha/vh-adlc/issues/281
+branch: feat/clean-sibling-leftovers
 goal: "Long operation runs leave nothing beside the repository, and vh-adlc clean finds and removes the work directories and review archives a repository's manifest says it owns there, with the same age, ownership and in-use checks it applies in /tmp, never touching another directory."
 covers:
   - internal/clean/
