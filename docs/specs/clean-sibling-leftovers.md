@@ -229,9 +229,10 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 - [ ] AC-06: The sibling directory is the main checkout's parent for an ordinary checkout, a linked
       worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
-- [ ] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
+- [x] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
       the section, the flag, when a session passes it and the minimum binary version.
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5), `92074390`: 5 pass. The clean reference, clean skill, CLI reference and workflows guide name `vh-adlc clean --dry-run --siblings` as the binary check and none names `--help`; the locked 0.49.0 binary answers that command with `usage` (`flag provided but not defined: -siblings`), as the guides say an older binary does.
 - [x] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
       Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), after merging main: all pass; both manifests `0.51.0`, main `0.50.0` (main took `0.50.0` for another feature while this one was built).
 - [x] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
