@@ -258,6 +258,7 @@ summary, Scope and Design.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | R-1 | spec | `f362bd80` | gpt-6.2-sol | procedural | 0 blocking, 12 should-fix, 0 nits (advisory) |
 | 2026-12-12 | R-1 | spec | `49dcc1d9` | n/a | n/a | accepted by owner |
+| 2026-12-12 | R-1 | spec | `6d65f6d8` | n/a | n/a | accepted by owner |
 
 ### R-1
 
