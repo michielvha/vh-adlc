@@ -137,5 +137,5 @@ root-owned file, is `removal-failed`.
 Operations put their scratch, clones and retained review output under the temp root or `/tmp`, never
 beside the repository, as `references/loop.md` says, so `siblings` rules are for what older runs left
 there. An older binary refuses a manifest with a `siblings` section as `manifest-invalid`, which stops
-its `clean` and `env`. Add the section once every host that uses the repository runs a binary whose
-`vh-adlc clean --help` lists `--siblings`.
+its `clean` and `env`. Add the section once every host that uses the repository runs a binary that
+accepts `vh-adlc clean --dry-run --siblings`; an older one answers that with `usage`.

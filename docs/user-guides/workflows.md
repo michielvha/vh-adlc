@@ -191,8 +191,8 @@ which removes old entries beside the repository that the project's `siblings` ru
 abandoned run folder or old reviews in an archive. Name `--compose` or `--kind` to also remove an
 abandoned Compose project or a kind cluster whose runs have all ended. Operations keep their scratch
 under the temp root or `/tmp`, so new runs leave nothing beside the repository. Add a `siblings` rule
-only once every host that uses the repository runs a binary whose `vh-adlc clean --help` lists
-`--siblings`; an older binary refuses the whole manifest.
+only once every host that uses the repository runs a binary that accepts
+`vh-adlc clean --dry-run --siblings`; an older binary refuses the whole manifest.
 
 A project opts in with `.vh-adlc/cleanup.yaml` on its default branch. The binary's own `go-build*` and
 `gopls-tempmod*` globs apply in every repository. Build and test scripts can take their temp directory

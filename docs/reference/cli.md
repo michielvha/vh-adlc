@@ -108,8 +108,8 @@ and `--kind`, and entries beside the repository that the manifest's `siblings`
 rules match only with `--siblings`; without them a run lists them under
 `needs_flag`. A repository with no folder to look in, such as a bare one, gets
 the note `siblings-unavailable`. An older binary refuses a manifest with a
-`siblings` section, so add one only once every host runs a binary whose
-`vh-adlc clean --help` lists `--siblings`.
+`siblings` section, so add one only once every host runs a binary that accepts
+`vh-adlc clean --dry-run --siblings`.
 
 ## Output and exit codes
 

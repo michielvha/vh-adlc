@@ -263,9 +263,33 @@ func (sib Siblings) protects(dir string) string {
 	return ""
 }
 
-// holdsTempBase reports an entry that is the temp base, sits in it, or holds it.
+// holdsTempBase reports an entry that is the temp base, sits in it, or holds
+// it, after resolving symlinks on both sides, since the base may be named
+// through a symlinked folder.
 func (sib Siblings) holdsTempBase(entry string) bool {
-	return sib.TempBase != "" && (within(entry, sib.TempBase) || within(sib.TempBase, entry))
+	if sib.TempBase == "" {
+		return false
+	}
+	base, e := resolvedBase(sib.TempBase), resolved(entry)
+	return within(e, base) || within(base, e)
+}
+
+// resolvedBase resolves the deepest existing folder of a path that may not
+// exist yet, and keeps the rest of it.
+func resolvedBase(p string) string {
+	p = filepath.Clean(p)
+	rest := ""
+	for {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, rest)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return filepath.Join(p, rest)
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
 }
 
 func holdsWorktree(worktrees []string, entry string) bool {
