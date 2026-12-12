@@ -18,5 +18,21 @@ in `references/loop.md`. The run adds no onboarding files. Without a repository 
 it works with the plugin pin and reports the missing pin. An SEO assessment is a
 report, not a software feature, and changes no feature state.
 
-Every action follows `references/authority.md`. The assessment writes only its run
+Every action follows `references/authority.md`. Ordinary assessment writes only its run
 directory, and edits the report's prose with `guides/humanize-prose.md`.
+
+## Assessment versus improvement mode
+
+`vh-adlc-seo <site or brief>` runs a report-only assessment.
+`vh-adlc-seo improve <repository and scope>` (or an explicit natural-language request to apply repairs in a named repository) enters improvement mode and routes reproduced, authorized fixes through the consumer's existing vh-adlc bounded maintenance or accepted-feature procedure.
+If scope is missing, run assessment and propose the concrete repair set before any edit.
+
+Must route to improvement mode:
+- "vh-adlc-seo improve <repo> fix missing canonical on homepage"
+- "fix the missing canonical and Organization JSON-LD in <repo> using vh-adlc-seo"
+- "apply the approved SEO metadata repairs to <repo>"
+
+Must stay in assessment mode:
+- "vh-adlc-seo https://example.com"
+- "what could improve SEO and AI discovery on example.com?"
+- "audit AI crawler access for example.com"
