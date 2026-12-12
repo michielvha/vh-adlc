@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted at 5e79166d; tasks written, ready to implement."
+status: in-progress
+status_description: "Being implemented on fix/context-freshness-hardening."
 issue: https://github.com/michielvha/vh-adlc/issues/206
+branch: fix/context-freshness-hardening
 goal: "The documented context command runs as written, its fetch writes only the default branch's tracking ref, and every entry it reports either names content inside the checkout or the tip, or says why there is nothing to read."
 covers:
   - plugins/vh-adlc/scripts/loop/freshness.ts
