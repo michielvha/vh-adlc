@@ -263,9 +263,10 @@ compares a whole state, its expected value gains `version_only: []`.
 - [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
       Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
-- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+- [x] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
+      Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T8 commit: TestVersionOnlyInvalidDeclaration passes for thirteen invalid declarations, including the numeric and null values implementation reviews R-2 and R-3 found (`with: [12]`, `version: 1`, `version_only: null`, `with: [null]`, a `null` entry, `with: null`), each adding `fresh-settings-invalid` with the version change counted as `covered-changed`; gate and next TestInvalidFreshnessDeclarationIsReported pass with the same verdicts as without the file, plus the finding.
 - [x] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
@@ -304,7 +305,8 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: After merging main at 8f030aae, `bun test` (Bun 1.4.5, --timeout 60000) over the 19 test files that read the skills, references, manifests and guides: 404 pass, 0 fail; `go test -count=1 ./...` passes. The full `bun test tests/vh-adlc` did not finish locally at host load 25; its only failures were docs-drift timeouts in untouched files. It is left to CI on the pushed branch.
 - [x] T7 `internal/fresh/` - tests first: a number in `with`, a number `version`, `version_only: null` and a version bump with a mode change; then string-typed declaration values, a required list and a mode check (AC-05; R-2 F-01)
       Evidence: The four cases failed at the test commit; after the change `go test -count=1 ./...` passes and `golangci-lint run ./...` reports 0 issues.
-- [ ] T8 `internal/fresh/` - tests first: `with: [null]`, a `null` entry and `with: null`; then read the declaration from the YAML node tree with an explicit kind and tag check for every value, since the decoder drops null list items (AC-05; R-3)
+- [x] T8 `internal/fresh/` - tests first: `with: [null]`, a `null` entry and `with: null`; then read the declaration from the YAML node tree with an explicit kind and tag check for every value, since the decoder drops null list items (AC-05; R-3)
+      Evidence: The three cases failed at the test commit; after the change `go test -count=1 ./...` passes and `golangci-lint run ./...` reports 0 issues.
 
 ## Open Questions
 

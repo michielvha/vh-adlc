@@ -27,31 +27,9 @@ type entry struct {
 // declaration maps each declared path to its entry.
 type declaration map[string]entry
 
-type rawDeclaration struct {
-	SchemaVersion *int        `yaml:"schema_version"`
-	VersionOnly   *[]rawEntry `yaml:"version_only"`
-}
-
-type rawEntry struct {
-	Path    *yamlString  `yaml:"path"`
-	Version *yamlString  `yaml:"version"`
-	With    []yamlString `yaml:"with"`
-}
-
-// yamlString takes only a YAML string. The library would also read a
-// number or a boolean into a string field.
-type yamlString string
-
-func (s *yamlString) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind != yaml.ScalarNode || n.Tag != "!!str" {
-		return errors.New("not a string")
-	}
-	*s = yamlString(n.Value)
-	return nil
-}
-
-// parseDeclaration decodes and checks a declaration with the strict settings
-// reader's rules and unknown keys refused.
+// parseDeclaration decodes and checks a declaration. The strict settings
+// reader refuses anchors, tags and loose spellings first; the node tree is
+// then walked by hand, because the decoder silently drops a null list item.
 func parseDeclaration(b []byte) (declaration, error) {
 	rep := settings.Command(bytes.NewReader(b))
 	if rep.Result != report.Answered {
@@ -61,40 +39,79 @@ func parseDeclaration(b []byte) (declaration, error) {
 		}
 		return nil, errors.New(reason)
 	}
-	var raw rawDeclaration
-	dec := yaml.NewDecoder(bytes.NewReader(b))
-	dec.KnownFields(true)
-	if err := dec.Decode(&raw); err != nil {
-		return nil, errors.New("an unknown key or a value of the wrong type")
+	var doc yaml.Node
+	if err := yaml.Unmarshal(b, &doc); err != nil || len(doc.Content) != 1 {
+		return nil, errors.New("unreadable")
 	}
-	if raw.SchemaVersion == nil || *raw.SchemaVersion != 1 {
+	top, err := fields(doc.Content[0], "the declaration", "schema_version", "version_only")
+	if err != nil {
+		return nil, err
+	}
+	if v := top["schema_version"]; v == nil || v.Kind != yaml.ScalarNode || v.Tag != "!!int" || v.Value != "1" {
 		return nil, errors.New("schema_version must be 1")
 	}
-	if raw.VersionOnly == nil {
+	list := top["version_only"]
+	if list == nil || list.Kind != yaml.SequenceNode {
 		return nil, errors.New("version_only must be a list")
 	}
 	out := declaration{}
-	for i, e := range *raw.VersionOnly {
-		if e.Path == nil || !plainPath(string(*e.Path)) {
-			return nil, fmt.Errorf("version_only[%d].path must be a repository-relative file path without globs", i)
+	for i, item := range list.Content {
+		where := fmt.Sprintf("version_only[%d]", i)
+		e, err := fields(item, where, "path", "version", "with")
+		if err != nil {
+			return nil, err
 		}
-		if e.Version == nil || *e.Version == "" {
-			return nil, fmt.Errorf("version_only[%d].version must name a key", i)
+		path, ok := str(e["path"])
+		if !ok || !plainPath(path) {
+			return nil, fmt.Errorf("%s.path must be a repository-relative file path without globs", where)
 		}
-		with := make([]string, len(e.With))
-		for k, w := range e.With {
-			if w == "" {
-				return nil, fmt.Errorf("version_only[%d].with holds an empty key", i)
+		version, ok := str(e["version"])
+		if !ok || version == "" {
+			return nil, fmt.Errorf("%s.version must name a key", where)
+		}
+		var with []string
+		if w := e["with"]; w != nil {
+			if w.Kind != yaml.SequenceNode {
+				return nil, fmt.Errorf("%s.with must be a list", where)
 			}
-			with[k] = string(w)
+			for _, k := range w.Content {
+				key, ok := str(k)
+				if !ok || key == "" {
+					return nil, fmt.Errorf("%s.with must hold non-empty key names", where)
+				}
+				with = append(with, key)
+			}
 		}
-		path := string(*e.Path)
 		if _, dup := out[path]; dup {
 			return nil, fmt.Errorf("version_only lists %s twice", path)
 		}
-		out[path] = entry{version: string(*e.Version), with: with}
+		out[path] = entry{version: version, with: with}
 	}
 	return out, nil
+}
+
+// fields reads a mapping node whose keys must be among allowed.
+func fields(n *yaml.Node, where string, allowed ...string) (map[string]*yaml.Node, error) {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("%s must be a mapping", where)
+	}
+	out := map[string]*yaml.Node{}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k := n.Content[i].Value
+		if !slices.Contains(allowed, k) {
+			return nil, fmt.Errorf("%s has an unknown key %q", where, k)
+		}
+		out[k] = n.Content[i+1]
+	}
+	return out, nil
+}
+
+// str returns a node's value when it is a YAML string.
+func str(n *yaml.Node) (string, bool) {
+	if n == nil || n.Kind != yaml.ScalarNode || n.Tag != "!!str" {
+		return "", false
+	}
+	return n.Value, true
 }
 
 func plainPath(p string) bool {
