@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Merged in #300 (422c02c). Back in draft to answer implementation review R-2: a ready message before the fresh session reads its entry, admission before a cleared blocker is announced, a stronger AC-05 proof and the conventions pin that carries the handover."
+status: planned
+status_description: "Merged in #300 (422c02c). The R-2 follow-up revision was accepted by the owner on 2026-12-12 at f0b7f4b0 after advisory spec review R-3; implementation on feat/orchestration-hygiene-followup."
 issue: null
 branch: feat/orchestration-hygiene-followup
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
