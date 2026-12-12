@@ -42,15 +42,27 @@ test("the clean reference documents the section, the flag, the kinds, the reason
   expect(reference).toContain("at the end of a session's work");
 });
 
+// The binary check the guides name. `vh-adlc clean --help` prints only a usage report, so it cannot be the check
+// (R-3); an older binary answers the flag with usage.
+const CHECK = "`vh-adlc clean --dry-run --siblings`";
+
+test("no guide names --help as the binary check, and each names the --siblings dry run", () => {
+  for (const path of ["plugins/vh-adlc/references/clean.md", "plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md", "docs/reference/cli.md", "docs/user-guides/workflows.md"]) {
+    const text = flat(read(path));
+    expect(text).not.toContain("clean --help");
+    expect(text).toContain(CHECK);
+  }
+});
+
 test("the clean skill, the CLI reference and the workflows guide describe --siblings", () => {
   const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
   expect(skill).toContain("`--siblings`");
   expect(skill).toContain("when the user asked for cleanup");
-  expect(skill).toContain("`vh-adlc clean --help` lists `--siblings`");
+  expect(skill).toContain(CHECK);
   const cli = flat(read("docs/reference/cli.md"));
   for (const phrase of ["`clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]`", "`siblings`", "`siblings-unavailable`", "An older binary refuses"]) expect(cli).toContain(phrase);
   const workflows = flat(section(read("docs/user-guides/workflows.md"), "## Host cleanup"));
   expect(workflows).toContain("`--siblings`");
   expect(workflows).toContain("beside the repository");
-  expect(workflows).toContain("`vh-adlc clean --help` lists `--siblings`");
+  expect(workflows).toContain(CHECK);
 });

@@ -450,7 +450,7 @@ func TestSiblingsProtectArchiveAndTempBase(t *testing.T) {
 	base := filepath.Join(holder, "vh-tmp")
 	run := filepath.Join(base, "example", "run-1")
 	f.host.write(filepath.Join(run, "data"), "x", 100*time.Hour)
-	for _, p := range []string{filepath.Join(base, "example"), base, holder} {
+	for _, p := range []string{run, filepath.Join(base, "example"), base, holder} {
 		f.host.age(p, 100*time.Hour)
 	}
 	in := fileInputs{
@@ -465,5 +465,30 @@ func TestSiblingsProtectArchiveAndTempBase(t *testing.T) {
 		if within(base, it.Name) || within(it.Name, base) {
 			t.Fatalf("the plan removes %s, which holds or sits in the temp base %s", it.Name, base)
 		}
+	}
+}
+
+// TestSiblingsTempBaseThroughSymlink covers R-3 F-01: a temp base named
+// through a symlinked ancestor still protects the folder that holds it.
+func TestSiblingsTempBaseThroughSymlink(t *testing.T) {
+	f := newSiblingFixture(t)
+	holder := f.sibling("example-maintenance-holder", 100*time.Hour)
+	run := filepath.Join(holder, "vh-tmp", "example", "run-1")
+	f.host.write(filepath.Join(run, "data"), "x", 100*time.Hour)
+	for _, p := range []string{run, filepath.Dir(run), filepath.Join(holder, "vh-tmp"), holder} {
+		f.host.age(p, 100*time.Hour)
+	}
+	link := filepath.Join(t.TempDir(), "base-link")
+	if err := os.Symlink(holder, link); err != nil {
+		t.Fatal(err)
+	}
+	use, err := scanUsage(f.host.files())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sib := Siblings{Dir: f.parent, Main: f.repo.Dir, TempBase: filepath.Join(link, "vh-tmp")}
+	plan := planSiblings(f.host.files(), use, sib, []SiblingRule{{Glob: "example-maintenance-*", MaxAge: 72 * time.Hour}}, 0)
+	if _, ok := itemNamed(plan.Remove, holder); ok {
+		t.Fatalf("the plan removes %s, which holds the temp base reached through %s", holder, link)
 	}
 }
