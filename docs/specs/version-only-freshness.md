@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted at f1e863d0; tasks written, ready to implement."
+status: in-progress
+status_description: "Being implemented on feat/version-only-freshness."
 issue: https://github.com/michielvha/vh-adlc/issues/211
+branch: feat/version-only-freshness
 goal: "A release that only moves the version and the fields written with it in a covered manifest or lock file leaves a review current."
 covers:
   - internal/fresh/
