@@ -263,9 +263,10 @@ compares a whole state, its expected value gains `version_only: []`.
 - [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
       Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
-- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+- [x] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
+      Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T3 commit: TestVersionOnlyInvalidDeclaration passes for seven invalid declarations (each adds `fresh-settings-invalid` and the version change counts as `covered-changed`); gate and next TestInvalidFreshnessDeclarationIsReported pass, with `gate complete` giving the same result, failing conditions and transition, and `next` the same rule and action, as the fixture without the file, plus the finding. The command-level output of `next` carries it through `env.Report` (read, not run).
 - [ ] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
@@ -291,7 +292,8 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: `go test -count=1 ./internal/fresh/ -run VersionOnly` at the T1 commit: FAIL in TestVersionOnlyImplementationReview (no `version_only` field), TestVersionOnlyInvalidDeclaration (no `fresh-settings-invalid` finding), TestVersionOnlySpecDriftOnDivergedBranch (spec review stale with covered-drift) and TestVersionOnlyEmptyWithoutDeclaration. TestVersionOnlyNeedsBothDeclarations already passes, as it must: it guards against granting an exemption.
 - [x] T2 `internal/fresh/` - declaration reader, pinned commit IDs, the text comparison, `version_only` output, the `fresh-settings-invalid` code in `internal/report/codes.go` and `schema/vh-adlc.schema.json`; T1 passes, `go test ./...` passes (AC-01, AC-02, AC-03, AC-04, AC-05)
       Evidence: `go test -count=1 ./...`, `go vet ./...`, `golangci-lint run ./...` (v2.15.0, 0 issues) and `go mod tidy -diff` pass at the T2 commit. The golden `fresh` output gains `version_only: []`, the schema the new code. Replacing `intersect` with either declaration alone fails TestVersionOnlyNeedsBothDeclarations.
-- [ ] T3 `internal/gate/`, `internal/next/` - tests first, then `gate` and `next` report the invalid-declaration finding without changing their verdicts (AC-05)
+- [x] T3 `internal/gate/`, `internal/next/` - tests first, then `gate` and `next` report the invalid-declaration finding without changing their verdicts (AC-05)
+      Evidence: Before the change, `go test -count=1 ./internal/gate/ -run InvalidFreshness` failed with `findings = [], want fresh-settings-invalid` and `./internal/next/` failed to build against the new `Evaluate` signature. After it, `go test -count=1 ./...` and `golangci-lint run ./...` (0 issues) pass.
 - [ ] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
 - [ ] T5 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `tests/vh-adlc/version-only-freshness.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, plugin manifests - text test first, then the ship rule, a ship baseline and a patch version (AC-07)
 - [ ] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)

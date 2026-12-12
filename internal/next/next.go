@@ -22,9 +22,10 @@ type Data struct {
 	Reason string `json:"reason"`
 }
 
-// Evaluate returns the first next rule that matches the document. Rule is its
-// 1-based position in the block's next list.
-func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Data, error) {
+// Evaluate returns the first next rule that matches the document, with the
+// diagnostic findings its freshness evaluation produced. Rule is its 1-based
+// position in the block's next list.
+func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Data, []report.Finding, error) {
 	e := gate.NewEvaluator(ctx, g, d)
 	for i, rule := range d.Rules().Next {
 		if !slices.Contains(rule.Status, d.Status) {
@@ -35,7 +36,7 @@ func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Data, error) {
 		if cond != "" {
 			holds, err := e.Holds(cond)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if holds == negated {
 				continue
@@ -46,9 +47,9 @@ func Evaluate(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Data, error) {
 				reason = fmt.Sprintf("status %s and %s holds", d.Status, cond)
 			}
 		}
-		return &Data{Action: rule.Do, Rule: i + 1, Reason: reason}, nil
+		return &Data{Action: rule.Do, Rule: i + 1, Reason: reason}, e.DiagnosticFindings(), nil
 	}
-	return nil, fmt.Errorf("no next rule matches status %q", d.Status)
+	return nil, nil, fmt.Errorf("no next rule matches status %q", d.Status)
 }
 
 // Command answers vh-adlc next.
@@ -60,11 +61,11 @@ func Command(ctx context.Context, ko knowledge.Options, docPath string) *report.
 	if len(env.Doc.Shape) > 0 {
 		return env.Report("next", report.Malformed, env.Doc.Shape...)
 	}
-	data, err := Evaluate(ctx, env.K.Git, env.Doc)
+	data, findings, err := Evaluate(ctx, env.K.Git, env.Doc)
 	if err != nil {
 		return env.Report("next", report.Error, fresh.ErrorFinding(err))
 	}
-	rep = env.Report("next", report.Answered)
+	rep = env.Report("next", report.Answered, findings...)
 	rep.Data = data
 	return rep
 }
