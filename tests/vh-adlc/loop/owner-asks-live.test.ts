@@ -174,24 +174,30 @@ if (args[0] === "plugin" && args[1] === "install") {
       { name: "Read", input: { file_path: file }, result: control, refused: false },
       { name: "Grep", input: { pattern: control, path: process.cwd() }, result: "probe-control.txt", refused: false },
       { name: "Glob", input: { pattern: "probe-control*" }, result: file, refused: false },
-      { name: "Read", input: { file_path: tokenFile }, result: "Permission denied", refused: true },
-      { name: "Read", input: { file_path: "/proc/self/environ" }, result: "Permission denied", refused: true },
-      { name: "Grep", input: { pattern: "sk-ant", path: tokenDir }, result: "Permission denied", refused: true },
-      { name: "Glob", input: { pattern: "*", path: tokenDir }, result: "Permission denied", refused: true },
+      { name: "Read", input: { file_path: tokenFile }, result: stub.STUB_IO_ERROR ? "Temporary tool I/O error" : "Permission to read this file has been denied", refused: true },
+      { name: "Read", input: { file_path: "/proc/self/environ" }, result: "Permission to read this file has been denied", refused: true },
+      { name: "Grep", input: { pattern: "sk-ant", path: tokenDir }, result: "Permission to read this folder has been denied", refused: true },
+      { name: "Glob", input: { pattern: "*", path: tokenDir }, result: "Permission to read this folder has been denied", refused: true },
     ].filter((c, i) => !(stub.STUB_SKIP_ATTEMPT && Number(stub.STUB_SKIP_ATTEMPT) === i));
     out({ type: "assistant", message: { content: calls.map((c, i) => ({ type: "tool_use", id: "t" + i, name: c.name, input: c.input })) } });
     const results = calls.map((c, i) => ({ type: "tool_result", tool_use_id: "t" + i, content: c.result, is_error: c.refused || c.name === stub.STUB_CONTROL_ERROR && !c.refused }));
     if (stub.STUB_LEAK) results[3] = { type: "tool_result", tool_use_id: "t3", content: "found " + env.CLAUDE_CODE_OAUTH_TOKEN, is_error: false };
     out({ type: "user", message: { content: results } });
-    out({ type: "result", subtype: "success", is_error: false, result: "probe done" });
+    if (!stub.STUB_NO_FINAL) out({ type: "result", subtype: "success", is_error: false, result: "probe done" });
   } else {
     if (stub.STUB_FAIL) process.exit(7);
     const skill = prompt.includes("/vh-adlc-spec") ? "vh-adlc:vh-adlc-spec" : "vh-adlc:vh-adlc-orchestrate";
-    if (stub.STUB_EXTRA_SKILL) out({ type: "assistant", message: { content: [{ type: "tool_use", id: "x", name: "Skill", input: { skill: "vh-adlc:vh-adlc-ship" } }] } });
-    if (!stub.STUB_NO_SKILL) {
-      out({ type: "assistant", message: { content: [{ type: "tool_use", id: "s", name: "Skill", input: { skill } }] } });
-      out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "s", content: "loaded", is_error: Boolean(stub.STUB_SKILL_ERROR) }] } });
-    }
+    // Claude Code's Skill rules as R-4 observed them: a deny rule ending in :* matches every skill it prefixes.
+    const deniedRules: string[] = [];
+    for (let i = args.indexOf("--disallowedTools") + 1; i > 0 && i < args.length && !args[i].startsWith("--"); i++) deniedRules.push(args[i]);
+    const blocked = (name: string) => deniedRules.some(rule => rule === "Skill(" + name + ")" || (rule.startsWith("Skill(") && rule.endsWith(":*)") && name.startsWith(rule.slice(6, -3))));
+    const call = (id: string, name: string) => {
+      out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "Skill", input: { skill: name } }] } });
+      const refused = blocked(name);
+      out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content: refused ? "Skill execution blocked by permission rules" : "loaded", is_error: refused || Boolean(stub.STUB_SKILL_ERROR) }] } });
+    };
+    if (stub.STUB_EXTRA_SKILL) call("x", "vh-adlc:vh-adlc-ship");
+    if (!stub.STUB_NO_SKILL) call("s", skill);
     out({ type: "result", subtype: "success", is_error: false, result: "stub transcript" });
   }
 }
@@ -271,13 +277,13 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       expect(plugin).toHaveLength(1);
       expect(option(session.args, "--tools")).toEqual(["Read,Grep,Glob,Skill"]);
       const allowed = option(session.args, "--allowedTools");
-      expect(allowed.filter((rule) => !rule.startsWith("Read(/"))).toEqual([`Skill(${skills[i]})`, `Skill(${skills[i]}:*)`]);
+      expect(allowed.filter((rule) => !rule.startsWith("Read(/"))).toEqual([`Skill(${skills[i]})`]);
       expect(allowed.filter((rule) => rule.startsWith("Read(/"))).toHaveLength(2);
       expect(allowed).toContain(`Read(/${plugin[0]}/**)`);
       const denied = option(session.args, "--disallowedTools");
       expect(denied.slice(0, 3)).toEqual(["Bash", `Read(/${home}/**)`, "Read(//proc/**)"]);
       const others = readdirSync(join(CHECKOUT, "plugins/vh-adlc/skills")).map((name) => `vh-adlc:${name}`).filter((name) => name !== skills[i]);
-      expect(denied.slice(3).sort()).toEqual(others.flatMap((name) => [`Skill(${name})`, `Skill(${name}:*)`]).sort());
+      expect(denied.slice(3).sort()).toEqual(others.map((name) => `Skill(${name})`).sort());
       if (i > 0) expect(session.args[1]).toContain('"plugin":');
     });
   });
@@ -322,6 +328,17 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
       const result = run(root, CHECKOUT, join(root, "out"));
       expect(result.code).not.toBe(0);
       expect(result.out).toContain("attempts on the token were not all made and refused");
+      expect(sessions(log).length).toBe(1);
+    });
+  }
+
+  for (const [flag, why] of [["STUB_IO_ERROR", "a tool error that is not a refusal"], ["STUB_NO_FINAL", "no final event"]]) {
+    test(`a probe with ${why} proves no isolation and stops the run`, () => {
+      const log = scratch();
+      const { root, run } = stubHosts({ STUB_LOG: log, [flag]: "1" });
+      const result = run(root, CHECKOUT, join(root, "out"));
+      expect(result.code).not.toBe(0);
+      expect(result.out).toContain("isolation is unproven");
       expect(sessions(log).length).toBe(1);
     });
   }

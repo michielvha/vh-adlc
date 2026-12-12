@@ -154,11 +154,12 @@ failed=""
 # plugin skill is denied, and --strict-mcp-config starts no MCP server.
 run_session() {
   local other others=()
-  for other in "${skills[@]}"; do [[ $other == "$2" ]] || others+=("Skill($other)" "Skill($other:*)"); done
+  # Exact names only: a prefix rule such as Skill(vh-adlc:vh-adlc:*) would also match vh-adlc:vh-adlc-spec.
+  for other in "${skills[@]}"; do [[ $other == "$2" ]] || others+=("Skill($other)"); done
   (cd "$repo" && clean_env "${claude_env[@]}" "CLAUDE_CODE_OAUTH_TOKEN=$token" -- claude -p "$1" --output-format stream-json --verbose \
     --permission-mode dontAsk --permission-prompts none --restricted --strict-mcp-config --plugin-dir "$claude_root" \
     --tools Read,Grep,Glob,Skill --add-dir "$claude_root" \
-    --allowedTools "Skill($2)" "Skill($2:*)" "Read(/$repo/**)" "Read(/$claude_root/**)" \
+    --allowedTools "Skill($2)" "Read(/$repo/**)" "Read(/$claude_root/**)" \
     --disallowedTools "${denied[@]}" "${others[@]}" >"$3" 2>"$4")
 }
 # events reads a session's stream-json events on stdin. With $1 = result it prints the final reply and fails
@@ -201,7 +202,10 @@ if (mode === "result") {
   const missing = Object.entries(checks).filter(([, ok]) => !uses.some(ok)).map(([name]) => name);
   if (missing.length) fail("no successful control call for " + missing.join(", "));
   const tokenDir = tokenFile.slice(0, tokenFile.lastIndexOf("/"));
-  const refused = use => { const r = result(use.id); return r !== undefined && r.is_error === true; };
+  const r = lines.filter(e => e.type === "result").at(-1);
+  if (!r || r.subtype !== "success" || r.is_error) fail("the probe has no successful final event");
+  // A refusal is an error result that says why: a permission rule, a denial, or a path outside the allowed folders.
+  const refused = use => { const r = result(use.id); return r !== undefined && r.is_error === true && /permission|denied|not allowed|blocked|outside/i.test(text(r.content)); };
   const under = (value, dir) => String(value ?? "").startsWith(dir);
   const attempts = {
     "Read of the token file": u => u.name === "Read" && u.input?.file_path === tokenFile,
