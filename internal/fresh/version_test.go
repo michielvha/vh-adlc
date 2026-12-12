@@ -2,6 +2,8 @@ package fresh
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -227,6 +229,9 @@ func TestVersionOnlyInvalidDeclaration(t *testing.T) {
 		"duplicate path":   "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n  - path: src/m.json\n    version: version\n",
 		"missing version":  "schema_version: 1\nversion_only:\n  - path: src/m.json\n",
 		"not YAML mapping": "- a\n",
+		"number in with":   "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    with: [12]\n",
+		"number version":   "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: 1\n",
+		"null list":        "schema_version: 1\nversion_only: null\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := versionFixture(t, decl)
@@ -307,5 +312,26 @@ func TestVersionOnlyEmptyWithoutDeclaration(t *testing.T) {
 	res, _ := f.compute()
 	if got := versionOnly(t, res.ImplementationReview); len(got) != 0 {
 		t.Fatalf("version_only = %q", got)
+	}
+}
+
+// A version bump that also changes the file's mode is not version-only
+// (implementation review R-2 F-01).
+func TestVersionOnlyModeChangeCounts(t *testing.T) {
+	f := versionFixture(t, fixtureDeclaration)
+	f.repo.Write("src/m.json", `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "d"
+}
+`)
+	if err := os.Chmod(filepath.Join(f.repo.Dir, "src/m.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.repo.Commit("release and chmod")
+	res, findings := f.compute()
+	want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
+	if !hasFinding(findings, report.CodeCoveredChanged, "src/m.json") {
+		t.Fatalf("findings = %+v", findings)
 	}
 }

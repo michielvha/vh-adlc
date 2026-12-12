@@ -302,6 +302,7 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: `bun test tests/vh-adlc/version-only-freshness.test.ts` failed on today's ship step (1 fail) and passes after it; `tests/vh-adlc/direct-operation-compatibility.test.ts` passes with the ship sentences mapped back to the pinned body, which proved simpler than a new ship baseline: a later baseline carries sections the test strips from the current text.
 - [x] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)
       Evidence: After merging main at 8f030aae, `bun test` (Bun 1.4.5, --timeout 60000) over the 19 test files that read the skills, references, manifests and guides: 404 pass, 0 fail; `go test -count=1 ./...` passes. The full `bun test tests/vh-adlc` did not finish locally at host load 25; its only failures were docs-drift timeouts in untouched files. It is left to CI on the pushed branch.
+- [ ] T7 `internal/fresh/` - tests first: a number in `with`, a number `version`, `version_only: null` and a version bump with a mode change; then string-typed declaration values, a required list and a mode check (AC-05; R-2 F-01)
 
 ## Open Questions
 
