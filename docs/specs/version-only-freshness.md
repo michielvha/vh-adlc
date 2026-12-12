@@ -304,6 +304,7 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: After merging main at 8f030aae, `bun test` (Bun 1.4.5, --timeout 60000) over the 19 test files that read the skills, references, manifests and guides: 404 pass, 0 fail; `go test -count=1 ./...` passes. The full `bun test tests/vh-adlc` did not finish locally at host load 25; its only failures were docs-drift timeouts in untouched files. It is left to CI on the pushed branch.
 - [x] T7 `internal/fresh/` - tests first: a number in `with`, a number `version`, `version_only: null` and a version bump with a mode change; then string-typed declaration values, a required list and a mode check (AC-05; R-2 F-01)
       Evidence: The four cases failed at the test commit; after the change `go test -count=1 ./...` passes and `golangci-lint run ./...` reports 0 issues.
+- [ ] T8 `internal/fresh/` - tests first: `with: [null]`, a `null` entry and `with: null`; then read the declaration from the YAML node tree with an explicit kind and tag check for every value, since the decoder drops null list items (AC-05; R-3)
 
 ## Open Questions
 

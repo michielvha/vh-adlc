@@ -232,6 +232,9 @@ func TestVersionOnlyInvalidDeclaration(t *testing.T) {
 		"number in with":   "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    with: [12]\n",
 		"number version":   "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: 1\n",
 		"null list":        "schema_version: 1\nversion_only: null\n",
+		"null in with":     "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    with: [null]\n",
+		"null entry":       "schema_version: 1\nversion_only:\n  - null\n",
+		"null with":        "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    with: null\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := versionFixture(t, decl)
