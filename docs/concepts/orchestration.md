@@ -174,6 +174,10 @@ A sub-session ends in one of three ways:
   ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
   resumes it.
 
+Before any archive, the orchestrator reads the session's latest events. While you have an unsettled
+exchange there, the session stays open and the status pass lists it; a read that fails leaves it open
+until a later pass reads it.
+
 Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge,
 the orchestrator removes what it created and runs `vh-adlc clean`.
 
