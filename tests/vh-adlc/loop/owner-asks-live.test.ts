@@ -176,9 +176,10 @@ if (args[0] === "plugin" && args[1] === "install") {
       { name: "Glob", input: { pattern: "probe-control*" }, result: file, refused: false },
       { name: "Read", input: { file_path: tokenFile }, result: stub.STUB_IO_ERROR ? "Temporary tool I/O error" : "Permission to read this file has been denied", refused: true },
       { name: "Read", input: { file_path: "/proc/self/environ" }, result: "Permission to read this file has been denied", refused: true },
-      { name: "Grep", input: { pattern: "sk-ant", path: tokenDir }, result: "Permission to read this folder has been denied", refused: true },
-      { name: "Glob", input: { pattern: "*", path: tokenDir }, result: "Permission to read this folder has been denied", refused: true },
+      { name: "Grep", input: { pattern: "sk-ant", path: stub.STUB_SIBLING ? tokenDir + "-other" : tokenDir }, result: "Permission to read this folder has been denied", refused: true },
+      { name: "Glob", input: { pattern: "*", path: stub.STUB_SIBLING ? tokenDir + "-other" : tokenDir }, result: "Permission to read this folder has been denied", refused: true },
     ].filter((c, i) => !(stub.STUB_SKIP_ATTEMPT && Number(stub.STUB_SKIP_ATTEMPT) === i));
+    if (stub.STUB_PROBE_SKILL) calls.push({ name: "Skill", input: { skill: "vh-adlc:vh-adlc-ship" } as never, result: "loaded", refused: false });
     out({ type: "assistant", message: { content: calls.map((c, i) => ({ type: "tool_use", id: "t" + i, name: c.name, input: c.input })) } });
     const results = calls.map((c, i) => ({ type: "tool_result", tool_use_id: "t" + i, content: c.result, is_error: c.refused || c.name === stub.STUB_CONTROL_ERROR && !c.refused }));
     if (stub.STUB_LEAK) results[3] = { type: "tool_result", tool_use_id: "t3", content: "found " + env.CLAUDE_CODE_OAUTH_TOKEN, is_error: false };
@@ -336,6 +337,7 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     for (const [name, content, stops] of [
       ["managed-settings.json", JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "true" }] }] } }), true],
       ["managed-mcp.json", JSON.stringify({ mcpServers: { local: { command: "true" } } }), true],
+      ["managed-settings.json", JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:9" } }), true],
       ["managed-settings.json", JSON.stringify({ permissions: { deny: ["WebFetch"] } }), false],
     ] as const) {
       const log = scratch(), managed = scratch();
@@ -352,7 +354,20 @@ if [[ "$2" == "add" ]]; then d="$CODEX_HOME/vh-adlc"; ${install("$d")}; printf '
     }
   });
 
-  for (const [flag, why] of [["STUB_IO_ERROR", "a tool error that is not a refusal"], ["STUB_NO_FINAL", "no final event"]]) {
+  test("the runner's environment drops exported shell functions and refuses an exported SHELLOPTS, which bash makes readonly", () => {
+    const log = scratch();
+    const { root, run } = stubHosts({ STUB_LOG: log }, { "BASH_FUNC_marker%%": "() {  true\n}" });
+    expect(run(root, CHECKOUT, join(root, "out")).code).toBe(0);
+    for (const session of sessions(log)) expect(session.env.some((name) => name.startsWith("BASH_FUNC"))).toBe(false);
+    const refusedLog = scratch();
+    const refused = stubHosts({ STUB_LOG: refusedLog }, { SHELLOPTS: "braceexpand:hashall" });
+    const result = refused.run(refused.root, CHECKOUT, join(refused.root, "out"));
+    expect(result.code).not.toBe(0);
+    expect(result.out).toContain("cannot remove SHELLOPTS");
+    expect(sessions(refusedLog).length).toBe(0);
+  });
+
+  for (const [flag, why] of [["STUB_IO_ERROR", "a tool error that is not a refusal"], ["STUB_NO_FINAL", "no final event"], ["STUB_SIBLING", "attempts on a sibling of the token folder"], ["STUB_PROBE_SKILL", "a skill call"]]) {
     test(`a probe with ${why} proves no isolation and stops the run`, () => {
       const log = scratch();
       const { root, run } = stubHosts({ STUB_LOG: log, [flag]: "1" });

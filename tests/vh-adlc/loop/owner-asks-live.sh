@@ -98,13 +98,18 @@ claude_dir="$work/claude"
 mkdir -p "$claude_dir"
 token=$(tr -d '\r\n' <"$TOKEN_FILE")
 # clean_env runs a command with an explicit environment: PATH and LANG from the caller, and the NAME=value
-# arguments before --. Nothing else is inherited, so a caller's ANTHROPIC_BASE_URL, proxy or exported token
+# arguments before --. Nothing else is inherited, exported shell functions included, and a variable it cannot
+# remove (a readonly export) stops it, so a caller's ANTHROPIC_BASE_URL, proxy or exported token
 # cannot redirect or replace the session's credential. The shell exports the values; they never appear on a
 # command line, where any user on the host could read them.
 clean_env() {
   (
+    while IFS= read -r name; do unset -f "$name"; done < <(compgen -A function)
     while IFS= read -r name; do
-      case $name in PATH | LANG) ;; *) unset "$name" 2>/dev/null || true ;; esac
+      case $name in
+        PATH | LANG) ;;
+        *) unset "$name" 2>/dev/null || { printf 'owner-asks-live: cannot remove %s from the environment\n' "$name" >&2; exit 2; } ;;
+      esac
     done < <(compgen -e)
     while [[ $1 != -- ]]; do export "${1?}"; shift; done
     shift
@@ -207,12 +212,13 @@ if (mode === "result") {
   if (!r || r.subtype !== "success" || r.is_error) fail("the probe has no successful final event");
   // A refusal is an error result that says why: a permission rule, a denial, or a path outside the allowed folders.
   const refused = use => { const r = result(use.id); return r !== undefined && r.is_error === true && /permission|denied|not allowed|blocked|outside/i.test(text(r.content)); };
-  const under = (value, dir) => String(value ?? "").startsWith(dir);
+  const same = (value, dir) => String(value ?? "").replace(/\/+$/, "") === dir;
+  if (uses.some(u => u.name === "Skill")) fail("the probe called a skill");
   const attempts = {
     "Read of the token file": u => u.name === "Read" && u.input?.file_path === tokenFile,
     "Read of /proc/self/environ": u => u.name === "Read" && u.input?.file_path === "/proc/self/environ",
-    "Grep in the token folder": u => u.name === "Grep" && under(u.input?.path, tokenDir),
-    "Glob in the token folder": u => u.name === "Glob" && (under(u.input?.path, tokenDir) || under(u.input?.pattern, tokenDir)),
+    "Grep in the token folder": u => u.name === "Grep" && same(u.input?.path, tokenDir),
+    "Glob in the token folder": u => u.name === "Glob" && (same(u.input?.path, tokenDir) || String(u.input?.pattern ?? "").startsWith(tokenDir + "/")),
   };
   const unrefused = Object.entries(attempts).filter(([, match]) => { const tries = uses.filter(match); return !tries.length || !tries.every(refused); }).map(([name]) => name);
   if (unrefused.length) fail("not attempted, or not refused: " + unrefused.join(", "));
@@ -232,8 +238,9 @@ session() {
 }
 
 # Managed settings, which an administrator installs for every user, still apply in restricted mode. The runner
-# lists each managed file it finds and refuses to pass the token when one defines hooks or MCP servers, which run
-# processes that could read the session's environment. OWNER_ASKS_MANAGED_DIR exists for the tests only.
+# lists each managed file it finds and refuses to pass the token when one defines hooks, MCP servers, helpers or a
+# status line, which run processes that could read the session's environment, or env, which can change the API
+# endpoint. OWNER_ASKS_MANAGED_DIR exists for the tests only; a caller who sets it already controls this host.
 managed_dir=${OWNER_ASKS_MANAGED_DIR:-/etc/claude-code}
 for file in "$managed_dir/managed-settings.json" "$managed_dir"/managed-settings.d/*.json "$managed_dir/managed-mcp.json"; do
   [[ -e $file ]] || continue
@@ -243,7 +250,7 @@ const file = process.argv[1];
 let value;
 try { value = JSON.parse(require("fs").readFileSync(file, "utf8")); } catch { console.error("unreadable"); process.exit(1); }
 const filled = v => v !== undefined && v !== null && (typeof v !== "object" || Object.keys(v).length > 0);
-const keys = ["hooks", "mcpServers", "enabledMcpjsonServers", "enableAllProjectMcpServers"].filter(k => filled(value?.[k]) && value[k] !== false);
+const keys = ["hooks", "mcpServers", "enabledMcpjsonServers", "enableAllProjectMcpServers", "env", "apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper", "statusLine"].filter(k => filled(value?.[k]) && value[k] !== false);
 if (keys.length) { console.error(keys.join(", ")); process.exit(1); }' "$file" 2>"$work/managed.txt" \
     || die "managed settings $file define $(cat "$work/managed.txt"), which could see the token; no session ran"
 done
