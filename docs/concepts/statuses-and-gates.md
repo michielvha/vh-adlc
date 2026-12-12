@@ -75,8 +75,9 @@ Each column is one gate. A tick means that gate checks the condition.
 
 A review is stale when the normative baseline changed after it, when it targeted uncommitted work
 (`+dirty`), when its row is missing, or when its commit is no longer an ancestor of the branch. An
-implementation review also goes stale when a `covers` path changes after it. Changes on the default
-branch alone keep an acceptance valid while the baseline is unchanged.
+implementation review also goes stale when a `covers` path changes after it, unless the change is a
+version bump in a file `.vh-adlc/fresh.yaml` declares, with nothing else changed. Changes on the
+default branch alone keep an acceptance valid while the baseline is unchanged.
 
 ## What the binary prints
 
