@@ -513,3 +513,24 @@ func TestSiblingsSymlinkToTempBase(t *testing.T) {
 		t.Fatalf("kept %+v, removed %+v: want the link kept as a symlink", plan.Keep, plan.Remove)
 	}
 }
+
+// TestSiblingsUnreadableFile covers R-5 and R-6 on Design: a sibling holding a
+// file the user cannot read is kept whole as unreadable and not counted.
+func TestSiblingsUnreadableFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read anything")
+	}
+	f := newSiblingFixture(t)
+	dir := f.sibling("example-maintenance-secret", 100*time.Hour)
+	secret := filepath.Join(dir, "secret")
+	f.host.write(secret, "x", 100*time.Hour)
+	f.host.age(dir, 100*time.Hour)
+	if err := os.Chmod(secret, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(secret, 0o600) })
+	_, data := f.run(false, true)
+	if kept, ok := itemNamed(data.Kept, dir); !ok || kept.Reason != ReasonUnreadable || kept.Bytes != 0 || !exists(secret) {
+		t.Fatalf("kept %+v, removed %+v, file still there %v", data.Kept, data.Removed, exists(secret))
+	}
+}

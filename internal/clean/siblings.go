@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/michielvha/vh-adlc/internal/gitcmd"
@@ -245,9 +246,33 @@ func (p *filePlan) decideSibling(h FileHost, use usage, sib Siblings, it Item, a
 			keep(reason)
 			return
 		}
+		if !readableTree(it.Name) {
+			keep(ReasonUnreadable)
+			return
+		}
 	}
 	p.decide(h, use, it, info, age)
 }
+
+// readableTree reports whether the user can read every file and folder under
+// path, without following symlinks. A sibling holding anything the user
+// cannot read is kept whole, as Design says; the /tmp rules keep only an
+// unreadable folder.
+func readableTree(path string) bool {
+	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		return syscall.Access(p, unixRead)
+	})
+	return err == nil
+}
+
+// unixRead is access(2)'s R_OK.
+const unixRead = 0x4
 
 // protects names why a directory that is not a symlink is never removed: it
 // is or holds the main checkout, holds a worktree, or is a Git repository.

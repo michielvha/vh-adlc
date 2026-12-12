@@ -130,9 +130,8 @@ A sibling is kept when it is the repository or holds it (`repository`), holds a 
 (`worktree`), is a Git repository with a `.git` entry or a bare Git folder (`git-repository`), or for any
 reason a `/tmp` entry is kept. With `entries: true`, a matched folder that is mounted, or that a process
 or container holds itself, keeps everything inside it. Before removing a sibling, `clean` checks that the
-entry is still the one it planned and keeps it as `changed` otherwise. A candidate holding a folder the
-user cannot read is kept as `unreadable` and not counted; an unreadable file in a folder the user can
-write is removed with the rest, as in `/tmp`; one whose removal fails partway, such as on a
+entry is still the one it planned and keeps it as `changed` otherwise. A candidate holding any file or folder
+the user cannot read is kept as `unreadable` and not counted; one whose removal fails partway, such as on a
 root-owned file, is `removal-failed`.
 
 Operations put their scratch, clones and retained review output under the temp root or `/tmp`, never
