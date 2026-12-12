@@ -224,9 +224,17 @@ listed file with that tip and with the merge base of `HEAD` and the tip:
 | `removed` | The local copy equals the merge base's, and the tip deleted it | `null` |
 | `unverified` | No tip or merge base could be found, and `freshness.reason` says why; or the entry's own `reason` says why this path cannot be read | the path, or `null` when the entry has its own `reason` |
 
-When the settings file itself is `stale`, the reading list and lenses come from the tip's settings, so
-a rule file added on the default branch is listed too. If the tip's settings fail to load,
-`freshness.settings.error` says why and the local list stays.
+The settings file is compared at `.vh-adlc/loop.yaml` itself, so deleting a symlinked settings file
+reads as `removed` even when its target stays. When the settings file is `stale` or `removed`, the
+reading list and lenses come from the tip's settings, so a rule file added on the default branch is
+listed too, and a deleted settings file leaves an empty list. If the tip's settings fail to load, for
+example because the tip renamed the file or marked it `export-ignore`, `freshness.settings.error` says
+why, the local list stays, and `freshness.settings.read` names the local settings file.
+
+A path in a commit is resolved one component at a time, following symlinks inside the tree, so a
+`stale` entry's `read` names the file `git show` prints. A directory or submodule counts as no file. A
+working-tree copy that resolves outside the checkout or into `.git`, or a committed symlink that leaves
+the tree, makes the entry `unverified` with a `reason` and nothing to read.
 
 Every operation that reads these files follows the same rule:
 

@@ -2,7 +2,7 @@
 // `.vh-adlc/loop.yaml` through the verified strict reader. A repository without
 // the file keeps the host default for every role. The reference is
 // references/loop-settings.md.
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { readYAML, settingsFile } from "../settings-file";
@@ -30,6 +30,8 @@ export type LoopSettings = {
   root: string;
   configured: boolean;
   settings_path: string;
+  /** The settings path the loader was asked for, before following a symlink: `.vh-adlc/loop.yaml` by default. */
+  settings_entry: string;
   roles: Record<LoopRole, RoleRoute>;
   /** Directories a shell-enabled reviewer may write to without leaving the review pending. */
   review_scratch: string[];
@@ -258,7 +260,8 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
     return out;
   })();
   const declaredRungs = rungs(input.verification_rungs);
-  return { schema_version: 1, root, configured: settingsRead.configured, settings_path: settingsRead.path, roles, review_scratch,
+  return { schema_version: 1, root, configured: settingsRead.configured, settings_path: settingsRead.path,
+    settings_entry: options.settingsPath ?? ".vh-adlc/loop.yaml", roles, review_scratch,
     ...(input.project_procedure === undefined ? {} : { project_procedure: file(root, input.project_procedure, "project_procedure") }),
     instruction_files, lenses: lenses(input.lenses), verification_rungs: declaredRungs,
     ...(input.contract_verified_merge === undefined ? {} : { contract_verified_merge: contractVerifiedMerge(input.contract_verified_merge, declaredRungs) }),
@@ -282,6 +285,12 @@ export function loadLoopSettingsAt(repo: string, commit: string, options: { over
     if (archive.exitCode !== 0) fail(`commit ${commit} cannot be read`);
     const tar = Bun.spawnSync(["tar", "-x", "-C", dir], { stdin: archive.stdout, stdout: "ignore", stderr: "pipe" });
     if (tar.exitCode !== 0) fail(`commit ${commit} cannot be exported`);
+    // git archive drops a path marked export-ignore, which would otherwise read as no settings at all.
+    const entry = ".vh-adlc/loop.yaml";
+    const held = Bun.spawnSync(["git", "cat-file", "-e", `${commit}:${entry}`], { cwd: repo, stdout: "ignore", stderr: "ignore" }).exitCode === 0;
+    let exported = true;
+    try { lstatSync(join(dir, entry)); } catch { exported = false; }
+    if (held && !exported) fail(`the settings file at ${commit} is excluded from git archive (export-ignore)`);
     const settings = loadLoopSettings(dir, options);
     return { ...settings, root: repo };
   } finally {

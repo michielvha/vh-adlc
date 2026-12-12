@@ -250,13 +250,15 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
 - [x] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
       `read: null` and the absent-copy reason.
       Evidence: AC-06 case, `b.md` deleted from the working tree while the tip's settings list it, reports `edited`, `read: null` and the absent reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [ ] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
+- [x] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
       list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
       that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
       settings `read` naming the local settings path.
-- [ ] AC-08: A tip whose `.gitattributes` marks the settings file `export-ignore`, with stale local
+      Evidence: AC-07 cases: a deleted settings file and a deleted symlinked one with its target kept each report `removed`, `read: null`, an empty list and no lenses; a rename to `loop.yml` keeps the local list and lens with an error naming `loop.yml` and `read` `.vh-adlc/loop.yaml`; a schema error names `.vh-adlc/loop.yaml` as the settings read: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T5 commit: 38 pass, 0 fail; the case failed at the test commit before.
+- [x] AC-08: A tip whose `.gitattributes` marks the settings file `export-ignore`, with stale local
       settings, reports a settings `error` naming export-ignore, keeps the local list, and names the
       local settings path as the settings `read`.
+      Evidence: AC-08 case: a tip adding `.vh-adlc/loop.yaml export-ignore` with a lens change reports `stale` with an error naming export-ignore, the local list and lens, and `read` `.vh-adlc/loop.yaml`: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T5 commit: 38 pass, 0 fail; the case failed at the test commit before.
 - [ ] AC-09: `references/loop-settings.md` (Instruction freshness) contains the two read-rule sentences
       of the Design word for word.
 - [ ] AC-10: Running the documented command from a `git archive` export of `plugins/vh-adlc` against a
@@ -283,7 +285,8 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: The AC-02 test failed at its own commit (the mirror ref moved and `refs/bundles/*` appeared) and passes after the flag change; `bun test tests/vh-adlc/loop/context-freshness.test.ts`: 27 pass, 0 fail.
 - [x] T4 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing path tests, then local containment, committed resolution and the absent-copy rule; they pass (AC-03, AC-04, AC-05, AC-06)
       Evidence: Six cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [ ] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
+- [x] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
+      Evidence: Five cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T5 commit: 38 pass, 0 fail; the case failed at the test commit before.
 - [ ] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)
 
 ## Open Questions

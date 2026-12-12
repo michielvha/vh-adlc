@@ -15,12 +15,18 @@ export function loopContext(settings: LoopSettings): LoopContext {
 /** The `context` command's report: the reading list, lenses, plugin status and instruction freshness. */
 export function contextReport(settings: LoopSettings, defaultBranch?: string): LoopContext & { plugin: PluginStatus; freshness: Freshness } {
   const tip = fetchTip(settings.root, defaultBranch);
-  const settingsState: Freshness["settings"] = settingsEntry(settings.root, tip, settings.settings_path);
+  // The settings entry is compared at the path the loader was asked for, so deleting a symlinked settings
+  // file reads as removed even when its target stays (docs/specs/context-freshness-hardening.md).
+  const settingsState: Freshness["settings"] = settingsEntry(settings.root, tip, settings.settings_entry);
   let listed = loopContext(settings);
-  // Settings behind the tip may list a rule file the tip added: take the list and lenses from the tip.
-  if (settingsState.state === "stale" && "tip" in tip) {
+  // Settings the tip changed or deleted: take the list and lenses from the tip when its settings load,
+  // otherwise keep the local ones and name them as the settings actually read.
+  if ((settingsState.state === "stale" || settingsState.state === "removed") && "tip" in tip) {
     try { listed = loopContext(loadLoopSettingsAt(settings.root, tip.tip)); }
-    catch (error) { settingsState.error = error instanceof Error ? error.message : String(error); }
+    catch (error) {
+      settingsState.error = error instanceof Error ? error.message : String(error);
+      settingsState.read = settings.configured ? settings.settings_entry : null;
+    }
   }
   const freshness: Freshness = "tip" in tip
     ? { default_branch: tip.branch, tip: tip.tip, settings: settingsState, files: listed.read.map(path => classify(settings.root, tip, path)) }
