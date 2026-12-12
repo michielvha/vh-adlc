@@ -270,8 +270,10 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/loop/context-freshness.test.ts` - failing tests for the `--repo` pointers and the read rule; fail on today's text (AC-01, AC-09)
-- [ ] T2 `plugins/vh-adlc/skills/*/SKILL.md`, `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/loop-settings.md` - the new command span and read rule; T1 passes (AC-01, AC-09)
+- [x] T1 `tests/vh-adlc/loop/context-freshness.test.ts` - failing tests for the `--repo` pointers and the read rule; fail on today's text (AC-01, AC-09)
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts -t "read rule|points|Markdown"` (Bun 1.4.5) at the T1 commit: 12 fail on today's text (nine pointers, the rule, the word-for-word rule, the Markdown sweep), 3 pattern tests pass.
+- [x] T2 `plugins/vh-adlc/skills/*/SKILL.md`, `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/loop-settings.md` - the new command span and read rule; T1 passes (AC-01, AC-09)
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T2 commit: 26 pass, 0 fail.
 - [ ] T3 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing no-side-effects test with an extra mapping, a bundle and `FETCH_HEAD`, then the fetch flags; it passes (AC-02)
 - [ ] T4 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts` - failing path tests, then local containment, committed resolution and the absent-copy rule; they pass (AC-03, AC-04, AC-05, AC-06)
 - [ ] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
