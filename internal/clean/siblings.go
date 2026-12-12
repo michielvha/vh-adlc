@@ -3,11 +3,15 @@ package clean
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/michielvha/vh-adlc/internal/gitcmd"
+	"github.com/michielvha/vh-adlc/internal/report"
 )
 
 // Siblings is the directory that holds a repository's main checkout and the
@@ -122,4 +126,170 @@ func resolved(p string) string {
 		return r
 	}
 	return filepath.Clean(p)
+}
+
+// beforeSiblingRemoval, when set by a test, runs between the plan and each
+// sibling removal.
+var beforeSiblingRemoval func(Item)
+
+// planSiblings decides every name in the sibling directory a rule matches,
+// the first matching rule winning, or with Entries every entry inside the
+// matched directory. It changes nothing.
+func planSiblings(h FileHost, use usage, sib Siblings, rules []SiblingRule, olderThan time.Duration) filePlan {
+	var plan filePlan
+	if sib.Dir == "" || len(rules) == 0 {
+		return plan
+	}
+	names, err := os.ReadDir(sib.Dir)
+	if err != nil {
+		return plan
+	}
+	for _, e := range names {
+		rule, ok := matchSibling(rules, e.Name())
+		if !ok {
+			continue
+		}
+		full := filepath.Join(sib.Dir, e.Name())
+		age := max(rule.MaxAge, olderThan)
+		it := Item{Kind: KindSibling, Name: full, Rule: rule.Glob}
+		if !rule.Entries {
+			plan.decideSibling(h, use, sib, it, age)
+			continue
+		}
+		info, err := os.Lstat(full)
+		if err != nil {
+			continue
+		}
+		reason := ""
+		switch {
+		case info.Mode()&fs.ModeSymlink != 0:
+			reason = ReasonSymlink
+		case !info.IsDir():
+			reason = ReasonNotADirectory
+		case h.Owner(full, info) != h.UID:
+			reason = ReasonOtherOwner
+		}
+		if reason != "" {
+			it.Reason = reason
+			plan.Keep = append(plan.Keep, it)
+			continue
+		}
+		inner, err := os.ReadDir(full)
+		if err != nil {
+			it.Reason = ReasonUnreadable
+			plan.Keep = append(plan.Keep, it)
+			continue
+		}
+		// The matched directory itself mounted, or held by a process or a
+		// container, protects everything in it.
+		held := ""
+		switch {
+		case use.mountedAt(full):
+			held = ReasonMountPoint
+		case use.holdsExactly(full):
+			held = ReasonInUse
+		}
+		for _, entry := range inner {
+			child := Item{Kind: KindSiblingEntry, Name: filepath.Join(full, entry.Name()), Rule: rule.Glob}
+			if held != "" {
+				child.Reason = held
+				plan.Keep = append(plan.Keep, child)
+				continue
+			}
+			plan.decideSibling(h, use, sib, child, age)
+		}
+	}
+	return plan
+}
+
+func matchSibling(rules []SiblingRule, name string) (SiblingRule, bool) {
+	for _, r := range rules {
+		if ok, err := path.Match(r.Glob, name); err == nil && ok {
+			return r, true
+		}
+	}
+	return SiblingRule{}, false
+}
+
+// decideSibling keeps the repository, its worktrees and any Git repository,
+// then applies the checks every file entry gets.
+func (p *filePlan) decideSibling(h FileHost, use usage, sib Siblings, it Item, age time.Duration) {
+	info, err := os.Lstat(it.Name)
+	if err != nil {
+		return // gone since the listing
+	}
+	keep := func(reason string) {
+		it.Reason = reason
+		p.Keep = append(p.Keep, it)
+	}
+	if info.Mode()&fs.ModeSymlink == 0 {
+		switch {
+		case sib.Main != "" && within(sib.Main, it.Name):
+			keep(ReasonRepository)
+			return
+		case holdsWorktree(sib.Worktrees, it.Name):
+			keep(ReasonWorktree)
+			return
+		case info.IsDir() && gitRepository(it.Name):
+			keep(ReasonGitRepository)
+			return
+		}
+	}
+	p.decide(h, use, it, info, age)
+}
+
+func holdsWorktree(worktrees []string, entry string) bool {
+	for _, w := range worktrees {
+		if within(w, entry) {
+			return true
+		}
+	}
+	return false
+}
+
+// gitRepository reports a directory holding a .git entry, or one that is
+// itself a Git directory, as a bare repository is.
+func gitRepository(dir string) bool {
+	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+		return true
+	}
+	for _, name := range []string{"HEAD", "objects", "refs"} {
+		if _, err := os.Lstat(filepath.Join(dir, name)); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// applySiblings removes the planned siblings through os.Root on each parent,
+// after checking that the entry is still the one the plan saw.
+func applySiblings(items []Item) (removed, kept []Item, failures []report.Finding) {
+	for _, it := range items {
+		if beforeSiblingRemoval != nil {
+			beforeSiblingRemoval(it)
+		}
+		root, err := os.OpenRoot(filepath.Dir(it.Name))
+		if err == nil {
+			var info fs.FileInfo
+			info, err = root.Lstat(filepath.Base(it.Name))
+			if err == nil && identOf(info, ownerOf(info)) != it.ident {
+				_ = root.Close()
+				it.Reason = ReasonChanged
+				kept = append(kept, it)
+				continue
+			}
+			if err == nil {
+				err = root.RemoveAll(filepath.Base(it.Name))
+			}
+			_ = root.Close()
+		}
+		if err != nil {
+			it.Reason = ReasonRemovalFailed
+			kept = append(kept, it)
+			failures = append(failures, report.Finding{Code: report.CodeRemovalFailed, Message: fmt.Sprintf("removing %s: %v", it.Name, err)})
+			continue
+		}
+		removed = append(removed, it)
+	}
+	return removed, kept, failures
 }

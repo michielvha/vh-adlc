@@ -307,7 +307,8 @@ func TestSiblingsKeep(t *testing.T) {
 	after := snapshot(t, f.parent)
 	var lost []string
 	for line := range strings.SplitSeq(before, "\n") {
-		if line != "" && !strings.Contains(after, line) && !strings.HasPrefix(line, "example-maintenance-gone") {
+		// The parent's own line changes when an entry in it goes.
+		if line != "" && !strings.HasPrefix(line, ". ") && !strings.Contains(after, line) && !strings.HasPrefix(line, "example-maintenance-gone") {
 			lost = append(lost, line)
 		}
 	}
@@ -343,7 +344,7 @@ func TestSiblingsUnremovable(t *testing.T) {
 	readOnly := filepath.Join(stuck, "read-only")
 	f.host.write(filepath.Join(readOnly, "file"), "x", 100*time.Hour)
 	fine := f.sibling("example-maintenance-fine", 100*time.Hour)
-	for _, p := range []string{unreadable, stuck, fine} {
+	for _, p := range []string{unreadable, locked, stuck, readOnly, fine} {
 		f.host.age(p, 100*time.Hour)
 	}
 	if err := os.Chmod(locked, 0o000); err != nil {
