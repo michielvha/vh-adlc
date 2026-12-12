@@ -241,16 +241,16 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       at that path to a file outside the checkout, and in another case to a file under `.git`, reports
       the entry `unverified` with `read: null` and the outside-the-checkout reason.
       Evidence: AC-03 cases for a symlink to a file outside the checkout and to `.git/HEAD`, each reported `unverified`, `read: null` and the outside reason: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
-- [x] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
+- [ ] AC-04: A tip that turns a listed file into a symlink to another file in the repository, and in
       another case turns its parent directory into a symlink to another directory in the repository,
       reports `stale` with `read` `<tip>:<resolved path>` whose `git show` prints the new content, and
       `current` when the content is unchanged.
-      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The AC-04 cases pass for a file link, a directory link, a `./` path, `guide -> real/`, and, after re-check R-4, `guide -> alias/../docs/` with `alias -> nested/section` (`read` `<tip>:nested/docs/rules.md`, which `git show` prints as `v2`); unchanged links report `current`.
-- [x] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
-      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The AC-05 cases pass for `d.md`, `./guide/rules.md`, a directory behind `guide -> real/`, and a directory at `nested/docs/rules.md` behind the chained links, each `removed` with `read: null`.
-- [x] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
+      Residual: https://github.com/michielvha/vh-adlc/issues/313 (follows the orchestrator's recommendation, which the owner's reply quoted on 2026-12-12; the fix after review R-4 is tested locally but not re-reviewed)
+- [ ] AC-05: A tip that deletes a listed file and puts a directory at its path reports `removed`.
+      Residual: https://github.com/michielvha/vh-adlc/issues/313 (follows the orchestrator's recommendation, which the owner's reply quoted on 2026-12-12; the fix after review R-4 is tested locally but not re-reviewed)
+- [ ] AC-06: A listed file that the merge base holds and the local checkout lacks reports `edited` with
       `read: null` and the absent-copy reason.
-      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` (Bun 1.4.5) at the T9 commit: 50 pass, 0 fail; the chained-link cases failed at the test commit. The AC-06 cases pass for `b.md`, `./guide/rules.md`, the path behind `guide -> real/`, and the path behind the chained links with `nested/docs/rules.md` deleted locally, each `edited` with `read: null` and the absent reason.
+      Residual: https://github.com/michielvha/vh-adlc/issues/313 (follows the orchestrator's recommendation, which the owner's reply quoted on 2026-12-12; the fix after review R-4 is tested locally but not re-reviewed)
 - [x] AC-07: A tip that deletes the settings file reports the settings `removed` with an empty reading
       list and no lenses, also when `.vh-adlc/loop.yaml` was a symlink whose target the tip keeps; a tip
       that renames it to `.vh-adlc/loop.yml` keeps the local list, reports a settings `error` and a
