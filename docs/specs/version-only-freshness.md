@@ -263,10 +263,9 @@ compares a whole state, its expected value gains `version_only: []`.
 - [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
       Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
-- [x] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
-      Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T8 commit: TestVersionOnlyInvalidDeclaration passes for thirteen invalid declarations, including the numeric and null values implementation reviews R-2 and R-3 found (`with: [12]`, `version: 1`, `version_only: null`, `with: [null]`, a `null` entry, `with: null`), each adding `fresh-settings-invalid` with the version change counted as `covered-changed`; gate and next TestInvalidFreshnessDeclarationIsReported pass with the same verdicts as without the file, plus the finding.
 - [x] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
@@ -320,6 +319,7 @@ None.
 | 2026-12-12 | R-1 | spec | `f1e863d0` | n/a | n/a | accepted by owner |
 | 2026-12-12 | R-2 | implementation | `1b69c379` | gpt-6.2-sol | procedural | 7 met, 1 not met; 0 blocking, 1 should-fix, 0 nit |
 | 2026-12-12 | R-3 | implementation | `fc846004` | gpt-6.2-sol | procedural | 7 met, 1 not met; 0 blocking, 0 should-fix, 0 nit |
+| 2026-12-12 | R-4 | implementation | `ec000566` | gpt-6.2-sol | procedural | 7 met, 1 not met; 0 blocking, 0 should-fix, 0 nit |
 
 ### R-1
 
@@ -460,3 +460,37 @@ EVIDENCE: Step 1 in `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:79` states the
 CRITERION: AC-08 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and `docs/user-guides/configuring-a-repository.md` describe the declaration and the version-only rule.
 VERDICT: met
 EVIDENCE: I read all three pages at the target. Each names `.vh-adlc/fresh.yaml` and explains when a declared version bump leaves a review current. The configuration guide gives the fields, the byte comparison and the requirement for an entry at both commits.
+
+### R-4
+
+CRITERION: AC-01 With a declaration at the reviewed commit and at HEAD listing a JSON file with `version: version`, a commit that changes only that string leaves the implementation review fresh, and the state's `version_only` names the file.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlyImplementationReview` uncached in `./internal/fresh/` at the target. The version-string case kept the implementation review fresh and returned exactly `["src/m.json"]` in `version_only`.
+
+CRITERION: AC-02 With the same declarations, each of these makes the implementation review stale with `covered-changed` for the file: changing another field, reformatting the file, removing the version member, replacing the version with `null`, adding or deleting the file, and, for a lock entry with `with` keys, changing a digest while the version stays the same.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlyImplementationReview` uncached at the target. Each listed change made the implementation review stale, reported `covered-changed` for the affected file, and left `version_only` empty.
+
+CRITERION: AC-03 On a default branch that diverged from the reviewed commit, with different manifest contents at the merge base and the reviewed commit, a version-only change after the merge base leaves the spec review fresh, and a change to another field makes it stale with `covered-drift`.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlySpecDriftOnDivergedBranch` uncached at the target. The fixture used different manifest descriptions at the merge base and the reviewed commit. The default branch's version bump left the spec review fresh and listed the manifest in `version_only`. The subsequent description change made the spec review stale and reported `covered-drift` for the manifest.
+
+CRITERION: AC-04 An entry present only in the declaration added after the reviewed commit, or only in the reviewed commit's declaration and removed from the current one, gives no exemption.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlyNeedsBothDeclarations` uncached at the target. Adding the entry after review and removing it after review each left the version bump covered and made the implementation review stale with `covered-changed`.
+
+CRITERION: AC-05 An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change counts as covered, and `gate complete` and `next` report the same finding while their result, failing conditions and action are what they would be without it.
+VERDICT: not met
+EVIDENCE: The uncached `internal/fresh`, `internal/gate` and `internal/next` checks passed at the target. With all tasks checked, the built CLI reported one matching `fresh-settings-invalid` finding across `fresh`, `gate complete` and `next` for each of `with: [null]`, a null list entry and `with: null`. The bump counted as `covered-changed`, the gate still failed on `impl_review_fresh`, and `next` still returned `review`, matching the fixture without a current declaration. With one or more tasks open and `with: [null]` at HEAD, `fresh` and `gate complete` still reported the finding, but `next` returned `implement` with an empty findings list. The open-task rule returns before freshness evaluation in `internal/next/next.go:30`. The existing `next` test checks off all tasks before calling `Evaluate`.
+
+CRITERION: AC-06 Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with the implementation review fresh and `version_only` equal to the three paths.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./cmd/vh-adlc/ -run '^TestFreshVersionOnly$'` passed at the target. The built CLI exited 0 with `stale: false` and exactly the three expected paths in `version_only`. All six fixture files matched the corresponding Git blobs at `16d5ff4b^` and `16d5ff4b` byte for byte.
+
+CRITERION: AC-07 The ship skill's step 1 tells the operation to obtain another review only when `vh-adlc fresh` reports the implementation review stale.
+VERDICT: met
+EVIDENCE: Read `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:79` at the target. Step 1 states the condition explicitly. `bun test tests/vh-adlc/version-only-freshness.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts` passed all 10 tests.
+
+CRITERION: AC-08 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and `docs/user-guides/configuring-a-repository.md` describe the declaration and the version-only rule.
+VERDICT: met
+EVIDENCE: Read all three pages at the target. Each names `.vh-adlc/fresh.yaml` and explains when a declared version bump leaves a review current. The configuration guide shows the declaration fields, the byte comparison and the requirement for an entry at both commits.
