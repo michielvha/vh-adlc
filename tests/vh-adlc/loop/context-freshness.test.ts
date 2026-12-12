@@ -169,6 +169,46 @@ describe("what a reported path holds", () => {
   });
 });
 
+describe("a listed path written with ./ (implementation review R-2)", () => {
+  test("a tip that links the listed file to changed content reports stale with the resolved path (AC-04)", () => {
+    const { seed, clone } = fixture({ ".vh-adlc/loop.yaml": settings(["./guide/rules.md"]), "guide/rules.md": "v1\n" });
+    write(seed, { "real/rules.md": "v2\n" });
+    link(seed, "guide", "real");
+    git(seed, "add", "-A"); git(seed, "commit", "-q", "-m", "linked directory"); git(seed, "push", "-q", "origin", "main");
+    const tip = git(seed, "rev-parse", "HEAD");
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "stale", read: `${tip}:real/rules.md` });
+  });
+
+  test("a tip that puts a directory at the listed path reports removed (AC-05)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["./guide/rules.md"]), "guide/rules.md": "v1\n" });
+    advance({ "guide/rules.md": null, "guide/rules.md/inner.md": "now a directory\n" });
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "removed", read: null });
+  });
+
+  test("a tip-listed file the merge base holds and this checkout lacks has nothing to read (AC-06)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n", "guide/rules.md": "v1\n" });
+    advance({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", "./guide/rules.md"]) });
+    rmSync(join(clone, "guide/rules.md"));
+    const { json } = context(clone, "--default-branch", "main");
+    expect(byPath(json.freshness)["./guide/rules.md"]).toEqual({ path: "./guide/rules.md", state: "edited", read: null, reason: ABSENT });
+  });
+});
+
+describe("export-ignore on unchanged settings (implementation review R-2)", () => {
+  test("a tip that only marks the settings file export-ignore reports the error and keeps the local list (AC-08)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
+    advance({ ".gitattributes": ".vh-adlc/loop.yaml export-ignore\n" });
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.state).toBe("current");
+    expect(json.freshness.settings.error).toMatch(/export-ignore/);
+    expect(json.freshness.settings.read).toBe(".vh-adlc/loop.yaml");
+    expect(json.read).toEqual(["AGENTS.md"]);
+  });
+});
+
 describe("the checkout stays as it was", () => {
   test("only origin's tracking ref for the default branch moves, even when origin has a new tag (AC-06)", () => {
     const { seed, clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "v1\n" });

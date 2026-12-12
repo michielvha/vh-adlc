@@ -289,6 +289,7 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: Five cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T5 commit: 38 pass, 0 fail; the case failed at the test commit before.
 - [x] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)
       Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts -t AC-10` passes; after merging main at 89b294b3: `bun test` (Bun 1.4.5, --timeout 60000) over the 18 test files that read the skills, references, manifests and guides: 418 pass, 0 fail. The full `bun test tests/vh-adlc` did not finish locally: the host ran at load 25 with other sessions' suites, and the two docs-drift timeouts seen there are in files this change does not touch. The full suite is left to CI on the pushed branch.
+- [ ] T7 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/freshness.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts` - tests first for listed paths written with `./` and for `export-ignore` on unchanged settings; then normalize the path for committed lookups and check export eligibility at the tip (AC-04, AC-05, AC-06, AC-08; R-2 F-01)
 
 ## Open Questions
 
