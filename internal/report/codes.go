@@ -44,6 +44,7 @@ const (
 	CodeCoveredDrift         = "covered-drift"
 	CodeCoveredChanged       = "covered-changed"
 	CodeFeatureTreeDirty     = "feature-tree-dirty"
+	CodeFreshSettingsInvalid = "fresh-settings-invalid"
 	CodeDefaultBranchUnknown = "default-branch-unknown"
 
 	CodeGitTooOld = "git-too-old"
@@ -101,7 +102,7 @@ var Codes = []string{
 	CodeReviewRecordsMalformed, CodeReviewRecordsMixed, CodeAcceptanceReviewUnknown,
 	CodeCoversPatternUnsupport,
 	CodeNoReview, CodeDirtyTarget, CodeCommitUnreachable, CodeBaselineChanged, CodeCoveredDrift,
-	CodeCoveredChanged, CodeFeatureTreeDirty, CodeDefaultBranchUnknown,
+	CodeCoveredChanged, CodeFeatureTreeDirty, CodeFreshSettingsInvalid, CodeDefaultBranchUnknown,
 	CodeGitTooOld,
 	CodeTransitionNotAllowed,
 	CodeReviewNotFound, CodeRecordsDiffer,

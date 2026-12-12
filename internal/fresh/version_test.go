@@ -28,7 +28,7 @@ const lock = `{
 }
 `
 
-const declaration = `schema_version: 1
+const fixtureDeclaration = `schema_version: 1
 version_only:
   - path: src/m.json
     version: version
@@ -65,7 +65,7 @@ func hasFinding(findings []report.Finding, code, path string) bool {
 }
 
 // versionFixture commits the manifest, the lock and, when decl is not empty,
-// the declaration, then records both reviews.
+// the fixtureDeclaration, then records both reviews.
 func versionFixture(t *testing.T, decl string) *fixture {
 	t.Helper()
 	f := newFixture(t, true)
@@ -150,7 +150,7 @@ func TestVersionOnlyImplementationReview(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := versionFixture(t, declaration)
+			f := versionFixture(t, fixtureDeclaration)
 			if c.after == "" {
 				f.repo.Remove(c.path)
 			} else {
@@ -185,14 +185,14 @@ func TestVersionOnlyNeedsBothDeclarations(t *testing.T) {
 	}
 	t.Run("an entry added after the review", func(t *testing.T) {
 		f := versionFixture(t, "")
-		f.repo.Write(declarationPath, declaration)
+		f.repo.Write(declarationPath, fixtureDeclaration)
 		bump(f)
 		f.repo.Commit("declare and release")
 		res, _ := f.compute()
 		want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
 	})
 	t.Run("an entry removed after the review", func(t *testing.T) {
-		f := versionFixture(t, declaration)
+		f := versionFixture(t, fixtureDeclaration)
 		f.repo.Write(declarationPath, "schema_version: 1\nversion_only:\n  - path: src/lock.json\n    version: version\n")
 		bump(f)
 		f.repo.Commit("withdraw and release")
@@ -200,7 +200,7 @@ func TestVersionOnlyNeedsBothDeclarations(t *testing.T) {
 		want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
 	})
 	t.Run("a with key removed after the review", func(t *testing.T) {
-		f := versionFixture(t, declaration)
+		f := versionFixture(t, fixtureDeclaration)
 		f.repo.Write(declarationPath, "schema_version: 1\nversion_only:\n  - path: src/lock.json\n    version: version\n    with: [name]\n")
 		f.repo.Write("src/lock.json", `{
   "version": "1.0.1",
@@ -255,7 +255,7 @@ func TestVersionOnlyInvalidDeclaration(t *testing.T) {
 func TestVersionOnlySpecDriftOnDivergedBranch(t *testing.T) {
 	f := newFixture(t, true)
 	f.repo.Write("src/m.json", manifest)
-	f.repo.Write(declarationPath, declaration)
+	f.repo.Write(declarationPath, fixtureDeclaration)
 	f.repo.Commit("manifests")
 	f.repo.Git("push", "-q", "origin", "main")
 	// The feature branch changes the manifest before its review, so the merge

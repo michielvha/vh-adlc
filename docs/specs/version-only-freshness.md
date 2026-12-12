@@ -247,18 +247,22 @@ compares a whole state, its expected value gains `version_only: []`.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: With a declaration at the reviewed commit and at HEAD listing a JSON file with
+- [x] AC-01: With a declaration at the reviewed commit and at HEAD listing a JSON file with
       `version: version`, a commit that changes only that string leaves the implementation review fresh,
       and the state's `version_only` names the file.
-- [ ] AC-02: With the same declarations, each of these makes the implementation review stale with
+      Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyImplementationReview `version string changed` and `lock moved with its version` pass with the review fresh and `version_only` naming the file, after failing on the T1 commit. Untested: a real repository; AC-06 covers vh-adlc's own files.
+- [x] AC-02: With the same declarations, each of these makes the implementation review stale with
       `covered-changed` for the file: changing another field, reformatting the file, removing the version
       member, replacing the version with `null`, adding or deleting the file, and, for a lock entry with
       `with` keys, changing a digest while the version stays the same.
-- [ ] AC-03: On a default branch that diverged from the reviewed commit, with different manifest contents
+      Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: the eight stale cases of TestVersionOnlyImplementationReview pass (another field, reformatted, version removed, version null, deleted, added, digest under the same version, a new platform), each with `covered-changed` for the file and an empty `version_only`.
+- [x] AC-03: On a default branch that diverged from the reviewed commit, with different manifest contents
       at the merge base and the reviewed commit, a version-only change after the merge base leaves the
       spec review fresh, and a change to another field makes it stale with `covered-drift`.
-- [ ] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
+      Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlySpecDriftOnDivergedBranch passes: the feature branch changed the manifest's description before its review, main then bumped only the version (spec review fresh, `version_only` the manifest), then changed the description (stale with `covered-drift`). It failed on the T1 commit.
+- [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
+      Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
 - [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
@@ -285,7 +289,8 @@ compares a whole state, its expected value gains `version_only: []`.
 
 - [x] T1 `internal/fresh/version_test.go` - failing cases for the declaration, the version-only comparison, both-declarations rule, a diverged default branch and an invalid declaration; fail because `fresh` has no declaration support (AC-01, AC-02, AC-03, AC-04, AC-05)
       Evidence: `go test -count=1 ./internal/fresh/ -run VersionOnly` at the T1 commit: FAIL in TestVersionOnlyImplementationReview (no `version_only` field), TestVersionOnlyInvalidDeclaration (no `fresh-settings-invalid` finding), TestVersionOnlySpecDriftOnDivergedBranch (spec review stale with covered-drift) and TestVersionOnlyEmptyWithoutDeclaration. TestVersionOnlyNeedsBothDeclarations already passes, as it must: it guards against granting an exemption.
-- [ ] T2 `internal/fresh/` - declaration reader, pinned commit IDs, the text comparison, `version_only` output, the `fresh-settings-invalid` code in `internal/report/codes.go` and `schema/vh-adlc.schema.json`; T1 passes, `go test ./...` passes (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [x] T2 `internal/fresh/` - declaration reader, pinned commit IDs, the text comparison, `version_only` output, the `fresh-settings-invalid` code in `internal/report/codes.go` and `schema/vh-adlc.schema.json`; T1 passes, `go test ./...` passes (AC-01, AC-02, AC-03, AC-04, AC-05)
+      Evidence: `go test -count=1 ./...`, `go vet ./...`, `golangci-lint run ./...` (v2.15.0, 0 issues) and `go mod tidy -diff` pass at the T2 commit. The golden `fresh` output gains `version_only: []`, the schema the new code. Replacing `intersect` with either declaration alone fails TestVersionOnlyNeedsBothDeclarations.
 - [ ] T3 `internal/gate/`, `internal/next/` - tests first, then `gate` and `next` report the invalid-declaration finding without changing their verdicts (AC-05)
 - [ ] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
 - [ ] T5 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `tests/vh-adlc/version-only-freshness.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, plugin manifests - text test first, then the ship rule, a ship baseline and a patch version (AC-07)

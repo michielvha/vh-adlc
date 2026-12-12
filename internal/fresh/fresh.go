@@ -32,6 +32,9 @@ type State struct {
 	Commit  string   `json:"commit"`
 	Stale   bool     `json:"stale"`
 	Reasons []string `json:"reasons"`
+	// VersionOnly lists the covered paths whose change was version-only
+	// under the repository's freshness declaration, and so left out.
+	VersionOnly []string `json:"version_only"`
 }
 
 // Tree is the feature's part of the working tree.
@@ -56,7 +59,12 @@ type computer struct {
 	g        gitcmd.Git
 	d        *doc.Doc
 	base     []byte
+	head     string
 	findings []report.Finding
+	// declarations caches each commit's freshness declaration; nil means
+	// none applies, either absent or invalid.
+	declarations map[string]declaration
+	invalid      map[string]bool
 }
 
 // Compute answers the freshness of the document's reviews.
@@ -66,8 +74,17 @@ func Compute(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Result, []report.F
 	if err != nil {
 		return nil, nil, err
 	}
-	c := &computer{ctx: ctx, g: g, d: d, base: d.Baseline()}
-	if res.SpecReview, err = c.state(rules.KindSpec, baseRef); err != nil {
+	c := &computer{ctx: ctx, g: g, d: d, base: d.Baseline(), declarations: map[string]declaration{}, invalid: map[string]bool{}}
+	// Every endpoint is resolved to a commit ID once, so the diffs and the
+	// object reads below see the same trees even if a fetch moves a ref.
+	if c.head, err = g.Output(ctx, "rev-parse", "--verify", "HEAD^{commit}"); err != nil {
+		return nil, nil, &Error{Code: report.CodeError, Message: fmt.Sprintf("resolving HEAD: %v", err)}
+	}
+	baseSHA, err := g.Output(ctx, "rev-parse", "--verify", baseRef+"^{commit}")
+	if err != nil {
+		return nil, nil, &Error{Code: report.CodeDefaultBranchUnknown, Message: fmt.Sprintf("%s does not resolve to a commit", baseRef)}
+	}
+	if res.SpecReview, err = c.state(rules.KindSpec, baseSHA); err != nil {
 		return nil, nil, err
 	}
 	if res.ImplementationReview, err = c.state(rules.KindImplementation, ""); err != nil {
@@ -124,12 +141,12 @@ func (c *computer) add(code, path, format string, a ...any) {
 	c.findings = append(c.findings, report.Finding{Code: code, Message: fmt.Sprintf(format, a...), Path: path})
 }
 
-// state answers one review's freshness. A non-empty baseRef measures covered
-// drift on the default branch since the reviewed commit's merge base (spec
-// reviews); an empty one measures covered changes from the reviewed commit to
-// HEAD (implementation reviews).
-func (c *computer) state(kind, baseRef string) (State, error) {
-	s := State{Reasons: []string{}}
+// state answers one review's freshness. A non-empty base, the default
+// branch's commit, measures covered drift on the default branch since the
+// reviewed commit's merge base with it (spec reviews); an empty one measures
+// covered changes from the reviewed commit to HEAD (implementation reviews).
+func (c *computer) state(kind, base string) (State, error) {
+	s := State{Reasons: []string{}, VersionOnly: []string{}}
 	rv := c.d.LatestReview(kind)
 	stale := func(code, format string, a ...any) {
 		s.Stale = true
@@ -162,17 +179,32 @@ func (c *computer) state(kind, baseRef string) (State, error) {
 	if err != nil || !bytes.Equal(doc.Baseline(raw, c.d.Rules()), c.base) {
 		stale(report.CodeBaselineChanged, "the normative baseline differs from the reviewed commit %s", rv.Commit)
 	}
-	args := []string{"diff", "--name-only", "-z", "--no-renames", rv.Commit, "HEAD"}
+	reviewed, err := c.g.Output(c.ctx, "rev-parse", "--verify", rv.Commit+"^{commit}")
+	if err != nil {
+		return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("resolving %s: %v", rv.Commit, err)}
+	}
+	from, to, current := reviewed, c.head, c.head
 	code, what := report.CodeCoveredChanged, "changed since the reviewed commit"
-	if baseRef != "" {
-		args = []string{"diff", "--name-only", "-z", "--no-renames", rv.Commit + "..." + baseRef}
+	if base != "" {
+		if from, err = c.g.Output(c.ctx, "merge-base", reviewed, base); err != nil {
+			return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("finding the merge base of %s and the default branch: %v", rv.Commit, err)}
+		}
+		to, current = base, base
 		code, what = report.CodeCoveredDrift, "changed on the default branch since the reviewed commit"
 	}
-	out, err := c.g.Run(c.ctx, args...)
+	out, err := c.g.Run(c.ctx, "diff", "--name-only", "-z", "--no-renames", from, to)
 	if err != nil {
 		return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("diffing covered paths: %v", err)}
 	}
-	paths := c.covered(gitcmd.SplitZ(out))
+	exempt := intersect(c.declaration(reviewed), c.declaration(current))
+	var paths []string
+	for _, p := range c.covered(gitcmd.SplitZ(out)) {
+		if e, ok := exempt[p]; ok && e.versionOnly(c.blob(from, p), c.blob(to, p)) {
+			s.VersionOnly = append(s.VersionOnly, p)
+			continue
+		}
+		paths = append(paths, p)
+	}
 	if len(paths) > 0 {
 		s.Stale = true
 		s.Reasons = append(s.Reasons, code)
@@ -181,6 +213,41 @@ func (c *computer) state(kind, baseRef string) (State, error) {
 		}
 	}
 	return s, nil
+}
+
+// declaration returns the freshness declaration committed at commit, or nil
+// when there is none or it is invalid; an invalid one adds one finding.
+func (c *computer) declaration(commit string) declaration {
+	if d, ok := c.declarations[commit]; ok {
+		return d
+	}
+	var d declaration
+	if raw, err := c.g.Run(c.ctx, "show", commit+":"+DeclarationPath); err == nil {
+		parsed, perr := parseDeclaration(raw)
+		if perr != nil {
+			if !c.invalid[commit] {
+				c.invalid[commit] = true
+				short := commit
+				if len(short) > 7 {
+					short = short[:7]
+				}
+				c.add(report.CodeFreshSettingsInvalid, DeclarationPath, "%s at %s is invalid, so no change counts as version-only: %v", DeclarationPath, short, perr)
+			}
+		} else {
+			d = parsed
+		}
+	}
+	c.declarations[commit] = d
+	return d
+}
+
+// blob returns the file at commit, or nil when it has none.
+func (c *computer) blob(commit, path string) []byte {
+	raw, err := c.g.Run(c.ctx, "cat-file", "blob", commit+":"+path)
+	if err != nil {
+		return nil
+	}
+	return raw
 }
 
 func (c *computer) covered(paths []string) []string {
