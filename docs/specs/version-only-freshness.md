@@ -306,6 +306,7 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: The four cases failed at the test commit; after the change `go test -count=1 ./...` passes and `golangci-lint run ./...` reports 0 issues.
 - [x] T8 `internal/fresh/` - tests first: `with: [null]`, a `null` entry and `with: null`; then read the declaration from the YAML node tree with an explicit kind and tag check for every value, since the decoder drops null list items (AC-05; R-3)
       Evidence: The three cases failed at the test commit; after the change `go test -count=1 ./...` passes and `golangci-lint run ./...` reports 0 issues.
+- [ ] T9 `internal/next/`, `internal/gate/` - test first: `next` with open tasks and an invalid declaration; then the evaluator computes freshness for its diagnostics when no rule needed it (AC-05; R-4)
 
 ## Open Questions
 
