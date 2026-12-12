@@ -199,6 +199,12 @@ rules.
 
 ## Portable session handoff
 
+After a brief interruption, reopen the same session if you can. If the work is waiting for CI, a
+release or an owner decision, save a handoff at a safe stopping point. Open a fresh session once
+there is work to do and the note has the state you need. A saved chat can outlast its prompt cache,
+and cache retention depends on the harness, model and account settings. See the
+[session continuation trial](https://github.com/michielvha/vh-adlc/blob/4bd834093a012cd61efb792b63be5dbe34374eb6/docs/internal/analysis/session-resume-cache-trial.md).
+
 Submit `/vh-adlc:vh-adlc-handoff` in Claude Code, or select and submit `vh-adlc:vh-adlc-handoff` in the
 Codex CLI. The skill returns one Markdown block built from facts already in the conversation. Copy it,
 check it and save it somewhere private.
