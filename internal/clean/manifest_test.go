@@ -217,6 +217,8 @@ func TestManifestSiblings(t *testing.T) {
 		"age missing":            "siblings:\n  - {glob: example-*}\n",
 		"entries as a string":    "siblings:\n  - {glob: example-*, max_age: 2h, entries: \"true\"}\n",
 		"entries spelled yes":    "siblings:\n  - {glob: example-*, max_age: 2h, entries: yes}\n",
+		"entries null":           "siblings:\n  - {glob: example-*, max_age: 2h, entries: null}\n",
+		"entries empty":          "siblings:\n  - {glob: example-*, max_age: 2h, entries: }\n",
 		"unknown key":            "siblings:\n  - {glob: example-*, max_age: 2h, extra: 1}\n",
 		"siblings is not a list": "siblings: example-*\n",
 	}

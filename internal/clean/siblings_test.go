@@ -61,6 +61,16 @@ func TestSiblingDirectory(t *testing.T) {
 	separate := initRepo(t, home, filepath.Join(parent, "separate"), "--separate-git-dir", filepath.Join(outer, "git-data", ".git"))
 	separateLinked := filepath.Join(outer, "elsewhere", "separate-wt")
 	gitIn(t, home, separate, "worktree", "add", "-q", separateLinked)
+	// A checkout holding only its .git still counts; a separate Git folder holding another file does not
+	// pass for a checkout.
+	gitOnly := filepath.Join(parent, "git-only")
+	if err := os.MkdirAll(gitOnly, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, home, gitOnly, "init", "-q", "-b", "main")
+	if err := os.WriteFile(filepath.Join(outer, "git-data", "notes.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	bare := filepath.Join(parent, "bare.git")
 	if err := os.MkdirAll(bare, 0o755); err != nil {
 		t.Fatal(err)
@@ -78,6 +88,7 @@ func TestSiblingDirectory(t *testing.T) {
 		{"separate Git directory", separate, parent, ""},
 		{"bare repository", bare, "", "bare"},
 		{"linked worktree of a separate Git directory", separateLinked, "", "cannot be located"},
+		{"checkout holding only .git", gitOnly, parent, ""},
 		{"repository directly in /tmp", inTmp, "", "/tmp"},
 		{"repository inside the temp base", inBase, "", "temp base"},
 	}
@@ -415,5 +426,44 @@ func TestSiblingsUnavailableStillCleans(t *testing.T) {
 	}
 	if !exists(maintenance) {
 		t.Fatal("a sibling went although no siblings rule ran")
+	}
+}
+
+// TestSiblingsProtectArchiveAndTempBase covers R-2 F-01 and F-02: an entries
+// rule that matches the main checkout keeps it whole, and a temp base beside
+// the checkout, and anything holding it, is never a sibling.
+func TestSiblingsProtectArchiveAndTempBase(t *testing.T) {
+	f := newSiblingFixture(t)
+	name := filepath.Base(f.repo.Dir)
+	f.host.age(filepath.Join(f.repo.Dir, "README.md"), 1000*time.Hour)
+	use, err := scanUsage(f.host.files())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sib := Siblings{Dir: f.parent, Main: f.repo.Dir, Worktrees: []string{f.repo.Dir}}
+	plan := planSiblings(f.host.files(), use, sib, []SiblingRule{{Glob: name + "*", MaxAge: time.Hour, Entries: true}}, 0)
+	if kept, ok := itemNamed(plan.Keep, f.repo.Dir); !ok || kept.Reason != ReasonRepository || len(plan.Remove) != 0 {
+		t.Fatalf("an entries rule matching the checkout: kept %+v, removed %+v", plan.Keep, plan.Remove)
+	}
+
+	holder := f.sibling("example-maintenance-holder", 100*time.Hour)
+	base := filepath.Join(holder, "vh-tmp")
+	run := filepath.Join(base, "example", "run-1")
+	f.host.write(filepath.Join(run, "data"), "x", 100*time.Hour)
+	for _, p := range []string{filepath.Join(base, "example"), base, holder} {
+		f.host.age(p, 100*time.Hour)
+	}
+	in := fileInputs{
+		Rules: builtinRules(), TempBase: base, Siblings: sib,
+		SiblingRules: []SiblingRule{{Glob: "example-maintenance-*", MaxAge: 72 * time.Hour}},
+	}
+	files, err := planFiles(f.host.files(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range files.Remove {
+		if within(base, it.Name) || within(it.Name, base) {
+			t.Fatalf("the plan removes %s, which holds or sits in the temp base %s", it.Name, base)
+		}
 	}
 }
