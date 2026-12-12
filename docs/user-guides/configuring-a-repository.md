@@ -201,6 +201,36 @@ Every rung a class names must be declared under `verification_rungs`. Paths unde
 `.github/workflows/`, every `AGENTS.md` and `CLAUDE.md`, the project procedure and instruction files
 always need you. [Authority](../concepts/authority.md#contract-verified-merge) explains the conditions.
 
+## Leave release version bumps out of freshness
+
+A feature that ships with a package usually lists its manifest in `covers`, so every release's
+version bump would make the feature's reviews stale. `.vh-adlc/fresh.yaml` lists the JSON files whose
+version moves on each release:
+
+```yaml
+schema_version: 1
+version_only:
+  - path: plugins/vh-adlc/plugin.json
+    version: version
+  - path: plugins/vh-adlc/vh-adlc.lock.json
+    version: version
+    with: [name, url, asset_sha256, binary_sha256]
+```
+
+Each entry names one file (`path`, no globs), the top-level key that holds its version (`version`)
+and, optionally, the other keys the release writes with it (`with`). A change to that file leaves a
+review current only when:
+
+- the version is a string at both commits and changed;
+- the file is otherwise byte for byte the same once the string values of the `version` and `with`
+  keys are blanked, so a reformatted file, a removed version or a new digest under the same version
+  still counts;
+- both the reviewed commit's `fresh.yaml` and the current one list the entry. Adding an entry later
+  grants an older review nothing, and removing one withdraws it.
+
+`vh-adlc fresh` lists each file it left out under `version_only`. An invalid file is reported as
+`fresh-settings-invalid` by `fresh`, `gate` and `next`, and every covered change then counts.
+
 ## Other options
 
 | Setting | Effect |
@@ -219,6 +249,7 @@ Other operations read their own settings files in `.vh-adlc/`:
 | `docs-drift.yaml` | Documentation drift | [docs-drift settings](../../plugins/vh-adlc/references/docs-drift-settings.md) |
 | `docs-truth.md` | Documentation truth review | [docs-truth procedure](../../plugins/vh-adlc/references/docs-truth.md) |
 | `projects.yaml` | Projects | [projects reference](../../plugins/vh-adlc/references/projects.md) |
+| `fresh.yaml` | Freshness of reviews | [above](#leave-release-version-bumps-out-of-freshness) |
 | `cleanup.yaml` | Clean | [clean reference](../../plugins/vh-adlc/references/clean.md) |
 | `work-ownership.yaml` | Feature reservations | [reservation adoption](../../plugins/vh-adlc/references/authority.md#reservation-adoption) |
 

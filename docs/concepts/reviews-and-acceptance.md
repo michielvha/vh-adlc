@@ -162,6 +162,13 @@ implementation review, when it targeted uncommitted work (a `+dirty` commit) or 
 longer reachable. Default-branch work is brought into a feature branch by merge, never by rebase, so
 every reviewed commit stays reachable.
 
+A release's version bump does not make a review stale when the repository declares the file in
+`.vh-adlc/fresh.yaml` and nothing else in it changed: the version string changed, and the file is
+otherwise byte for byte the same apart from the values of the keys the declaration lists. Both the
+reviewed commit's declaration and the current one must list the file. `fresh` names each file it left
+out under `version_only`. See
+[configuring a repository](../user-guides/configuring-a-repository.md#leave-release-version-bumps-out-of-freshness).
+
 ## Model and isolation
 
 - Without a named model, the host's default reviewer runs and the Review Log records the model it
