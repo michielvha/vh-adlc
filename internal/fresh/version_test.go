@@ -1,0 +1,311 @@
+package fresh
+
+import (
+	"encoding/json"
+	"slices"
+	"testing"
+
+	"github.com/michielvha/vh-adlc/internal/report"
+)
+
+// The tests for version-only freshness (docs/specs/version-only-freshness.md).
+
+const manifest = `{
+  "name": "p",
+  "version": "1.0.0",
+  "description": "d"
+}
+`
+
+const lock = `{
+  "version": "1.0.0",
+  "assets": {
+    "linux": {
+      "name": "p_1.0.0.tgz",
+      "asset_sha256": "aaa"
+    }
+  }
+}
+`
+
+const declaration = `schema_version: 1
+version_only:
+  - path: src/m.json
+    version: version
+  - path: src/new.json
+    version: version
+  - path: src/lock.json
+    version: version
+    with: [name, asset_sha256]
+`
+
+const declarationPath = ".vh-adlc/fresh.yaml"
+
+// versionOnly reads a state's version_only list as the JSON output carries it.
+func versionOnly(t *testing.T, s State) []string {
+	t.Helper()
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		VersionOnly *[]string `json:"version_only"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.VersionOnly == nil {
+		t.Fatalf("state %s has no version_only field", raw)
+	}
+	return *out.VersionOnly
+}
+
+func hasFinding(findings []report.Finding, code, path string) bool {
+	return slices.ContainsFunc(findings, func(f report.Finding) bool { return f.Code == code && (path == "" || f.Path == path) })
+}
+
+// versionFixture commits the manifest, the lock and, when decl is not empty,
+// the declaration, then records both reviews.
+func versionFixture(t *testing.T, decl string) *fixture {
+	t.Helper()
+	f := newFixture(t, true)
+	f.repo.Write("src/m.json", manifest)
+	f.repo.Write("src/lock.json", lock)
+	if decl != "" {
+		f.repo.Write(declarationPath, decl)
+	}
+	f.repo.Commit("manifests")
+	f.reviewed()
+	return f
+}
+
+func TestVersionOnlyImplementationReview(t *testing.T) {
+	bumped := `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "d"
+}
+`
+	cases := []struct {
+		name  string
+		path  string
+		after string // "" deletes the file
+		fresh bool
+	}{
+		{"version string changed", "src/m.json", bumped, true},
+		{"another field changed", "src/m.json", `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "e"
+}
+`, false},
+		{"file reformatted", "src/m.json", `{"name": "p", "version": "1.0.1", "description": "d"}` + "\n", false},
+		{"version removed", "src/m.json", `{
+  "name": "p",
+  "description": "d"
+}
+`, false},
+		{"version replaced by null", "src/m.json", `{
+  "name": "p",
+  "version": null,
+  "description": "d"
+}
+`, false},
+		{"file deleted", "src/m.json", "", false},
+		{"file added", "src/new.json", bumped, false},
+		{"lock moved with its version", "src/lock.json", `{
+  "version": "1.0.1",
+  "assets": {
+    "linux": {
+      "name": "p_1.0.1.tgz",
+      "asset_sha256": "bbb"
+    }
+  }
+}
+`, true},
+		{"lock digest changed under the same version", "src/lock.json", `{
+  "version": "1.0.0",
+  "assets": {
+    "linux": {
+      "name": "p_1.0.0.tgz",
+      "asset_sha256": "bbb"
+    }
+  }
+}
+`, false},
+		{"lock gained a platform", "src/lock.json", `{
+  "version": "1.0.1",
+  "assets": {
+    "linux": {
+      "name": "p_1.0.1.tgz",
+      "asset_sha256": "bbb"
+    },
+    "darwin": {
+      "name": "p_1.0.1.tgz",
+      "asset_sha256": "ccc"
+    }
+  }
+}
+`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := versionFixture(t, declaration)
+			if c.after == "" {
+				f.repo.Remove(c.path)
+			} else {
+				f.repo.Write(c.path, c.after)
+			}
+			f.repo.Commit("release")
+			res, findings := f.compute()
+			got := versionOnly(t, res.ImplementationReview)
+			if c.fresh {
+				want(t, res.ImplementationReview, false)
+				if !slices.Equal(got, []string{c.path}) {
+					t.Fatalf("version_only = %q, want %q", got, c.path)
+				}
+				return
+			}
+			want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
+			if len(got) != 0 || !hasFinding(findings, report.CodeCoveredChanged, c.path) {
+				t.Fatalf("version_only = %q, findings = %+v", got, findings)
+			}
+		})
+	}
+}
+
+func TestVersionOnlyNeedsBothDeclarations(t *testing.T) {
+	bump := func(f *fixture) {
+		f.repo.Write("src/m.json", `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "d"
+}
+`)
+	}
+	t.Run("an entry added after the review", func(t *testing.T) {
+		f := versionFixture(t, "")
+		f.repo.Write(declarationPath, declaration)
+		bump(f)
+		f.repo.Commit("declare and release")
+		res, _ := f.compute()
+		want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
+	})
+	t.Run("an entry removed after the review", func(t *testing.T) {
+		f := versionFixture(t, declaration)
+		f.repo.Write(declarationPath, "schema_version: 1\nversion_only:\n  - path: src/lock.json\n    version: version\n")
+		bump(f)
+		f.repo.Commit("withdraw and release")
+		res, _ := f.compute()
+		want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
+	})
+	t.Run("a with key removed after the review", func(t *testing.T) {
+		f := versionFixture(t, declaration)
+		f.repo.Write(declarationPath, "schema_version: 1\nversion_only:\n  - path: src/lock.json\n    version: version\n    with: [name]\n")
+		f.repo.Write("src/lock.json", `{
+  "version": "1.0.1",
+  "assets": {
+    "linux": {
+      "name": "p_1.0.1.tgz",
+      "asset_sha256": "bbb"
+    }
+  }
+}
+`)
+		f.repo.Commit("narrow and release")
+		res, _ := f.compute()
+		want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
+	})
+}
+
+func TestVersionOnlyInvalidDeclaration(t *testing.T) {
+	for name, decl := range map[string]string{
+		"unknown field":    "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n    extra: x\n",
+		"wrong schema":     "schema_version: 2\nversion_only: []\n",
+		"glob path":        "schema_version: 1\nversion_only:\n  - path: src/*.json\n    version: version\n",
+		"dot-dot path":     "schema_version: 1\nversion_only:\n  - path: src/../m.json\n    version: version\n",
+		"duplicate path":   "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n  - path: src/m.json\n    version: version\n",
+		"missing version":  "schema_version: 1\nversion_only:\n  - path: src/m.json\n",
+		"not YAML mapping": "- a\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := versionFixture(t, decl)
+			f.repo.Write("src/m.json", `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "d"
+}
+`)
+			f.repo.Commit("release")
+			res, findings := f.compute()
+			want(t, res.ImplementationReview, true, report.CodeCoveredChanged)
+			n := 0
+			for _, x := range findings {
+				if x.Code == "fresh-settings-invalid" {
+					n++
+				}
+			}
+			if n == 0 {
+				t.Fatalf("findings = %+v, want fresh-settings-invalid", findings)
+			}
+		})
+	}
+}
+
+func TestVersionOnlySpecDriftOnDivergedBranch(t *testing.T) {
+	f := newFixture(t, true)
+	f.repo.Write("src/m.json", manifest)
+	f.repo.Write(declarationPath, declaration)
+	f.repo.Commit("manifests")
+	f.repo.Git("push", "-q", "origin", "main")
+	// The feature branch changes the manifest before its review, so the merge
+	// base and the reviewed commit hold different manifests.
+	f.repo.Git("switch", "-q", "-c", "feat")
+	f.repo.Write("src/m.json", `{
+  "name": "p",
+  "version": "1.0.0",
+  "description": "feature"
+}
+`)
+	f.repo.Commit("feature work")
+	f.reviewed()
+	f.repo.Git("switch", "-q", "main")
+	f.repo.Write("src/m.json", `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "d"
+}
+`)
+	f.repo.Commit("release")
+	f.repo.Git("push", "-q", "origin", "main")
+	f.repo.Git("switch", "-q", "feat")
+	res, _ := f.compute()
+	want(t, res.SpecReview, false)
+	if got := versionOnly(t, res.SpecReview); !slices.Equal(got, []string{"src/m.json"}) {
+		t.Fatalf("version_only = %q", got)
+	}
+
+	f.repo.Git("switch", "-q", "main")
+	f.repo.Write("src/m.json", `{
+  "name": "p",
+  "version": "1.0.1",
+  "description": "changed on main"
+}
+`)
+	f.repo.Commit("other work")
+	f.repo.Git("push", "-q", "origin", "main")
+	f.repo.Git("switch", "-q", "feat")
+	res, findings := f.compute()
+	want(t, res.SpecReview, true, report.CodeCoveredDrift)
+	if !hasFinding(findings, report.CodeCoveredDrift, "src/m.json") {
+		t.Fatalf("findings = %+v", findings)
+	}
+}
+
+func TestVersionOnlyEmptyWithoutDeclaration(t *testing.T) {
+	f := versionFixture(t, "")
+	res, _ := f.compute()
+	if got := versionOnly(t, res.ImplementationReview); len(got) != 0 {
+		t.Fatalf("version_only = %q", got)
+	}
+}

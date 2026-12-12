@@ -283,7 +283,8 @@ compares a whole state, its expected value gains `version_only: []`.
 
 ## Tasks
 
-- [ ] T1 `internal/fresh/fresh_test.go` - failing cases for the declaration, the version-only comparison, both-declarations rule, a diverged default branch and an invalid declaration; fail because `fresh` has no declaration support (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [x] T1 `internal/fresh/version_test.go` - failing cases for the declaration, the version-only comparison, both-declarations rule, a diverged default branch and an invalid declaration; fail because `fresh` has no declaration support (AC-01, AC-02, AC-03, AC-04, AC-05)
+      Evidence: `go test -count=1 ./internal/fresh/ -run VersionOnly` at the T1 commit: FAIL in TestVersionOnlyImplementationReview (no `version_only` field), TestVersionOnlyInvalidDeclaration (no `fresh-settings-invalid` finding), TestVersionOnlySpecDriftOnDivergedBranch (spec review stale with covered-drift) and TestVersionOnlyEmptyWithoutDeclaration. TestVersionOnlyNeedsBothDeclarations already passes, as it must: it guards against granting an exemption.
 - [ ] T2 `internal/fresh/` - declaration reader, pinned commit IDs, the text comparison, `version_only` output, the `fresh-settings-invalid` code in `internal/report/codes.go` and `schema/vh-adlc.schema.json`; T1 passes, `go test ./...` passes (AC-01, AC-02, AC-03, AC-04, AC-05)
 - [ ] T3 `internal/gate/`, `internal/next/` - tests first, then `gate` and `next` report the invalid-declaration finding without changing their verdicts (AC-05)
 - [ ] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
