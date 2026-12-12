@@ -266,7 +266,8 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 0 pass, 4 fail, because the references and guides do not hold the sentences yet.
 - [x] T10 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/maintenance.md`, `plugins/vh-adlc/references/clean.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/reference/cli.md`, `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md` - the rules and documentation Design names; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
       Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 4 pass. `docs/user-guides/configuring-a-repository.md` needed no change; its `cleanup.yaml` row links the clean reference. The same commit corrects three pages that described clean's reach: the `vh-adlc clean` row in `plugins/vh-adlc/references/authority.md`, the clean entry in `docs/reference/operations.md`, and the allow rule note in `docs/get-started/installation.md`. The 24 test files that read the changed pages: 410 pass, with only the version check failing until T11.
-- [ ] T11 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version in both; the version and metadata checks in `tests/vh-adlc/check.test.ts` pass (AC-08)
+- [x] T11 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version in both; the version and metadata checks in `tests/vh-adlc/check.test.ts` pass (AC-08)
+      Evidence: both manifests `0.50.0`, up from main's `0.49.1`; `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5): 89 pass, including "a package change comes with a version change" and "portable and Claude metadata describe one shared package".
 
 ## Open Questions
 
