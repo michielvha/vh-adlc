@@ -320,6 +320,7 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 | 2026-12-11 | R-1 | spec | `4fc135b5` | n/a | n/a | accepted by owner |
 | 2026-12-11 | R-2 | implementation | `ba636dec` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 untested; 4 should-fix |
 | 2026-12-12 | R-3 | spec | `e47b6051` | gpt-6.2-sol | procedural | 0 blocking, 8 should-fix, 1 nit |
+| 2026-12-12 | R-3 | spec | `f0b7f4b0` | n/a | n/a | accepted by owner |
 
 ### R-1
 
