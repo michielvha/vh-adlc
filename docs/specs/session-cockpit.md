@@ -32,7 +32,7 @@ Each session starts in Observe mode. Choose Keep warm for a session you expect t
 
 Both Claude Code desktop and Codex desktop need an in-app graphical view. Claude Code has a documented native mod pane. Codex documents an in-app browser for local development pages, so an embedded view is the first route to prove there. It must open beside the chat and follow the exact chat the user opened it from. Other supported harnesses can adopt the cockpit once their in-harness surface and session binding are demonstrated. Terminal surfaces can have an in-terminal view. The workstream dashboard and its future aggregation API are a separate feature.
 
-The two desktop journeys and idle policies still need disposable-session trials. A matched trial must show that work can continue and that the action saves usage or time. If a faster return uses more quota, the panel shows the measured time saved and extra usage before asking for a separate opt-in. Observe remains the default. A host whose counters cannot establish the trade-off stays in Observe mode.
+The two desktop journeys and idle policies still need disposable-session trials. A matched trial must show that work can continue and that the action saves usage or time. If a faster return consumes more plan quota or increases the charge on a usage-billed account, the panel shows the measured time saved and additional usage before asking for a separate opt-in. Observe remains the default. A host whose counters cannot establish the trade-off stays in Observe mode.
 
 ### Background
 
@@ -82,7 +82,7 @@ On 2026-12-07, `codex --version` reported `codex-cli 0.167.2`. Its local `codex 
 
 **Observe** is the initial policy. Enabling either action shows the target, trigger and consent scope. Keep warm discloses a metered model request. Compact when idle discloses a provider summary and the risk of lost detail. Each session has a single policy. A separate local budget limits model requests and supports both a per-session stop and a global stop. The first release requires explicit per-session opt-in after reconnect or restart and never automatically re-enables from repository configuration, restored state or a branch switch.
 
-A policy that qualifies for a faster return with higher total usage requires a separate, explicit owner opt-in for that session and policy through the verified approval control. Before asking, show the measured time saved and the additional usage compared with Observe, in the host's comparable units. Ordinary policy consent leaves the extra-usage option off. If the owner declines or has yet to confirm, the policy stays off. The extra-usage consent expires with the policy's existing consent and must be renewed if the disclosed trade-off changes.
+A policy that qualifies for a faster return with higher total usage requires a separate, explicit owner opt-in for that session and policy through the verified approval control. Before asking, show the measured time saved and the additional usage compared with Observe, with the usage source and unit. Ordinary policy consent leaves the extra-usage option off. If the owner declines or has yet to confirm, the policy stays off. The extra-usage consent expires with the policy's existing consent and must be renewed if the disclosed trade-off changes. For either consent, the host must attest an actual owner decision. An automatic approval or existing permission grant supplies no consent. If the adapter cannot distinguish these outcomes, the policy stays unavailable.
 
 **Keep warm** requires a host-reported, current expiry and evidence that the action reads and renews the same prefix using the same session, model and provider. Use the adapter's measured request lead time before expiry. Require a live, idle session, a minimum context size, an unspent request budget, and a finite time horizon shown before enabling the policy. Start the pilot with a cap of two renewal attempts per idle period and a hard stop no later than two original cache lifetimes after the last user activity. Keep any tool definitions that are part of the cached prefix unchanged and prevent tool execution, workspace access and a new conversation turn. A verified full-prefix hit may write only a known appended suffix within the request budget. Stop on a prefix miss or rewrite, a write beyond that suffix, unconfirmed renewal, changed prefix identity or lost host connection. A cache-read counter alone is insufficient to confirm renewal.
 
@@ -96,7 +96,7 @@ Store only bound session identifiers, policy state, structured counters and outc
 
 Use matched disposable vh-adlc sessions with the same starting context, model, configuration, workload and return delays. Compare Observe, Keep warm and Compact when idle. Include returns before and after the cache window and a sample with no return. Record action and resumed-turn cache reads, cache writes, uncached input, output, time to first useful response, and comparable billed usage or plan quota where the host supplies it. Count the maintenance request, cold writes and abandoned idle sessions in the totals. A fixed synthetic repository task checks whether the resumed session identifies its issue, worktree, decisions and next action, then completes the same continuation check. Record provider/model/version and missing fields with each result. A lower last-turn read count alone does not establish lower total usage. Report measured benefit and misses at their actual scope, with separate totals for incomparable providers.
 
-Every qualifying action preserves work continuity. The ordinary opt-in may offer an action that lowers total usage or improves time to the first useful response at equal usage. The owner chose to allow a separate opt-in when the first useful response arrives sooner and total usage is higher. Compare total usage with Observe across the idle period and next turn. Failed continuity, missing or incomparable usage, and results with neither lower usage nor a faster response leave the action unavailable. Show the reason in the cockpit.
+Every qualifying action preserves work continuity. Compare total usage with Observe across the idle period and next turn. For a subscription, use attributable plan quota consumed. For usage-based billing, use attributable billed charges. Where both apply, compare both and treat any increase as higher usage. Raw token counts are diagnostic. Offer ordinary opt-in for an action that lowers usage or improves time to the first useful response at equal usage. The owner chose to allow a separate opt-in when the first useful response arrives sooner and usage is higher. Failed continuity, missing or incomparable usage, and results with neither lower usage nor a faster response leave the action unavailable. Show the reason in the cockpit.
 
 ### Packaging and release
 
@@ -131,8 +131,8 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 | AC-03 | Use a fake clock and adapter calls for due, held-in-flight, unsupported, miss, bounded suffix write, prefix rewrite, expiry, budget, cancellation and repeated idle windows. On a disposable supported Claude session, verify unchanged cached-prefix definitions and native renewal receipts. Check that the host executes no tools, touches no workspace files and adds no chat turn. |
 | AC-04 | Compact a synthetic long session in each enabled native adapter. Observe completion separately from submission. Confirm the resumed task completes using the same work item and open the harness's prior history. Repeat across expiry and elapsed-idle triggers and with and without an independently saved handoff. Confirm any saved handoff remains accessible at its original location. |
 | AC-05 | Race user activity, a pending approval, a native compact, two controllers, an external agent node with a matching label, a reconnect and a lost acknowledgement. Observe calls and receipts to confirm control stays bound to its selected ID and dispatch stays within the stated limits. On each enabled host, separately disable the plugin and uninstall it while an armed action is about to become due. Observe zero new host requests or dispatch receipts past the due time, including with a renderer left open. |
-| AC-06 | Use two disposable user contexts. For any local renderer, send reads and writes with wrong origin, wrong authorization and stale launch credentials. Attempt to arm a policy from the agent's available tool surfaces, including Codex browser automation, and from read-only viewer access. Only the exact owner approval may arm it. Inspect local state for excluded payload fields. Upgrade and uninstall the plugin, exercise global stop and reset, and rerun a core vh-adlc resume through the existing release artifacts. |
-| AC-07 | Execute the matched-session procedure in Design. Verify totals include renewals and compaction and retain failed continuation or inconclusive results. With work continuity preserved, check that lower usage and faster equal-usage returns qualify for ordinary opt-in. For a faster return at higher usage, verify that Observe is the default and the measured time and extra usage appear before confirmation. Check for zero automatic requests after ordinary consent alone, dismissal, or a stale confirmation. Confirm that only the separate owner opt-in enables the disclosed action for its session and policy. Verify that reconnect and a changed disclosed trade-off require renewed consent. Check the displayed reasons for higher usage without a faster return, equal usage without a benefit, failed continuity and missing or incomparable usage. Publish only aggregate results from disposable fixtures. |
+| AC-06 | Use two disposable user contexts. For any local renderer, send reads and writes with wrong origin, wrong authorization and stale launch credentials. Attempt to arm a policy from the agent's available tool surfaces, including Codex browser automation, and from read-only viewer access. For ordinary and extra-usage consent on each eligible host, verify that an automatic approval or existing permission cannot arm the policy and that an explicit owner decision can. Inspect local state for excluded payload fields. Upgrade and uninstall the plugin, exercise global stop and reset, and rerun a core vh-adlc resume through the existing release artifacts. |
+| AC-07 | Execute the matched-session procedure in Design. Verify totals include renewals and compaction and retain failed continuation or inconclusive results. Include a comparison with lower raw token counts and higher quota or charges, and verify that the host's quota or billing units determine eligibility. With work continuity preserved, check that lower usage and faster equal-usage returns qualify for ordinary opt-in. For a faster return at higher usage, verify that Observe is the default and the measured time and extra usage appear with source and unit before confirmation. On each eligible host, check for zero automatic requests after ordinary consent alone, dismissal, stale confirmation, an automatic host approval, or a pre-existing permission grant. Confirm that only the separate owner opt-in enables the disclosed action for its session and policy. Verify that reconnect and a changed disclosed trade-off require renewed consent. Check the displayed reasons for higher usage without a faster return, equal usage without a benefit, failed continuity and missing or incomparable usage. Publish only aggregate results from disposable fixtures. |
 | AC-08 | Read installed help and inspect each mode, a supported manual compaction route and an unavailable automatic control in both desktop clients, using the glossary as the expected wording. |
 
 ## Tasks
@@ -157,6 +157,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | R-1 | spec | `b48600628141c70146e4752574936b5cc7fd7e35` | claude-opus-5.5 | procedural | Advisory pass via GitHub Copilot. Five should-fix findings and one nit. |
 | 2026-12-12 | R-1 | spec | `1339d171aecd3668fe001a4f877301496eb35f28` | n/a | n/a | accepted by owner |
+| 2026-12-12 | R-2 | spec | `08c13acd79b1707e69305dc6ad225a2bbe3c78df` | gpt-6.2-sol | procedural | Advisory pass. Eight should-fix findings. |
 
 ### R-1
 
@@ -202,6 +203,63 @@ WHERE: Design > Host support at the start of this draft; Sources (mods entry)
 EVIDENCE: The document says "Claude documents native panes through mods and calls the module API early access", and Sources lists an "early-access hook API". The cited changelog (https://claude.com/changelog/claude-code-mods) is marked "Generally available Oct 1, 2026". The mods overview refers to early access only in the past ("If you set `CLAUDE_CODE_ENABLE_FUNCTION_HOOKS` during early access, remove it") and says mods work in "the Code tab of the Claude Desktop app ... from v2.1.286".
 PROPOSAL: Describe mods as generally available. Cite the mods overview and the minimum desktop version.
 
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design > Overview and Host support; AC-01 and AC-05; Test Plan AC-01 and AC-05
+EVIDENCE: `docs/specs/session-cockpit.md:50-51,62,73` requires exact-chat binding and authorizes actions against the bound root. The Codex schema generated by CLI 0.167.2 describes `sessionId` as shared by threads in the same session tree. Codex desktop supports conversation forks, and compaction takes a `threadId`. Treating the tree root as the action target can compact the original chat while the owner is looking at a fork. The two-chat proof can pass with unrelated roots. [Codex App Server](https://learn.chatgpt.com/docs/app-server#start-or-resume-a-thread) · [Codex desktop changelog](https://learn.chatgpt.com/docs/changelog#codex-app-26212)
+PROPOSAL: Bind the view, approval and dispatch to the exact host-attested conversation ID. Test switching and reconnecting between an original chat and its user-created fork, and verify that neither chat inherits the other's consent or control target.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Overview and Idle policies; AC-05 through AC-07; Test Plan AC-06 and AC-07
+EVIDENCE: `docs/specs/session-cockpit.md:64,83-85` requires a human decision through native host approval. Claude Code documents that a permission hook can decide on the user's behalf. Codex documents automatic agent review of eligible approval prompts. The proof attempts to arm from agent and viewer surfaces, but it does not check whether an automatic decision on the native approval path can be mistaken for the owner's confirmation. [Claude Code permission hooks](https://code.claude.com/docs/en/hooks#permissionrequest) · [Codex automatic approval reviews](https://learn.chatgpt.com/docs/changelog#automatic-approval-reviews)
+PROPOSAL: Require the adapter to distinguish an actual owner decision from automatic approvals and existing grants for both ordinary and extra-usage consent. Add that negative case to each host's qualification and leave the action unavailable where the distinction cannot be established.
+
+FINDING: F-03
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Goal; Context > Owner summary; Scope; Design > Host support; AC-03 and AC-04; Test Plan AC-03 and AC-04; Tasks T1, T5 and T6
+EVIDENCE: `docs/specs/session-cockpit.md:6,49-51` promises a choice about idle cache or context, and every automatic route in the desktop matrix is conditional. AC-04 runs only on enabled adapters, so its native proof can be empty even after Keep warm is demonstrated on Claude. The draft gives no release decision for the case where a required idle policy qualifies on neither desktop.
+PROPOSAL: State which idle policies must work on at least one named desktop configuration for this release. If a required route fails qualification, return that scope decision to the owner before accepting an unavailable control as completion.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Idle policies; AC-05 and AC-06; Test Plan AC-05 and AC-06
+EVIDENCE: `docs/specs/session-cockpit.md:89-93` limits compaction to once per idle period, forbids a second action while an outcome is unknown, and lets the owner clear local receipts. If a host accepts compaction just before the acknowledgement is lost, clearing the pending receipt and rearming can leave a new controller with no record of the first attempt. The test plan exercises lost acknowledgement and reset separately.
+PROPOSAL: Define how reset preserves the no-repeat guarantee until the host establishes the earlier outcome or a fresh, safe idle period. Test a host-accepted request followed by lost acknowledgement, reset and explicit rearm in the same idle period.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Context > Owner summary; Design > Idle policies and Measuring whether it helps; AC-07; Test Plan AC-07
+EVIDENCE: `docs/specs/session-cockpit.md:85,97-99,122,135` uses total usage to decide whether extra consent is required without selecting the controlling metric when token totals, estimated charges and plan quota differ. The cited trial reports one Claude route using 27,763 tokens versus 23,765 for ordinary resume while lowering the estimated charge. The same kind of disagreement can send a faster policy down different consent paths. [Stale-session cache trial](https://github.com/michielvha/vh-adlc/blob/4bd834093a012cd61efb792b63be5dbe34374eb6/docs/internal/analysis/session-resume-cache-trial.md#L61-L76)
+PROPOSAL: Define the attributable usage metric that governs eligibility for each account mode, and show its unit and source in the offer. Test a comparison where token count and the governing billing or quota metric move in opposite directions.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Idle policies (Compact when idle); AC-04; Test Plan AC-04
+EVIDENCE: `docs/specs/session-cockpit.md:89` allows elapsed-idle compaction only when authoritative expiry is unavailable. The AC-04 proof asks every enabled adapter to repeat both triggers, so a valid adapter that supports only the applicable trigger cannot execute the procedure as written. The row also checks completion and continuation without comparing context size where the host reports it.
+PROPOSAL: Run each supported trigger on a qualified configuration and verify the alternative trigger is unavailable where its prerequisites are absent. Check the context delta when measurable and the explicit size-unavailable status otherwise.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Overview; AC-01 and AC-02; Test Plan AC-01 and AC-02
+EVIDENCE: `docs/specs/session-cockpit.md:60` promises plan windows when the host reports them, and AC-01 requires users to distinguish unknown child activity. The proof supplies missing rate data and checks a completed child, but it supplies neither a known plan window nor an unknown child state. A panel that always hides plan usage or labels an unknown child as completed could pass.
+PROPOSAL: Add known plan-window data and an unknown child state to the checks. Verify that usage appears with its source and age and that unknown activity stays distinct from a completed run.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design > Overview and Packaging and release; Test Plan AC-01, AC-02 and AC-06; Tasks T2, T3 and T8
+EVIDENCE: `conventions/frontend-testing.md:10-14,26-33,81-109` requires a reproducible fixture, automated Playwright scenarios and a documented CI verification path for a browser interface. The proposed Codex browser route, fixture tasks and manual desktop journeys in `docs/specs/session-cockpit.md:64,129-134,141-142,148` can all be completed without running the built renderer through that path.
+PROPOSAL: If the Codex route uses a browser renderer, require a deterministic fixture and an automated suite against the bundled renderer in CI. Keep the native desktop journey as proof of in-app placement and host binding.
 
 ## Sources
 
