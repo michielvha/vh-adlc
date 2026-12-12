@@ -206,9 +206,10 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 
 ## Acceptance Criteria
 
-- [ ] AC-01: A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or
+- [x] AC-01: A manifest with a valid `siblings` section parses; one with a short, separator, dots-only or
       invalid glob, an age under an hour, a non-boolean `entries` or an unknown key fails as
       `manifest-invalid`.
+      Evidence: `go test -count=1 -run TestManifestSiblings -v ./internal/clean`, after merging main, pass: the valid section parses and its fourteen refused forms, `entries: null` and an empty `entries` among them, fail as manifest errors (R-2's case).
 - [x] AC-02: In a fixture parent directory, `clean --dry-run` lists an old directory matching a sibling
       rule under `needs_flag` with `needs --siblings`, and `clean --siblings --dry-run` lists it under
       `removed` with its size; `clean --siblings` removes it, and a plain `clean` leaves it.
@@ -225,14 +226,16 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the
       rest of the plan is still decided.
       Evidence: `go test -count=1 -run TestSiblingsUnremovable -v ./internal/clean`, `8b0d9413`, pass, not as root: a sibling with a 0000 folder is kept `unreadable` with 0 bytes, one with a file in a read-only folder is `removal-failed` and fails the run, and the removable sibling still goes.
-- [ ] AC-06: The sibling directory is the main checkout's parent for an ordinary checkout, a linked
+- [x] AC-06: The sibling directory is the main checkout's parent for an ordinary checkout, a linked
       worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
-- [ ] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
+      Evidence: `go test -count=1 -run 'TestSiblingDirectory|TestSiblingsUnavailableStillCleans' -v ./internal/clean`, after merging main, pass: the main checkout's parent for an ordinary checkout, one holding only `.git`, a linked worktree and a separate Git directory; `siblings-unavailable` for a bare repository, a linked worktree of a separate Git directory whose Git folder holds another file, a repository directly in the fake `/tmp` and one inside the fake temp base; and a full clean in the scanned-folder layout still removes an old `go-build*` entry.
+- [x] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
       the section, the flag, when a session passes it and the minimum binary version.
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5), after merging main: 4 pass, with the binary guidance in the clean reference, the clean skill, the CLI reference and the workflows guide (R-2's case).
 - [x] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
-      Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), `8b0d9413`: 89 pass; both manifests `0.50.0`, main `0.49.1`.
+      Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), after merging main: all pass; both manifests `0.51.0`, main `0.50.0` (main took `0.50.0` for another feature while this one was built).
 - [x] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
       replacement is untouched.
       Evidence: `go test -count=1 -run TestSiblingsChanged -v ./internal/clean`, `8b0d9413`, pass: a sibling swapped for a new folder between plan and removal is kept `changed` and the new folder keeps its file.
@@ -282,7 +285,7 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 - [x] T14 `tests/vh-adlc/clean-siblings.test.ts` - the clean skill and the workflows guide name the binary `--siblings` needs; fails because they do not (AC-07)
       Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 3 pass, 1 fail, on the clean skill's missing binary guidance.
 - [x] T15 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/user-guides/workflows.md` - that guidance; T14 passes (AC-07)
-      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts tests/vh-adlc/check.test.ts` (Bun 1.4.5): all pass.
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts tests/vh-adlc/check.test.ts` (Bun 1.4.5): the four clean-siblings checks pass. In the same run the version check failed, because main had moved to `0.50.0`; after merging main and moving both manifests to `0.51.0`, both files pass, 100 tests.
 
 ## Open Questions
 
