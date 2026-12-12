@@ -117,8 +117,8 @@ every two hours while any sub-session is active or the ledger holds suspended wo
 At most three sub-sessions with runnable work run at once, unless your project procedure sets another
 `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is
 suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session,
-keeping its worktree and branch. When the blocker clears and a slot is free, a fresh session resumes from
-the handoff. A suspended session keeps its place in a resource queue.
+keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot
+is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.
 
 ## Messages, not interrupts
 
@@ -131,10 +131,12 @@ item's issue, and the sub-session is pointed there.
 
 ## Plugin upgrades: suspend and resume
 
-A new plugin release makes running sessions stale. Claude Code reports it as `plugin.stale`; Codex cannot
-compare versions, so there a session is stale once you confirm its profile has a different installed
-version. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval,
-and resumes the work in a fresh session once the release has landed.
+A session is stale when the plugin version it runs differs from the version installed locally, which
+happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot,
+so there the session is stale once you confirm that its running version differs from the one installed in
+its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval,
+and resumes the work in a fresh session once the host shows the stale session archived and the release has
+landed.
 
 ```mermaid
 sequenceDiagram
@@ -145,6 +147,7 @@ sequenceDiagram
   S-->>O: Handoff (worktree, branch, next step)
   O->>O: Record the handoff in the ledger
   O->>S: Archive, keeping worktree and branch
+  O->>O: Wait until the host shows S archived
   O->>N: Start through admission
   O->>O: Record N's session ID and the handover
   O->>N: Your ledger entry is ready
@@ -174,6 +177,9 @@ A sub-session ends in one of three ways:
   be archived before the work is finished, but only once its handoff, naming its worktree, is in the
   ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that
   resumes it.
+
+On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept,
+or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you.
 
 Before any archive, the orchestrator reads the session's latest events. While you have an unsettled
 exchange there, the session stays open and the status pass lists it; a read that fails leaves it open
