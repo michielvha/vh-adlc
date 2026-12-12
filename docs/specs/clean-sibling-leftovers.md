@@ -262,7 +262,8 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       Evidence: `go vet ./cmd/vh-adlc` fails: `undefined: cleanRun`; the command has no `--siblings` flag to forward.
 - [x] T8 `cmd/vh-adlc/main.go` - the `--siblings` flag passed to `clean.Options`; `go test ./cmd/vh-adlc` passes, and `go vet ./...` and `golangci-lint run` are clean (AC-10)
       Evidence: `go test ./cmd/vh-adlc` passes with `TestCleanSiblingsFlag`; `go vet ./...` and `golangci-lint run ./...` report nothing; `go mod tidy -diff` is empty.
-- [ ] T9 `tests/vh-adlc/clean-siblings.test.ts` - the scratch, container engine and `--siblings` sentences; fails because the references do not hold them (AC-07)
+- [x] T9 `tests/vh-adlc/clean-siblings.test.ts` - the scratch, container engine and `--siblings` sentences; fails because the references do not hold them (AC-07)
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 0 pass, 4 fail, because the references and guides do not hold the sentences yet.
 - [ ] T10 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/maintenance.md`, `plugins/vh-adlc/references/clean.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/reference/cli.md`, `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md` - the rules and documentation Design names; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
 - [ ] T11 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the next minor version in both; the version and metadata checks in `tests/vh-adlc/check.test.ts` pass (AC-08)
 
