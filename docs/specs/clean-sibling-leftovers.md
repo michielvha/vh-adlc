@@ -279,7 +279,8 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       Evidence: `go test -count=1 -run 'TestManifestSiblings|TestSiblingDirectory|TestSiblingsProtect' ./internal/clean` fails: `entries: null` and an empty `entries` are accepted, the linked worktree of a separate Git directory gets the Git folder's parent, a checkout holding only `.git` gets `siblings-unavailable`, and an `entries` rule matching the checkout plans its `README.md`.
 - [x] T13 `internal/clean/manifest.go`, `internal/clean/siblings.go`, `internal/clean/files.go` - refuse a non-boolean `entries` of any form, confirm the main checkout by a tracked file of its index, protect a matched archive folder like any candidate, and skip the temp base and anything holding it as the `/tmp` scan does; T12 passes (AC-01, AC-04, AC-06)
       Evidence: `go test -count=1 ./...` passes, T12's cases included; `go vet ./...`, `golangci-lint run ./...` (0 issues) and `go mod tidy -diff` are clean. The temp base and anything holding it are skipped without an item, as the `/tmp` scan skips the temp base.
-- [ ] T14 `tests/vh-adlc/clean-siblings.test.ts` - the clean skill and the workflows guide name the binary `--siblings` needs; fails because they do not (AC-07)
+- [x] T14 `tests/vh-adlc/clean-siblings.test.ts` - the clean skill and the workflows guide name the binary `--siblings` needs; fails because they do not (AC-07)
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5): 3 pass, 1 fail, on the clean skill's missing binary guidance.
 - [ ] T15 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/user-guides/workflows.md` - that guidance; T14 passes (AC-07)
 
 ## Open Questions

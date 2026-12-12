@@ -46,9 +46,11 @@ test("the clean skill, the CLI reference and the workflows guide describe --sibl
   const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
   expect(skill).toContain("`--siblings`");
   expect(skill).toContain("when the user asked for cleanup");
+  expect(skill).toContain("`vh-adlc clean --help` lists `--siblings`");
   const cli = flat(read("docs/reference/cli.md"));
   for (const phrase of ["`clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]`", "`siblings`", "`siblings-unavailable`", "An older binary refuses"]) expect(cli).toContain(phrase);
   const workflows = flat(section(read("docs/user-guides/workflows.md"), "## Host cleanup"));
   expect(workflows).toContain("`--siblings`");
   expect(workflows).toContain("beside the repository");
+  expect(workflows).toContain("`vh-adlc clean --help` lists `--siblings`");
 });
