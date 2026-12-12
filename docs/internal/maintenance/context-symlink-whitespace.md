@@ -30,8 +30,23 @@ Both AC-04 cases returned `removed` for readable files. AC-05 returned `edited` 
 AC-06 returned `current` with `read: null`. The repaired working tree passed all 54 tests with
 183 assertions, including the existing containment and chained-link cases.
 
+The independent reviewer reran the bounded suite at the exact candidate. All 54 tests passed
+with 183 assertions, and the diff check passed. The reviewer also ran the four new cases with
+the base source and the candidate's test file. Each failed at its expected state assertion.
+
 ## Reviews
+
+### R-1
+
+Target: `2e5cb69d27893ebb22ccb7b41c875da878f167b6`
+Model: unknown
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
 
 ## State
 
-Review pending. The local candidate is ready for an independent maintenance review.
+Locally complete. The required checks passed and R-1 found no issues at the reviewed candidate.
+The source and Definition still match the reviewed commit.
