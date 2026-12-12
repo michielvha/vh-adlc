@@ -118,6 +118,31 @@ describe("the checkout stays as it was", () => {
   });
 });
 
+describe("the fetch writes only its own ref (docs/specs/context-freshness-hardening.md)", () => {
+  test("an extra fetch mapping, a configured bundle and FETCH_HEAD stay as they were (AC-02)", () => {
+    const { seed, clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "v1\n" });
+    git(clone, "config", "--add", "remote.origin.fetch", "+refs/heads/main:refs/remotes/mirror/main");
+    git(clone, "fetch", "-q", "origin");
+    git(seed, "branch", "secondary");
+    const bundle = join(scratch("vh-fresh-bundle-"), "all.bundle");
+    git(seed, "bundle", "create", "-q", bundle, "--all");
+    git(clone, "config", "fetch.bundleURI", `file://${bundle}`);
+    const tip = advance({ "AGENTS.md": "v2\n" });
+    const fetchHead = join(clone, ".git", "FETCH_HEAD");
+    writeFileSync(fetchHead, "sentinel\n");
+    const refs = () => git(clone, "for-each-ref", "--format=%(refname) %(if)%(symref)%(then)-> %(symref)%(else)%(objectname)%(end)")
+      .split("\n").filter(line => !line.startsWith("refs/remotes/origin/main "));
+    const before = refs();
+    const { code } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(refs()).toEqual(before);
+    expect(before.some(line => line.startsWith("refs/remotes/mirror/main "))).toBe(true);
+    expect(git(clone, "for-each-ref", "refs/bundles")).toBe("");
+    expect(readFileSync(fetchHead, "utf8")).toBe("sentinel\n");
+    expect(git(clone, "rev-parse", "refs/remotes/origin/main")).toBe(tip);
+  });
+});
+
 describe("resolving the default branch", () => {
   test("a clone without origin/HEAD still verifies, with and without the flag (AC-08)", () => {
     const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "v1\n" });
