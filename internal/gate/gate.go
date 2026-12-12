@@ -54,8 +54,14 @@ func (e *Evaluator) Reason(cond string) string { return e.reasons[cond] }
 func (e *Evaluator) FreshFindings() []report.Finding { return e.findings }
 
 // DiagnosticFindings returns the freshness findings a caller reports
-// without them changing its verdict: an invalid freshness declaration.
+// without them changing its verdict: an invalid freshness declaration. It
+// computes freshness when no condition needed it, so a verdict reached
+// before any freshness rule still reports the declaration; an error there
+// leaves the diagnostics empty and the verdict as it was.
 func (e *Evaluator) DiagnosticFindings() []report.Finding {
+	if e.fresh == nil {
+		_, _ = e.freshness()
+	}
 	var out []report.Finding
 	for _, f := range e.findings {
 		if f.Code == report.CodeFreshSettingsInvalid {
