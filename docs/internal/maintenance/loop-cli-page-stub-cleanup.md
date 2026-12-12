@@ -35,10 +35,21 @@ At the task base on the Mac with Bun 1.4.5, all 20 tests passed. The command pri
 
 The same command against the candidate test file passed all 20 tests, printed `Page-stub directories left: 0`, kept the sentinel, and exited 0. Both runs used separate temporary roots. The Git whitespace and scope checks passed. The full plugin checker remains a delivery check.
 
+
+An independent reviewer ran the exact probe from the Definition in clean Git archive exports on macOS with Bun 1.4.5, the digest-verified locked binary on a scratch PATH, fresh scratch HOME and TMPDIR, and repository Git configuration disabled. The base ran 20 tests with no failures, left four page stub directories, kept the sentinel, and exited 1. The target ran 20 tests with no failures, left zero page stub directories, kept the sentinel, and exited 0. The whitespace check passed and the diff contained only the declared paths. The review left the source checkout and its Git state intact.
+
 ## Reviews
 
-Independent review pending.
+### R-1
+
+Target: `7bd651ec49f247a4ff3b978b0fd73f61ce962853`
+Model: unknown
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
 
 ## State
 
-Review pending. The focused checks passed. The repair stays local.
+Locally complete. The required checks passed and R-1 returned no findings on the current source, verification inputs, and Definition. The repair stays local.
