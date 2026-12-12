@@ -380,6 +380,25 @@ describe("the settings source (docs/specs/context-freshness-hardening.md)", () =
   });
 });
 
+describe("the packaged command (docs/specs/context-freshness-hardening.md)", () => {
+  test("the documented command runs from a git archive export of the plugin against another checkout (AC-10)", () => {
+    const repoRoot = resolve(import.meta.dir, "../../..");
+    const pkg = scratch("vh-fresh-package-");
+    const archive = Bun.spawnSync(["git", "archive", "--format=tar", "HEAD", "plugins/vh-adlc"], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
+    expect(archive.exitCode).toBe(0);
+    expect(Bun.spawnSync(["tar", "-x", "-C", pkg], { stdin: archive.stdout, stdout: "ignore", stderr: "pipe" }).exitCode).toBe(0);
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "v1\n" });
+    const tip = advance({ "AGENTS.md": "v2\n" });
+    // The documented command, run as written from the package directory: bun scripts/loop/cli.ts context --repo <checkout> --default-branch main.
+    const run = Bun.spawnSync([process.execPath, "scripts/loop/cli.ts", "context", "--repo", clone, "--default-branch", "main"], {
+      cwd: join(pkg, "plugins", "vh-adlc"), stdout: "pipe", stderr: "pipe",
+      env: { ...process.env, XDG_CONFIG_HOME: join(tmpdir(), "vh-fresh-no-override"), GIT_TERMINAL_PROMPT: "0" }, timeout: 90_000 });
+    expect(run.exitCode).toBe(0);
+    const json = JSON.parse(run.stdout.toString()) as { freshness: Freshness };
+    expect(byPath(json.freshness)["AGENTS.md"]).toEqual({ path: "AGENTS.md", state: "stale", read: `${tip}:AGENTS.md` });
+  });
+});
+
 describe("without a usable origin or tip", () => {
   const files = { ".vh-adlc/loop.yaml": settings(["AGENTS.md"], "agents/procedure.md", ["local-lens"]), "AGENTS.md": "rules\n", "agents/procedure.md": "procedure\n" };
   const local = (clone: string) => loopContext(loadLoopSettings(clone, { overridePath: null }));
