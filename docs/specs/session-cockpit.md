@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Reopened on the feature branch to revise the idle policy trade-off."
+status: planned
+status_description: "The owner accepted the revised idle policy. Desktop qualification is the first task."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
@@ -158,6 +158,7 @@ None.
 | 2026-12-11 | R-1 | spec | `b48600628141c70146e4752574936b5cc7fd7e35` | claude-opus-5.5 | procedural | Advisory pass via GitHub Copilot. Five should-fix findings and one nit. |
 | 2026-12-12 | R-1 | spec | `1339d171aecd3668fe001a4f877301496eb35f28` | n/a | n/a | accepted by owner |
 | 2026-12-12 | R-2 | spec | `08c13acd79b1707e69305dc6ad225a2bbe3c78df` | gpt-6.2-sol | procedural | Advisory pass. Eight should-fix findings. |
+| 2026-12-12 | R-2 | spec | `e451ba085013d2b6b65606ff49a6d4b5c29b2923` | n/a | n/a | accepted by owner |
 
 ### R-1
 
