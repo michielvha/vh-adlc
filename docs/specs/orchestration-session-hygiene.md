@@ -329,6 +329,9 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] T10 `docs/concepts/orchestration.md` - Close-out names suspension with its ledger and worktree conditions (R-4 F-03)
       Evidence: `d6ddaf61`: 94 pass, 0 fail.
 
+- [ ] T11 `tests/vh-adlc/check.test.ts` - pin the exact normalised text of the authority Handoff section and of the guide's Status passes and Plugin upgrades sections, and accept only a Rules cell of well-formed IDs, so any weakening fails (AC-03, AC-05, AC-07)
+- [ ] T12 `docs/concepts/orchestration.md` - Close-out requires the event read before every archive and holds it while an owner conversation is pending (R-5 F-02)
+
 ## Open Questions
 
 - OQ-1 (answered): Should the owner's request to orchestrate a workstream also hand a suspended claimed feature to the fresh session that resumes it, so the owner need not say it in that session? The draft recommended keeping the owner's handoff. The owner answered on 2026-12-11, in the orchestrator's session: "recommend the opposite it should indeed count as a handover the goal is to be autonomous not just need me for useless stuff to say go ahead if the ibtebt is already clear" ("ibtebt" is a typo for "intent"). Applied as the orchestration handover, bounded to sessions the same orchestrator suspended, the same feature and a ledger record of the handover.
@@ -338,6 +341,7 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - D-01: A live scenario on a supported host: a finished session closing in the same turn, a suspended session keeping a dirty worktree and resuming from it, and owner activity or a full running limit holding the action. From: R-1 F-08, stated limit. Verdict: pending.
 - D-02: The status pass reads an owner answer from the ledger, while the orchestrator records answers on the work-item issue; the ledger entry should link the answer comment and the pass should read it. From: R-4 F-01, deferred because it changes S-20 and S-79 and needs a new revision and acceptance. Verdict: pending.
 - D-03: S-71 counts sub-sessions with runnable work while S-84 reserves a slot for a fresh session waiting for its ready message, so the count can exceed the limit; the limit should count occupied slots from admission to confirmed suspension or archive. From: R-4 F-02, deferred for the same reason. Verdict: pending.
+- D-04: S-77 starts the fresh session before it records the host ID; if the orchestrator stops between the two, S-86 has no ID to resend to. The ledger should record the pending start first and reconcile it against the host's sessions on recovery. From: R-5 F-01, deferred because it changes S-77 and S-86. Verdict: pending.
 
 ## Review Log
 
