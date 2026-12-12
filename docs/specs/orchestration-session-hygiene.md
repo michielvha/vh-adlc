@@ -268,13 +268,20 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
-- [ ] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
-- [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
-- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's.
-- [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
-- [ ] AC-06: The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
-- [ ] AC-07: `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+      Evidence: `tests/vh-adlc/check.test.ts` at `03592bb3`: the session hygiene sentence check matches all 26 listed IDs verbatim in their sections; the old S-20 wording, an S-78 without the ready message, and removing S-84, S-85 or S-86 each report exactly that ID. Full plugin suite `bun test tests/vh-adlc --parallel=4 --timeout 60000` under Bun 1.4.5, Linux, at `b7abf650`: 5031 pass, 30 skip, 1 fail (the owner-asks fixture pin, fixed in `03592bb3`); at `03592bb3` `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts`: 102 pass, 0 fail. Limitations: text checks only; the live scenario is D-01.
+- [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
+      Evidence: the same run: the three glossary rows, including the revised Pending owner conversation row, are verbatim in `## Glossary`. Limitations: none beyond AC-01's.
+- [x] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+      Evidence: the same run: the eleven fields are lines of the project procedure list and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
+- [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
+      Evidence: recorded comparison with `origin/main` fetched at `6d65f6d8`: both manifests read 0.49.0 there and 0.50.0 on the branch: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
+- [x] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, with the fresh session waiting read-only for the orchestrator's ready message that names it, and the orchestration row grants it.
+      Evidence: the same run: the Handoff paragraph holds all six whole-statement bounds and the row the whole grant clause; removing each bound reports that bound, and each weakening fails the check: the ledger record made optional (two wordings), the ready message removed, "any orchestrator" for the same orchestrator, the recorded operation replaced by the one `status` reports, the resolved-conventions condition removed, and two exclusions of the handover from the row's grant. Before the reference change at `e5f47edb` these tests failed (82 pass, 10 fail). Limitations: text checks; the reservation helper itself does not link the operation to the archived session (Scope).
+- [x] AC-06: The repository's `AGENTS.md` and the plugin's `plugins/vh-adlc/knowledge.md` pin the same `vhco-pro/docs` revision, and that revision's `conventions/delivery.md` names the orchestration handover under One writer per feature.
+      Evidence: the same run: `AGENTS.md` and `plugins/vh-adlc/knowledge.md` both pin `bde4301e1da4e73f3fb564a1323dcaa6310819f0`. Recorded in a `vhco-pro/docs` clone: `git merge-base --is-ancestor bde4301 bde4301e1da4e73f3fb564a1323dcaa6310819f0` succeeds and `conventions/delivery.md` there contains `orchestration handover`; `vh-adlc fresh` (0.49.0 binary) on this document reports `knowledge.revision` `bde4301e1da4e73f3fb564a1323dcaa6310819f0` from the repository pin. Limitations: none.
+- [x] AC-07: `docs/concepts/orchestration.md` describes status passes and plugin upgrades as the reference does: admission before a dependent hears its blocker cleared, passes while suspended work waits, stale sessions suspended without an archive approval, and the replacement taking over under the orchestration handover.
+      Evidence: the same run: the guide's Status passes section states the suspended-work interval and the admission check and no longer says "as soon as one clears"; Plugin upgrades: suspend and resume names suspension without an archive approval and the orchestration handover, and no longer has the owner hand over in the replacement session. Limitations: prose checks; the site build passed at `b7abf650`.
 
 ## Test Plan
 
@@ -299,10 +306,14 @@ revision `bde4301` or a later one, and the pinned docs links in the public guide
 - [x] T4 `plugins/vh-adlc/references/authority.md` - the orchestration handover and its row grant, with the T1 authority check passing (AC-05)
       Evidence: the authority check passes at `4fc135b5` and `422c02ce`; see AC-05.
 
-- [ ] T5 `tests/vh-adlc/check.test.ts` - whole-sentence authority checks and the four AC-05 mutations, plus the S-20 and S-78 mutations; they fail on the current reference (AC-01, AC-05)
-- [ ] T6 `plugins/vh-adlc/references/orchestrate.md` and `plugins/vh-adlc/references/authority.md` - S-20, S-77, S-78, S-83 and the ready-message wait; the T5 checks pass (AC-01, AC-05)
-- [ ] T7 `AGENTS.md`, `plugins/vh-adlc/knowledge.md`, the pinned docs links and both manifests - both pins at a revision carrying `bde4301`, and 0.50.0 (AC-04, AC-06)
-- [ ] T8 `docs/concepts/orchestration.md` - status passes and plugin upgrades as the reference states them, with its check (AC-07)
+- [x] T5 `tests/vh-adlc/check.test.ts` - whole-sentence authority checks and the four AC-05 mutations, plus the S-20 and S-78 mutations; they fail on the current reference (AC-01, AC-05)
+      Evidence: at `e5f47edb`, `bun test tests/vh-adlc/check.test.ts`: 82 pass, 10 fail, including every new check.
+- [x] T6 `plugins/vh-adlc/references/orchestrate.md` and `plugins/vh-adlc/references/authority.md` - S-20, S-77, S-78, S-83 and the ready-message wait; the T5 checks pass (AC-01, AC-05)
+      Evidence: at `70a3df20` the T5 checks for AC-01, AC-02 and AC-05 pass; see AC-01 and AC-05.
+- [x] T7 `AGENTS.md`, `plugins/vh-adlc/knowledge.md`, the pinned docs links and both manifests - both pins at a revision carrying `bde4301`, and 0.50.0 (AC-04, AC-06)
+      Evidence: `01c6f30d` and the fixture pin in `03592bb3`; see AC-04 and AC-06.
+- [x] T8 `docs/concepts/orchestration.md` - status passes and plugin upgrades as the reference states them, with its check (AC-07)
+      Evidence: `7c66c7e6`; see AC-07.
 
 ## Open Questions
 
