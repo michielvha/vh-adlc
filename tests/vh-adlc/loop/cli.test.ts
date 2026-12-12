@@ -2,12 +2,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { pagesStub } from "./pages-stub";
-const STUB = pagesStub();
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const CLI = resolve(import.meta.dir, "../../../plugins/vh-adlc/scripts/loop/cli.ts");
 const made: string[] = [];
+const STUB = pagesStub();
+made.push(STUB.dir);
 afterAll(() => { for (const dir of made) { Bun.spawnSync(["chmod", "-R", "u+w", dir]); rmSync(dir, { recursive: true, force: true }); } });
 
 function git(root: string, ...args: string[]) {
@@ -84,6 +85,7 @@ describe("review pages", () => {
 
   test("every page the repository routes is cached before the reviewer starts", () => {
     const { stub } = reviewer(), pages = pagesStub("abc");
+    made.push(pages.dir);
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
@@ -98,6 +100,7 @@ describe("review pages", () => {
     const pages = pagesStub("abc", { pages: {
       "AGENTS.md": "1. Read [README.md](README.md) and follow its task route.\n",
       "README.md": "For Go, read [Go](conventions/go.md) and the [example](examples/static/README.md#setup). See [the site](https://example.com/x.md).\n" } });
+    made.push(pages.dir);
     const { root, commit } = repo({ ...routed(stub), "AGENTS.md": "Specs live in [docs/specs](docs/specs/f.md). Read conventions/testing.md.\n" });
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
@@ -113,6 +116,7 @@ describe("review pages", () => {
 
   test("a routed page that cannot be cached leaves the review pending without starting the reviewer", () => {
     const { stub, ran } = reviewer(), pages = pagesStub("abc", { fail: true });
+    made.push(pages.dir);
     const { root, commit } = repo(routed(stub));
     const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
       "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
