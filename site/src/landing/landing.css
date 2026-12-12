@@ -177,7 +177,7 @@
 @keyframes hero-rise { from { transform: translateY(105%); } }
 @keyframes hero-fade-up { from { opacity: 0; transform: translateY(8px); } }
 
-.hero-figure { position: relative; width: calc(100vw - 16px); margin: clamp(20px, 3svh, 40px) 0 0 calc(50% - 50vw + 8px); animation: hero-fade-up 0.6s var(--ease-out) 0.3s backwards; }
+.hero-figure { position: relative; pointer-events: none; width: calc(100vw - 16px); margin: clamp(20px, 3svh, 40px) 0 0 calc(50% - 50vw + 8px); animation: hero-fade-up 0.6s var(--ease-out) 0.3s backwards; }
 @media (min-width: 768px) { .hero-figure { width: min(84vw, calc(130svh - 166.4px), 1200px); margin-inline: auto; } }
 .hero-footnote { margin-top: 8px; text-align: center; font: 12px/16px var(--mono); color: var(--text-3); }
 

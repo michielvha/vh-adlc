@@ -59,6 +59,11 @@ test.describe('notebook reveal on desktop', () => {
     await page.goto('/');
     const stage = page.locator('.hero-track');
     await expect(stage).toHaveAttribute('data-mode', 'pinned');
+    const action = page.getByRole('button', { name: 'See a session' });
+    await action.evaluate(async button => {
+      await document.fonts.ready;
+      await Promise.all((button.parentElement?.getAnimations() ?? []).map(animation => animation.finished));
+    });
     expect(await lidOpening(page)).toBeLessThan(0.02);
     const last = page.locator('.session-line').last();
     await expect(last).toHaveCSS('opacity', '0');
@@ -70,7 +75,8 @@ test.describe('notebook reveal on desktop', () => {
 
     await page.evaluate(() => { window.scrollTo(0, 0); });
     await expect.poll(() => lidOpening(page)).toBeLessThan(0.02);
-    await page.getByRole('button', { name: 'See a session' }).click();
+    await expect(stage).toHaveAttribute('data-copy', 'shown');
+    await action.click();
     await expect.poll(() => lidOpening(page), { timeout: 5000 }).toBeGreaterThan(0.99);
     await expect(last).toHaveCSS('opacity', '1');
     await expect(page.locator('.nb-display')).toBeInViewport({ ratio: 0.9 });
