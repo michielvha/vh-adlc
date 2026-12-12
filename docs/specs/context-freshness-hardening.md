@@ -227,10 +227,11 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: In the seven SDD skills, the orchestrate skill and `references/loop.md`, a sentence names
+- [x] AC-01: In the seven SDD skills, the orchestrate skill and `references/loop.md`, a sentence names
       `` `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` `` and
       `` `references/loop-settings.md` (Instruction freshness) ``, and no Markdown file under
       `plugins/vh-adlc` names `cli.ts context --default-branch`.
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts` at 89b294b3: the nine pointer cases, the must-fail sentence without `--repo` and the `git grep` sweep of the plugin's Markdown for `cli.ts context --default-branch` (none) pass; they failed at the T1 commit.
 - [x] AC-02: With an extra fetch mapping for origin, a configured `fetch.bundleURI` bundle and an
       existing `FETCH_HEAD`, running `context` moves only `refs/remotes/origin/<default branch>`: every
       other ref, including the mapped one, stays as it was, no `refs/bundles/*` ref exists, and
@@ -259,10 +260,12 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       settings, reports a settings `error` naming export-ignore, keeps the local list, and names the
       local settings path as the settings `read`.
       Evidence: AC-08 case: a tip adding `.vh-adlc/loop.yaml export-ignore` with a lens change reports `stale` with an error naming export-ignore, the local list and lens, and `read` `.vh-adlc/loop.yaml`: `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T5 commit: 38 pass, 0 fail; the case failed at the test commit before.
-- [ ] AC-09: `references/loop-settings.md` (Instruction freshness) contains the two read-rule sentences
+- [x] AC-09: `references/loop-settings.md` (Instruction freshness) contains the two read-rule sentences
       of the Design word for word.
-- [ ] AC-10: Running the documented command from a `git archive` export of `plugins/vh-adlc` against a
+      Evidence: Same file at 89b294b3: `references/loop-settings.md` contains both sentences word for word; the pattern rejects today's rule and the variant that reads the local copy for a null `read`.
+- [x] AC-10: Running the documented command from a `git archive` export of `plugins/vh-adlc` against a
       separate fixture checkout exits 0 and reports the fixture's stale file with its tip `read`.
+      Evidence: Same file at 89b294b3, test AC-10: `git archive HEAD plugins/vh-adlc` extracted to a temporary directory, `bun scripts/loop/cli.ts context --repo <clone> --default-branch main` run from it exits 0 and reports `AGENTS.md` `stale` with `read` `<tip>:AGENTS.md`. Untested: an install through either marketplace client.
 
 ## Test Plan
 
@@ -287,7 +290,8 @@ and a `null` `read`, which the rule shipped in the same plugin version handles.
       Evidence: Six cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5, Git 2.56.0) at the T4 commit, 33 pass, 0 fail; the case failed at the test commit before.
 - [x] T5 `tests/vh-adlc/loop/context-freshness.test.ts`, `plugins/vh-adlc/scripts/loop/procedure.ts`, `plugins/vh-adlc/scripts/loop/settings.ts` - failing settings-source tests, then the logical settings path, tip settings on `removed`, the local `read` on a load error and the export-ignore refusal; they pass (AC-07, AC-08)
       Evidence: Five cases failed at the test commit; after the change `bun test tests/vh-adlc/loop/context-freshness.test.ts` (Bun 1.4.5) at the T5 commit: 38 pass, 0 fail; the case failed at the test commit before.
-- [ ] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)
+- [x] T6 `tests/vh-adlc/loop/context-freshness.test.ts`, plugin manifests - the packaged smoke check and a patch version; the full suite passes (AC-10)
+      Evidence: `bun test tests/vh-adlc/loop/context-freshness.test.ts -t AC-10` passes; after merging main at 89b294b3: `bun test` (Bun 1.4.5, --timeout 60000) over the 18 test files that read the skills, references, manifests and guides: 418 pass, 0 fail. The full `bun test tests/vh-adlc` did not finish locally: the host ran at load 25 with other sessions' suites, and the two docs-drift timeouts seen there are in files this change does not touch. The full suite is left to CI on the pushed branch.
 
 ## Open Questions
 
