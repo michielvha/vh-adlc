@@ -70,6 +70,8 @@ jobs:
           install -D src/mv "$RUNNER_TEMP/diagram-bin/mv"
           printf '%s\n' "$RUNNER_TEMP/diagram-bin" >> "$GITHUB_PATH"
       - name: Check the vh-adlc package
+        env:
+          VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS: '1'
         run: bun test tests/vh-adlc --parallel --timeout 60000
 
   checker-macos:

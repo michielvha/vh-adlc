@@ -1,0 +1,37 @@
+# Maintenance: Require owned-process checks in the Linux checker
+
+## Definition
+
+Outcome: The Linux plugin checker fails if its required owned-process cleanup fixtures cannot run. [Issue 238](https://github.com/michielvha/vh-adlc/issues/238)
+
+Preserved contract: The designated Linux checker provisions and probes the Linux verification boundary before running the full plugin checker. The five existing tests still exercise the same cleanup behavior. Unsupported local hosts can still skip the fixtures they cannot observe.
+
+Task base: `aeba1d606908b49e5c39b02120354d4b853c3013`
+
+Affected paths: `tests/vh-adlc/loop/owned-process.test.ts` and `.github/workflows/ci.yml`
+
+Verification inputs: The production probe helpers in `plugins/vh-adlc/scripts/triage/owned-process.ts`, Bun 1.4.5, and the Linux namespace setup already declared in the checker job.
+
+Proposed change: Record the process-group, child-marker, and PID-namespace probe results separately. Require all three before the existing Linux checker can report success. Set the requirement only on its Bun test step.
+
+Required checks: Observe a green run with five skips at the base when the checker requirement is forced on an unsupported host. Repeat on the repair and observe a nonzero exit with the probe results. With the requirement unset, verify the existing three passes and five skips on that host. Check that the parsed workflow differs only by the Linux checker step input. Lint the workflow. On the final candidate hosted run, verify the five named fixtures report pass.
+
+## Evidence
+
+Repository conventions resolve to `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`. Prose edited with `guides/humanize-prose.md` at that revision.
+
+With Bun 1.4.5 on macOS arm64, `VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS=1 bun test tests/vh-adlc/loop/owned-process.test.ts --timeout 10000` at the base returned exit 0 with three passes and five skips. The base misses the required failure. The [historical Linux checker](https://github.com/michielvha/vh-adlc/actions/runs/46256807311/job/141327152847) also reported all five skips and still passed. Its combined warning leaves the failed probe unknown. A [later Linux checker](https://github.com/michielvha/vh-adlc/actions/runs/46265877745/job/141355677499) passed all five.
+
+On the local repair, the same forced command returned exit 1 with three passes, five skips and one named guard failure. The diagnostic reported that the process group was available, the child marker was unavailable, and the dependent PID-namespace probe did not run. With `VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS` unset, the same test file returned exit 0 with three passes and five skips.
+
+Parsing the base and candidate workflow with Bun YAML showed that removing the added string input from the Linux checker's Bun step makes the parsed workflows identical. Actionlint built from cached v1.7.12 source accepted the changed workflow. `git diff --check` passed.
+
+The macOS runs exercise the required guard's failure and the ordinary local skip behavior. A Linux run of this candidate must still show all five tests pass. No hosted run was started.
+
+## Reviews
+
+No independent review recorded.
+
+## State
+
+Review pending. The local focused checks passed. Positive Linux checker evidence remains pending.
