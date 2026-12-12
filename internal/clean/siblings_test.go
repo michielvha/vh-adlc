@@ -534,3 +534,32 @@ func TestSiblingsUnreadableFile(t *testing.T) {
 		t.Fatalf("kept %+v, removed %+v, file still there %v", data.Kept, data.Removed, exists(secret))
 	}
 }
+
+// TestSiblingsHeldBeforeUnreadable covers R-7 on AC-04: a held or mounted
+// sibling keeps its in-use or mount-point reason even when it also holds a
+// file the user cannot read.
+func TestSiblingsHeldBeforeUnreadable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read anything")
+	}
+	f := newSiblingFixture(t)
+	held := f.sibling("example-maintenance-held", 100*time.Hour)
+	mounted := f.sibling("example-maintenance-mounted", 100*time.Hour)
+	for _, dir := range []string{held, mounted} {
+		secret := filepath.Join(dir, "secret")
+		f.host.write(secret, "x", 100*time.Hour)
+		f.host.age(dir, 100*time.Hour)
+		if err := os.Chmod(secret, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(secret, 0o600) })
+	}
+	f.host.process("4244", map[string]string{"cwd": held}, "")
+	f.host.write(f.host.mountinfo, "22 1 0:21 / / rw - ext4 /dev/sda3 rw\n41 22 0:41 / "+mounted+" rw - tmpfs tmpfs rw\n", 0)
+	_, data := f.run(true, true)
+	for path, reason := range map[string]string{held: ReasonInUse, mounted: ReasonMountPoint} {
+		if kept, ok := itemNamed(data.Kept, path); !ok || kept.Reason != reason {
+			t.Errorf("%s: kept %+v, want %s", filepath.Base(path), kept, reason)
+		}
+	}
+}

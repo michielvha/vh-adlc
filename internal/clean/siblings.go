@@ -246,7 +246,9 @@ func (p *filePlan) decideSibling(h FileHost, use usage, sib Siblings, it Item, a
 			keep(reason)
 			return
 		}
-		if !readableTree(it.Name) {
+		// Unreadable content counts only after the other user, mount and
+		// in-use checks, which decide reports first.
+		if h.Owner(it.Name, info) == h.UID && !use.mountedIn(it.Name) && !use.holds(it.Name) && !readableTree(it.Name) {
 			keep(ReasonUnreadable)
 			return
 		}
