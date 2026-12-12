@@ -135,7 +135,8 @@ describe("resolving the default branch", () => {
 
 describe("the read rule in the skills and references (AC-07)", () => {
   const PLUGIN = resolve(import.meta.dir, "../../../plugins/vh-adlc");
-  const COMMAND = "`bun scripts/loop/cli.ts context --default-branch <default branch>`";
+  // docs/specs/context-freshness-hardening.md (AC-01): the command fails without --repo.
+  const COMMAND = "`bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>`";
   const POINTER = "`references/loop-settings.md` (Instruction freshness)";
   const CONVENTIONS = "The conventions revision is always the one `vh-adlc knowledge` resolves from the checkout.";
   const sentences = (text: string) => text.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z`])/);
@@ -147,16 +148,21 @@ describe("the read rule in the skills and references (AC-07)", () => {
     const next = new RegExp(`^#{1,${match[1].length}} `, "m").exec(rest);
     return next ? rest.slice(0, next.index) : rest;
   }
-  const ruleOk = (text: string) => ["`--default-branch <default branch>`", "`git show <read>`", CONVENTIONS].every(phrase => section(text, "Instruction freshness").includes(phrase));
+  const ruleOk = (text: string) => ["`--repo <checkout>`", "`--default-branch <default branch>`", "`git show <read>`", CONVENTIONS].every(phrase => section(text, "Instruction freshness").includes(phrase));
+  // docs/specs/context-freshness-hardening.md (AC-09): the read rule, word for word.
+  const READ = "Read each entry of `freshness.files` as its `read` value says: skip the entry when `read` is `null`, read a path with the file tools and a revision with `git show <read>`.";
+  const NOTICE = "Open the report with one notice line for each of `freshness.reason`, every entry `reason` and `freshness.settings.error` that is present.";
+  const readRuleOk = (text: string) => { const body = section(text, "Instruction freshness").replace(/\s+/g, " "); return body.includes(READ) && body.includes(NOTICE); };
 
   test("the pointer pattern accepts the planned sentence and rejects the two wrong ones", () => {
-    expect(points("Before acting, run `bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names.")).toBe(true);
+    expect(points("Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names.")).toBe(true);
+    expect(points("Before acting, run `bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names.")).toBe(false);
     expect(points("Before acting, read every file `bun scripts/loop/cli.ts context` lists.")).toBe(false);
     expect(points("Run `bun scripts/loop/cli.ts context --default-branch <default branch>`. Read `references/loop-settings.md` (Instruction freshness).")).toBe(false);
   });
 
   test("the rule pattern accepts the three rule bullets and rejects the conventions sentence alone or replaced", () => {
-    const bullets = "## Instruction freshness\n\n- Run `context` with `--default-branch <default branch>`.\n- Read each entry of `freshness.files` at its `read` value, a revision with `git show <read>`.\n- " + CONVENTIONS + "\n\n## Next\n";
+    const bullets = "## Instruction freshness\n\n- Run `context` with `--repo <checkout>` and `--default-branch <default branch>`.\n- Read each entry of `freshness.files` at its `read` value, a revision with `git show <read>`.\n- " + CONVENTIONS + "\n\n## Next\n";
     expect(ruleOk(bullets)).toBe(true);
     expect(ruleOk("## Instruction freshness\n\n" + CONVENTIONS + "\n")).toBe(false);
     expect(ruleOk(bullets.replace(CONVENTIONS, "The conventions revision is the one the tip's `AGENTS.md` pins."))).toBe(false);
@@ -169,6 +175,22 @@ describe("the read rule in the skills and references (AC-07)", () => {
 
   test("references/loop-settings.md states the read rule and keeps the conventions revision from the checkout", () => {
     expect(ruleOk(readFileSync(join(PLUGIN, "references", "loop-settings.md"), "utf8"))).toBe(true);
+  });
+
+  test("the read rule pattern accepts the two sentences and rejects today's rule and a wrong null rule (AC-09)", () => {
+    const ok = `## Instruction freshness\n\n- ${READ} ${NOTICE}\n`;
+    expect(readRuleOk(ok)).toBe(true);
+    expect(readRuleOk(ok.replace("skip the entry when `read` is `null`", "read the local copy when `read` is `null`"))).toBe(false);
+    expect(readRuleOk("## Instruction freshness\n\n- Read each entry of `freshness.files` at its `read` value: a path with the file tools, a revision with `git show <read>`. Skip `removed` entries. On `unverified`, read the local copies and open the report with a line naming `freshness.reason`.\n")).toBe(false);
+  });
+
+  test("references/loop-settings.md states the read rule word for word (AC-09)", () => {
+    expect(readRuleOk(readFileSync(join(PLUGIN, "references", "loop-settings.md"), "utf8"))).toBe(true);
+  });
+
+  test("no Markdown file in the plugin names the context command without --repo (AC-01)", () => {
+    const offenders = Bun.spawnSync(["git", "grep", "-l", "-F", "cli.ts context --default-branch", "--", "*.md"], { cwd: PLUGIN, stdout: "pipe" }).stdout.toString().trim();
+    expect(offenders).toBe("");
   });
 });
 
