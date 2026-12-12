@@ -26,7 +26,7 @@ test("the standalone YAML example declares the same applicable language page", (
 test("the public workflow uses YAML and the new audit plugin release", () => {
   const text = readFileSync(resolve(root, "docs/user-guides/workflows.md"), "utf8").split("## Persistent codebase audit")[1];
   expect(text).toBeDefined(); expect(text).toContain(".vh-adlc/audit.yaml"); expect(text).not.toContain(".vh-adlc/audit.json");
-  expect(text).toContain("0.8.0+"); expect(text).toContain("offline");
+  expect(text).toMatch(/plugin\s+0\.8\.0(?:\+|\s+or\s+later)/); expect(text).toContain("offline");
 });
 
 test.each(["compatibility", "marketplace"])("the %s audit guidance names the YAML settings and audit minimum", name => {

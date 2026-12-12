@@ -54,7 +54,9 @@ with options, a recommendation and why it is your call.
 
 An independent reviewer reads the committed document once and returns findings rated `should-fix` or
 `nit`. The agent stores them verbatim, applies the ones it agrees with in one revision, and lists what
-it did with every finding: applied, stated limit, deferred or declined with a reason.
+it did with every finding: applied, stated limit, deferred or declined with a reason. A repository on an
+older conventions pin keeps a stricter loop; [reviews and acceptance](../concepts/reviews-and-acceptance.md#under-an-older-convention)
+describes it.
 
 ## 3. Accept
 
