@@ -246,7 +246,8 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 
 ## Tasks
 
-- [ ] T1 `internal/clean/manifest_test.go` - `TestManifestSiblings` with the valid and refused `siblings` forms; fails because the section does not exist (AC-01)
+- [x] T1 `internal/clean/manifest_test.go` - `TestManifestSiblings` with the valid and refused `siblings` forms; fails because the section does not exist (AC-01)
+      Evidence: `go test ./internal/clean -run TestManifestSiblings` fails to build: `m.Siblings undefined`.
 - [ ] T2 `internal/clean/manifest.go` - the `siblings` section and its checks; `go test ./internal/clean -run TestManifestSiblings` passes (AC-01)
 - [ ] T3 `internal/clean/siblings_test.go` - `TestSiblingDirectory` for an ordinary repository, a linked worktree, a separate Git directory, a bare repository, a parent that is the fake `/tmp` and one inside the fake temp base; fails because nothing resolves the sibling directory (AC-06)
 - [ ] T4 `internal/clean/siblings.go`, `internal/report/codes.go`, `schema/vh-adlc.schema.json` - resolve the sibling directory from `git worktree list --porcelain` and report `siblings-unavailable`; `go test ./internal/clean -run TestSiblingDirectory` and `go test ./cmd/vh-adlc` pass (AC-06, AC-10)
