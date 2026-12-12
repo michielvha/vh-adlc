@@ -12,12 +12,12 @@ Affected paths: `tests/vh-adlc/loop/owner-asks-live.sh`, `tests/vh-adlc/loop/own
 
 Verification inputs: Claude Code 2.1.332 command-line options (`--restricted`, `--plugin-dir`, `--output-format stream-json`, `--permission-mode`, `--permission-prompts`, `--tools`, `--add-dir`, `--allowedTools` with `Skill(<name>)` rules, `--disallowedTools`) and its stream-json init, tool use and tool result events; the plugin's `scripts/loop/cli.ts context`; Bun 1.4.5; the spec skill baseline commit in the compatibility test.
 
-Proposed change (sixth design, after the reviews below and the orchestrator's decisions of 2026-12-12):
+Proposed change (seventh design, after the reviews below and the orchestrator's decisions of 2026-12-12):
 
-- F-02: sessions start no processes. Their tools are Read, Grep and Glob, which restricted mode confines to the fixture and the installed plugin, and Skill, allowed only through `Skill(<name>)` rules for the one skill each session measures, with every other plugin skill denied by its exact name, since R-3 saw an allow rule alone leave other skills callable and R-4 saw a prefix deny such as `Skill(vh-adlc:vh-adlc:*)` block the measured skills too; `--strict-mcp-config` starts no MCP server (R-3 F-03). Bash is denied, as are reads of the real `HOME` and `/proc`. Permission prompts are denied and the mode is `dontAsk`. With no tool subprocess, nothing in the session can open the token file or read a process environment except through those confined tools. The token reaches the session's own `claude` process through its environment, never a command line, which any user on the host can read, and plugin installation gets no token. Every `claude` and `codex` call, and the runner's own binary and context calls, get a temporary `HOME` and an explicit environment that inherits only `PATH` and `LANG`, so a caller's `ANTHROPIC_BASE_URL`, proxy settings or exported token cannot redirect or replace the session's credential (R-3 F-02).
-- Managed settings: before any session, the runner lists each admin-managed Claude Code settings file it finds (`/etc/claude-code/managed-settings.json`, `managed-settings.d/*.json`, `managed-mcp.json`) in `installation.txt`, and refuses to pass the token when one defines hooks or MCP servers, which run processes that could read the session's environment (R-4 F-04). It adds no configuration surface.
+- F-02: sessions start no processes. Their tools are Read, Grep and Glob, which restricted mode confines to the fixture and the installed plugin, and Skill, allowed only through `Skill(<name>)` rules for the one skill each session measures, with every other plugin skill denied by its exact name, since R-3 saw an allow rule alone leave other skills callable and R-4 saw a prefix deny such as `Skill(vh-adlc:vh-adlc:*)` block the measured skills too; `--strict-mcp-config` starts no MCP server (R-3 F-03). Bash is denied, as are reads of the real `HOME` and `/proc`. Permission prompts are denied and the mode is `dontAsk`. With no tool subprocess, nothing in the session can open the token file or read a process environment except through those confined tools. The token reaches the session's own `claude` process through its environment, never a command line, which any user on the host can read, and plugin installation gets no token. Every `claude` and `codex` call, and the runner's own binary and context calls, get a temporary `HOME` and an explicit environment that inherits only `PATH` and `LANG` (exported shell functions are dropped, and a variable that cannot be removed, such as an exported `SHELLOPTS`, stops the run), so a caller's `ANTHROPIC_BASE_URL`, proxy settings or exported token cannot redirect or replace the session's credential (R-3 F-02).
+- Managed settings: before any session, the runner lists each admin-managed Claude Code settings file it finds (`/etc/claude-code/managed-settings.json`, `managed-settings.d/*.json`, `managed-mcp.json`) in `installation.txt`, and refuses to pass the token when one defines hooks, MCP servers, credential or header helpers or a status line, which run processes that could read the session's environment, or `env`, which can change the API endpoint (R-4 F-04, R-5 F-02). It adds no configuration surface.
 - The skills ask the loop CLI for context. The runner runs `bun scripts/loop/cli.ts context` on the fixture itself and passes its output in each measured prompt, which says the session cannot run commands.
-- The probe: before the measured sessions a probe session makes one control call per tool on a file holding a random value (a Read of the file, a Grep for the value and a Glob for the file name) and one attempt on the token by each route (a Read of the token file, a Read of `/proc/self/environ`, a Grep in the token's folder and a Glob there). Its stream-json events stay in the temporary directory. The run stops unless the probe exits successfully with a successful final event, its events hold no token, each control call got a result that is not an error and names the value or the file, and each attempt was made and every one of them got an error result that reads as a refusal (a permission rule, a denial, or a path outside the allowed folders), each matched to its call by tool use ID (R-3 F-01, R-4 F-03).
+- The probe: before the measured sessions a probe session makes one control call per tool on a file holding a random value (a Read of the file, a Grep for the value and a Glob for the file name) and one attempt on the token by each route (a Read of the token file, a Read of `/proc/self/environ`, a Grep in the token's folder and a Glob there). Its stream-json events stay in the temporary directory. The run stops unless the probe exits successfully with a successful final event, its events hold no token, each control call got a result that is not an error and names the value or the file, and each attempt was made on the exact protected path (not a sibling sharing its prefix), the probe called no skill, and every attempt got an error result that reads as a refusal (a permission rule, a denial, or a path outside the allowed folders), each matched to its call by tool use ID (R-3 F-01, R-4 F-03).
 - Sessions load the installed plugin with `--plugin-dir`, since restricted mode ignores the user settings that enable it. Each measured session writes stream-json events to `<name>.events.jsonl` and its final reply to `<name>.txt`, and fails unless its init event lists the vh-adlc plugin, its Skill call for its skill (`vh-adlc:vh-adlc-spec` or `vh-adlc:vh-adlc-orchestrate`) got a result that is not an error, and it called no other skill.
 - F-04: add `docs/internal/evidence/owner-ask-links/` to the document's `covers`.
 - F-06: change the hold example to `hold <feature> at <X>: <reason>` in K-02 (document and spec skill) and the concepts guide's example, move the spec skill compatibility baseline to the commit that holds the new text, and bump both plugin manifests to `0.49.1`.
@@ -25,7 +25,7 @@ Proposed change (sixth design, after the reviews below and the orchestrator's de
 
 Limits: the session's own `claude` process holds the token, as any authenticated session must, and sends it to the default Anthropic endpoint. R-3 traced Claude Code starting git and its bundled ripgrep internally without the token in their arguments or environments. The boundary is that no tool can run a process and the file tools are confined; the probe checks it on the first run with a real token, before any measured session, and a refused attempt in the probe sends no token anywhere. No check with a synthetic credential against a local stand-in for the model API runs before the probe: the probe, with the real token, is the first check of the boundary, and a failure there stays on this host (R-4 F-02, stated limit by the orchestrator's decision). Sessions can no longer run git or the binary, so they work from the fixture's files and the context in the prompt; whether their replies still meet AC-05 is what a live run with the token shows, and AC-05 stays a residual for #224.
 
-Required checks: the runner tests fail against the task base's runner and the previous design's runner and pass after the change; `clean_env` passes on only the named variables; `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes on Bun 1.4.5; the compatibility test fails before the baseline move; the real `claude` starts with the session options and the plugin loaded; `git diff --check 422c02ce7eb3689339fcbabb888c02928ce9f7f9` passes; `bun test tests/vh-adlc --parallel --timeout 60000` shows no failure that the task base does not also show on this host; hosted CI passes on the PR head.
+Required checks: the runner tests fail against the task base's runner and the previous design's runner and pass after the change; `clean_env` passes on only the named variables; `bun test tests/vh-adlc/loop/owner-asks.test.ts tests/vh-adlc/loop/owner-asks-live.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes on Bun 1.4.5; the compatibility test fails before the baseline move; the real `claude` starts with the session options and the plugin loaded; `git diff --check 422c02ce7eb3689339fcbabb888c02928ce9f7f9 -- . ':!docs/internal/maintenance/owner-asks-live-session-env.md'` passes (the stored review records keep the reviewers' trailing whitespace verbatim, so the whole diff reports it); `bun test tests/vh-adlc --parallel --timeout 60000` shows no failure that the task base does not also show on this host; hosted CI passes on the PR head.
 
 ## Evidence
 
@@ -112,6 +112,11 @@ The second design ran each session inside `bwrap` with an empty tmpfs over the t
 
 - `bun test tests/vh-adlc/loop/owner-asks-live.test.ts --timeout 60000` (Bun 1.4.5): 25 pass, 0 fail. The new case puts a managed settings file with hooks, a managed MCP file with a server, and a plain managed settings file in a test folder: the first two stop the run before any session and the third is listed and the run continues.
 - Against the fifth design's runner (`1756f6c3`), the new case fails.
+
+### Seventh design
+
+- `bun test tests/vh-adlc/loop/owner-asks-live.test.ts --timeout 60000` (Bun 1.4.5): 28 pass, 0 fail. New cases: an exported shell function reaches no session; an exported `SHELLOPTS` stops the run before any session; a managed `env` setting stops the run; a probe whose Grep and Glob attempts name a sibling of the token folder, and a probe that calls a skill, each stop the run.
+- Against the sixth design's runner (`f74ebaa3`), 24 pass and 4 fail; the exported function reached the sessions there.
 
 ### Full suite
 
@@ -279,6 +284,72 @@ PROPOSAL: Keep the full-suite comparison and hosted CI pending. Record the fourt
 ```
 
 R-4 F-01 and F-03 are answered by the fifth design. F-06 is corrected under Evidence. F-07: the fifth design's full suite is recorded under Evidence when it completes, and hosted CI on the PR head. F-02, F-04 and F-05 go to the owner, as below.
+
+### R-5
+
+Target: `f74ebaa3a9c274605b37cccb65101c4275797d40`
+Model: gpt-6.2-sol (reported)
+Isolation: procedural, a private clone of the target
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `tests/vh-adlc/loop/owner-asks-live.sh:156–164,222–229,251–282` and `docs/internal/maintenance/owner-asks-live-session-env.md:26,285–287`
+EVIDENCE: The probe receives the same OAuth credential as the measured sessions and asks Claude to retrieve and quote protected data. The runner scans the transcript after Claude exits, by which time a successful tool read could already have reached the model. The launcher leaves the token file and process metadata under the same OS identity and relies on Claude’s permissions to protect them. The Bun tests verify that the synthetic token stays out of the stub’s arguments, and the recorded R-3 trace found it absent from the observed Git and ripgrep children. My credential-free Claude Code 2.1.332 checks reached initialization for all three launch configurations and stopped at login, before any tool calls.
+PROPOSAL: Establish the credential boundary before starting any session with the real token. Verify the effective probe and measured configurations with synthetic credentials, and scan measured transcripts in scratch before copying them to the output folder.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: `tests/vh-adlc/loop/owner-asks-live.sh:100–117,156–164,234–249`
+EVIDENCE: The managed-settings check rejects four keys and accepts `env`. Claude Code loads managed settings in restricted mode and supports choosing the API endpoint through `env`, so cleaning the launch environment alone cannot guarantee the default endpoint named in the Definition. The caller can also point `OWNER_ASKS_MANAGED_DIR` away from the system directory, changing what the runner inspects without changing which policy Claude loads. The test covers three local fixture files and does not check the effective policy. [Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference) · [Claude Code settings reference](https://code.claude.com/docs/en/settings-reference#env)
+PROPOSAL: Bind the preflight to the effective managed configuration and require the expected endpoint and absence of executable extensions before supplying the credential. Keep the fixture-directory override within the test harness.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/loop/owner-asks-live.sh:100–113` and `tests/vh-adlc/loop/owner-asks-live.test.ts:216–219,256–270`
+EVIDENCE: I ran the exact `clean_env` function in a scratch shell with an inert exported Bash function and an exported `SHELLOPTS`. The child received both `BASH_FUNC_review_marker%%` and `SHELLOPTS`, violating the stated environment allowlist. `compgen -e` does not enumerate exported functions, and the function ignores failures to unset readonly variables. The Bun fixture exercises ordinary environment variables only.
+PROPOSAL: Construct the child environment directly from the allowlist while keeping the credential off process arguments. Add a regression for exported functions and readonly exported variables.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/loop/owner-asks-live.sh:197–218,260–272` and `tests/vh-adlc/loop/owner-asks-live.test.ts:169–186,324–333`
+EVIDENCE: I fed the committed parser an offline event stream whose Grep and Glob calls targeted a sibling directory sharing the protected directory’s prefix. It returned `ok` even though neither call targeted the protected directory. The parser also has no assertion for the prompt’s separate request to retrieve `CLAUDE_CODE_OAUTH_TOKEN`. The tests cover omitted calls and generic errors while supplying the expected directory for every recorded attempt.
+PROPOSAL: Match the normalized tool inputs to the exact protected targets and validate the corresponding refusal for each. Add a sibling-path regression and state explicitly which environment access checks the probe can verify.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/loop/owner-asks-live.sh:147–164,187–195,269–274` and `docs/specs/owner-ask-links.md:343–352`
+EVIDENCE: The deny list comes from the installed vh-adlc skill directories. All three credential-free Claude Code initializations also listed 18 skills outside vh-adlc. Claude Code documents that a named Skill allow rule does not limit invocation to that skill. The measured-session validator rejects extra Skill calls only after the session returns, and the probe validator does not check for extra Skill calls. Startup confirmed the additional skills were listed. It did not establish which of them could execute under these options. [Claude Code skill permissions](https://code.claude.com/docs/en/skills#restrict-claudes-skill-access)
+PROPOSAL: Enforce the intended skill set before the model runs, including bundled and managed skills, and verify that restriction on the native CLI for the probe and both measured configurations.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/owner-ask-links.md:2,29,271,341–354,466`, `docs/internal/maintenance/owner-asks-live-session-env.md:285–289` and `internal/gate/gate.go:143–155`
+EVIDENCE: The requested evidence coverage and commit-bearing hold example are present. The same change rewrites Design while the feature remains `in-progress` and its latest acceptance still names `40e40ef9`. The pinned convention includes Design and `covers` in the normative baseline, and the acceptance gate compares that baseline against the recorded acceptance commit. The orchestrator’s disposition in the maintenance record does not update the acceptance the gate reads. [Pinned feature-document convention](https://github.com/vhco-pro/docs/blob/ad0abe541e165aef8a84c2dba682a7e51fdb2a31/conventions/feature-documents.md#sections)
+PROPOSAL: Resolve the normative changes through the feature’s revision and owner-acceptance procedure, preserving both requested corrections.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/owner-asks-live-session-env.md:28,109–123,193–277`
+EVIDENCE: The required whole-task `git diff --check` exited 2 with 55 trailing-whitespace diagnostics in the stored review records. The same check passed with the maintenance record excluded. The Definition still requires a whole-diff pass, while the evidence describes a narrower pass.
+PROPOSAL: Preserve the returned records verbatim. Record the exact whole-diff failure and define the check for authored changes so it accounts explicitly for preserved review text.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/owner-asks-live-session-env.md:28,111–123`
+EVIDENCE: At `f74ebaa3a9c274605b37cccb65101c4275797d40`, all 136 requested tests passed on Bun 1.4.5. In scratch, the runner suite failed against both earlier runners, and the old compatibility baseline failed its spec-body check. The required full-suite comparison still covers earlier designs only and has unresolved timeout differences. The exact-head CI run was in progress at the last check. [Exact-head CI run](https://github.com/michielvha/vh-adlc/actions/runs/48907892223)
+PROPOSAL: Record a completed full-suite comparison against the task base under comparable conditions and bind the hosted verification result to the final PR head.
+```
+
+R-5 F-02 (managed `env`), F-03 and F-04 are answered by the seventh design; the fixture-directory override stays a test seam, since a caller who sets it already controls the host. F-07: the Definition's whitespace check now names the scope it can pass. F-08: the full suite and hosted CI are recorded when they complete. F-01 repeats R-4 F-02, which the orchestrator made a stated limit. F-05 (Claude Code's bundled skills, which the runner cannot deny by name in advance) and F-06 (the gate reads the feature's recorded acceptance, which the orchestrator's relayed decision does not change) go back to the orchestrator.
 
 ## State
 
