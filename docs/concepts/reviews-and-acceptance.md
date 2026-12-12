@@ -93,12 +93,23 @@ The agent answers the review in one revision and tells you what it did with each
 It does not request a second review on its own. You may ask for one more at the revised commit; that is
 your call.
 
+### Under an older convention
+
+A repository whose conventions pin predates the advisory review keeps the older loop. The reviewer rates
+each finding blocking, should-fix or nit by its consequence for your product, and a blocking pass is
+cleared only by a new independent pass. The agent applies each pass's findings as one revision, after
+asking you about any question that remains. A nit never causes a revision on its own: when a pass's
+blocking or should-fix findings change the document, the same commit fixes that pass's nits. An extra the
+agent added on its own, which no criterion, decision of yours or public contract needs, is removed
+without asking you and noted in the Review Log. The [spec operation](../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md#review-under-an-older-convention)
+has the full steps.
+
 ### Acceptance
 
 Before asking, the agent summarizes the feature in the conversation: the problem and outcome, what is
 included and excluded, defaults, permissions and side effects, the validation plan and what remains
 open. The request ends with one item naming the exact commit and the replies you can give, for example
-`accept status-json at 4567def` or `hold status-json: <reason>`.
+`accept status-json at 4567def` or `hold status-json at 4567def: <reason>`.
 
 Your acceptance authorizes building that scope on a feature branch. It does not authorize pushing the
 branch, opening a pull request or merging; those need their own requests.

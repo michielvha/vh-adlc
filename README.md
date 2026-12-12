@@ -45,8 +45,8 @@ flowchart TB
 | --- | --- |
 | Build features | Spec, tasks, implement, review and ship, with [binary-checked gates](docs/concepts/statuses-and-gates.md) and independent reviews. |
 | Diagnose | Investigate a failure or question against the live code and report, without fixing. |
-| Look after a codebase | Triage a backlog, sweep [dependencies and security alerts](docs/user-guides/workflows.md#dependency-and-security-maintenance), keep a [persistent finding ledger](docs/user-guides/workflows.md#persistent-codebase-audit). |
-| Keep docs true | Find the docs a change affects, verify claims, and audit a whole corpus for drift. |
+| Look after a codebase | Triage a backlog, with [each published verdict proven in the confined controller](plugins/vh-adlc/references/triage-boundary.md), sweep [dependencies and security alerts](docs/user-guides/workflows.md#dependency-and-security-maintenance), keep a [persistent finding ledger](docs/user-guides/workflows.md#persistent-codebase-audit). |
+| Keep docs true | Find the docs a change affects, verify claims, and audit a whole corpus for drift with [`vh-adlc-docs-drift`](plugins/vh-adlc/references/docs-drift.md). |
 | Write and draw | Draft articles and product copy, author architecture diagrams, assess a site's SEO. |
 | Run many sessions | [Orchestrate](docs/concepts/orchestration.md) a workstream of sub-sessions, hand off a session, run a retrospective, and [free the space](docs/user-guides/workflows.md#host-cleanup) that killed runs left behind. |
 
