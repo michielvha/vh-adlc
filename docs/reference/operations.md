@@ -169,7 +169,7 @@ Verifies backlog issues against source and observed checks, ranks ready work and
 | --- | --- |
 | Use it when | You want a ranked shortlist, closure proposals or a check of stale or named issues. |
 | You give | A mode: `sweep`, `next`, `close`, `stale` or `ids`, and the issue IDs where relevant. |
-| It changes | An uncommitted local report. Comments, labels, closures and new issues happen only after you approve the exact batch, and each published verdict needs proof from the confined controller. |
+| It changes | An uncommitted local report. Comments, labels, closures and new issues happen only after you approve the exact batch, and each published verdict needs proof from the [confined controller](../../plugins/vh-adlc/references/triage-boundary.md). |
 | It stops | After the report. It never implements the issues it ranks. |
 
 Optional settings live in `.vh-adlc/triage.yaml`; see the [triage settings](../../plugins/vh-adlc/references/triage-settings.md).

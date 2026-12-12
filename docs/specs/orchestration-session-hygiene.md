@@ -1,7 +1,8 @@
 ---
 status: draft
-status_description: "Revised after advisory spec review R-1 (0 blocking, 9 should-fix); waiting for the owner's acceptance."
+status_description: "Merged in #300 (422c02c). Back in draft to answer implementation review R-2: a ready message before the fresh session reads its entry, admission before a cleared blocker is announced, a stronger AC-05 proof and the conventions pin that carries the handover."
 issue: null
+branch: feat/orchestration-hygiene-followup
 goal: "An orchestrator keeps open only the sub-sessions that have runnable work: it archives finished ones in the same turn, suspends idle and stale ones behind a recorded handoff, and admits no more running sub-sessions than the workstream allows, so the owner never has to ask why sessions are still open."
 covers:
   - docs/specs/workstream-orchestration.md
@@ -202,10 +203,14 @@ old text in the next release. Both manifests move to 0.49.0.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
-- [ ] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
-- [ ] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
-- [ ] AC-04: Both plugin manifests carry the next minor version above the default branch's.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+      Evidence: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000` on main at `422c02ce`, Linux: 97 pass, 0 fail, including the merged sentence check, the exact-spelling check and the missing-S-80, S-82 and old-S-55 cases. Full plugin suite `bun test tests/vh-adlc --parallel --timeout 300000` under Bun 1.4.5 (CI's pin) at `c3c5f1c5`, Linux: 5029 pass, 30 skip, 0 fail. Limitations: text checks only; the live scenario is D-01.
+- [x] AC-02: The reference's glossary carries this document's three glossary rows verbatim.
+      Evidence: the same run at `422c02ce`: the session hygiene glossary test passes, and deleting each of its three rows reports that row. Limitations: none beyond AC-01's.
+- [x] AC-03: The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+      Evidence: the same run at `422c02ce`: the eleven fields are lines of the project procedure list, moving `Running-session limit` out of it fails, seventeen incidents map to existing IDs, and incident 17 names exactly S-55, S-71, S-73, S-79, S-80, S-30 and S-82. Limitations: none beyond AC-01's.
+- [x] AC-04: Both plugin manifests carry the next minor version above the default branch's.
+      Evidence: recorded comparison: both manifests read 0.48.0 at `ad6c708e`, the default branch before the merge, and 0.49.0 at `422c02ce`: same major, minor plus one, patch 0. The manifest checks pass in the run above. Limitations: no catalog install was run.
 - [ ] AC-05: `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
 
 ## Test Plan
@@ -220,10 +225,14 @@ old text in the next release. Both manifests move to 0.49.0.
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/check.test.ts` - merge this document, add the exact-spelling, glossary, field and incident checks; they fail on the current reference (AC-01, AC-02, AC-03)
-- [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the sentences, glossary rows, fields and incident; the T1 checks pass (AC-01, AC-02, AC-03)
-- [ ] T3 both manifests and `docs/reference/compatibility.md` - 0.49.0 and a compatibility note (AC-04)
-- [ ] T4 `plugins/vh-adlc/references/authority.md` - the orchestration handover and its row grant, with the T1 authority check passing (AC-05)
+- [x] T1 `tests/vh-adlc/check.test.ts` - merge this document, add the exact-spelling, glossary, field and incident checks; they fail on the current reference (AC-01, AC-02, AC-03)
+      Evidence: with the reference at `origin/main`, `bun test tests/vh-adlc/check.test.ts -t "workstream orchestration"` gave 11 pass, 8 fail, including the new sentence, glossary, field and incident checks.
+- [x] T2 `plugins/vh-adlc/references/orchestrate.md` - the sentences, glossary rows, fields and incident; the T1 checks pass (AC-01, AC-02, AC-03)
+      Evidence: with the new reference, `bun test tests/vh-adlc/check.test.ts`: 87 pass, 0 fail at `8bfd9c24`; 89 pass after the R-1 revision at `4fc135b5`.
+- [x] T3 both manifests and `docs/reference/compatibility.md` - 0.49.0 and a compatibility note (AC-04)
+      Evidence: both manifests at 0.49.0 and the compatibility note in `docs/reference/compatibility.md`; see AC-04.
+- [x] T4 `plugins/vh-adlc/references/authority.md` - the orchestration handover and its row grant, with the T1 authority check passing (AC-05)
+      Evidence: the authority check passes at `4fc135b5` and `422c02ce`; see AC-05.
 
 ## Open Questions
 
@@ -239,6 +248,7 @@ old text in the next release. Both manifests move to 0.49.0.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-11 | R-1 | spec | `d3b14d17` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
 | 2026-12-11 | R-1 | spec | `4fc135b5` | n/a | n/a | accepted by owner |
+| 2026-12-11 | R-2 | implementation | `ba636dec` | gpt-6.2-sol | procedural | AC-01 to AC-04 met, AC-05 untested; 4 should-fix |
 
 ### R-1
 
@@ -304,6 +314,56 @@ SEVERITY: should-fix
 WHERE: Design, Project procedure fields, Incident and Test changes. Test Plan, AC-03 and AC-04.
 EVIDENCE: In a scratch copy, the AC-03 tests passed with `Running-session limit` moved out of the field list and incident 17 mapped only to S-07. The tests search for field names across the whole reference and accept any existing incident ID (`tests/vh-adlc/check.test.ts:760-772`). The existing manifest check accepts any version different from the default branch's (`tests/vh-adlc/check.test.ts:226-234`), so a patch bump or downgrade can pass AC-04's proof.
 PROPOSAL: Check each field in the project procedure list and assert the specified IDs for incident 17. Compare both manifest versions against the actual default-branch version and require the next minor.
+
+### R-2
+
+CRITERION: AC-01 `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts --timeout 60000` with Bun 1.4.5 at `ba636dec` returned 97 passes and 0 failures. The checker matched all 22 sentences verbatim in their named sections and caught missing S-80, altered S-82 and superseded S-55 in its negative cases. This establishes the reference text.
+
+CRITERION: AC-02 The reference's glossary carries this document's three glossary rows verbatim.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts` at `ba636dec` matched all three rows verbatim in `## Glossary` and detected each row when removed from the test input.
+
+CRITERION: AC-03 The reference names the three new project procedure fields, and incident 17 maps to sentence IDs that exist.
+VERDICT: met
+EVIDENCE: `bun test tests/vh-adlc/check.test.ts` at `ba636dec` found `Running-session limit`, `Suspend after` and `Scratch directory` in the project procedure list. Incident 17 maps to S-55, S-71, S-73, S-79, S-80, S-30 and S-82, all present in the merged sentence set checked against the reference.
+
+CRITERION: AC-04 Both plugin manifests carry the next minor version above the default branch's.
+VERDICT: met
+EVIDENCE: I read both manifests with `git show` and checked their version components. Both were `0.48.0` at `ad6c708e`, the first parent of the landing commit `422c02ce`, and both were `0.49.0` at the landing commit and at `ba636dec`. The comparison uses the pre-merge default branch.
+
+CRITERION: AC-05 `plugins/vh-adlc/references/authority.md` (Handoff) states the orchestration handover, bounded to a sub-session the same orchestrator suspended, the same feature and a ledger record of the suspension, archive and handover, and the orchestration row grants it.
+VERDICT: untested
+EVIDENCE: The authority text at `ba636dec` contains the bounds and grant. The focused Bun test also passed two separate scratch-copy mutations. One made the ledger record optional, and the other explicitly excluded the handover from the orchestration row's grant. The test checks for phrases that occur in both versions.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md:186` and `plugins/vh-adlc/references/authority.md:279-285`.
+EVIDENCE: The orchestrator starts the fresh session before writing its host ID to the ledger. A worker that reads the entry before that write sees an incomplete record and is told to ask the owner, so a normal launch can require the extra handoff the procedure was meant to remove.
+PROPOSAL: Have the fresh session wait read-only for a message that its ledger entry is ready, then verify the entry, its host ID and the archive before proceeding.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/orchestrate.md:83-87` and `plugins/vh-adlc/references/orchestrate.md:158`.
+EVIDENCE: The status pass tells every dependent session as soon as its blocker clears. Admission separately says to suspend a live dependent when the cap is full. If the status pass announces a dependency merge before applying admission, the dependent can act on that message as a fourth runnable session under the default cap of three.
+PROPOSAL: Check admission before notifying a live dependent that its blocker cleared. When the cap is full, record the cleared blocker and send a suspension instruction that keeps the work queued.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/references/authority.md:274-285` and pinned `conventions/delivery.md:106-108`.
+EVIDENCE: The local handover treats the orchestration request as advance confirmation that a future suspended writer has stopped. The central page at `ad0abe541e165aef8a84c2dba682a7e51fdb2a31` still requires owner confirmation that the earlier writer has stopped before another session takes over. A worker following the pinned rule can halt even after it verifies the ledger and archive.
+PROPOSAL: Resolve the conflict in the pinned conventions by recording the owner's bounded exception and adopting the revision that carries it.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/orchestration-session-hygiene.md`, Review Log.
+EVIDENCE: At `ba636dec`, the pinned `vh-adlc fresh` command reports R-1 stale with `commit-unreachable` because `d3b14d17` is outside HEAD's ancestry. The planned gate passes, so an operator following both checks gets conflicting signals about the review state.
+PROPOSAL: Reconcile the stale review record through the documented review process. Preserve the reviewed commits in the integration branch's ancestry on future merges.
 
 ## Sources
 

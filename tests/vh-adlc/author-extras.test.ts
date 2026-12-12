@@ -29,7 +29,8 @@ describe("author-added extras", () => {
   });
 
   test("the user guides describe the exception", () => {
-    expect(read("docs/user-guides/workflows.md")).toContain("is removed without asking you and noted in the Review Log");
-    expect(read("docs/get-started/first-feature.md")).toContain("It removes an extra it added on its own");
+    // The older-convention loop that carries the exception now lives on the reviews concept page.
+    expect(read("docs/concepts/reviews-and-acceptance.md")).toContain("is removed without asking you and noted in the Review Log");
+    expect(read("docs/get-started/first-feature.md")).toContain("reviews-and-acceptance.md#under-an-older-convention");
   });
 });
