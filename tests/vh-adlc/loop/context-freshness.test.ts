@@ -319,6 +319,67 @@ describe("settings behind the tip", () => {
   });
 });
 
+describe("the settings source (docs/specs/context-freshness-hardening.md)", () => {
+  test("tip settings that fail to load name the local settings as the source read (AC-07)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n" });
+    advance({ ".vh-adlc/loop.yaml": "schema_version: 2\ninstruction_files:\n  - AGENTS.md\n" });
+    const { json } = context(clone, "--default-branch", "main");
+    expect(json.freshness.settings.error).toMatch(/schema_version/);
+    expect(json.freshness.settings.read).toBe(".vh-adlc/loop.yaml");
+  });
+
+  test("a tip that deletes the settings file reports them removed with an empty list (AC-07)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
+    advance({ ".vh-adlc/loop.yaml": null });
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings).toEqual({ path: ".vh-adlc/loop.yaml", state: "removed", read: null });
+    expect(json.read).toEqual([]);
+    expect(json.lenses).toEqual([]);
+  });
+
+  test("a tip that deletes a symlinked settings file but keeps its target reports them removed (AC-07)", () => {
+    const { seed, clone } = (() => {
+      const made = fixture({ ".vh-adlc/policy.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
+      link(made.seed, ".vh-adlc/loop.yaml", "policy.yaml");
+      git(made.seed, "add", "-A"); git(made.seed, "commit", "-q", "-m", "link settings"); git(made.seed, "push", "-q", "origin", "main");
+      git(made.clone, "pull", "-q", "--ff-only");
+      return made;
+    })();
+    rmSync(join(seed, ".vh-adlc/loop.yaml"));
+    git(seed, "add", "-A"); git(seed, "commit", "-q", "-m", "unlink settings"); git(seed, "push", "-q", "origin", "main");
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings).toEqual({ path: ".vh-adlc/loop.yaml", state: "removed", read: null });
+    expect(json.read).toEqual([]);
+    expect(json.lenses).toEqual([]);
+  });
+
+  test("a tip that renames the settings file to loop.yml keeps the local list and reports the error (AC-07)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
+    advance({ ".vh-adlc/loop.yaml": null, ".vh-adlc/loop.yml": settings(["AGENTS.md"]) });
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.state).toBe("removed");
+    expect(json.freshness.settings.error).toMatch(/loop\.yml/);
+    expect(json.freshness.settings.read).toBe(".vh-adlc/loop.yaml");
+    expect(json.read).toEqual(["AGENTS.md"]);
+    expect(json.lenses).toEqual([{ name: "local-lens", check: "Check local-lens.", severity: "nit" }]);
+  });
+
+  test("a tip that marks the settings file export-ignore keeps the local list and names export-ignore (AC-08)", () => {
+    const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
+    advance({ ".gitattributes": ".vh-adlc/loop.yaml export-ignore\n", ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["tip-lens"]) });
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.state).toBe("stale");
+    expect(json.freshness.settings.error).toMatch(/export-ignore/);
+    expect(json.freshness.settings.read).toBe(".vh-adlc/loop.yaml");
+    expect(json.read).toEqual(["AGENTS.md"]);
+    expect(json.lenses).toEqual([{ name: "local-lens", check: "Check local-lens.", severity: "nit" }]);
+  });
+});
+
 describe("without a usable origin or tip", () => {
   const files = { ".vh-adlc/loop.yaml": settings(["AGENTS.md"], "agents/procedure.md", ["local-lens"]), "AGENTS.md": "rules\n", "agents/procedure.md": "procedure\n" };
   const local = (clone: string) => loopContext(loadLoopSettings(clone, { overridePath: null }));
