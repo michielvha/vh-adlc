@@ -345,3 +345,7 @@ It needs a local draw.io Desktop executable and a graphical environment, Bun, `x
 no-replace support, the local XML schema and provider shape assets with their expected SHA-256 digests.
 The [diagram procedure](../../plugins/vh-adlc/references/diagram.md) details the inputs and the export
 command.
+
+For an interactive diagram that readers can explore offline, use the bundled
+[Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md). It takes a JSON
+diagram with references to a pinned source revision and produces standalone HTML.
