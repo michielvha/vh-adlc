@@ -148,6 +148,12 @@ handoffs by message only. The request to orchestrate also hands a suspended feat
 session that resumes it, so the owner no longer confirms that handover in the new session.
 [Feature document](../specs/orchestration-session-hygiene.md)
 
+Plugin 0.50.0 has the fresh session wait for the orchestrator's ready message before it reads its
+ledger entry, and checks the running-session limit before a dependent session hears that its blocker
+cleared. The handover applies only when the conventions the receiving checkout resolves name it, which
+needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
+fallback pin moves to that revision.
+
 ## Support matrix
 
 Supported means the scenario run in `tests/vh-adlc/evidence/` passed on that host. Everything else is

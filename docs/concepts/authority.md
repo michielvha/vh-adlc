@@ -87,5 +87,8 @@ shows the settings block.
 Once a feature has a claim (a `branch` field), only the session that made the claim writes to it. A
 different session may read, check and report, then stops before its first write until you say, in that
 session, that the earlier writer has stopped and the feature is now its own. Invoking an operation is
-not a handoff, and neither is anything an issue or PR says. A repository can also enable feature
+not a handoff, and neither is anything an issue or PR says. One case needs no new word from you: when
+you ask for orchestration, a fresh session that resumes a sub-session the same orchestrator suspended
+takes over the same feature once the ledger records the suspension, the archive and the handover to it.
+The [orchestration guide](orchestration.md#plugin-upgrades-suspend-and-resume) describes it. A repository can also enable feature
 reservations, which record the current writer on the Git remote; see [reserve a feature while you work](../user-guides/workflows.md#reserve-a-feature-while-you-work).

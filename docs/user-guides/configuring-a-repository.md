@@ -97,10 +97,14 @@ is not in `AGENTS.md`. vh-adlc reads it as is. One section has a fixed shape, `#
 - Batch limit: 6
 - Live-session limit: 12
 - Status pass interval: 90 minutes
+- Running-session limit: 4
+- Suspend after: 3 status passes or 12 hours
+- Scratch directory: `.scratch/`
 ```
 
-Missing fields keep the defaults: batches of three, a status pass at least every two hours, and a
-question to you for the ledger location.
+Missing fields keep the defaults: batches of three, a status pass at least every two hours, three
+sub-sessions with runnable work at once, suspension after two idle passes or 24 hours, handoff files in
+`.tmp/` when Git ignores it, and a question to you for the ledger location.
 
 ## Declare verification rungs
 

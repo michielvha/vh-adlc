@@ -158,5 +158,5 @@ The [reviews and acceptance](reviews-and-acceptance.md) page shows the record fo
 
 ## The full format
 
-The pinned [feature document convention](https://github.com/vhco-pro/docs/blob/ad0abe541e165aef8a84c2dba682a7e51fdb2a31/conventions/feature-documents.md)
+The pinned [feature document convention](https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/conventions/feature-documents.md)
 is the authoritative format, and its `vh-adlc-rules` block is what the binary reads.
