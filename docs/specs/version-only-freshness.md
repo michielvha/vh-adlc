@@ -271,10 +271,12 @@ compares a whole state, its expected value gains `version_only: []`.
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
       Evidence: `go test -count=1 ./cmd/vh-adlc/ -run TestFreshVersionOnly` at the T4 commit: the binary built from the tree runs `fresh` on a fixture with the committed `.vh-adlc/fresh.yaml`, reviewed at the three files' `16d5ff4b^` versions with their `16d5ff4b` versions at HEAD; exit 0, implementation review `stale: false`, `version_only` the three paths. Removing the digest keys from the declaration makes it fail.
-- [ ] AC-07: The ship skill's step 1 tells the operation to obtain another review only when
+- [x] AC-07: The ship skill's step 1 tells the operation to obtain another review only when
       `vh-adlc fresh` reports the implementation review stale.
-- [ ] AC-08: `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and
+      Evidence: `bun test tests/vh-adlc/version-only-freshness.test.ts` at 8f030aae: 2 pass; the ship skill's step 1 says to obtain a new review only when `vh-adlc fresh` reports the implementation review stale, and today's sentence is gone.
+- [x] AC-08: `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and
       `docs/user-guides/configuring-a-repository.md` describe the declaration and the version-only rule.
+      Evidence: Read at 8f030aae: `docs/concepts/reviews-and-acceptance.md` (Freshness), `docs/concepts/statuses-and-gates.md` and `docs/user-guides/configuring-a-repository.md` (Leave release version bumps out of freshness) each state that a version bump in a declared file does not make a review stale; the guide shows the fields and the both-declarations rule.
 
 ## Test Plan
 
@@ -297,8 +299,10 @@ compares a whole state, its expected value gains `version_only: []`.
       Evidence: Before the change, `go test -count=1 ./internal/gate/ -run InvalidFreshness` failed with `findings = [], want fresh-settings-invalid` and `./internal/next/` failed to build against the new `Evaluate` signature. After it, `go test -count=1 ./...` and `golangci-lint run ./...` (0 issues) pass.
 - [x] T4 `cmd/vh-adlc/fresh_version_test.go`, `.vh-adlc/fresh.yaml` - the built binary on the `16d5ff4b` lock fixture, and vh-adlc's own declaration (AC-06)
       Evidence: `go test -count=1 ./cmd/vh-adlc/ -run TestFreshVersionOnly` passes at the T4 commit, and fails when `.vh-adlc/fresh.yaml` lists only `name` and `url` for the lock. The fixture files in `cmd/vh-adlc/testdata/fresh-version/` were written with `git show 16d5ff4b^:<path>` and `git show 16d5ff4b:<path>`, so the test does not need that commit in a shallow clone.
-- [ ] T5 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `tests/vh-adlc/version-only-freshness.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, plugin manifests - text test first, then the ship rule, a ship baseline and a patch version (AC-07)
-- [ ] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)
+- [x] T5 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `tests/vh-adlc/version-only-freshness.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, plugin manifests - text test first, then the ship rule, a ship baseline and a patch version (AC-07)
+      Evidence: `bun test tests/vh-adlc/version-only-freshness.test.ts` failed on today's ship step (1 fail) and passes after it; `tests/vh-adlc/direct-operation-compatibility.test.ts` passes with the ship sentences mapped back to the pinned body, which proved simpler than a new ship baseline: a later baseline carries sections the test strips from the current text.
+- [x] T6 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md`, `docs/user-guides/configuring-a-repository.md` - the declaration and the version-only rule (AC-08)
+      Evidence: After merging main at 8f030aae, `bun test` (Bun 1.4.5, --timeout 60000) over the 19 test files that read the skills, references, manifests and guides: 404 pass, 0 fail; `go test -count=1 ./...` passes. The full `bun test tests/vh-adlc` did not finish locally at host load 25; its only failures were docs-drift timeouts in untouched files. It is left to CI on the pushed branch.
 
 ## Open Questions
 
