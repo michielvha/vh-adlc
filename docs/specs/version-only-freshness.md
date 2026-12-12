@@ -263,10 +263,9 @@ compares a whole state, its expected value gains `version_only: []`.
 - [x] AC-04: An entry present only in the declaration added after the reviewed commit, or only in the
       reviewed commit's declaration and removed from the current one, gives no exemption.
       Evidence: `go test -count=1 ./internal/fresh/` at the T2 commit: TestVersionOnlyNeedsBothDeclarations passes for an entry added after the review, an entry removed after it and a `with` key removed after it; each one-sided variant of `intersect` fails at least one case.
-- [x] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
+- [ ] AC-05: An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change
       counts as covered, and `gate complete` and `next` report the same finding while their result,
       failing conditions and action are what they would be without it.
-      Evidence: `go test -count=1 ./internal/fresh/ ./internal/gate/ ./internal/next/` at the T3 commit: TestVersionOnlyInvalidDeclaration passes for seven invalid declarations (each adds `fresh-settings-invalid` and the version change counts as `covered-changed`); gate and next TestInvalidFreshnessDeclarationIsReported pass, with `gate complete` giving the same result, failing conditions and transition, and `next` the same rule and action, as the fixture without the file, plus the finding. The command-level output of `next` carries it through `env.Report` (read, not run).
 - [x] AC-06: Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and
       the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with
       the implementation review fresh and `version_only` equal to the three paths.
@@ -314,6 +313,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-12 | R-1 | spec | `5de57627` | gpt-6.2-sol | procedural | 0 blocking, 9 should-fix, 0 nit |
 | 2026-12-12 | R-1 | spec | `f1e863d0` | n/a | n/a | accepted by owner |
+| 2026-12-12 | R-2 | implementation | `1b69c379` | gpt-6.2-sol | procedural | 7 met, 1 not met; 0 blocking, 1 should-fix, 0 nit |
 
 ### R-1
 
@@ -379,3 +379,44 @@ SEVERITY: should-fix
 WHERE: Scope; Design, The declaration and Output; Acceptance Criteria AC-05; Test Plan AC-05
 EVIDENCE: An invalid declaration falls back to counting every covered change. The gate evaluator collects freshness findings, but `gate` returns only condition failures and `next` returns no findings on its answered path (`internal/gate/gate.go:53-64,227-249`, `internal/next/next.go:63-69`). Someone using either command can see another review requested without learning that the declaration was invalid. The pinned `conventions/coding.md:97-100` requires a fallback to announce itself.
 PROPOSAL: Surface `fresh-settings-invalid` when `gate` or `next` evaluates freshness and uses the fallback. Check that the diagnostic reaches callers without changing the existing gate result or next action.
+
+### R-2
+
+CRITERION: AC-01 With a declaration at the reviewed commit and at HEAD listing a JSON file with `version: version`, a commit that changes only that string leaves the implementation review fresh, and the state's `version_only` names the file.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlyImplementationReview` uncached in `./internal/fresh/` at the target. The version-string case kept the implementation review fresh and returned exactly `["src/m.json"]` in `version_only`.
+
+CRITERION: AC-02 With the same declarations, each of these makes the implementation review stale with `covered-changed` for the file: changing another field, reformatting the file, removing the version member, replacing the version with `null`, adding or deleting the file, and, for a lock entry with `with` keys, changing a digest while the version stays the same.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlyImplementationReview` uncached in `./internal/fresh/` at the target. Every listed case made the implementation review stale, reported `covered-changed` for the affected path, and left `version_only` empty.
+
+CRITERION: AC-03 On a default branch that diverged from the reviewed commit, with different manifest contents at the merge base and the reviewed commit, a version-only change after the merge base leaves the spec review fresh, and a change to another field makes it stale with `covered-drift`.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlySpecDriftOnDivergedBranch` uncached in `./internal/fresh/` at the target. With different descriptions at the merge base and the reviewed commit, the default branch's version bump left the spec review fresh. Its subsequent description change made the review stale with `covered-drift` for the manifest.
+
+CRITERION: AC-04 An entry present only in the declaration added after the reviewed commit, or only in the reviewed commit's declaration and removed from the current one, gives no exemption.
+VERDICT: met
+EVIDENCE: Ran `TestVersionOnlyNeedsBothDeclarations` uncached in `./internal/fresh/` at the target. The version bump produced `covered-changed` both when the entry was added after review and when it was removed after review.
+
+CRITERION: AC-05 An invalid declaration adds one `fresh-settings-invalid` finding, the version-only change counts as covered, and `gate complete` and `next` report the same finding while their result, failing conditions and action are what they would be without it.
+VERDICT: not met
+EVIDENCE: Ran the target build's `fresh`, `gate complete`, and `next` on a temporary Git fixture. With `schema_version: 2`, all three emitted one `fresh-settings-invalid` finding, the bump counted as covered, and the gate result and next action matched the fixture without a declaration. With `with: [12]`, the declaration violated the string-key requirement but all three commands omitted the diagnostic. `fresh` exempted the bump, `gate complete` passed, and `next` returned `ship`. With `version_only: null`, the bump counted as covered but all three commands again omitted the diagnostic. The uncached repository tests passed and did not cover either YAML type.
+
+CRITERION: AC-06 Running the built `vh-adlc fresh` on a fixture holding vh-adlc's `.vh-adlc/fresh.yaml` and the three files at `16d5ff4b^`, reviewed there, and their `16d5ff4b` versions at HEAD exits 0 with the implementation review fresh and `version_only` equal to the three paths.
+VERDICT: met
+EVIDENCE: Ran `TestFreshVersionOnly` uncached in `./cmd/vh-adlc/` at the target. The test built and ran the CLI, observed exit 0 and `stale: false`, and checked the exact three `version_only` paths. Compared all six fixture snapshots byte for byte with `git show` at `16d5ff4b^` and `16d5ff4b`.
+
+CRITERION: AC-07 The ship skill's step 1 tells the operation to obtain another review only when `vh-adlc fresh` reports the implementation review stale.
+VERDICT: met
+EVIDENCE: Read `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:79` at the target. Step 1 states the condition explicitly. Both the version-only freshness and direct-operation compatibility test files passed on Bun 1.4.3, with 10 tests passing.
+
+CRITERION: AC-08 `docs/concepts/reviews-and-acceptance.md`, `docs/concepts/statuses-and-gates.md` and `docs/user-guides/configuring-a-repository.md` describe the declaration and the version-only rule.
+VERDICT: met
+EVIDENCE: Read the three pages at the target. Each names `.vh-adlc/fresh.yaml` and explains when a version bump leaves a review current. The configuration guide shows the fields, the byte comparison, and the requirement for declarations at both commits.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `internal/fresh/fresh.go:195` and `internal/fresh/fresh.go:202`
+EVIDENCE: In a temporary fixture, a version bump also changed a covered manifest's Git mode from `100644` to `100755`. The target build listed the path in `version_only`, kept the implementation review fresh, and passed `gate complete`. The comparison checks the blob contents and ignores the file mode.
+PROPOSAL: Require the Git file mode to match at both comparison endpoints before exempting a path. Add a check that a version bump accompanied by a mode change still produces `covered-changed`.
