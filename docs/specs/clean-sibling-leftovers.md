@@ -100,7 +100,7 @@ In:
   reasons and the `siblings-unavailable` note in the report codes and the published schema.
 - The scratch location and container engine rules in `references/loop.md`, the maintenance procedure's
   path rule, and the `--siblings` authority in the clean skill and the clean reference.
-- The CLI reference and the user guides, including the minimum binary version for the section.
+- The CLI reference and the user guides, including the binary check for the section: an older binary answers `vh-adlc clean --dry-run --siblings` with `usage`.
 - A plugin version bump. The binary change ships in the next binary release and its lock update, after
   merge, as for every binary change.
 
@@ -200,7 +200,7 @@ scratch paragraph:
 `references/loop.md` names for scratch".
 
 `references/clean.md` documents the section, the flag, the kinds, the reasons, `siblings-unavailable`,
-that `temp_root` must be on the default branch for `clean` to age it, and the minimum binary version. It
+that `temp_root` must be on the default branch for `clean` to age it, and the binary check, `vh-adlc clean --dry-run --siblings`, which an older binary answers with `usage`. It
 and the clean skill pass `--siblings` when the user asks for cleanup and at the end of a session's work,
 as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs `clean` with all three.
 
@@ -218,9 +218,10 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       directory and keeps the directory and its younger entries; when the matched directory is a mount
       point or held by a process or container, every entry inside is kept.
       Evidence: `go test -count=1 -run TestSiblingsEntries -v ./internal/clean`, `8b0d9413`, pass: only the old entry goes, the archive and its younger entry stay, and a mount at the archive or a process whose cwd is the archive keeps every entry.
-- [ ] AC-04: A matching candidate that is or holds the main checkout, holds a registered worktree, is a
+- [x] AC-04: A matching candidate that is or holds the main checkout, holds a registered worktree, is a
       Git repository with a `.git` entry or a bare Git directory, is a symlink, is held by a process, or is
       younger than its age is kept with its reason, and no file outside the removed candidates changes.
+      Evidence: `go test -count=1 ./internal/clean`, `956d483a`, pass: `TestSiblingsKeep` (repository, worktree, nested clone, bare Git folder, symlink, held, younger, and the parent snapshot) and `TestSiblingsSymlinkToTempBase`, which keeps a matching symlink to the temp base as `symlink` (R-4's case).
 - [x] AC-05: A candidate holding an unreadable directory is kept as `unreadable` and not counted; a
       candidate whose removal fails partway is reported as `removal-failed` and fails the run; and the
       rest of the plan is still decided.
@@ -229,9 +230,11 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       worktree and a separate Git directory; a bare repository, a sibling directory that is the scanned
       `/tmp`, and one inside the temp base each give `siblings-unavailable` and the other rules still run.
       Residual: https://github.com/michielvha/vh-adlc/issues/311
-- [ ] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
+- [x] AC-07: `references/loop.md` and `references/maintenance.md` carry the scratch location and container
       engine sentences, and the clean reference, clean skill, CLI reference and workflows guide describe
-      the section, the flag, when a session passes it and the minimum binary version.
+      the section, the flag, when a session passes it and the binary check that tells a binary with
+      `--siblings` from an older one.
+      Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5), `956d483a`: 5 pass. The loop and maintenance sentences are in place; the clean reference, clean skill, CLI reference and workflows guide describe the section, the flag and when a session passes it, and name the binary check `vh-adlc clean --dry-run --siblings`, which the locked 0.49.0 binary answers with `usage`.
 - [x] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
       Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), after merging main: all pass; both manifests `0.51.0`, main `0.50.0` (main took `0.50.0` for another feature while this one was built).
 - [x] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
@@ -248,7 +251,7 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
 | AC-01 | `go test ./internal/clean -run TestManifestSiblings`: table cases for each valid and refused form. |
 | AC-02, AC-03, AC-04, AC-05, AC-09 | `go test ./internal/clean -run TestSiblings`: a temporary parent directory holding a Git repository and fixture siblings, with the fake file host's clock, owner function, process table and mount table; each case checks the report and the directory listing before and after. AC-03 adds a fake mount at the archive directory and a fake process holding it. AC-04 adds a nested `.git` directory, a bare Git directory and a registered worktree. AC-05 uses a 0000-mode directory for `unreadable` and a read-only directory holding a file for `removal-failed`, both skipped when running as root. AC-09 swaps a planned directory for a new one between the plan and the removal through a test hook and checks the new one survives. |
 | AC-06 | `go test ./internal/clean -run TestSiblingDirectory`: an ordinary repository, a linked worktree, a `git init --separate-git-dir` repository, a bare repository, a repository whose parent is the fake `/tmp`, and one inside the fake temp base. |
-| AC-07 | `tests/vh-adlc/clean-siblings.test.ts`: the two sentences in their sections of `loop.md` and `maintenance.md`, and `siblings`, `--siblings`, `siblings-unavailable` and the minimum version in the clean reference, the clean skill, `docs/reference/cli.md` and `docs/user-guides/workflows.md`; the clean skill, the clean reference and `loop.md`'s end-of-work cleanup pass `--siblings` with `--compose` and `--kind`. |
+| AC-07 | `tests/vh-adlc/clean-siblings.test.ts`: the two sentences in their sections of `loop.md` and `maintenance.md`, and `siblings`, `--siblings`, `siblings-unavailable` and the binary check `vh-adlc clean --dry-run --siblings` in the clean reference, the clean skill, `docs/reference/cli.md` and `docs/user-guides/workflows.md`; the clean skill, the clean reference and `loop.md`'s end-of-work cleanup pass `--siblings` with `--compose` and `--kind`. |
 | AC-08 | Existing `tests/vh-adlc/check.test.ts` tests "a package change comes with a version change" and "portable and Claude metadata describe one shared package". |
 | AC-10 | `go test ./cmd/vh-adlc -run TestCleanSiblingsFlag`: the command with `--siblings --dry-run` on a fixture reaches `Clean` with the flag set and prints a JSON report, with the host refusals stubbed as the existing command tests do; the existing schema test covers the new code. |
 
