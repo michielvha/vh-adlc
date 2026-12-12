@@ -30,8 +30,21 @@ The macOS runs exercise the required guard's failure and the ordinary local skip
 
 ## Reviews
 
-No independent review recorded.
+### R-1
+
+Target: `b93e625cbfe7083565485af3a41ad7bde4cdcaaa`
+Model: unknown
+Isolation: procedural
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/owned-process-checker-coverage.md:17`
+EVIDENCE: The Definition requires the hosted Linux checker to report all five named fixtures passing on the exact candidate. No such run was available for `b93e625cbfe7083565485af3a41ad7bde4cdcaaa`. The independent macOS rerun confirmed the guard fails when required probes are unavailable and preserves the five skips when the guard is unset.
+PROPOSAL: Keep maintenance open until the hosted Linux checker reports all five named fixtures passing on the exact candidate.
+```
 
 ## State
 
-Review pending. The local focused checks passed. Positive Linux checker evidence remains pending.
+Open. Independent review recorded F-01. The hosted Linux check is still pending.
