@@ -258,7 +258,8 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       Evidence: `go vet ./internal/clean` fails: `o.Siblings undefined`; `TestSiblingsFlag`, `TestSiblingsEntries`, `TestSiblingsKeep`, `TestSiblingsUnremovable` and `TestSiblingsChanged` need the planning they test.
 - [x] T6 `internal/clean/siblings.go`, `internal/clean/files.go`, `internal/clean/clean.go` - plan siblings and sibling entries, list them under `needs_flag` without the flag, and remove them with the identity check; `go test ./internal/clean` passes (AC-02, AC-03, AC-04, AC-05, AC-09)
       Evidence: `go test ./internal/clean` passes, with the five sibling tests; `go test ./...` and `go vet ./...` pass; `golangci-lint run ./...` (2.14.0 here, CI pins 2.15.0) reports 0 issues.
-- [ ] T7 `cmd/vh-adlc/main_test.go` - `TestCleanSiblingsFlag`; fails because the command has no `--siblings` (AC-10)
+- [x] T7 `cmd/vh-adlc/main_test.go` - `TestCleanSiblingsFlag`; fails because the command has no `--siblings` (AC-10)
+      Evidence: `go vet ./cmd/vh-adlc` fails: `undefined: cleanRun`; the command has no `--siblings` flag to forward.
 - [ ] T8 `cmd/vh-adlc/main.go` - the `--siblings` flag passed to `clean.Options`; `go test ./cmd/vh-adlc` passes, and `go vet ./...` and `golangci-lint run` are clean (AC-10)
 - [ ] T9 `tests/vh-adlc/clean-siblings.test.ts` - the scratch, container engine and `--siblings` sentences; fails because the references do not hold them (AC-07)
 - [ ] T10 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/maintenance.md`, `plugins/vh-adlc/references/clean.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/reference/cli.md`, `docs/user-guides/workflows.md`, `docs/user-guides/configuring-a-repository.md` - the rules and documentation Design names; `bun test tests/vh-adlc/clean-siblings.test.ts` passes (AC-07)
