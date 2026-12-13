@@ -46,7 +46,9 @@ func TestCodexObserveServesOnlyItsBoundThread(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, "http://"+tc.host+"/snapshot"+tc.query, nil)
 			req.Header.Set("Authorization", "Bearer "+tc.token)
-			req.Header.Set("Origin", tc.origin)
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
 			got := httptest.NewRecorder()
 			h.ServeHTTP(got, req)
 			if got.Code != tc.status {
@@ -70,5 +72,51 @@ func TestCodexObserveServesOnlyItsBoundThread(t *testing.T) {
 	h.ServeHTTP(got, req)
 	if got.Code != http.StatusGone {
 		t.Fatalf("expired launch returned %d, want %d", got.Code, http.StatusGone)
+	}
+}
+
+func TestCodexObserveRejectsCrossOriginFetchMetadataAndAmbiguousHeaders(t *testing.T) {
+	const host = "127.0.0.1:49152"
+	const token = "local-read-capability"
+	now := time.Now()
+	h := codexHandler(host, token, "instance-a", CodexThread{ID: "chat-a"}, nil, now, func() time.Time { return now })
+	for _, test := range []struct {
+		header string
+		values []string
+		status int
+	}{
+		{"Sec-Fetch-Site", []string{"same-site"}, http.StatusForbidden},
+		{"Sec-Fetch-Site", []string{"cross-site"}, http.StatusForbidden},
+		{"Sec-Fetch-Site", []string{"same-origin", "cross-site"}, http.StatusForbidden},
+		{"Origin", []string{"http://" + host, "http://127.0.0.1:49153"}, http.StatusForbidden},
+		{"Authorization", []string{"Bearer " + token, "Bearer other"}, http.StatusUnauthorized},
+		{"Sec-Fetch-Site", []string{"same-origin"}, http.StatusOK},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "http://"+host+"/snapshot", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header[test.header] = test.values
+		response := httptest.NewRecorder()
+		h.ServeHTTP(response, req)
+		if response.Code != test.status {
+			t.Errorf("%s %q returned %d, want %d", test.header, test.values, response.Code, test.status)
+		}
+	}
+}
+
+func TestCodexViewCapabilityCannotArmOrReset(t *testing.T) {
+	const host = "127.0.0.1:49152"
+	const token = "local-read-capability"
+	now := time.Now()
+	h := codexHandler(host, token, "instance-a", CodexThread{ID: "chat-a"}, nil, now, func() time.Time { return now })
+	for _, path := range []string{"/arm", "/stop", "/reset", "/snapshot"} {
+		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions} {
+			req := httptest.NewRequest(method, "http://"+host+path, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			response := httptest.NewRecorder()
+			h.ServeHTTP(response, req)
+			if response.Code != http.StatusMethodNotAllowed {
+				t.Errorf("%s %s returned %d, want method not allowed", method, path, response.Code)
+			}
+		}
 	}
 }

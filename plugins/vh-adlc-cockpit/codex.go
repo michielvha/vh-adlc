@@ -171,8 +171,12 @@ func codexHandler(host, token, instance string, thread CodexThread, events *code
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'")
-		origin := r.Header.Get("Origin")
-		if r.Host != host || (origin != "" && origin != "http://"+host) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		origins := r.Header.Values("Origin")
+		fetchSites := r.Header.Values("Sec-Fetch-Site")
+		foreignOrigin := len(origins) > 1 || (len(origins) == 1 && origins[0] != "http://"+host)
+		foreignSite := len(fetchSites) > 1 ||
+			(len(fetchSites) == 1 && fetchSites[0] != "same-origin" && fetchSites[0] != "none")
+		if r.Host != host || foreignOrigin || foreignSite {
 			http.Error(w, "Foreign host or origin", http.StatusForbidden)
 			return
 		}
@@ -195,7 +199,8 @@ func codexHandler(host, token, instance string, thread CodexThread, events *code
 		case "/codex-client.js", "/observe.js", "/panel.js":
 			writeCodexAsset(w, strings.TrimPrefix(r.URL.Path, "/"), "text/javascript; charset=utf-8")
 		case "/snapshot":
-			if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+			credentials := r.Header.Values("Authorization")
+			if len(credentials) != 1 || subtle.ConstantTimeCompare([]byte(credentials[0]), []byte("Bearer "+token)) != 1 {
 				http.Error(w, "Read access required", http.StatusUnauthorized)
 				return
 			}
