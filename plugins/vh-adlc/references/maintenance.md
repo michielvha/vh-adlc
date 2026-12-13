@@ -429,8 +429,9 @@ When the requested independent route/model is unavailable, return the self-conta
 review pending. Do not replace independent review with self-review or start another CLI automatically.
 
 Use only authorized selected maintenance roles: batch source, primary evidence, selected related
-source, needed fresh clone, and the local report-only role. Choose fresh run-specific paths/refs,
-record ownership and never repoint/reuse an occupied ref. Preserve evidence outside outgoing source.
+source, needed fresh clone, and the local report-only role. Choose fresh run-specific paths/refs under
+the location `references/loop.md` names for scratch, record ownership and never repoint/reuse an
+occupied ref. Preserve evidence outside outgoing source.
 Lock every worktree the run creates with the reason `vh-adlc <run-id>`
 (`git worktree add --lock --reason` or `git worktree lock --reason`), so a branch sweep or
 `after-merge` keeps it while the run is pending. Normal cleanup is non-forced and only for clean owned worktrees; run `git worktree unlock`

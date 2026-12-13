@@ -30,6 +30,8 @@ const (
 	KindComposeVolume    = "compose_volume"
 	KindKindCluster      = "kind_cluster"
 	KindKindMark         = "kind_mark"
+	KindSibling          = "sibling"
+	KindSiblingEntry     = "sibling_entry"
 )
 
 // Reasons an item is removed or kept.
@@ -47,6 +49,12 @@ const (
 	ReasonNeedsCompose  = "needs --compose"
 	ReasonNeedsKind     = "needs --kind"
 	ReasonKindMissing   = "kind-unavailable"
+	ReasonNeedsSiblings = "needs --siblings"
+	ReasonRepository    = "repository"
+	ReasonWorktree      = "worktree"
+	ReasonGitRepository = "git-repository"
+	ReasonNotADirectory = "not-a-directory"
+	ReasonChanged       = "changed"
 )
 
 // Item is one thing a run removed, kept or would remove.
@@ -56,6 +64,23 @@ type Item struct {
 	Rule   string `json:"rule"`
 	Reason string `json:"reason"`
 	Bytes  int64  `json:"bytes"`
+
+	ident fileIdent // what the plan saw, so a removal can tell the entry was replaced
+}
+
+// fileIdent is an entry's device, inode, type and owner.
+type fileIdent struct {
+	dev, ino uint64
+	mode     fs.FileMode
+	uid      int
+}
+
+func identOf(info fs.FileInfo, owner int) fileIdent {
+	id := fileIdent{mode: info.Mode().Type(), uid: owner}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		id.dev, id.ino = uint64(st.Dev), st.Ino
+	}
+	return id
 }
 
 // Unmatched counts the user-owned top-level /tmp entries no rule matched.
@@ -98,12 +123,14 @@ func builtinRules() []fileRule {
 // fileInputs is what one plan covers. An empty Project or a zero RootAge
 // leaves the temp root out.
 type fileInputs struct {
-	Rules     []fileRule
-	TempBase  string
-	Project   string
-	RootAge   time.Duration
-	OlderThan time.Duration
-	Binds     []string // container bind-mount sources
+	Rules        []fileRule
+	TempBase     string
+	Project      string
+	RootAge      time.Duration
+	OlderThan    time.Duration
+	Binds        []string // container bind-mount sources
+	Siblings     Siblings
+	SiblingRules []SiblingRule
 }
 
 type filePlan struct {
@@ -148,6 +175,12 @@ func planFiles(h FileHost, in fileInputs) (filePlan, error) {
 		it := Item{Kind: KindTmp, Name: full, Rule: rule.Glob}
 		plan.decide(h, use, it, info, max(rule.MaxAge, in.OlderThan))
 	}
+
+	sib := in.Siblings
+	sib.TempBase = in.TempBase
+	siblings := planSiblings(h, use, sib, in.SiblingRules, in.OlderThan)
+	plan.Remove = append(plan.Remove, siblings.Remove...)
+	plan.Keep = append(plan.Keep, siblings.Keep...)
 
 	if in.Project == "" || in.RootAge == 0 {
 		return plan, nil
@@ -214,6 +247,7 @@ func (p *filePlan) decide(h FileHost, use usage, it Item, info fs.FileInfo, age 
 		return
 	}
 	it.Bytes = size
+	it.ident = identOf(info, ownerOf(info))
 	if h.Now().Sub(newest) < age {
 		keep(ReasonYounger)
 		return
@@ -283,6 +317,26 @@ type usage struct {
 func (u usage) holds(entry string) bool {
 	for _, p := range u.paths {
 		if within(p, entry) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsExactly reports a process or container holding exactly dir.
+func (u usage) holdsExactly(dir string) bool {
+	for _, p := range u.paths {
+		if filepath.Clean(p) == filepath.Clean(dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// mountedAt reports a mount point at exactly dir.
+func (u usage) mountedAt(dir string) bool {
+	for _, m := range u.mounts {
+		if filepath.Clean(m) == filepath.Clean(dir) {
 			return true
 		}
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/michielvha/vh-adlc/internal/clean"
 	"github.com/michielvha/vh-adlc/internal/report"
 	"github.com/michielvha/vh-adlc/internal/testrepo"
 )
@@ -198,5 +200,41 @@ func TestGoldenCleanAndEnv(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(bad, ".config"))
 			checkGolden(t, bad, "", c)
 		})
+	}
+}
+
+// TestCleanSiblingsFlag is AC-10: the command accepts --siblings, passes it to
+// the run and prints the JSON report.
+func TestCleanSiblingsFlag(t *testing.T) {
+	var got clean.Options
+	calls := 0
+	cleanRun = func(_ context.Context, o clean.Options) *report.Report {
+		got, calls = o, calls+1
+		return report.New("clean", report.Answered)
+	}
+	t.Cleanup(func() { cleanRun = clean.Clean })
+	repo := t.TempDir()
+	for _, flag := range []bool{true, false} {
+		args := []string{"clean", "--dry-run", "--repo", repo}
+		if flag {
+			args = append(args, "--siblings")
+		}
+		var out bytes.Buffer
+		if code := run(t.Context(), args, &out); code != 0 {
+			t.Fatalf("%v: exit %d, %s", args, code, out.String())
+		}
+		var rep struct {
+			Command string        `json:"command"`
+			Result  report.Result `json:"result"`
+		}
+		if err := json.Unmarshal(out.Bytes(), &rep); err != nil || rep.Command != "clean" || rep.Result != report.Answered {
+			t.Fatalf("%v: report %s, %v", args, out.String(), err)
+		}
+		if got.Siblings != flag || !got.DryRun || got.Repo != repo {
+			t.Fatalf("%v: options %+v", args, got)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("clean ran %d times, want 2", calls)
 	}
 }

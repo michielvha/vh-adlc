@@ -192,8 +192,9 @@ any session can run the operation without a prompt:
 - Codex, in `~/.codex/rules/default.rules`:
   `prefix_rule(pattern=["vh-adlc", "clean"], decision="allow")`
 
-The rule also allows `--compose` and `--kind`; the operation adds those only when
-you ask. A command other than `vh-adlc clean`, such as `rm`, still goes to the
+The rule also allows `--compose`, `--kind` and `--siblings`; the operation adds the
+first two only when you ask, and `--siblings` when you ask for cleanup or a session's
+work is done. A command other than `vh-adlc clean`, such as `rm`, still goes to the
 client's own approval.
 
 Continue with [your first feature](first-feature.md). For an existing installation,

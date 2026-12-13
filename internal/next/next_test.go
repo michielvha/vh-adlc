@@ -22,7 +22,7 @@ func answer(t *testing.T, f *testrepo.Feature) *Data {
 	if len(d.Shape) > 0 {
 		t.Fatalf("fixture is malformed: %+v", d.Shape)
 	}
-	data, err := Evaluate(t.Context(), gitcmd.Git{Dir: f.Dir, Env: testrepo.Env(f.Home)}, d)
+	data, _, err := Evaluate(t.Context(), gitcmd.Git{Dir: f.Dir, Env: testrepo.Env(f.Home)}, d)
 	if err != nil {
 		t.Fatalf("Evaluate: %v", err)
 	}

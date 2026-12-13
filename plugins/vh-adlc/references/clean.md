@@ -3,7 +3,8 @@
 `vh-adlc clean` removes what a repository's killed runs left behind on this host. It touches only
 top-level `/tmp` entries that the binary's built-in globs (`go-build*`, `gopls-tempmod*`, 24 hours) or the
 repository's `.vh-adlc/cleanup.yaml` match, entries inside the project's temp root, and, with their flags,
-Compose projects and kind clusters that manifest names. It reads the manifest from `origin`'s default
+Compose projects and kind clusters that manifest names and entries beside the repository that its
+`siblings` rules match. It reads the manifest from `origin`'s default
 branch, so a rule counts once it is pushed there. `vh-adlc env` creates the temp root a project's own
 entry points can point `TMPDIR` and `GOTMPDIR` at.
 
@@ -15,8 +16,10 @@ entry points can point `TMPDIR` and `GOTMPDIR` at.
    work is done (see "Clean up when the session's work is done" in `references/loop.md`), and the dry
    run answered with no failing finding, run `vh-adlc clean`. Report what it removed and the space freed.
 3. Pass `--compose` or `--kind` when the user asks for them, and at the end of a session's work, where
-   `references/loop.md` runs both. Otherwise a dry run without them still lists an abandoned Compose
-   project or kind cluster under `needs_flag`, so you can tell the user it exists.
+   `references/loop.md` runs both. Pass `--siblings` when the user asked for cleanup and at the end of a
+   session's work, where `references/loop.md` runs it too. Otherwise a dry run without them still lists
+   an abandoned Compose project, kind cluster or sibling under `needs_flag`, so you can tell the user it
+   exists.
 4. If the session is still blocked, list the kept entries and the `unmatched` count and size for the
    user. Remove nothing by hand.
 
@@ -30,9 +33,9 @@ The binary prints one JSON report. `knowledge` is `null`, because neither comman
 | Field | Meaning |
 | --- | --- |
 | `dry_run` | Whether this run only planned. |
-| `removed` | What went, or in a dry run what would go: `kind`, `name`, `rule`, `reason` and `bytes`. |
-| `kept` | What a rule matched and the run kept, with its `reason`: `younger`, `in-use`, `mount-point`, `symlink`, `other-owner`, `unreadable`, `live`, `unmarked` or `removal-failed`. |
-| `needs_flag` | Abandoned Compose projects and kind clusters left for `--compose` or `--kind`. |
+| `removed` | What went, or in a dry run what would go: `kind`, `name`, `rule`, `reason` and `bytes`. A sibling has the kind `sibling`, an entry inside an archive the kind `sibling_entry`. |
+| `kept` | What a rule matched and the run kept, with its `reason`: `younger`, `in-use`, `mount-point`, `symlink`, `other-owner`, `unreadable`, `live`, `unmarked` or `removal-failed`, and for siblings also `repository`, `worktree`, `git-repository`, `not-a-directory` or `changed`. |
+| `needs_flag` | Abandoned Compose projects, kind clusters and siblings left for `--compose`, `--kind` or `--siblings` (reason `needs --siblings`). |
 | `unmerged` | In a dry run, what a working-tree manifest that differs from the default branch would add. An applied run never uses it. |
 | `freed_bytes` | The space `removed` frees. |
 | `unmatched` | The count and size of the user's top-level `/tmp` entries no rule matched. |
@@ -44,7 +47,11 @@ The binary prints one JSON report. `knowledge` is `null`, because neither comman
 | `fail` | `removal-failed`, `manifest-invalid`, `engine-unreachable`, `kind-unavailable`, `temp-base-refused` or `host-settings-invalid`; a dry run fails on them too | Report the finding and do not apply. |
 | `error` | `unsupported-platform`, `running-as-root`, `pid-namespace` or `git-too-old`, or the code `error` when Git cannot run in the repository, such as a missing directory | Report it; nothing was read or removed. |
 
-`manifest-missing`, `default-branch-unknown`, `manifest-unmerged` and `engine-absent` are notes. With
+`manifest-missing`, `default-branch-unknown`, `manifest-unmerged`, `engine-absent` and
+`siblings-unavailable` are notes. `siblings-unavailable` names why no `siblings` rule ran: a bare
+repository, a main checkout that cannot be located (a linked worktree of a repository whose Git directory
+is kept apart from its checkout), or a repository directly in `/tmp` or inside the temp base, where the
+other rules already look. With
 `engine-absent`, no Docker engine answered, so container bind mounts were not checked. A working-tree
 manifest that differs from the default branch and is invalid is a `manifest-unmerged` note naming the
 refusal: a dry run plans nothing from it and does not fail, because an applied run never reads it. For
@@ -98,9 +105,37 @@ compose:
   - {project: "example-*", volumes: true}
 kind:
   - {cluster: example-e2e, liveness: {kind: pid, label: example.kind-run}}
+siblings:
+  - {glob: "example-maintenance-*", max_age: 72h}
+  - {glob: ".example-review-archive", max_age: 336h, entries: true}
 ```
 
 Every glob and name needs four literal characters before its first wildcard and no path separator, and
 every age is at least an hour. A Compose project goes only when the working directory of every one of
 its containers is gone. A kind cluster goes only when it has marks, volumes carrying the liveness label
 and `io.x-k8s.kind.cluster=<name>`, and every mark has ended.
+
+`temp_root` counts only on the default branch: `env` creates the root from the working tree, but `clean`
+ages its entries only once the rule is pushed there.
+
+## Siblings
+
+A `siblings` glob matches names in the folder that holds the repository's main checkout, also when
+`clean` runs from a linked worktree. The binary has no built-in sibling globs, because that folder holds
+other repositories and your own files. A matched entry goes once it is older than its `max_age`; with
+`entries: true`, the matched folder stays and each entry inside it is aged on its own, which keeps a
+review archive to its recent reviews. A glob may not be only dots.
+
+A sibling is kept when it is the repository or holds it (`repository`), holds a registered worktree
+(`worktree`), is a Git repository with a `.git` entry or a bare Git folder (`git-repository`), or for any
+reason a `/tmp` entry is kept. With `entries: true`, a matched folder that is mounted, or that a process
+or container holds itself, keeps everything inside it. Before removing a sibling, `clean` checks that the
+entry is still the one it planned and keeps it as `changed` otherwise. A candidate holding any file or folder
+the user cannot read is kept as `unreadable` and not counted; one whose removal fails partway, such as on a
+root-owned file, is `removal-failed`.
+
+Operations put their scratch, clones and retained review output under the temp root or `/tmp`, never
+beside the repository, as `references/loop.md` says, so `siblings` rules are for what older runs left
+there. An older binary refuses a manifest with a `siblings` section as `manifest-invalid`, which stops
+its `clean` and `env`. Add the section once every host that uses the repository runs a binary that
+accepts `vh-adlc clean --dry-run --siblings`; an older one answers that with `usage`.
