@@ -66,6 +66,7 @@ function render({ Box, Text }, view, columns) {
     text(`Idle policy · ${view.policy.selected}`),
     text(`Next action · ${view.policy.nextAction ?? 'None scheduled'}`),
     text(`Last result · ${view.policy.lastResult ?? 'No automatic actions'}`),
+    text(`${view.policy.source} · ${duration(view.policy.ageMs)} ago`),
     ...view.policy.alternatives.flatMap(({ name, reason, manual }) =>
       [`${name} · Unavailable`, reason, manual].filter(Boolean).map(text)),
     activity,

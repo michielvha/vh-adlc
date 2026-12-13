@@ -24,6 +24,8 @@ describe("Observe session projection", () => {
     expect(view.binding).not.toHaveProperty("sessionId");
     expect(view.policy).toMatchObject({
       selected: "Observe",
+      source: null,
+      ageMs: null,
       nextAction: null,
       lastResult: null,
       alternatives: [
@@ -37,6 +39,7 @@ describe("Observe session projection", () => {
     const active = { ...selection(), host };
     const view = observeSession(active, { ...snapshot(active), compactReady: true }, now);
     const compact = view.policy.alternatives[1];
+    expect(view.policy).toMatchObject({ source: "Session Cockpit policy checks", ageMs: 1_000 });
     expect(compact).toMatchObject({ name: "Compact when idle", available: false });
     expect(compact.manual).toContain("/compact");
     expect(view.policy.nextAction).toBeNull();

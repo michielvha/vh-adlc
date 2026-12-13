@@ -91,7 +91,7 @@ function policyView(policy) {
     if (manual) option.append(el("small", "metadata", manual));
     alternatives.append(option);
   }
-  node.append(summary, alternatives);
+  node.append(summary, el("small", "metadata", metricDetails(policy)), alternatives);
   return node;
 }
 

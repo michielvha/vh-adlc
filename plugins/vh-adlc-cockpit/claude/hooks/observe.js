@@ -154,6 +154,8 @@ export function observeSession(active, snapshot, now = Date.now()) {
     agents: bound ? confirmedAgents(active, snapshot.children, snapshot.capturedAt, now) : [],
     policy: {
       selected: "Observe",
+      source: bound ? "Session Cockpit policy checks" : null,
+      ageMs: bound ? now - snapshot.capturedAt : null,
       nextAction: null,
       lastResult: null,
       alternatives: [

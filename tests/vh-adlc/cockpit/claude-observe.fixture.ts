@@ -29,12 +29,14 @@ test('native pane launch reads live-surface metadata and clears the previous sel
   expect(await a.find({ type: 'Text', text: /Context capacity.*200,000 tokens/ })).toBeDefined();
   expect(await a.find({ type: 'Text', text: /5-hour window 15% used/ })).toBeDefined();
   expect(await a.find({ type: 'Text', text: 'child-a · Running' })).toBeDefined();
+  expect(await a.find({ type: 'Text', text: /Session Cockpit policy checks · \d+s ago/ })).toBeDefined();
   expect(await a.find({ type: 'Text', text: 'Compact when idle · Unavailable' })).toBeDefined();
   await a.unmount();
   switchDuringRead = true;
   const switching = await $.ui.mount(PANE);
   expect(await switching.find({ type: 'Text', text: /active chat changed/ })).toBeDefined();
   expect(await switching.find({ type: 'Text', text: /model-a/ })).toBeUndefined();
+  expect(await switching.find({ type: 'Text', text: /Session Cockpit policy checks/ })).toBeUndefined();
   await switching.unmount();
   switchDuringRead = false;
   const b = await $.ui.mount(PANE);

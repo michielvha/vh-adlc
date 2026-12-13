@@ -50,6 +50,7 @@ async function check(browser, base, engine, viewport, artifactDir) {
     for (const phrase of [
       "Stale · Last-turn usage · 1m 30s ago", "Estimated · Adapter estimate · 4s ago",
       "Rate limits · 4s ago", "Keep warm · Unavailable", "Compact when idle · Unavailable",
+      "Session Cockpit policy checks · 1s ago",
       "30,592 tokens", "0 tokens", "Activity is stale.",
     ]) assert.ok(observed.includes(phrase), `Expected panel to show "${phrase}"`);
     assert.doesNotMatch(observed, /Unrelated chat/);
@@ -76,7 +77,7 @@ async function check(browser, base, engine, viewport, artifactDir) {
     assert.equal(await page.evaluate(() => document.activeElement?.id), "switch");
     await page.keyboard.press("Enter");
     await cockpit.getByRole("status").getByText(/active chat changed/).waitFor();
-    assert.doesNotMatch(await cockpit.innerText(), /chat-a|Model A|Review changes|30,592/);
+    assert.doesNotMatch(await cockpit.innerText(), /chat-a|Model A|Review changes|30,592|Session Cockpit policy checks/);
     await page.keyboard.press("Tab");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "reconnect");
     await page.keyboard.press("Enter");
