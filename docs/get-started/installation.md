@@ -175,7 +175,7 @@ or auth-refresh.
 
 ## Optional Session Cockpit
 
-Install **vh-adlc-cockpit** from the **vhco-tools** marketplace in the desktop app you use. In Claude Code, select `/session-cockpit` in the Code tab. In Codex, open the Session Cockpit skill and copy the current chat's deep link. Use a signed vh-adlc release with `vh-adlc cockpit --help` available, then open the launcher's printed address in the built-in Browser.
+Install **vh-adlc-cockpit** from the **vhco-tools** marketplace in the desktop app you use. In Claude Code, start a local session in the Code tab after installation, then select `/session-cockpit`. In Codex, open the Session Cockpit skill and copy the current chat's deep link. Use a signed vh-adlc release with `vh-adlc cockpit --help` available, then open the launcher's printed address in the built-in Browser.
 
 The cockpit starts in Observe. The desktop adapters show telemetry and manual compaction guidance while automatic actions remain unavailable. For the Codex live-activity setup, generate the project hook definitions with `vh-adlc cockpit --events-dir <private-directory> hooks-config` and review them in Codex before enabling them.
 
