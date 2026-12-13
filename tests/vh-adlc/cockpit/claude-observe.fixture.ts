@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing';
 
-const PANE = { plugin: 'cockpit-pane-probe', component: 'Pane', surface: 'desktop',
+const PANE = { plugin: 'vh-adlc-cockpit', component: 'Pane', surface: 'desktop',
   requestId: 'session-cockpit', viewport: { columns: 60, rows: 24 }, props: {
     title: 'Session Cockpit', isFocused: true, bodyColumns: 42, placement: 'inline',
     scroll: { offset: 0, bodyRows: 14 }, view: {},

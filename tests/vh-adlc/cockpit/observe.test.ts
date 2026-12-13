@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { observeSession } from "../../../plugins/vh-adlc-cockpit/observe.js";
+import { observeSession } from "../../../plugins/vh-adlc-cockpit/claude/hooks/observe.js";
 import { child, now, reading, selection, snapshot } from "./observe-fixture.js";
 
 describe("Observe session projection", () => {

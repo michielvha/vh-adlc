@@ -52,15 +52,11 @@ From the repository root, run `bun test tests/vh-adlc/cockpit`. The Observe fixt
 
 With the site's locked Playwright dependencies and browser binaries installed, run `node tests/vh-adlc/cockpit/observe-browser.mjs`. The script starts and closes its own loopback server and exercises both Chromium and Firefox at 320 by 568 and 960 by 800. It uses keyboard controls to switch and reconnect, checks expiry and overflow, and fails on browser errors. Set `COCKPIT_BROWSER_ARTIFACTS` to an output directory to keep screenshots. The chat controls are part of the fixture. The desktop trials use native chat controls.
 
-To run the Claude Observe adapter through the installed mod test runner, stage it in a temporary directory from the repository root.
+To run the Claude Observe marketplace package through the installed mod test runner, stage it in a temporary directory from the repository root.
 
 ```bash
 trial_dir=$(mktemp -d)
-mkdir -p "$trial_dir/.claude-plugin" "$trial_dir/hooks"
-cp tests/vh-adlc/cockpit/claude-pane/manifest.json "$trial_dir/.claude-plugin/plugin.json"
-cp tests/vh-adlc/cockpit/claude-pane/hooks/hooks.json "$trial_dir/hooks/"
-cp plugins/vh-adlc-cockpit/claude.js "$trial_dir/hooks/register.js"
-cp plugins/vh-adlc-cockpit/observe.js "$trial_dir/hooks/"
+cp -R plugins/vh-adlc-cockpit/claude/. "$trial_dir/"
 cp tests/vh-adlc/cockpit/claude-observe.fixture.ts "$trial_dir/observe.test.ts"
 claude plugin test "$trial_dir"
 ```

@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-//go:embed codex.html codex-client.js observe.js panel.js panel.css
+//go:embed codex.html codex-client.js claude/hooks/observe.js panel.js panel.css
 var codexAssets embed.FS
 
 const codexLease = 15 * time.Minute
@@ -196,7 +196,9 @@ func codexHandler(host, token, instance string, thread CodexThread, events *code
 			w.WriteHeader(http.StatusNoContent)
 		case "/panel.css":
 			writeCodexAsset(w, "panel.css", "text/css; charset=utf-8")
-		case "/codex-client.js", "/observe.js", "/panel.js":
+		case "/observe.js":
+			writeCodexAsset(w, "claude/hooks/observe.js", "text/javascript; charset=utf-8")
+		case "/codex-client.js", "/panel.js":
 			writeCodexAsset(w, strings.TrimPrefix(r.URL.Path, "/"), "text/javascript; charset=utf-8")
 		case "/snapshot":
 			credentials := r.Header.Values("Authorization")

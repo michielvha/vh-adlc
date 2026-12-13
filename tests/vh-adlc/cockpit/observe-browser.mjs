@@ -12,6 +12,7 @@ const assets = new Map([
   [fixture, "text/html"],
   ["/tests/vh-adlc/cockpit/observe-fixture.js", "text/javascript"],
   ["/plugins/vh-adlc-cockpit/observe.js", "text/javascript"],
+  ["/plugins/vh-adlc-cockpit/claude/hooks/observe.js", "text/javascript"],
   ["/plugins/vh-adlc-cockpit/panel.js", "text/javascript"],
   ["/plugins/vh-adlc-cockpit/panel.css", "text/css"],
 ]);
@@ -21,8 +22,10 @@ const server = createServer(async (request, response) => {
     response.writeHead(request.url === "/favicon.ico" ? 204 : 404).end();
     return;
   }
+  const path = request.url === "/plugins/vh-adlc-cockpit/observe.js"
+    ? "/plugins/vh-adlc-cockpit/claude/hooks/observe.js" : request.url;
   try {
-    const file = await readFile(new URL(request.url.slice(1), root));
+    const file = await readFile(new URL(path.slice(1), root));
     response.writeHead(200, { "Content-Type": contentType }).end(file);
   } catch (error) {
     response.writeHead(500).end(String(error));

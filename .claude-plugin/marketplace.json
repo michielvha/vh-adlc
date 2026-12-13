@@ -21,7 +21,7 @@
     },
     {
       "name": "vh-adlc-cockpit",
-      "source": "./plugins/vh-adlc-cockpit",
+      "source": "./plugins/vh-adlc-cockpit/claude",
       "description": "Open a read-only Session Cockpit beside the current conversation."
     },
     {
