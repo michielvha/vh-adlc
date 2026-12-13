@@ -19,6 +19,9 @@ lists all 22. A generic request grants only the work you asked for; publication 
 (see [authority](../concepts/authority.md)). Check [compatibility](../reference/compatibility.md) for what
 has been tested on your host.
 
+The online guides follow the product repository’s `main` branch. Documentation updates can go live
+without a new CLI or plugin release.
+
 ## Choosing the work
 
 | Work | What happens |
