@@ -25,10 +25,11 @@ export type Freshness = {
 const NETWORK_TIMEOUT_MS = 30_000;
 const GIT_ENV = { GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" };
 
-function git(repo: string, args: string[], timeout?: number): { ok: boolean; out: string; err: string } {
+function git(repo: string, args: string[], timeout?: number): { ok: boolean; out: string; rawOut: string; err: string } {
   const run = Bun.spawnSync(["git", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe",
     env: { ...process.env, ...GIT_ENV }, ...(timeout ? { timeout } : {}) });
-  return { ok: run.exitCode === 0, out: run.stdout.toString().trim(), err: run.stderr.toString().trim() };
+  const rawOut = run.stdout.toString();
+  return { ok: run.exitCode === 0, out: rawOut.trim(), rawOut, err: run.stderr.toString().trim() };
 }
 
 /** The tip a checkout compares against: origin's default branch after a fresh fetch, or why there is none. */
@@ -96,9 +97,9 @@ export function committed(repo: string, revision: string, path: string): Committ
     if (mode === "120000") {
       if (++links > MAX_LINKS) return { kind: "escape" };
       const target = git(repo, ["cat-file", "blob", oid]);
-      if (!target.ok || target.out.startsWith("/")) return { kind: "escape" };
-      // The link's own directory is what done already holds; its target continues from there.
-      parts = [...target.out.split("/"), ...parts];
+      if (!target.ok || target.rawOut.startsWith("/")) return { kind: "escape" };
+      // cat-file emits the target without a delimiter, so any surrounding whitespace belongs to the path.
+      parts = [...target.rawOut.split("/"), ...parts];
       continue;
     }
     if (mode === "040000" && parts.length) { done.push(part); continue; }
