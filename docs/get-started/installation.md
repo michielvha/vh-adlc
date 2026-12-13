@@ -193,8 +193,8 @@ any session can run the operation without a prompt:
   `prefix_rule(pattern=["vh-adlc", "clean"], decision="allow")`
 
 The rule also allows `--compose`, `--kind` and `--siblings`; the operation adds the
-first two only when you ask, and `--siblings` when you ask for cleanup or a session's
-work is done. A command other than `vh-adlc clean`, such as `rm`, still goes to the
+first two only when you ask for the corresponding flag, and `--siblings` when you ask
+for cleanup. A command other than `vh-adlc clean`, such as `rm`, still goes to the
 client's own approval.
 
 Continue with [your first feature](first-feature.md). For an existing installation,

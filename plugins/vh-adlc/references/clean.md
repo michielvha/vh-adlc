@@ -10,16 +10,14 @@ entry points can point `TMPDIR` and `GOTMPDIR` at.
 
 ## Procedure
 
-1. Run `vh-adlc clean --dry-run` from the repository, or with `--repo <dir>`. Report what it would
-   remove, what it keeps and why, and what needs a flag.
-2. When the user asked for cleanup, the session cannot work because `/tmp` is full, or the session's
-   work is done (see "Clean up when the session's work is done" in `references/loop.md`), and the dry
-   run answered with no failing finding, run `vh-adlc clean`. Report what it removed and the space freed.
-3. Pass `--compose` or `--kind` when the user asks for them, and at the end of a session's work, where
-   `references/loop.md` runs both. Pass `--siblings` when the user asked for cleanup and at the end of a
-   session's work, where `references/loop.md` runs it too. Otherwise a dry run without them still lists
-   an abandoned Compose project, kind cluster or sibling under `needs_flag`, so you can tell the user it
-   exists.
+1. Use this procedure when the user asks for cleanup or the session is blocked on space. Add
+   `--siblings` when the user asks for cleanup. Add `--compose` or `--kind` only when the user requests
+   the corresponding flag. A session blocked on space alone uses plain cleanup.
+2. Run `vh-adlc clean --dry-run` with the authorized flags from the repository, or with `--repo <dir>`.
+   Report what it would remove, what it keeps and why, and what needs a flag. If the dry run has a
+   failing finding, report it and stop.
+3. When the dry run answers without a failing finding, run `vh-adlc clean`. Use the same cleanup
+   flags in the dry run and the applied run. Report what it removed and the space freed.
 4. If the session is still blocked, list the kept entries and the `unmatched` count and size for the
    user. Remove nothing by hand.
 

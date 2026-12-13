@@ -24,7 +24,7 @@ run, an earlier approval or the word "continue" never stands in for one.
 | Tag, release, deploy, restart a shared app, end a live session | Your approval of that exact action |
 | Destructive Git or data operations, history rewrites, credential changes | Your approval of that exact action |
 | Change GitHub issues or labels from triage | Your approval of the exact batch the report shows |
-| Run `vh-adlc clean` | You asked for cleanup, the session is blocked on space, or the session's work is done and the dry run shows no failing finding |
+| Run `vh-adlc clean` | You asked for cleanup or the session is blocked on space, and the dry run with the same cleanup flags answered without a failing finding |
 | Work in another repository, account or feature | A new scope decision from you |
 
 The [authority reference](../../plugins/vh-adlc/references/authority.md#what-each-action-needs)

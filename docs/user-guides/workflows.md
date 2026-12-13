@@ -187,9 +187,10 @@ Dependabot config and no Renovate. See the
 Use vh-adlc-clean to free space.
 ```
 
-The operation runs `vh-adlc clean --dry-run`, shows the plan, and applies it when you asked for cleanup
-or the session is blocked because `/tmp` is full. By default it removes only `/tmp` entries and the
-project's temp root. When you ask for cleanup, and at the end of a session's work, it adds `--siblings`,
+The operation runs `vh-adlc clean --dry-run` when you ask for cleanup or the session is blocked on
+space. It reports the plan and applies it with the same cleanup flags only after the dry run answers
+without a failing finding. By default it removes only `/tmp` entries and the project's temp root.
+When you ask for cleanup, it adds `--siblings`,
 which removes old entries beside the repository that the project's `siblings` rules match, such as an
 abandoned run folder or old reviews in an archive. Name `--compose` or `--kind` to also remove an
 abandoned Compose project or a kind cluster whose runs have all ended. Operations keep their scratch

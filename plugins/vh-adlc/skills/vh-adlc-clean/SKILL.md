@@ -11,17 +11,15 @@ The plugin root is two directories above this skill, and the paths below start t
 This operation is the exception `references/loop.md` names: it calls `vh-adlc` from `PATH` as is, so the
 one allow rule matches, and it runs no installer and no `knowledge` call.
 
-1. Run `vh-adlc clean --dry-run` in the repository and report its plan.
-2. Apply it with `vh-adlc clean` when the user asked for cleanup or the session is blocked on space and
-   the dry run answered without a failing finding.
-3. Add `--compose` or `--kind` only when the user asks for that by name, on the dry run and the applied
-   run alike. A session that is only blocked on space passes neither.
-4. Add `--siblings` when the user asked for cleanup and at the end of a session's work, where
-   `references/loop.md` runs it too, on the dry run and the applied run alike, so the
-   abandoned entries beside the repository that the manifest's `siblings` rules match go too. It needs a
-   binary that accepts `vh-adlc clean --dry-run --siblings`; an older one answers the flag with `usage`
-   and refuses a manifest with a `siblings` section, so give the user the install line
-   `references/clean.md` gives and stop.
+1. When the user asks for cleanup or the session is blocked on space, choose the permitted flags.
+   Add `--compose` or `--kind` only when the user asks for that by name. Add `--siblings` when the user
+   asks for cleanup. A session blocked on space alone passes none of those flags.
+2. Run `vh-adlc clean --dry-run` in the repository and report its plan. If the dry run has a failing
+   finding, report it and stop.
+3. Apply with `vh-adlc clean` after the dry run answers without a failing finding. Use the same
+   cleanup flags in the dry run and the applied run. For sibling cleanup, the binary must accept
+   `vh-adlc clean --dry-run --siblings`. If it answers with `usage` or refuses a manifest with a
+   `siblings` section, give the user the install line from `references/clean.md` and stop.
 
 Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps. When the
 binary is missing or answers `clean` with `usage`, or refuses with `pid-namespace`, give the user the one
