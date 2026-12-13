@@ -69,6 +69,7 @@ const (
 	CodeEngineUnreachable   = "engine-unreachable"
 	CodeKindUnavailable     = "kind-unavailable"
 	CodeRemovalFailed       = "removal-failed"
+	CodeSiblingsUnavailable = "siblings-unavailable"
 
 	CodeError = "error"
 )
@@ -110,6 +111,6 @@ var Codes = []string{
 	CodeUnsupportedPlatform, CodeRunningAsRoot, CodePIDNamespace, CodeTempBaseRefused,
 	CodeHostSettingsInvalid, CodeManifestMissing, CodeManifestInvalid, CodeManifestUnmerged,
 	CodeTempRootUndeclared, CodeEngineAbsent, CodeEngineUnreachable, CodeKindUnavailable,
-	CodeRemovalFailed,
+	CodeRemovalFailed, CodeSiblingsUnavailable,
 	CodeError,
 }

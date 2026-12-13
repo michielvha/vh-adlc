@@ -29,6 +29,9 @@ import (
 // version is set at build time with -X main.version.
 var version = "dev"
 
+// cleanRun runs vh-adlc clean; a test replaces it to see the options.
+var cleanRun = clean.Clean
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	code := run(ctx, os.Args[1:], os.Stdout)
@@ -55,6 +58,7 @@ type options struct {
 	olderThan string
 	compose   bool
 	kind      bool
+	siblings  bool
 }
 
 type stringList []string
@@ -133,6 +137,7 @@ func commands() []command {
 			fs.StringVar(&o.olderThan, "older-than", "", "a minimum age that can only raise the rules' ages, such as 48h")
 			fs.BoolVar(&o.compose, "compose", false, "also stop and remove abandoned Compose projects")
 			fs.BoolVar(&o.kind, "kind", false, "also delete kind clusters whose marks have all ended")
+			fs.BoolVar(&o.siblings, "siblings", false, "also remove abandoned entries beside the repository that the manifest's siblings rules match")
 		}, run: func(ctx context.Context, o *options, _ []string) *report.Report {
 			var older time.Duration
 			if o.olderThan != "" {
@@ -143,8 +148,8 @@ func commands() []command {
 				older = d
 			}
 			co := clean.RealOptions()
-			co.Repo, co.DryRun, co.OlderThan, co.Compose, co.Kind, co.GOOS = o.repo, o.dryRun, older, o.compose, o.kind, runtime.GOOS
-			return clean.Clean(ctx, co)
+			co.Repo, co.DryRun, co.OlderThan, co.Compose, co.Kind, co.Siblings, co.GOOS = o.repo, o.dryRun, older, o.compose, o.kind, o.siblings, runtime.GOOS
+			return cleanRun(ctx, co)
 		}},
 	}
 }

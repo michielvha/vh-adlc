@@ -36,6 +36,7 @@ type Options struct {
 	OlderThan time.Duration
 	Compose   bool
 	Kind      bool
+	Siblings  bool
 
 	GOOS         string
 	EUID         int
@@ -131,6 +132,18 @@ func Clean(ctx context.Context, o Options) *report.Report {
 		}
 	}
 
+	var sib Siblings
+	if hasSiblingRules(merged) || hasSiblingRules(unmerged) {
+		var reason string
+		sib, reason, err = siblingDirectory(ctx, g, o.Files.Tmp, base)
+		if err != nil {
+			return stop(err)
+		}
+		if reason != "" {
+			note(report.CodeSiblingsUnavailable, "no siblings rule ran: %s", reason)
+		}
+	}
+
 	var e *Engine
 	if socket, ok := ResolveSocket(o.DockerHost); ok {
 		e = NewEngine(socket)
@@ -144,7 +157,7 @@ func Clean(ctx context.Context, o Options) *report.Report {
 	}
 
 	data := Data{DryRun: o.DryRun}
-	res, err := o.plan(ctx, e, state, base, merged)
+	res, err := o.plan(ctx, e, state, base, sib, merged)
 	if err != nil {
 		return stop(err)
 	}
@@ -153,7 +166,7 @@ func Clean(ctx context.Context, o Options) *report.Report {
 	if unmerged != nil {
 		dry := o
 		dry.DryRun = true
-		other, err := dry.plan(ctx, e, state, base, unmerged)
+		other, err := dry.plan(ctx, e, state, base, sib, unmerged)
 		if err != nil {
 			return stop(err)
 		}
@@ -282,7 +295,7 @@ type planResult struct {
 
 // plan runs the file, Compose and kind steps for one manifest, which may be
 // nil for a repository with none.
-func (o Options) plan(ctx context.Context, e *Engine, state engineState, base string, m *Manifest) (planResult, error) {
+func (o Options) plan(ctx context.Context, e *Engine, state engineState, base string, sib Siblings, m *Manifest) (planResult, error) {
 	var res planResult
 	in := fileInputs{Rules: builtinRules(), TempBase: base, OlderThan: o.OlderThan, Binds: state.binds()}
 	var compose []ComposeRule
@@ -295,17 +308,41 @@ func (o Options) plan(ctx context.Context, e *Engine, state engineState, base st
 			in.Project, in.RootAge = m.Project, m.TempRoot.MaxAge
 		}
 		compose, kinds = m.Compose, m.Kind
+		in.Siblings, in.SiblingRules = sib, m.Siblings
 	}
 	files, err := planFiles(o.Files, in)
 	if err != nil {
 		return res, err
 	}
 	res.unmatched = files.Unmatched
+	// Siblings go only with --siblings; without it an abandoned one waits
+	// under needs_flag, as Compose projects and kind clusters do.
+	var siblings []Item
+	files.Remove = slices.DeleteFunc(files.Remove, func(it Item) bool {
+		if it.Kind == KindSibling || it.Kind == KindSiblingEntry {
+			siblings = append(siblings, it)
+			return true
+		}
+		return false
+	})
+	switch {
+	case !o.Siblings:
+		for _, it := range siblings {
+			it.Reason = ReasonNeedsSiblings
+			res.needsFlag = append(res.needsFlag, it)
+		}
+	case o.DryRun:
+		res.removed = append(res.removed, siblings...)
+	default:
+		removed, kept, failures := applySiblings(siblings)
+		res.removed, res.kept = append(res.removed, removed...), append(res.kept, kept...)
+		res.failures = append(res.failures, failures...)
+	}
 	if o.DryRun {
-		res.removed, res.kept = files.Remove, files.Keep
+		res.removed, res.kept = append(res.removed, files.Remove...), append(res.kept, files.Keep...)
 	} else {
-		var failures []report.Finding
-		res.removed, res.kept, failures = applyFiles(files)
+		removed, kept, failures := applyFiles(files)
+		res.removed, res.kept = append(res.removed, removed...), append(res.kept, kept...)
 		res.failures = append(res.failures, failures...)
 	}
 	for _, step := range []engineResult{
@@ -319,6 +356,8 @@ func (o Options) plan(ctx context.Context, e *Engine, state engineState, base st
 	}
 	return res, nil
 }
+
+func hasSiblingRules(m *Manifest) bool { return m != nil && len(m.Siblings) > 0 }
 
 // added returns the items in other that are not in base, by kind and name.
 func added(other, base []Item) []Item {
