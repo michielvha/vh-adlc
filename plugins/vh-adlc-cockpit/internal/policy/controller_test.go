@@ -14,6 +14,8 @@ import (
 type fixtureHost struct {
 	state       HostState
 	vote        Decision
+	decide      func(Challenge) Decision
+	prompts     []Challenge
 	change      func(*Challenge)
 	beforeSend  func(*HostState)
 	outcome     Outcome
@@ -25,10 +27,15 @@ type fixtureHost struct {
 func (h *fixtureHost) Inspect(context.Context) (HostState, error) { return h.state, nil }
 
 func (h *fixtureHost) Confirm(_ context.Context, challenge Challenge) (Approval, error) {
+	h.prompts = append(h.prompts, challenge)
+	vote := h.vote
+	if h.decide != nil {
+		vote = h.decide(challenge)
+	}
 	if h.change != nil {
 		h.change(&challenge)
 	}
-	return Approval{Challenge: challenge, Decision: h.vote}, nil
+	return Approval{Challenge: challenge, Decision: vote}, nil
 }
 
 func (h *fixtureHost) Submit(_ context.Context, expected HostState, request Receipt) (bool, error) {
@@ -67,11 +74,15 @@ func fixture(t *testing.T) (*Manager, string, *fixtureHost, *Controller, func() 
 	}
 	t.Cleanup(func() { _ = manager.Close() })
 	binding := Binding{Session: Session{Host: "codex", Account: "owner", ID: "chat"}, Instance: "native-1"}
+	base, candidate := matchedUsage()
+	candidate.Plan.Return--
+	offer := CompareUsage(Subscription, base, candidate)
 	host := &fixtureHost{
 		state: HostState{
 			Binding: binding, Enabled: true, Installed: true, OwnerControl: true,
 			AtomicDispatch: true, Idle: true, IdlePeriod: 11, Revision: 9, CompactReady: true, WarmReady: true,
-			Warm: warmFixture(anchor), Compaction: compactFixture(anchor),
+			Warm: warmFixture(anchor), Compaction: compactFixture(anchor), WarmOffer: offer, CompactOffer: offer,
+			Version: base.Scope.Version, Provider: base.Scope.Provider, Model: base.Scope.Model, Accounting: Subscription,
 		},
 		vote: OwnerApproved,
 	}

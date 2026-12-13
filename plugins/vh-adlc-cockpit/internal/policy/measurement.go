@@ -54,6 +54,8 @@ type Difference struct {
 
 type Eligibility struct {
 	Kind       OfferKind
+	Scope      TrialScope
+	Accounting Accounting
 	TimeSaved  time.Duration
 	Plan, Bill Difference
 	Reason     string
@@ -85,7 +87,7 @@ func CompareUsage(mode Accounting, base, candidate TrialRun) Eligibility {
 	if mode != Subscription && mode != UsageBilling && mode != Combined {
 		return Eligibility{Reason: "The comparison needs a verified accounting mode."}
 	}
-	offer := Eligibility{TimeSaved: base.UsefulAfter - candidate.UsefulAfter}
+	offer := Eligibility{Scope: base.Scope, Accounting: mode, TimeSaved: base.UsefulAfter - candidate.UsefulAfter}
 	if mode&Subscription != 0 {
 		offer.Plan, offer.Reason = compareReading(base.Plan, candidate.Plan, "plan quota")
 		if offer.Reason != "" {
@@ -111,4 +113,23 @@ func CompareUsage(mode Accounting, base, candidate TrialRun) Eligibility {
 		offer.Reason = "The comparison showed equal usage and no faster result."
 	}
 	return offer
+}
+
+func (e Eligibility) matches(state HostState) bool {
+	if e.Reason != "" || e.Accounting != state.Accounting || !e.Scope.valid() ||
+		e.Scope.Account != state.Account || e.Scope.Host != state.Host ||
+		e.Scope.Provider != state.Provider || e.Scope.Model != state.Model || e.Scope.Version != state.Version {
+		return false
+	}
+	if e.Accounting != Subscription && e.Accounting != UsageBilling && e.Accounting != Combined {
+		return false
+	}
+	if e.Accounting&Subscription != 0 && (e.Plan.Source == "" || e.Plan.Unit == "") ||
+		e.Accounting&UsageBilling != 0 && (e.Bill.Source == "" || e.Bill.Unit == "") {
+		return false
+	}
+	higher := e.Plan.Candidate > e.Plan.Baseline || e.Bill.Candidate > e.Bill.Baseline
+	lower := e.Plan.Candidate < e.Plan.Baseline || e.Bill.Candidate < e.Bill.Baseline
+	return e.Kind == ExtraUsageOffer && higher && e.TimeSaved > 0 ||
+		e.Kind == OrdinaryOffer && !higher && (lower || e.TimeSaved > 0)
 }

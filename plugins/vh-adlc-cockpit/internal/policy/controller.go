@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -27,6 +26,13 @@ const (
 	OwnerApproved
 	AutomaticApproval
 	ExistingGrant
+)
+
+type ConsentStep string
+
+const (
+	OrdinaryConsent   ConsentStep = "policy"
+	ExtraUsageConsent ConsentStep = "extra-usage"
 )
 
 type Outcome string
@@ -59,20 +65,30 @@ type Binding struct {
 
 type HostState struct {
 	Binding
+	Version, Provider, Model                         string
+	Accounting                                       Accounting
 	Enabled, Installed, OwnerControl, AtomicDispatch bool
 	Idle, Busy, WaitingApproval, Compacting          bool
 	WarmReady, CompactReady                          bool
 	// Revision changes on a relevant host-state transition. IdlePeriod
 	// advances on new user activity and survives a controller restart.
-	Revision, IdlePeriod uint64
-	Warm                 RenewalWindow
-	Compaction           CompactionWindow
+	Revision, IdlePeriod    uint64
+	Warm                    RenewalWindow
+	Compaction              CompactionWindow
+	WarmOffer, CompactOffer Eligibility
 }
 
 func (s HostState) qualified(binding Binding, mode Mode) bool {
 	ready := mode == KeepWarm && s.WarmReady || mode == Compact && s.CompactReady && s.Compaction.qualified()
 	return ready && s.Binding == binding && s.Enabled && s.Installed &&
-		s.OwnerControl && s.AtomicDispatch && s.Revision > 0 && s.IdlePeriod > 0
+		s.OwnerControl && s.AtomicDispatch && s.Revision > 0 && s.IdlePeriod > 0 && s.offer(mode).matches(s)
+}
+
+func (s HostState) offer(mode Mode) Eligibility {
+	if mode == KeepWarm {
+		return s.WarmOffer
+	}
+	return s.CompactOffer
 }
 
 type Challenge struct {
@@ -81,6 +97,13 @@ type Challenge struct {
 	Policy    Mode
 	ExpiresAt time.Time
 	Compact   CompactionTerms
+	Step      ConsentStep
+	Offer     Eligibility
+}
+
+func (c Challenge) current(state HostState) bool {
+	return state.qualified(c.Binding, c.Policy) && c.Offer == state.offer(c.Policy) &&
+		(c.Policy != Compact || c.Compact == state.Compaction.CompactionTerms)
 }
 
 type Approval struct {
@@ -233,40 +256,61 @@ func (c *Controller) Arm(ctx context.Context, mode Mode, expires time.Time) erro
 	c.requesting = true
 	m.mu.Unlock()
 
-	challenge := Challenge{Binding: c.binding, ID: rand.Text(), Policy: mode, ExpiresAt: expires.UTC()}
+	challenge := Challenge{Binding: c.binding, ID: rand.Text(), Policy: mode, ExpiresAt: expires.UTC(), Step: OrdinaryConsent}
 	check, err := c.host.Inspect(ctx)
+	challenge.Offer = check.offer(mode)
 	if mode == Compact {
 		challenge.Compact = check.Compaction.CompactionTerms
 	}
-	var approval Approval
-	if err == nil && check.qualified(c.binding, mode) && m.now().Before(expires) {
-		approval, err = c.host.Confirm(ctx, challenge)
-	}
-	if err == nil && approval.Decision == OwnerApproved && approval.Challenge == challenge {
-		check, err = c.host.Inspect(ctx)
+	if err == nil && challenge.current(check) && m.now().Before(expires) {
+		challenge, err = c.confirm(ctx, challenge, revision)
+	} else {
+		err = ErrApproval
 	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c.requesting = false
-	if err != nil {
-		return fmt.Errorf("%w: native approval flow failed", ErrApproval)
-	}
-	if !c.active() || m.ledger.Stopped || c.revision != revision ||
-		!m.now().Before(expires) || ctx.Err() != nil ||
-		approval.Decision != OwnerApproved || approval.Challenge != challenge || !check.qualified(c.binding, mode) ||
-		(mode == Compact && challenge.Compact != check.Compaction.CompactionTerms) {
+	if err != nil || !c.active() || m.ledger.Stopped || c.revision != revision ||
+		!m.now().Before(expires) || ctx.Err() != nil {
 		return ErrApproval
 	}
 	c.consent = challenge
 	return nil
 }
 
+func (c *Controller) confirm(ctx context.Context, challenge Challenge, revision uint64) (Challenge, error) {
+	m := c.manager
+	for {
+		m.mu.Lock()
+		canAsk := c.active() && !m.ledger.Stopped && c.revision == revision && m.now().Before(challenge.ExpiresAt)
+		m.mu.Unlock()
+		if !canAsk || ctx.Err() != nil {
+			return Challenge{}, ErrApproval
+		}
+		decision, err := c.host.Confirm(ctx, challenge)
+		if err != nil || decision.Decision != OwnerApproved || decision.Challenge != challenge {
+			return Challenge{}, ErrApproval
+		}
+		state, err := c.host.Inspect(ctx)
+		if err != nil || !challenge.current(state) {
+			return Challenge{}, ErrApproval
+		}
+		if challenge.Offer.Kind != ExtraUsageOffer || challenge.Step == ExtraUsageConsent {
+			return challenge, nil
+		}
+		challenge.ID, challenge.Step = rand.Text(), ExtraUsageConsent
+	}
+}
+
 func (c *Controller) Dispatch(ctx context.Context) error {
 	m := c.manager
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !c.active() || c.consent.Policy == Observe || m.ledger.Stopped || !m.now().Before(c.consent.ExpiresAt) {
+	if c.consent.Policy == Observe {
+		return ErrObserve
+	}
+	if !c.active() || m.ledger.Stopped || !m.now().Before(c.consent.ExpiresAt) {
 		c.expire()
 		return ErrObserve
 	}
@@ -277,9 +321,10 @@ func (c *Controller) Dispatch(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	state, err := c.host.Inspect(ctx)
-	if err != nil || !state.qualified(c.binding, c.consent.Policy) {
+	if err != nil || !c.consent.current(state) ||
+		(c.consent.Offer.Kind == ExtraUsageOffer && c.consent.Step != ExtraUsageConsent) {
 		c.expire()
-		return ErrUnavailable
+		return ErrObserve
 	}
 	if !state.Idle || state.Busy || state.WaitingApproval || state.Compacting || ctx.Err() != nil {
 		return ErrPreflight
