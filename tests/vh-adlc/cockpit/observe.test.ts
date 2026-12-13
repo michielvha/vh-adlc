@@ -33,6 +33,15 @@ describe("Observe session projection", () => {
     });
   });
 
+  test.each(["codex", "claude"])("offers manual compaction guidance for %s without dispatch authority", (host) => {
+    const active = { ...selection(), host };
+    const view = observeSession(active, { ...snapshot(active), compactReady: true }, now);
+    const compact = view.policy.alternatives[1];
+    expect(compact).toMatchObject({ name: "Compact when idle", available: false });
+    expect(compact.manual).toContain("/compact");
+    expect(view.policy.nextAction).toBeNull();
+  });
+
   test("accepts a new matching lease after a switch or reconnect", () => {
     const active = selection("chat-b", 2);
     const view = observeSession(active, snapshot(active), now);

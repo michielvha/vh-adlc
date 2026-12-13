@@ -85,9 +85,10 @@ function policyView(policy) {
     summary.append(detail);
   }
   const alternatives = el("ul", "alternatives");
-  for (const { name, reason } of policy.alternatives) {
+  for (const { name, reason, manual } of policy.alternatives) {
     const option = el("li");
     option.append(el("span", "", `${name} · Unavailable`), el("small", "metadata", reason));
+    if (manual) option.append(el("small", "metadata", manual));
     alternatives.append(option);
   }
   node.append(summary, alternatives);

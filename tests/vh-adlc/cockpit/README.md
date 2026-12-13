@@ -114,3 +114,13 @@ The standalone Codex viewer can verify its thread and display live hook metadata
 Codex App Server `0.173.0-alpha.4.1` exposes cache counters in `thread/tokenUsage/updated`. The current viewer has no authoritative expiry or verified same-prefix renewal control. Claude Code documents that a model fork can reuse the most recent request prefix, preserve the tool definitions, and bill through the session's provider. Its result exposes the fork's usage. An authoritative expiry and a same-prefix renewal receipt for the active desktop chat remain unverified. Keep warm shows the applicable requirement in each viewer and stays unavailable. [Codex App Server](https://learn.chatgpt.com/docs/app-server) · [Claude Code mod API](https://code.claude.com/docs/en/plugins/mods/api#call-a-model)
 
 `go test ./plugins/vh-adlc-cockpit/internal/policy` uses a controlled clock and a fixture adapter to test the lead window, activity and budget holds, full-prefix hits, bounded suffix writes, and rejection of renewals with tool use, workspace access, or a new turn.
+
+## Compaction qualification
+
+The manual Codex trial used the bundled App Server to compact a new disposable chat. It observed one native completion after the immediate acknowledgement, reopened the exact thread, recovered the checkpoint from its original history, and verified the pending item, owner decision, and next verification in the resumed reply. The test recorded request token counts rather than before-and-after active context. [Codex App Server](https://learn.chatgpt.com/docs/app-server#trigger-thread-compaction)
+
+```bash
+python3 tests/vh-adlc/cockpit/codex-compact-trial.py --codex "$codex_cli" --project "$project"
+```
+
+The earlier Claude Code `2.1.332` manual trial preserved the same session and passed its continuation check. The desktop panes direct the owner to the native `/compact` command. The Codex request schema accepts a thread ID without an explicit compare-and-dispatch condition. For Claude Code, the desktop adapter still needs verified owner consent, lifecycle revocation, and a native interlock for automatic compaction. The controller fixture checks each trigger, skips a missed cache window, and separates native completion, recoverable history, and a measured context reduction. [Claude Code trial](https://github.com/michielvha/vh-adlc/blob/4bd834093a012cd61efb792b63be5dbe34374eb6/docs/internal/analysis/session-resume-cache-trial.md#claude-code) · [Claude Code commands](https://code.claude.com/docs/en/commands) · [Codex commands](https://learn.chatgpt.com/docs/developer-commands)

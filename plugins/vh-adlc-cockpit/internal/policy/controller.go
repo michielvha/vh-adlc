@@ -66,10 +66,11 @@ type HostState struct {
 	// advances on new user activity and survives a controller restart.
 	Revision, IdlePeriod uint64
 	Warm                 RenewalWindow
+	Compaction           CompactionWindow
 }
 
 func (s HostState) qualified(binding Binding, mode Mode) bool {
-	ready := mode == KeepWarm && s.WarmReady || mode == Compact && s.CompactReady
+	ready := mode == KeepWarm && s.WarmReady || mode == Compact && s.CompactReady && s.Compaction.qualified()
 	return ready && s.Binding == binding && s.Enabled && s.Installed &&
 		s.OwnerControl && s.AtomicDispatch && s.Revision > 0 && s.IdlePeriod > 0
 }
@@ -79,6 +80,7 @@ type Challenge struct {
 	ID        string
 	Policy    Mode
 	ExpiresAt time.Time
+	Compact   CompactionTerms
 }
 
 type Approval struct {
@@ -88,19 +90,21 @@ type Approval struct {
 
 type Receipt struct {
 	Binding
-	ID         string
-	Policy     Mode
-	IdlePeriod uint64
-	ExpiresAt  time.Time
-	Outcome    Outcome
-	Warm       RenewalWindow `json:"warm,omitzero"`
+	ID                          string
+	Policy                      Mode
+	IdlePeriod                  uint64
+	ExpiresAt                   time.Time
+	Outcome                     Outcome
+	Warm                        RenewalWindow `json:"warm,omitzero"`
+	ContextBefore, ContextAfter uint64
 }
 
 type Resolution struct {
 	Binding
-	ID      string
-	Outcome Outcome
-	Warm    RenewalResult
+	ID         string
+	Outcome    Outcome
+	Warm       RenewalResult
+	Compaction CompactionResult
 }
 
 // Host is implemented by a qualified native adapter. Inspect and Lookup read
@@ -231,6 +235,9 @@ func (c *Controller) Arm(ctx context.Context, mode Mode, expires time.Time) erro
 
 	challenge := Challenge{Binding: c.binding, ID: rand.Text(), Policy: mode, ExpiresAt: expires.UTC()}
 	check, err := c.host.Inspect(ctx)
+	if mode == Compact {
+		challenge.Compact = check.Compaction.CompactionTerms
+	}
 	var approval Approval
 	if err == nil && check.qualified(c.binding, mode) && m.now().Before(expires) {
 		approval, err = c.host.Confirm(ctx, challenge)
@@ -247,7 +254,8 @@ func (c *Controller) Arm(ctx context.Context, mode Mode, expires time.Time) erro
 	}
 	if !c.active() || m.ledger.Stopped || c.revision != revision ||
 		!m.now().Before(expires) || ctx.Err() != nil ||
-		approval.Decision != OwnerApproved || approval.Challenge != challenge || !check.qualified(c.binding, mode) {
+		approval.Decision != OwnerApproved || approval.Challenge != challenge || !check.qualified(c.binding, mode) ||
+		(mode == Compact && challenge.Compact != check.Compaction.CompactionTerms) {
 		return ErrApproval
 	}
 	c.consent = challenge
@@ -285,12 +293,20 @@ func (c *Controller) Dispatch(ctx context.Context) error {
 		Binding: c.binding, ID: rand.Text(), Policy: c.consent.Policy,
 		IdlePeriod: state.IdlePeriod, ExpiresAt: c.consent.ExpiresAt, Outcome: Pending,
 	}
-	if receipt.Policy == KeepWarm {
+	switch receipt.Policy {
+	case KeepWarm:
 		if !state.Warm.due(m.now()) {
 			return ErrPreflight
 		}
 		receipt.Warm = state.Warm
 		receipt.ExpiresAt = earlier(receipt.ExpiresAt, state.Warm.deadline())
+	case Compact:
+		if c.consent.Compact != state.Compaction.CompactionTerms || !state.Compaction.due(m.now()) {
+			return ErrPreflight
+		}
+		if state.Compaction.Trigger == CacheExpiry {
+			receipt.ExpiresAt = earlier(receipt.ExpiresAt, state.Compaction.ExpiresAt)
+		}
 	}
 	prepared, err := previous.reserve(receipt)
 	if err != nil {
@@ -342,7 +358,15 @@ func (c *Controller) Reconcile(ctx context.Context) error {
 		c.expire()
 	}
 	entry.Receipts = slices.Clone(entry.Receipts)
-	entry.Receipts[len(entry.Receipts)-1].Outcome = result.Outcome
+	record := &entry.Receipts[len(entry.Receipts)-1]
+	record.Outcome = result.Outcome
+	if pending.Policy == Compact && result.Outcome == Completed {
+		record.ContextBefore, record.ContextAfter = result.Compaction.Before, result.Compaction.After
+		if !result.Compaction.valid() {
+			record.Outcome = Failed
+			c.expire()
+		}
+	}
 	return m.saveEntry(c.binding.Session, entry)
 }
 

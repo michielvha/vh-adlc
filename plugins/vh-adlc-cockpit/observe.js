@@ -144,6 +144,8 @@ export function observeSession(active, snapshot, now = Date.now()) {
     codex: "Keep warm requires a verified same-prefix renewal and cache expiry from Codex.",
     claude: "Keep warm requires an authoritative cache expiry and a verified renewal receipt from Claude Code.",
   };
+  const manualCompact = bound && Object.hasOwn(renewalReason, binding.host)
+    ? "Run /compact in the active chat to summarize it manually." : null;
   return {
     binding,
     telemetry: bound
@@ -156,7 +158,7 @@ export function observeSession(active, snapshot, now = Date.now()) {
       lastResult: null,
       alternatives: [
         { name: "Keep warm", available: false, reason: bound && Object.hasOwn(renewalReason, binding.host) ? renewalReason[binding.host] : reason },
-        { name: "Compact when idle", available: false, reason },
+        { name: "Compact when idle", available: false, reason, manual: manualCompact },
       ],
     },
   };
