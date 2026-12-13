@@ -8,13 +8,13 @@ Preserved contract: The context command follows in-tree links and compares actua
 
 Task base: `5353e882d724c2e7181b493b21e5cb1cfcb10d17`.
 
-Affected paths: `plugins/vh-adlc/scripts/loop/freshness.ts`, `tests/vh-adlc/loop/context-freshness.test.ts` and this record.
+Affected paths: `plugins/vh-adlc/scripts/loop/freshness.ts`, `tests/vh-adlc/loop/context-freshness.test.ts` `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` and this record.
 
 Verification inputs: The context CLI, policy loader, settings reader and binary lock under `plugins/vh-adlc`, Git, Bun and repository conventions at `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 
-Proposed change: Preserve Git's symlink blob text for committed target resolution. Add local Git fixtures with significant spaces in file and directory names.
+Proposed change: Preserve Git's symlink blob text for committed target resolution. Add local Git fixtures with significant spaces in file and directory names. Increment the plugin patch version in both manifests for the shipped change.
 
-Required checks: Observe the focused regressions fail on the base implementation. Run `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` and `git diff --check` on the repair. Obtain an independent maintenance review of the local candidate.
+Required checks: Observe the focused regressions fail on the base implementation. Run `bun test tests/vh-adlc/loop/context-freshness.test.ts --timeout 60000` and `git diff --check` on the repair, plus the package version check. Obtain an independent maintenance review of the local candidate.
 
 ## Evidence
 
@@ -48,5 +48,5 @@ NO FINDINGS
 
 ## State
 
-Locally complete. The required checks passed and R-1 found no issues at the reviewed candidate.
-The source and Definition still match the reviewed commit.
+R-1 reviewed the original repair. The refreshed candidate includes the required plugin patch
+version increment and awaits independent review.
