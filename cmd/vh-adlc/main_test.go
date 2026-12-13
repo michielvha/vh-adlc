@@ -20,6 +20,18 @@ func TestVersion(t *testing.T) {
 	}
 }
 
+func TestCockpitHelpInCoreBinary(t *testing.T) {
+	var out bytes.Buffer
+	if code := run(t.Context(), []string{"cockpit", "--help"}, &out); code != 0 {
+		t.Fatalf("cockpit --help exited %d: %s", code, out.String())
+	}
+	for _, line := range []string{"Session Cockpit", "codex://threads/", "read-only", "--events-dir"} {
+		if !bytes.Contains(out.Bytes(), []byte(line)) {
+			t.Errorf("cockpit help is missing %q", line)
+		}
+	}
+}
+
 func TestUsage(t *testing.T) {
 	tests := []struct {
 		name string

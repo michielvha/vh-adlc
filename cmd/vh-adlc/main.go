@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/michielvha/vh-adlc/internal/clean"
+	"github.com/michielvha/vh-adlc/internal/cockpitcli"
 	"github.com/michielvha/vh-adlc/internal/doc"
 	"github.com/michielvha/vh-adlc/internal/fresh"
 	"github.com/michielvha/vh-adlc/internal/gate"
@@ -150,6 +151,9 @@ func commands() []command {
 }
 
 func run(ctx context.Context, args []string, stdout io.Writer) int {
+	if len(args) > 0 && args[0] == "cockpit" {
+		return cockpitcli.Run(ctx, args[1:], stdout)
+	}
 	if len(args) == 1 && args[0] == "--version" {
 		if _, err := fmt.Fprintf(stdout, "vh-adlc %s\n", version); err != nil {
 			return report.Error.ExitCode()
@@ -190,7 +194,7 @@ func usage(name, format string, a ...any) *report.Report {
 
 func dispatch(ctx context.Context, args []string) (*report.Report, *options) {
 	if len(args) == 0 {
-		return usage("", "a command is required: knowledge, find, lint, gate, fresh, next, review check, settings read, env or clean"), nil
+		return usage("", "a command is required: knowledge, find, lint, gate, fresh, next, review check, settings read, env, clean or cockpit"), nil
 	}
 	name, rest := args[0], args[1:]
 	if name == "review" {

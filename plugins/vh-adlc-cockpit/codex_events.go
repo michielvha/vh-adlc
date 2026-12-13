@@ -10,11 +10,17 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"syscall"
 	"time"
 )
+
+var codexHookKinds = []string{
+	"SessionStart", "UserPromptSubmit", "PreModelRequest", "PermissionRequest",
+	"SubagentStart", "SubagentStop", "Stop", "Interrupt",
+}
 
 type codexEvent struct {
 	Kind      string `json:"hook_event_name"`
@@ -31,12 +37,7 @@ func (e codexEvent) valid() bool {
 		(e.AgentID != "" && !codexID.MatchString(e.AgentID)) {
 		return false
 	}
-	switch e.Kind {
-	case "SessionStart", "UserPromptSubmit", "PreModelRequest", "PermissionRequest", "SubagentStart", "SubagentStop", "Stop", "Interrupt":
-		return true
-	default:
-		return false
-	}
+	return slices.Contains(codexHookKinds, e.Kind)
 }
 
 // Request observers can name a thread within a shared session. Legacy

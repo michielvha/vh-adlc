@@ -130,3 +130,11 @@ The earlier Claude Code `2.1.332` manual trial preserved the same session and pa
 `codex-compact-trial.py --compare` used the same fixture in disposable Codex threads. Both 10-second return cases preserved the checkpoint. Observe used 33,334 reported tokens and returned a useful result in 3.012 seconds. Manual compaction and return used 70,268 reported tokens, including 36,873 for compaction, and returned a useful result in 7.628 seconds. The no-return case used 36,868 reported tokens for compaction. The figures exclude the common seed. Each row is one observation. The [earlier Claude and Codex trial](https://github.com/michielvha/vh-adlc/blob/4bd834093a012cd61efb792b63be5dbe34374eb6/docs/internal/analysis/session-resume-cache-trial.md) also tested longer waits.
 
 These are diagnostic token counts. The trial had no attributable quota or billed-usage meter, so it leaves the policy unavailable. The comparison fixture includes preparation in total usage, requires a valid continuation, and checks each governing meter when a plan and billing both apply.
+
+## Optional package verification
+
+The Codex CLI installed the optional plugin in a disposable profile with networking disabled. It replaced the local package with a version-bumped fixture, rolled back to version 0.1.0, and removed the cockpit. The core vh-adlc plugin remained enabled. The native Claude CLI installed version 0.1.0 from a project-local marketplace, upgraded to a version-bumped fixture, removed it, and reinstalled version 0.1.0. The installed module matched the staged source and passed the native mod tests.
+
+GoReleaser built the Linux and macOS archives for amd64 and arm64. All four passed checksum and signature verification with a test-only key. The extracted Linux binary showed cockpit help and returned the expected core `vh-adlc next` result. The signed Linux smoke fixture also generated all eight recorder hook definitions. On macOS, the built core binary opened the read-only viewer for two disposable thread IDs and passed the Chromium reconnect fixture.
+
+The packaged marketplace entry still needs to be opened in both native desktop apps. The earlier desktop captures proved the prototype panes.

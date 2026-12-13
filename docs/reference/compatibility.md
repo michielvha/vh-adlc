@@ -10,6 +10,12 @@ Check the plugin version as well as the host: a successful run on an older versi
 does not establish support for a newer workflow. Installation instructions are in
 [Install vh-adlc](../get-started/installation.md).
 
+## Session Cockpit
+
+The optional cockpit has an in-client Observe view for ChatGPT desktop `26.1123.92249` with Codex `0.173.0-alpha.4.1`, and Claude desktop `19.9903.1` with its Code engine `2.1.345`. Both desktop trials verified child activity, exact chat binding, chat switching and reconnect. The Codex viewer can receive live project hooks after owner review. Its context, cache and plan readings display as unavailable on the tested connection. Claude Code reports its own context and usage, including estimated cache expiry where available.
+
+Both panes give manual `/compact` guidance. Automatic idle actions require verified owner control, native lifecycle and activity checks, and measured account benefit. Follow the [Session Cockpit evidence](../specs/session-cockpit.md) for the current host qualifications.
+
 ## Projects coordinator candidate
 
 The candidate operation requires Git, authenticated `gh`, Bun and explicit project configuration.
