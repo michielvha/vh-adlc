@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Read-only desktop routes qualified. The Observe view is next."
+status_description: "The Observe view passes fixture checks. Native integration is underway."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
@@ -139,7 +139,8 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 
 - [x] T1 `tests/vh-adlc/cockpit/` - qualify the native panel launch and session binding routes in both desktop clients with two disposable chats per client, and record which owner approval controls the agent cannot exercise (AC-01, AC-06).
       Evidence: `tests/vh-adlc/cockpit/macos/verify-pane-ids.sh` matched both native windows' IDs through A, B and back to A, and rejected swapped Codex IDs. The [trial record](../../tests/vh-adlc/cockpit/README.md) records the manual Codex launch, Claude mod and unavailable owner-only controls.
-- [ ] T2 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - build the Observe view and reject missing, stale or mismatched chat bindings in the fixture checks. Render source and age for telemetry and keep unrelated chats out of the panel (AC-01, AC-02).
+- [x] T2 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - build the Observe view and reject missing, stale or mismatched chat bindings in the fixture checks. Render source and age for telemetry and keep unrelated chats out of the panel (AC-01, AC-02).
+      Evidence: `bun test tests/vh-adlc/cockpit` passed 15 checks. `node tests/vh-adlc/cockpit/observe-browser.mjs` passed the chat switch, reconnect, expiry and layout checks in Chromium and Firefox at 320 by 568 and 960 by 800. The repository-wide run was stopped after four docs-drift tests timed out. All four passed when rerun in isolation.
 - [ ] T3 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - connect the two qualified native views and pass the placement, composer, child-activity, chat-switch and reconnect journeys on both desktop clients (AC-01, AC-02).
 - [ ] T4 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - enforce exact owner approval, origin and authorization checks, one controller per session and bounded receipts. Pass the activity, reconnect, failed-acknowledgement, disable and uninstall checks (AC-05, AC-06).
 - [ ] T5 `plugins/vh-adlc-cockpit/` and `tests/vh-adlc/cockpit/` - qualify Keep warm per host. Verify same-prefix renewal, bounded writes, native outcome and no tool or chat activity. Show the unavailable state when any required proof is missing (AC-03, AC-05, AC-06, AC-08).

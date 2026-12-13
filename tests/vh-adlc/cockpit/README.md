@@ -45,3 +45,9 @@ To remove the helper, revoke its Screen Recording permission in macOS and remove
 - Claude Code CLI `2.1.332` also ran the receipt hook with `--init-only` in an isolated configuration and wrote a fixture UUID without a model turn. Its desktop handoff requested a CLI sign-in. The live trial used the native app instead.
 - Desktop Probe captured the named windows over SSH. Re-running the installer retained its granted permission. The helper rejected Finder and an absent test window with the grant active and wrote neither PNG. Cropped or redacted screenshots were kept locally.
 - Neither app demonstrated an owner-only control for idle policies. Codex's browser and Claude's disposable workspace dialog responded to agent-driven UI actions. The workspace trust click authorized only the inspected test files. Treat the live panel routes as read-only and leave Keep warm and Compact when idle unavailable until an owner-only flow passes its own proof.
+
+## Observe fixture verification
+
+From the repository root, run `bun test tests/vh-adlc/cockpit`. The Observe fixture uses a fixed clock and two synthetic chats. It checks missing, expired and foreign bindings, removes disconnected agents and keeps metric sources, age and confidence visible.
+
+With the site's locked Playwright dependencies and browser binaries installed, run `node tests/vh-adlc/cockpit/observe-browser.mjs`. The script starts and closes its own loopback server and exercises both Chromium and Firefox at 320 by 568 and 960 by 800. It uses keyboard controls to switch and reconnect, checks expiry and overflow, and fails on browser errors. Set `COCKPIT_BROWSER_ARTIFACTS` to an output directory to keep screenshots. The chat controls are part of the fixture. The desktop trials use native chat controls.

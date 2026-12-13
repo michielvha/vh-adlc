@@ -1,0 +1,91 @@
+:root {
+  color-scheme: dark;
+  --surface: #111e37;
+  --line: #334666;
+  --ink: #edf3fd;
+  --muted: #acbbd1;
+  --running: #7de6bd;
+  --waiting: #ffdd9e;
+  --failed: #ffb1b1;
+  --completed: #c9c3ff;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: linear-gradient(145deg, #0b152a, #111e37);
+  min-height: 100vh;
+}
+
+.cockpit {
+  box-sizing: border-box;
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: clamp(0.9rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.cockpit-header {
+  padding-block-end: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.cockpit h1 { margin: 0 0 0.35rem; font-size: 1.55rem; line-height: 1.3; }
+.cockpit h2 { margin: 0 0 0.7rem; font-size: 1.05rem; }
+.cockpit p { margin: 0.4rem 0 0; }
+.binding { display: flex; flex-wrap: wrap; gap: 0.15rem 0.75rem; color: var(--muted); }
+.binding code { font: 0.88rem/1.6 ui-monospace, monospace; }
+.binding-notice { padding-block-start: 0.6rem; }
+.panel-section { padding-block: 1.05rem; border-bottom: 1px solid var(--line); min-width: 0; }
+.cockpit dl, .cockpit dd { margin: 0; }
+.cockpit dt { color: var(--muted); }
+.cockpit small { display: block; font-size: 0.88rem; font-weight: normal; color: var(--muted); }
+.metadata { color: var(--muted); }
+
+.telemetry, .policy-summary {
+  display: grid;
+  gap: 0.65rem 1rem;
+}
+.telemetry { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
+.policy-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+
+.metric {
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+}
+
+.metric-value { font-weight: 600; }
+.metric small:first-of-type { margin-block-start: 0.15rem; }
+.cockpit ul { padding: 0; margin: 0; list-style: none; }
+.cockpit .alternatives { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-block-start: 0.65rem; }
+.alternatives li { color: var(--muted); border: 1px solid var(--line); border-radius: 0.3rem; padding: 0.2rem 0.45rem; }
+.activity-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 1.8rem; }
+.tree-root { font-weight: 600; }
+.tree ul { padding-inline-start: 0.65rem; border-inline-start: 1px solid var(--line); }
+.tree ul ul ul ul { padding-inline-start: 0.2rem; }
+.tree ul li { padding-block-start: 0.4rem; }
+.agent-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.55rem; }
+.agent-name { font-weight: 600; }
+.activity { color: var(--activity-color, var(--muted)); font-size: 0.88rem; font-weight: normal; }
+[data-activity="running"] { --activity-color: var(--running); }
+[data-activity="waiting"], [data-activity="waiting-permission"] { --activity-color: var(--waiting); }
+[data-activity="failed"] { --activity-color: var(--failed); }
+[data-activity="completed"] { --activity-color: var(--completed); }
+.timeline { display: grid; gap: 0.5rem; }
+.timeline-row { display: grid; gap: 0.16rem; }
+.track { position: relative; height: 0.4rem; overflow: hidden; background: var(--line); border-radius: 1rem; }
+.span { position: absolute; height: 100%; background: var(--activity-color, var(--muted)); }
+
+@media (min-width: 42rem) {
+  .telemetry { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .activity-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+@media (forced-colors: active) {
+  .track { border: 1px solid CanvasText; }
+  .span { background: Highlight; forced-color-adjust: none; }
+}
