@@ -90,6 +90,8 @@ func Compute(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Result, []report.F
 	if res.ImplementationReview, err = c.state(rules.KindImplementation, ""); err != nil {
 		return nil, nil, err
 	}
+	// Report a malformed HEAD declaration even before there is a review to compare.
+	c.declaration(c.head)
 	if res.FeatureTree, err = c.tree(); err != nil {
 		return nil, nil, err
 	}
