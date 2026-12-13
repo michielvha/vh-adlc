@@ -43,8 +43,16 @@ valid declarations to guard against duplicate findings and changes to version-on
 
 ## Reviews
 
-Independent review is pending.
+Independent review at `5b8cb917621a2ea00e56764d0a1b9040dcca5297`, 2026-12-13.
+The reviewer independently ran the red and green CLI regressions, affected package tests, vet,
+and the 14-case matrix against an exact candidate archive.
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+```
 
 ## State
 
-Local implementation and verification are complete. Independent review is pending.
+Local implementation, verification, and independent review are complete.
