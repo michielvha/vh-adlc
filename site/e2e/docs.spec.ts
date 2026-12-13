@@ -33,6 +33,18 @@ test.describe('documentation', () => {
     expect(index).toContain('get-started/installation.md');
   });
 
+  test('the page starts just below the header, which stays on screen while it scrolls', async ({ page }) => {
+    await page.goto('/docs/get-started/installation');
+    await expect(page.getByRole('heading', { level: 1, name: 'Install vh-adlc' })).toBeVisible();
+    const top = (selector: string) => page.locator(selector).evaluate(element => element.getBoundingClientRect().top);
+    const headerBottom = await page.locator('.docs-header').evaluate(element => element.getBoundingClientRect().bottom);
+    const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    expect(await top('main')).toBe(headerBottom + 2 * rem);
+    await page.mouse.wheel(0, 1200);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await top('.docs-header')).toBe(0);
+  });
+
   test('the theme switch persists across a reload', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/docs/get-started/installation');
