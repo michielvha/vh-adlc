@@ -218,8 +218,8 @@ restore target) and say in the report that you kept it and for which retry. Remo
 retry is planned or wanted, and at the latest when the session's work is done. Never let leftovers of
 failed runs pile up across retries: a retry reuses the earlier run's kept state or removes it first.
 
-A script or tool you write that creates per-run scratch (a temporary container engine, a restore target,
-a fixture checkout) removes that scratch on every exit, success or failure, through a trap or `finally`,
+A script or tool you write that creates per-run scratch (a restore target, a fixture checkout, a
+temporary database or service on the host's engine) removes that scratch on every exit, success or failure, through a trap or `finally`,
 unless the run was started with an explicit keep-for-retry option. It pulls images and dependencies into
 a reusable cache it can find again, not into a fresh per-run directory, so a retry does not download the
 same gigabytes again.

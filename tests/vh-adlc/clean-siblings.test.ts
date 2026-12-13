@@ -25,6 +25,8 @@ test("the loop's end-of-work cleanup holds the scratch and engine rules and pass
   const cleanup = flat(section(read("plugins/vh-adlc/references/loop.md"), "## Clean up when the session's work is done"));
   expect(cleanup).toContain(SCRATCH);
   expect(cleanup).toContain(ENGINE);
+  // No example of scratch a run creates may be a container engine of its own (R-9 F-01).
+  expect(cleanup).not.toContain("temporary container engine");
   expect(cleanup).toContain("`vh-adlc clean --dry-run --compose --kind --siblings`");
   expect(cleanup).toContain("`vh-adlc clean --compose --kind --siblings`");
 });
@@ -57,7 +59,7 @@ test("no guide names --help as the binary check, and each names the --siblings d
 test("the clean skill, the CLI reference and the workflows guide describe --siblings", () => {
   const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
   expect(skill).toContain("`--siblings`");
-  expect(skill).toContain("when the user asked for cleanup");
+  expect(skill).toContain("when the user asked for cleanup and at the end of a session's work");
   expect(skill).toContain(CHECK);
   const cli = flat(read("docs/reference/cli.md"));
   expect(cli).toContain("A session passes `--siblings` when you ask for cleanup and at the end of its work.");
