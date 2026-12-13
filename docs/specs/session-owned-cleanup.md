@@ -63,7 +63,7 @@ Use the broader command when the user requests cleanup or the session is blocked
 
 ## Tasks
 
-None yet. After acceptance, make the contract assertions fail first, then update the guidance and bump both plugin manifests. Verify the marketplace package and website build during delivery.
+- [ ] T1 `plugins/vh-adlc/references/{loop,clean,authority,orchestrate}.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/{concepts,get-started,reference,user-guides}/`, `tests/vh-adlc/{clean-siblings,check}.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - add and run the contract assertions before changing the guidance, then verify both Bun suites, the existing Go cleanup behavior, both plugin manifests and the candidate website as specified in the Test Plan (AC-01, AC-02, AC-03, AC-04)
 
 ## Open Questions
 
