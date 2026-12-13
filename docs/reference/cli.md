@@ -42,7 +42,7 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 | `review check <doc> --review <id> --returned <file>` | Were the reviewer's records stored as returned? |
 | `settings read --stdin` | What value does the YAML settings file on stdin hold? |
 | `env [--sh]` | Where is this project's temp root? Creates it if needed. |
-| `clean [--dry-run] [--older-than <duration>] [--compose] [--kind]` | What did killed runs leave behind? Removes it unless `--dry-run` is given. |
+| `clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]` | What did killed runs leave behind? Removes it unless `--dry-run` is given. |
 
 Every command above except `settings read`, `env` and `clean` requires
 `--plugin-pin`, a full 40-character lowercase SHA. Those three read no
@@ -104,7 +104,13 @@ without fetching, and always applies the built-in `go-build*` and
 `gopls-tempmod*` globs, 24 hours old. `--dry-run` changes nothing and also plans
 a differing working-tree manifest under `unmerged`. `--older-than` can only
 raise an age. Compose projects and kind clusters change only with `--compose`
-and `--kind`; without them a run lists them under `needs_flag`.
+and `--kind`, and entries beside the repository that the manifest's `siblings`
+rules match only with `--siblings`; without them a run lists them under
+`needs_flag`. A session passes `--siblings` when you ask for cleanup and at the
+end of its work. A repository with no folder to look in, such as a bare one, gets
+the note `siblings-unavailable`. An older binary refuses a manifest with a
+`siblings` section, so add one only once every host runs a binary that accepts
+`vh-adlc clean --dry-run --siblings`.
 
 ## Output and exit codes
 
