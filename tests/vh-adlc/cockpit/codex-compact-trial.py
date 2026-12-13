@@ -110,8 +110,8 @@ def turn(server, thread_id, text):
     return server.completion(thread_id, started["turn"]["id"])
 
 
-def trial(codex, project):
-    fixture_title = "Session Cockpit probe Manual compact"
+def trial(codex, project, *, compact=True, idle_seconds=0, returns=True):
+    fixture_title = "Session Cockpit probe Manual compact" if compact else "Session Cockpit probe Observe comparison"
     seed = (
         "This is a disposable continuation fixture. Never call tools in this trial. "
         f"The pending work item, owner decision, and next verification are: {CONTINUATION}. "
@@ -134,16 +134,22 @@ def trial(codex, project):
         prepared = turn(server, thread_id, seed)
         if "seeded" not in "".join(prepared["text"]).lower():
             raise RuntimeError("Seed response did not confirm the disposable fixture")
-        server.pending.clear()
-        acknowledged = server.call("thread/compact/start", {"threadId": thread_id})
-        if acknowledged != {}:
-            raise RuntimeError("Unexpected compaction acknowledgement")
-        compacted = server.completion(thread_id)
-        if compacted["compactions"] != 1:
-            raise RuntimeError("The acknowledgement had no unique matching compaction completion")
+        compacted = {"compactions": 0, "usage": 0}
+        if compact:
+            server.pending.clear()
+            acknowledged = server.call("thread/compact/start", {"threadId": thread_id})
+            if acknowledged != {}:
+                raise RuntimeError("Unexpected compaction acknowledgement")
+            compacted = server.completion(thread_id)
+            if compacted["compactions"] != 1:
+                raise RuntimeError("The acknowledgement had no unique matching compaction completion")
     finally:
         server.close()
 
+    time.sleep(idle_seconds)
+    if not returns:
+        return {"manual_compactions": compacted["compactions"], "compact_request_tokens": compacted["usage"]}
+    started = time.monotonic()
     resumed = Server(codex, project)
     try:
         resumed.initialize()
@@ -156,6 +162,7 @@ def trial(codex, project):
         result = turn(resumed, thread_id, "Return the exact active checkpoint line from before compaction. No tools.")
         if CONTINUATION not in "".join(result["text"]):
             raise RuntimeError("Continuation lost the pending item, owner decision, or next verification")
+        first_useful_seconds = round(time.monotonic() - started, 3)
         history = resumed.call("thread/read", {"threadId": thread_id, "includeTurns": True})["thread"]
         original = any(
             CONTINUATION in json.dumps(item) and item.get("type") == "userMessage"
@@ -167,7 +174,7 @@ def trial(codex, project):
             "exact_thread_reopened": True, "manual_compactions": compacted["compactions"],
             "continuation_matched": True, "original_history_available": original,
             "seed_request_tokens": prepared["usage"], "return_request_tokens": result["usage"],
-            "compact_request_tokens": compacted["usage"],
+            "compact_request_tokens": compacted["usage"], "first_useful_seconds": first_useful_seconds,
         }
     finally:
         resumed.close()
@@ -177,8 +184,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--codex", required=True)
     parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--compare", action="store_true", help="Run a matched short pause and one compacted case with no return")
+    parser.add_argument("--idle-seconds", type=int, default=10)
     args = parser.parse_args()
     project = args.project.resolve()
     if project.parent.parent != Path("/tmp").resolve() or not project.parent.name.startswith("vh-cp-native.") or project.name != "project":
         parser.error("Use a named disposable trial project under /tmp/vh-cp-native.*/project")
-    print(json.dumps(trial(args.codex, project)))
+    if not 0 <= args.idle_seconds <= 60:
+        parser.error("Choose a short idle period between 0 and 60 seconds")
+    if args.compare:
+        common = {"idle_seconds": args.idle_seconds}
+        result = {
+            "idle_seconds": args.idle_seconds,
+            "observe": trial(args.codex, project, compact=False, **common),
+            "manual_compact": trial(args.codex, project, **common),
+            "compact_no_return": trial(args.codex, project, returns=False, **common),
+            "account_meter": "unavailable",
+        }
+    else:
+        result = trial(args.codex, project)
+    print(json.dumps(result))

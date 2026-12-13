@@ -139,7 +139,7 @@ function confirmedAgents(active, children, capturedAt, now) {
 export function observeSession(active, snapshot, now = Date.now()) {
   const binding = checkBinding(active, snapshot, now);
   const bound = binding.status === "bound";
-  const reason = bound ? "Automatic actions require verified owner approval." : binding.reason;
+  const reason = bound ? "Automatic actions require verified owner approval and a measured benefit." : binding.reason;
   const renewalReason = {
     codex: "Keep warm requires a verified same-prefix renewal and cache expiry from Codex.",
     claude: "Keep warm requires an authoritative cache expiry and a verified renewal receipt from Claude Code.",
