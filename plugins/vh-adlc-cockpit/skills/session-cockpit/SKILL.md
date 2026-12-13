@@ -11,7 +11,7 @@ Run `vh-adlc cockpit --help` with the signed vh-adlc release binary to check tha
 
 Open the printed loopback address in Codex's built-in Browser beside the same chat. Keep its temporary read credential in that browser. Stop the launcher when you close the cockpit. The panel stays pinned to its chosen thread, and a fresh launch binds a different chat.
 
-Observe is read-only. Fields without a verified host reading show as unavailable. Automatic idle actions require verified owner approval and a measured benefit. Use the host's `/compact` command for manual compaction.
+Observe is the read-only default. Fields without a verified host reading show as unavailable. Keep warm renews the existing cached prompt prefix. Compact when idle summarizes the idle chat to use less context on resume. Both automatic policies are unavailable. Run `/compact` in the active chat for manual compaction.
 
 For live activity, first create a private event directory and generate the proposed project hook configuration.
 

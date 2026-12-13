@@ -11,6 +11,7 @@ interface Catalog {
 }
 
 interface Manifest {
+  $schema?: string;
   name: string;
   version: string;
 }
@@ -31,10 +32,14 @@ test("both marketplaces package Session Cockpit as a separate optional plugin", 
   });
   const codexManifest = await json<Manifest>(new URL("plugin.json", plugin));
   const claudeManifest = await json<Manifest>(new URL(".claude-plugin/plugin.json", claudePlugin));
+  expect(codexManifest.$schema).toBe("https://agent-plugins.org/schemas/1.0.0/plugin.schema.json");
   expect(codexManifest.name).toBe(slug);
   expect(claudeManifest.name).toBe(slug);
   expect(codexManifest.version).toBe(claudeManifest.version);
-  expect(await Bun.file(new URL("skills/session-cockpit/SKILL.md", plugin)).exists()).toBe(true);
+  const skill = await Bun.file(new URL("skills/session-cockpit/SKILL.md", plugin)).text();
+  for (const term of ["Observe", "Keep warm", "Compact when idle", "/compact"]) {
+    expect(skill).toContain(term);
+  }
   expect(await readdir(claudePlugin)).not.toContain("skills");
   expect(await Bun.file(new URL("hooks/hooks.json", plugin)).exists()).toBe(false);
   const hooks = new URL("hooks/hooks.json", claudePlugin);

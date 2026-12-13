@@ -17,6 +17,9 @@ func RunCodexObserve(ctx context.Context, subcommand string, args []string, inpu
 	flags.SetOutput(output)
 	flags.Usage = func() {
 		_, _ = fmt.Fprintln(output, "Session Cockpit opens a read-only view of the selected Codex chat.")
+		_, _ = fmt.Fprintln(output, "Observe is the default and makes no automatic model requests.")
+		_, _ = fmt.Fprintln(output, "Keep warm renews the existing cached prompt prefix. Compact when idle summarizes the idle chat.")
+		_, _ = fmt.Fprintln(output, "Both automatic policies are unavailable. Use /compact in the active chat for manual compaction.")
 		_, _ = fmt.Fprintln(output, "Usage: vh-adlc cockpit [--codex path] [--events-dir path] <codex://threads/ID|hooks-config|record-hook>")
 		flags.PrintDefaults()
 	}
