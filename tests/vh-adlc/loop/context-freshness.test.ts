@@ -282,6 +282,55 @@ describe("a link target that climbs out of another link (implementation re-check
   });
 });
 
+describe("a symlink target with significant spaces (#313)", () => {
+  test.each([
+    ["a leading space", " rules.md"],
+    ["a trailing space", "rules.md "],
+  ])("a listed file links to a filename with %s and reports its content (AC-04)", (_name, target) => {
+    const { seed, clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["guide.md"]), "guide.md": "v1\n" });
+    link(seed, "guide.md", target);
+    const tip = advance({ [target]: "v2\n" });
+
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    const entry = byPath(json.freshness)["guide.md"];
+    expect(entry).toEqual({ path: "guide.md", state: "stale", read: `${tip}:${target}` });
+    expect(git(clone, "show", entry.read!)).toBe("v2");
+  });
+
+  const listedPath = "./guide/rules.md";
+  const targetDirectory = "manuals ";
+  const targetPath = `${targetDirectory}/rules.md`;
+
+  function linkedDirectory(listRule: boolean) {
+    const made = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"]), "AGENTS.md": "rules\n", [targetPath]: "v1\n" });
+    link(made.seed, "guide", targetDirectory);
+    made.advance(listRule ? { ".vh-adlc/loop.yaml": settings(["AGENTS.md", listedPath]) } : {});
+    git(made.clone, "pull", "-q", "--ff-only");
+    return made;
+  }
+
+  test("a directory replaces the listed file under the linked path (AC-05)", () => {
+    const { clone, advance } = linkedDirectory(true);
+    advance({ [targetPath]: null, [`${targetPath}/inner.md`]: "now a directory\n" });
+
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(byPath(json.freshness)[listedPath]).toEqual({ path: listedPath, state: "removed", read: null });
+  });
+
+  test("a missing local copy under the linked path has nothing to read (AC-06)", () => {
+    const { clone, advance } = linkedDirectory(false);
+    advance({ ".vh-adlc/loop.yaml": settings(["AGENTS.md", listedPath]) });
+    rmSync(join(clone, targetPath));
+
+    const { code, json } = context(clone, "--default-branch", "main");
+    expect(code).toBe(0);
+    expect(json.freshness.settings.state).toBe("stale");
+    expect(byPath(json.freshness)[listedPath]).toEqual({ path: listedPath, state: "edited", read: null, reason: ABSENT });
+  });
+});
+
 describe("export-ignore on the settings directory (implementation re-check R-3)", () => {
   test("a tip that marks .vh-adlc export-ignore reports the error and keeps the local list", () => {
     const { clone, advance } = fixture({ ".vh-adlc/loop.yaml": settings(["AGENTS.md"], undefined, ["local-lens"]), "AGENTS.md": "rules\n" });
