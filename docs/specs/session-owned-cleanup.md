@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "The owner accepted the reviewed scope for session-owned cleanup."
+status: in-progress
+status_description: "Implement the approved session-owned cleanup policy."
 issue: https://github.com/michielvha/vh-adlc/issues/317
+branch: fix/session-owned-cleanup
 goal: "An agent closing its work removes only resources its session created and no longer needs, while broader cleanup follows the repository cleanup permissions."
 covers:
   - plugins/vh-adlc/references/loop.md
