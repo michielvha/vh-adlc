@@ -65,6 +65,51 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-13 | R-1 | spec | `313021dbf9b55f422c5789634f67fbf0cd34bfff` | gpt-6.2-sol | procedural | 0 blocking, 6 should-fix, 0 nit |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: covers, Scope, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: `docs/concepts/orchestration.md:188` still tells the orchestrator to run plain `vh-adlc clean` after the last merge. That command can remove matching files from other sessions even without flags (`internal/clean/clean.go:298` and `:341`). The AC-02 review list omits the guide, and `tests/vh-adlc/check.test.ts:936` and `:1153` pin the old wording.
+PROPOSAL: Include the orchestration guide and its contract test in `covers` and AC-02 proof. Check that the guide and the plugin's orchestration reference both direct the orchestrator to clean up only its own unneeded resources after the last merge.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Acceptance Criteria AC-02, Test Plan AC-02
+EVIDENCE: `plugins/vh-adlc/references/clean.md:13` and `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md:14` require a dry run with no failing finding before applying broader cleanup. The spec describes the preview but gives no pass condition for applying it. AC-02 could pass if the revised guidance tells an agent to proceed after a failed preview.
+PROPOSAL: Require an authorized dry run with the same cleanup flags and no failing finding before applying. Add a failed-preview case whose pass condition is that the agent reports the finding and stops before applying.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: covers, Scope, Test Plan, Tasks
+EVIDENCE: The planned edits change the plugin package. `tests/vh-adlc/check.test.ts:232` requires a version change when the package differs from `origin/main`, and `:175` requires both manifests to agree. Neither manifest is covered. The binary-lock script skips its version bump when the binary has not changed (`scripts/release/lock-binary.sh:29`), and the public guides publish through a separate website workflow (`.github/workflows/sync-website-docs.yml:3` and `:25`). The spec names neither delivery path, which `conventions/delivery.md:115` requires.
+PROPOSAL: Include both plugin manifests and the matching version bump in the plan. Name the marketplace and website delivery paths and specify how to verify that each publishes the revised instructions.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Acceptance Criteria AC-01, Test Plan AC-01
+EVIDENCE: `plugins/vh-adlc/references/loop.md:215` tells the agent to keep whatever a retry reuses, including images and caches, then remove it when the retry is dropped. It gives that instruction without checking who created the resource or whether another session still needs it. The proposed AC-01 proof can pass after the `vh-adlc clean` step is removed while this separate removal instruction remains.
+PROPOSAL: Apply the same ownership and dependency checks when a retry is dropped. Verify that closeout removes and reports disposable session-owned scratch, keeps resources needed by open work, and leaves another session's resources alone.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Acceptance Criteria AC-02 and AC-03, Test Plan AC-02
+EVIDENCE: The draft says a cleanup request “permits `--siblings`.” The current skill directs the agent to add it to both the dry run and the applied run when the user asks for cleanup (`plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md:19`). An implementation could treat the flag as optional on a general cleanup request and leave the manifest's eligible siblings behind.
+PROPOSAL: State that a general cleanup request includes `--siblings` on both runs under the existing manifest rules. Check that case alongside a session blocked on space that received no cleanup request.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-03
+EVIDENCE: `tests/vh-adlc/clean-siblings.test.ts:39` checks documentation strings. The listed Go selector omits `TestSiblingsFlag`, which observes preview and removal with and without the flag (`internal/clean/siblings_test.go:185`), and `TestCleanSiblingsFlag`, which checks CLI forwarding (`cmd/vh-adlc/clean_test.go:208`). It also omits the tests that observe applied Compose and kind cleanup (`internal/clean/compose_test.go:109` and `internal/clean/kind_test.go:128`). The listed checks could pass if the explicit apply paths stopped working.
+PROPOSAL: Add the existing CLI forwarding, sibling selection and positive Compose and kind apply tests to the AC-03 proof. Keep the existing dry-run and flag-omission checks.
 
 ## Sources
 
