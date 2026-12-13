@@ -46,7 +46,7 @@ func (h *fixtureHost) Submit(_ context.Context, expected HostState, request Rece
 }
 
 func (h *fixtureHost) Lookup(_ context.Context, request Receipt) (Resolution, error) {
-	result := Resolution{Binding: request.Binding, ID: request.ID, Outcome: h.outcome}
+	result := Resolution{Binding: request.Binding, ID: request.ID, Outcome: h.outcome, Warm: renewFixture(request.Warm)}
 	if h.fixResult != nil {
 		h.fixResult(&result)
 	}
@@ -56,7 +56,8 @@ func (h *fixtureHost) Lookup(_ context.Context, request Receipt) (Resolution, er
 func fixture(t *testing.T) (*Manager, string, *fixtureHost, *Controller, func() time.Time) {
 	t.Helper()
 	root := filepath.Join(t.TempDir(), "policy")
-	now := time.Now
+	anchor := time.Now().UTC()
+	now := func() time.Time { return anchor }
 	manager, err := Open(root, now)
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +68,7 @@ func fixture(t *testing.T) (*Manager, string, *fixtureHost, *Controller, func() 
 		state: HostState{
 			Binding: binding, Enabled: true, Installed: true, OwnerControl: true,
 			AtomicDispatch: true, Idle: true, IdlePeriod: 11, Revision: 9, CompactReady: true, WarmReady: true,
+			Warm: warmFixture(anchor),
 		},
 		vote: OwnerApproved,
 	}

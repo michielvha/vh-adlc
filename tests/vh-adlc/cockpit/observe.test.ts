@@ -41,6 +41,22 @@ describe("Observe session projection", () => {
     expect(view.agents).toEqual([]);
   });
 
+  test.each([
+    ["codex", /verified same-prefix renewal/],
+    ["claude", /authoritative cache expiry/],
+  ])("explains why Keep warm stays unavailable in %s even with cache counters", (host, reason) => {
+    const active = { ...selection(), host };
+    const view = observeSession(active, {
+      ...snapshot(active),
+      warmReady: true,
+      telemetry: { cacheRead: reading(30_592), cacheExpiry: reading(now + 60_000) },
+    }, now);
+    expect(view.policy.selected).toBe("Observe");
+    const option = view.policy.alternatives[0];
+    expect(option).toMatchObject({ name: "Keep warm", available: false });
+    expect(option.reason).toMatch(reason);
+  });
+
   test("keeps telemetry units, source, age, certainty and freshness independent", () => {
     const data = snapshot();
     const view = observeSession(selection(), data, now);

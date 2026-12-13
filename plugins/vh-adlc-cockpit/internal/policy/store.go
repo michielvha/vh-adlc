@@ -169,7 +169,8 @@ func (s *store) load() (ledger, error) {
 		for i, receipt := range log.Receipts {
 			if !receipt.valid() || key != receipt.key() || !identifier.MatchString(receipt.ID) ||
 				receipt.IdlePeriod == 0 || receipt.IdlePeriod > log.IdlePeriod ||
-				(receipt.Policy != Compact && receipt.Policy != KeepWarm) {
+				(receipt.Policy != Compact && receipt.Policy != KeepWarm) ||
+				(receipt.Policy == KeepWarm && !receipt.Warm.valid()) {
 				return ledger{}, ErrState
 			}
 			switch receipt.Outcome {
@@ -187,6 +188,10 @@ func (s *store) load() (ledger, error) {
 }
 
 func (s *store) save(data ledger) error {
+	body, err := json.Marshal(data)
+	if err != nil || len(body) > maxStateSize {
+		return ErrState
+	}
 	dir, err := s.root.Open(".")
 	if err != nil {
 		return err
@@ -198,7 +203,7 @@ func (s *store) save(data ledger) error {
 		return err
 	}
 	defer func() { _ = s.root.Remove(tempName) }()
-	err = json.NewEncoder(temp).Encode(data)
+	_, err = temp.Write(body)
 	if err == nil {
 		err = temp.Sync()
 	}

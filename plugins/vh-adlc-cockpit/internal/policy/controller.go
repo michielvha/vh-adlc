@@ -65,6 +65,7 @@ type HostState struct {
 	// Revision changes on a relevant host-state transition. IdlePeriod
 	// advances on new user activity and survives a controller restart.
 	Revision, IdlePeriod uint64
+	Warm                 RenewalWindow
 }
 
 func (s HostState) qualified(binding Binding, mode Mode) bool {
@@ -92,12 +93,14 @@ type Receipt struct {
 	IdlePeriod uint64
 	ExpiresAt  time.Time
 	Outcome    Outcome
+	Warm       RenewalWindow `json:"warm,omitzero"`
 }
 
 type Resolution struct {
 	Binding
 	ID      string
 	Outcome Outcome
+	Warm    RenewalResult
 }
 
 // Host is implemented by a qualified native adapter. Inspect and Lookup read
@@ -282,6 +285,13 @@ func (c *Controller) Dispatch(ctx context.Context) error {
 		Binding: c.binding, ID: rand.Text(), Policy: c.consent.Policy,
 		IdlePeriod: state.IdlePeriod, ExpiresAt: c.consent.ExpiresAt, Outcome: Pending,
 	}
+	if receipt.Policy == KeepWarm {
+		if !state.Warm.due(m.now()) {
+			return ErrPreflight
+		}
+		receipt.Warm = state.Warm
+		receipt.ExpiresAt = earlier(receipt.ExpiresAt, state.Warm.deadline())
+	}
 	prepared, err := previous.reserve(receipt)
 	if err != nil {
 		return err
@@ -326,6 +336,10 @@ func (c *Controller) Reconcile(ctx context.Context) error {
 	if err != nil || result.Binding != pending.Binding || result.ID != pending.ID ||
 		(result.Outcome != Completed && result.Outcome != Failed) {
 		return ErrUnresolved
+	}
+	if pending.Policy == KeepWarm && (result.Outcome != Completed || !pending.Warm.renewed(result.Warm)) {
+		result.Outcome = Failed
+		c.expire()
 	}
 	entry.Receipts = slices.Clone(entry.Receipts)
 	entry.Receipts[len(entry.Receipts)-1].Outcome = result.Outcome
