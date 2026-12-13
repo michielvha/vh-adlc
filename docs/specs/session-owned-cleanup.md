@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "The owner decided the cleanup scope in #305. This draft records the change and its verification before implementation."
+status: planned
+status_description: "The owner accepted the reviewed scope for session-owned cleanup."
 issue: https://github.com/michielvha/vh-adlc/issues/317
 goal: "An agent closing its work removes only resources its session created and no longer needs, while broader cleanup follows the repository cleanup permissions."
 covers:
@@ -74,6 +74,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-13 | R-1 | spec | `313021dbf9b55f422c5789634f67fbf0cd34bfff` | gpt-6.2-sol | procedural | 0 blocking, 6 should-fix, 0 nit |
+| 2026-12-13 | R-1 | spec | `f8200c23cad15da8aa8e037e3541cb07b8ec0d05` | n/a | n/a | accepted by owner |
 
 ### R-1
 
