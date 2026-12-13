@@ -39,9 +39,14 @@ test("closeout keeps open work and removes only disposable session-owned resourc
 test("workstream closeout uses session ownership in both guides", () => {
   const closeout = flat(section(read("docs/concepts/orchestration.md"), "## Close-out"));
   const reference = flat(read("plugins/vh-adlc/references/orchestrate.md"));
-  expect(closeout).toContain("the orchestrator removes only what it created");
-  expect(closeout).not.toContain("`vh-adlc clean`");
-  expect(reference).toContain("remove only what the orchestrator created");
+  expect(closeout).toContain("the orchestrator removes only what it created and no open work needs");
+  expect(closeout).toContain("reports what it removed and kept");
+  expect(closeout).not.toContain("`vh-adlc clean");
+  const rule = reference.slice(reference.indexOf("After the workstream's last merge"));
+  const cleanup = rule.split("## Project procedure section")[0];
+  expect(cleanup).toContain("remove only what the orchestrator created and no open work needs");
+  expect(cleanup).toContain("Report what it removed and kept");
+  expect(cleanup).not.toContain("`vh-adlc clean");
 });
 
 test("the maintenance procedure puts run paths where the loop puts scratch", () => {
@@ -85,4 +90,10 @@ test("the clean skill, the CLI reference and the workflows guide describe --sibl
   expect(workflows).toContain("`--siblings`");
   expect(workflows).toContain("beside the repository");
   expect(workflows).toContain(CHECK);
+});
+
+test("the operations guide stops before applying a failed preview", () => {
+  const operation = flat(section(read("docs/reference/operations.md"), "### vh-adlc-clean"));
+  expect(operation).toContain("applies with the same cleanup flags only after the dry run answers without a failing finding");
+  expect(operation).toContain("If the dry run has a failing finding, it reports it and stops");
 });

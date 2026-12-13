@@ -343,7 +343,7 @@ Frees the space that killed runs left behind.
 | --- | --- |
 | Use it when | You ask for cleanup, or a session is blocked because `/tmp` is full. |
 | You give | The request; name Compose projects or kind clusters if those should go too. |
-| It changes | It runs `vh-adlc clean --dry-run`, shows the plan, then removes `/tmp` entries and the project's temp root that the built-in rules and `.vh-adlc/cleanup.yaml` declare, and when you asked for cleanup, the old entries beside the repository that its `siblings` rules match. `--compose` and `--kind` only when you ask. |
-| It stops | It never deletes anything by hand outside that plan. What it keeps, you decide. |
+| It changes | It runs `vh-adlc clean --dry-run`, shows the plan, and applies with the same cleanup flags only after the dry run answers without a failing finding. It removes entries in `/tmp` and the project's temp root that the built-in rules or `.vh-adlc/cleanup.yaml` match. A cleanup request adds `--siblings`. Each of `--compose` and `--kind` requires a request for that flag. |
+| It stops | If the dry run has a failing finding, it reports it and stops. What it keeps, you decide. |
 
 See [host cleanup](cli.md#host-cleanup) in the CLI reference.
