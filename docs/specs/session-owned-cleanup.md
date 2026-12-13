@@ -13,6 +13,12 @@ covers:
   - docs/reference/cli.md
   - docs/user-guides/workflows.md
   - tests/vh-adlc/clean-siblings.test.ts
+  - plugins/vh-adlc/references/orchestrate.md
+  - docs/concepts/orchestration.md
+  - tests/vh-adlc/check.test.ts
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+  - .github/workflows/sync-website-docs.yml
 ---
 
 # Plan: Keep end-of-session cleanup scoped to the session
@@ -31,31 +37,33 @@ The [clean planner](../../internal/clean/clean.go#L298-L355) selects entries usi
 
 ## Scope
 
-Update the end-of-session instructions, cleanup permission references, affected user guides and the contract test that currently requires the broader cleanup step. Keep the existing CLI, manifest, flags, planner and reporting behavior.
+Update the closeout instructions, cleanup permissions, orchestration guidance, affected user guides and their contract tests. Increment the plugin patch version in both manifests. The existing CLI, manifest, flags, planner and reporting behavior remain the compatibility baseline.
 
 ## Design
 
-Keep the loop's direct removal of session-created resources and its final report of what was removed or kept. A session keeps resources its open work still depends on and leaves resources from other sessions alone. Remove the automatic repository cleanup dry run and execution from closeout.
+When a session closes or drops a retry, it removes only disposable resources it created. It keeps resources that open work still needs and leaves resources from other sessions alone. At closeout it reports what it removed and what it kept. The same rule applies to the orchestrator after the workstream's last merge. Remove the automatic repository cleanup preview and execution from closeout.
 
-The permissions reference and the clean skill continue to allow plain `vh-adlc clean` on a user cleanup request or when the session is blocked on space. A user cleanup request permits `--siblings` under the existing manifest rules. `--compose` and `--kind` require the user's explicit request for each flag. A dry run previews candidates under the applicable scope. Closeout and dry-run results grant no additional permissions. The public guides describe these same rules.
+Use the broader command when the user requests cleanup or the session is blocked on space. A cleanup request includes `--siblings` under the existing manifest rules. A session blocked on space alone uses plain cleanup. Each of `--compose` and `--kind` requires the user's request for that flag. Use the same authorized cleanup flags in the preview and applied run. Apply only after a dry run answers without a failing finding. If the preview fails, report the finding and stop before applying. The preview grants no additional permission.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: At closeout the loop tells the agent to remove only what this session created and no longer needs, to report what it and its open work kept, and to perform no repository-wide cleanup command as a closeout step.
-- [ ] AC-02: The cleanup references, skill and public guides describe the same scope as the loop and preserve the existing user-request and blocked-on-space permissions for broader cleanup, including the permissions for each optional flag.
+- [ ] AC-01: At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
+- [ ] AC-02: The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
 - [ ] AC-03: Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
+- [ ] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Update the existing closeout assertion in `tests/vh-adlc/clean-siblings.test.ts` first. On an archive of the cited commit, the new assertion observed that the loop contains the existing session-ownership instruction and failed because the next step invokes `vh-adlc clean`. Run the revised test against the candidate and verify the removal and reporting instructions remain. |
-| AC-02 | Review the linked authority, clean reference, clean skill, concepts, installation, CLI and workflow guide together. Check the user-request, blocked-on-space, sibling, Compose and kind cases and run `bun test tests/vh-adlc/clean-siblings.test.ts`. |
-| AC-03 | Retain sibling command and manifest compatibility checks in the Bun suite. Run `go test ./internal/clean -run '^Test(CleanDryRunChangesNothing\|ComposeNeedsItsFlag\|ComposeDryRun\|KindNeedsItsFlag\|KindDryRun\|PlanFiles)$' -count=1` with fixture files and fake engines. Compare the candidate diff to confirm the CLI and planner are untouched. |
+| AC-01 | Update the closeout assertions in `tests/vh-adlc/clean-siblings.test.ts` and `tests/vh-adlc/check.test.ts` first. The earlier preview and apply commands and the unqualified retry-removal instruction should fail the new assertions. Exercise the guidance with disposable scratch that this session owns, an owned resource an open retry needs, and a resource another session owns. Check that closeout reports removal of the first, reports keeping the second, and leaves the third alone. Check the same ownership and dependency rules when a retry is dropped. |
+| AC-02 | Review the linked authority, clean reference, clean skill, concepts, installation, CLI and workflow guide together. Check a general cleanup request with siblings, a session blocked on space alone, each explicitly requested engine flag, and a failed preview that is reported without an applied run. Verify that every applied case carries the preview's authorized cleanup flags. Run both Bun contract suites. |
+| AC-03 | In the Bun cleanup suite retain the command and manifest compatibility checks. Run `go test ./internal/clean -run '^Test(CleanDryRunChangesNothing\|ComposeNeedsItsFlag\|ComposeDryRun\|ComposeRemovesAbandonedProject\|KindNeedsItsFlag\|KindDryRun\|KindDeletesOnlyAnEndedCluster\|PlanFiles\|SiblingsFlag)$' -count=1` and `go test ./cmd/vh-adlc -run '^TestCleanSiblingsFlag$' -count=1` with fixture files and fake engines. Compare the candidate diff to confirm the CLI and planner are untouched. |
+| AC-04 | Run the manifest agreement and package version checks. Before merge, run a marketplace install or update from the exact candidate in disposable Codex and Claude profiles. In a separate website checkout point the documented docs input at the candidate and run the site's `bun run build` and relevant docs browser checks. After merge, verify the released plugin version and installed guidance from the product marketplace. Confirm the product docs-sync dispatch and website production deploy report the product merge SHA, then open the live cleanup and orchestration pages and check the new guidance. |
 
 ## Tasks
 
-None yet. After acceptance, make the closeout test fail first and update the guidance in one change.
+None yet. After acceptance, make the contract assertions fail first, then update the guidance and bump both plugin manifests. Verify the marketplace package and website build during delivery.
 
 ## Open Questions
 
