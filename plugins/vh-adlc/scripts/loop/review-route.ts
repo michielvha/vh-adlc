@@ -335,7 +335,11 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   if (found.length !== 1) return { reply, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
   const models = new Set<string>();
   for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
-    for (const match of line.matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
+    let event: { type?: string; payload?: { model?: unknown } } | null;
+    try { event = JSON.parse(line); } catch { continue; }
+    if (event?.type !== "turn_context") continue;
+    const model = event.payload?.model;
+    if (typeof model === "string" && model.length > 0) models.add(model);
   }
   if (models.size !== 1) return { reply, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
   return { reply, model: [...models][0] };

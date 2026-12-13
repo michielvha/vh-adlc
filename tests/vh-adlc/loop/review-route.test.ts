@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { pagesStub } from "./pages-stub";
 
@@ -251,6 +251,31 @@ printf '%s\\n' '{"type":"turn.completed"}'
       prompt: "p", scratch: [], timeoutMs: 10_000, env: { HOME: home } });
   }
   const homeDir = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-home-"))); made.push(dir); return dir; };
+
+  const reviewTurn = (model: string) => ({ type: "turn_context", payload: { model } });
+  const approvalEvent = { type: "event_msg", payload: { model: "codex-auto-review" } };
+
+  function attestLog(events: unknown[]) {
+    const home = homeDir(), thread = crypto.randomUUID();
+    const sessions = join(home, ".codex", "sessions");
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`),
+      events.map(event => JSON.stringify(event)).join("\n"));
+    return codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+  }
+
+  test("the reviewer model comes from the turn context, independent of the approval checker", () => {
+    expect(attestLog([reviewTurn("gpt-6.2-sol"), approvalEvent]).model).toBe("gpt-6.2-sol");
+  });
+
+  test("an approval checker without a review turn cannot attest a model", () => {
+    expect(attestLog([approvalEvent]).error).toContain("no model");
+  });
+
+  test("different review-turn models still leave attestation ambiguous", () => {
+    expect(attestLog([reviewTurn("gpt-6.2-sol"), reviewTurn("gpt-6.1-sol"), approvalEvent]).error)
+      .toContain("several models");
+  });
 
   routed("a session log that records the requested model lets a MODEL: unknown reply be stored, recording the attested model", async () => {
     const { root, commit } = repository(), home = homeDir();
