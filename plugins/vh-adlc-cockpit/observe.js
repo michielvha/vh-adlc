@@ -15,6 +15,7 @@ export const activityLabels = Object.freeze({
   "waiting-permission": "Waiting for permission",
   completed: "Completed",
   failed: "Failed",
+  stopped: "Stopped",
   unknown: "Unknown",
 });
 
@@ -91,7 +92,7 @@ function agentActivity(node, capturedAt, now) {
   const startedAt = observedAt !== null && isTime(node.startedAt) && node.startedAt <= observedAt ? node.startedAt : null;
   const endedAt = startedAt !== null && isTime(node.endedAt) && node.endedAt >= startedAt &&
     node.endedAt <= observedAt ? node.endedAt : null;
-  const terminal = node.state === "completed" || node.state === "failed";
+  const terminal = node.state === "completed" || node.state === "failed" || node.state === "stopped";
   const stale = observedAt !== null && now - observedAt >= readingMaxAge;
   const state = observedAt !== null && (!stale || terminal) && isActivity(node.state)
     ? node.state : "unknown";

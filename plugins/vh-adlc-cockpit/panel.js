@@ -92,10 +92,10 @@ function policyView(policy) {
   return node;
 }
 
-function treeView(binding, agents) {
+function treeView(binding, agents, pinned) {
   const node = section("Agent tree", "cockpit-tree");
   const root = el("ul", "tree");
-  const chat = el("li", "tree-root", "Current chat");
+  const chat = el("li", "tree-root", pinned ? "Pinned chat" : "Current chat");
   root.append(chat);
   node.append(root);
   if (!agents.length) {
@@ -162,7 +162,7 @@ function timelineView(agents) {
   return node;
 }
 
-export function renderObserve(root, { binding, telemetry, agents, policy }) {
+export function renderObserve(root, { binding, telemetry, agents, policy }, { pinned = false } = {}) {
   const header = el("header", "cockpit-header");
   header.append(el("h1", "", "Session Cockpit"));
   if (binding.status !== "bound") {
@@ -174,8 +174,15 @@ export function renderObserve(root, { binding, telemetry, agents, policy }) {
   const source = el("div", "binding");
   const host = Object.hasOwn(hosts, binding.host) ? hosts[binding.host] : binding.host;
   source.append(el("span", "", host), el("code", "", binding.sessionId));
+  if (pinned) source.append(el("span", "", "Pinned to this chat"));
   header.append(source);
   const activity = el("div", "activity-layout");
-  activity.append(treeView(binding, agents), timelineView(agents));
-  root.replaceChildren(header, telemetryView(telemetry), policyView(policy), activity);
+  activity.append(treeView(binding, agents, pinned), timelineView(agents));
+  const telemetrySection = telemetryView(telemetry);
+  const policySection = policyView(policy);
+  if (pinned) {
+    root.replaceChildren(header, activity, telemetrySection, policySection);
+  } else {
+    root.replaceChildren(header, telemetrySection, policySection, activity);
+  }
 }

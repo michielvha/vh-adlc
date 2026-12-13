@@ -51,3 +51,60 @@ To remove the helper, revoke its Screen Recording permission in macOS and remove
 From the repository root, run `bun test tests/vh-adlc/cockpit`. The Observe fixture uses a fixed clock and two synthetic chats. It checks missing, expired and foreign bindings, removes disconnected agents and keeps metric sources, age and confidence visible.
 
 With the site's locked Playwright dependencies and browser binaries installed, run `node tests/vh-adlc/cockpit/observe-browser.mjs`. The script starts and closes its own loopback server and exercises both Chromium and Firefox at 320 by 568 and 960 by 800. It uses keyboard controls to switch and reconnect, checks expiry and overflow, and fails on browser errors. Set `COCKPIT_BROWSER_ARTIFACTS` to an output directory to keep screenshots. The chat controls are part of the fixture. The desktop trials use native chat controls.
+
+To run the Claude Observe adapter through the installed mod test runner, stage it in a temporary directory from the repository root.
+
+```bash
+trial_dir=$(mktemp -d)
+mkdir -p "$trial_dir/.claude-plugin" "$trial_dir/hooks"
+cp tests/vh-adlc/cockpit/claude-pane/manifest.json "$trial_dir/.claude-plugin/plugin.json"
+cp tests/vh-adlc/cockpit/claude-pane/hooks/hooks.json "$trial_dir/hooks/"
+cp plugins/vh-adlc-cockpit/claude.js "$trial_dir/hooks/register.js"
+cp plugins/vh-adlc-cockpit/observe.js "$trial_dir/hooks/"
+cp tests/vh-adlc/cockpit/claude-observe.fixture.ts "$trial_dir/observe.test.ts"
+claude plugin test "$trial_dir"
+```
+
+The test runner supplies synthetic host data and draws the desktop render surface. It checks telemetry, child activity and a chat switch during a read. The live desktop journey also checks that the composer stays available.
+
+The Codex launcher accepts the exact link from **Copy chat deep link**. It verifies the thread with the installed App Server and prints a short-lived URL for the in-app browser. The panel is pinned to that thread. An App Server that only reads the stored thread leaves live activity unavailable.
+
+To check the launcher using two disposable native threads, build it from the repository root and pass their independently observed IDs to the browser check. The check opens and stops both launcher processes.
+
+```bash
+trial_dir=$(mktemp -d)
+go build -o "$trial_dir/codex-observe" ./plugins/vh-adlc-cockpit/cmd/codex-observe
+node tests/vh-adlc/cockpit/codex-launch.mjs "$trial_dir/codex-observe" "$codex_cli" "$thread_a" "$thread_b"
+```
+
+The browser check injects hook metadata for each disposable thread through the recorder process. It verifies running, permission wait, completion, and reload, while a second thread's event stays out of the selected pane. These events exercise the renderer and recorder. The native trial must still observe hooks emitted by the desktop session.
+
+For the native hook trial, generate the hook definitions in a new disposable project's `.codex/hooks.json`. Use the same short, private event directory for the hooks and the manually opened launcher.
+
+```bash
+project=$(mktemp -d /tmp/vh-cockpit-project.XXXXXXXX)
+events=$(mktemp -d /tmp/vh-cp.XXXXXXXX)
+git -C "$project" init -q
+mkdir "$project/.codex"
+node tests/vh-adlc/cockpit/codex-hook-config.mjs "$trial_dir/codex-observe" "$events" > "$project/.codex/hooks.json"
+"$trial_dir/codex-observe" -codex "$codex_cli" -events-dir "$events" "$native_chat_link"
+```
+
+The Codex hook review shows the exact recorder command before any hook runs. The recorder forwards session and child identifiers, model names, and activity to the open panel over a private local socket. When the panel closes, the launcher removes the socket. The recorder keeps no event history. Permission requests without a host-provided child identifier supply only root activity.
+
+After the owner approves the disposable project's hooks, `codex-live-trial.py` can verify one live child through the bundled App Server while the desktop is locked. Use a disposable thread with a name beginning with `Session Cockpit probe ` and a matching project folder. The script starts one read-only test turn and reports only observed states and receipt counts. With `--permission-wait`, it selects client review and declines the fixture's command request.
+
+```bash
+python3 tests/vh-adlc/cockpit/codex-live-trial.py \
+  --launcher "$trial_dir/codex-observe" --codex "$codex_cli" \
+  --events "$events" --project "$project" --thread "$thread_id"
+```
+
+## Live Observe evidence from December 13, 2026
+
+The desktop trials used ChatGPT `26.1123.92249` with Codex `0.173.0-alpha.4.1` and Claude `19.9903.1` with its Code engine `2.1.345`. Both ran in named, disposable local chats. The Claude adapter was loaded from the workspace-local test marketplace.
+
+- **Codex.** Open a viewer from each test chat's **Copy chat deep link**. Use the same private event directory in both viewers and in the approved fixture hooks. Ask the first chat to spawn one worker that returns a phrase without tools. Its panel showed the child running and completing. The second chat opened with an empty agent tree. Set only that test chat to **Ask for approval**, then ask one child to request permission through `exec_command` for exactly `/usr/bin/true`. With the card open, the panel showed **Waiting for permission** on the child row. Deny the request and verify that the child finishes. The bundled App Server trial also exercised the request and denial with a recorded native spawn receipt. The Chromium check verifies that a 420-pixel-wide view shows the live child without scrolling and preserves the exact thread and child status on reload.
+- **Claude.** Within the test project, create two local Code sessions. Open `/session-cockpit` from the native command picker in both. In the first, ask one general-purpose child to return a short phrase without tools. The native pane showed the child running and completing. The second pane opened with a different ID and an empty child tree. In the disposable project's local settings, add `Bash(/usr/bin/true)` to `permissions.ask`. Ask a single child to request that command and leave the approval card open long enough to verify **Waiting for permission**. Deny the fixture request and verify **Stopped**. Return to the first chat, then close and reopen the pane in the second chat. `macos/verify-pane-ids.sh` matched both captured panes to independent session IDs through the switch and reconnect. At a window size of 780 by 700, the session ID, status and composer stayed visible. The native pane distinguished estimated cache expiry, stale readings, and unavailable values.
+
+The standalone Codex viewer can verify its thread and display live hook metadata while connected. The installed Codex build did not expose context usage, cache counts, cache expiry, or plan windows to this viewer. Those rows display **Unavailable**. A new launcher connection starts with an empty activity history. Observe remains selected on both hosts.
