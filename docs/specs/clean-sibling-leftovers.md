@@ -236,7 +236,7 @@ as for `--compose` and `--kind`; `references/loop.md`'s end-of-work cleanup runs
       `--siblings` from an older one.
       Evidence: `bun test tests/vh-adlc/clean-siblings.test.ts` (Bun 1.4.5) after T22: 5 pass. The loop and maintenance sentences are in place and the loop names no container engine of a run's own; the clean reference, clean skill, CLI reference and workflows guide describe the section, the flag, both triggers for passing it, and the binary check `vh-adlc clean --dry-run --siblings`, which the locked 0.49.0 binary answers with `usage`.
 - [x] AC-08: Both plugin manifests carry the same new version, newer than the default branch's.
-      Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), after merging main at `96176c75`: all pass; both manifests `0.54.0`, main `0.53.0`.
+      Evidence: `bun test tests/vh-adlc/check.test.ts` (Bun 1.4.5), after merging main at `96176c75`: all pass; both manifests `0.54.0`, main `0.53.1`.
 - [x] AC-09: A candidate replaced between plan and removal is kept with reason `changed`, and the
       replacement is untouched.
       Evidence: `go test -count=1 -run TestSiblingsChanged -v ./internal/clean`, `8b0d9413`, pass: a sibling swapped for a new folder between plan and removal is kept `changed` and the new folder keeps its file.
