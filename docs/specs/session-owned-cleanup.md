@@ -73,6 +73,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T1 `plugins/vh-adlc/references/{loop,clean,authority,orchestrate}.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/{concepts,get-started,reference,user-guides}/`, `tests/vh-adlc/{clean-siblings,check}.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - add and run the contract assertions before changing the guidance, then verify both Bun suites, the existing Go cleanup behavior, both plugin manifests and the candidate website as specified in the Test Plan (AC-01, AC-02, AC-03, AC-04)
   Evidence: The focused cleanup contract initially failed four assertions. Both Bun suites passed 103 tests after the follow-up, ten targeted Go tests passed, and the website build and twelve browser checks passed. Native marketplace installation and production publication remain delivery checks.
 
+- [ ] T2 `docs/reference/operations.md`, `tests/vh-adlc/clean-siblings.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - verify the operations guide's engine-flag scope and the incremented package version against current main, then rebuild and check the published guidance in the website preview (AC-02, AC-04)
+
 ## Open Questions
 
 None.
