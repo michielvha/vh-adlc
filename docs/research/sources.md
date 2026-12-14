@@ -29,6 +29,10 @@ The upstream accountant reads local Claude Code, Codex and Pi logs. It estimates
 | [Matt Pocock, handoff](https://github.com/mattpocock/skills/blob/main/skills/productivity/handoff/SKILL.md) | Prior art for a Markdown handoff that points to existing evidence. | [Portable session handoff spec](../specs/portable-session-handoff.md#sources) |
 | [Matt Pocock, domain-modeling](https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md) | Prior art for checking shared terms against code and project documentation. | [Shared domain terminology spec](../specs/shared-domain-terminology.md#sources) |
 | [Mortitech Cockpit](https://github.com/mortitech/agent-plugins/tree/a06bbe0faa272bf4162fe9d7d887634a56979147/cockpit) | Design reference for the in-session panel, agent tree and opt-in cache renewal. | [Session Cockpit spec](../specs/session-cockpit.md#sources) |
+| [Humanizer](https://github.com/blader/humanizer) | The shared prose editing guide used for reader-facing vh-adlc output. | [Personal development loop, D-28](../specs/personal-development-loop.spec.md#owner-decisions) |
+| [Anthropic's multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) | Briefs that give each worker an objective, output format and boundaries, and scale delegation to the task. | [Workstream orchestration spec](../specs/workstream-orchestration.md#sources) |
+| [Magentic-One](https://arxiv.org/abs/2411.04468) | Durable plans, progress records and replanning when a session stalls. | [Workstream orchestration spec](../specs/workstream-orchestration.md#sources) |
+| [Towards a Science of Scaling Agent Systems](https://arxiv.org/abs/2512.08296) and [Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) | Evidence considered when limiting delegation and coordination overhead in workstreams. | [Workstream orchestration spec](../specs/workstream-orchestration.md#sources) |
 
 ## Sources to recover
 
