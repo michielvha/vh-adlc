@@ -50,12 +50,14 @@ Use the broader command when the user requests cleanup or the session is blocked
 
 - [ ] AC-01: At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
   Evidence: The closeout and orchestration assertions failed against the earlier guidance and passed on the candidate. The stronger assertions cover ownership, open-work retention and removal reporting in both orchestration guides. The session scenario for closeout and a dropped retry still needs an observed run.
-- [x] AC-02: The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
+- [ ] AC-02: The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
   Evidence: Both Bun contract suites passed. Compared the authority, skill, reference and public guides for a cleanup request, a space blocker, individual engine flags and a failed preview.
+  Evidence: R-2 returned not met. The review record gives the failing case.
 - [x] AC-03: Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
   Evidence: Nine targeted clean package tests and one CLI forwarding test passed with a short, canonical scratch path. The candidate changes no Go code, command flags or manifest rules.
-- [x] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
+- [ ] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
   Evidence: Plugin metadata checks passed with both manifests at 0.54.3 after the 0.54.2 merge. The website built from the refreshed docs and 12 Chromium and Firefox tests passed, including the revised operations, workflow and orchestration guidance.
+  Evidence: R-2 returned not met. The review record gives the failing case.
 
 ## Test Plan
 
@@ -81,6 +83,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-13 | R-1 | spec | `313021dbf9b55f422c5789634f67fbf0cd34bfff` | gpt-6.2-sol | procedural | 0 blocking, 6 should-fix, 0 nit |
 | 2026-12-13 | R-1 | spec | `f8200c23cad15da8aa8e037e3541cb07b8ec0d05` | n/a | n/a | accepted by owner |
+| 2026-12-14 | R-2 | implementation | `0be4837c65b920d51b0791748e0f24af76675c81` | gpt-6.2-sol | procedural | 2 met, 2 not met; 2 should-fix |
 
 ### R-1
 
@@ -125,6 +128,38 @@ SEVERITY: should-fix
 WHERE: Test Plan AC-03
 EVIDENCE: `tests/vh-adlc/clean-siblings.test.ts:39` checks documentation strings. The listed Go selector omits `TestSiblingsFlag`, which observes preview and removal with and without the flag (`internal/clean/siblings_test.go:185`), and `TestCleanSiblingsFlag`, which checks CLI forwarding (`cmd/vh-adlc/clean_test.go:208`). It also omits the tests that observe applied Compose and kind cleanup (`internal/clean/compose_test.go:109` and `internal/clean/kind_test.go:128`). The listed checks could pass if the explicit apply paths stopped working.
 PROPOSAL: Add the existing CLI forwarding, sibling selection and positive Compose and kind apply tests to the AC-03 proof. Keep the existing dry-run and flag-omission checks.
+
+### R-2
+
+CRITERION: AC-01 At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
+VERDICT: met
+EVIDENCE: `bun test ./tests/vh-adlc/clean-siblings.test.ts ./tests/vh-adlc/check.test.ts --timeout 60000` passed all 103 tests at `0be4837c` against its merged base. The closeout assertions failed on the earlier guidance, and the retry assertion failed when I removed its ownership and dependency checks from a scratch copy. I followed the candidate guidance in three manual scratch scenarios covering session closeout, orchestration closeout and a dropped retry. Each report named the discarded file and the file kept for open work. Checksums confirmed that files needed by open work and files representing another session's resources stayed intact. The scenarios used disposable files and no repository-wide cleanup command.
+
+CRITERION: AC-02 The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
+VERDICT: not met
+EVIDENCE: Both Bun contract files passed at `0be4837c`. The clean reference, skill and authority table agree on `--siblings` for a general request, plain cleanup for a space blocker alone, and explicit authorization for each engine flag. The operations guide at `docs/reference/operations.md:345` asks users to name the specific Compose projects or kind clusters to remove. The candidate CLI returned `usage` when given a target name with either flag. Both flags act on all eligible manifest matches for their engine. The contract test at `tests/vh-adlc/clean-siblings.test.ts:95` checks the failed-preview instruction and misses the conflicting authorization guidance.
+
+CRITERION: AC-03 Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
+VERDICT: met
+EVIDENCE: At `0be4837c`, all nine selected `go test ./internal/clean` tests and `go test ./cmd/vh-adlc -run '^TestCleanSiblingsFlag$' -count=1 -v` passed uncached. They exercised dry-run immutability, sibling selection and removal with and without `--siblings`, CLI forwarding, and Compose and kind preview and apply behavior using fixture files and fake engines. The diff from the merged base contains no Go or cleanup manifest changes.
+
+CRITERION: AC-04 The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
+VERDICT: not met
+EVIDENCE: Both manifests at `0be4837c` agree on `0.54.3`, up from `0.54.2` at its merged base. The package-version test failed when rerun with the same candidate against upstream `main` at `5414b452`, which already carries `0.54.3` with different plugin contents. Fresh Codex and Claude marketplace installs from the exact candidate matched its manifests and cleanup guidance byte for byte. `bun run build` in website checkout `cf4492ec` rendered the revised operations, workflows and orchestration pages. The targeted rendering assertions passed in Chromium and Firefox. Firefox required process-local sandbox overrides, and its installation-page scroll assertion failed on both the candidate and the earlier docs. The candidate had yet to merge, so production publication remained unverified.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/session-owned-cleanup.md:7`, `docs/reference/operations.md:338`
+EVIDENCE: The candidate changes the operations guide's cleanup instructions and adds a contract check for them. The guide is absent from `covers`. A later change to that page alone can leave this review marked fresh because `internal/fresh/fresh.go:265` filters changes through `covers`.
+PROPOSAL: Include `docs/reference/operations.md` in the feature's covered paths.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/session-owned-cleanup.md`, Test Plan AC-04, `.github/workflows/sync-website-docs.yml:29`
+EVIDENCE: The post-merge check calls for the product merge SHA. The dispatch passes no product SHA, and the website workflow at `cf4492ec` checks out product `main` when its job starts. If another merge lands first, the website can verify and deploy that later revision, leaving the requested exact-merge check without evidence. [Website workflow at cf4492ec](https://github.com/vhco-pro/vh-adlc-site/blob/cf4492ec8ba86cd7faa5d068cf4a5fa94cd64fb2/.github/workflows/docs-site.yml#L32-L45)
+PROPOSAL: Pass the triggering product SHA to the website workflow and use it for the docs checkout on product-triggered runs.
 
 ## Sources
 
