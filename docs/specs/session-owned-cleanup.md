@@ -48,8 +48,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 
 ## Acceptance Criteria
 
-- [ ] AC-01: At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
-  Evidence: The closeout and orchestration assertions failed against the earlier guidance and passed on the candidate. The stronger assertions cover ownership, open-work retention and removal reporting in both orchestration guides. The session scenario for closeout and a dropped retry still needs an observed run.
+- [x] AC-01: At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
+  Evidence: The closeout and orchestration assertions failed against the earlier guidance and passed on the candidate. The stronger assertions cover ownership, open-work retention and removal reporting in both orchestration guides. R-2 observed all three scratch scenarios. I repeated the manual checks for session closeout, workstream closeout and a dropped retry. Only the disposable file was removed. SHA-256 confirmed both retained files stayed intact.
 - [ ] AC-02: The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
   Evidence: Both Bun contract suites passed. Compared the authority, skill, reference and public guides for a cleanup request, a space blocker, individual engine flags and a failed preview.
   Evidence: R-2 returned not met. The review record gives the failing case.
@@ -73,7 +73,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T1 `plugins/vh-adlc/references/{loop,clean,authority,orchestrate}.md`, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `docs/{concepts,get-started,reference,user-guides}/`, `tests/vh-adlc/{clean-siblings,check}.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - add and run the contract assertions before changing the guidance, then verify both Bun suites, the existing Go cleanup behavior, both plugin manifests and the candidate website as specified in the Test Plan (AC-01, AC-02, AC-03, AC-04)
   Evidence: The focused cleanup contract initially failed four assertions. Both Bun suites passed 103 tests after the follow-up, ten targeted Go tests passed, and the website build and twelve browser checks passed. Native marketplace installation and production publication remain delivery checks.
 
-- [ ] T2 `docs/reference/operations.md`, `tests/vh-adlc/clean-siblings.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - verify the operations guide's engine-flag scope and the incremented package version against current main, then rebuild and check the published guidance in the website preview (AC-02, AC-04)
+- [x] T2 `docs/reference/operations.md`, `tests/vh-adlc/clean-siblings.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - verify the operations guide's engine-flag scope and the incremented package version against current main, then rebuild and check the published guidance in the website preview (AC-02, AC-04)
+  Evidence: The engine-scope and package-version tests reproduced both failures before the edit. The corrected guidance and both 0.54.4 manifests passed 103 Bun tests against main at 5414b452. The updated website built and all 12 Chromium and Firefox documentation checks passed.
 
 ## Open Questions
 

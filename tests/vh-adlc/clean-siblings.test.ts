@@ -92,8 +92,11 @@ test("the clean skill, the CLI reference and the workflows guide describe --sibl
   expect(workflows).toContain(CHECK);
 });
 
-test("the operations guide stops before applying a failed preview", () => {
+test("the operations guide authorizes engine flags and stops after a failed preview", () => {
   const operation = flat(section(read("docs/reference/operations.md"), "### vh-adlc-clean"));
   expect(operation).toContain("applies with the same cleanup flags only after the dry run answers without a failing finding");
+  expect(operation).toContain("Ask for `--compose` or `--kind` by flag");
+  expect(operation).toContain("Each flag applies to all eligible matches for that engine");
+  expect(operation).not.toContain("name Compose projects or kind clusters");
   expect(operation).toContain("If the dry run has a failing finding, it reports it and stops");
 });
