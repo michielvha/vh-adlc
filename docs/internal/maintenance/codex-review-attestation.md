@@ -26,6 +26,22 @@ On the candidate, all 84 review-route tests passed with 199 assertions. All five
 
 ## Reviews
 
+### R-1
+
+Target: `59b406ca7fa741204ae07d5a3fa8f4ecac130aa1`
+Model: unknown
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
+
+The independent reviewer reproduced both failures against the base parser and passed all three
+attestation cases against the candidate. The reviewer passed all five manifest and marketplace
+checks. An existing HOME-unset fixture failed with an empty synthetic home and passed when
+rerun with a synthetic `.ssh` directory. The author observed all 84 review-route tests pass in
+one run.
+
 ## State
 
-Review pending.
+Locally complete. The independently reviewed source and Definition still match the candidate.
