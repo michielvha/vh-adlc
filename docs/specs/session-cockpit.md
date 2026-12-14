@@ -114,21 +114,21 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 ## Acceptance Criteria
 
 - [ ] AC-01: Users can open a graphical cockpit beside the current conversation in both Codex desktop and Claude Code desktop, keep the composer in view, and distinguish running, waiting and unknown child activity. Switching chats preserves an accurate session binding and isolates unrelated chat data.
-      Evidence: R-4 returned not verified.
+      Evidence: R-5 returned not verified.
 - [ ] AC-02: Users can inspect the current session's context, cache and policy capabilities with their source and age. Missing, estimated and stale values remain distinguishable. The child-agent tree and timeline stay readable when the pane gets narrower.
-      Evidence: R-4 returned not met.
+      Evidence: R-5 returned not verified.
 - [ ] AC-03: With Keep warm enabled, an eligible idle session receives a bounded, verified same-prefix renewal. Observe, an unqualified host or session, a failed renewal, and exhausted budgets result in no further automatic requests.
-      Evidence: R-4 returned untested.
+      Evidence: R-5 returned untested.
 - [ ] AC-04: With Compact when idle enabled, an eligible session is compacted once in the idle period and can continue its vh-adlc work. The user can inspect the status and recover native history.
-      Evidence: R-4 returned untested.
+      Evidence: R-5 returned untested.
 - [ ] AC-05: Only the explicitly selected session can be affected. Concurrent, busy, pending-approval, uncertain and unsupported sessions retain their correct state and receive no duplicate automatic action. Disable and uninstall stop future dispatch.
-      Evidence: R-4 returned untested.
+      Evidence: R-5 returned untested.
 - [ ] AC-06: The installed cockpit uses local session metadata, keeps policy changes under owner control, rejects unauthenticated or foreign-origin requests to any local renderer, and clears optional state on request. The core vh-adlc workflow and its permissions remain intact through cockpit install, upgrade and removal.
-      Evidence: R-4 returned untested.
+      Evidence: R-5 returned untested.
 - [ ] AC-07: Observe remains the default. An idle action is offered only when a matched comparison preserves work continuity and shows lower total usage or a faster first useful response than Observe. A faster action with higher usage stays off until the owner sees the measured time and usage differences and gives a separate, explicit opt-in for that session and policy. The cockpit explains unavailable results.
-      Evidence: R-4 returned untested.
+      Evidence: R-5 returned untested.
 - [ ] AC-08: The installed help and UI use the glossary terms with the same meaning, identify the two policies as alternatives and show a useful manual route when the host lacks a verified automatic control.
-      Evidence: R-4 returned not verified.
+      Evidence: R-5 returned not verified.
 
 ## Test Plan
 
@@ -179,6 +179,7 @@ None.
 | 2026-12-12 | R-2 | spec | `e451ba085013d2b6b65606ff49a6d4b5c29b2923` | n/a | n/a | accepted by owner |
 | 2026-12-13 | R-3 | implementation | `b5bf47a655675261603e0258fdead65f41b2a976` | gpt-6.2-sol | procedural | The Linux reviewer could not verify the native desktop checks. Five policy criteria lack native proof, and installed help omitted the policy names. |
 | 2026-12-13 | R-4 | implementation | `c0140e5c598526311aa0446798d0c07569516aff` | gpt-6.2-sol | procedural | The revised help passed. Desktop verification remains open, and policy availability lacked source and age. |
+| 2026-12-14 | R-5 | implementation | `7ee8edf4d9ec6279a640f7023f4c37df573c024c` | gpt-6.2-sol | procedural | The policy source and age regressions passed in the browser and Claude mod tests. Native desktop and automatic policy checks remain open. |
 
 ### R-1
 
@@ -356,6 +357,40 @@ EVIDENCE: The browser run showed Observe selected and explained the unavailable 
 CRITERION: AC-08 The installed help and UI use the glossary terms with the same meaning, identify the two policies as alternatives and show a useful manual route when the host lacks a verified automatic control.
 VERDICT: not verified
 EVIDENCE: The updated help checks failed against the earlier source and passed at the target. The built `vh-adlc cockpit --help` and the installed Codex 0.1.2 skill named all three modes and gave `/compact` guidance. The rendered browser fixture showed Observe selected, both alternatives unavailable and the manual command. The Linux reviewer environment lacked both desktop clients for the documented inspection of the installed help and panes.
+
+### R-5
+
+CRITERION: AC-01 Users can open a graphical cockpit beside the current conversation in both Codex desktop and Claude Code desktop, keep the composer in view, and distinguish running, waiting and unknown child activity. Switching chats preserves an accurate session binding and isolates unrelated chat data.
+VERDICT: not verified
+EVIDENCE: `codex-launch.mjs` passed in Chromium with two disposable threads from the real Codex App Server and injected child events. `claude plugin test` passed the simulated pane launch and chat switch. Neither desktop client was available to run the marketplace launch, composer placement and native chat switch checks.
+
+CRITERION: AC-02 Users can inspect the current session's context, cache and policy capabilities with their source and age. Missing, estimated and stale values remain distinguishable. The child-agent tree and timeline stay readable when the pane gets narrower.
+VERDICT: not verified
+EVIDENCE: `observe-browser.mjs` passed in Chromium and Firefox at widths of 320 and 960 pixels. The captures showed distinct missing, estimated and stale readings, the policy source and its one-second age, and readable tree and timeline layouts. The Claude mod render test showed policy source and age and cleared both during a chat switch. Both regressions failed when the prior renderers were restored in scratch copies. Neither desktop client was available for the native telemetry, resize and reconnect checks.
+
+CRITERION: AC-03 With Keep warm enabled, an eligible idle session receives a bounded, verified same-prefix renewal. Observe, an unqualified host or session, a failed renewal, and exhausted budgets result in no further automatic requests.
+VERDICT: untested
+EVIDENCE: `go test -mod=readonly -race -count=1 -v ./plugins/vh-adlc-cockpit/...` passed the renewal window, request cap and receipt validation checks. The fixture supplied the prefix identity and renewal receipt. The installed adapters offer no enabled path for checking a bounded renewal against the native session.
+
+CRITERION: AC-04 With Compact when idle enabled, an eligible session is compacted once in the idle period and can continue its vh-adlc work. The user can inspect the status and recover native history.
+VERDICT: untested
+EVIDENCE: The cockpit race suite passed the trigger, duplicate prevention, completion and history checks with a fixture host. `codex-compact-trial.py` submits a manual request directly to App Server. No check exercises automatic dispatch, displayed completion and recovery through the installed cockpit.
+
+CRITERION: AC-05 Only the explicitly selected session can be affected. Concurrent, busy, pending-approval, uncertain and unsupported sessions retain their correct state and receive no duplicate automatic action. Disable and uninstall stop future dispatch.
+VERDICT: untested
+EVIDENCE: The cockpit race suite passed exact-session, concurrent submission, preflight, lost acknowledgement, disable and removal checks. The fixture supplied the lifecycle signals and atomic submission check. Neither installed adapter can be armed for the due-action disable and uninstall scenarios.
+
+CRITERION: AC-06 The installed cockpit uses local session metadata, keeps policy changes under owner control, rejects unauthenticated or foreign-origin requests to any local renderer, and clears optional state on request. The core vh-adlc workflow and its permissions remain intact through cockpit install, upgrade and removal.
+VERDICT: untested
+EVIDENCE: The Go handler tests passed the credential, origin, expiry and read-only checks. Disposable Codex and Claude CLI profiles upgraded to cockpit 0.1.2 and retained the enabled core plugin after removal. The rebuilt binary returned the expected detached-checkout decision from `vh-adlc next`. Owner consent and reset ran only against the fixture, and the CLI lifecycle checks did not exercise a core workflow with its desktop permissions.
+
+CRITERION: AC-07 Observe remains the default. An idle action is offered only when a matched comparison preserves work continuity and shows lower total usage or a faster first useful response than Observe. A faster action with higher usage stays off until the owner sees the measured time and usage differences and gives a separate, explicit opt-in for that session and policy. The cockpit explains unavailable results.
+VERDICT: untested
+EVIDENCE: The browser fixture showed Observe selected and explained unavailable policies. The cockpit race suite passed governing-meter comparisons, disclosure and separate consent with synthetic readings. The installed adapters have no offer flow to check from attributable usage and successful continuation through disclosure and owner confirmation.
+
+CRITERION: AC-08 The installed help and UI use the glossary terms with the same meaning, identify the two policies as alternatives and show a useful manual route when the host lacks a verified automatic control.
+VERDICT: not verified
+EVIDENCE: `TestCockpitHelpInCoreBinary` passed. The rebuilt `vh-adlc cockpit --help` and the installed Codex 0.1.2 skill named all three modes and gave `/compact` guidance. The browser fixture showed both alternatives as unavailable and displayed the manual route. Neither desktop client was available for the installed help and pane inspection.
 
 ## Sources
 
