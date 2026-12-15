@@ -56,7 +56,7 @@ Use the broader command when the user requests cleanup or the session is blocked
   Evidence: R-3 returned not met for the space-blocked wording and terminal fallback.
 - [x] AC-03: Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
   Evidence: Nine targeted clean package tests and one CLI forwarding test passed with a short, canonical scratch path. The candidate changes no Go code, command flags or manifest rules.
-- [ ] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
+- [x] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
   Evidence: Plugin metadata checks passed with both manifests at 0.54.3 after the 0.54.2 merge. The website built from the refreshed docs and 12 Chromium and Firefox tests passed, including the revised operations, workflow and orchestration guidance.
   Evidence: R-2 returned not met. The review record gives the failing case.
 
@@ -77,7 +77,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T2 `docs/reference/operations.md`, `tests/vh-adlc/clean-siblings.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - verify the operations guide's engine-flag scope and the incremented package version against current main, then rebuild and check the published guidance in the website preview (AC-02, AC-04)
   Evidence: The engine-scope and package-version tests reproduced both failures before the edit. The corrected guidance and both 0.54.4 manifests passed 103 Bun tests against main at 5414b452. The updated website built and all 12 Chromium and Firefox documentation checks passed.
 
-- [ ] T3 `docs/reference/operations.md`, `plugins/vh-adlc/{references/clean.md,skills/vh-adlc-clean/SKILL.md}`, `tests/vh-adlc/clean-siblings.test.ts` - check space blockers on either filesystem and the terminal preview and stop condition (AC-02)
+- [x] T3 `docs/reference/operations.md`, `plugins/vh-adlc/{references/clean.md,skills/vh-adlc-clean/SKILL.md}`, `tests/vh-adlc/clean-siblings.test.ts` - check space blockers on either filesystem and the terminal preview and stop condition (AC-02)
+  Evidence: Both new assertions failed with the earlier guidance. After correcting the space-blocked wording and preserving the terminal preview, all 105 Bun checks passed. The refreshed site built and all 12 Chromium and Firefox documentation checks passed.
 
 ## Open Questions
 

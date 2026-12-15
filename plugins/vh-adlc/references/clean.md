@@ -76,11 +76,14 @@ what the container uses. A container mounting all of `/tmp` or `/` should never 
 - No `vh-adlc` on `PATH`, or `clean` answered with `usage` by an older binary: say in one line that the
   binary with `clean` must be installed on `PATH`, as the installation guide's host cleanup step shows,
   and stop.
-- `pid-namespace`: say in one line that this session runs in a sandbox where `clean` cannot see the
-  host's processes, and that the user can run `vh-adlc clean` in a terminal. A default `workspace-write`
-  Codex session may be one.
-- A shell that cannot start because `/tmp` is full: the user runs `vh-adlc clean` in a terminal. The
-  binary writes nothing to `/tmp`.
+- `pid-namespace`: explain that the session's sandbox prevents `clean` from seeing the host's
+  processes. A default `workspace-write` Codex session may have this restriction.
+- A shell that cannot start because `/tmp` is full: use a terminal that can run the binary.
+  The binary writes nothing to `/tmp`.
+
+In either case, give the user the terminal procedure. Start with `vh-adlc clean --dry-run` in a terminal.
+Use the same authorized cleanup flags in both runs. Run `vh-adlc clean` to apply only if the preview
+succeeds without a failing finding. If it fails, stop and inspect the finding.
 
 ## Allow rules
 

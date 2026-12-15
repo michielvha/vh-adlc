@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-clean
-description: Free space a repository's killed runs left in /tmp, its temp root, beside the repository and, when the user asks, its Compose projects and kind clusters, through vh-adlc clean. Use when the user asks for cleanup or a session is blocked because /tmp is full. It removes only what the binary's built-in Go globs and the repository's default-branch manifest declare.
+description: Free space a repository's killed runs left in /tmp, its temp root, beside the repository and, when the user asks, its Compose projects and kind clusters, through vh-adlc clean. Use when the user asks for cleanup or the session is blocked on space. It removes only what the binary's built-in Go globs and the repository's default-branch manifest declare.
 ---
 
 # vh-adlc-clean

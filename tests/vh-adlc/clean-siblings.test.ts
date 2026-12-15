@@ -100,3 +100,19 @@ test("the operations guide authorizes engine flags and stops after a failed prev
   expect(operation).not.toContain("name Compose projects or kind clusters");
   expect(operation).toContain("If the dry run has a failing finding, it reports it and stops");
 });
+
+test("space-blocked cleanup applies beyond /tmp", () => {
+  const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
+  const operation = flat(section(read("docs/reference/operations.md"), "### vh-adlc-clean"));
+  for (const guide of [skill, operation]) {
+    expect(guide).toContain("the session is blocked on space");
+    expect(guide).not.toContain("because `/tmp` is full");
+  }
+});
+
+test("terminal fallback preserves the authorized preview and stop condition", () => {
+  const fallback = flat(section(read("plugins/vh-adlc/references/clean.md"), "## When the binary cannot run"));
+  expect(fallback).toContain("Start with `vh-adlc clean --dry-run` in a terminal");
+  expect(fallback).toContain("apply only if the preview succeeds without a failing finding");
+  expect(fallback).toContain("Use the same authorized cleanup flags in both runs");
+});
