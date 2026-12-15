@@ -82,8 +82,9 @@ what the container uses. A container mounting all of `/tmp` or `/` should never 
   The binary writes nothing to `/tmp`.
 
 In either case, give the user the terminal procedure. Start with `vh-adlc clean --dry-run` in a terminal.
-Use the same authorized cleanup flags in both runs. Run `vh-adlc clean` to apply only if the preview
-succeeds without a failing finding. If it fails, stop and inspect the finding.
+Use the same authorized cleanup flags in both runs, from the same repository or with the same `--repo`.
+Run `vh-adlc clean` to apply only if the preview succeeds without a failing finding. If it fails, stop
+and inspect the finding.
 
 ## Allow rules
 

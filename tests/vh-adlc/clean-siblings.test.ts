@@ -106,6 +106,9 @@ test("the operations guide authorizes engine flags and stops after a failed prev
 test("space-blocked cleanup applies beyond /tmp", () => {
   const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
   const operation = flat(section(read("docs/reference/operations.md"), "### vh-adlc-clean"));
+  const intake = flat(read("plugins/vh-adlc/references/lifecycle.md"));
+  expect(intake).toContain("Host cleanup, or a session blocked on space");
+  expect(intake).not.toContain("a session blocked by a full `/tmp`");
   for (const guide of [skill, operation]) {
     expect(guide).toContain("the session is blocked on space");
     expect(guide).not.toContain("because `/tmp` is full");
@@ -121,4 +124,8 @@ test("terminal fallback preserves the authorized preview and stop condition", ()
   expect(skill).toContain("For `pid-namespace`, stop automated cleanup and give the user the terminal procedure in `references/clean.md`");
   expect(skill).toContain("The terminal procedure starts with a dry run and applies only after a successful preview with the same authorized flags");
   expect(skill).not.toContain("refuses with `pid-namespace`, give the user the one line");
+  expect(fallback).toContain("from the same repository or with the same `--repo`");
+  const compatibility = flat(section(read("docs/reference/compatibility.md"), "## Host cleanup"));
+  expect(compatibility).toContain("preview in a terminal and apply only after the preview succeeds");
+  expect(compatibility).toContain("references/clean.md#when-the-binary-cannot-run");
 });

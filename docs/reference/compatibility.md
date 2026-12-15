@@ -119,7 +119,8 @@ binary unverified, so the allow rule can match it. `clean` and `env` run on Linu
 Git 2.45 or newer, above the 2.35 the other commands need.
 
 `clean` refuses with `pid-namespace` inside a PID-namespace sandbox, because `kill` and `/proc` give
-wrong answers there; run the command in a terminal then. On Codex CLI 0.163.0 the documented allow rule
+wrong answers there. Follow the [cleanup fallback](../../plugins/vh-adlc/references/clean.md#when-the-binary-cannot-run)
+to preview in a terminal and apply only after the preview succeeds. On Codex CLI 0.163.0 the documented allow rule
 ran `clean` outside the default `workspace-write` sandbox, while the same command inside `codex sandbox`
 reported `pid-namespace`. `DOCKER_HOST` values other than `unix://`, and Docker contexts, read as no engine. Age is the only
 protection against other users' processes, same-user processes whose `/proc` entries cannot be read,
