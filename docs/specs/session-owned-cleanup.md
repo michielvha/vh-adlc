@@ -50,12 +50,13 @@ Use the broader command when the user requests cleanup or the session is blocked
 
 - [x] AC-01: At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
   Evidence: The closeout and orchestration assertions failed against the earlier guidance and passed on the candidate. The stronger assertions cover ownership, open-work retention and removal reporting in both orchestration guides. R-2 observed all three scratch scenarios. I repeated the manual checks for session closeout, workstream closeout and a dropped retry. Only the disposable file was removed. SHA-256 confirmed both retained files stayed intact.
-- [ ] AC-02: The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
+- [x] AC-02: The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
   Evidence: Both Bun contract suites passed. Compared the authority, skill, reference and public guides for a cleanup request, a space blocker, individual engine flags and a failed preview.
   Evidence: R-2 returned not met. The review record gives the failing case.
   Evidence: R-3 returned not met for the space-blocked wording and terminal fallback.
   Evidence: R-4 returned not met because the skill does not hand over the complete terminal fallback.
   Evidence: R-5 returned not met because the skill confuses a malformed manifest with an older binary.
+  Evidence: On `069272a0`, both Bun contract suites passed all 106 cases and the Go result tests passed. The added Bun assertion failed against the earlier guidance. R-6 independently checked successful preview, authorization and failed-preview behavior, confirmed the manifest and older binary outcomes, and returned met.
 - [x] AC-03: Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
   Evidence: Nine targeted clean package tests and one CLI forwarding test passed with a short, canonical scratch path. The candidate changes no Go code, command flags or manifest rules.
 - [x] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
@@ -105,6 +106,7 @@ None.
 | 2026-12-15 | R-3 | implementation | `b17d17774d1dd1564099bf0f2e1db6354907c8c3` | gpt-6.2-sol | procedural | 3 met, 1 not met; 2 should-fix |
 | 2026-12-15 | R-4 | implementation | `710bb674b1ab18394e036170d7ac55817b712d26` | gpt-6.2-sol | procedural | 3 met, 1 not met; 2 should-fix |
 | 2026-12-15 | R-5 | implementation | `6277e14a13b8fa7fb8a3c712925323baa137513f` | gpt-6.2-sol | procedural | 3 met, 1 not met; 2 should-fix |
+| 2026-12-15 | R-6 | implementation | `069272a08d5927eecbe612a40c846ff4e88ea2a8` | gpt-6.2-sol | procedural | Four criteria met. Two should-fix findings. |
 
 ### R-1
 
@@ -277,6 +279,38 @@ SEVERITY: should-fix
 WHERE: AC-04 Test Plan row, `.github/workflows/sync-website-docs.yml:29`, website `.github/workflows/docs-site.yml:32-45` at `cf4492ec`
 EVIDENCE: The post-merge check requires the product merge SHA. The dispatch sends no product SHA, and the website workflow checks out product `main` when its verify job starts. An intervening merge can cause it to verify and deploy a later revision.
 PROPOSAL: Pass the triggering product SHA in the dispatch and use it for the website's source checkout.
+
+### R-6
+
+CRITERION: AC-01 At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
+VERDICT: met
+EVIDENCE: Both Bun closeout checks passed at `069272a0` and failed against the earlier guidance from `fedc078f^`. I followed the revised guidance with disposable files for session closeout, workstream closeout and a dropped retry. Each walkthrough removed and reported only the session's disposable file and reported the file kept for open work. SHA-256 checks confirmed that both retained files stayed intact in all three cases.
+
+CRITERION: AC-02 The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
+VERDICT: met
+EVIDENCE: Both Bun contract suites passed all 106 tests at `069272a0`. The new assertion failed against the skill from `6277e14a`. I traced a general cleanup request, a space blocker alone, each engine flag, and the terminal fallback through the guides. They require a successful preview with the same authorized flags before applying. A scratch Go fixture returned exit 1 and `manifest-invalid` for a malformed `siblings` rule, with no file changes. The revised skill and reference both direct the agent to report the finding and stop. An older binary returned exit 2 and `usage` for the unsupported flag. I stopped the broader Bun run after unrelated suites hit host process restrictions, two of which I reproduced at `5414b452`.
+
+CRITERION: AC-03 Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
+VERDICT: met
+EVIDENCE: At `069272a0`, all nine `internal/clean` tests named in the Test Plan and `TestCleanSiblingsFlag` in `cmd/vh-adlc` passed with `-count=1`. They exercised dry-run immutability, sibling selection and CLI flag forwarding, and Compose and kind preview and apply using disposable files and fake engines. The diff from `5414b452` showed no changes to the CLI, planner or manifest rules.
+
+CRITERION: AC-04 The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
+VERDICT: met
+EVIDENCE: At `069272a0`, both manifests carry `0.54.4`, up from `0.54.3` at `5414b452`. The metadata and version tests passed. Disposable Codex and Claude marketplace installs matched the candidate manifests and guidance byte for byte. Website commit `cf4492ec` built with the candidate docs. Twelve checks passed in each of Chromium and Firefox, including assertions on seven revised pages. Firefox required process-local sandbox overrides after its content processes crashed. Product marketplace publication and the production deploy remain post-merge checks.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `covers` in `docs/specs/session-owned-cleanup.md:7`
+EVIDENCE: The feature changes `docs/reference/operations.md`, `docs/reference/compatibility.md` and `plugins/vh-adlc/references/lifecycle.md`. With only those three files modified in a disposable copy of `069272a0`, `vh-adlc fresh` reported `feature_tree.clean: true` and an empty path list. A control edit to the covered clean reference made the same check report a dirty feature tree.
+PROPOSAL: Add the three guidance files to `covers` so changes to them count in freshness and cleanliness checks.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-04 Test Plan row, `.github/workflows/sync-website-docs.yml:29`, website `.github/workflows/docs-site.yml:32` at `cf4492ec`
+EVIDENCE: The Test Plan calls for verifying the product merge SHA. The dispatch passes no product SHA, and the website workflow checks out product `main` when its verify job starts. If another product merge lands before that checkout, the workflow can build and deploy the later revision.
+PROPOSAL: Pass the triggering product SHA in the dispatch and use it for the website's docs checkout.
 
 ## Sources
 
