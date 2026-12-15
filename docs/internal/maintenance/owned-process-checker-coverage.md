@@ -30,6 +30,8 @@ The macOS runs exercise the required guard's failure and the ordinary local skip
 
 The merge with main at `5414b4527c38711bf97f88b0d6ca9c8bdf503ea9` produced tree `480b2704e737414a5fb4f897c2e10c5d7ac0cbc5`. A disposable clone of that tree passed Actionlint and the workflow comparison. The only semantic workflow change was the required-test flag on the Linux checker test step. The macOS forced run reported three passes, five skips and one guard failure. The ordinary run reported three passes and five skips. Current main's two recent hosted runs passed all five fixtures, establishing a baseline. The candidate still needs its own hosted run and independent review.
 
+The [candidate CI run](https://github.com/michielvha/vh-adlc/actions/runs/49452961867) passed all six jobs on `e6611e820265ae01cb4691b3fccc90ff2f3a377a`. The [Linux checker](https://github.com/michielvha/vh-adlc/actions/runs/49452961867/job/152230741147) ran with `VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS=1`. All five required fixtures reported pass, covering the normal client exit, its own-session detached helper, timeout with helpers, and the helper that clears its environment on normal exit and timeout. The full checker reported 5104 passes, 30 skips, and zero failures. The independent recheck confirmed the exact checkout, five pass lines, and the forced failure and ordinary skip behavior on macOS.
+
 ## Reviews
 
 ### R-1
@@ -47,6 +49,17 @@ EVIDENCE: The Definition requires the hosted Linux checker to report all five na
 PROPOSAL: Keep maintenance open until the hosted Linux checker reports all five named fixtures passing on the exact candidate.
 ```
 
+### R-2
+
+Target: `e6611e820265ae01cb4691b3fccc90ff2f3a377a`
+Model: unknown
+Isolation: procedural
+
+```text
+MODEL: unknown
+NO FINDINGS
+```
+
 ## State
 
-Open. Independent review recorded F-01. The hosted Linux check is still pending.
+Verified locally and on the exact GitHub Actions run. R-2 clears F-01. Ready for publication approval.
