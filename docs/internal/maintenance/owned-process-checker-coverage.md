@@ -28,6 +28,8 @@ Parsing the base and candidate workflow with Bun YAML showed that removing the a
 
 The macOS runs exercise the required guard's failure and the ordinary local skip behavior. A Linux run of this candidate must still show all five tests pass. No hosted run was started.
 
+The merge with main at `5414b4527c38711bf97f88b0d6ca9c8bdf503ea9` produced tree `480b2704e737414a5fb4f897c2e10c5d7ac0cbc5`. A disposable clone of that tree passed Actionlint and the workflow comparison. The only semantic workflow change was the required-test flag on the Linux checker test step. The macOS forced run reported three passes, five skips and one guard failure. The ordinary run reported three passes and five skips. Current main's two recent hosted runs passed all five fixtures, establishing a baseline. The candidate still needs its own hosted run and independent review.
+
 ## Reviews
 
 ### R-1
