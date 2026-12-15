@@ -84,6 +84,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T4 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `plugins/vh-adlc/references/clean.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/clean-siblings.test.ts` - verify that the skill hands off the full terminal preview and conditional apply procedure from the reference (AC-02)
   Evidence: The new skill assertion failed on the earlier guidance. The skill and reference now direct users to the same terminal preview and conditional apply. The related public engine-scope wording was aligned. All 105 Bun checks, 10 Go cleanup cases and 12 Chromium and Firefox documentation checks passed.
 
+- [ ] T5 `plugins/vh-adlc/references/{lifecycle,clean}.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/clean-siblings.test.ts` - verify that generic intake and the compatibility guide preserve the same space-blocked and terminal-preview rules (AC-02)
+
 ## Open Questions
 
 None.
