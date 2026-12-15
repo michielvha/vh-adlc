@@ -185,3 +185,52 @@ func fileRulesOf(m *Manifest) []fileRule {
 	}
 	return out
 }
+
+// TestManifestSiblings covers the siblings section (AC-01): a valid section
+// parses, and each refused form fails as a manifest error.
+func TestManifestSiblings(t *testing.T) {
+	base := "schema_version: 1\nproject: example\n"
+	m, err := ParseManifest([]byte(base + "siblings:\n  - {glob: \"example-maintenance-*\", max_age: 72h}\n  - {glob: \".example-review-archive\", max_age: 336h, entries: true}\n"))
+	if err != nil {
+		t.Fatalf("ParseManifest: %v", err)
+	}
+	want := []SiblingRule{
+		{Glob: "example-maintenance-*", MaxAge: 72 * time.Hour},
+		{Glob: ".example-review-archive", MaxAge: 336 * time.Hour, Entries: true},
+	}
+	if len(m.Siblings) != len(want) {
+		t.Fatalf("siblings: %+v", m.Siblings)
+	}
+	for i := range want {
+		if m.Siblings[i] != want[i] {
+			t.Errorf("siblings[%d] = %+v, want %+v", i, m.Siblings[i], want[i])
+		}
+	}
+	refused := map[string]string{
+		"three literals":         "siblings:\n  - {glob: \"exa*\", max_age: 2h}\n",
+		"leading star":           "siblings:\n  - {glob: \"*-maintenance\", max_age: 2h}\n",
+		"path separator":         "siblings:\n  - {glob: \"../example-*\", max_age: 2h}\n",
+		"only dots":              "siblings:\n  - {glob: \"....\", max_age: 2h}\n",
+		"invalid glob":           "siblings:\n  - {glob: \"example[\", max_age: 2h}\n",
+		"glob missing":           "siblings:\n  - {max_age: 2h}\n",
+		"age under an hour":      "siblings:\n  - {glob: example-*, max_age: 30m}\n",
+		"age missing":            "siblings:\n  - {glob: example-*}\n",
+		"entries as a string":    "siblings:\n  - {glob: example-*, max_age: 2h, entries: \"true\"}\n",
+		"entries spelled yes":    "siblings:\n  - {glob: example-*, max_age: 2h, entries: yes}\n",
+		"entries null":           "siblings:\n  - {glob: example-*, max_age: 2h, entries: null}\n",
+		"entries empty":          "siblings:\n  - {glob: example-*, max_age: 2h, entries: }\n",
+		"unknown key":            "siblings:\n  - {glob: example-*, max_age: 2h, extra: 1}\n",
+		"siblings is not a list": "siblings: example-*\n",
+	}
+	for name, text := range refused {
+		t.Run(name, func(t *testing.T) {
+			m, err := ParseManifest([]byte(base + text))
+			if err == nil {
+				t.Fatalf("accepted: %+v", m)
+			}
+			if !strings.HasPrefix(err.Error(), "manifest: ") {
+				t.Fatalf("error %q does not name the manifest", err)
+			}
+		})
+	}
+}

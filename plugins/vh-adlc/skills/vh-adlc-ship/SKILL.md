@@ -47,7 +47,7 @@ A reservation does not grant permission to publish the feature.
 
 This operation's loop role and route come from `.vh-adlc/loop.yaml` through
 `bun scripts/loop/cli.ts route` (`references/loop-settings.md`); without the file, every role keeps the
-host default. Before acting, run `bun scripts/loop/cli.ts context --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
+host default. Before acting, run `bun scripts/loop/cli.ts context --repo <checkout> --default-branch <default branch>` and read every file it lists at the version `references/loop-settings.md` (Instruction freshness) names: the repository's instruction
 files and its project procedure, whose local rules apply alongside this procedure. If its `plugin.stale` is true, stop before any write and report its `warning`: the session runs an older plugin than the host has installed. If it reports `plugin.binary_warning`, run only the binary `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH. With declared verification rungs, these instructions replace Verify: ship performs every applicable
 written-procedure rung, then runs
 `bun scripts/loop/cli.ts rungs --repo <dir> --base <default branch> --stage completion --run true`, passing each
@@ -78,10 +78,10 @@ including its report when the resolved convention does not support declared path
 
 1. **Doc impact.** Find the documentation the feature's changes make wrong or incomplete, as the
    documentation convention at the revision describes, and commit each fix on the feature branch, naming
-   only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this
-   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if
-   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside
-   `covers` needs no new review. The same applies to any covered change verification requires.
+   only its paths. After committing a fix, or any change verification requires, run `vh-adlc fresh`.
+   Obtain a new review only when `vh-adlc fresh` reports the implementation review stale, as
+   `../vh-adlc-review/SKILL.md` describes, against the commit that holds the change. Continue only if it
+   returns every current criterion as `met`. Otherwise report the review and stop.
 2. **Verify.** Run the repository's own verification commands and note what they printed.
 3. **Gate.** Whenever you mean to set the document `complete`, run `git fetch origin <default branch>` and
    `vh-adlc gate complete <doc>` first, before staging the completion update, whatever the issue linkage.

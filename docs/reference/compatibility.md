@@ -239,7 +239,10 @@ Continue with [your first feature](../get-started/first-feature.md) or
 It is a written procedure with no packaged helper: the session fetches the site's own
 pages with `curl` and reads the dated exports the adopter's adapter lists. Its
 instructions forbid calling a paid API. The host's own permission settings are the
-boundary; the procedure's rules are instructions, not enforcement.
+boundary; the procedure's rules are instructions, not enforcement. Ordinary runs remain
+report-only; explicit `vh-adlc-seo improve` requests route reproduced repository repairs
+through the consumer's existing vh-adlc maintenance or accepted-feature lifecycle while
+keeping out-of-repo WAF, CDN, DNS, account signup and live IndexNow actions manual.
 
 The static checks in `tests/vh-adlc/seo.test.ts` confirm the procedure, agent and skill
 text only. No live Google, Bing, Ahrefs or Semrush integration has been exercised, and

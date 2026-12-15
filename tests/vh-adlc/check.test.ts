@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const PKG = join(ROOT, "plugins", "vh-adlc");
@@ -150,6 +150,12 @@ function canarySentences(page: string): string[] {
 
 function packageFiles(): string[] {
   return walk(PKG);
+}
+
+function filesForLocalTextChecks(): string[] {
+  const archify = join(PKG, "vendor", "archify");
+  const localGuide = join(archify, "README.md");
+  return packageFiles().filter((file) => file === localGuide || !file.startsWith(archify + sep));
 }
 
 function packageText(): string {
@@ -394,7 +400,7 @@ describe("review model eligibility", () => {
 describe("package text", () => {
   test("every referenced package path exists", () => {
     const missing: string[] = [];
-    for (const file of packageFiles().filter((f) => f.endsWith(".md"))) {
+    for (const file of filesForLocalTextChecks().filter((f) => f.endsWith(".md"))) {
       const text = read(file);
       const refs = new Set<string>();
       for (const m of text.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
@@ -414,7 +420,7 @@ describe("package text", () => {
   });
 
   test("no em dash or en dash", () => {
-    const hits = packageFiles().filter((f) => /[–—]/.test(read(f)));
+    const hits = filesForLocalTextChecks().filter((f) => /[–—]/.test(read(f)));
     expect(hits.map((f) => relative(ROOT, f))).toEqual([]);
   });
 

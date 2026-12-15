@@ -19,6 +19,9 @@ lists all 22. A generic request grants only the work you asked for; publication 
 (see [authority](../concepts/authority.md)). Check [compatibility](../reference/compatibility.md) for what
 has been tested on your host.
 
+The online guides follow the product repository’s `main` branch. Documentation updates can go live
+without a new CLI or plugin release.
+
 ## Choosing the work
 
 | Work | What happens |
@@ -186,8 +189,13 @@ Use vh-adlc-clean to free space.
 
 The operation runs `vh-adlc clean --dry-run`, shows the plan, and applies it when you asked for cleanup
 or the session is blocked because `/tmp` is full. By default it removes only `/tmp` entries and the
-project's temp root. Name `--compose` or `--kind` to also remove an abandoned Compose project or a kind
-cluster whose runs have all ended.
+project's temp root. When you ask for cleanup, and at the end of a session's work, it adds `--siblings`,
+which removes old entries beside the repository that the project's `siblings` rules match, such as an
+abandoned run folder or old reviews in an archive. Name `--compose` or `--kind` to also remove an
+abandoned Compose project or a kind cluster whose runs have all ended. Operations keep their scratch
+under the temp root or `/tmp`, so new runs leave nothing beside the repository. Add a `siblings` rule
+only once every host that uses the repository runs a binary that accepts
+`vh-adlc clean --dry-run --siblings`; an older binary refuses the whole manifest.
 
 A project opts in with `.vh-adlc/cleanup.yaml` on its default branch. The binary's own `go-build*` and
 `gopls-tempmod*` globs apply in every repository. Build and test scripts can take their temp directory
@@ -254,7 +262,11 @@ No paid API is called. Keep the host's approval prompts on, paid-provider creden
 every paid-provider connector disabled in `/mcp` or denied by a `deny` rule for its `mcp__<server>`
 tools. The run asks you to confirm this before any request. Do not confirm while `/mcp` is still
 loading or unavailable. Response headers are not checked, and a redirected robots.txt leaves its origin
-a coverage gap. See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
+a coverage gap.
+
+Assessment runs also check AI-search provider crawler rules, bounded diagnostic homepage probes (detecting WAF blocks such as HTTP 403 while respecting `robots.txt` disallows), entity and JSON-LD alignment, answer-first positioning, optional `llms.txt` and IndexNow readiness, and a provider registration checklist in `## Owner handoff`. Use `vh-adlc-seo improve <repository and scope>` (or an equivalent explicit repair request) to route reproduced repository fixes through bounded maintenance or an accepted consumer feature; defects caused outside the repository (such as Cloudflare WAF, CDN or DNS settings) remain in `## Owner handoff` unless managed as code in the repository.
+
+See the [SEO procedure](../../plugins/vh-adlc/references/seo.md), and the
 [compatibility record](../reference/compatibility.md#seo-assessment) for what has been observed.
 
 ## Reserve a feature while you work
@@ -345,3 +357,7 @@ It needs a local draw.io Desktop executable and a graphical environment, Bun, `x
 no-replace support, the local XML schema and provider shape assets with their expected SHA-256 digests.
 The [diagram procedure](../../plugins/vh-adlc/references/diagram.md) details the inputs and the export
 command.
+
+For an interactive diagram that readers can explore offline, use the bundled
+[Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md). It takes a JSON
+diagram with references to a pinned source revision and produces standalone HTML.

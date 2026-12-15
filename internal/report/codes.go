@@ -44,6 +44,7 @@ const (
 	CodeCoveredDrift         = "covered-drift"
 	CodeCoveredChanged       = "covered-changed"
 	CodeFeatureTreeDirty     = "feature-tree-dirty"
+	CodeFreshSettingsInvalid = "fresh-settings-invalid"
 	CodeDefaultBranchUnknown = "default-branch-unknown"
 
 	CodeGitTooOld = "git-too-old"
@@ -68,6 +69,7 @@ const (
 	CodeEngineUnreachable   = "engine-unreachable"
 	CodeKindUnavailable     = "kind-unavailable"
 	CodeRemovalFailed       = "removal-failed"
+	CodeSiblingsUnavailable = "siblings-unavailable"
 
 	CodeError = "error"
 )
@@ -101,7 +103,7 @@ var Codes = []string{
 	CodeReviewRecordsMalformed, CodeReviewRecordsMixed, CodeAcceptanceReviewUnknown,
 	CodeCoversPatternUnsupport,
 	CodeNoReview, CodeDirtyTarget, CodeCommitUnreachable, CodeBaselineChanged, CodeCoveredDrift,
-	CodeCoveredChanged, CodeFeatureTreeDirty, CodeDefaultBranchUnknown,
+	CodeCoveredChanged, CodeFeatureTreeDirty, CodeFreshSettingsInvalid, CodeDefaultBranchUnknown,
 	CodeGitTooOld,
 	CodeTransitionNotAllowed,
 	CodeReviewNotFound, CodeRecordsDiffer,
@@ -109,6 +111,6 @@ var Codes = []string{
 	CodeUnsupportedPlatform, CodeRunningAsRoot, CodePIDNamespace, CodeTempBaseRefused,
 	CodeHostSettingsInvalid, CodeManifestMissing, CodeManifestInvalid, CodeManifestUnmerged,
 	CodeTempRootUndeclared, CodeEngineAbsent, CodeEngineUnreachable, CodeKindUnavailable,
-	CodeRemovalFailed,
+	CodeRemovalFailed, CodeSiblingsUnavailable,
 	CodeError,
 }

@@ -74,6 +74,8 @@ func New(t testing.TB) *Repo {
 	r.Git("config", "user.name", "Fixture")
 	r.Git("config", "user.email", "fixture@example.com")
 	r.Git("config", "commit.gpgsign", "false")
+	// Keep background maintenance from changing the fixture during snapshots.
+	r.Git("config", "maintenance.auto", "false")
 	return r
 }
 
