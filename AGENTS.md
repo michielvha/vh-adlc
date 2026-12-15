@@ -17,6 +17,8 @@ Load only the relevant documents. If they are inaccessible, report it and stop.
 Preserve this repository's local instructions; report a conflict instead of
 silently overriding either source.
 
+When the owner shares a source for vh-adlc, record it in the [research source index](docs/research/sources.md).
+
 ## Product profile
 
 An open-source agent workflow plugin and Go binary, used by a few developers on their own machines and
