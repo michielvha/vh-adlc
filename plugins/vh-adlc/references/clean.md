@@ -40,7 +40,7 @@ The binary prints one JSON report. `knowledge` is `null`, because neither comman
 
 | Result | When | What to do |
 | --- | --- | --- |
-| `answered` | A dry run with no failing finding | Report the plan and apply it if step 2 allows. |
+| `answered` | A dry run with no failing finding | Report the plan and apply it with the same authorized flags when the procedure allows. |
 | `pass` | An applied run that removed what it planned | Report what went. |
 | `fail` | `removal-failed`, `manifest-invalid`, `engine-unreachable`, `kind-unavailable`, `temp-base-refused` or `host-settings-invalid`; a dry run fails on them too | Report the finding and do not apply. |
 | `error` | `unsupported-platform`, `running-as-root`, `pid-namespace` or `git-too-old`, or the code `error` when Git cannot run in the repository, such as a missing directory | Report it; nothing was read or removed. |

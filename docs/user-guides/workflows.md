@@ -192,8 +192,8 @@ space. It reports the plan and applies it with the same cleanup flags only after
 without a failing finding. By default it removes only `/tmp` entries and the project's temp root.
 When you ask for cleanup, it adds `--siblings`,
 which removes old entries beside the repository that the project's `siblings` rules match, such as an
-abandoned run folder or old reviews in an archive. Name `--compose` or `--kind` to also remove an
-abandoned Compose project or a kind cluster whose runs have all ended. Operations keep their scratch
+abandoned run folder or old reviews in an archive. Ask for `--compose` or `--kind` by flag to include
+all eligible matches for that engine. Operations keep their scratch
 under the temp root or `/tmp`, so new runs leave nothing beside the repository. Add a `siblings` rule
 only once every host that uses the repository runs a binary that accepts
 `vh-adlc clean --dry-run --siblings`; an older binary refuses the whole manifest.

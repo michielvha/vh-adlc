@@ -60,6 +60,7 @@ test("the clean reference documents the section, the flag, the kinds, the reason
     "`repository`", "`worktree`", "`git-repository`", "`not-a-directory`", "`changed`", "`needs --siblings`",
     "`temp_root` counts only on the default branch", "An older binary refuses"]) expect(reference).toContain(phrase);
   expect(reference).toContain("Use the same cleanup flags in the dry run and the applied run");
+  expect(reference).toContain("apply it with the same authorized flags when the procedure allows");
   expect(reference).toContain("If the dry run has a failing finding, report it and stop");
   expect(reference).not.toContain("at the end of a session's work");
 });
@@ -89,6 +90,7 @@ test("the clean skill, the CLI reference and the workflows guide describe --sibl
   const workflows = flat(section(read("docs/user-guides/workflows.md"), "## Host cleanup"));
   expect(workflows).toContain("`--siblings`");
   expect(workflows).toContain("beside the repository");
+  expect(workflows).toContain("all eligible matches for that engine");
   expect(workflows).toContain(CHECK);
 });
 
@@ -115,4 +117,8 @@ test("terminal fallback preserves the authorized preview and stop condition", ()
   expect(fallback).toContain("Start with `vh-adlc clean --dry-run` in a terminal");
   expect(fallback).toContain("apply only if the preview succeeds without a failing finding");
   expect(fallback).toContain("Use the same authorized cleanup flags in both runs");
+  const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
+  expect(skill).toContain("For `pid-namespace`, stop automated cleanup and give the user the terminal procedure in `references/clean.md`");
+  expect(skill).toContain("The terminal procedure starts with a dry run and applies only after a successful preview with the same authorized flags");
+  expect(skill).not.toContain("refuses with `pid-namespace`, give the user the one line");
 });

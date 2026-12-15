@@ -22,6 +22,12 @@ one allow rule matches, and it runs no installer and no `knowledge` call.
    `siblings` section, give the user the install line from `references/clean.md` and stop.
 
 Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps. When the
-binary is missing or answers `clean` with `usage`, or refuses with `pid-namespace`, give the user the one
-line `references/clean.md` gives for that case and stop. When the applied run still leaves the session
-blocked, hand the user the report's kept and unmatched entries; they decide what else goes.
+binary is missing or answers `clean` with `usage`, give the user the install line from
+`references/clean.md` and stop.
+
+For `pid-namespace`, stop automated cleanup and give the user the terminal procedure in
+`references/clean.md`. The terminal procedure starts with a dry run and applies only after a successful
+preview with the same authorized flags. A failing preview ends the procedure without applying.
+
+When the applied run still leaves the session blocked, hand the user the report's kept and unmatched
+entries so they can decide what else goes.
