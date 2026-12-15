@@ -2,6 +2,14 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## Uzi
+
+Received 2026-12-15. Reviewed the [Uzi repository](https://github.com/vtmocanu/uzi) at [08ed0fdb](https://github.com/vtmocanu/uzi/commit/08ed0fdb6074991e716fb481fd6b7539d1f39096), including its published dashboard and plan approval screenshots.
+
+- The overview gives priority to work that needs the owner's attention, groups open PRs, and distinguishes work the owner must resume from work that can retry on its own. For the [private Mac dashboard](https://github.com/michielvha/vh-adlc/issues/259), use this as a reference for showing what each decision blocks, when its evidence was observed, and where to act. The pilot already shows owner questions and supports pairing links with native chats. [Overview code](https://github.com/vtmocanu/uzi/blob/08ed0fdb6074991e716fb481fd6b7539d1f39096/web/src/lib/overview.ts) · [Dashboard screenshot](https://github.com/vtmocanu/uzi/blob/08ed0fdb6074991e716fb481fd6b7539d1f39096/.github/readme/dashboard-dark.png)
+- The CLI and web app share the API. The CLI documents JSON output, exit codes, and the source of effective settings, and embeds release-matched help. This is a reference for making workstream status and receipt discovery available to both people and agents. [CLI documentation](https://github.com/vtmocanu/uzi/blob/08ed0fdb6074991e716fb481fd6b7539d1f39096/docs/cli.md)
+- Evals pin the issue and base commit, record candidate harnesses, models and limits, and report reviewer disagreement and grading spend separately. Compare the report format with the existing [token usage trial](https://github.com/michielvha/vh-adlc/issues/80). Uzi's optional judge also offers a cross-run view of recurring recommendations. The [session retrospective](../specs/session-retrospective.md) already records recurrence. [Evals](https://github.com/vtmocanu/uzi/blob/08ed0fdb6074991e716fb481fd6b7539d1f39096/docs/evals.md) · [Run judge](https://github.com/vtmocanu/uzi/blob/08ed0fdb6074991e716fb481fd6b7539d1f39096/docs/judge.md)
+
 ## HarnessTax
 
 Received 2026-12-14 with a screenshot of a LinkedIn summary. The screenshot's original post URL is unverified. The primary sources are [the paper](https://arxiv.org/abs/2612.05657), [the v1 full text](https://arxiv.org/html/2612.05657v1), [the code and token accountant](https://github.com/HarnessTax/harnesstax), [Arena's September study](https://arena.ai/blog/coding-agents-harness-tax) and [the public dataset](https://huggingface.co/datasets/melissapan/harnesstax).
