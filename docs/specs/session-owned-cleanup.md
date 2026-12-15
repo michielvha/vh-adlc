@@ -81,6 +81,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T3 `docs/reference/operations.md`, `plugins/vh-adlc/{references/clean.md,skills/vh-adlc-clean/SKILL.md}`, `tests/vh-adlc/clean-siblings.test.ts` - check space blockers on either filesystem and the terminal preview and stop condition (AC-02)
   Evidence: Both new assertions failed with the earlier guidance. After correcting the space-blocked wording and preserving the terminal preview, all 105 Bun checks passed. The refreshed site built and all 12 Chromium and Firefox documentation checks passed.
 
+- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `tests/vh-adlc/clean-siblings.test.ts` - verify that the skill hands off the full terminal preview and conditional apply procedure from the reference (AC-02)
+
 ## Open Questions
 
 None.
