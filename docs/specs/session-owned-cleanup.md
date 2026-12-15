@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Implement the approved session-owned cleanup policy."
+status: complete
+status_description: "Implementation and review complete locally. Marketplace and site delivery remain pending."
 issue: https://github.com/michielvha/vh-adlc/issues/317
 branch: fix/session-owned-cleanup
 goal: "An agent closing its work removes only resources its session created and no longer needs, while broader cleanup follows the repository cleanup permissions."
