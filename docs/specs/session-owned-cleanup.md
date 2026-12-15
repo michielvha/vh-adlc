@@ -88,7 +88,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T5 `plugins/vh-adlc/references/{lifecycle,clean}.md`, `docs/reference/compatibility.md`, `tests/vh-adlc/clean-siblings.test.ts` - verify that generic intake and the compatibility guide preserve the same space-blocked and terminal-preview rules (AC-02)
   Evidence: Both added assertions failed before the change. The generic router and public compatibility guide now match the cleanup skill and reference. All 105 Bun checks passed and the site build passed 12 Chromium and Firefox documentation checks, including the rendered compatibility fallback.
 
-- [ ] T6 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `tests/vh-adlc/clean-siblings.test.ts` - verify malformed manifest errors stop cleanup and remain distinct from unsupported commands or flags (AC-02)
+- [x] T6 `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md`, `tests/vh-adlc/clean-siblings.test.ts` - verify malformed manifest errors stop cleanup and remain distinct from unsupported commands or flags (AC-02)
+  Evidence: The new manifest-handling test failed on the previous skill. After the correction, all 106 Bun checks and the uncached Go cleanup result fixture passed.
 
 ## Open Questions
 

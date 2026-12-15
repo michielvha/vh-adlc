@@ -129,3 +129,10 @@ test("terminal fallback preserves the authorized preview and stop condition", ()
   expect(compatibility).toContain("preview in a terminal and apply only after the preview succeeds");
   expect(compatibility).toContain("references/clean.md#when-the-binary-cannot-run");
 });
+
+test("an invalid manifest stops cleanup and reports the finding", () => {
+  const skill = flat(read("plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md"));
+  expect(skill).toContain("If the preview reports `manifest-invalid`, report the manifest finding and stop");
+  expect(skill).toContain("If an older binary returns `usage` for an unsupported command or flag");
+  expect(skill).not.toContain("or refuses a manifest with a `siblings` section");
+});

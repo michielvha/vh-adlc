@@ -18,12 +18,13 @@ one allow rule matches, and it runs no installer and no `knowledge` call.
    finding, report it and stop.
 3. Apply with `vh-adlc clean` after the dry run answers without a failing finding. Use the same
    cleanup flags in the dry run and the applied run. For sibling cleanup, the binary must accept
-   `vh-adlc clean --dry-run --siblings`. If it answers with `usage` or refuses a manifest with a
-   `siblings` section, give the user the install line from `references/clean.md` and stop.
+   `vh-adlc clean --dry-run --siblings`.
 
-Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps. When the
-binary is missing or answers `clean` with `usage`, give the user the install line from
-`references/clean.md` and stop.
+If the preview reports `manifest-invalid`, report the manifest finding and stop. If an older binary
+returns `usage` for an unsupported command or flag, or if `vh-adlc` is missing, give the user the install
+line from `references/clean.md` and stop. For any other failure, report the finding and stop.
+
+Never run `rm`, `docker rm`, `docker volume rm` or `pkill` on anything the plan lists or keeps.
 
 For `pid-namespace`, stop automated cleanup and give the user the terminal procedure in
 `references/clean.md`. The terminal procedure starts with a dry run and applies only after a successful
