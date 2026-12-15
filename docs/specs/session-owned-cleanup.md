@@ -55,6 +55,7 @@ Use the broader command when the user requests cleanup or the session is blocked
   Evidence: R-2 returned not met. The review record gives the failing case.
   Evidence: R-3 returned not met for the space-blocked wording and terminal fallback.
   Evidence: R-4 returned not met because the skill does not hand over the complete terminal fallback.
+  Evidence: R-5 returned not met because the skill confuses a malformed manifest with an older binary.
 - [x] AC-03: Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
   Evidence: Nine targeted clean package tests and one CLI forwarding test passed with a short, canonical scratch path. The candidate changes no Go code, command flags or manifest rules.
 - [x] AC-04: The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
@@ -100,6 +101,7 @@ None.
 | 2026-12-14 | R-2 | implementation | `0be4837c65b920d51b0791748e0f24af76675c81` | gpt-6.2-sol | procedural | 2 met, 2 not met; 2 should-fix |
 | 2026-12-15 | R-3 | implementation | `b17d17774d1dd1564099bf0f2e1db6354907c8c3` | gpt-6.2-sol | procedural | 3 met, 1 not met; 2 should-fix |
 | 2026-12-15 | R-4 | implementation | `710bb674b1ab18394e036170d7ac55817b712d26` | gpt-6.2-sol | procedural | 3 met, 1 not met; 2 should-fix |
+| 2026-12-15 | R-5 | implementation | `6277e14a13b8fa7fb8a3c712925323baa137513f` | gpt-6.2-sol | procedural | 3 met, 1 not met; 2 should-fix |
 
 ### R-1
 
@@ -239,6 +241,38 @@ KIND: factual
 SEVERITY: should-fix
 WHERE: AC-04 Test Plan row, post-merge delivery check
 EVIDENCE: The check asks for the product merge SHA. `.github/workflows/sync-website-docs.yml:29` dispatches the website workflow without that SHA. The website workflow at `cf4492ec` checks out product `main` when the job starts, so an intervening merge can cause it to verify and deploy a later commit.
+PROPOSAL: Pass the triggering product SHA in the dispatch and use it for the website's source checkout.
+
+### R-5
+
+CRITERION: AC-01 At closeout, including after the last orchestration merge, the guidance tells the agent to remove and report only disposable resources this session created, report what it kept for open work, and leave resources from other sessions alone. The ownership and dependency checks also apply when a retry is dropped. Closeout never invokes the repository-wide cleanup command.
+VERDICT: met
+EVIDENCE: Both Bun closeout checks passed at `6277e14a` and failed against the pre-change guidance from `fedc078f^`. I followed the candidate guidance for session closeout, orchestration closeout and a dropped retry using disposable files. Each walkthrough removed only the session's disposable file and reported what it kept for open work. SHA-256 checks confirmed the two retained files stayed intact in each case.
+
+CRITERION: AC-02 The cleanup references, skill and public guides agree on when to preview and apply broader cleanup, which flags each authorization allows, and how to stop after a failed preview.
+VERDICT: not met
+EVIDENCE: All 105 Bun checks passed at `6277e14a`. The skill, clean reference and rendered compatibility guide now agree on the `pid-namespace` terminal preview and conditional apply. A scratch variant of `TestResults` confirmed that a malformed `siblings` rule in the default-branch manifest returns `manifest-invalid` with `--dry-run --siblings`. For that refusal, `plugins/vh-adlc/skills/vh-adlc-clean/SKILL.md:20-22` directs the agent to give installation instructions. `plugins/vh-adlc/references/clean.md:45` and `docs/reference/operations.md:347` direct the agent to report the failed preview and stop. Reinstalling leaves the invalid manifest in place. The Bun checks miss this disagreement.
+
+CRITERION: AC-03 Users who request broader cleanup get the existing command and dry-run behavior, including sibling selection and flag-gated Compose and kind cleanup.
+VERDICT: met
+EVIDENCE: At `6277e14a`, the nine named `internal/clean` tests and `cmd/vh-adlc`'s `TestCleanSiblingsFlag` passed with `-count=1`. They exercised dry-run immutability, sibling selection and removal, CLI flag forwarding, and Compose and kind preview and apply using fixtures and fake engines. The diff from `5414b452` showed no changes to the CLI, planner or manifest rules.
+
+CRITERION: AC-04 The Codex and Claude manifests carry the same incremented plugin version, and the website build renders the revised public cleanup and orchestration guidance.
+VERDICT: met
+EVIDENCE: Both manifests at `6277e14a` carry `0.54.4`, up from `0.54.3` on product `main` at `5414b452`. The Bun version checks passed against that base. Disposable Codex and Claude marketplace installs matched the candidate manifests and guidance byte for byte. Website commit `cf4492ec` built with the candidate docs. The operations, workflows, orchestration and compatibility rendering checks passed in Chromium and Firefox. Firefox required process-local sandbox overrides, and its installation-page scroll check failed in the combined run and passed in isolation. Production publication remains a post-merge check.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/specs/session-owned-cleanup.md:7`, `covers`
+EVIDENCE: The feature changes `docs/reference/operations.md`, `docs/reference/compatibility.md` and `plugins/vh-adlc/references/lifecycle.md`, and `covers` omits all three. With only those files modified in a disposable copy of `6277e14a`, `vh-adlc fresh` reported `feature_tree.clean: true` and an empty path list.
+PROPOSAL: Add the three guidance files to `covers` so changes to them count in freshness and cleanliness checks.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-04 Test Plan row, `.github/workflows/sync-website-docs.yml:29`, website `.github/workflows/docs-site.yml:32-45` at `cf4492ec`
+EVIDENCE: The post-merge check requires the product merge SHA. The dispatch sends no product SHA, and the website workflow checks out product `main` when its verify job starts. An intervening merge can cause it to verify and deploy a later revision.
 PROPOSAL: Pass the triggering product SHA in the dispatch and use it for the website's source checkout.
 
 ## Sources
