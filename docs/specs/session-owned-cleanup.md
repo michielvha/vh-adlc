@@ -77,6 +77,8 @@ Use the broader command when the user requests cleanup or the session is blocked
 - [x] T2 `docs/reference/operations.md`, `tests/vh-adlc/clean-siblings.test.ts`, `plugins/vh-adlc/{plugin.json,.claude-plugin/plugin.json}` - verify the operations guide's engine-flag scope and the incremented package version against current main, then rebuild and check the published guidance in the website preview (AC-02, AC-04)
   Evidence: The engine-scope and package-version tests reproduced both failures before the edit. The corrected guidance and both 0.54.4 manifests passed 103 Bun tests against main at 5414b452. The updated website built and all 12 Chromium and Firefox documentation checks passed.
 
+- [ ] T3 `docs/reference/operations.md`, `plugins/vh-adlc/{references/clean.md,skills/vh-adlc-clean/SKILL.md}`, `tests/vh-adlc/clean-siblings.test.ts` - check space blockers on either filesystem and the terminal preview and stop condition (AC-02)
+
 ## Open Questions
 
 None.
