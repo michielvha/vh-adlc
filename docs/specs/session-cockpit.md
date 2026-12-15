@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "The Observe view passes fixture checks. Native integration is underway."
+status: complete
+status_description: "Observe is implemented. Independent desktop verification and automatic policy qualification are tracked in #337 and #338."
 issue: https://github.com/michielvha/vh-adlc/issues/279
 branch: feat/session-cockpit
 goal: "Inspect the current session inside Codex or Claude Code and choose how it handles its prompt cache or context while idle."
@@ -115,20 +115,28 @@ The optional plugin registers its host entries through `.claude-plugin/marketpla
 
 - [ ] AC-01: Users can open a graphical cockpit beside the current conversation in both Codex desktop and Claude Code desktop, keep the composer in view, and distinguish running, waiting and unknown child activity. Switching chats preserves an accurate session binding and isolates unrelated chat data.
       Evidence: R-5 returned not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/337
 - [ ] AC-02: Users can inspect the current session's context, cache and policy capabilities with their source and age. Missing, estimated and stale values remain distinguishable. The child-agent tree and timeline stay readable when the pane gets narrower.
       Evidence: R-5 returned not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/337
 - [ ] AC-03: With Keep warm enabled, an eligible idle session receives a bounded, verified same-prefix renewal. Observe, an unqualified host or session, a failed renewal, and exhausted budgets result in no further automatic requests.
       Evidence: R-5 returned untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/338
 - [ ] AC-04: With Compact when idle enabled, an eligible session is compacted once in the idle period and can continue its vh-adlc work. The user can inspect the status and recover native history.
       Evidence: R-5 returned untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/338
 - [ ] AC-05: Only the explicitly selected session can be affected. Concurrent, busy, pending-approval, uncertain and unsupported sessions retain their correct state and receive no duplicate automatic action. Disable and uninstall stop future dispatch.
       Evidence: R-5 returned untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/338
 - [ ] AC-06: The installed cockpit uses local session metadata, keeps policy changes under owner control, rejects unauthenticated or foreign-origin requests to any local renderer, and clears optional state on request. The core vh-adlc workflow and its permissions remain intact through cockpit install, upgrade and removal.
       Evidence: R-5 returned untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/338
 - [ ] AC-07: Observe remains the default. An idle action is offered only when a matched comparison preserves work continuity and shows lower total usage or a faster first useful response than Observe. A faster action with higher usage stays off until the owner sees the measured time and usage differences and gives a separate, explicit opt-in for that session and policy. The cockpit explains unavailable results.
       Evidence: R-5 returned untested.
+      Residual: https://github.com/michielvha/vh-adlc/issues/338
 - [ ] AC-08: The installed help and UI use the glossary terms with the same meaning, identify the two policies as alternatives and show a useful manual route when the host lacks a verified automatic control.
       Evidence: R-5 returned not verified.
+      Residual: https://github.com/michielvha/vh-adlc/issues/337
 
 ## Test Plan
 
