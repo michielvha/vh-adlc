@@ -14,6 +14,12 @@ For vh-adlc, this strengthens the case for measuring one optional change at a ti
 
 The upstream accountant reads local Claude Code, Codex and Pi logs. It estimates API-equivalent spend from recorded usage, so a subscription report is a cost estimate and hosts may omit some calls. It is a candidate for an isolated comparison using disposable runs and checked totals. Its output on vh-adlc sessions is unverified. [Accountant documentation](https://harnesstax.github.io/accountant/), [attribution method](https://github.com/HarnessTax/harnesstax/blob/main/docs/method.md).
 
+## GitHub pull request artifacts
+
+Received 2026-12-16 as a LinkedIn screenshot. The short link shown in the post has an unverified destination. GitHub announced the public preview on 2026-12-15. It adds a PR tab for Markdown reports with media attachments and for HTML reports. A report can be tied to the commit it describes. [Short link from the screenshot](https://lnkd.in/gTX_HaTn), [GitHub announcement](https://blog.github.com/changelog/2026-12-15-pull-request-artifacts-public-preview/), [Artifact reference](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts).
+
+The [visual record draft](../specs/pr-visual-record.md) proposes storing screenshots in custom Git refs and embedding them in the PR body. GitHub's preview offers another way to publish the same captures. A first trial could publish one inspected before-and-after report on an approved private UI PR, associate it with the captured head SHA, and check what reviewers see after a new commit lands. [Artifact API](https://docs.github.com/en/rest/pulls/artifacts).
+
 ## Recovered sources and project records
 
 | Source | What it informed | Project record |
