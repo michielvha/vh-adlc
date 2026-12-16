@@ -208,3 +208,28 @@ func TestMisplacedProfileOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginURLRequiresHumanStart(t *testing.T) {
+	const destination = "https://identity.example.test/login"
+	c, err := Parse([]string{"start", "--browser-mode", "human", "--login-url", destination})
+	if err != nil {
+		t.Fatalf("human-only provider pre-open was rejected: %v", err)
+	}
+	if c.LoginURL != destination || c.Mode() != "human" {
+		t.Fatal("human start lost the authorized sign-in page")
+	}
+	for _, args := range [][]string{
+		{"start", "--browser-mode", "agent", "--login-url", destination},
+		{"status", "--login-url", destination},
+		{"handoff", "0123456789abcdef0123456789abcdef", "--browser-mode", "human", "--login-url", destination},
+		{"start", "--browser-mode", "human", "--login-url", ""},
+		{"start", "--browser-mode", "human", "--login-url", "http://identity.example.test/login"},
+		{"start", "--browser-mode", "human", "--login-url", "https://name:secret@identity.example.test/login"},
+		{"start", "--browser-mode", "human", "--login-url", destination + "?code=secret"},
+		{"start", "--browser-mode", "human", "--login-url", destination + "#token"},
+	} {
+		if _, err := Parse(args); err == nil {
+			t.Fatalf("unsafe or unsupported login URL accepted by %s", args[0])
+		}
+	}
+}

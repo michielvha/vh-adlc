@@ -577,6 +577,11 @@ func (r *runtime) start(ctx context.Context, c config.Config) (session.BrowserHa
 	if err != nil {
 		return empty, err
 	}
+	if c.LoginURL != "" {
+		if err := r.openLogin(ctx, c.LoginURL); err != nil {
+			return empty, err
+		}
+	}
 	r.clipMu.Lock()
 	r.clipMode = handle.BrowserMode
 	r.clipMu.Unlock()
