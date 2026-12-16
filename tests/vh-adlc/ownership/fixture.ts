@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { gitEnvironment } from "../../../plugins/vh-adlc/scripts/git-read";
@@ -18,7 +18,7 @@ export function git(cwd: string, env: Env, ...args: string[]): string {
 }
 
 export function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "vh-ownership-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "vh-ownership-")));
   const server = join(root, "server");
   const ssh = join(root, "fixture-ssh");
   mkdirSync(join(server, "team"), { recursive: true });
@@ -39,6 +39,7 @@ exec "$verb" "$VH_FIXTURE_GIT/team/$remote.git"
     GIT_SSH_COMMAND: ssh, VH_FIXTURE_GIT: server, GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid",
     GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid",
     CODEX_THREAD_ID: "fixture-original-session", CODEX_SESSION_ID: undefined, CLAUDECODE: undefined, CLAUDE_CODE_SESSION_ID: undefined,
+    ANTIGRAVITY_AGENT: undefined, ANTIGRAVITY_CONVERSATION_ID: undefined,
   };
   const bare = join(server, "team/project.git");
   const seed = join(root, "seed");

@@ -177,7 +177,7 @@ writer location, then stop that writing operation. Use `status` to inspect the
 reservation without claiming it. Independent read-only discovery and review need no reservation.
 
 A direct `scripts/loop/cli.ts claim` performs the same check. In an adopted repo, pass
-`--client codex` or `--client claude` to match the current native session. Resume invokes the
+`--client codex`, `--client claude` or `--client antigravity` to match the current native session. Resume invokes the
 check through the selected writer operation. Ordinary edits and tests after entry
 require no reservation checks. Authority to push source, create issues, merge or release
 still comes from their own procedures.
@@ -196,7 +196,7 @@ owner selects one reservation through `resolve-alias`.
 
 Use this procedure only for a repository and remote the owner selected. Pause feature
 writers, record existing claims and keep their history and uncommitted work. Verify
-that installed Codex and Claude Code routes recognize their own sessions and that
+that installed Codex, Claude Code and Antigravity routes recognize their own sessions and that
 other writer routes will remain paused or read-only.
 
 Inspect the adopting remote's effective rules for `refs/heads/vh-adlc/work-ownership`.
