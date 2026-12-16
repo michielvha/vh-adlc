@@ -22,7 +22,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
-import { runReviewRoute } from "./review-route";
+import { reviewBoundaryAvailable, runReviewRoute } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
@@ -137,7 +137,11 @@ export async function main(argv: string[]): Promise<number> {
   const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "route") {
     const operation = need(options, "operation") as LoopOperation;
-    console.log(JSON.stringify(routeFor(settings, operation, options.continues ? { continues: options.continues as Exclude<LoopOperation, "resume"> } : {})));
+    const boundaryAvailable = settings.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
+    console.log(JSON.stringify(routeFor(settings, operation, {
+      ...(options.continues ? { continues: options.continues as Exclude<LoopOperation, "resume"> } : {}),
+      ...(boundaryAvailable === undefined ? {} : { boundaryAvailable }),
+    })));
     return 0;
   }
   if (command === "context") { console.log(JSON.stringify(contextReport(settings, options["default-branch"]))); return 0; }
@@ -212,7 +216,9 @@ export async function main(argv: string[]): Promise<number> {
     if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
     // The review policy is the one committed at the reviewed commit, never the working tree's.
     const policy = loadLoopSettingsAt(repo, need(options, "commit"));
-    const route = routeFor(policy, kind === "spec" ? "spec review" : "review");
+    const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
+    const route = routeFor(policy, kind === "spec" ? "spec review" : "review",
+      boundaryAvailable === undefined ? {} : { boundaryAvailable });
     if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route })); return 0; }
     const document = need(options, "document"), commit = need(options, "commit");
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.

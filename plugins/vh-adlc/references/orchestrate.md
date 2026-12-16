@@ -113,6 +113,8 @@ The worktree comes from the host's worktree tool or the project's worktree provi
 
 Start every sub-session in its own worktree, so it works there from its first turn.
 
+On a host whose archive action removes host-managed worktrees, provision external worktrees outside the host's lifecycle (through Worktree provisioning, with sub-sessions inheriting the workspace) so suspending and resuming keeps each worktree, branch and uncommitted change on disk.
+
 A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
 
 When a sub-session's assigned work moves to another worktree, the orchestrator starts a fresh session there through admission, under the existing handoff rules; a new branch in the same worktree needs no fresh session.
@@ -238,6 +240,8 @@ A stale session writes nothing; it reports its state to the orchestrator by mess
 A fresh session that resumes a stale sub-session this orchestrator suspended takes its feature over under the orchestration handover; any other replacement writes only after the owner hands it the feature in its own session.
 
 A stale orchestrator sends its handoff to the owner by message, stops steering and writes nothing; the owner starts the replacement orchestrator first, and the replacement asks each paused sub-session to report its state again by message, records those reports and replaces the sub-sessions.
+
+Where a host scopes sub-sessions to their starting orchestrator so a replacement cannot message them, the stale orchestrator collects each sub-session's state and worktree by message, includes those reports in its handoff to the owner and waits for the owner's approval before ending any sub-session (keeping external worktrees intact), and the replacement records those reports in the workstream ledger and resumes them through admission.
 
 Archiving a replaced stale orchestrator needs the owner's approval; a stale sub-session is suspended, and its archive needs no other approval.
 
