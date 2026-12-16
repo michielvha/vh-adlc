@@ -7,12 +7,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/app"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/session"
 	"github.com/michielvha/vh-adlc/plugins/remote-gui/internal/state"
 )
@@ -40,6 +42,17 @@ func browserArgs(profile, marker, mode string, restore bool) []string {
 		args = append(args, marker)
 	}
 	return args
+}
+
+// Chromium forwards URLs launched with the same profile to the running browser.
+// The connection tab is ready before the login tab takes focus.
+func (r *runtime) openLogin(ctx context.Context, address string) error {
+	cmd := exec.CommandContext(ctx, app.Tool("REMOTE_GUI_CHROMIUM", "chromium-browser"), "--user-data-dir="+r.profile, address)
+	cmd.Env = r.env
+	if err := cmd.Run(); err != nil || !state.Alive(r.chrome.identity) {
+		return errors.New("browser-login-page-could-not-open")
+	}
+	return nil
 }
 
 func validateBrowser(identity state.Identity, mode string) error {
