@@ -17,7 +17,7 @@ const REVIEWER_ROLES: readonly LoopRole[] = ["spec_reviewer", "implementation_re
 export type HostRoute = { route: "host"; model?: string };
 export type CommandRoute = { route: "command"; model: string; argv: string[]; model_attestation?: "codex-session" };
 export type Route = HostRoute | CommandRoute;
-export type RoleRoute = { route: "host" | "command"; model?: string; argv?: string[]; model_attestation?: "codex-session" };
+export type RoleRoute = { route: "host" | "command"; model?: string; argv?: string[]; model_attestation?: "codex-session"; fallback?: "no-process-boundary" };
 
 export type LoopOperation = "spec" | "spec review" | "tasks" | "implement" | "review" | "ship" | "investigate" | "resume";
 const OPERATION_ROLE: Record<Exclude<LoopOperation, "resume">, LoopRole> = {
@@ -53,6 +53,8 @@ export type LoopSettings = {
   implement_worktree: "shared" | "isolated";
   /** The repository's opt-in to merging contract-verified changes without a separate owner approval. */
   contract_verified_merge?: ContractVerifiedMerge;
+  /** Per-user opt-in from loop.local.yaml to fall back to route: host when no command-route boundary exists. */
+  fallback_to_host_without_boundary: boolean;
 };
 export type Lens = { name: string; check: string; severity: "blocking" | "should-fix" | "nit" };
 
@@ -212,17 +214,20 @@ function route(role: LoopRole, value: unknown): RoleRoute {
   return { route: "command", model, argv, ...(item.model_attestation === undefined ? {} : { model_attestation: "codex-session" as const }) };
 }
 
-/** The per-user override file: outside every repository, it may only replace a command route's executable. */
+/** The per-user override file: outside every repository, it may replace a command route's executable or opt into host fallback without a boundary. */
 export function defaultOverridePath(): string {
   const base = process.env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
   return join(base, "vh-adlc", "loop.local.yaml");
 }
 
-function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string) {
-  if (!existsSync(path)) return;
+function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string): { fallbackToHostWithoutBoundary: boolean } {
+  if (!existsSync(path)) return { fallbackToHostWithoutBoundary: false };
   const input = object(readYAML(readFileSync(path), reason => fail(`override ${reason}`)), "override object");
-  keys(input, ["schema_version", "roles"], "override");
+  keys(input, ["schema_version", "roles", "fallback_to_host_without_boundary"], "override");
   if (input.schema_version !== 1) fail("override schema_version must be 1");
+  if (input.fallback_to_host_without_boundary !== undefined && typeof input.fallback_to_host_without_boundary !== "boolean") {
+    fail("override fallback_to_host_without_boundary must be a boolean");
+  }
   const entries = object(input.roles ?? {}, "override roles");
   keys(entries, LOOP_ROLES, "override roles");
   for (const [role, value] of Object.entries(entries) as [LoopRole, unknown][]) {
@@ -236,6 +241,7 @@ function applyOverride(roles: Record<LoopRole, RoleRoute>, path: string) {
     if (current.route !== "command" || !current.argv) continue;
     roles[role] = { ...current, argv: [executable, ...current.argv.slice(1)] };
   }
+  return { fallbackToHostWithoutBoundary: input.fallback_to_host_without_boundary === true };
 }
 
 /** Reads loop settings for `root`. `overridePath: null` ignores any per-user override. */
@@ -251,7 +257,7 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
   const roles = Object.fromEntries(LOOP_ROLES.map(role =>
     [role, declared[role] === undefined ? { route: "host" } : route(role, declared[role])])) as Record<LoopRole, RoleRoute>;
   const overridePath = options.overridePath === undefined ? defaultOverridePath() : options.overridePath;
-  if (overridePath !== null) applyOverride(roles, overridePath);
+  const override = overridePath !== null ? applyOverride(roles, overridePath) : { fallbackToHostWithoutBoundary: false };
   const review_scratch = input.review_scratch === undefined ? [] : directories(root, input.review_scratch, "review_scratch");
   const instruction_files = input.instruction_files === undefined ? [] : (() => {
     if (!Array.isArray(input.instruction_files)) fail("instruction_files");
@@ -270,7 +276,8 @@ export function loadLoopSettings(root: string, options: { settingsPath?: string;
     implement_worktree: input.implement_worktree === undefined ? "shared" : input.implement_worktree === "isolated" || input.implement_worktree === "shared" ? input.implement_worktree : fail("implement_worktree must be shared or isolated"),
     findings_document: input.findings_document === undefined ? "on_request" : input.findings_document === "always" || input.findings_document === "on_request" ? input.findings_document : fail("findings_document must be on_request or always"),
     analysis_dir: input.analysis_dir === undefined ? "docs/analysis" : (() => { const dir = text(input.analysis_dir, "analysis_dir").replace(/\/+$/, ""); try { resolveInside(root, dir); } catch { fail("analysis_dir"); } return dir; })(),
-    skip_ci_paths: input.skip_ci_paths === undefined ? [] : (Array.isArray(input.skip_ci_paths) ? input.skip_ci_paths.map((p, i) => text(p, `skip_ci_paths[${i}]`)) : fail("skip_ci_paths")) };
+    skip_ci_paths: input.skip_ci_paths === undefined ? [] : (Array.isArray(input.skip_ci_paths) ? input.skip_ci_paths.map((p, i) => text(p, `skip_ci_paths[${i}]`)) : fail("skip_ci_paths")),
+    fallback_to_host_without_boundary: override.fallbackToHostWithoutBoundary };
 }
 
 /**
@@ -316,7 +323,8 @@ export function exportIgnored(repo: string, commit: string, entry = ".vh-adlc/lo
 }
 
 /** The role and route an operation runs on. Resume follows the operation it continues. */
-export function routeFor(settings: LoopSettings, operation: LoopOperation, options: { continues?: Exclude<LoopOperation, "resume"> } = {}): RoleRoute & { role: LoopRole } {
+export function routeFor(settings: LoopSettings, operation: LoopOperation,
+  options: { continues?: Exclude<LoopOperation, "resume">; boundaryAvailable?: boolean } = {}): RoleRoute & { role: LoopRole } {
   let target: Exclude<LoopOperation, "resume">;
   if (operation === "resume") {
     if (options.continues === undefined) throw Error("invalid loop route: resume needs the operation it continues");
@@ -324,5 +332,9 @@ export function routeFor(settings: LoopSettings, operation: LoopOperation, optio
   } else target = operation;
   const role = OPERATION_ROLE[target];
   if (role === undefined) throw Error(`invalid loop route: unknown operation ${String(target)}`);
-  return { role, ...settings.roles[role] };
+  const chosen = settings.roles[role];
+  if (chosen.route === "command" && settings.fallback_to_host_without_boundary && options.boundaryAvailable === false) {
+    return { role, route: "host", fallback: "no-process-boundary" };
+  }
+  return { role, ...chosen };
 }
