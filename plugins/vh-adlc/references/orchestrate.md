@@ -282,8 +282,8 @@ When the owner asks to clean up sessions in general, list every candidate with i
 
 Sub-sessions send their handoffs to the orchestrator by message, and the orchestrator records each in the workstream ledger, never in `/tmp`; a suspended sub-session's handoff file stays in its own worktree's scratch directory.
 
-After the workstream's last merge, remove what the orchestrator created, as the loop's clean-up
-section describes.
+After the workstream's last merge, remove only what the orchestrator created and no open work needs.
+Report what it removed and kept, as the loop's clean-up section describes.
 
 ## Project procedure section
 
