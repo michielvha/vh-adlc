@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Five advisory findings incorporated. Awaiting owner acceptance."
+status: planned
+status_description: "Owner accepted the reviewed scope. Implementation follows #317."
 issue: https://github.com/michielvha/vh-adlc/issues/318
 goal: "Runs in a checkout directly under /tmp have a private scratch directory when the established placement rules fall back to /tmp."
 covers:
@@ -23,7 +23,7 @@ covers:
 
 When the project's temp root is unavailable and `TMPDIR` cannot be used, a checkout directly under `/tmp` has no path that satisfies the current scratch rule. This draft gives each such run a private scratch directory under `/tmp`. The usual scratch cleanup applies to that directory. The project temp root and eligible `TMPDIR` retain precedence, and cleanup ownership still follows #317.
 
-A disposable patch passed the targeted contract suite and a macOS placement rehearsal. Independent advisory review is complete. The formal feature awaits owner acceptance. Acceptance covers the scratch guidance, its checks and the corresponding plugin and website delivery proof.
+A disposable patch passed the targeted contract suite and a macOS placement rehearsal. Independent advisory review is complete. The owner accepted the scratch guidance, its checks and the corresponding plugin and website delivery proof. Implementation follows #317.
 
 ### Background
 
@@ -74,6 +74,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 | R-1 | spec | `4629e64d377787af8e68691377557d5e86e4e829` | gpt-6.2-sol | procedural | Five should-fix findings, incorporated in this draft. |
+| 2026-12-16 | R-1 | spec | `b0e69713537e32b4d61cde6e4a1488f5ec60ca06` | n/a | n/a | accepted by owner |
 
 ### R-1
 
