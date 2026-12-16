@@ -63,7 +63,10 @@ After merge, confirm that a clean installation of the published marketplace pack
 
 ## Tasks
 
-None yet. Write the task list once the feature is planned.
+- [ ] T1 `tests/vh-adlc/clean-siblings.test.ts` - Add the three scratch-placement contract assertions after #317 lands. Run the suite against the landed guidance, confirm the new assertions fail for the direct-checkout fallback, and confirm the inherited ownership checks still pass (AC-01, AC-02)
+- [ ] T2 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/clean.md`, `docs/user-guides/workflows.md` - Align scratch selection, capacity checks and cleanup with the accepted design. Rerun the contract suite and the targeted Go sibling checks. Rehearse direct and nested checkouts, path aliases, invalid temp paths, filesystem precedence, allocation refusal and two concurrent private directories (AC-01, AC-02)
+- [ ] T3 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - Increment both plugin manifests from the landed version. Run the package checker, load candidate marketplace installs in both disposable profiles and verify the site build shows the direct-checkout guidance (AC-03)
+- [ ] T4 `docs/specs/scratch-placement.md` - Record the representative maintenance preview at the prior package and candidate. Verify the candidate writes to its own directory, releases only its disposable scratch, and keeps the dirty registered worktree after an injected failure. Retain the operation evidence, passing contract checks and the delivery observations separately (AC-01, AC-02, AC-03)
 
 ## Open Questions
 
