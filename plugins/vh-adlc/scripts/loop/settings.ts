@@ -334,7 +334,7 @@ export function routeFor(settings: LoopSettings, operation: LoopOperation,
   if (role === undefined) throw Error(`invalid loop route: unknown operation ${String(target)}`);
   const chosen = settings.roles[role];
   if (chosen.route === "command" && settings.fallback_to_host_without_boundary && options.boundaryAvailable === false) {
-    return { role, route: "host", fallback: "no-process-boundary" };
+    return { role, route: "host", model: chosen.model, fallback: "no-process-boundary" };
   }
   return { role, ...chosen };
 }

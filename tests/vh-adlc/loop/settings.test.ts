@@ -130,13 +130,13 @@ describe("the per-user override", () => {
     const settings = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": full }), { overridePath: override });
     expect(settings.fallback_to_host_without_boundary).toBe(true);
     expect(routeFor(settings, "spec review", { boundaryAvailable: false })).toEqual({
-      role: "spec_reviewer", route: "host", fallback: "no-process-boundary",
+      role: "spec_reviewer", route: "host", model: settings.roles.spec_reviewer.model, fallback: "no-process-boundary",
     });
     expect(routeFor(settings, "review", { boundaryAvailable: false })).toEqual({
-      role: "implementation_reviewer", route: "host", fallback: "no-process-boundary",
+      role: "implementation_reviewer", route: "host", model: settings.roles.implementation_reviewer.model, fallback: "no-process-boundary",
     });
     expect(routeFor(settings, "resume", { continues: "review", boundaryAvailable: false })).toEqual({
-      role: "implementation_reviewer", route: "host", fallback: "no-process-boundary",
+      role: "implementation_reviewer", route: "host", model: settings.roles.implementation_reviewer.model, fallback: "no-process-boundary",
     });
     // When a boundary IS available, the committed command route stays unchanged.
     expect(routeFor(settings, "spec review", { boundaryAvailable: true })).toEqual({
