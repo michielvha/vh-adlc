@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Owner accepted the reviewed scope. Implementation follows #317."
+status: in-progress
+status_description: "Implement the accepted scratch fallback on top of the merged session-owned cleanup policy."
 issue: https://github.com/michielvha/vh-adlc/issues/318
+branch: fix/scratch-placement
 goal: "Runs in a checkout directly under /tmp have a private scratch directory when the established placement rules fall back to /tmp."
 covers:
   - plugins/vh-adlc/references/loop.md
