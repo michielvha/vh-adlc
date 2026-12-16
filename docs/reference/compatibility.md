@@ -157,7 +157,7 @@ fallback pin moves to that revision.
 
 ## Antigravity
 
-On macOS with plugin 0.54.4, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
+On macOS with plugin 0.55.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
 knowledge resolution (`vh-adlc knowledge`), loop context (`scripts/loop/cli.ts context`), host capacity
 checks (`scripts/host/capacity.sh`), feature ownership checks (`scripts/ownership/cli.ts`, with native
 session identity tracked in [issue #343](https://github.com/michielvha/vh-adlc/issues/343)), and native
