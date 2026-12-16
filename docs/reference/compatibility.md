@@ -155,6 +155,27 @@ cleared. The handover applies only when the conventions the receiving checkout r
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
 
+## Antigravity
+
+On macOS with plugin 0.55.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
+knowledge resolution (`vh-adlc knowledge`), loop context (`scripts/loop/cli.ts context`), host capacity
+checks (`scripts/host/capacity.sh`), feature ownership checks (`scripts/ownership/cli.ts`, with native
+session identity tracked in [issue #343](https://github.com/michielvha/vh-adlc/issues/343)), and native
+sub-session orchestration (`invoke_subagent`, `send_message`, and `manage_subagents` `list` and `kill`).
+Earlier CLI and App smoke runs are recorded in the [Support matrix](#support-matrix) below.
+
+Known limits on Antigravity:
+
+- Native subagents are parent-scoped and do not transfer across an orchestrator restart.
+- `manage_subagents` `kill` removes host-managed `share` and `branch` workspaces. Workstreams that
+  suspend and resume sub-sessions should use `Worktree provisioning` (external worktrees on disk with
+  `Workspace: "inherit"`) so each worktree, branch and uncommitted change stays on disk; see the
+  [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#project-procedure-section).
+- `command`-route reviews that require `sandbox-exec` on macOS cannot nest inside Antigravity's
+  terminal Seatbelt sandbox ([issue #341](https://github.com/michielvha/vh-adlc/issues/341)).
+- `scripts/host/remote-control.sh` is specific to Claude Code Remote Control and does not apply to
+  Antigravity.
+
 ## Support matrix
 
 Supported means the scenario run in `tests/vh-adlc/evidence/` passed on that host. Everything else is
