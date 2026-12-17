@@ -23,8 +23,16 @@ Required checks. Confirm the directory-walk race with a controlled Linux interle
 
 ## Reviews
 
-Independent review pending.
+### R-1
+
+Target is `9152b484e980f7de1de04e0f6a5a9b2d258aa5df`. The review used a separate native context with procedural isolation. It independently ran Linux-targeted vet, checked formatting and the exact diff, and matched all 79 Remote GUI module files used by the Fedora candidate against the archived reviewed commit. It read the existing Fedora execution logs.
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+```
 
 ## State
 
-Local maintenance candidate. No publication authorization is recorded.
+Local verification and independent review are complete. Publication awaits authorization.
