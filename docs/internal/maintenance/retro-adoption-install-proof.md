@@ -36,6 +36,20 @@ NO FINDINGS
 
 The independent reviewer reproduced success for both fixture hosts and confirmed the candidate stops on failure or wrong JSON in either usefulness or adopt. Both checkout and evidence paths contained spaces.
 
+### R-2
+
+Target: `863a415f8ad1beb1bb0f34bd1dd9c20fe7916236`
+Model: unknown
+Isolation: procedural
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+```
+
+The independent reviewer ran the old and current wrapper against the current 0.56.0 fixtures. The old script returned success for all four negative cases. The new script returned exit 19 for each helper failure and exit 1 for each malformed response. The normal case passed for both fixture hosts. Bash syntax, ShellCheck and diff checks passed.
+
 ## State
 
-Candidate verified in disposable fixtures. The remaining intake-route findings and native run proof remain open.
+Local verification and independent review are complete. Publication awaits authorization.

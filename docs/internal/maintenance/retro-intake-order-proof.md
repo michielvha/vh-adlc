@@ -63,6 +63,20 @@ PROPOSAL: Store the plain-text R-1 record supplied separately.
 
 The reviewer supplied the R-1 record as plaintext. It is stored above. The whole-range `git diff --check` now passes, and the affected paths and verification inputs match R-2. The independent recheck passed 110 focused tests and separately observed that command safety spans retain baseline behavior.
 
+### R-3
+
+Target: `863a415f8ad1beb1bb0f34bd1dd9c20fe7916236`
+Model: unknown
+Isolation: procedural
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+```
+
+The independent reviewer reran the route and adoption suites on this integration. All 110 tests passed. A separate probe rejected the missing generic load on the candidate after observing that the public base accepted it. Separate malformed save spans kept the same safety verdicts. The lifecycle reference differs from the older review target.
+
 ## State
 
-Candidate verified in fixtures. Exact-head live proof for #273 remains open.
+Local verification and independent review are complete. Native run evidence on the integration remains tracked by #273. Publication awaits authorization.
