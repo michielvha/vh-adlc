@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Owner accepted the revised one-host pilot with ad hoc compatibility. vh-adlc gate planned: pass (rules 1, docs bde4301)."
+status: in-progress
+status_description: "Claimed for implementation. vh-adlc gate in-progress: pass (rules 1, docs bde4301)"
 issue: https://github.com/michielvha/vh-adlc/issues/320
+branch: feat/unattended-workstream-dispatch
 goal: "Take an eligible GitHub issue from selection through verified evidence or an actionable decision in its workstream ledger, without a routine owner prompt."
 covers:
   - plugins/vh-adlc/references/orchestrate.md
