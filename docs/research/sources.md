@@ -14,6 +14,12 @@ For vh-adlc, this strengthens the case for measuring one optional change at a ti
 
 The upstream accountant reads local Claude Code, Codex and Pi logs. It estimates API-equivalent spend from recorded usage, so a subscription report is a cost estimate and hosts may omit some calls. It is a candidate for an isolated comparison using disposable runs and checked totals. Its output on vh-adlc sessions is unverified. [Accountant documentation](https://harnesstax.github.io/accountant/), [attribution method](https://github.com/HarnessTax/harnesstax/blob/main/docs/method.md).
 
+## Codewire
+
+Received 2026-12-17. Codewire provides persistent local and hosted Linux VMs with command sessions, guest Docker and published ports. Its credential proxy can keep supported provider keys outside the guest. The selected folder in a local live mount is writable from inside the VM. [Product site](https://codewire.sh/), [source repository](https://github.com/codewiresh/codewire), [environments](https://codewire.sh/docs/environments), [security model](https://codewire.sh/docs/reference/security).
+
+For vh-adlc, the question is whether a disposable VM adds enough isolation and recovery value over a worktree to justify an optional execution backend. The existing dispatch pilot uses a worktree and a native Codex session. A later comparison could keep the native workflow and run the same disposable task with Codex and Claude Code, checking startup time, recovery, preview access, revision-linked evidence and cleanup. Codewire is a candidate for that comparison. Runtime behavior remains untested. [One-host dispatch pilot](https://github.com/michielvha/vh-adlc/issues/320), [reusable execution and evidence issue](https://github.com/michielvha/vh-adlc/issues/353).
+
 ## Recovered sources and project records
 
 | Source | What it informed | Project record |
