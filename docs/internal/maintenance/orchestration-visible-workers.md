@@ -65,6 +65,20 @@ The owner-authorized F-01 correction supersedes the earlier session-hygiene word
 
 Review the exact correction commit carrying F-01, this record and the matching reference/checker/guide. Verify each ready-message path only sends after the same identity and checkout-root evidence is verified, including the first start, resumed worker and retry. Confirm failed identity/checkout reads keep the worker read-only and unknown start reconciliation, capacity, handover/owner authority and entry/archive checks remain intact. The previous finding and record remain verbatim. Independent review of the correction remains pending.
 
+### R-2
+
+Independent focused maintenance review of `b8b98b0c567f5cccfab2b393b7612a986913669a`, in a separate read-only context.
+
+MODEL: unknown
+
+NO FINDINGS
+
+The reviewer independently exported exact `b8b98b0c`, observed 34 focused checker tests and 14 owner-asks tests passing (301 assertions total), and confirmed that the same amended checker failed on `bff67075` for both missing readiness conditions. `git diff --check` across the full task range passed. The review confirmed that identity and checkout verification precede initial and repeated readiness, with capacity, handover authority, archive checks and uncertain-start reconciliation retained. The source and worktree remained unchanged by review.
+
+### Live workstream admission trial
+
+Workstream [#179](https://github.com/michielvha/vh-adlc/issues/179) used the clarified procedure while the local candidate remained unpublished. The host created worker `01a287cb-8a11-7fc0-8142-2eecabe0c526` for issue #145. The worker's first turn reported its native identity, actual Git root `/Users/michielvh/.codex/worktrees/e1ec/investigate-orchestration-queue`, clean state, and exact public base `64c143b6a9e701ec51312c69cc52fc6e5e98117e`, then ended read-only waiting for readiness. The orchestrator checked the native sidebar group, verified the Git root and head independently, and recorded the matching issue and native session in the durable ledger before resuming the worker. After capacity was available, the orchestrator re-read the binding and repeated the local checkout check, then sent the ready message to that exact ID. Native readback showed the worker active and acknowledging the verified admission. The installed plugin remained 0.56.0, so this demonstrates the candidate procedure in the existing live workstream rather than an installed candidate release.
+
 ## State
 
-R-1 should-fix F-01 applied locally; follow-up independent review pending. Publication and merge have no authorization in this task.
+Local maintenance complete. Both independent review rounds and the live admission receipt are retained. The reviewed source paths and original Definition are unchanged. Publication and merge await separate authorization.
