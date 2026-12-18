@@ -2,6 +2,12 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## Dive Deep and engineering understanding
+
+Received 2026-12-18 as a screenshot of a LinkedIn post by Abdirahman Jama. Its original URL and publication date are unverified. Jama suggests anticipating design review challenges, failure scenarios and uncertain assumptions so engineers can explain and defend AI-assisted work. He refers to Amazon's [Dive Deep leadership principle](https://www.aboutamazon.co.uk/who-we-are/leadership-principles).
+
+For vh-adlc, the idea is an optional, owner-invoked deep dive before specification. It could include a walkthrough grounded in the current system, questions about trade-offs and failure behavior, and room for the owner to explore the details. The goal is the owner's understanding. The [investigation skill](../../plugins/vh-adlc/skills/vh-adlc-investigate/SKILL.md) already gathers technical findings, and the [spec skill](../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md) turns decisions into a feature contract. Evidence or decisions from a deep dive could feed either skill. This is an exploratory idea awaiting an adoption decision.
+
 ## The path to an AI-native SDLC
 
 Received 2026-12-18. [Anthropic's article](https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start), published 2026-12-17, proposes measuring delivery speed alongside quality, improving the slowest lifecycle stage with one team at a time, and evaluating automation against defects and corrections from real work.
