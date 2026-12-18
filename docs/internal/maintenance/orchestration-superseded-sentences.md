@@ -25,11 +25,24 @@ Conventions resolved from the repository pin `vhco-pro/docs@bde4301e1da4e73f3fb5
 - After the correction, the focused checker in the Definition passed 46 tests with 241 assertions under Bun 1.4.5. All 14 individual historical variants, both S-45 variants together, decorated and wrapped text under another heading, and the synthetic retained-text control passed. `git diff --check` passed.
 - The visible-worker branch's merge adds its maintenance record to the same ordered source list. A three-way file merge of the checkers using the unchanged checker at the task base succeeded without conflicts. In a disposable archive of `8fefdebb337591860c9e1ed48956a69bb9bb3320`, the combined checker passed the scoped selection from the Definition plus `visible orchestration workers`, 51 tests with 273 assertions. The two added superseded entries are S-77 and S-86. The clean reference passed with the newer wording.
 - In that disposable archive, discarding the historical entries made the history-completeness test fail. Restoring the combined checker and appending both old S-45 versions, historical D-07, and old S-77 and S-86 to the reference made the actual required-sentence gate fail with those five entries and an empty missing list. Neither branch's reference was edited. This is literal text validation, including existing normalization, and does not establish semantic detection of paraphrased contradictions or native model compliance.
+- After the candidate commit, the shared remote-tracking `main` advanced to `f0dafd87ab8707ae4c39020a1a87b12100149e4e`. A disposable archive of that snapshot combined the candidate and visible-worker checkers using the unchanged task-base checker as their merge ancestor. Both file merges succeeded, and the visible-worker reference, skill and public guide were overlaid from `8fefdebb337591860c9e1ed48956a69bb9bb3320`. The same 51 focused tests passed with 273 assertions (69 filtered). The owning branch remained on the admitted base and was independently reviewed there.
 
 ## Reviews
 
-Pending exact-candidate review.
+### R-1
+
+Target: `87a7a1305cf5d4323f3d7e5149687ec9c2a75148`
+
+Model: unknown
+
+Isolation: procedural (fresh independent context, disposable archives).
+
+```text
+NO FINDINGS
+```
+
+The independent reviewer confirmed the two-path diff and reran the focused checker at the exact candidate (46 passes, 241 assertions). The reviewer independently extracted the 13 replaced required sentences and the D-07 paragraph from Git history, and appended all 14 to temporary reference copies. The base required-sentence gate passed with the obsolete text present, while the candidate gate reported all 14 with an empty missing list. The candidate gate passed with the clean reference. The presence-only adapter failed all 17 synthetic cases and the restored candidate passed them. The removed-history control failed as expected, and rewording active S-09 still produced its missing ID. The combined checker in a temporary archive of the separate visible-worker correction passed 51 tests with 273 assertions. Reintroducing the two older ready-message rules in that archive failed the gate for S-77 and S-86.
 
 ## State
 
-Implementation and scoped verification complete. Review pending. Full plugin suite and publication are outside the assigned scope.
+Locally complete at the reviewed source target. Required focused checks passed and R-1 returned no findings. The source and Definition remain identical to the reviewed commit. The full plugin suite and publication are outside the assigned scope.
