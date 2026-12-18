@@ -10,6 +10,14 @@ Check the plugin version as well as the host: a successful run on an older versi
 does not establish support for a newer workflow. Installation instructions are in
 [Install vh-adlc](../get-started/installation.md).
 
+## Visual deep dive
+
+The candidate skill is shared between Codex and Claude Code and uses their explicit invocation metadata.
+It can use host-supported visual artifacts and the bundled Archify renderer. The latter requires a
+supported local runtime, browser and verifiable source evidence for repository-backed diagrams. A host
+without a usable visual route can provide a text diagram. See the [feature evidence](../specs/deep-dive.md)
+for exact native qualification; discovery alone does not establish interactive model behavior or visual delivery.
+
 ## Projects coordinator candidate
 
 The candidate operation requires Git, authenticated `gh`, Bun and explicit project configuration.
