@@ -25,8 +25,16 @@ Required checks. Confirm the old installed and retained focused tests reject the
 
 ## Reviews
 
-Independent review pending.
+Independent native Codex review of `39278d1323c8e5232fe616d7c0ff3d3deb7c6e51` (engineering docs revision `bde4301e1da4e73f3fb564a1323dcaa6310819f0`), in a fresh read-only context.
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+```
+
+The reviewer independently ran `bun test tests/vh-adlc/docs-drift/recovery.test.ts --timeout 60000 --test-name-pattern 'a completed retained operation can be reconstructed read-only while another plan holds the lease'` on the exact candidate (1 pass, 20 assertions, 4.32 seconds on Bun 1.4.5). The reviewer checked the actual old and changed mutation logs, the retained Linux suite logs and exact source hashes, and the locked Linux binary hash. The full recovery file command was `bun test tests/vh-adlc/docs-drift/recovery.test.ts --timeout 60000`. The local mutation logs are under `/private/tmp/vh-230-valid-foreign.sa3dmBFX`; the installed transport fetch probe is under `/private/tmp/vh-230-reader-probe.eXu06VWA`. The reviewed source and index were unchanged by review. The reviewer did not repeat the expensive Fedora suite.
 
 ## State
 
-Local maintenance candidate. Publication awaits separate authorization.
+Local maintenance complete. Publication and hosted CI remain pending; this narrow repair does not close the broader per-journey test budget investigation in #230.
