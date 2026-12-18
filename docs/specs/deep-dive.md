@@ -121,7 +121,8 @@ Register `deep-dive` as a content operation in the existing package checker and 
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `plugins/vh-adlc/skills/vh-adlc-deep-dive/`, `plugins/vh-adlc/references/lifecycle.md`, `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json`, `README.md`, `docs/get-started/installation.md`, `docs/reference/README.md`, `docs/reference/operations.md`, `docs/reference/compatibility.md`, `docs/user-guides/workflows.md`, `tests/vh-adlc/check.test.ts`, `tests/vh-adlc/triage/discovery.test.ts` - register and document the explicit visual learning operation in the shared package. The package and discovery checks first reject the missing operation, then pass with its skill, metadata, routing, authority, inventory and version changes (AC-01, AC-02, AC-03, AC-04, AC-05).
+- [ ] T2 `tests/vh-adlc/deep-dive/`, `docs/specs/deep-dive.md` - retain a reproducible native trial and inspect the actual replies, visuals, read and mutation traces, fixture preservation, and clean install and upgrade receipts for the accepted scenarios. Record the observed results against their exact candidate and leave unavailable proof open (AC-01, AC-02, AC-03, AC-04, AC-05).
 
 ## Open Questions
 
