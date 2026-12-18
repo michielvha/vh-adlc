@@ -1,31 +1,38 @@
 ---
 status: draft
-status_description: "Initial draft written with owner scope decisions; awaiting lint, commit, and advisory spec review."
+status_description: "Revised after advisory spec review R-1 (5aea5c82); awaiting owner acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/366
-goal: "Every in-repo vhco-tools plugin ships a harness-agnostic >= 512 x 512 px VH & Co logo, passes Claude and Antigravity strict plugin validation without cross-harness conflicts, and has verified submission packets ready and submitted to the Claude, OpenAI, and Antigravity public marketplaces."
+goal: "Every in-repo vhco-tools plugin ships a verified >= 512 x 512 px VH & Co logo in a schema-valid, harness-agnostic layout, passes static validators and installed-package checks across supported harnesses without cross-harness conflicts, and is submitted to the Claude, OpenAI, and Antigravity public marketplaces."
 covers:
   - .claude-plugin/marketplace.json
   - .agents/plugins/marketplace.json
   - plugins/vh-adlc/plugin.json
   - plugins/vh-adlc/.claude-plugin/plugin.json
+  - plugins/vh-adlc/.antigravity-plugin/plugin.json
   - plugins/vh-adlc/assets/
   - plugins/vh-adlc/agents/
+  - plugins/vh-adlc/references/
   - plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md
   - plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md
   - plugins/remote-gui/plugin.json
   - plugins/remote-gui/.claude-plugin/plugin.json
+  - plugins/remote-gui/.antigravity-plugin/plugin.json
   - plugins/remote-gui/assets/
   - plugins/paseo-hosts/plugin.json
   - plugins/paseo-hosts/.claude-plugin/plugin.json
+  - plugins/paseo-hosts/.antigravity-plugin/plugin.json
   - plugins/paseo-hosts/assets/
   - plugins/github-app-registration/plugin.json
   - plugins/github-app-registration/.claude-plugin/plugin.json
+  - plugins/github-app-registration/.antigravity-plugin/plugin.json
   - plugins/github-app-registration/assets/
   - plugins/codex-qr-pairing/plugin.json
   - plugins/codex-qr-pairing/.claude-plugin/plugin.json
+  - plugins/codex-qr-pairing/.antigravity-plugin/plugin.json
   - plugins/codex-qr-pairing/assets/
-  - tests/vh-adlc/check.test.ts
+  - tests/vh-adlc/
   - docs/assets/
+  - site/public/vhco.png
   - docs/internal/releasing.md
   - docs/reference/marketplace.md
 ---
@@ -42,11 +49,11 @@ Users installing `vh-adlc` or any sibling plugin from `vhco-tools` currently hav
 
 This feature covers all five in-repo `vhco-tools` plugins (`vh-adlc`, `remote-gui`, `paseo-hosts`, `github-app-registration`, and `codex-qr-pairing`) and both halves of the work: local harness-agnostic packaging fixes and public directory submissions for Claude, OpenAI (Codex), and Antigravity. `auth-refresh` lives in its own repository and stays out of scope here. VS Code Local chat has no centralized public store and already installs from `michielvha/vh-adlc` via `chat.plugins.marketplaces`.
 
-Each in-repo plugin gets one canonical >= 512 x 512 px square VH & Co PNG sourced from the VitePress brand assets at `assets/icon.png`, wired through non-conflicting manifest fields so Claude Code, Codex, Antigravity, and VS Code Local chat all load cleanly from one package layout. The three `vh-adlc` agent manifests move their `tools` frontmatter to a YAML list verified against both Claude and Antigravity, and the two oversized skills move reference prose under `references/` so their `SKILL.md` bodies stay under 24,000 bytes. Package tests in `tests/vh-adlc/check.test.ts` are updated to enforce logo presence, byte parity, dimensions, and clean manifest parity without blocking harness-specific logo keys.
+Each in-repo plugin gets one canonical square PNG (512 to 2048 px per side, under 2 MB) verified against the authoritative VH & Co brand source from the VitePress assets (never an upscaled copy of the current 295 x 295 px PNG) at `assets/icon.png`. Manifests stay strictly valid for every harness without conflicts: root `plugin.json` conforms strictly to the closed Agent Plugins 1.0.0 schema and places OpenAI presentation and local-executor metadata under `extensions["com.openai.interface"]` and `requires_local_executor`; `.claude-plugin/plugin.json` keeps Claude metadata with `assets/icon.png`; and `.antigravity-plugin/plugin.json` carries Antigravity's native `"logo": "assets/icon.png"`. The three `vh-adlc` agent files switch `tools` to a YAML list verified on both Claude and Antigravity, and the two oversized skills move reference prose under `references/` with a procedure-preservation comparison confirming no normative step is lost.
 
-Portal submissions require owner identity verification and account sign-in, so the implementation prepares validated submission packets (including OpenAI ZIP archives and a submission checklist in `docs/internal/releasing.md`), and the owner submits them to Claude, OpenAI, and Antigravity. Third-party vendor review approval is outside repository control and is not a gate for completion; submission receipts are.
+Because `AC-06` (final OpenAI ZIPs from committed `main`) and `AC-07` (owner portal submissions) depend on the packaging changes already being merged to `main`, delivery uses `vh-adlc-ship`'s owner-authorized in-progress PR path: merge the verified local packaging and installed-package checks first, then build the final ZIPs from `main`, submit each eligible plugin across the three portals (recording a 5 x 3 submission matrix that distinguishes saved drafts from submitted-for-review entries), run an independent implementation review over the post-merge evidence, and complete the feature.
 
-All checks listed in the Test Plan are planned checks; none have been executed against the proposed changes yet. No open questions remain. Accepting this spec authorizes task breakdown and implementation on a feature branch; pushing, opening a PR, merging, releasing, and submitting to external portals still require separate owner action or approval.
+Advisory spec review `R-1` (`gpt-6.2-sol`, commit `5aea5c82`) returned ten factual should-fix findings; all ten are folded into this revision. All checks in the Test Plan are planned checks, not yet executed. No open questions remain. Accepting this revision authorizes task breakdown and implementation on a feature branch; pushing, opening an in-progress PR, merging, releasing, and submitting to external portals still require separate owner action or approval.
 
 ### Background
 
@@ -73,13 +80,14 @@ Measured baseline at commit `60264041`:
 
 In scope:
 
-- Source a >= 512 x 512 px (up to 2048 x 2048 px, under 2 MB) square VH & Co PNG logo from the VitePress brand assets, update `docs/assets/vhco.png` (and `site/public/vhco.png` if kept in sync) or document its provenance in `docs/assets/README.md`, and bundle it as `assets/icon.png` in all five in-repo plugins: `vh-adlc`, `remote-gui`, `paseo-hosts`, `github-app-registration`, and `codex-qr-pairing`.
-- Wire non-conflicting logo/icon metadata across manifests for all five plugins (`plugin.json` and `.claude-plugin/plugin.json`), including adding a root `plugin.json` for `github-app-registration` so it validates cleanly across harnesses without altering its `.claude-plugin/marketplace.json` entry.
+- Obtain an authoritative >= 512 x 512 px (up to 2048 x 2048 px, under 2 MB) square VH & Co PNG logo from the VitePress / `vhco-pro` master brand assets (never upscaling the 295 x 295 px PNG), record its provenance and SHA-256 in `docs/assets/README.md`, update `docs/assets/vhco.png` and `site/public/vhco.png` to match, and bundle it as `assets/icon.png` in all five in-repo plugins: `vh-adlc`, `remote-gui`, `paseo-hosts`, `github-app-registration`, and `codex-qr-pairing`.
+- Wire schema-valid, non-conflicting manifests across all five plugins: root `plugin.json` conforming strictly to Agent Plugins 1.0.0 with OpenAI `extensions["com.openai.interface"]` (`logo`, `composerIcon`) and desktop local-executor declarations (`requires_local_executor` where applicable); `.claude-plugin/plugin.json` for Claude Code; and `.antigravity-plugin/plugin.json` carrying Antigravity's native `"logo": "assets/icon.png"`. Add root `plugin.json` and `.antigravity-plugin/plugin.json` for `github-app-registration` without altering its `.claude-plugin/marketplace.json` entry.
 - Add a top-level `description` to `.claude-plugin/marketplace.json` so `claude plugin validate .` passes with zero warnings.
 - Fix the three `plugins/vh-adlc/agents/*.agent.md` `tools` frontmatter fields to a YAML list so both `agy plugin validate --strict` and `claude plugin validate` accept them without errors.
-- Trim `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` below 24,000 bytes by moving supporting detail into `plugins/vh-adlc/references/` without changing any normative procedure or breaking existing tests.
-- Update `tests/vh-adlc/check.test.ts` (and bump versions for every modified plugin per `check.test.ts:223-240`) so package tests enforce logo asset presence, square >= 512 px dimensions, <= 2 MB size, byte parity across plugins, and harness-agnostic manifest consistency.
-- Document the public marketplace submission procedure and per-portal checklist in `docs/internal/releasing.md` (and update `docs/reference/marketplace.md` where availability notes change), build reproducible OpenAI submission ZIPs for the in-repo plugins, and have the owner submit the verified packages to the Claude directory, OpenAI Plugin Directory, and Antigravity Agent Marketplace.
+- Trim `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` below 24,000 bytes by moving supporting detail into `plugins/vh-adlc/references/` with a procedure-preservation comparison proving no normative workflow step is lost.
+- Update `tests/vh-adlc/check.test.ts` (and bump versions for every modified plugin per `check.test.ts:223-240`) so package tests enforce Agent Plugins 1.0.0 schema validity, logo asset presence, square 512 to 2048 px dimensions, < 2 MB size, byte parity with `docs/assets/vhco.png` across all five plugins, shared metadata parity across manifests, and absence of `.codex-plugin/`.
+- Run installed-package checks across supported harnesses (fresh install, upgrade from the previous released version where available, plugin discovery, logo/icon display, and `vh-adlc` agent availability).
+- Document the public marketplace submission procedure, OpenAI desktop-only eligibility assessment, complete-payload ZIP packaging command, and Claude one-time icon lock warning in `docs/internal/releasing.md` (and update `docs/reference/marketplace.md` where availability notes change), ship the local packaging PR in progress with owner authorization, build and test the complete-payload OpenAI submission ZIPs from committed `main`, and record the owner's 5 x 3 portal submission matrix for Claude, OpenAI, and Antigravity before final implementation review and completion.
 
 Out of scope:
 
@@ -93,7 +101,7 @@ Out of scope:
 
 ### Brand asset and single-file layout
 
-One canonical square PNG (`>= 512 x 512` px, `<= 2048 x 2048` px, `< 2 MB`, transparent background with ~10% visual margin so it reads on light and dark themes) is sourced from the VitePress brand assets. It is placed at `assets/icon.png` inside each of the five in-repo plugins:
+One canonical square PNG (`512 <= width == height <= 2048` px, `< 2 MB`, transparent background with ~10% visual margin so it reads on light and dark themes) is obtained from the authoritative VH & Co master brand asset in the VitePress / `vhco-pro` sources (not upscaled from the existing 295 x 295 px `docs/assets/vhco.png`). Its source location and SHA-256 are recorded in `docs/assets/README.md`, `docs/assets/vhco.png` and `site/public/vhco.png` are updated to that exact file, and it is bundled as `assets/icon.png` inside each of the five in-repo plugins:
 
 - `plugins/vh-adlc/assets/icon.png`
 - `plugins/remote-gui/assets/icon.png`
@@ -104,66 +112,73 @@ One canonical square PNG (`>= 512 x 512` px, `<= 2048 x 2048` px, `< 2 MB`, tran
 Using PNG at `assets/icon.png` satisfies all four harnesses with one file:
 
 - Claude Code's plugin directory validator auto-discovers `assets/icon.png` (and accepts `"icon": "assets/icon.png"` in `.claude-plugin/plugin.json`), requires PNG or JPEG (512 to 2048 px, < 2 MB), and rejects SVG and WebP.
-- Antigravity reads `"logo": "assets/icon.png"` from root `plugin.json` and accepts `.png` (>= 128 x 128 px, 1:1 square, relative internal path without `../`).
-- Codex reads `"logo": "./assets/icon.png"` (or `"assets/icon.png"`; verify exact relative path acceptance against `agy plugin validate --strict` and Codex during implementation) from root `plugin.json`.
-- VS Code Local chat loads the same portable package and bundled `assets/icon.png` without conflict.
+- Antigravity reads `"logo": "assets/icon.png"` from `.antigravity-plugin/plugin.json` and accepts `.png` (>= 128 x 128 px, 1:1 square, relative internal path without `../`).
+- OpenAI / Codex reads listing and composer icons from `extensions["com.openai.interface"]` (`logo` and `composerIcon` pointing to `./assets/icon.png`) in root `plugin.json`, matching [OpenAI's plugin packaging reference](https://developers.openai.com/plugins/build/plugins).
+- VS Code Local chat loads the same portable `plugin.json` and bundled `assets/icon.png` without conflict.
 
-Because every plugin installs as an isolated directory (for example `agy plugin install .../tree/main/plugins/vh-adlc`), symlinks pointing outside the plugin root are forbidden. Each plugin stores its own byte-identical copy of `assets/icon.png`, and `tests/vh-adlc/check.test.ts` asserts byte equality across all five copies so they cannot drift.
+Because every plugin installs as an isolated directory (for example `agy plugin install .../tree/main/plugins/vh-adlc`), symlinks pointing outside the plugin root are forbidden. Each plugin stores its own byte-identical copy of `assets/icon.png`, and `tests/vh-adlc/check.test.ts` asserts byte equality across all five copies and `docs/assets/vhco.png` so they cannot drift.
 
-### Harness-agnostic manifest parity
+### Harness-agnostic manifest layout and schema compliance
 
-Each in-repo plugin keeps two manifests:
+The cited [Agent Plugins 1.0.0 schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) forbids unknown root properties and defines no root `logo` property; harness-specific extensions belong under `extensions` or in a harness-specific manifest directory. Each of the five in-repo plugins therefore keeps three non-conflicting manifests with shared core metadata (`name`, `version`, `description`, `author`, `homepage`, `repository`):
 
-- `plugins/<name>/.claude-plugin/plugin.json`: Claude Code manifest with `name`, `version`, `description`, `author`, `homepage`, `repository` (as currently present), plus `"icon": "assets/icon.png"` if `claude plugin validate` accepts it without error (otherwise relying on Claude's auto-discovery of `assets/icon.png`).
-- `plugins/<name>/plugin.json`: Portable root manifest with `$schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"`, all shared metadata fields matching `.claude-plugin/plugin.json` (`name`, `version`, `description`, `author`, `homepage`, `repository`), plus `"logo": "assets/icon.png"`.
+- `plugins/<name>/plugin.json`: Strictly valid against `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json` (zero extra root keys). Carries `$schema`, shared core metadata, and `extensions`:
+  - `extensions["com.openai.interface"]`: declares `logo` and `composerIcon` pointing to `./assets/icon.png` (plus any required OpenAI display metadata).
+  - Desktop local-executor metadata (`requires_local_executor`) per [OpenAI desktop-only submission requirements](https://developers.openai.com/plugins/deploy/desktop-only) for every plugin whose skills execute local commands, scripts, or binaries (assessed explicitly for all five plugins during implementation; `vh-adlc`, `remote-gui`, `paseo-hosts`, `github-app-registration`, and `codex-qr-pairing` all invoke local tools).
+- `plugins/<name>/.claude-plugin/plugin.json`: Shared core metadata, plus `"icon": "assets/icon.png"` if `claude plugin validate` accepts it without error (otherwise relying on Claude's auto-discovery of `assets/icon.png`).
+- `plugins/<name>/.antigravity-plugin/plugin.json`: Shared core metadata plus `"logo": "assets/icon.png"` so `agy plugin validate --strict` sees the native Antigravity logo without adding a non-schema root key to `plugin.json`. (During implementation, verify that `agy plugin validate --strict` and `agy plugin install` load `.antigravity-plugin/plugin.json` cleanly alongside root `plugin.json`; if Antigravity ignores `.antigravity-plugin/plugin.json` when root `plugin.json` is present, test the exact precedence and update the manifest layout before shipping.)
 
-No `.codex-plugin/` directory is added; `check.test.ts:208` keeps forbidding `.codex-plugin/` so the package does not fork into three manifests. `check.test.ts:182-186` is updated to compare the shared metadata fields between `plugin.json` and `.claude-plugin/plugin.json` while allowing the harness-specific logo key (`logo` in `plugin.json`, optional `icon` in `.claude-plugin/plugin.json`) and verifying that every referenced logo path resolves inside its plugin directory to a square PNG >= 512 x 512 px and < 2 MB.
+No `.codex-plugin/` directory is added; `check.test.ts:208` keeps forbidding `.codex-plugin/`. `check.test.ts` is updated to validate every `plugins/*/plugin.json` against the Agent Plugins 1.0.0 schema, verify shared metadata parity across `plugin.json`, `.claude-plugin/plugin.json`, and `.antigravity-plugin/plugin.json`, and verify logo path resolution, dimensions (`512 <= width == height <= 2048` px), file size (`< 2 MB`), and byte parity with `docs/assets/vhco.png`.
 
-`plugins/github-app-registration/plugin.json` is added with the same portable structure so all five in-repo plugins validate under `agy plugin validate --strict`. Its `.claude-plugin/marketplace.json` entry stays unchanged (`check.test.ts:211-220`), and `.agents/plugins/marketplace.json` stays unchanged for `github-app-registration` unless its Bun/Claude-only contract is explicitly widened later.
+`plugins/github-app-registration/plugin.json` and `plugins/github-app-registration/.antigravity-plugin/plugin.json` are added so all five in-repo plugins validate under `agy plugin validate --strict` and Agent Plugins 1.0.0. Its `.claude-plugin/marketplace.json` entry stays unchanged (`check.test.ts:211-220`), and `.agents/plugins/marketplace.json` stays unchanged for `github-app-registration` unless its Bun/Claude-only contract is explicitly widened later.
 
 `.claude-plugin/marketplace.json` adds a top-level `"description"` field summarizing the `vhco-tools` plugin catalog so `claude plugin validate .` exits with zero warnings.
 
 ### Agent frontmatter and skill body size fixes
 
-1. In `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, and `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, replace the comma-separated `tools:` string on line 3 with a YAML sequence (`tools: [Read, Grep, Glob, ...]`). Verify both `agy plugin validate plugins/vh-adlc --strict` (confirming `agents 3` instead of `agents 0`) and `claude plugin validate plugins/vh-adlc` pass with zero errors. If Claude Code rejects YAML sequences for `tools` on any tested version, pause and raise that conflict before shipping.
-2. In `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` (currently 27,275 bytes) and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` (currently 25,921 bytes), move non-entry reference detail into `plugins/vh-adlc/references/` and link to it from the skill body so each `SKILL.md` body is strictly under 24,000 bytes. Every existing contract assertion in `bun test tests/vh-adlc` must stay green.
+1. In `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, and `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, replace the comma-separated `tools:` string on line 3 with a YAML sequence (`tools: [Read, Grep, Glob, ...]`). Verify both `agy plugin validate plugins/vh-adlc --strict` (confirming `agents 3` instead of `agents 0`) and `claude plugin validate plugins/vh-adlc` pass with zero errors, and verify agent loading in installed sessions. If Claude Code rejects YAML sequences for `tools` on any tested version, pause and raise that conflict before shipping.
+2. In `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` (currently 27,275 bytes) and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` (currently 25,921 bytes), move non-entry reference detail into `plugins/vh-adlc/references/` and link to it at the exact workflow steps where the skill needs it so each `SKILL.md` body is strictly under 24,000 bytes. Perform a line-by-line procedure-preservation comparison against the pre-edit `SKILL.md` files confirming no normative instruction is dropped or orphaned, and keep every existing contract test in `bun test tests/vh-adlc` green.
 
-### Public marketplace submission workflow
+### Two-step shipping, submission packaging, and completion path
 
-Because Claude (`claude.ai/directory/manage`), OpenAI (`developers.openai.com`), and Antigravity (partner intake form) require owner credentials, interactive identity verification, and manual review:
+Because `AC-06` (final OpenAI ZIPs from committed `main`) and `AC-07` (owner portal submissions) require the packaging changes to be merged on `main` first, delivery follows the owner-authorized in-progress PR exception in `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:77-93`:
 
-- Add a `Public marketplace submissions` section to `docs/internal/releasing.md` covering preflight validation commands (`agy plugin validate --strict`, `claude plugin validate`, `bun test tests/vh-adlc`), the OpenAI ZIP packaging command for each plugin, the exact portal URLs, and the Claude one-time listing icon lock warning.
-- Build clean ZIP archives for OpenAI submission into a temporary directory outside the repository (no ZIP binaries committed to Git) and verify each archive contains `plugin.json`, `assets/icon.png`, and `skills/`.
-- Before any portal submission, merge/release the updated plugin versions on `main` so public GitHub URLs point to commits that already contain the >= 512 x 512 px `assets/icon.png` (critical for Claude's one-time icon lock).
-- The owner submits the verified packages to the three portals and records the submission dates/identifiers in the feature evidence.
+1. **Phase 1 (in-progress packaging PR):** Implement and verify `AC-01`, `AC-02`, `AC-03`, `AC-04`, `AC-05`, `AC-08`, and the documentation/packaging-script checks in `AC-06` on the feature branch. Run an independent implementation review of those criteria, then with explicit owner authorization open and merge the PR to `main` while the feature remains `in-progress` (`AC-06` final `main` ZIPs and `AC-07` portal submissions remain open).
+2. **Phase 2 (post-merge ZIPs, portal submissions, and completion):**
+   - From committed `main`, run the documented ZIP packaging command in `docs/internal/releasing.md` into a temporary directory outside the repository (no ZIP binaries committed to Git). Each ZIP must include the plugin's complete runtime payload (`vh-adlc`: `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `assets/icon.png`, `skills/`, `references/`, `scripts/`, `agents/`, `vendor/`, `knowledge.md`, `vh-adlc.lock.json`; sibling plugins: their manifests, `assets/icon.png`, `skills/`, and any `scripts/`, `references/`, `cmd/`, `internal/`, or runtime files they require) and exclude `.git` and extraneous files. Extract each ZIP into a clean temp directory and verify its normal entry points run.
+   - Before touching Claude's developer portal, confirm the final >= 512 x 512 px `assets/icon.png` is on `main` and passes `claude plugin validate` with zero warnings (because Claude's portal may lock the listing icon on first save).
+   - The owner submits each eligible plugin across the three portals (`claude.ai/directory/manage`, `developers.openai.com`, and the Antigravity Agent Marketplace intake form) and records a 5 x 3 submission matrix in `AC-07` naming every plugin, marketplace, submitted version, portal state (confirming submitted for review rather than saved as a draft), submission date/confirmation ID, and an explicit linked tracker for any owner-approved residual (for example if a plugin is ineligible for a portal).
+   - Commit the post-merge evidence on the feature branch, run a fresh independent implementation review covering `AC-06` and `AC-07` (and verifying prior criteria remain fresh), pass `vh-adlc gate complete`, and ship the completion PR.
 
 ### Upgrade, compatibility, and rollback
 
-- Every modified plugin bumps its semantic version in both `plugin.json` and `.claude-plugin/plugin.json` (`check.test.ts:223-240`).
-- Existing self-hosted marketplace users (`michielvha/vh-adlc` in Claude Code, Codex, VS Code Local chat, and `agy plugin install`) upgrade in place without changing marketplace URLs or plugin names.
-- Rollback of local packaging changes is a standard Git revert on `main`. Because Claude's developer portal may lock a plugin's listing icon on first save, the pre-submission checklist gates Claude portal submission behind verifying the final >= 512 x 512 px PNG is already on `main` and passes `claude plugin validate` with zero warnings.
+- Every modified plugin bumps its semantic version in `plugin.json`, `.claude-plugin/plugin.json`, and `.antigravity-plugin/plugin.json` (`check.test.ts:223-240`).
+- Existing self-hosted marketplace users (`michielvha/vh-adlc` in Claude Code, Codex, VS Code Local chat, and `agy plugin install`) upgrade in place without changing marketplace URLs or plugin names; `AC-08` verifies both fresh installation and upgrade from the previous released version.
+- Rollback of local packaging changes is a standard Git revert on `main`. Because Claude's developer portal may lock a plugin's listing icon on first save, Phase 2 gates Claude portal submission behind verifying the final authoritative >= 512 x 512 px PNG is already on `main` and passes `claude plugin validate` with zero warnings.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: All five in-repo plugins (`vh-adlc`, `remote-gui`, `paseo-hosts`, `github-app-registration`, `codex-qr-pairing`) bundle a byte-identical VH & Co logo at `assets/icon.png` that is a square PNG between 512 x 512 px and 2048 x 2048 px and under 2 MB, sourced from the VitePress brand assets.
+- [ ] AC-01: All five in-repo plugins (`vh-adlc`, `remote-gui`, `paseo-hosts`, `github-app-registration`, `codex-qr-pairing`) plus `docs/assets/vhco.png` and `site/public/vhco.png` contain a byte-identical VH & Co PNG logo (`assets/icon.png` in each plugin) verified against the authoritative VitePress / `vhco-pro` master brand asset (not an upscaled 295 x 295 px image), square between 512 x 512 px and 2048 x 2048 px, under 2 MB, with source provenance and SHA-256 recorded in `docs/assets/README.md`.
 - [ ] AC-02: `claude plugin validate` passes with zero errors and zero warnings (including no `ICON_MISSING`) on all five in-repo plugins and on the repository root `.claude-plugin/marketplace.json`.
 - [ ] AC-03: `agy plugin validate --strict` passes with zero errors and zero warnings (no missing-logo notice, `agents 3` loaded for `vh-adlc`, and no 24,000-byte skill truncation warnings) on all five in-repo plugins.
-- [ ] AC-04: Both `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` have bodies under 24,000 bytes with all existing `bun test tests/vh-adlc` tests passing and no normative workflow rules dropped.
-- [ ] AC-05: `tests/vh-adlc/check.test.ts` enforces logo presence, square >= 512 px dimensions, <= 2 MB size, byte parity across all five in-repo plugins, shared metadata parity between `plugin.json` and `.claude-plugin/plugin.json`, and absence of `.codex-plugin/`; the full repository test suite (`bun test tests/vh-adlc --parallel --timeout 60000`, `go test ./...`, and `bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts`) passes.
-- [ ] AC-06: `docs/internal/releasing.md` documents the public marketplace preflight, OpenAI ZIP packaging command, portal URLs, and Claude one-time icon lock warning, and verified OpenAI submission ZIPs are built cleanly from committed `main` for the in-repo plugins.
-- [ ] AC-07: After the local packaging changes land on `main`, the owner submits the verified packages to the Claude directory (`claude.ai/directory/manage`), OpenAI Plugin Directory (`developers.openai.com`), and Antigravity Agent Marketplace intake form, and records the submission confirmation (or files a residual if a portal is temporarily closed or gated on an external prerequisite).
+- [ ] AC-04: Both `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` have bodies under 24,000 bytes, every moved normative instruction remains reachable at the exact workflow step in `plugins/vh-adlc/references/` (verified by procedure comparison against the pre-edit files), and all existing `bun test tests/vh-adlc` tests pass.
+- [ ] AC-05: `tests/vh-adlc/check.test.ts` validates every `plugins/*/plugin.json` against the Agent Plugins 1.0.0 schema (including `extensions["com.openai.interface"]` and desktop `requires_local_executor` metadata), enforces logo presence, square 512 to 2048 px dimensions, < 2 MB size, byte parity across all five plugins and `docs/assets/vhco.png`, shared metadata parity across `plugin.json`, `.claude-plugin/plugin.json`, and `.antigravity-plugin/plugin.json`, and absence of `.codex-plugin/`; the full repository test suite (`bun test tests/vh-adlc --parallel --timeout 60000`, `go test ./...`, and `bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts`) passes.
+- [ ] AC-06: `docs/internal/releasing.md` documents the public marketplace preflight, OpenAI desktop-only eligibility assessment (`requires_local_executor`), complete-payload OpenAI ZIP packaging command, portal URLs, and Claude one-time icon lock warning; ZIP archives built from committed `main` for each eligible in-repo plugin contain the complete runtime payload (including `references/`, `scripts/`, `agents/`, `vendor/`, and `vh-adlc.lock.json` where applicable) and pass an extracted entry-point smoke test.
+- [ ] AC-07: After the owner-authorized in-progress packaging PR merges to `main`, the owner submits the verified packages to the Claude directory (`claude.ai/directory/manage`), OpenAI Plugin Directory (`developers.openai.com`), and Antigravity Agent Marketplace intake form, and records a complete 5 x 3 submission matrix (plugin, marketplace, submitted version, review-submission confirmation distinguishing submitted from draft, and an explicit linked tracker for any owner-approved residual).
+- [ ] AC-08: Actual installed-package checks across the supported harnesses (Claude Code, Codex, Antigravity, and VS Code Local chat) confirm fresh installation, upgrade from the previous released version where applicable, plugin discovery, logo and OpenAI composer icon display, and `vh-adlc` agent availability; any surface that cannot be exercised in the test environment is explicitly residualized with owner approval and a linked tracker.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Inspect `plugins/*/assets/icon.png` with `file`, `stat`, and `shasum -a 256` (plus the automated check in `tests/vh-adlc/check.test.ts`), confirming square PNG 512 to 2048 px, < 2 MB, and identical SHA-256 across all five plugins. |
+| AC-01 | Verify source provenance and SHA-256 in `docs/assets/README.md` against the authoritative VitePress / `vhco-pro` master asset, and run `file`, `stat`, and `shasum -a 256` on `docs/assets/vhco.png`, `site/public/vhco.png`, and `plugins/*/assets/icon.png` (plus the automated check in `tests/vh-adlc/check.test.ts`), confirming square PNG 512 to 2048 px, < 2 MB, and identical SHA-256 across all seven files. |
 | AC-02 | Run `claude plugin validate plugins/<name>` for all five in-repo plugins and `claude plugin validate .`, observing exit 0, zero errors, and zero warnings. |
 | AC-03 | Run `agy plugin validate plugins/<name> --strict` for all five in-repo plugins, observing exit 0, zero errors, zero warnings, no missing-logo notice, and `agents 3` for `vh-adlc`. |
-| AC-04 | Measure byte length of `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` (< 24,000 bytes each) and run `bun test tests/vh-adlc --parallel --timeout 60000`. |
-| AC-05 | Run `bun test tests/vh-adlc --parallel --timeout 60000`, `go test ./...`, and `bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts`, plus a negative test in `check.test.ts` confirming a missing or undersized icon fails. |
-| AC-06 | Inspect `docs/internal/releasing.md` and execute its documented ZIP packaging command in a temp directory, verifying each ZIP contains `plugin.json`, `assets/icon.png`, and `skills/` with no `.git` or extraneous files. |
-| AC-07 | Manual owner procedure: after merging the packaging PR to `main`, submit through `claude.ai/directory/manage`, `developers.openai.com`, and the Antigravity Marketplace intake form, and record each submission date/status in the AC-07 evidence line (or a residual issue if a portal blocks submission). |
+| AC-04 | Measure byte length of `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md` and `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md` (< 24,000 bytes each), inspect the diff and procedure-preservation map confirming every moved instruction is linked at the exact step in `plugins/vh-adlc/references/`, and run `bun test tests/vh-adlc --parallel --timeout 60000`. |
+| AC-05 | Run `bun test tests/vh-adlc --parallel --timeout 60000`, `go test ./...`, and `bun test --cwd plugins/github-app-registration/skills/github-app-registration/scripts`, including negative unit tests in `check.test.ts` confirming an extra root key in `plugin.json`, a missing/undersized (< 512 px) or oversized (> 2048 px) icon, or a mismatched icon hash fails. |
+| AC-06 | Inspect `docs/internal/releasing.md`, run its documented ZIP packaging command from committed `main` into a temp directory, assert each archive contains its full runtime payload (`plugin.json`, `assets/icon.png`, `skills/`, plus `references/`, `scripts/`, `agents/`, `vendor/`, `knowledge.md`, `vh-adlc.lock.json` for `vh-adlc`) and no `.git` or extraneous files, and extract each archive to verify its normal entry-point check passes. |
+| AC-07 | Manual owner procedure after merging the in-progress packaging PR to `main`: submit each eligible plugin through `claude.ai/directory/manage`, `developers.openai.com`, and the Antigravity Marketplace intake form, and record the 5 x 3 submission matrix (plugin, marketplace, version, submitted-for-review confirmation vs draft, date/ID, or linked residual issue for any owner-approved exclusion) in the AC-07 evidence line. |
+| AC-08 | Run isolated fresh install and previous-version upgrade checks on Claude Code CLI, Codex CLI/desktop, Antigravity CLI/App, and VS Code Local chat, verifying plugin discovery, VH & Co logo and OpenAI composer icon rendering, and `vh-adlc` agent availability; record any unexercised GUI/harness surface as an explicit owner-approved residual with a linked issue. |
 
 ## Tasks
 
@@ -177,11 +192,87 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-18 | R-1 | spec | `5aea5c82` | gpt-6.2-sol | procedural | Ten factual should-fix findings on manifest schema, OpenAI metadata, shipping flow, installed checks, ZIP payload, covers, and brand source verification. |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Harness-agnostic manifest parity
+EVIDENCE: The cited [Agent Plugins 1.0.0 schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) forbids additional root properties and defines no `logo` property. The proposed portable manifest violates its declared schema even if Antigravity accepts it.
+PROPOSAL: Establish a manifest layout that satisfies the declared schema and both harnesses. Include schema validation in AC-05.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Brand asset and single-file layout; AC-06; Test Plan
+EVIDENCE: The [OpenAI packaging reference](https://developers.openai.com/plugins/build/plugins) places presentation metadata under `extensions.com.openai.interface`. The proposed root-level `logo` does not establish Codex listing or composer icon configuration.
+PROPOSAL: Specify the supported OpenAI icon fields referencing the canonical PNG, and verify both icons in the installed plugin.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Public marketplace submission workflow; AC-06; AC-07
+EVIDENCE: The [OpenAI desktop-only submission requirements](https://developers.openai.com/plugins/deploy/desktop-only) require local-execution skills to declare `requires_local_executor`. The GitHub App registration and Codex QR pairing skills explicitly depend on local executables, among others.
+PROPOSAL: Assess desktop execution requirements for each plugin and include the corresponding submission metadata and eligibility checks before packaging.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Public marketplace submission workflow; AC-06; AC-07
+EVIDENCE: AC-06 and AC-07 require a merge before their evidence can exist. `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:77-93` normally requires completed criteria before shipping and permits an owner-authorized in-progress PR as an exception. The document omits that exception and the subsequent completion path.
+PROPOSAL: Specify how the packaging change ships in progress with owner authorization and how the remaining criteria receive independent review after delivery.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary; Design, Upgrade, compatibility, and rollback; Acceptance Criteria; Test Plan
+EVIDENCE: The document promises clean loading across four harnesses and in-place upgrades. AC-02 and AC-03 exercise package validators only, while AC-05 runs repository tests. The pinned testing convention requires actual consumer integration and fresh installation and upgrade evidence.
+PROPOSAL: Add installed-package checks in the supported harnesses covering plugin discovery, logo display, agent availability and upgrade from the previous release.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-06; Test Plan, AC-06
+EVIDENCE: An archive containing only `plugin.json`, `assets/icon.png` and `skills/` satisfies the proposed content check. `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md:12-14` requires package-level references and scripts, which such an archive could omit.
+PROPOSAL: Verify that every archive contains the complete required runtime payload and test the extracted package through its normal entry points.
+
+FINDING: F-07
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-07; Test Plan, AC-07
+EVIDENCE: The goal covers five plugins across three public marketplaces, but the proof asks for each submission date or status without requiring evidence per plugin and marketplace. The [OpenAI submission procedure](https://developers.openai.com/plugins/deploy/submission) also distinguishes a saved draft from a submission for review.
+PROPOSAL: Require a submission matrix identifying every plugin, marketplace, submitted version and review submission confirmation, with an explicit tracker for each owner-approved residual.
+
+FINDING: F-08
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter, covers
+EVIDENCE: Scope permits changes to `site/public/vhco.png`, and Design requires moving material into `plugins/vh-adlc/references/`. Neither path is covered. Changes to those files could invalidate the feature without triggering review freshness checks.
+PROPOSAL: Add the affected asset and reference paths to `covers`, including any additional test files changed to preserve the skill contracts.
+
+FINDING: F-09
+KIND: factual
+SEVERITY: should-fix
+WHERE: AC-04; Test Plan, AC-04
+EVIDENCE: File size and existing test results do not establish preservation of every normative workflow rule when prose moves into references. A required instruction could disappear while the specified checks pass.
+PROPOSAL: Include a comparison of the original procedures against the revised skill bodies and their required references, checking that each moved instruction remains reachable at the correct workflow step.
+
+FINDING: F-10
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design, Brand asset and single-file layout; AC-01; AC-05; Test Plan
+EVIDENCE: `file docs/assets/vhco.png site/public/vhco.png` confirms both existing assets are 295 x 295 px. The proposed size and hash checks could pass for an enlarged low-resolution image or an unrelated image copied into all five plugins.
+PROPOSAL: Identify an authoritative brand source and verify the bundled logo against it before the first portal save. Align the automated size limits with AC-01.
 
 ## Sources
 
 - [Claude Code plugin directory portal](https://claude.ai/directory/manage): Third-party plugins are submitted through the self-serve portal rather than PRs to `anthropics/claude-plugins-official`.
-- [Agent Plugins 1.0.0](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json): Portable `plugin.json` schema referenced by `plugins/vh-adlc/plugin.json`.
+- [Agent Plugins 1.0.0](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json): Closed portable `plugin.json` schema referenced by `plugins/vh-adlc/plugin.json` (no root `logo`; vendor metadata goes under `extensions`).
+- [OpenAI plugin packaging reference](https://developers.openai.com/plugins/build/plugins): Places OpenAI presentation metadata (`logo`, `composerIcon`) under `extensions.com.openai.interface`.
+- [OpenAI desktop-only submission requirements](https://developers.openai.com/plugins/deploy/desktop-only): Requires local-execution skills to declare `requires_local_executor`.
+- [OpenAI submission procedure](https://developers.openai.com/plugins/deploy/submission): Distinguishes a saved draft from a submission for review.
 - Local validator `claude plugin validate` (run 2026-12-18): Established the 512 to 2048 px PNG/JPEG icon requirement, < 2 MB limit, SVG/WebP rejection, one-time portal icon lock warning, and missing `.claude-plugin/marketplace.json` description warning.
-- Local validator `agy plugin validate --strict` (run 2026-12-18): Established the 3 agent frontmatter `tools` errors, 2 skill 24,000-byte body warnings, missing `plugin.json` in `github-app-registration`, and missing-logo notices.
+- Local validator `agy plugin validate --strict` (run 2026-12-18): Established the 3 agent frontmatter `tools` errors, 2 skill 24,000-byte body warnings, `.antigravity-plugin/plugin.json` lookup path, missing `plugin.json` in `github-app-registration`, and missing-logo notices.
 - Antigravity `plugin` skill (`/Users/michielvh/.gemini/antigravity/builtin/skills/plugin/SKILL.md`): Documented `plugin.json` `logo` field constraints (relative path inside plugin, square >= 128 x 128 px, ~10% margin, transparent background).
