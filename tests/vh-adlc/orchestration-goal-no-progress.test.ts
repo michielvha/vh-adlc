@@ -26,6 +26,16 @@ test("the orchestrator skill loads the continuation rules before replying", () =
   expect(skill).toContain("For automatic Goal continuation, apply `references/orchestrate.md` (Goal continuation) before any reply or new action.");
 });
 
+test("an owner-directed recovery task remains runnable while the workstream Goal is paused", () => {
+  expect(skill).toContain("For a new owner message, follow Owner-directed work in `references/orchestrate.md` before ending the turn.");
+  const section = reference.split("## Owner-directed work ")[1]?.split(" ## ")[0] ?? "";
+  expect(section).toContain("A paused Goal stops automatic Goal work. It does not stop a separately authorized task in a new owner message.");
+  expect(section).toContain("When the owner authorizes a concrete pending action, attempt that action using the available tools in the same turn.");
+  expect(section).toContain("Keep the workstream Goal paused until the owner resumes it through the host.");
+  expect(section).toContain("A repeated final reply without a tool attempt or a newly observed blocker does not satisfy an execution request.");
+  expect(guide).toContain("A paused Goal still permits explicitly authorized recovery tasks in a new owner turn.");
+});
+
 test("the continuation reference prevents unchanged final-reply loops", () => {
   const section = reference.split("## Goal continuation ")[1]?.split(" ## ")[0] ?? "";
   for (const rule of rules) expect(section).toContain(rule);

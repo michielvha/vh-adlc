@@ -177,6 +177,25 @@ A waiting sub-session is only reported: the orchestrator never answers or approv
 
 Under a convention without that sentence, the one that makes a spec review one advisory pass, when the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own. Under the advisory convention a spec gets one advisory review, so there is no such question to batch.
 
+## Owner-directed work
+
+Apply this section to new owner messages, including a reply to a pending question or an instruction
+to perform a recovery task. A paused Goal stops automatic Goal work. It does not stop a separately
+authorized task in a new owner message.
+
+1. When the owner authorizes a concrete pending action, attempt that action using the available tools
+   in the same turn. Re-read the current action's inputs, authority and gates before executing it.
+   Reuse the owner's existing approval when it still covers the action. Continue through its
+   required checks and waits without another approval for the same scope.
+2. Keep the workstream Goal paused until the owner resumes it through the host. A separately
+   authorized recovery task can prepare, publish or verify a repair under its own authority while
+   the workstream waits. Record the recovery outcome without changing the Goal status or admitting
+   further workstream sessions.
+3. If an attempted action fails, read its result and try a permitted recovery when available.
+   When no authorized step remains, report the exact outstanding action and observed blocker.
+   A repeated final reply without a tool attempt or a newly observed blocker does not satisfy an
+   execution request.
+
 ## Goal continuation
 
 Apply this section when the host resumes a persistent Goal automatically. The host owns the Goal

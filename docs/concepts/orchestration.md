@@ -129,6 +129,9 @@ honors an owner's pause. Unchanged automatic status reports stay out of chat. Th
 full status table, and explicit status requests still receive it. A Goal is complete only when the
 original outcome is verified.
 
+A paused Goal still permits explicitly authorized recovery tasks in a new owner turn. The orchestrator
+executes and verifies that task under its own approval while the workstream Goal stays paused.
+
 ## Messages, not interrupts
 
 The orchestrator steers by message. A message can be followed by another; an interrupt makes the

@@ -2,12 +2,12 @@
 
 ## Definition
 
-- Outcome: prevent the repeated unchanged final replies observed in the December 18 workstream #179 session.
+- Outcome: prevent the repeated unchanged automatic final replies observed in the December 18 workstream #179 session and execute directly authorized recovery tasks while the workstream Goal is paused.
 - Preserved contract: the owner chooses the workstream, Goal objective and pause. The orchestrator follows the existing admission, capacity, permission, status-pass and close-out rules. The host owns Goal state and its completion and blocked-audit rules.
 - Task base: `f0dafd87ab8707ae4c39020a1a87b12100149e4e`.
 - Affected paths: the orchestration skill, its reference, `docs/concepts/orchestration.md` and `tests/vh-adlc/orchestration-goal-no-progress.test.ts` and the two plugin version manifests required by the package checker.
 - Verification inputs: the affected paths, `tests/vh-adlc/check.test.ts` and the existing orchestration specification and amendment sources it reads.
-- Proposed change: explicit automatic-continuation procedure, live state and progress classification, deduplicated automatic reports, host-defined blocked audit and pause handling. Keep the full table in the ledger and answer explicit owner status requests.
+- Proposed change: explicit automatic-continuation procedure, live state and progress classification, deduplicated automatic reports, host-defined blocked audit and pause handling. Keep the full table in the ledger and answer explicit owner status requests. Route new owner-directed tasks through their own authority and applicable gates regardless of the paused Goal.
 - Required checks: the new package guidance checks fail against the previous rules and pass against the correction. Existing orchestration reference, authority and pinned guide checks pass. Independent maintenance review of the exact source commit. Run the full package checker with the matched manifest patch version.
 
 ## Evidence
@@ -17,6 +17,10 @@ The user paused workstream #179 after a series of automatic continuation turns. 
 The published orchestration reference at `f0dafd87` had no native Goal continuation section or distinction between a requested status report and repeated automatic status reports. It required a table after every status pass. The host's own continuation context already required the blocked audit, so the observed failure is agent compliance with that contract. The source of the native scheduler is outside this plugin. The plugin correction adds a narrow procedural guard and regression checks for the packaged instructions. Those checks cannot prove a native model will always obey the instructions.
 
 The new guidance checks failed against the previous source (0 pass, 3 fail), then passed after the correction (3 pass, 14 assertions). The existing focused reference, authority and guide checks passed (24 tests, 198 assertions). The main Goal remained paused throughout; no live automatic continuation trial was run.
+
+After the owner paused #179, five user-triggered turns at 06:52–06:53 UTC on December 18 ended with status-only replies and no tool calls. The final five runtime token records each report zero reasoning tokens. The owner had explicitly approved publication, a merge after passing CI and a disposable Goal test. The supplied instructions distinguish automatic Goal turns but lack an explicit owner-directed recovery route. This is a second observed agent-compliance failure; the source of the native model or scheduler failure is outside the plugin. The new package check failed on the missing owner-directed route against `0a23ae30` (5 pass, 1 fail).
+
+After adding the owner-directed work procedure and its skill entry point, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/orchestration-goal-no-progress.test.ts` passed 103 tests with 523 assertions. The native runtime trial remains pending.
 
 ## Reviews
 
@@ -74,4 +78,4 @@ Independent full package verification passed 102 tests and 517 assertions. Git d
 
 ## State
 
-Local maintenance complete. Shared publication and a native runtime trial remain pending. Workstream #179's Goal is paused.
+The original automatic-continuation correction was reviewed. The owner-directed recovery correction is now under independent review. Shared publication and a native runtime trial remain pending. Workstream #179's Goal is paused.
