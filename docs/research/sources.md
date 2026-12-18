@@ -14,7 +14,7 @@ Areas for later evaluation in vh-adlc:
 - Compare task-specific context selection with the [token-usage trial](https://github.com/michielvha/vh-adlc/issues/80). Measure whether applying only relevant rules reduces total usage and retains applicable requirements in planning and review.
 - Compare its [PR babysitter](https://github.com/EveryInc/compound-engineering-plugin/blob/main/docs/guides/ce-babysit-pr.md) with vh-adlc's revision-linked review and CI evidence in the [workstream orchestration spec](../specs/workstream-orchestration.md).
 
-The documentation establishes a close precedent for separating the development methodology from team-owned rules. The candidates remain for later comparison. No integration or trial has been performed.
+The documentation establishes a close precedent for separating the development methodology from team-owned rules. The [Compound Engineering deep dive](https://github.com/michielvha/vh-adlc/issues/363) tracks the later source-grounded comparison. No integration or trial has been performed.
 
 ## Superpowers
 
@@ -26,11 +26,39 @@ Three areas warrant a closer comparison before adopting changes:
 - [Execution modes](https://github.com/obra/superpowers#the-basic-workflow). Compare inline implementation followed by a fresh branch review with task-level delegation and reviews. The [token-usage trial](https://github.com/michielvha/vh-adlc/issues/80) can compare worker and main-agent usage, time and review quality while retaining the required vh-adlc gates.
 - [Session diagnosis](https://github.com/obra/superpowers#when-something-goes-wrong). Compare evidence from a malfunctioning session with the existing [session retrospective](../specs/session-retrospective.md) procedure and [observability issue](https://github.com/michielvha/vh-adlc/issues/52).
 
-Superpowers also provides a precedent for packaging the same development method for Droid. These are research candidates based on its documented workflow. A comparative trial on vh-adlc has yet to run.
+Superpowers also provides a precedent for packaging the same development method for Droid. The [Superpowers deep dive](https://github.com/michielvha/vh-adlc/issues/364) tracks the later source-grounded comparison. A comparative trial on vh-adlc has yet to run.
 
 Superpowers separates generic development skills from the host's repository instructions. Its [skill priority rules](https://github.com/obra/superpowers/blob/main/skills/using-superpowers/SKILL.md#user-instructions) give `AGENTS.md`, `CLAUDE.md` and direct user instructions precedence. The [planning skill](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md) also carries project-specific constraints from the specification into the plan. The reviewed documentation did not establish a configurable, version-pinned organization convention repository comparable to vh-adlc's shared conventions resolver.
 
 Other projects explicitly separate their methodology from team knowledge. [AWS AI-DLC](https://awslabs.github.io/aidlc-workflows/harness-engineering/07-team-knowledge/) has separate framework and team knowledge directories, plus a separate rules layer. [Compound Engineering](#compound-engineering) documents experimental Compound Packs for local or ref-pinned team rules. vh-adlc already supports repository-specific instruction files, review lenses, verification commands and a project procedure through its [configuration guide](../user-guides/configuring-a-repository.md). Its shared [knowledge resolver](../../internal/knowledge/knowledge.go) currently targets `vhco-pro/docs` specifically. The [configurable conventions source issue](https://github.com/michielvha/vh-adlc/issues/361) tracks the missing capability. The distinction to test is how well the workflows reuse an organization's existing templates, checks and policies across supported harnesses.
+
+## AWS AI-DLC Workflows
+
+Reviewed 2026-12-18. [AWS AI-DLC Workflows](https://github.com/awslabs/aidlc-workflows) packages an adaptive development lifecycle for multiple harnesses. The [harness engineering guide](https://awslabs.github.io/aidlc-workflows/harness-engineering/00-overview/) describes a deterministic engine that advances a stage graph, a shared core with generated host-specific packages, and checks attached to stages. [Team knowledge](https://awslabs.github.io/aidlc-workflows/harness-engineering/07-team-knowledge/) lives apart from the framework's methodology and its rules layer.
+
+Compare the stage and sensor interfaces with vh-adlc's [lifecycle gates](../concepts/statuses-and-gates.md), and its team knowledge model with the [configurable conventions source](https://github.com/michielvha/vh-adlc/issues/361). Its host adaptation is relevant to the [portability investigation](https://github.com/michielvha/vh-adlc/issues/176).
+
+## HelixHarness
+
+Reviewed 2026-12-18. [DiDi HelixHarness](https://github.com/didi/helixharness) provides a multi-harness development plugin with a proposal, implementation and archive workflow. Its [workflow plugins](https://github.com/didi/helixharness#workflow-plugins) let a team attach its own skills around the standard stages and pin those resources for a feature. An optional [framework iteration platform](https://github.com/didi/helixharness#a-platform-for-iterating-on-helixharness) helps maintainers evaluate usage and proposed framework changes. Compare the extension points and optional visibility with vh-adlc's [workstream orchestration](../specs/workstream-orchestration.md) and [observability research](https://github.com/michielvha/vh-adlc/issues/52).
+
+## GitHub Spec Kit
+
+Reviewed 2026-12-18. [Spec Kit](https://github.com/github/spec-kit) supplies reusable development processes, templates and documented outcomes for existing coding agents. Its [documentation](https://github.github.io/spec-kit/) describes agent integrations, extensions, presets, workflows and bundles for introducing or adapting the methodology to a project.
+
+Compare its adoption path, project principles, specification-to-plan-to-task flow and extension mechanism with vh-adlc's [development loop](../specs/personal-development-loop.spec.md) and [external adopter investigation](https://github.com/michielvha/vh-adlc/issues/176). The particular question is how much initial configuration the team needs before it can complete a representative engineering task.
+
+## OpenSpec
+
+Reviewed 2026-12-18. [OpenSpec](https://github.com/Fission-AI/OpenSpec) supplies a specification-driven workflow for existing coding agents. It records proposals, specifications, design and tasks for a change and supports configurable workflow profiles and schemas. Its [documentation](https://openspec.dev/docs) covers project setup, tool integrations and customization, and describes a beta shared specification store.
+
+Compare the lightweight change-artifact structure and flexible progression with vh-adlc's single [feature development document](../specs/personal-development-loop.spec.md), explicit [lifecycle gates](../concepts/statuses-and-gates.md) and [portable session handoff](../specs/portable-session-handoff.md). Assess where simpler entry or artifacts would help without losing required evidence and review.
+
+## Factory and the Droid harness
+
+Received 2026-12-18. [Factory](https://factory.com/) provides an enterprise coding-agent platform built around its Droid harness, supporting several model providers and client interfaces. [Workstreams](https://factory.com/product/workstreams) adds a shared workspace where an orchestrator coordinates agents, tasks and human decisions. Compare its operator experience with vh-adlc's [workstream orchestration spec](../specs/workstream-orchestration.md).
+
+Droid's [plugin documentation](https://docs.factory.com/harness/plugins) describes compatibility with Claude Code plugin layouts, including skills, hooks and subagents. A future host trial could check native discovery, helper invocation, workflow gates, independent review and decision handling. The [compatibility matrix](../reference/compatibility.md) records vh-adlc's observed host coverage. Droid compatibility has yet to be tested.
 
 ## Software factory decision queue
 
