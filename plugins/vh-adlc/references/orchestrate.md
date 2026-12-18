@@ -169,6 +169,7 @@ A read that fails, times out or returns an error is unknown, never merged, clear
 A failed read is retried on the next status pass.
 
 Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its working directory and its name where the host shows one, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
+For automatic Goal continuation, send a newly observed or changed permission prompt to the owner immediately. Keep unchanged prompts visible in the ledger without repeating the chat report.
 
 A merge question goes to the owner only when the PR is not a contract-verified change under `references/authority.md` in a repository that opted in. A sub-session whose PR qualifies merges it under that section and reports the helper's result and the semantic checks it confirmed; the orchestrator records that in the workstream ledger and asks the owner nothing about it. When a condition fails, the merge joins the batched owner questions with the helper's report.
 
@@ -199,16 +200,19 @@ number of consecutive turns, and preserve the owner's original objective.
    no-progress count in the orchestrator's existing handoff or ledger. Count an unchanged blocker
    across continuation turns even when its wording changes. Reset the count when evidence changes
    the next action or the owner resumes the blocked Goal. When the same genuine blocker has persisted for the host's required blocked-audit threshold, set the Goal to blocked before ending the turn and verify the returned status.
-   Use the same blocker audit for a refused or unavailable status operation. Report that concrete
-   host limitation once and request that the owner stop automatic continuation if it prevents
-   recording the blocked status. Never claim completion for incomplete work.
+   If that operation is unavailable or refuses the change, retain the actual error and request an
+   owner stop once. Wait for the owner through the host when it provides a wait mechanism. Do not
+   retry a refused operation or repeat the request unless its conditions change. A status-operation failure does not establish a genuine work blocker while independent work remains.
+   Never claim completion for incomplete work.
 5. Keep unchanged status tables and questions out of automatic continuation replies. The complete
    status table required by Status pass stays in the ledger. An explicit owner status request still
    receives the table. Send a concise update when evidence changes, an owner decision is newly needed,
    or the Goal changes status. If the host requires an intermediate turn to reach the blocked-audit
-   threshold, use a minimal checkpoint, retaining the count. Once the threshold is met, end only after
-   the Goal has returned the blocked status. Repeating the same final answer with an active Goal
-   is a failure of this procedure.
+   threshold, use a minimal checkpoint, retaining the count. Once the threshold is met, finish
+   after verifying the blocked status or applying the unavailable-operation fallback in step 4.
+   If neither status changes nor owner waits are supported, the host controls any further automatic
+   turns. Keep the outcome incomplete and do not send another unchanged report. Repeating the same
+   final answer with an active Goal is a failure of this procedure.
 
 ## Suspending
 

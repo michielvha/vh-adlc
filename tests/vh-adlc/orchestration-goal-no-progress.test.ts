@@ -32,6 +32,16 @@ test("the continuation reference prevents unchanged final-reply loops", () => {
   expect(reference).toContain("For automatic Goal continuations, Goal continuation governs when that table reaches chat.");
 });
 
+test("an unavailable status operation has a distinct fallback and cannot block runnable work", () => {
+  expect(reference).toContain("If that operation is unavailable or refuses the change, retain the actual error and request an owner stop once.");
+  expect(reference).toContain("A status-operation failure does not establish a genuine work blocker while independent work remains.");
+  expect(reference).toContain("Once the threshold is met, finish after verifying the blocked status or applying the unavailable-operation fallback in step 4.");
+});
+
+test("unchanged permission prompts remain visible without repeated chat messages", () => {
+  expect(reference).toContain("For automatic Goal continuation, send a newly observed or changed permission prompt to the owner immediately. Keep unchanged prompts visible in the ledger without repeating the chat report.");
+});
+
 test("the public guide describes the stop condition and repeated report handling", () => {
   expect(guide).toContain("A persistent Goal records a blocked status when the host's blocked-audit threshold is met and no meaningful work can advance.");
   expect(guide).toContain("Unchanged automatic status reports stay out of chat.");

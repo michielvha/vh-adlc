@@ -20,7 +20,23 @@ The new guidance checks failed against the previous source (0 pass, 3 fail), the
 
 ## Reviews
 
-Pending exact-source independent review.
+### R-1
+
+Target: `21198e6133c50b7019a0af2f9afe85f0618894a2`
+Model: unknown (reported)
+Isolation: separate native read-only review context.
+
+```text
+MODEL: unknown
+
+FINDING: The unavailable Goal-status fallback contradicts the requirement to end only after a successful blocked-status transition. Explicitly distinguish those outcomes and preserve a single actionable owner-stop request.
+
+FINDING: Clarify that unchanged permission-prompt reports remain visible in the ledger while new or changed prompts reach the owner.
+
+Independent verification passed all 27 focused tests and 212 assertions. Native runtime behavior remains untested.
+```
+
+Both findings applied. The fallback separates a successful verified status update from an unavailable or refused operation, retains the concrete error, avoids repeated refusals or requests, and does not establish a work blocker if independent work remains. A new or changed permission prompt is reported immediately and unchanged prompts stay visible in the ledger. Applying the amended test file to a disposable export of `21198e61` failed both new checks for their respective missing clauses (3 pass, 2 fail). On the corrected source all 5 tests, 18 assertions passed. The existing 24 tests, 198 assertions passed. The recheck is pending.
 
 ## State
 
