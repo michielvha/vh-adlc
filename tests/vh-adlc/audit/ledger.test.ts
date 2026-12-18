@@ -140,7 +140,57 @@ test("legacy title annotations and inline reverify markers preserve the original
   const snap = captureSnapshot(c.config, { mode: "reverify", ids: ["AUD-001"], baseline: base, artifact_root: c.f.artifacts });
   const candidate = createLedgerCandidate(c.config, snap, { document: { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(c.f, snap)] }, at: "2026-11-02", run_id: "legacy-format" });
   expect(candidate.bytes).toContain("**Re-verify (2026-11-02):**"); expect(candidate.bytes).toContain("✅ **FIXED");
-  expect(candidate.bytes).toContain("### AUD-001 - Incorrect result\nThe return value needs a current check.");
+  expect(candidate.bytes).toContain("### AUD-001 - Incorrect result\n\n✅ **FIXED (2026-11-02)** <!-- audit-status:legacy-format:AUD-001 --> Current status; supersedes any historical heading annotation.\n\nThe return value needs a current check.");
+});
+
+test.each([
+  ["ATX", "reverify"], ["ATX with thematic break", "reverify"], ["Setext", "reverify"], ["ATX", "full"], ["ATX", "fix"],
+] as const)("changed status in a minimal %s ledger gets a current marker below the full heading in %s mode", (format, mode) => {
+  const f = fixture(); projects.push(f);
+  const oldHistory = (format === "ATX with thematic break" ? "---\n\n" : "") + "**Prior re-verification (2026-07-01):** PARTIAL; earlier history.";
+  let original = ledger.replace("Incorrect result | OPEN |", "Incorrect result | PARTIAL |")
+    .replace("The return value needs a current check.", oldHistory);
+  let heading = "### AUD-001 - Incorrect result";
+  if (format === "Setext") {
+    original = original.replace("## Findings", "# Findings").replace(/^### (AUD-.*)$/gm, "$1\n---");
+    heading = "AUD-001 - Incorrect result\n---";
+    f.settings(baseSettings({ profile: { ...baseSettings().profile, finding_level: 2 } }));
+  }
+  f.write("docs/audit.md", original);
+  const base = f.commit(), config = loadSettings(f.root);
+  const snap = captureSnapshot(config, { mode, ids: ["AUD-001", "AUD-002"], baseline: base, scope_baseline: base,
+    artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"], "AUD-002": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap), terminal(f, snap, "AUD-002")] };
+  const candidate = createLedgerCandidate(config, snap, { document, at: "2026-11-02", run_id: "minimal-marker", provisional: mode === "fix" });
+
+  expect(candidate.bytes).toContain(heading + "\n\n✅ **FIXED (2026-11-02)** <!-- audit-status:minimal-marker:AUD-001 --> Current status; supersedes any historical heading annotation.\n\n" + oldHistory);
+  expect(candidate.bytes).toContain("| AUD-001 | High | Incorrect result | FIXED |");
+  expect(candidate.bytes).toContain("**Re-verify (2026-11-02):** ✅ **FIXED** (previous recorded state: PARTIAL).");
+  expect(candidate.bytes).toContain("<!-- audit-run:minimal-marker:AUD-002 -->");
+  expect(candidate.bytes).not.toContain("<!-- audit-status:minimal-marker:AUD-002 -->");
+  expect(candidate.bytes).not.toContain("## Re-verification summary (2026-11-02)");
+  expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
+  expect(readFileSync(join(f.root, "docs/audit.md"), "utf8")).toBe(original);
+});
+
+test("a checked section update on a finding keeps the current status marker immediately below its heading", () => {
+  const f = fixture(); projects.push(f);
+  const heading = "AUD-001 - Incorrect result";
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, section_note_headings: [heading] } }));
+  const base = f.commit(), config = loadSettings(f.root);
+  const snap = captureSnapshot(config, { mode: "reverify", ids: ["AUD-001"], baseline: base,
+    artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  const section_notes = [{ heading, ids: ["AUD-001"], text: "Checked finding section note.", evidence: [f.artifact("section-proof.txt")] }];
+  const candidate = createLedgerCandidate(config, snap, { document, at: "2026-11-02", run_id: "finding-section-note", section_notes });
+
+  const marker = "✅ **FIXED (2026-11-02)** <!-- audit-status:finding-section-note:AUD-001 --> Current status; supersedes any historical heading annotation.";
+  expect(candidate.bytes).toContain("### " + heading + "\n\n" + marker);
+  expect(candidate.bytes.indexOf("**Audit update (2026-11-02):**")).toBeGreaterThan(candidate.bytes.indexOf(marker));
+  expect(candidate.bytes).toContain(section_notes[0].text);
+  expect(candidate.bytes).toContain("The return value needs a current check.");
+  expect(candidate.bytes).toContain("<!-- audit-run:finding-section-note:AUD-001 -->");
+  expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
 });
 
 test.each(["missing", "older"])("a %s comparison remains honest while the next scope baseline permits isolated default application", kind => {
