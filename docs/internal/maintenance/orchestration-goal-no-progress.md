@@ -22,6 +22,12 @@ After the owner paused #179, five user-triggered turns at 06:52–06:53 UTC on D
 
 After adding the owner-directed work procedure and its skill entry point, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/orchestration-goal-no-progress.test.ts` passed 103 tests with 523 assertions. The native runtime trial remains pending.
 
+## Native Codex trial
+
+On December 18, a fresh desktop Codex session with `gpt-6.2-sol` and medium reasoning read the candidate instructions at `924627e617e642f4d27eb720522f84724c39621f`. Its persistent Goal required an owner-provided fixture which was deliberately absent. The initial turn and two automatic continuation turns each observed `FileNotFoundError`. The third turn called the native Goal update operation with `blocked`, received `blocked` and read it back with the native Goal status operation.
+
+The test then paused the disposable Goal on a separate instruction and verified `paused`. A subsequent instruction requested a separate recovery file. The session wrote `work/recovery-proof.txt`, verified the exact contents `VH-ADLC-RECOVERY-PASSED`, and read back the unchanged `paused` Goal. The coordinator independently confirmed the file and native Goal receipts. The production #179 Goal and worker sessions were outside the trial. This trial loads the candidate instructions by path, before shared plugin installation.
+
 ## Reviews
 
 ### R-1
@@ -76,6 +82,20 @@ At `51ddfdca`, the reviewed guidance and regression tests remain unchanged. Both
 Independent full package verification passed 102 tests and 517 assertions. Git diff checks passed, and the worktree remains clean.
 ```
 
+### R-4
+
+Target: `924627e617e642f4d27eb720522f84724c39621f`
+Model: unknown (reported)
+Isolation: independent read-only session with no inherited conversation and a disposable clone.
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+
+Independent evidence for 924627e6: disposable clone at the exact candidate with origin/main bound to f0dafd87 passed 103 tests, 523 assertions (Bun 1.4.5). Final regression test applied to scratch copies of task base gave 0 pass/6 expected failures; against pre-owner-route 0a23ae30 it gave 5 pass/1 expected failure at the missing owner-work pointer. Full diff --check passed; target checkout remained clean at the same HEAD/ref. Pinned engineering cache pages matched the docs Git blobs. Owner route retains separately scoped authority, applicable gates, pause and admission limits, and requires concrete action attempts. Native runtime trial remains pending.
+```
+
 ## State
 
-The original automatic-continuation correction was reviewed. The owner-directed recovery correction is now under independent review. Shared publication and a native runtime trial remain pending. Workstream #179's Goal is paused.
+Both corrections passed independent review and the disposable native trial. Shared publication and installed-plugin verification remain pending. Workstream #179's Goal is paused.
