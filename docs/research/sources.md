@@ -2,6 +2,14 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## The path to an AI-native SDLC
+
+Received 2026-12-18. [Anthropic's article](https://claude.com/resources/articles/the-path-to-an-ai-native-sdlc-where-and-how-to-start), published 2026-12-17, proposes measuring delivery speed alongside quality, improving the slowest lifecycle stage with one team at a time, and evaluating automation against defects and corrections from real work.
+
+Possible follow-up under the existing [observability issue](https://github.com/michielvha/vh-adlc/issues/52): use representative runs from the [automatic intake pilot and integration](https://github.com/michielvha/vh-adlc/issues/353) to measure elapsed time from issue intake through spec acceptance, implementation, review, CI and merge, with deployment tracked where the repository supplies that evidence. Record time spent waiting for CI, an owner decision or another dependency separately where the events allow it. Compare delivery time with escaped defects and model usage, including worker usage where available. The next decision is whether the evidence justifies a workflow or dashboard change. This is a research candidate for later evaluation with Codex and Claude Code, pending an owner decision after the pilot.
+
+The [review-quality follow-up](https://github.com/michielvha/vh-adlc/issues/283) already proposes replaying confirmed defects, and [saved-session retrospectives](https://github.com/michielvha/vh-adlc/issues/185) could supply additional cases from owner corrections. Repository-defined [contract-verified merge](../../plugins/vh-adlc/references/authority.md#contract-verified-merge) provides a narrower form of risk-based approval. The proposed lifecycle timing measurement has yet to be collected.
+
 ## HarnessTax
 
 Received 2026-12-14 with a screenshot of a LinkedIn summary. The screenshot's original post URL is unverified. The primary sources are [the paper](https://arxiv.org/abs/2612.05657), [the v1 full text](https://arxiv.org/html/2612.05657v1), [the code and token accountant](https://github.com/HarnessTax/harnesstax), [Arena's September study](https://arena.ai/blog/coding-agents-harness-tax) and [the public dataset](https://huggingface.co/datasets/melissapan/harnesstax).
