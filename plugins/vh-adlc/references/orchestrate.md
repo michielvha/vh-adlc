@@ -29,6 +29,8 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 
 ## Decision boundary
 
+The orchestrator coordinates through admitted independent sub-sessions. Each worker carries out its assigned work, and the orchestrator does not replace a worker by performing its assigned tasks itself. A Goal or equivalent continuation mechanism resumes coordination in the orchestrator's own session and cannot count as a worker.
+
 The orchestrator decides alone: sequencing, batch membership, applying a recorded owner decision to the case it names, following repository rules, pausing its own admissions and messaging sub-sessions.
 
 The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
@@ -112,6 +114,10 @@ A new work item starts in a fresh worktree from an up-to-date default branch, a 
 The worktree comes from the host's worktree tool or the project's worktree provisioning, never from one the orchestrator creates itself.
 
 Start every sub-session in its own worktree, so it works there from its first turn.
+
+Start admitted workers through the host's independent session mechanism. Where the host supports owner-visible worker sessions, use that surface. Group the workstream's workers in its native UI when grouping is available and permitted, verifying membership when the host exposes it. On a host without a visible surface, use its equivalent independent sessions. Report unavailable visibility or grouping; if independent sessions are unavailable, leave the work queued and report the blocker.
+
+Before a worker mutates its assigned work, record its actual host session ID or equivalent addressable identity and owned worktree in the ledger. Start the worker read-only and have it verify and report its actual Git checkout root against the intended worktree. The orchestrator verifies the report and ledger binding before any ready message to the recorded session identity, including a resend; the worker stays read-only until confirmed. A mismatched or unknown session identity or checkout keeps the worker read-only for reconciliation; unverified UI grouping is reported separately and never justifies a duplicate launch.
 
 On a host whose archive action removes host-managed worktrees, provision external worktrees outside the host's lifecycle (through Worktree provisioning, with sub-sessions inheriting the workspace) so suspending and resuming keeps each worktree, branch and uncommitted change on disk.
 

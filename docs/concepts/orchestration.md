@@ -61,6 +61,8 @@ Before starting any work, the orchestrator checks, in this order:
    limit.
 5. **Exclusive resources.** One heavy job at a time on each.
 
+For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued.
+
 Batches ramp up. The next batch starts only when every session in the current one has reported its first
 step or been recorded as pending or failed, at least 10 minutes after the last start, and after a fresh capacity check. The wait exists because
 the check reads the one-minute load average, which lags sessions that have not started building yet.

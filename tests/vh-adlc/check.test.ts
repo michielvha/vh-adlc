@@ -1059,6 +1059,42 @@ describe("coordination operations", () => {
   });
 });
 
+// Preserve independent, host-visible worker coordination, including the read-only checkout check.
+const WORKER_SESSION_RULES: RequiredSentence[] = [
+  { id: "coordinator-role", section: "## Decision boundary", text: "The orchestrator coordinates through admitted independent sub-sessions. Each worker carries out its assigned work, and the orchestrator does not replace a worker by performing its assigned tasks itself. A Goal or equivalent continuation mechanism resumes coordination in the orchestrator's own session and cannot count as a worker." },
+  { id: "native-worker", section: "## The brief", text: "Start admitted workers through the host's independent session mechanism. Where the host supports owner-visible worker sessions, use that surface. Group the workstream's workers in its native UI when grouping is available and permitted, verifying membership when the host exposes it. On a host without a visible surface, use its equivalent independent sessions. Report unavailable visibility or grouping; if independent sessions are unavailable, leave the work queued and report the blocker." },
+  { id: "worker-checkout", section: "## The brief", text: "Before a worker mutates its assigned work, record its actual host session ID or equivalent addressable identity and owned worktree in the ledger. Start the worker read-only and have it verify and report its actual Git checkout root against the intended worktree. The orchestrator verifies the report and ledger binding before any ready message to the recorded session identity, including a resend; the worker stays read-only until confirmed. A mismatched or unknown session identity or checkout keeps the worker read-only for reconciliation; unverified UI grouping is reported separately and never justifies a duplicate launch." },
+];
+const WORKER_SKILL_RULES: RequiredSentence[] = [
+  { id: "worker-entry", section: "## Start", text: "Coordinate through actual independent host worker sessions as `references/orchestrate.md` (The brief) requires. Use owner-visible workers and workstream grouping where supported, record each actual native session identity and owned worktree, and verify the worker's own checkout before its first mutation. A Goal continues the orchestrator's coordination; admitted workers carry out their assigned work." },
+];
+const WORKER_GUIDE_RULES: RequiredSentence[] = [
+  { id: "worker-guide", section: "## Admission", text: "For each admitted work item the orchestrator uses an independent host worker session. It uses owner-visible sessions where supported and groups the workers by workstream where the host supports and permits grouping. The ledger records the actual session identity and owned worktree, and the worker verifies its checkout before it can change assigned work. A Goal continues the orchestrator's coordination. If visibility or grouping is unavailable the orchestrator reports that limitation; if independent workers are unavailable the work stays queued." },
+];
+
+describe("visible orchestration workers", () => {
+  const sources = [
+    { text: read(ORCHESTRATE), rules: WORKER_SESSION_RULES },
+    { text: read(skillPath("orchestrate")), rules: WORKER_SKILL_RULES },
+    { text: read(join(ROOT, "docs", "concepts", "orchestration.md")), rules: WORKER_GUIDE_RULES },
+  ];
+
+  test("requires native workers, recorded identity, verified checkout and coordinator role", () => {
+    expect(sources.flatMap(({ text, rules }) => missingSentences(text, rules))).toEqual([]);
+  });
+
+  test("rejects removal or relocation of each required worker instruction", () => {
+    for (const { text, rules } of sources) {
+      for (const rule of rules) {
+        expect(text.includes(rule.text)).toBe(true);
+        const removed = text.replace(rule.text, "");
+        expect(missingSentences(removed, rules)).toEqual([rule.id]);
+        expect(missingSentences(`${removed}\n\n## Unrelated example\n\n${rule.text}\n`, rules)).toEqual([rule.id]);
+      }
+    }
+  });
+});
+
 describe("session hygiene follow-up after R-2", () => {
   // AC-06: the repository pin and the plugin's fallback pin name the same conventions revision. That
   // revision carries the orchestration handover (bde4301 or later); the ancestry check is recorded evidence.
