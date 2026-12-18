@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Implementation in progress in the owning checkout."
 issue: https://github.com/michielvha/vh-adlc/issues/359
+branch: feat/deep-dive
 goal: "An owner can explicitly enter a visual, evidence-grounded learning conversation, explore system behavior and carry what they learn into later feature work."
 covers:
   - .agents/plugins/marketplace.json
