@@ -536,6 +536,15 @@ const ORCHESTRATION_FIELDS = [
 const ADOPTER_TERMS = ["stackweaver", "sw-e2e", "agent-slot", "worktree-dev.sh", "iac_platform"];
 
 type RequiredSentence = { id: string; section: string; text: string };
+type SentenceHistory = { active: RequiredSentence[]; superseded: RequiredSentence[] };
+
+// Archive rules D-07 refers to this old reference paragraph, which predates its S-57 entry.
+// Source: e456afaeab68758a98f875f694f10b749741a684, plugins/vh-adlc/references/orchestrate.md, Close-out.
+const LEGACY_ASK_FIRST: RequiredSentence = {
+  id: "S-57",
+  section: "## Close-out",
+  text: "Where the host's archive action would remove a taken-over session's worktree, ask the owner before archiving it.",
+};
 
 function specSection(text: string, heading: string): string {
   const start = text.indexOf(`\n${heading}\n`);
@@ -545,9 +554,11 @@ function specSection(text: string, heading: string): string {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// requiredSentences merges each amending document's sentences into the earlier list by ID, in order.
+// requiredSentences merges each amending document's sentences into the earlier list by ID, in order,
+// retaining the superseded wording for the reference check.
 // Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
-function requiredSentences(): RequiredSentence[] {
+function requiredSentences(): SentenceHistory {
+  const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
   for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC]) {
     const list = sentencesFrom(spec);
@@ -556,10 +567,13 @@ function requiredSentences(): RequiredSentence[] {
     for (const s of list) {
       const i = merged.findIndex((m) => m.id === s.id);
       if (i < 0) merged.push(s);
-      else merged[i] = s;
+      else {
+        superseded.push(merged[i]);
+        merged[i] = s;
+      }
     }
   }
-  return merged;
+  return { active: merged, superseded };
 }
 
 function duplicateIds(list: RequiredSentence[]): string[] {
@@ -602,6 +616,24 @@ function missingSentences(reference: string, sentences: RequiredSentence[]): str
   return sentences
     .filter((s) => !normalise(referenceSection(reference, s.section)).includes(normalise(s.text)))
     .map((s) => s.id);
+}
+
+function sentenceViolations(reference: string, history: SentenceHistory): { missing: string[]; superseded: RequiredSentence[] } {
+  const referenceText = normalise(reference);
+  const activeText = history.active.map((rule) => normalise(rule.text));
+  const superseded = history.superseded.filter((rule) => {
+    const oldText = normalise(rule.text);
+    if (activeText.includes(oldText)) return false;
+
+    // An amendment can retain the old wording inside a longer required sentence.
+    // Ignore those occurrences while checking for a separate copy of the old text.
+    let remaining = referenceText;
+    for (const currentText of activeText) {
+      if (currentText.includes(oldText)) remaining = remaining.replaceAll(currentText, "\n");
+    }
+    return remaining.includes(oldText);
+  });
+  return { missing: missingSentences(reference, history.active), superseded };
 }
 
 // misspelledSentences lists every sentence its section lacks with exact spelling, letter case included.
@@ -660,16 +692,72 @@ function adopterHits(files: string[]): string[] {
 
 describe("workstream orchestration reference", () => {
   const reference = existsSync(ORCHESTRATE) ? read(ORCHESTRATE) : "";
-  const sentences = requiredSentences();
+  const history = requiredSentences();
+  const sentences = history.active;
 
   test("the feature document lists the required sentences with unique IDs", () => {
     expect(sentences.length).toBeGreaterThanOrEqual(53);
     expect(new Set(sentences.map((s) => s.id)).size).toBe(sentences.length);
   });
 
-  test("states every required sentence under the section its heading names (AC-02 to AC-13)", () => {
+  test("states every active required sentence under its section and excludes superseded wording (AC-02 to AC-13)", () => {
     expect(existsSync(ORCHESTRATE)).toBe(true);
-    expect(missingSentences(reference, sentences)).toEqual([]);
+    expect(sentenceViolations(reference, history)).toEqual({ missing: [], superseded: [] });
+  });
+
+  test("retains the earlier required sentence versions and the D-07 Close-out wording", () => {
+    const originalIds = ["S-02", "S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45"];
+    const archiveIds = ["S-36", "S-45", "S-55", "S-57"];
+    const earlier = [
+      ...sentencesFrom(ORCHESTRATION_SPEC).filter((rule) => originalIds.includes(rule.id)),
+      ...sentencesFrom(ARCHIVE_RULES_SPEC).filter((rule) => archiveIds.includes(rule.id)),
+      LEGACY_ASK_FIRST,
+    ];
+    expect(earlier.length).toBe(14);
+    expect(history.superseded).toEqual(expect.arrayContaining(earlier));
+  });
+
+  for (const [index, former] of history.superseded.entries()) {
+    if (sentences.some((rule) => normalise(rule.text) === normalise(former.text))) continue;
+    test(`rejects superseded ${former.id} (history entry ${index + 1}) beside its replacement`, () => {
+      const current = sentences.find((rule) => rule.id === former.id);
+      if (!current) throw new Error(`Missing active sentence ${former.id}`);
+      const synthetic = `${current.section}\n\n${current.text}\n\n${former.text}\n`;
+      const fixture: SentenceHistory = { active: [current], superseded: [former] };
+      expect(sentenceViolations(synthetic, fixture)).toEqual({ missing: [], superseded: [former] });
+    });
+  }
+
+  test("rejects both superseded versions of S-45 in the same reference", () => {
+    const former = history.superseded.filter((rule) => rule.id === "S-45");
+    const current = sentences.find((rule) => rule.id === "S-45");
+    if (!current) throw new Error("Missing active S-45");
+    const synthetic = `${current.section}\n\n${current.text}\n\n${former.map((rule) => rule.text).join("\n\n")}\n`;
+    expect(sentenceViolations(synthetic, { active: [current], superseded: former }))
+      .toEqual({ missing: [], superseded: former });
+  });
+
+  test("rejects obsolete wording outside its original section, with Markdown decoration and wrapping", () => {
+    const former = history.superseded.find((rule) => rule.id === "S-45");
+    const current = sentences.find((rule) => rule.id === "S-45");
+    if (!former || !current) throw new Error("Missing S-45 history");
+    const decorated = former.text.replace("needs the owner's", "\nneeds the owner's");
+    expect(decorated).not.toBe(former.text);
+    const synthetic = `${current.section}\n\n${current.text}\n\n## Elsewhere\n\n**${decorated}**\n`;
+    expect(sentenceViolations(synthetic, { active: [current], superseded: [former] }))
+      .toEqual({ missing: [], superseded: [former] });
+  });
+
+  test("permits retained wording inside an active sentence, but rejects a separate copy", () => {
+    const former = { id: "S-01", section: "## Example", text: "Complete the check." };
+    const current = { ...former, text: "Complete the check. Report the result." };
+    const synthetic = `${current.section}\n\n${current.text}\n`;
+    const fixture = { active: [current], superseded: [former] };
+    expect(sentenceViolations(synthetic, fixture)).toEqual({ missing: [], superseded: [] });
+    expect(sentenceViolations(`${synthetic}\n${former.text}\n`, fixture))
+      .toEqual({ missing: [], superseded: [former] });
+    expect(sentenceViolations(synthetic, { active: [current], superseded: [current] }))
+      .toEqual({ missing: [], superseded: [] });
   });
 
   test("the sentence check fails when one sentence is reworded", () => {
