@@ -513,11 +513,13 @@ describe("README", () => {
 // cannot drift from it without a test failing. docs/specs/orchestration-archive-rules.md
 // amends that list: a sentence there replaces the one with the same ID, a new ID adds one.
 // docs/specs/orchestration-worktree-start.md adds sentences after it in the same way, and
-// docs/specs/orchestration-session-hygiene.md replaces and adds after that.
+// docs/specs/orchestration-session-hygiene.md replaces and adds after that. The visible-worker
+// maintenance record amends S-77 and S-86 after its R-1 checkout-verification finding.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
+const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
   "Ledger location",
@@ -549,7 +551,7 @@ function specSection(text: string, heading: string): string {
 // Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
 function requiredSentences(): RequiredSentence[] {
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, WORKER_READY_AMENDMENT]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -722,7 +724,8 @@ describe("workstream orchestration reference", () => {
   });
 
   test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
-    const listed = sentencesFrom(SESSION_HYGIENE_SPEC);
+    const historical = sentencesFrom(SESSION_HYGIENE_SPEC);
+    const listed = historical.map((rule) => sentences.find((current) => current.id === rule.id) ?? rule);
     expect(listed.map((s) => s.id).sort()).toEqual(
       ["S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83", "S-84", "S-85", "S-86"],
     );
@@ -764,6 +767,21 @@ describe("workstream orchestration reference", () => {
     const withOldS55 = reference.replace(text("S-55"), oldS55);
     expect(withOldS55).not.toBe(reference);
     expect(missingSentences(withOldS55, sentences)).toEqual(["S-55"]);
+  });
+
+  test("initial and repeated ready messages require verified checkout and identity (visible workers R-1 F-01)", () => {
+    const historical = sentencesFrom(SESSION_HYGIENE_SPEC);
+    const amendments = sentencesFrom(WORKER_READY_AMENDMENT);
+    expect(amendments.map((rule) => rule.id).sort()).toEqual(["S-77", "S-86"]);
+    expect(misspelledSentences(reference, amendments)).toEqual([]);
+    for (const rule of amendments) {
+      const former = historical.find((old) => old.id === rule.id);
+      if (!former) throw new Error(`Missing historical sentence ${rule.id}`);
+      expect(referenceSection(reference, rule.section)).not.toContain(former.text);
+      const unconditional = reference.replace(rule.text, former.text);
+      expect(unconditional).not.toBe(reference);
+      expect(missingSentences(unconditional, amendments)).toEqual([rule.id]);
+    }
   });
 
   test("carries the session hygiene glossary rows verbatim (session hygiene AC-02)", () => {
@@ -931,8 +949,8 @@ const PINNED_HANDOFF = "A session cannot see whether another session is still wr
 
 // The guide's Status passes and Plugin upgrades sections, pinned the same way (session hygiene AC-07, R-5).
 const PINNED_GUIDE: Record<string, string> = {
-  "## Status passes": "The orchestrator runs a status pass before every admission, after every sub-session report, and at least every two hours while any sub-session is active or the ledger holds suspended work. Each pass: - re-reads the repository context and checks its own plugin version; - records each sub-session's state on the host: working, idle, pending, failed or archived; - reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read that fails is unknown, never \"merged\" or \"clear\"; - checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free; - archives finished sub-sessions, starts suspending the idle and the stale, and resends a ready message that never reached a resumed session; - reports sessions waiting on a permission prompt, without answering the prompt; - ends with one table of every sub-session and every open question for you, or one line saying nothing waits on you. At most three sub-sessions with runnable work run at once, unless your project procedure sets another `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
-  "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission O->>O: Record N's session ID and the handover O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue ``` The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
+  "## Status passes": "The orchestrator runs a status pass before every admission, after every sub-session report, and at least every two hours while any sub-session is active or the ledger holds suspended work. Each pass: - re-reads the repository context and checks its own plugin version; - records each sub-session's state on the host: working, idle, pending, failed or archived; - reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read that fails is unknown, never \"merged\" or \"clear\"; - checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free; - archives finished sub-sessions, starts suspending the idle and the stale, and resends an undelivered ready message only after verifying the recorded worker identity and read-only checkout-root report against the ledger's intended worktree; an unknown or mismatched check keeps the worker read-only for reconciliation; - reports sessions waiting on a permission prompt, without answering the prompt; - ends with one table of every sub-session and every open question for you, or one line saying nothing waits on you. At most three sub-sessions with runnable work run at once, unless your project procedure sets another `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
+  "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission (read-only) O->>O: Record N's session ID and the handover N-->>O: Report actual checkout root while read-only O->>O: Verify session identity and intended worktree alt Identity and checkout verified O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue else Unknown or mismatch O->>O: Keep N read-only and reconcile the entry end ``` The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for reconciliation. The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
   "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. It is archived once its cleanup has finished. - **Taken over.** Another session carries the feature on. It may be archived early, but only once its handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may be archived before the work is finished, but only once its handoff, naming its worktree, is in the ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it. On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept, or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
 };
 
@@ -1121,10 +1139,12 @@ describe("session hygiene follow-up after R-2", () => {
   const GUIDE_PASSES = [
     "at least every two hours while any sub-session is active or the ledger holds suspended work",
     "checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free",
+    "ready message only after verifying the recorded worker identity and read-only checkout-root report against the ledger's intended worktree",
   ];
   const GUIDE_UPGRADES = [
     "The orchestrator suspends a stale sub-session at once, without waiting for an archive approval",
     "orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature",
+    "The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root report and identity against the ledger",
     "It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover",
   ];
   // Wording that puts the owner back into an eligible handover.
@@ -1155,9 +1175,12 @@ describe("session hygiene follow-up after R-2", () => {
     };
     // A second owner handoff for an eligible replacement, in prose and in the diagram.
     expect(mutate("Any other change of writer still\nneeds you in the receiving session.", "You still hand over the feature in the new session.")).not.toEqual([]);
-    expect(mutate("  O->>N: Your ledger entry is ready\n", "  O->>N: Your ledger entry is ready\n  U->>N: Hand over the feature in this session\n")).not.toEqual([]);
+    expect(mutate("    O->>N: Your ledger entry is ready\n", "    O->>N: Your ledger entry is ready\n    U->>N: Hand over the feature in this session\n")).not.toEqual([]);
     // Dependents told before admission.
     expect(mutate("checks the running-session limit before it tells", "tells dependent sessions as soon as one clears; it checks the running-session limit before it tells")).not.toEqual([]);
+    // Visible workers R-1 F-01: an unconditional initial or repeated ready message is rejected.
+    expect(mutate("ready message only after verifying the recorded worker identity and read-only checkout-root report against\n  the ledger's intended worktree", "ready message to the worker")).not.toEqual([]);
+    expect(mutate("The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root\nreport and identity against the ledger", "The orchestrator sends a ready message after starting the worker")).not.toEqual([]);
     // An archive approval before suspending a stale session.
     expect(mutate("without waiting for an archive approval", "after you approve archiving it")).not.toEqual([]);
   });
@@ -1173,9 +1196,12 @@ describe("session hygiene follow-up after R-2", () => {
     for (const [heading, text] of Object.entries(PINNED_GUIDE)) expect(flat(raw(heading))).toBe(text);
     // R-5's mutation: the diagram tells the replacement to ask the owner to confirm the feature first.
     const upgrades = raw("## Plugin upgrades: suspend and resume");
-    const asked = upgrades.replace("  N->>N: Check the entry and the archive, then continue", "  N->>N: Ask the owner to confirm the feature is ours, continue only after confirmation");
+    const asked = upgrades.replace("    N->>N: Check the entry and the archive, then continue", "    N->>N: Ask the owner to confirm the feature is ours, continue only after confirmation");
     expect(asked).not.toBe(upgrades);
     expect(flat(asked)).not.toBe(PINNED_GUIDE["## Plugin upgrades: suspend and resume"]);
+    const skippedVerification = upgrades.replace("  N-->>O: Report actual checkout root while read-only\n  O->>O: Verify session identity and intended worktree\n  alt Identity and checkout verified\n", "");
+    expect(skippedVerification).not.toBe(upgrades);
+    expect(flat(skippedVerification)).not.toBe(PINNED_GUIDE["## Plugin upgrades: suspend and resume"]);
   });
 
   // R-4 F-03: the guide's Close-out names suspension as its own way to end.

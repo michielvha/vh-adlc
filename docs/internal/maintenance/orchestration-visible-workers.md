@@ -20,8 +20,51 @@
 
 ## Reviews
 
-Independent review pending. Review the exact local commit carrying this Definition and the four changed guidance/checker paths under the maintained-contract scope above. Verify the coordinator remains a coordinator; host-visible worker selection and grouping are conditional on supported/permitted facilities; actual session identity and verified checkout precede mutation, including ready-message retries; unavailable host facilities do not lead to duplicate workers; and the existing owner decisions, capacity, lifecycle, handoff and permission constraints are preserved. Re-run the focused checks and compare the baseline failure. No model or isolation attestation has been fabricated.
+### R-1
+
+Target: `bff6707569e95ef459699b1a847131d5d046390d`
+Model: `unknown` (reported)
+Isolation: independent read-only review reported by the orchestrator; enforcement unknown.
+
+```text
+MODEL: unknown
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: The brief, Status pass, Suspending, and the public orchestration guide
+EVIDENCE: `plugins/vh-adlc/references/orchestrate.md:120` forbids sending or resending a ready message before checkout verification. Lines 152 and 198 still direct the orchestrator to send the message after establishing the session identity, without the checkout condition. The public guide repeats this sequence at lines 113–114 and 153–156. All 47 focused tests pass despite these conflicting instructions.
+PROPOSAL: Make the initial and repeated ready-message procedures explicitly conditional on the checkout verification rule. Update the corresponding guidance and checks while preserving existing handover authority.
+```
+
+Review evidence supplied verbatim by the orchestrator:
+
+> Review evidence: independent archive of exact bff67075 ran 33 checker tests / 244 assertions and 14 owner-asks / 43 assertions, all passing; baseline overlay failed on all five missing IDs as expected. Actual native #143 and #224 membership and CWD compared. A new live #145 admission trial has also returned its exact read-only checkout report and is waiting for my verified ready message.
+
+Disposition: F-01 applied. The existing send and resend procedures now require the same verified worker identity and checkout-root report as The brief. The public sequence diagram and prose reflect the condition. The recorded handover authority, worker read-only behavior, and uncertain-start resolution are preserved. The amendment is confined to S-77 and S-86, the corresponding public guide and checks, leaving the reviewed historical feature document intact. The #145 trial evidence is an orchestrator-reported pre-ready observation; it is not a trial of the corrected plugin or an action taken by this worker.
+
+### Required sentences
+
+The owner-authorized F-01 correction supersedes the earlier session-hygiene wording of S-77 and S-86. The checker reads these two amendments after the historical source.
+
+**Status pass** (`## Status pass`):
+
+- S-86: Each status pass finds every started fresh session whose ledger entry does not record its ready message as delivered, checks that the entry still names that session's host ID and verifies the worker's read-only checkout-root report against the intended worktree as The brief requires, and only then resends the ready message to that ID; an unknown or mismatched identity or checkout keeps the worker read-only for reconciliation.
+
+**Suspending** (`## Suspending`):
+
+- S-77: The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; once the blocker clears and the host shows the suspended session archived, it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, verifies the fresh session's read-only checkout-root report and session identity against the entry's intended worktree and host ID as The brief requires, and only then messages that session that its entry is ready, naming its host ID, and records the message's delivery there; an unknown or mismatched identity or checkout keeps the session read-only for reconciliation, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
+
+### F-01 verification
+
+- Exact reviewed `bff67075` with the amended checker and sentence source only, in a disposable archive: the new readiness test failed for S-86 and S-77, and the guide test failed for both missing initial and repeated verification conditions.
+- With both reference sentences, the public guide status bullet, conditional sequence diagram and accompanying prose corrected, the focused checker passed 34 tests / 258 assertions and owner-asks passed 14 tests / 43 assertions (Bun 1.4.5). The new controls restore each historical unconditional sentence and reject it, weaken the guide's initial and resend conditions, and remove checkout verification from the diagram. Existing authority, close-out, lifecycle, owner-ask and capacity-related rule checks still pass.
+- This check establishes the written rules and regression guard. The independent review of the new source commit and a candidate-plugin live trial remain distinct evidence.
+
+### Follow-up review handoff
+
+Review the exact correction commit carrying F-01, this record and the matching reference/checker/guide. Verify each ready-message path only sends after the same identity and checkout-root evidence is verified, including the first start, resumed worker and retry. Confirm failed identity/checkout reads keep the worker read-only and unknown start reconciliation, capacity, handover/owner authority and entry/archive checks remain intact. The previous finding and record remain verbatim. Independent review of the correction remains pending.
 
 ## State
 
-Local correction and focused evidence ready for independent review. Publication and merge have no authorization in this task.
+R-1 should-fix F-01 applied locally; follow-up independent review pending. Publication and merge have no authorization in this task.

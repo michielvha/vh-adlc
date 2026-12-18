@@ -110,8 +110,9 @@ every two hours while any sub-session is active or the ledger holds suspended wo
   that fails is unknown, never "merged" or "clear";
 - checks the running-session limit before it tells a dependent session that its blocker cleared, and
   suspends that session instead when no slot is free;
-- archives finished sub-sessions, starts suspending the idle and the stale, and resends a ready message
-  that never reached a resumed session;
+- archives finished sub-sessions, starts suspending the idle and the stale, and resends an undelivered
+  ready message only after verifying the recorded worker identity and read-only checkout-root report against
+  the ledger's intended worktree; an unknown or mismatched check keeps the worker read-only for reconciliation;
 - reports sessions waiting on a permission prompt, without answering the prompt;
 - ends with one table of every sub-session and every open question for you, or one line saying nothing
   waits on you.
@@ -150,11 +151,21 @@ sequenceDiagram
   O->>O: Record the handoff in the ledger
   O->>S: Archive, keeping worktree and branch
   O->>O: Wait until the host shows S archived
-  O->>N: Start through admission
+  O->>N: Start through admission (read-only)
   O->>O: Record N's session ID and the handover
-  O->>N: Your ledger entry is ready
-  N->>N: Check the entry and the archive, then continue
+  N-->>O: Report actual checkout root while read-only
+  O->>O: Verify session identity and intended worktree
+  alt Identity and checkout verified
+    O->>N: Your ledger entry is ready
+    N->>N: Check the entry and the archive, then continue
+  else Unknown or mismatch
+    O->>O: Keep N read-only and reconcile the entry
+  end
 ```
+
+The orchestrator sends a ready message only after verifying the fresh session's read-only checkout-root
+report and identity against the ledger. An unknown or mismatched check keeps the worker read-only for
+reconciliation.
 
 The fresh session takes the feature over under the
 [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to
