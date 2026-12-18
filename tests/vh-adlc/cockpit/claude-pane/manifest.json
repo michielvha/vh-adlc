@@ -1,0 +1,5 @@
+{
+  "name": "cockpit-pane-probe",
+  "version": "0.1.0",
+  "description": "Read-only native pane fixture for the Session Cockpit desktop trial"
+}

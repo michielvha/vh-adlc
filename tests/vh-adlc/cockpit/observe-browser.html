@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session Cockpit · Observe fixture</title>
+  <link rel="stylesheet" href="../../../plugins/vh-adlc-cockpit/panel.css">
+  <style>
+    .fixture { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.75rem; }
+    .fixture button { min-height: 2rem; }
+  </style>
+</head>
+<body>
+  <nav class="fixture" aria-label="Fixture chat controls">
+    <button id="switch">Switch to chat B</button>
+    <button id="reconnect">Reconnect</button>
+    <button id="expire">Expire connection</button>
+  </nav>
+  <main id="cockpit" class="cockpit"></main>
+  <script type="module">
+    import { observeSession } from "../../../plugins/vh-adlc-cockpit/claude/hooks/observe.js";
+    import { renderObserve } from "../../../plugins/vh-adlc-cockpit/panel.js";
+    import { now, reading, selection, snapshot } from "./observe-fixture.js";
+
+    const root = document.querySelector("#cockpit");
+    const original = selection();
+    const other = selection("chat-b-with-a-different-session-id", 2);
+    let active = original;
+    let data = snapshot(active);
+    const draw = (time = now) => renderObserve(root, observeSession(active, data, time));
+
+    document.querySelector("#switch").addEventListener("click", () => {
+      active = other;
+      draw();
+    });
+    document.querySelector("#reconnect").addEventListener("click", () => {
+      active = { ...active, generation: active.generation + 1 };
+      data = snapshot(active);
+      if (active.sessionId === other.sessionId) {
+        data.telemetry.cacheExpiry = reading(now + 600_000, { source: "Host cache event" });
+        data.telemetry.planWindows = reading([{ name: "5-hour window", usedPercent: 12.5 }]);
+      }
+      draw();
+    });
+    document.querySelector("#expire").addEventListener("click", () => draw(active.expiresAt));
+    draw();
+  </script>
+</body>
+</html>
