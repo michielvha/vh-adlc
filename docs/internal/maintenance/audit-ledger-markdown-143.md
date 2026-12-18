@@ -74,9 +74,30 @@ The Git whitespace check passed. The full plugin checker remains a delivery chec
 local task. Exact candidate reconstruction still compares the checked bytes, so a candidate made
 with the earlier rendering needs regeneration before application with the repaired helper.
 
+The independent reviewer used clean Git archives of the task base and candidate, with the candidate
+test files copied into the base archive for the red run. The same ten cases failed for the expected
+reasons on the base, with 21 assertions and 91 filtered tests. The Definition command passed 177 tests
+with 556 assertions on the exact candidate (81.07 seconds). The reviewer verified Bun 1.4.5 against
+the CI pin and the checksum of the locked vh-adlc 0.67.1 binary.
+
+The reviewer also ran the ten focused cases with `--rerun-each=10 --parallel --timeout 60000`.
+All 100 executions passed, with 730 assertions, 910 filtered tests and no skipped or todo results
+(50.12 seconds). The owning checkout stayed clean at the reviewed commit, and the base-to-candidate
+Git whitespace check passed.
+
 ## Reviews
+
+### R-1
+
+Target: `0efe519a907f8e9e9043236e096ea8e0db162eae`
+Model: unknown
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
 
 ## State
 
-Review pending. The required local tests passed. The source and Definition await independent
-review at the committed candidate. Publication is outside the task.
+Locally complete. The required checks passed and R-1 returned no findings on the current source,
+verification inputs and Definition. The repair stays local.
