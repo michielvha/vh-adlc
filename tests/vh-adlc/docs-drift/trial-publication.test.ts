@@ -364,7 +364,7 @@ test("installed recovery entries refuse outside, nested and linked journals with
   } catch (error) { preserveFailedTrialRoots = true; throw error; }
 }, 180000);
 
-test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease"])("installed trial reconciliation uses the common recovery authority and preserves non-success: %s", async scenario => {
+test.each(["approved", "approved-v2", "wrong-purpose", "foreign-lease"])("installed trial reconciliation uses the common recovery authority and preserves non-success: %s", async scenario => {
   try {
   const approval = scenario === "approved-v2" ? "approved" : scenario;
   const { f, context, path } = await publicationRequest("advisory", undefined, undefined, undefined, scenario === "approved-v2" ? 2 : 1), publication = readTrialPublication(context, path), execute = publication.transport.execute;
@@ -397,18 +397,33 @@ test.each(["approved", "approved-v2", "missing", "wrong-purpose", "foreign-lease
     scope_sha256s: report.data.scope_sha256s, origin: { kind: "owner-current-request", artifact: { path: "reconciliation-owner.txt", sha256: sha256(originBytes) } } }), { mode: 0o600 });
   if (approval === "foreign-lease") git(f.origin, "update-ref", context.settings.publication.lease_ref, f.sourceCommit);
   const beforeApply = git(f.origin, "for-each-ref", "--format=%(refname) %(objectname)");
-  const applied = await captureTrialCommand([process.execPath, entry, "reconcile-publication", ...args,
-    ...(approval === "missing" ? [] : ["--owner-request", authority])], 45000);
+  if (scenario === "approved") {
+    const journalDirectory = pending.journal.directory;
+    const journalContents = () => [
+      ...readdirSync(journalDirectory).sort().filter(name => name !== "events"),
+      ...readdirSync(join(journalDirectory, "events")).sort().map(name => join("events", name)),
+    ].map(name => [name, readFileSync(join(journalDirectory, name))]);
+    const contentsBeforeRefusal = journalContents();
+    const refused = await captureTrialCommand([process.execPath, entry, "reconcile-publication", ...args], 45000);
+    const refusal = JSON.parse(refused.stdout.toString());
+    expect(refused.exitCode).toBe(2);
+    expect(refusal.outcome).toBe("refused");
+    expect(refusal.diagnostics[0].message).toContain("owner request required");
+    expect(journalContents()).toEqual(contentsBeforeRefusal);
+    const refusedJournal = readJournal(journalDirectory, context.source);
+    expect(refusedJournal).toEqual(journalBefore);
+    expect(refusedJournal.events.some(event => event.kind === "retired-absence" && event.effect_id === "pr")).toBe(false);
+    expect(refusedJournal.events.some(event => event.kind === "outcome" && event.effect_id === "pr")).toBe(false);
+    expect(readTrialTracker(context).commit).toBe(trackerBefore);
+    expect(git(f.origin, "for-each-ref", "--format=%(refname) %(objectname)")).toBe(beforeApply);
+    expect(git(f.source, "status", "--porcelain")).toBe("");
+  }
+  const applied = await captureTrialCommand([process.execPath, entry, "reconcile-publication", ...args, "--owner-request", authority], 45000);
   const result = JSON.parse(applied.stdout.toString());
   expect(applied.exitCode).toBe(2);
-  if (approval === "missing") {
-    expect(result.outcome).toBe("refused");
-    expect(result.diagnostics[0].message).toContain("owner request required");
-  } else {
-    expect(result.data.state, JSON.stringify(result)).toBe(approval === "approved" ? "retired" : "pending");
-    if (approval === "wrong-purpose") expect(result.data.reason).toBe("reconciliation-authority-or-evidence-unavailable");
-    if (approval === "foreign-lease") expect(result.data.reason).toBe("foreign-publication-lease");
-  }
+  expect(result.data.state, JSON.stringify(result)).toBe(approval === "approved" ? "retired" : "pending");
+  if (approval === "wrong-purpose") expect(result.data.reason).toBe("reconciliation-authority-or-evidence-unavailable");
+  if (approval === "foreign-lease") expect(result.data.reason).toBe("foreign-publication-lease");
   const journal = readJournal(pending.journal.directory, context.source);
   expect(journal.events.some(event => event.kind === "retired-absence" && event.effect_id === "pr")).toBe(approval === "approved");
   expect(journal.events.some(event => event.kind === "outcome" && event.effect_id === "pr")).toBe(false);
