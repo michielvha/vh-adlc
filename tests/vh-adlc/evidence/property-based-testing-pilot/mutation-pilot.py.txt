@@ -1,0 +1,57 @@
+import json, os, subprocess, time
+from pathlib import Path
+root=Path(__file__).parent
+logs=root/'mutation-logs'; logs.mkdir(exist_ok=True)
+settings=root/'vh-adlc/internal/settings/settings.go'
+frontend=root/'stackweaver/frontend'
+slices=frontend/'src/pages/Ansible/run-viewer/slices.ts'
+timeout=frontend/'src/lib/runTimeout.ts'
+go_env={**os.environ,'GOCACHE':str(root/'go-cache'),'GOTOOLCHAIN':'local','GOPROXY':'off','GOSUMDB':'off'}
+go=['go','test','-count=1','-json']
+bun=['bun','test','--tsconfig-override','tsconfig.app.json']
+settings_runs={'examples':go+['-skip','Pilot','./internal/settings'],'one':go+['-run','^TestPilotSettingsOneExample$','./internal/settings'],'twenty':go+['-run','^TestPilotSettingsTwentyExamples$','./internal/settings'],'generated':go+['-run','^TestPilotSettingsRoundTrip$','./internal/settings']}
+slice_runs={'examples':bun+['src/pages/Ansible/run-viewer/slices.test.ts'],'one':bun+['--test-name-pattern','generated sliced jobs','src/pages/Ansible/run-viewer/slices.property_pilot.test.ts'],'twenty':bun+['--test-name-pattern','generated sliced jobs','src/pages/Ansible/run-viewer/slices.property_pilot.test.ts'],'generated':bun+['--test-name-pattern','generated sliced jobs','src/pages/Ansible/run-viewer/slices.property_pilot.test.ts']}
+timeout_runs={'examples':bun+['src/lib/runTimeout.test.ts'],'one':bun+['--test-name-pattern','generated stored','src/lib/runTimeout.property_pilot.test.ts'],'twenty':bun+['--test-name-pattern','generated stored','src/lib/runTimeout.property_pilot.test.ts'],'generated':bun+['--test-name-pattern','generated stored','src/lib/runTimeout.property_pilot.test.ts'],'exhaustive':bun+['--test-name-pattern','every supported','src/lib/runTimeout.property_pilot.test.ts']}
+# Both suites see exactly the same one-at-a-time, local serialization/display changes.
+lanes=[
+ ('settings',settings,root/'vh-adlc',go_env,settings_runs,[
+  ('nil-empty-list','out := make([]any, 0, len(n.Content))','var out []any'),
+  ('reverse-list','out = append(out, v)','out = append([]any{v}, out...)'),
+  ('drop-after-three','out = append(out, v)','if len(out) < 3 { out = append(out, v) }'),
+  ('trim-string','return n.Value, nil\n\tcase "!!timestamp":','return strings.TrimSpace(n.Value), nil\n\tcase "!!timestamp":'),
+ ]),
+ ('slices',slices,frontend,os.environ,slice_runs,[
+  ('name-only-task-key','return `${task.name}\x00${task.path}`;','return task.name;'),
+  ('omit-source-job','{ ...result, jobId: source.jobId }','{ ...result }'),
+  ('swap-unreachable-changed',"['failed', 'unreachable', 'changed', 'ok', 'skipped']","['failed', 'changed', 'unreachable', 'ok', 'skipped']"),
+  ('overwrite-totals','totals[status] += model.totals[status];','totals[status] = model.totals[status];'),
+  ('only-first-two-slices','for (const source of ordered) {','for (const source of ordered.slice(0, 2)) {'),
+ ]),
+ ('timeout',timeout,frontend,os.environ,timeout_runs,[
+  ('round-down','Math.round(n * 60)','Math.floor(n * 60)'),
+  ('one-decimal','toFixed(2)','toFixed(1)'),
+  ('exclude-maximum','n > MAX_RUN_TIMEOUT_MINUTES','n >= MAX_RUN_TIMEOUT_MINUTES'),
+ ]),
+]
+results=[]
+for lane,path,cwd,env,runs,mutants in lanes:
+    original=path.read_text()
+    try:
+        for name,old,new in [('control',None,None),*mutants]:
+            if old is not None:
+                assert original.count(old)==1, (name,original.count(old))
+                path.write_text(original.replace(old,new,1))
+            else: path.write_text(original)
+            row={'lane':lane,'mutation':name}
+            for label,cmd in runs.items():
+                start=time.monotonic()
+                run_env=dict(env)
+                if label in ('one','twenty') and lane != 'settings': run_env['PILOT_CASES']='1' if label=='one' else '20'
+                proc=subprocess.run(cmd,cwd=cwd,env=run_env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=60)
+                elapsed=time.monotonic()-start
+                (logs/f'{lane}-{name}-{label}.log').write_text(proc.stdout)
+                row[label]={'exit':proc.returncode,'wall_s':round(elapsed,4)}
+            results.append(row)
+            print(json.dumps(row),flush=True)
+    finally: path.write_text(original)
+(root/'mutation-results.json').write_text(json.dumps(results,indent=2)+'\n')
