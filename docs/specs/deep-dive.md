@@ -1,7 +1,7 @@
 ---
-status: draft
-status_description: "Advisory review R-1 applied; awaiting owner acceptance."
-issue: null
+status: planned
+status_description: "Accepted by the owner after advisory review R-1; ready for task planning."
+issue: https://github.com/michielvha/vh-adlc/issues/359
 goal: "An owner can explicitly enter a visual, evidence-grounded learning conversation, explore system behavior and carry what they learn into later feature work."
 covers:
   - .agents/plugins/marketplace.json
@@ -35,7 +35,7 @@ Select and submit `vh-adlc:vh-adlc-deep-dive` with a topic in Codex, or enter `/
 
 The skill is private and optional by default. It leaves the consuming repository and feature status untouched, and can prepare a short learning summary in chat or a local visual artifact. It keeps credentials and sensitive source values out of the explanation and artifacts. If you ask for a later spec, the agent can reuse the supported evidence and the decisions you actually made. The normal specification, review and acceptance rules still apply. The skill uses existing rendering capabilities, including bundled Archify for an interactive view when the evidence and host support it. Basic participation does not require setting up another renderer or service.
 
-This draft reflects the owner's 2026-12-18 request for visual, less abstract exploration before specification. Advisory review R-1 returned five should-fix findings and one nit; all are applied. The tests below are planned. Owner acceptance of the resulting commit authorizes building the shared skill in its defined scope. Shipping and live publication require their usual authorization.
+This plan reflects the owner's 2026-12-18 request for visual, less abstract exploration before specification. Advisory review R-1 returned five should-fix findings and one nit; all are applied. The owner accepted the revised commit on 2026-12-18 and authorized implementation. The tests below are planned. Shipping and live publication require their usual authorization.
 
 ### Background
 
@@ -132,6 +132,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-18 | R-1 | spec | `6d8188f834eaecf711f09c8501ad6ea4498b2385` | gpt-6.2-sol | procedural | 5 should-fix, 1 nit |
+| 2026-12-18 | R-1 | spec | `086ffc94fc70553f49d231e595fe65ed37c4299d` | n/a | n/a | accepted by owner |
 
 ### R-1
 
