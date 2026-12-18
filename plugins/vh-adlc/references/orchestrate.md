@@ -151,6 +151,7 @@ is pending or failed, or is waiting for an archive the Close-out rules do not ye
 says which.
 
 Each status pass ends with one table of every sub-session and every open owner question.
+For automatic Goal continuations, Goal continuation governs when that table reaches chat.
 
 Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
 
@@ -174,6 +175,40 @@ A merge question goes to the owner only when the PR is not a contract-verified c
 A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 Under a convention without that sentence, the one that makes a spec review one advisory pass, when the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own. Under the advisory convention a spec gets one advisory review, so there is no such question to batch.
+
+## Goal continuation
+
+Apply this section when the host resumes a persistent Goal automatically. The host owns the Goal
+status and its completion and blocked-audit rules. Follow those rules, including their required
+number of consecutive turns, and preserve the owner's original objective.
+
+1. On every automatic Goal continuation, read the current Goal status first.
+   When the owner pauses the Goal, stop Goal work immediately. Preserve the existing ledger and handoffs.
+   For an active Goal, read the ledger and the live sources for the previous turn's next action before replying.
+2. Classify the previous turn from evidence. Progress changes authoritative state, completes work or
+   produces evidence that changes the next action. A verified wait checks a specific live process,
+   session or job handle. A turn that only repeats a report, plan, blocker or owner question without new evidence is a no-progress turn.
+   Never count a repeated tool error, an unchanged ledger write or a new timestamp as progress.
+3. For a no-progress turn, re-read each remaining item's current blocker and carry out any authorized
+   runnable step. Poll a verified live handle within the turn using the host's available wait mechanism instead of ending the turn with an unchanged report.
+   A timeout or failed observation keeps the handle unknown until its current state can be checked.
+   If a worker has work and a capacity or interval wait is due, wait for the applicable check or
+   event. Do not retry an uncertain start or a refused action merely to create activity. A live wait
+   is not a blocked Goal.
+4. If every remaining item is genuinely blocked, retain the blocker evidence and consecutive
+   no-progress count in the orchestrator's existing handoff or ledger. Count an unchanged blocker
+   across continuation turns even when its wording changes. Reset the count when evidence changes
+   the next action or the owner resumes the blocked Goal. When the same genuine blocker has persisted for the host's required blocked-audit threshold, set the Goal to blocked before ending the turn and verify the returned status.
+   Use the same blocker audit for a refused or unavailable status operation. Report that concrete
+   host limitation once and request that the owner stop automatic continuation if it prevents
+   recording the blocked status. Never claim completion for incomplete work.
+5. Keep unchanged status tables and questions out of automatic continuation replies. The complete
+   status table required by Status pass stays in the ledger. An explicit owner status request still
+   receives the table. Send a concise update when evidence changes, an owner decision is newly needed,
+   or the Goal changes status. If the host requires an intermediate turn to reach the blocked-audit
+   threshold, use a minimal checkpoint, retaining the count. Once the threshold is met, end only after
+   the Goal has returned the blocked status. Repeating the same final answer with an active Goal
+   is a failure of this procedure.
 
 ## Suspending
 
