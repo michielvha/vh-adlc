@@ -2,6 +2,20 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## Compound Engineering
+
+Reviewed 2026-12-18. [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) is an MIT-licensed development plugin for multiple coding harnesses. Its workflow takes a change through requirements, planning, implementation and review, then records useful lessons for future changes. It also documents an autonomous loop with pull request and CI handling.
+
+[Compound Packs](https://github.com/EveryInc/compound-engineering-plugin/blob/main/docs/guides/packs.md) is an experimental mechanism for supplying organization-specific rules independently of the skills. A repo declares packs in `compound.yaml`. Sources can be repo-relative folders, machine-local folders or version-pinned Git repositories. The planning and review skills select applicable rules using conditions in each rule's frontmatter and cite the source file when applying a rule. The pack documentation describes semantic rule selection by the agent and an inheritance mechanism for extending a shared pack.
+
+Areas for later evaluation in vh-adlc:
+
+- Compare the declared source, rule provenance and organization-to-project extension model with the [configurable conventions source issue](https://github.com/michielvha/vh-adlc/issues/361) and existing [repository settings](../user-guides/configuring-a-repository.md).
+- Compare task-specific context selection with the [token-usage trial](https://github.com/michielvha/vh-adlc/issues/80). Measure whether applying only relevant rules reduces total usage and retains applicable requirements in planning and review.
+- Compare its [PR babysitter](https://github.com/EveryInc/compound-engineering-plugin/blob/main/docs/guides/ce-babysit-pr.md) with vh-adlc's revision-linked review and CI evidence in the [workstream orchestration spec](../specs/workstream-orchestration.md).
+
+The documentation establishes a close precedent for separating the development methodology from team-owned rules. The candidates remain for later comparison. No integration or trial has been performed.
+
 ## Superpowers
 
 Reviewed 2026-12-18. [Superpowers](https://github.com/obra/superpowers) is an MIT-licensed development methodology distributed as skills for multiple coding harnesses, including Claude Code, Codex, Cursor and Factory Droid. Its [workflow](https://github.com/obra/superpowers#the-basic-workflow) spans requirements, approved design, planning, isolated worktrees, implementation, review and branch completion. These responsibilities overlap with vh-adlc's [development loop](../specs/personal-development-loop.spec.md) and [lifecycle gates](../concepts/statuses-and-gates.md).
@@ -16,7 +30,7 @@ Superpowers also provides a precedent for packaging the same development method 
 
 Superpowers separates generic development skills from the host's repository instructions. Its [skill priority rules](https://github.com/obra/superpowers/blob/main/skills/using-superpowers/SKILL.md#user-instructions) give `AGENTS.md`, `CLAUDE.md` and direct user instructions precedence. The [planning skill](https://github.com/obra/superpowers/blob/main/skills/writing-plans/SKILL.md) also carries project-specific constraints from the specification into the plan. The reviewed documentation did not establish a configurable, version-pinned organization convention repository comparable to vh-adlc's shared conventions resolver.
 
-Other projects explicitly separate their methodology from team knowledge. [AWS AI-DLC](https://awslabs.github.io/aidlc-workflows/harness-engineering/07-team-knowledge/) has separate framework and team knowledge directories, plus a separate rules layer. [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) documents experimental Compound Packs for local or ref-pinned team rules. vh-adlc already supports repository-specific instruction files, review lenses, verification commands and a project procedure through its [configuration guide](../user-guides/configuring-a-repository.md). Its shared [knowledge resolver](../../internal/knowledge/knowledge.go) currently targets `vhco-pro/docs` specifically. A configurable organization-wide conventions source is therefore a separate capability to evaluate. The distinction to test is how well the workflows reuse an organization's existing templates, checks and policies across supported harnesses.
+Other projects explicitly separate their methodology from team knowledge. [AWS AI-DLC](https://awslabs.github.io/aidlc-workflows/harness-engineering/07-team-knowledge/) has separate framework and team knowledge directories, plus a separate rules layer. [Compound Engineering](#compound-engineering) documents experimental Compound Packs for local or ref-pinned team rules. vh-adlc already supports repository-specific instruction files, review lenses, verification commands and a project procedure through its [configuration guide](../user-guides/configuring-a-repository.md). Its shared [knowledge resolver](../../internal/knowledge/knowledge.go) currently targets `vhco-pro/docs` specifically. The [configurable conventions source issue](https://github.com/michielvha/vh-adlc/issues/361) tracks the missing capability. The distinction to test is how well the workflows reuse an organization's existing templates, checks and policies across supported harnesses.
 
 ## Software factory decision queue
 
