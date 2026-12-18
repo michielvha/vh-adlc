@@ -5,10 +5,10 @@
 - Outcome: prevent the repeated unchanged final replies observed in the December 18 workstream #179 session.
 - Preserved contract: the owner chooses the workstream, Goal objective and pause. The orchestrator follows the existing admission, capacity, permission, status-pass and close-out rules. The host owns Goal state and its completion and blocked-audit rules.
 - Task base: `f0dafd87ab8707ae4c39020a1a87b12100149e4e`.
-- Affected paths: the orchestration skill, its reference, `docs/concepts/orchestration.md` and `tests/vh-adlc/orchestration-goal-no-progress.test.ts`.
-- Verification inputs: the four affected paths, `tests/vh-adlc/check.test.ts` and the existing orchestration specification and amendment sources it reads.
+- Affected paths: the orchestration skill, its reference, `docs/concepts/orchestration.md` and `tests/vh-adlc/orchestration-goal-no-progress.test.ts` and the two plugin version manifests required by the package checker.
+- Verification inputs: the affected paths, `tests/vh-adlc/check.test.ts` and the existing orchestration specification and amendment sources it reads.
 - Proposed change: explicit automatic-continuation procedure, live state and progress classification, deduplicated automatic reports, host-defined blocked audit and pause handling. Keep the full table in the ledger and answer explicit owner status requests.
-- Required checks: the new package guidance checks fail against the previous rules and pass against the correction. Existing orchestration reference, authority and pinned guide checks pass. Independent maintenance review of the exact source commit.
+- Required checks: the new package guidance checks fail against the previous rules and pass against the correction. Existing orchestration reference, authority and pinned guide checks pass. Independent maintenance review of the exact source commit. Run the full package checker with the matched manifest patch version.
 
 ## Evidence
 
@@ -37,6 +37,24 @@ Independent verification passed all 27 focused tests and 212 assertions. Native 
 ```
 
 Both findings applied. The fallback separates a successful verified status update from an unavailable or refused operation, retains the concrete error, avoids repeated refusals or requests, and does not establish a work blocker if independent work remains. A new or changed permission prompt is reported immediately and unchanged prompts stay visible in the ledger. Applying the amended test file to a disposable export of `21198e61` failed both new checks for their respective missing clauses (3 pass, 2 fail). On the corrected source all 5 tests, 18 assertions passed. The existing 24 tests, 198 assertions passed. The recheck is pending.
+
+### R-2
+
+Target: `f1a94677df82524dd9364a4395bb788e7017468e`
+Model: unknown (reported)
+Isolation: separate native read-only review context.
+
+```text
+MODEL: unknown
+
+NO FINDINGS
+
+Both R-1 findings are resolved. The fallback handles an unavailable Goal-status operation without suppressing independent work, and permission prompts remain visible without repeated chat messages.
+
+Independent verification passed 29 focused tests and 216 assertions at `f1a94677`. Git diff checks passed and the worktree remains clean. Native runtime behavior remains untested.
+```
+
+Full package checker before the manifest adjustment passed 101 tests and failed only the existing `a package change comes with a version change` requirement, comparing 0.57.0 to 0.57.0. Both manifests now propose patch version 0.57.1. This fulfills the existing checker contract locally and does not change release triggers or publish a release. The Definition includes both paths for the package-only recheck. With both manifests adjusted, `bun test tests/vh-adlc/check.test.ts tests/vh-adlc/orchestration-goal-no-progress.test.ts` passed all 102 tests (517 assertions).
 
 ## State
 
