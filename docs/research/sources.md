@@ -2,6 +2,18 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## Superpowers
+
+Reviewed 2026-12-18. [Superpowers](https://github.com/obra/superpowers) is an MIT-licensed development methodology distributed as skills for multiple coding harnesses, including Claude Code, Codex, Cursor and Factory Droid. Its [workflow](https://github.com/obra/superpowers#the-basic-workflow) spans requirements, approved design, planning, isolated worktrees, implementation, review and branch completion. These responsibilities overlap with vh-adlc's [development loop](../specs/personal-development-loop.spec.md) and [lifecycle gates](../concepts/statuses-and-gates.md).
+
+Three areas warrant a closer comparison before adopting changes:
+
+- [Skill discovery and routing](https://github.com/obra/superpowers/tree/main/skills/using-superpowers). Compare entry behavior across Codex, Claude Code and Droid with the native discovery evidence in the [compatibility matrix](../reference/compatibility.md).
+- [Execution modes](https://github.com/obra/superpowers#the-basic-workflow). Compare inline implementation followed by a fresh branch review with task-level delegation and reviews. The [token-usage trial](https://github.com/michielvha/vh-adlc/issues/80) can compare worker and main-agent usage, time and review quality while retaining the required vh-adlc gates.
+- [Session diagnosis](https://github.com/obra/superpowers#when-something-goes-wrong). Compare evidence from a malfunctioning session with the existing [session retrospective](../specs/session-retrospective.md) procedure and [observability issue](https://github.com/michielvha/vh-adlc/issues/52).
+
+Superpowers also provides a precedent for packaging the same development method for Droid. These are research candidates based on its documented workflow. A comparative trial on vh-adlc has yet to run.
+
 ## Software factory decision queue
 
 Received 2026-12-18 as two LinkedIn screenshots. Stijn Haus, co-founder and CTO of airlock, describes three skills for refining requirements, implementing and independently reviewing changes, and exercising the result like a user with screenshot evidence. He reports 366 merged PRs and 78 releases in one month with two people and describes the effort of switching between concurrent work items, making decisions and verifying results. In a reply, he says every PR is reviewed by a second model, most by a third, and that he inspects changed files for unexpected changes. Steve Howell describes a text-based priority queue that presents his decisions one at a time. He still has to retain context and sometimes correct the ordering. The original post URL and independent evidence for the reported delivery figures have yet to be verified.
