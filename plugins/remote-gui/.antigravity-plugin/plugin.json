@@ -1,0 +1,7 @@
+{
+  "name": "remote-gui",
+  "version": "0.5.3",
+  "description": "Share task-local apps over the tailnet, support human-only sign-in and resume agent control after confirmed hand-back.",
+  "logo": "assets/icon.png",
+  "author": { "name": "Michiel VH" }
+}

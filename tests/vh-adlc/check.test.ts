@@ -244,7 +244,7 @@ describe("manifest and marketplace", () => {
       expect(agyManifest[key]).toEqual(m[key]);
     }
     const manifests = walk(ROOT)
-      .filter((f) => !f.includes(`${join(ROOT, ".git")}/`) && !f.includes("/node_modules/"))
+      .filter((f) => !f.includes(`${join(ROOT, ".git")}/`) && !f.includes("/node_modules/") && !f.startsWith(`${join(ROOT, ".claude", "worktrees")}/`))
       .filter((f) => f.endsWith("/plugin.json"))
       .map((f) => relative(ROOT, f));
     expect(manifests.filter((f) => f.startsWith("plugins/vh-adlc/"))).toEqual([

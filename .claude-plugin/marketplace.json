@@ -1,5 +1,6 @@
 {
   "name": "vhco-tools",
+  "description": "VH & Co coding-agent plugins for spec-driven development, remote GUI handoffs, Paseo hosts, SSO identity refresh, GitHub App registration, and Codex pairing.",
   "owner": {
     "name": "Michiel VH"
   },
