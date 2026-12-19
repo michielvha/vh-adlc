@@ -42,7 +42,8 @@ function context(record?: string | ((dir: string) => string), pathBinary?: strin
   // PATH holds only the fixture's bin and the system directories, so a real vh-adlc elsewhere does not leak in.
   const run = Bun.spawnSync([process.execPath, cli, "context", "--repo", dir], { stdout: "pipe", stderr: "pipe",
     env: { ...process.env, PATH: `${bin}:/usr/bin:/bin`, CLAUDE_CONFIG_DIR: config, XDG_CONFIG_HOME: join(dir, "xdg"),
-      CODEX_THREAD_ID: "", CODEX_SESSION_ID: "", CLAUDECODE: "", CLAUDE_CODE_SESSION_ID: "", ...session } });
+      CODEX_THREAD_ID: "", CODEX_SESSION_ID: "", CLAUDECODE: "", CLAUDE_CODE_SESSION_ID: "",
+      ANTIGRAVITY_AGENT: "", ANTIGRAVITY_CONVERSATION_ID: "", ...session } });
   if (existsSync(marker)) ran.push(marker);
   return JSON.parse(run.stdout.toString()).plugin;
 }
@@ -70,6 +71,26 @@ test.each(["CODEX_THREAD_ID", "CODEX_SESSION_ID"])("Codex identified by %s ignor
 test("Codex launched from Claude Code ignores the inherited Claude install record", () => {
   const session = { CODEX_THREAD_ID: "codex-test-session", CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "parent-claude-session" };
   expect(context(record("0.34.0"), undefined, false, session)).toEqual({ running: RUNNING, stale: false });
+});
+
+test.each([
+  ["ANTIGRAVITY_AGENT", "1"],
+  ["ANTIGRAVITY_CONVERSATION_ID", "ag-test-conversation"],
+])("Antigravity identified by %s ignores Claude's install record", (marker, value) => {
+  expect(context(record("0.34.0"), undefined, false, { [marker]: value }))
+    .toEqual({ running: RUNNING, stale: false });
+});
+
+test.each([
+  ["ANTIGRAVITY_AGENT", "1"],
+  ["ANTIGRAVITY_CONVERSATION_ID", "ag-test-conversation"],
+])("Antigravity (%s) launched with inherited Claude markers ignores Claude's install record", (marker, value) => {
+  const session = { [marker]: value, CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "parent-claude-session" };
+  expect(context(record("0.34.0"), undefined, false, session)).toEqual({ running: RUNNING, stale: false });
+});
+
+test("an unknown or generic host with no session markers ignores Claude's install record", () => {
+  expect(context(record("0.34.0"), undefined, false, {})).toEqual({ running: RUNNING, stale: false });
 });
 
 const LOCKED = JSON.parse(readFileSync(resolve(import.meta.dir, "../../../plugins/vh-adlc/vh-adlc.lock.json"), "utf8")).version as string;

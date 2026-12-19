@@ -157,6 +157,7 @@
               "engine-unreachable",
               "kind-unavailable",
               "removal-failed",
+              "siblings-unavailable",
               "error",
               "no_open_questions",
               "test_plan_complete",

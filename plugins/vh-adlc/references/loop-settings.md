@@ -162,11 +162,11 @@ host's own worktree tool for a worktree, or to stop before writing.
 
 `bun scripts/loop/cli.ts context --repo <dir> [--default-branch <branch>]` prints the reading list
 (instruction files, then the project procedure), the lenses, `freshness` (see Instruction freshness
-below), and `plugin`, which includes the running plugin version. When the applicable Claude Code
-install record names a different version, `plugin.stale` is true and operations stop before writing.
-When a Codex session marker is present, including when both clients' markers are set, context omits
-`plugin.installed` and returns `plugin.stale: false`. The install comparison is unavailable in that
-case, including after a Codex plugin update. When a `vh-adlc`
+below), and `plugin`, which includes the running plugin version. In a Claude Code session, when the
+applicable Claude Code install record names a different version, `plugin.stale` is true and
+operations stop before writing. On other hosts, including Codex, Antigravity, plain shells, or a nested non-Claude host that
+inherited Claude markers, context omits `plugin.installed` and returns `plugin.stale: false`; the
+install comparison is unavailable in those cases, including after a non-Claude plugin update. When a `vh-adlc`
 on PATH is not the plugin's locked binary, because its digest does not match the lock, `plugin.binary_warning`
 says so and `plugin.path_binary` is `unverified`, and operations run only the binary
 `scripts/ensure-vh-adlc.sh` prints. Neither the context command nor the installer ever runs an unverified
@@ -254,10 +254,13 @@ Every operation that reads these files follows the same rule:
 
 The executable path in `argv` is machine-specific. A file outside every repository,
 `$XDG_CONFIG_HOME/vh-adlc/loop.local.yaml` (default `~/.config/vh-adlc/loop.local.yaml`), may replace
-it and nothing else:
+a command route's executable and may opt into falling back to the host's default reviewer when no
+command-route process boundary is available on the machine (for example, inside an outer macOS
+Seatbelt sandbox where `sandbox-exec` cannot nest):
 
 ```yaml
 schema_version: 1
+fallback_to_host_without_boundary: true
 roles:
   spec_reviewer:
     executable: /home/me/bin/copilot
@@ -265,4 +268,8 @@ roles:
 
 The file serves every repository on the machine, so an entry for a role that this repository routes
 to the host is ignored. One naming a model or arguments is refused.
-The model, the arguments and the role mapping always come from the committed file.
+The model, the arguments and the role mapping always come from the committed file. When
+`fallback_to_host_without_boundary` is `true` and the host has neither a Linux PID namespace nor a
+macOS `sandbox-exec` write boundary, `cli.ts route` and `cli.ts review` return `route: host` with
+`fallback: no-process-boundary` instead of leaving the command-route review pending; on hosts that
+have a boundary, or when the flag is absent or `false`, the committed command route stays unchanged.

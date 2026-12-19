@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/michielvha/vh-adlc/internal/report"
 	"github.com/michielvha/vh-adlc/internal/testrepo"
 )
 
@@ -63,5 +65,81 @@ func TestFreshVersionOnly(t *testing.T) {
 	want := slices.Sorted(slices.Values(paths))
 	if rep.Data.Implementation.Stale || !slices.Equal(rep.Data.Implementation.VersionOnly, want) {
 		t.Fatalf("implementation review = %+v, want fresh with %q: %s", rep.Data.Implementation, want, out.stdout)
+	}
+}
+
+// A malformed declaration on a feature branch is reported before the first
+// implementation review, even when next can answer from open tasks alone.
+func TestFreshInvalidDeclarationBeforeImplementationReview(t *testing.T) {
+	standard := strings.Replace(testrepo.Standard(), "  - { status: [draft, planned, in-progress], when: not spec_review_fresh, do: spec review }\n", "", 1)
+	docs, revisions := testrepo.DocsRepo(t, map[string]string{"conventions/feature-documents.md": standard})
+	const declarationPath = ".vh-adlc/fresh.yaml"
+	const declaration = "schema_version: 1\nversion_only:\n  - path: src/m.json\n    version: version\n"
+	f := testrepo.Planned(t, testrepo.File("docs/conforming.md"))
+	f.Write(declarationPath, declaration)
+	f.Commit("declare versions on main")
+	f.Git("push", "-q", "origin", "main")
+	f.Git("switch", "-q", "-c", "feat")
+	f.Edit("status: draft", "status: in-progress\nbranch: feat")
+	f.Commit("start implementation")
+
+	type answer struct {
+		Result   string           `json:"result"`
+		Data     json.RawMessage  `json:"data"`
+		Findings []report.Finding `json:"findings"`
+		exit     int
+	}
+	commands := [][]string{
+		{"fresh", testrepo.FeaturePath},
+		{"gate", "complete", testrepo.FeaturePath},
+		{"next", testrepo.FeaturePath},
+	}
+	run := func() []answer {
+		t.Helper()
+		flags := []string{"--repo", f.Dir, "--plugin-pin", revisions[0], "--docs-source", docs}
+		var answers []answer
+		for _, command := range commands {
+			out := runBinary(t, t.TempDir(), cmdline(flags, command...)...)
+			var got answer
+			if err := json.Unmarshal(out.stdout, &got); err != nil {
+				t.Fatalf("%v: %v: %s", command, err, out.stdout)
+			}
+			got.exit = out.exit
+			answers = append(answers, got)
+		}
+		return answers
+	}
+	invalidFindings := func(a answer) []report.Finding {
+		var findings []report.Finding
+		for _, finding := range a.Findings {
+			if finding.Code == report.CodeFreshSettingsInvalid {
+				findings = append(findings, finding)
+			}
+		}
+		return findings
+	}
+
+	baseline := run()
+	if baseline[0].Result != "answered" || baseline[1].Result != "fail" || baseline[2].Result != "answered" ||
+		!bytes.Contains(baseline[2].Data, []byte(`"action":"implement"`)) {
+		t.Fatalf("fixture did not reach the expected results: %+v", baseline)
+	}
+	f.Write(declarationPath, declaration+"    with: [null]\n")
+	bad := f.Commit("malform the feature branch declaration")[:7]
+	var matching []report.Finding
+	for i, got := range run() {
+		want := baseline[i]
+		if len(invalidFindings(want)) != 0 || got.exit != want.exit || got.Result != want.Result || !bytes.Equal(got.Data, want.Data) {
+			t.Errorf("%v: result or data changed on invalid declaration: %s, want %s", commands[i], got.Data, want.Data)
+		}
+		found := invalidFindings(got)
+		if len(found) != 1 || found[0].Path != declarationPath || !strings.Contains(found[0].Message, bad) {
+			t.Errorf("%v: got %v, want one finding naming the malformed feature commit %s", commands[i], found, bad)
+		}
+		if i == 0 {
+			matching = found
+		} else if !slices.Equal(found, matching) {
+			t.Errorf("%v: findings differ from fresh: %v, want %v", commands[i], found, matching)
+		}
 	}
 }

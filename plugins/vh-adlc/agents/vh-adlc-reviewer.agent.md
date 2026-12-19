@@ -32,6 +32,8 @@ the previous spec review's commit and the document diff since it.
   it with `knowledge --page <page>`, using the given plugin pin, when its result names the given revision.
   If the page still cannot be read there, stop: after any header lines the dispatch asks for, reply with the single line
   `PAGE NOT CACHED: <page>` and nothing else. The dispatcher reports that as a pending review.
+- Use question-specific searches to locate evidence where helpful. Read enough source to establish
+  each claim, including surrounding code, callers or tests when needed.
 - You may run the `vh-adlc` binary (`knowledge`, `lint`, `fresh`, `gate`, `next`, `review check`) and the
   repository's own tests to observe evidence. A result you did not observe is not evidence. The command
   comes first, then its arguments and flags, each flag and its value as separate arguments, for example

@@ -23,6 +23,7 @@ type Config struct {
 	AgentStartApproved bool          `json:"agent_start_approved,omitempty"`
 	ProfileAction      string        `json:"-"`
 	BrowserMode        string        `json:"browser_mode,omitempty"`
+	LoginURL           string        `json:"login_url,omitempty"`
 	OwnerLogin         string        `json:"owner_login,omitempty"`
 	Command            string        `json:"command"`
 	Kind               string        `json:"kind"`
@@ -78,6 +79,7 @@ func Parse(args []string) (Config, error) {
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&c.OwnerLogin, "owner-login", "", "")
 	fs.StringVar(&c.BrowserMode, "browser-mode", "", "")
+	fs.StringVar(&c.LoginURL, "login-url", "", "")
 	fs.StringVar(&c.Kind, "kind", c.Kind, "")
 	fs.StringVar(&c.Transport, "transport", c.Transport, "")
 	fs.DurationVar(&c.TTL, "ttl", c.TTL, "")
@@ -147,6 +149,16 @@ func Parse(args []string) (Config, error) {
 		}
 		c.BrowserMode = c.Mode()
 	}
+	if provided["login-url"] {
+		if c.Command != "start" || c.BrowserMode != "human" {
+			return c, errors.New("login-url requires a human-only browser start")
+		}
+		login, err := loginURL(c.LoginURL)
+		if err != nil {
+			return c, err
+		}
+		c.LoginURL = login
+	}
 	if c.Profile != "" && c.Command == "start" && c.BrowserMode == "agent" && !c.AgentStartApproved {
 		return c, errors.New("profile-requires-human-start: start a profile session in human mode, or pass --agent-start-approved on the owner's explicit approval")
 	}
@@ -209,6 +221,20 @@ func Parse(args []string) (Config, error) {
 		return c, errors.New("reveal is allowed only with access")
 	}
 	return c, nil
+}
+
+func loginURL(raw string) (string, error) {
+	invalid := errors.New("login-url requires an HTTPS address without credentials, query or fragment")
+	if len(raw) > 2048 || strings.ContainsAny(raw, "\\?#") || strings.ContainsFunc(raw, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	}) {
+		return "", invalid
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil {
+		return "", invalid
+	}
+	return u.String(), nil
 }
 
 func parseProfile(c *Config, positionals []string, provided map[string]bool, profileHome string, homeOverridden bool) error {

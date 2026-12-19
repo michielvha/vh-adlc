@@ -121,6 +121,45 @@ describe("the per-user override", () => {
   test("a missing override file changes nothing", () => {
     const settings = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": full }), { overridePath: join(checkout(), "absent.yaml") });
     expect(settings.roles.spec_reviewer.argv?.[0]).toBe("/usr/bin/copilot");
+    expect(settings.fallback_to_host_without_boundary).toBe(false);
+  });
+
+  test("fallback_to_host_without_boundary routes command reviewers to host only when no boundary exists", () => {
+    const override = join(checkout(), "loop.local.yaml");
+    writeFileSync(override, "schema_version: 1\nfallback_to_host_without_boundary: true\n");
+    const settings = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": full }), { overridePath: override });
+    expect(settings.fallback_to_host_without_boundary).toBe(true);
+    expect(routeFor(settings, "spec review", { boundaryAvailable: false })).toEqual({
+      role: "spec_reviewer", route: "host", model: settings.roles.spec_reviewer.model, fallback: "no-process-boundary",
+    });
+    expect(routeFor(settings, "review", { boundaryAvailable: false })).toEqual({
+      role: "implementation_reviewer", route: "host", model: settings.roles.implementation_reviewer.model, fallback: "no-process-boundary",
+    });
+    expect(routeFor(settings, "resume", { continues: "review", boundaryAvailable: false })).toEqual({
+      role: "implementation_reviewer", route: "host", model: settings.roles.implementation_reviewer.model, fallback: "no-process-boundary",
+    });
+    // When a boundary IS available, the committed command route stays unchanged.
+    expect(routeFor(settings, "spec review", { boundaryAvailable: true })).toEqual({
+      role: "spec_reviewer", ...settings.roles.spec_reviewer,
+    });
+    // Non-command roles stay unchanged.
+    expect(routeFor(settings, "implement", { boundaryAvailable: false })).toEqual({
+      role: "implementer", route: "host", model: "opus",
+    });
+  });
+
+  test("without the opt-in, routeFor keeps the command route even when no boundary exists", () => {
+    const settings = loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": full }), { overridePath: null });
+    expect(routeFor(settings, "spec review", { boundaryAvailable: false })).toEqual({
+      role: "spec_reviewer", ...settings.roles.spec_reviewer,
+    });
+  });
+
+  test("refuses a non-boolean fallback_to_host_without_boundary override", () => {
+    const override = join(checkout(), "loop.local.yaml");
+    writeFileSync(override, "schema_version: 1\nfallback_to_host_without_boundary: \"yes\"\n");
+    expect(refusal(() => loadLoopSettings(checkout({ ".vh-adlc/loop.yaml": full }), { overridePath: override })))
+      .toContain("override fallback_to_host_without_boundary must be a boolean");
   });
 });
 

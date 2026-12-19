@@ -58,7 +58,7 @@ flowchart LR
     A --> E
 ```
 
-Use human mode for an unfamiliar login or MFA. Keep the connection tab open and open the authorized website in a new tab inside the shared browser. The agent pauses input while the owner signs in. After confirmation, `handoff` gracefully closes only the owned Chromium process and relaunches it with native session restoration. Tabs, session cookies and tab-scoped storage remain in that session's profile. The viewer URL, expiry, display and pinned owner stay fixed.
+Use human mode for an unfamiliar login or MFA. Start with `--browser-mode human --login-url https://identity.example/login` to open the provider in a second tab before sharing the viewer. Pass the public HTTPS sign-in page without credentials, a query string or a fragment. Keep the connection tab open for the handoff check. The agent pauses input while the owner signs in. After confirmation, `handoff` gracefully closes only the owned Chromium process and relaunches it with native session restoration. Tabs, session cookies and tab-scoped storage remain in that session's profile. The viewer URL, expiry, display and pinned owner stay fixed.
 
 Ordinary inspection and non-login forms can start in agent mode. A later credential challenge requires a transition to human mode before entry. Legacy `start` and records without a mode retain agent behavior.
 
