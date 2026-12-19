@@ -213,7 +213,7 @@ function inspectPng(bytes: Buffer, requireTransparent = false): { ok: boolean; r
 function validatePortableManifest(m: Record<string, unknown>, requireOpenAI: boolean): string[] {
   const errors: string[] = [];
   if (m.$schema !== AGENT_PLUGINS_SCHEMA) errors.push(`$schema must be ${AGENT_PLUGINS_SCHEMA}`);
-  if (typeof m.name !== "string" || !/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(m.name)) {
+  if (typeof m.name !== "string" || m.name.length < 1 || m.name.length > 64 || !/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(m.name)) {
     errors.push("invalid name");
   }
   for (const key of Object.keys(m)) {
@@ -316,6 +316,8 @@ describe("manifest and marketplace", () => {
       .toContain("disallowed root key: logo");
     expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", version: 123 as unknown as string }, false))
       .toContain("version must be string");
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "a".repeat(65) }, false))
+      .toContain("invalid name");
     expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", extensions: { "com.openai.interface": { logo: "./assets/icon.png" } } }, true))
       .toContain("use nested extensions['com.openai'].interface, not com.openai.interface");
     const makePngHeader = (w: number, h: number) => {
