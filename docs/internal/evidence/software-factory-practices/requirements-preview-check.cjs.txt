@@ -1,0 +1,59 @@
+const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function check(browser, url, width) {
+  const page = await browser.newPage({ viewport: { width, height: 950 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(url);
+    const view = page.frameLocator('iframe').locator('#requirements-preview-trial');
+    const gate = view.locator('#trial-gate');
+    await view.waitFor();
+    assert.equal(await view.locator('[data-sketch]:visible').count(), 0);
+    await view.locator('[data-direction=B]').click();
+    await view.locator('[data-action=record]').click();
+    await view.locator('[data-action=accept]').click();
+    assert.match(await gate.innerText(), /v1 accepted/);
+
+    await view.locator('[data-mode=visual]').click();
+    assert.equal(await view.locator('[data-sketch]:visible').count(), 2);
+    await view.locator('[data-direction=A]').click();
+    assert.match(await gate.innerText(), /awaiting accepted spec/);
+    await view.locator('[data-action=record]').click();
+    await view.locator('[data-action=prototype]').click();
+    assert.match(await gate.innerText(), /awaiting accepted spec/);
+    await view.locator('[data-action=accept]').click();
+    assert.match(await gate.innerText(), /v2 accepted/);
+
+    const layout = await view.evaluate(element => {
+      const right = element.getBoundingClientRect().right;
+      const overflowingControls = [...element.querySelectorAll('button,.sketch')]
+        .filter(control => control.getBoundingClientRect().right > right + 1);
+      return { width: element.clientWidth, scroll: element.scrollWidth,
+        overflow: overflowingControls.length };
+    });
+    assert.equal(layout.overflow, 0);
+    assert.ok(layout.scroll <= layout.width);
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ width, layout, errors, outcome: await gate.innerText() }));
+  } finally {
+    await page.close();
+  }
+}
+
+async function main() {
+  const url = pathToFileURL(process.argv[2]).href;
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const width of [736, 320]) await check(browser, url, width);
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

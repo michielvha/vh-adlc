@@ -1,0 +1,96 @@
+<div id="requirements-preview-trial">
+  <style>
+    #requirements-preview-trial { display:grid; gap:14px; }
+    #requirements-preview-trial .case { display:grid; gap:5px; }
+    #requirements-preview-trial .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:12px; }
+    #requirements-preview-trial .option { display:grid; gap:9px; align-content:start; }
+    #requirements-preview-trial .sketch { color-scheme:light dark; font:12px system-ui,sans-serif; color:light-dark(#26323e,#dce5ed); background:light-dark(#f5f7fa,#192129); border:1px solid light-dark(#cdd8e1,#384651); border-radius:8px; overflow:hidden; min-height:200px; }
+    #requirements-preview-trial .sketchbar { border-bottom:1px solid light-dark(#d8e0e7,#394856); padding:10px; font-weight:650; }
+    #requirements-preview-trial .sketchbody { display:grid; gap:9px; padding:10px; }
+    #requirements-preview-trial .paper { background:light-dark(#fff,#26323c); border:1px solid light-dark(#d7e0e8,#42505d); border-radius:5px; padding:9px; display:grid; gap:6px; }
+    #requirements-preview-trial .short { color:light-dark(#5b6b7a,#aebfcf); font-size:11px; }
+    #requirements-preview-trial .line { height:4px; background:light-dark(#d8e0e8,#536371); border-radius:2px; }
+    #requirements-preview-trial .line:last-child { width:68%; }
+    #requirements-preview-trial .report { background:light-dark(#e9f2f7,#243a48); border:1px solid light-dark(#b4cbd7,#406274); border-radius:5px; padding:8px; display:grid; gap:6px; }
+    #requirements-preview-trial .download { background:light-dark(#285c75,#6aadc8); color:light-dark(#fff,#17232b); padding:6px 8px; border-radius:4px; text-align:center; font-weight:650; }
+    #requirements-preview-trial .summary { border-left:3px solid var(--border); padding-left:12px; display:grid; gap:6px; }
+    #requirements-preview-trial .status { display:grid; gap:7px; }
+    #requirements-preview-trial p { margin:0; }
+    #requirements-preview-trial [hidden] { display:none !important; }
+  </style>
+  <div class="case">
+    <p class="text-small text-muted">Consultatie #20 · local simulation</p>
+    <h3>Where should readers download their reports?</h3>
+    <p>Keep existing report actions. Add personal, organisation and all-comment reports after closure.</p>
+  </div>
+  <div class="viz-row" role="group" aria-label="Presentation mode">
+    <button class="btn" type="button" data-mode="text" aria-pressed="true">Text decision</button>
+    <button class="btn" type="button" data-mode="visual" aria-pressed="false">Text + design previews</button>
+  </div>
+  <div class="options" role="group" aria-label="Design direction">
+    <div class="option">
+      <div class="sketch" data-sketch hidden aria-label="Schematic: the reports selector appears above the consultation text">
+        <div class="sketchbar">Consultation · closed</div>
+        <div class="sketchbody">
+          <div class="report"><strong>Download reports</strong><span>◉ Personal　○ Organisation　○ All</span><span class="download">Download PDF</span></div>
+          <div class="paper"><strong>Consultation document</strong><div class="line"></div><div class="line"></div><div class="line"></div></div>
+        </div>
+      </div>
+      <strong>A · Inline panel</strong>
+      <p>Stay on the document. Compact controls retain reading context.</p>
+      <button class="btn" type="button" data-direction="A" aria-pressed="false">Choose A</button>
+    </div>
+    <div class="option">
+      <div class="sketch" data-sketch hidden aria-label="Schematic: a separate reports page contains selection and status">
+        <div class="sketchbar">← Back to consultation</div>
+        <div class="sketchbody">
+          <strong>Download reports</strong>
+          <div class="report"><span>◉ Personal　○ Organisation　○ All</span><strong>Selected scope</strong><span class="short">Comments and published answers</span><span class="download">Download PDF</span></div>
+          <span class="short">Waiting, retry and completion status</span>
+        </div>
+      </div>
+      <strong>B · Separate page</strong>
+      <p>More space for scope and status. An extra navigation step returns readers to the document.</p>
+      <button class="btn" type="button" data-direction="B" aria-pressed="false">Choose B</button>
+    </div>
+  </div>
+  <div class="summary status" aria-live="polite">
+    <strong id="trial-revision">Direction undecided</strong>
+    <span id="trial-details">Choose an option to record a specification draft.</span>
+    <span id="trial-gate" class="text-small text-muted">Implementation gate: awaiting accepted spec</span>
+  </div>
+  <div class="viz-row" role="group" aria-label="Simulated workflow actions">
+    <button type="button" class="btn" data-action="record" disabled>Record direction</button>
+    <button type="button" class="btn" data-action="prototype" hidden disabled>Approve prototype</button>
+    <button type="button" class="btn btn-primary" data-action="accept" disabled>Accept current spec</button>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('requirements-preview-trial');
+      let mode = 'text', selected = null, recorded = null, revision = 0;
+      let approved = null, accepted = null;
+      const actions = Object.fromEntries([...root.querySelectorAll('[data-action]')].map(button => [button.dataset.action, button]));
+      function render() {
+        const pending = selected !== recorded;
+        root.querySelectorAll('[data-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+        root.querySelectorAll('[data-sketch]').forEach(sketch => sketch.hidden = mode !== 'visual');
+        root.querySelectorAll('[data-direction]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.direction === selected)));
+        root.querySelector('#trial-revision').textContent = revision ? `Spec draft v${revision} · ${recorded === 'A' ? 'Inline panel' : 'Separate page'}` : 'Direction undecided';
+        root.querySelector('#trial-details').textContent = pending ? 'New direction selected. Record it before accepting a revised spec.' : !revision ? 'Choose an option to record a specification draft.' : mode === 'visual' ? (approved === revision ? `Prototype v${revision} approved. The spec has its own acceptance.` : `Prototype v${revision} available for optional approval.`) : 'Recorded in the canonical specification.';
+        root.querySelector('#trial-gate').textContent = accepted === revision && revision && !pending ? `Implementation gate: spec v${revision} accepted (simulation)` : 'Implementation gate: awaiting accepted spec';
+        actions.record.disabled = !selected || !pending;
+        actions.prototype.hidden = mode !== 'visual';
+        actions.prototype.disabled = !revision || pending || approved === revision;
+        actions.prototype.textContent = revision ? `Approve prototype v${revision}` : 'Approve prototype';
+        actions.accept.disabled = !revision || pending || accepted === revision;
+        actions.accept.textContent = revision ? `Accept spec v${revision}` : 'Accept current spec';
+      }
+      root.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; render(); }));
+      root.querySelectorAll('[data-direction]').forEach(button => button.addEventListener('click', () => { selected = button.dataset.direction; render(); }));
+      actions.record.addEventListener('click', () => { recorded = selected; revision++; approved = null; accepted = null; render(); });
+      actions.prototype.addEventListener('click', () => { approved = revision; render(); });
+      actions.accept.addEventListener('click', () => { accepted = revision; render(); });
+      render();
+    })();
+  </script>
+</div>
