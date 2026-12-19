@@ -6,6 +6,7 @@
 // the checker runs the full v1 selection.
 
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -171,8 +172,61 @@ describe(`phase selection (${PHASE === 7 ? "full v1" : `phase ${PHASE}`})`, () =
   }
 });
 
+const IN_REPO_PLUGINS = ["vh-adlc", "remote-gui", "paseo-hosts", "github-app-registration", "codex-qr-pairing"] as const;
+const OPENAI_ELIGIBLE_PLUGINS = new Set<string>(["vh-adlc", "remote-gui", "paseo-hosts", "codex-qr-pairing"]);
+const AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+const ALLOWED_ROOT_KEYS = new Set(["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"]);
+const ALLOWED_AUTHOR_KEYS = new Set(["name", "email", "url"]);
+const SHARED_CORE_KEYS = ["name", "version", "description", "author", "homepage", "repository"] as const;
+
+function sha256(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function inspectPng(bytes: Buffer): { ok: boolean; reason?: string; width?: number; height?: number; size: number } {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (bytes.length < 24 || !bytes.subarray(0, 8).equals(sig) || bytes.subarray(12, 16).toString("ascii") !== "IHDR") {
+    return { ok: false, reason: "not a valid PNG", size: bytes.length };
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (width !== height) return { ok: false, reason: `non-square PNG ${width}x${height}`, width, height, size: bytes.length };
+  if (width < 512 || width > 2048) return { ok: false, reason: `dimensions ${width}x${height} outside 512..2048`, width, height, size: bytes.length };
+  if (bytes.length >= 2 * 1024 * 1024) return { ok: false, reason: `size ${bytes.length} >= 2MB`, width, height, size: bytes.length };
+  return { ok: true, width, height, size: bytes.length };
+}
+
+function validatePortableManifest(m: Record<string, unknown>, requireOpenAI: boolean): string[] {
+  const errors: string[] = [];
+  if (m.$schema !== AGENT_PLUGINS_SCHEMA) errors.push(`$schema must be ${AGENT_PLUGINS_SCHEMA}`);
+  if (typeof m.name !== "string" || !/^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(m.name)) {
+    errors.push("invalid name");
+  }
+  for (const key of Object.keys(m)) {
+    if (!ALLOWED_ROOT_KEYS.has(key)) errors.push(`disallowed root key: ${key}`);
+  }
+  if (m.author !== undefined) {
+    if (typeof m.author !== "object" || m.author === null || Array.isArray(m.author)) errors.push("author must be object");
+    else for (const k of Object.keys(m.author as Record<string, unknown>)) if (!ALLOWED_AUTHOR_KEYS.has(k)) errors.push(`disallowed author key: ${k}`);
+  }
+  if (m.extensions !== undefined) {
+    if (typeof m.extensions !== "object" || m.extensions === null || Array.isArray(m.extensions)) errors.push("extensions must be object");
+    else if ("com.openai.interface" in (m.extensions as Record<string, unknown>)) errors.push("use nested extensions['com.openai'].interface, not com.openai.interface");
+  }
+  if (requireOpenAI) {
+    const ext = (m.extensions ?? {}) as Record<string, unknown>;
+    const openai = ext["com.openai"] as Record<string, unknown> | undefined;
+    const iface = openai?.interface as Record<string, unknown> | undefined;
+    if (!openai || typeof openai !== "object") errors.push("missing extensions['com.openai']");
+    if (iface?.logo !== "./assets/icon.png") errors.push("extensions['com.openai'].interface.logo must be ./assets/icon.png");
+    if (iface?.composerIcon !== "./assets/icon.png") errors.push("extensions['com.openai'].interface.composerIcon must be ./assets/icon.png");
+    if (openai?.requires_local_executor !== true) errors.push("extensions['com.openai'].requires_local_executor must be true");
+  }
+  return errors;
+}
+
 describe("manifest and marketplace", () => {
-  test("portable and Claude metadata describe one shared package", () => {
+  test("portable, Claude, and Antigravity metadata describe one shared package", () => {
     const manifest = join(PKG, ".claude-plugin", "plugin.json");
     expect(existsSync(manifest)).toBe(true);
     const m = JSON.parse(read(manifest));
@@ -180,19 +234,80 @@ describe("manifest and marketplace", () => {
     expect(m.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(typeof m.description).toBe("string");
     const portable = JSON.parse(read(join(PKG, "plugin.json")));
-    expect(portable).toEqual({
-      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-      ...m,
-    });
+    expect(validatePortableManifest(portable, true)).toEqual([]);
+    const agyManifestPath = join(PKG, ".antigravity-plugin", "plugin.json");
+    expect(existsSync(agyManifestPath)).toBe(true);
+    const agyManifest = JSON.parse(read(agyManifestPath));
+    expect(agyManifest.logo).toBe("assets/icon.png");
+    for (const key of SHARED_CORE_KEYS) {
+      expect(portable[key]).toEqual(m[key]);
+      expect(agyManifest[key]).toEqual(m[key]);
+    }
     const manifests = walk(ROOT)
       .filter((f) => !f.includes(`${join(ROOT, ".git")}/`) && !f.includes("/node_modules/"))
       .filter((f) => f.endsWith("/plugin.json"))
       .map((f) => relative(ROOT, f));
     expect(manifests.filter((f) => f.startsWith("plugins/vh-adlc/"))).toEqual([
+      "plugins/vh-adlc/.antigravity-plugin/plugin.json",
       "plugins/vh-adlc/.claude-plugin/plugin.json",
       "plugins/vh-adlc/plugin.json",
     ]);
     expect(manifests.filter((f) => !f.startsWith("plugins/"))).toEqual([]);
+  });
+
+  test("all five in-repo plugins share valid manifests, OpenAI extensions, and byte-identical >= 512px PNG logos", () => {
+    const canonicalPath = join(ROOT, "docs", "assets", "vhco.png");
+    expect(existsSync(canonicalPath)).toBe(true);
+    const canonicalBytes = readFileSync(canonicalPath);
+    const canonicalInfo = inspectPng(canonicalBytes);
+    expect(canonicalInfo.ok).toBe(true);
+    const canonicalHash = sha256(canonicalBytes);
+
+    for (const name of IN_REPO_PLUGINS) {
+      const dir = join(ROOT, "plugins", name);
+      expect(existsSync(join(dir, ".codex-plugin"))).toBe(false);
+      const portable = JSON.parse(read(join(dir, "plugin.json")));
+      const claude = JSON.parse(read(join(dir, ".claude-plugin", "plugin.json")));
+      const agy = JSON.parse(read(join(dir, ".antigravity-plugin", "plugin.json")));
+      expect(validatePortableManifest(portable, OPENAI_ELIGIBLE_PLUGINS.has(name))).toEqual([]);
+      expect(agy.logo).toBe("assets/icon.png");
+      for (const key of SHARED_CORE_KEYS) {
+        expect(portable[key]).toEqual(claude[key]);
+        expect(agy[key]).toEqual(claude[key]);
+      }
+      const iconPath = join(dir, "assets", "icon.png");
+      expect(existsSync(iconPath)).toBe(true);
+      const iconBytes = readFileSync(iconPath);
+      expect(inspectPng(iconBytes).ok).toBe(true);
+      expect(sha256(iconBytes)).toBe(canonicalHash);
+    }
+  });
+
+  test("manifest and icon validators reject extra root keys, wrong OpenAI namespace, and bad PNG dimensions", () => {
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", logo: "assets/icon.png" }, false))
+      .toContain("disallowed root key: logo");
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", extensions: { "com.openai.interface": { logo: "./assets/icon.png" } } }, true))
+      .toContain("use nested extensions['com.openai'].interface, not com.openai.interface");
+    const makePngHeader = (w: number, h: number) => {
+      const b = Buffer.alloc(24);
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+      b.write("IHDR", 12, "ascii");
+      b.writeUInt32BE(w, 16);
+      b.writeUInt32BE(h, 20);
+      return b;
+    };
+    expect(inspectPng(makePngHeader(295, 295)).ok).toBe(false);
+    expect(inspectPng(makePngHeader(4096, 4096)).ok).toBe(false);
+    expect(inspectPng(makePngHeader(512, 1024)).ok).toBe(false);
+    expect(inspectPng(makePngHeader(1024, 1024)).ok).toBe(true);
+    expect(sha256(makePngHeader(1024, 1024))).not.toBe(sha256(makePngHeader(512, 512)));
+  });
+
+  test("lock-binary.sh keeps all three vh-adlc manifests in version sync", () => {
+    const script = read(join(ROOT, "scripts", "release", "lock-binary.sh"));
+    expect(script).toContain("plugins/vh-adlc/plugin.json");
+    expect(script).toContain("plugins/vh-adlc/.claude-plugin/plugin.json");
+    expect(script).toContain("plugins/vh-adlc/.antigravity-plugin/plugin.json");
   });
 
   test("native Codex marketplace points to the existing package", () => {
@@ -208,9 +323,11 @@ describe("manifest and marketplace", () => {
     expect(existsSync(join(PKG, ".codex-plugin"))).toBe(false);
   });
 
-  test("the marketplace lists vh-adlc and leaves github-app-registration's entry unchanged", () => {
+  test("the marketplace lists vh-adlc, has a description, and leaves github-app-registration's entry unchanged", () => {
     const now = JSON.parse(read(join(ROOT, ".claude-plugin", "marketplace.json")));
     expect(now.name).toBe("vhco-tools");
+    expect(typeof now.description).toBe("string");
+    expect(now.description.trim().length).toBeGreaterThan(0);
     const entry = now.plugins.find((p: { name: string }) => p.name === "vh-adlc");
     expect(entry?.source).toBe("./plugins/vh-adlc");
     const base = git("show", "origin/main:.claude-plugin/marketplace.json");
