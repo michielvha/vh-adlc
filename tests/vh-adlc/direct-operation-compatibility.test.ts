@@ -120,6 +120,77 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current).toContain(fresh);
     current = current.replace(fresh, "only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this\n   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if\n   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside\n   `covers` needs no new review. The same applies to any covered change verification requires.");
   }
+  // Public marketplaces and logo (docs/specs/public-marketplaces-and-logo.md) trims vh-adlc-spec/SKILL.md
+  // below Antigravity's 24,000-byte load cap by relocating three reference blocks into references/spec-reference.md.
+  if (name === "spec") {
+    const specRef = readFileSync(join(root, "plugins/vh-adlc/references/spec-reference.md"), "utf8");
+    const stepsPointer = "1. Follow steps 1 and 2 in `references/spec-reference.md` (Older-convention review steps 1 and 2) to commit X (bringing default-branch drift in first when needed) and dispatch `vh-adlc-reviewer` with `review-scope`.";
+    const stepsOriginal = `1. Commit the document first; a review targets an exact commit. Call it X. When \`vh-adlc fresh\` shows the
+   spec review stale from drift alone (covered changes on the default branch, an unchanged baseline),
+   first bring that work in. With a \`branch\` field, run \`git merge origin/<default branch>\` on the feature
+   branch in its owning worktree; without one, run \`git merge --ff-only origin/<default branch>\` on the
+   default branch. Git keeps unrelated uncommitted work through either. Let Git decide whether it can: if
+   it refuses, report its message and stop, never stash or discard anything to get past it. If the merge
+   changes the normative baseline, revise instead, as below. X is then the resulting commit. If drift
+   alone prompted the re-review of a \`planned\` or \`in-progress\` spec, follow the
+   [drift re-review limit](#drift-re-reviews).
+2. Dispatch \`vh-adlc-reviewer\` as \`references/review-protocol.md\` describes, with the document, X, kind
+   \`spec\`, the docs revision, the binary path, the plugin pin and the scope
+   \`bun scripts/loop/cli.ts review-scope\` prints for X. If dispatch is impossible, write the handoff and leave
+   the review pending.`;
+    expect(current).toContain(stepsPointer);
+    expect(specRef).toContain("1. Commit the document first; a review targets an exact commit. Call it X.");
+    expect(specRef).toContain("2. Dispatch `vh-adlc-reviewer` as `references/review-protocol.md` describes");
+    current = current.replace(stepsPointer, stepsOriginal);
+
+    const driftPointer = "## Drift re-reviews\n\nThis section applies only under a convention without the advisory sentence. Read `references/spec-reference.md` (Drift re-reviews) for the one-revision, one-follow-up limit, out-of-scope finding rule, and plain-language blocker report.";
+    const driftOriginal = `## Drift re-reviews
+
+This section applies only under a convention without the advisory sentence.
+
+If a clean re-review leaves the accepted baseline intact, keep the acceptance and finish the review.
+When a blocking finding requires a revision, revise once against the accepted scope. Limit edits to
+what the default-branch changes affect and to defects a finding shows in the feature's behavior or
+proof. Apply the same limit to nits.
+
+If a finding calls for a new mechanism or guidance beyond the feature, leave it out of the revision.
+This includes new release or publication checks, tool pins and extra procedures. Ask the owner one
+question about the extra work and recommend dropping or deferring it. If there is no fix within scope
+for a blocking finding, wait for the owner before requesting another review.
+
+After the revision, request one independent follow-up. If it is clean, follow the acceptance step for
+any changed baseline. If it still has a blocking finding, record the pass and stop. Wait for the owner
+before revising or requesting another review. Say what the feature does, why it is blocked and what
+you propose. Usually that means returning to the accepted text with only the fixes the feature needs.
+Use plain feature terms in this report, without review IDs, finding codes or convention names.`;
+    expect(current).toContain(driftPointer);
+    expect(specRef).toContain(driftOriginal);
+    current = current.replace(driftPointer, driftOriginal);
+
+    const summaryPointer = "Write every owner question in terms of the feature and the decision the owner needs to make. Keep\nreview IDs, finding codes and convention names with the review details. Follow the checklist in\n`references/spec-reference.md` (Owner-facing summary checklist) whenever you finish spec work or\nbefore each acceptance request.";
+    const summaryOriginal = `Write every owner question in terms of the feature and the decision the owner needs to make. Keep
+review IDs, finding codes and convention names with the review details.
+
+Whenever you finish spec work, summarize the current spec in the conversation. Before each acceptance
+or renewed acceptance request, give the owner enough information to decide without reading the document
+end to end or reopening earlier progress updates. Scale the summary to the feature; use plain language
+and a few short paragraphs or bullets covering:
+
+- The problem, intended outcome and proposed user-visible behavior.
+- What is included, what stays unchanged or local, and what is excluded.
+- Significant defaults, side effects, permissions and trade-offs.
+- Migration, compatibility and rollback when relevant.
+- The validation plan, current review result, and remaining blockers, limitations or deferred tests.
+- Exactly what acceptance authorizes and which later actions still need separate approval.
+
+For a revised spec, explain what changed since the last accepted version. Distinguish planned checks
+from executed checks and spec review from implementation verification. Link the full document for
+details; a link, review verdict or list of criterion IDs does not replace the summary. The document
+remains the canonical scope and the existing acceptance and status gates still apply.`;
+    expect(current).toContain(summaryPointer);
+    expect(specRef).toContain("Whenever you finish spec work, summarize the current spec in the conversation.");
+    current = current.replace(summaryPointer, summaryOriginal);
+  }
   const prefix = current.slice(current.indexOf("## Generic intake"), current.indexOf("The plugin directory is two levels"));
   expect(prefix).toBe("## Generic intake\n\nFor generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.\n\n");
   // A newer baseline can include sections the test checks separately above.
