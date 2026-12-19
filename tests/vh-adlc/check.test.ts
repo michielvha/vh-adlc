@@ -7,9 +7,10 @@
 
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { inflateSync } from "node:zlib";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 const PKG = join(ROOT, "plugins", "vh-adlc");
@@ -183,16 +184,29 @@ function sha256(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function inspectPng(bytes: Buffer): { ok: boolean; reason?: string; width?: number; height?: number; size: number } {
+function inspectPng(bytes: Buffer, requireTransparent = false): { ok: boolean; reason?: string; width?: number; height?: number; size: number } {
   const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  if (bytes.length < 24 || !bytes.subarray(0, 8).equals(sig) || bytes.subarray(12, 16).toString("ascii") !== "IHDR") {
+  if (bytes.length < 26 || !bytes.subarray(0, 8).equals(sig) || bytes.subarray(12, 16).toString("ascii") !== "IHDR") {
     return { ok: false, reason: "not a valid PNG", size: bytes.length };
   }
   const width = bytes.readUInt32BE(16);
   const height = bytes.readUInt32BE(20);
+  const colorType = bytes[25];
   if (width !== height) return { ok: false, reason: `non-square PNG ${width}x${height}`, width, height, size: bytes.length };
   if (width < 512 || width > 2048) return { ok: false, reason: `dimensions ${width}x${height} outside 512..2048`, width, height, size: bytes.length };
   if (bytes.length >= 2 * 1024 * 1024) return { ok: false, reason: `size ${bytes.length} >= 2MB`, width, height, size: bytes.length };
+  if (requireTransparent) {
+    if (colorType !== 6) return { ok: false, reason: `expected RGBA color type 6, got ${colorType}`, width, height, size: bytes.length };
+    const idatParts: Buffer[] = [];
+    for (let pos = 8; pos + 12 <= bytes.length;) {
+      const len = bytes.readUInt32BE(pos);
+      const type = bytes.subarray(pos + 4, pos + 8).toString("ascii");
+      if (type === "IDAT") idatParts.push(bytes.subarray(pos + 8, pos + 8 + len));
+      pos += 12 + len;
+    }
+    const raw = inflateSync(Buffer.concat(idatParts));
+    if (raw.length < 5 || raw[4] !== 0) return { ok: false, reason: "PNG top-left corner is not transparent (alpha !== 0)", width, height, size: bytes.length };
+  }
   return { ok: true, width, height, size: bytes.length };
 }
 
@@ -205,13 +219,27 @@ function validatePortableManifest(m: Record<string, unknown>, requireOpenAI: boo
   for (const key of Object.keys(m)) {
     if (!ALLOWED_ROOT_KEYS.has(key)) errors.push(`disallowed root key: ${key}`);
   }
+  for (const strKey of ["version", "description", "homepage", "repository", "license"]) {
+    if (m[strKey] !== undefined && typeof m[strKey] !== "string") errors.push(`${strKey} must be string`);
+  }
+  if (m.keywords !== undefined) {
+    if (!Array.isArray(m.keywords) || !m.keywords.every((k) => typeof k === "string")) errors.push("keywords must be string[]");
+  }
   if (m.author !== undefined) {
     if (typeof m.author !== "object" || m.author === null || Array.isArray(m.author)) errors.push("author must be object");
-    else for (const k of Object.keys(m.author as Record<string, unknown>)) if (!ALLOWED_AUTHOR_KEYS.has(k)) errors.push(`disallowed author key: ${k}`);
+    else for (const [k, v] of Object.entries(m.author as Record<string, unknown>)) {
+      if (!ALLOWED_AUTHOR_KEYS.has(k)) errors.push(`disallowed author key: ${k}`);
+      if (typeof v !== "string") errors.push(`author.${k} must be string`);
+    }
   }
   if (m.extensions !== undefined) {
     if (typeof m.extensions !== "object" || m.extensions === null || Array.isArray(m.extensions)) errors.push("extensions must be object");
-    else if ("com.openai.interface" in (m.extensions as Record<string, unknown>)) errors.push("use nested extensions['com.openai'].interface, not com.openai.interface");
+    else {
+      for (const [ns, val] of Object.entries(m.extensions as Record<string, unknown>)) {
+        if (typeof val !== "object" || val === null || Array.isArray(val)) errors.push(`extensions[${ns}] must be object`);
+      }
+      if ("com.openai.interface" in (m.extensions as Record<string, unknown>)) errors.push("use nested extensions['com.openai'].interface, not com.openai.interface");
+    }
   }
   if (requireOpenAI) {
     const ext = (m.extensions ?? {}) as Record<string, unknown>;
@@ -259,7 +287,7 @@ describe("manifest and marketplace", () => {
     const canonicalPath = join(ROOT, "docs", "assets", "vhco.png");
     expect(existsSync(canonicalPath)).toBe(true);
     const canonicalBytes = readFileSync(canonicalPath);
-    const canonicalInfo = inspectPng(canonicalBytes);
+    const canonicalInfo = inspectPng(canonicalBytes, true);
     expect(canonicalInfo.ok).toBe(true);
     const canonicalHash = sha256(canonicalBytes);
 
@@ -283,17 +311,20 @@ describe("manifest and marketplace", () => {
     }
   });
 
-  test("manifest and icon validators reject extra root keys, wrong OpenAI namespace, and bad PNG dimensions", () => {
+  test("manifest and icon validators reject extra root keys, bad field types, wrong OpenAI namespace, and bad PNG dimensions", () => {
     expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", logo: "assets/icon.png" }, false))
       .toContain("disallowed root key: logo");
+    expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", version: 123 as unknown as string }, false))
+      .toContain("version must be string");
     expect(validatePortableManifest({ $schema: AGENT_PLUGINS_SCHEMA, name: "bad", extensions: { "com.openai.interface": { logo: "./assets/icon.png" } } }, true))
       .toContain("use nested extensions['com.openai'].interface, not com.openai.interface");
     const makePngHeader = (w: number, h: number) => {
-      const b = Buffer.alloc(24);
+      const b = Buffer.alloc(26);
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
       b.write("IHDR", 12, "ascii");
       b.writeUInt32BE(w, 16);
       b.writeUInt32BE(h, 20);
+      b[25] = 6;
       return b;
     };
     expect(inspectPng(makePngHeader(295, 295)).ok).toBe(false);
@@ -303,11 +334,38 @@ describe("manifest and marketplace", () => {
     expect(sha256(makePngHeader(1024, 1024))).not.toBe(sha256(makePngHeader(512, 512)));
   });
 
-  test("lock-binary.sh keeps all three vh-adlc manifests in version sync", () => {
+  test("lock-binary.sh bumps all three vh-adlc manifests in version sync", () => {
     const script = read(join(ROOT, "scripts", "release", "lock-binary.sh"));
-    expect(script).toContain("plugins/vh-adlc/plugin.json");
-    expect(script).toContain("plugins/vh-adlc/.claude-plugin/plugin.json");
-    expect(script).toContain("plugins/vh-adlc/.antigravity-plugin/plugin.json");
+    const manifestsLine = script.split("\n").find((line) => line.startsWith("MANIFESTS="));
+    const bumpLines = script.split("\n").filter((line) =>
+      line.startsWith("current=") || line.startsWith("next=") || line.startsWith("for manifest in "));
+    expect(manifestsLine).toBeDefined();
+    expect(bumpLines.length).toBe(3);
+
+    const tmp = mkdtempSync(join(tmpdir(), "lock-binary-test-"));
+    try {
+      const rels = [
+        "plugins/vh-adlc/plugin.json",
+        "plugins/vh-adlc/.claude-plugin/plugin.json",
+        "plugins/vh-adlc/.antigravity-plugin/plugin.json",
+      ];
+      for (const rel of rels) {
+        const dst = join(tmp, rel);
+        mkdirSync(dirname(dst), { recursive: true });
+        writeFileSync(dst, read(join(ROOT, rel)));
+      }
+      const before = JSON.parse(read(join(tmp, rels[0]))).version as string;
+      const expected = `${before.slice(0, before.lastIndexOf(".") + 1)}${Number(before.split(".").at(-1)) + 1}`;
+      // On macOS, BSD sed requires an argument after -i; normalize for portable execution of the script's exact loop.
+      const portableBump = bumpLines.map((l) => l.replace("sed -i ", "sed -i.bak ")).join("\n");
+      const run = Bun.spawnSync(["bash", "-euo", "pipefail", "-c", `${manifestsLine}\n${portableBump}`], { cwd: tmp, stdout: "pipe", stderr: "pipe" });
+      expect(run.exitCode).toBe(0);
+      for (const rel of rels) {
+        expect(JSON.parse(read(join(tmp, rel))).version).toBe(expected);
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   test("native Codex marketplace points to the existing package", () => {

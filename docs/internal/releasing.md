@@ -109,4 +109,4 @@ Verify each archive contains the full runtime payload (`plugin.json`, `assets/ic
 
 - **Claude directory:** [claude.ai/directory/manage](https://claude.ai/directory/manage) (public GitHub repository `michielvha/vh-adlc`; `anthropics/claude-plugins-official` is first-party only).
 - **OpenAI Plugin Directory:** `developers.openai.com` (upload the per-plugin ZIPs after individual or business verification, and confirm status moves from draft to submitted for review).
-- **Antigravity Agent Marketplace:** submit through the Antigravity Marketplace partner intake form once `agy plugin validate` passes.
+- **Antigravity Agent Marketplace:** follow the partner submission intake documented at [antigravity.google/docs](https://antigravity.google/docs) (partner intake form / Google partner contacts; no standalone public self-serve URL is published) once `agy plugin validate` passes.
