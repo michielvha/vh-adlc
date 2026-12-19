@@ -1,6 +1,6 @@
 ---
-status: planned
-status_description: "Accepted by owner at d79aa29e; re-entering implementation."
+status: in-progress
+status_description: "Implementing T1-T7 on feat/public-marketplaces-and-logo."
 branch: feat/public-marketplaces-and-logo
 issue: https://github.com/michielvha/vh-adlc/issues/366
 goal: "Every in-repo vhco-tools plugin ships a verified >= 512 x 512 px VH & Co logo in a schema-valid, harness-agnostic layout, passes static validators and installed-package checks across supported harnesses without cross-harness conflicts, and is submitted to the Claude, OpenAI, and Antigravity public marketplaces."
