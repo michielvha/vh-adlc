@@ -27,13 +27,24 @@ test("the orchestrator skill loads the continuation rules before replying", () =
 });
 
 test("an owner-directed recovery task remains runnable while the workstream Goal is paused", () => {
-  expect(skill).toContain("For a new owner message, follow Owner-directed work in `references/orchestrate.md` before ending the turn.");
+  expect(skill).toContain("For a new owner message, apply `references/orchestrate.md` (Owner-directed work) before any reply or new action.");
   const section = reference.split("## Owner-directed work ")[1]?.split(" ## ")[0] ?? "";
   expect(section).toContain("A paused Goal stops automatic Goal work. It does not stop a separately authorized task in a new owner message.");
   expect(section).toContain("When the owner authorizes a concrete pending action, attempt that action using the available tools in the same turn.");
   expect(section).toContain("Keep the workstream Goal paused until the owner resumes it through the host.");
   expect(section).toContain("A repeated final reply without a tool attempt or a newly observed blocker does not satisfy an execution request.");
   expect(guide).toContain("A paused Goal still permits explicitly authorized recovery tasks in a new owner turn.");
+});
+
+test("an unresolved delivery does not stall independent owner-approved work", () => {
+  const section = reference.split("## Owner-directed work ")[1]?.split(" ## ")[0] ?? "";
+  expect(section).toContain("Resolve each requested action's authority, prerequisites and dependency on the other actions separately.");
+  expect(section).toContain("Apply the following steps when the owner requests execution.");
+  expect(section).toContain("Begin with a concrete read-only tool check of the next permitted action's current state.");
+  expect(section).toContain("Record the observed blocker against that action and continue any independently authorized runnable work in the same turn.");
+  expect(section).toContain("Keep the owner's selected model and reasoning effort for recovery.");
+  expect(section).toContain("A completed turn with no tool attempt or new evidence establishes no new execution blocker.");
+  expect(section).toContain("Preserve existing permission decisions.");
 });
 
 test("the continuation reference prevents unchanged final-reply loops", () => {
