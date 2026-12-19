@@ -181,9 +181,11 @@ Under a convention without that sentence, the one that makes a spec review one a
 
 Apply this section to new owner messages, including a reply to a pending question or an instruction
 to perform a recovery task. A paused Goal stops automatic Goal work. It does not stop a separately
-authorized task in a new owner message.
+authorized task in a new owner message. Apply the following steps when the owner requests execution.
 
-1. When the owner authorizes a concrete pending action, attempt that action using the available tools
+1. Resolve each requested action's authority, prerequisites and dependency on the other actions separately.
+   Begin with a concrete read-only tool check of the next permitted action's current state.
+   When the owner authorizes a concrete pending action, attempt that action using the available tools
    in the same turn. Re-read the current action's inputs, authority and gates before executing it.
    Reuse the owner's existing approval when it still covers the action. Continue through its
    required checks and waits without another approval for the same scope.
@@ -192,9 +194,14 @@ authorized task in a new owner message.
    the workstream waits. Record the recovery outcome without changing the Goal status or admitting
    further workstream sessions.
 3. If an attempted action fails, read its result and try a permitted recovery when available.
+   Record the observed blocker against that action and continue any independently authorized runnable work in the same turn.
    When no authorized step remains, report the exact outstanding action and observed blocker.
    A repeated final reply without a tool attempt or a newly observed blocker does not satisfy an
    execution request.
+4. A completed turn with no tool attempt or new evidence establishes no new execution blocker.
+   Preserve existing permission decisions. On recovery, start with the next permitted concrete
+   read-only state check and apply steps 1 to 3.
+   Keep the owner's selected model and reasoning effort for recovery.
 
 ## Goal continuation
 

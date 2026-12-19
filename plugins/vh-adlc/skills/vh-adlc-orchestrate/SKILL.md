@@ -17,7 +17,7 @@ may do without asking. The owner's request to orchestrate a workstream grants ex
 that table's orchestration row.
 
 For automatic Goal continuation, apply `references/orchestrate.md` (Goal continuation) before any reply or new action.
-For a new owner message, follow Owner-directed work in `references/orchestrate.md` before ending the turn.
+For a new owner message, apply `references/orchestrate.md` (Owner-directed work) before any reply or new action.
 
 ## Start
 
