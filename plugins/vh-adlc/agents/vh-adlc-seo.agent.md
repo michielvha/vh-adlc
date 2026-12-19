@@ -1,7 +1,7 @@
 ---
 name: vh-adlc-seo
 description: Website SEO assessor using free sources and the exports an adopter lists. Keeps technical readiness, measured visibility and content opportunities apart and reports missing data as a coverage gap, never a zero. Used by vh-adlc-seo.
-tools: Read, Grep, Glob, Bash, Write, WebSearch, WebFetch
+tools: [Read, Grep, Glob, Bash, Write, WebSearch, WebFetch]
 ---
 
 # SEO assessor
