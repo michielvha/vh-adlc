@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after advisory spec review R-2 (f01a6364); awaiting renewed owner acceptance."
+status: planned
+status_description: "Accepted by owner at d79aa29e; re-entering implementation."
 branch: feat/public-marketplaces-and-logo
 issue: https://github.com/michielvha/vh-adlc/issues/366
 goal: "Every in-repo vhco-tools plugin ships a verified >= 512 x 512 px VH & Co logo in a schema-valid, harness-agnostic layout, passes static validators and installed-package checks across supported harnesses without cross-harness conflicts, and is submitted to the Claude, OpenAI, and Antigravity public marketplaces."
@@ -215,6 +215,7 @@ None.
 | 2026-12-18 | R-1 | spec | `5aea5c82` | gpt-6.2-sol | procedural | Ten factual should-fix findings on manifest schema, OpenAI metadata, shipping flow, installed checks, ZIP payload, covers, and brand source verification. |
 | 2026-12-18 | R-1 | spec | `fd451bb6` | n/a | n/a | accepted by owner |
 | 2026-12-19 | R-2 | spec | `f01a6364` | gpt-6.2-sol | procedural | Six factual should-fix findings on OpenAI nested extension keys, lock-binary.sh sync, installed agent tool checks, support matrix, full criterion reviews, and fresh SVG render comparison. |
+| 2026-12-19 | R-2 | spec | `d79aa29e` | n/a | n/a | accepted by owner |
 
 ### R-1
 
