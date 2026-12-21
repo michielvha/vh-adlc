@@ -60,6 +60,12 @@ Received 2026-12-18. [Factory](https://factory.com/) provides an enterprise codi
 
 Droid's [plugin documentation](https://docs.factory.com/harness/plugins) describes compatibility with Claude Code plugin layouts, including skills, hooks and subagents. A future host trial could check native discovery, helper invocation, workflow gates, independent review and decision handling. The [compatibility matrix](../reference/compatibility.md) records vh-adlc's observed host coverage. Droid compatibility has yet to be tested.
 
+## Sheprd
+
+Received 2026-12-21 as a screenshot of Fabien Penso's LinkedIn post. [Sheprd](https://github.com/sheprd-labs/sheprd) is an Apache-2.0-licensed workspace for running coding agents locally and remotely. Its documentation describes native chats for Claude Code and Codex, separate Git worktrees, persistent terminals, change review and phone access.
+
+Sheprd is a candidate interface for existing vh-adlc workflows through its native agent integrations. A trial would check plugin discovery, helper execution, human decisions, independent review, lifecycle gates and session continuation from the client. A reproducible setup guide could follow a successful trial and help Sheprd users discover vh-adlc. Compatibility has yet to be tested.
+
 ## Software factory decision queue
 
 Received 2026-12-18 as two LinkedIn screenshots. Stijn Haus, co-founder and CTO of airlock, describes three skills for refining requirements, implementing and independently reviewing changes, and exercising the result like a user with screenshot evidence. He reports 366 merged PRs and 78 releases in one month with two people and describes the effort of switching between concurrent work items, making decisions and verifying results. In a reply, he says every PR is reviewed by a second model, most by a third, and that he inspects changed files for unexpected changes. Steve Howell describes a text-based priority queue that presents his decisions one at a time. He still has to retain context and sometimes correct the ordering. The original post URL and independent evidence for the reported delivery figures have yet to be verified.
