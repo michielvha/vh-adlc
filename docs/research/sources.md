@@ -2,6 +2,12 @@
 
 When a source comes in, save its original public URL, the version or date when available, and the vh-adlc question it relates to. For screenshots and secondary posts, look for the underlying paper, tool or talk and record any missing attribution. Add a link to the spec, analysis, issue or PR when it shows what the source informed. Update the existing entry when the same source comes up again. Keep private links and material in the owner's private records.
 
+## LinkedIn AI visibility checklist
+
+Received 21 December 2026 as the PDF *Unlocking AI Visibility: B2B Marketer's Guide to LinkedIn*. The [guide landing page](https://business.linkedin.com/advertise/resources/unlocking-ai-visibility) is named in the PDF. It recommends topic clusters, direct answers to reader questions, concrete evidence and related social drafts derived from longer articles. The guide's marketing statistics and asserted citation effects have not been independently verified.
+
+The [content discoverability issue](https://github.com/michielvha/vh-adlc/issues/382) and [feature document](../specs/content-discoverability.md) apply the editorial and content coverage ideas to the existing blog and SEO workflows. This work does not adopt a marketing performance target.
+
 ## Compound Engineering
 
 Reviewed 2026-12-18. [Compound Engineering](https://github.com/EveryInc/compound-engineering-plugin) is an MIT-licensed development plugin for multiple coding harnesses. Its workflow takes a change through requirements, planning, implementation and review, then records useful lessons for future changes. It also documents an autonomous loop with pull request and CI handling.

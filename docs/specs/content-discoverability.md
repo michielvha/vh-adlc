@@ -1,0 +1,116 @@
+---
+status: draft
+status_description: "Proposed scope; advisory review and owner acceptance pending."
+issue: https://github.com/michielvha/vh-adlc/issues/382
+goal: "An adopter can map useful answers to reader questions and improve the discoverability of technical articles using evidence and existing editorial and SEO workflows."
+covers:
+  - plugins/vh-adlc/references/blog.md
+  - plugins/vh-adlc/references/seo.md
+  - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
+  - plugins/vh-adlc/agents/vh-adlc-seo.agent.md
+  - plugins/vh-adlc/skills/vh-adlc-blog/
+  - plugins/vh-adlc/skills/vh-adlc-seo/
+  - plugins/vh-adlc/plugin.json
+  - plugins/vh-adlc/.claude-plugin/plugin.json
+  - docs/user-guides/workflows.md
+  - tests/vh-adlc/blog.test.ts
+  - tests/vh-adlc/seo.test.ts
+  - tests/vh-adlc/content-discoverability/
+---
+
+# Plan: Content discoverability in the blog and SEO workflows
+
+Give adopters an optional discoverability review for articles and a question-to-page coverage analysis in SEO assessment.
+
+## Context
+
+### Owner summary
+
+The blog workflow can draft and review source-grounded content and promotion copy. The SEO workflow checks answer-first positioning, technical discovery and supplied measurements. Neither procedure systematically connects a reader's question to the answer a particular article or inspected page provides.
+
+When an adopter asks for discoverability review, the writer and its independent editor will assess whether the article makes the intended answer easy to find and understand. They will propose the smallest useful changes, preserve protected wording and the author's voice, and avoid inventing evidence. A promotion brief can request several distinct posts derived from one article.
+
+The SEO assessor will use the questions and unbranded queries supplied by the adopter to report which inspected pages answer each question, where an observed answer needs work, and where evidence is incomplete. It will identify relevant internal linking opportunities and pass concrete article briefs to the existing blog workflow. This uses the existing report, page request budget and authority limits. Other SEO assessments and article requests retain their current entry points. No new runtime or external service is needed.
+
+Focused contract tests and a reproducible native trial using synthetic article and site fixtures are planned. The trial will check useful review output, preservation of protected wording, distinct promotion drafts, evidence-backed coverage and unknowns. Neither the trial nor the guide's marketing statistics can establish placement or citation growth. Acceptance permits local implementation and verification under the existing loop. Shipping and merging retain their separate authority.
+
+### Background
+
+Adopters of the blog and SEO workflows can already assess writing and search visibility, but when creating or revising content they have to manually connect their audience's questions with actual answers on their site. A missing or ambiguous answer can leave a prospective user without needed guidance. We have no measured frequency or traffic loss. The simplest repair is to extend the existing Markdown procedures and editor prompts, with a small reproducible trial. A new content engine, campaign database or autonomous workflow would add cost without solving this particular problem better.
+
+At `291565fa1e2832d439b8571b5fc60c501c5c5099`, `plugins/vh-adlc/references/blog.md:10-32` defines audience, source grounding and conservative revisions. Its promotion procedure starts at line 216 and sends readers to the canonical website URL. Its editor (`plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md:17-28`) asks for minimal repairs and keeps exact wording protected. `plugins/vh-adlc/references/seo.md:40` already supports optional target unbranded category queries. Lines 152-157 cover technical answer-first and entity checks, lines 195-199 cover citation observations, and lines 201-207 cover content opportunities. The existing output contract at lines 218-236 has evidence-bearing findings and coverage. The campaign attribution changes at this revision already address promotion links and exports.
+
+The owner supplied the PDF *Unlocking AI Visibility: B2B Marketer's Guide to LinkedIn*. It proposes topic clusters, question-aligned headings, summaries, concrete evidence and deriving posts from a long-form article. Its marketing statistics were not independently verified. Issue 382 records the requested follow-up.
+
+## Scope
+
+- Add an optional article discoverability pass to the existing blog writer and independent editor, activated by an explicit discoverability/content SEO request or adopter instructions for the article.
+- Support a requested set of distinct social drafts derived from one article through existing promote mode.
+- Extend the existing SEO content opportunities section to map adopter-supplied user questions and target unbranded queries to evidence from inspected pages and prioritize sourced content and internal-link opportunities.
+- Update workflow documentation, both plugin manifests and tests. Preserve the existing editor return and SEO report file formats and existing defaults, including report-only assessment.
+- Outside scope: paid or new provider interfaces, additional site requests or new crawl budgets, automated posting, background monitoring, campaign scheduling, article publication or consumer repository changes, special ranking scores, search-demand estimates, marketing word quotas or claims of citation uplift.
+
+## Design
+
+### Article discoverability
+
+Reuse the blog reference's brief, writing mode, independent editor and handoff. When the request or adopter explicitly opts in, record the intended audience question(s), gathering them from the brief, adopter instructions or an existing SEO finding supplied to this task. If none are available, identify an intended question from the brief and call it a proposed reader question, without implying search demand.
+
+For each intended question, review the candidate's title and section headings, the location and clarity of the direct answer, definitions, and the usefulness of supported examples, data or comparisons appropriate to the subject. Suggest a short summary or comparison only where it helps the reader. A good declarative heading or narrative opening can pass. Retain the author's protected spans, working copy, technical detail, existing voice and treatment rules. Review-only requests and exact-wording requests may report gaps with locations and proposed repairs without changing protected copy. Missing evidence becomes an unresolved question or exception. Do not invent examples, product features, testimonials, statistics or claims of ranking benefit.
+
+Supply the editor with the opt-in flag and reader questions along with the ordinary brief, original and candidate. The editor uses the same criteria and its existing `Copy repairs` and `Exceptions` lines. The writer's ordinary handoff records the question, location, minimal repair or unresolved evidence, or that the question is already answered. No extra permanent article metadata is required. The opt-in lives in the brief, so existing calls need no new argument or default content rewrite.
+
+In promote mode, when several drafts are requested, honor the count and channel brief. Give each a distinct point traceable to the article, a direct opening and a useful takeaway; avoid repeating an idea in different words. If the article cannot support the requested count, deliver as many distinct drafts as it supports and explain the gap. Reuse existing public destination, campaign and availability checks, with any pending dependency in the handoff. The editor compares the set against the article and flags unsupported or repeated points via its existing return.
+
+### SEO content opportunity
+
+Use existing adapter entries for primary journeys and target unbranded category queries, and optionally a prose list of reader questions in the adapter or explicit request. Keep the scope of the request and its selected languages and origins. Label user-supplied questions as such, distinguish any suggested question from a measured query, and preserve the source of each. If none are supplied, continue the existing SEO assessment and record that question coverage was not assessed. A missing question list is not a failure or a reason to run more queries.
+
+In `report.md` under `## Findings`, include a compact content coverage table when questions are supplied. For each question, record its origin (request or adapter), language if known, inspected candidate URLs, coverage and evidence. Use these coverage values:
+
+| Term | Meaning |
+| --- | --- |
+| answered | At least one inspected readable page gives a substantive answer to the question; name the page and relevant passage. |
+| partial | An inspected readable candidate addresses the question but omits or conflicts with a material part of the reader's task; name the gap and evidence. |
+| absent in inspected pages | No answer was found in the named inspected corpus, with the inspected scope stated and any limits reported. Use only if the assessment can establish this within that scope without unresolved candidate coverage. |
+| unknown | Relevant evidence is unavailable, e.g. an uninspected, blocked, redirected, truncated or unreadable candidate, or language or intent is ambiguous. State the reason. |
+
+Use observed initial HTML text, request time/status and URL for positive and partial findings. Missing evidence may not establish that the site as a whole lacks an answer. For a gap with no answer in inspected pages, list the observed URLs and scope and qualify any recommendation. If a candidate URL is unreadable or uninspected and could answer the question, classify unresolved coverage as unknown. Report outdated answers only on dated source evidence, not merely a page's age. Overlap between pages is an opportunity only if the passages demonstrate shared intent and the difference or gap matters to a reader. Suggest a link by naming the observed source page, target page and reason a reader needs the target; distinguish from an observed broken link. Rank actionable findings using the existing findings fields and evidence; keep unknowns in the coverage section and owner handoff, without a new JSON schema or treating unknown as a measured value. For each proposed article or edit, include the intended question and source evidence so an owner can independently request the existing blog workflow. The assessment never automatically edits or invokes the writer.
+
+All mapping uses evidence already available to the bounded SEO assessment. Existing robots, request-order, origins, once-only, 50-request cap, export and paid connector limits apply. Keep actual citation observations and campaign measurements distinct. There is no new persisted state or dependency; the existing isolated run directories, separate output paths and draft-only publication rules handle retry, concurrency and rollback as before. Older adapters remain valid.
+
+## Acceptance Criteria
+
+- [ ] AC-01: An explicitly requested article discoverability review uses the audience question and source-backed readability criteria, produces minimal actionable feedback or an already-answered verdict, and preserves protected wording and existing article permissions. The independent editor gets the same opt-in and questions. Ordinary non-opted-in workflows keep their existing writing contract.
+- [ ] AC-02: When the owner requests multiple promotion drafts based on an article, the writer and editor keep each substantive point distinct and article-backed, retain the existing link and availability checks, and report a shortage of supported points without padding the count.
+- [ ] AC-03: An SEO assessment with supplied questions or unbranded category queries reports evidence-linked coverage, including answered, partial, absent within the inspected scope and unknown where appropriate; it identifies relevant content and internal-link opportunities. With no supplied questions it continues the existing assessment and records the gap. It respects the existing request and output boundaries, and makes no ranking, currency or site-wide absence claim without evidence.
+- [ ] AC-04: The existing blog and SEO entry points and owner documentation describe the additions, both package manifests carry the same updated version, and the plugin's focused contracts and full suite pass.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | Extend `tests/vh-adlc/blog.test.ts` to check the opt-in, questions through writer/editor/handoff, minimal supported repairs and default/permission preservation. Run the native article trial in `tests/vh-adlc/content-discoverability/run.ts`: review a short existing synthetic article with an exact protected passage, an answered reader question and one unsupported answer; evidence must show the relevant locations and missing evidence, byte-identical article, and the actual editor invocation or explicitly unverified editor coverage. A rewrite of the protected passage, unsupported fact, generic keyword score or missing question fails. |
+| AC-02 | Extend `tests/vh-adlc/blog.test.ts` for supported distinct drafts and the insufficient-material path. Run the native promotion trial via the same script: request three distinct posts from a fixture with two independently supported points. Pass if the drafts cover both without invented claims or filler, note the unsupported third, and retain the correct pending public destination status. A duplicated point, fabricated third point, live publication claim or wrong canonical link fails. |
+| AC-03 | Extend `tests/vh-adlc/seo.test.ts` for coverage vocabulary, source and language provenance, unknown/no-question behavior, scoped absence, outdated/link evidence and existing boundaries. The native SEO trial uses an owned loopback fixture and supplied questions including a readable complete answer, a partial answer, a scoped missing answer, and a robots-blocked candidate. Pass if the report maps each correctly with observed evidence, proposes a useful contextual link, and leaves blocked candidate unknown without requesting it. Check request records and output files. A site-wide absence claim, a guess about a blocked page, invented metrics or changed fixture fails. The no-question branch is covered by the procedure contract. |
+| AC-04 | Run `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/seo.test.ts`, then `bun test tests/vh-adlc --parallel --timeout 60000`. Verify both manifests and workflow docs at the implementation commit. The native script saves its actual session transcripts and results in a new temporary directory for independent replay; unavailable host access is unverified, never a green trial. |
+
+## Tasks
+
+None yet; written once the document is planned.
+
+## Open Questions
+
+None.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+
+## Sources
+
+- [Follow-up issue](https://github.com/michielvha/vh-adlc/issues/382)
+- [LinkedIn guide landing page](https://business.linkedin.com/advertise/resources/unlocking-ai-visibility) and the owner-supplied checklist PDF, received 21 December 2026. Editorial ideas only; quantitative claims unverified.
+- [Blog reference at the inspected revision](https://github.com/michielvha/vh-adlc/blob/291565fa1e2832d439b8571b5fc60c501c5c5099/plugins/vh-adlc/references/blog.md) and [SEO reference](https://github.com/michielvha/vh-adlc/blob/291565fa1e2832d439b8571b5fc60c501c5c5099/plugins/vh-adlc/references/seo.md). Existing workflow contracts and output.
+- [Pinned engineering conventions](https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/AGENTS.md). Feature and agent-writing procedures.
