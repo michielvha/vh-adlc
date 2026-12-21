@@ -131,6 +131,8 @@ original outcome is verified.
 
 A paused Goal still permits explicitly authorized recovery tasks in a new owner turn. The orchestrator
 executes and verifies that task under its own approval while the workstream Goal stays paused.
+When a delivery is held, it verifies the reason and continues any separately authorized local work
+that does not depend on that delivery. Recovery keeps the owner's selected model and reasoning effort.
 
 ## Messages, not interrupts
 
