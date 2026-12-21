@@ -108,7 +108,6 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
-
 | 2026-12-21 | R-1 | spec | `ce4a7b7eca9210b91b1c0e12e351edf68e46de04` | gpt-6.2-sol | procedural | Five should-fix findings |
 
 ### R-1
