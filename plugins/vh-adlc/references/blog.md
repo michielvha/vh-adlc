@@ -235,6 +235,29 @@ unpublished or outdated, keep the affected copy pending until it is resolved.
 Keep private preview URLs in the owner handoff. Draft approval grants no posting
 or publication authority.
 
+### Campaign links
+
+For article promotion, read the adopter's campaign-tracking preference. When
+enabled, prepare one link per external channel and placement to the original
+public article. Use consistent, lowercase `utm_source`, `utm_medium`,
+`utm_campaign` and `utm_content` values based on the actual source, channel,
+article and placement, preserving any other destination parameters.
+Keep canonical metadata, internal navigation and the article source URL clean.
+
+If the adopter has an approved link shortener, use its branded domain when
+available and record the exact short URL and tagged destination in the private
+promotion handoff. Reuse an existing mapping for the same placement. Create a
+live mapping only with authority to use that service. Otherwise hand off the
+tagged destination itself and report the shortener as unconfigured. Never invent
+a live short URL or put personal identifiers in campaign parameters.
+
+Rehearse the reader path from each final public link to its intended article,
+including the preservation of campaign parameters through any redirect.
+Identify any test requests so they can be excluded from launch measurements.
+Where the article or tracking is pending, record which checks remain and keep
+the handoff pending. Pass the campaign identifiers, destination and measurement
+source to [SEO campaign attribution](seo.md#campaign-attribution) for follow-up.
+
 Recheck affected claims if source code or the article changes after review.
 Implementation tests alone do not prove that the article or social copy is sound.
 
