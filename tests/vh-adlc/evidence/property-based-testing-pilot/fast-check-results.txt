@@ -1,0 +1,30 @@
+bun test v1.4.5 (a7733435c)
+
+src/lib/runTimeout.property_pilot.test.ts:
+(pass) generated stored timeout seconds survive displaying and saving [2.39ms]
+(pass) every supported stored timeout second survives displaying and saving [13.17ms]
+
+src/pages/Ansible/run-viewer/slices.property_pilot.test.ts:
+(pass) generated sliced jobs conserve their task identities, results, jobs, totals and streams [36.37ms]
+2464 | 	return error;
+2465 | }
+2466 | /** @internal */
+2467 | function throwIfFailed(out) {
+2468 | 	if (!out.failed) return;
+2469 | 	throw buildError(defaultReportMessage(out), out);
+                                                       ^
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:0:0:0", endOnFailure: true }
+Counterexample: [[{"hostCount":1,"start":1,"results":["ok"]}]]
+Shrunk 5 time(s)
+
+Hint: Enable verbose mode in order to have the list of all failing values encountered during the run
+      at throwIfFailed (<scratch>/stackweaver/frontend/node_modules/fast-check/lib/fast-check.js:2469:49)
+      at assert (<scratch>/stackweaver/frontend/node_modules/fast-check/lib/fast-check.js:2542:7)
+      at <anonymous> (<scratch>/stackweaver/frontend/src/pages/Ansible/run-viewer/slices.property_pilot.test.ts:82:6)
+(fail) generated recap-only hosts remain visible when slices are merged [1.91ms]
+
+ 3 pass
+ 1 fail
+ 116026 expect() calls
+Ran 4 tests across 2 files. [105.00ms]

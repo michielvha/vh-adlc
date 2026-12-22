@@ -17,11 +17,19 @@ Load only the relevant documents. If they are inaccessible, report it and stop.
 Preserve this repository's local instructions; report a conflict instead of
 silently overriding either source.
 
+When the owner shares a source for vh-adlc, record it in the [research source index](docs/research/sources.md).
+
 ## Product profile
 
 An open-source agent workflow plugin and Go binary, used by a few developers on their own machines and
 repositories. Alpha, on 0.x. At stake are the user's repositories, branches and credentials, and the
 correctness of the gates other projects rely on.
+
+## Native harness features
+
+When a supported harness provides a native feature for something vh-adlc needs, use it. Build vh-adlc
+fallback machinery only for supported harnesses that lack the capability, and retire that fallback once
+they cover it.
 
 ## Local commands and constraints
 

@@ -1,0 +1,43 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 5 * * 2"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  go:
+    if: ${{ github.event.repository.private == false }}
+    uses: vhco-pro/.github/.github/workflows/reusable-codeql-go.yml@a3141be83b91c5ccb01903c80aa9ef42714bf9e7 # v1.2.9
+    with:
+      go-version-file: go.mod
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
+  javascript-typescript:
+    if: ${{ github.event.repository.private == false }}
+    uses: vhco-pro/.github/.github/workflows/reusable-codeql-js.yml@a3141be83b91c5ccb01903c80aa9ef42714bf9e7 # v1.2.9
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
+  actions:
+    if: ${{ github.event.repository.private == false }}
+    uses: vhco-pro/.github/.github/workflows/reusable-codeql-actions.yml@a3141be83b91c5ccb01903c80aa9ef42714bf9e7 # v1.2.9
+    permissions:
+      contents: read
+      actions: read
+      security-events: write

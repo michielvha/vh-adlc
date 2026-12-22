@@ -51,6 +51,7 @@ fallback and report its limitation. Do not claim an unexecuted gate passed.
 | Requested result | Procedure |
 | --- | --- |
 | Answer or advice | Inspect the relevant source and answer with its practical limits. No saved artifact unless requested. |
+| Explicit visual learning deep dive | Use `skills/vh-adlc-deep-dive/SKILL.md` for the owner's interactive exploration of a system or technical design. Select only on an express learning request; ordinary advice, diagnosis and feature work keep their routes. |
 | Cross-repository GitHub Projects coordination | Use `skills/vh-adlc-projects/SKILL.md` for inventory and approved issue membership/single-select updates; board state never grants repository or live authority. |
 | Orchestrating a workstream of sub-sessions | Use `skills/vh-adlc-orchestrate/SKILL.md` to admit, steer and close sub-sessions under `references/orchestrate.md`; it changes no feature status, and the request grants only the writes in its `references/authority.md` row. |
 | Backlog triage | Use `skills/vh-adlc-triage/SKILL.md` to verify scope, rank ready work and save a report; GitHub writes require exact triage approval; every published verdict and local assessment patch also needs current proof in the confined controller from [the boundary guide](triage-boundary.md). |
@@ -63,7 +64,7 @@ fallback and report its limitation. Do not claim an unexecuted gate passed.
 | Whole-corpus documentation drift or selected stale documentation-audit PRs | Use `skills/vh-adlc-docs-drift/SKILL.md` in audit or resolve mode; an explicitly selected post-merge resolve entry freshly reviews a merged consolidation before its scoped closure effects. |
 | Rolling factual documentation review | Use `skills/vh-adlc-docs-truth/SKILL.md` for an explicitly requested claim-by-claim review or recorded freshness. |
 | Documentation or a convention | Edit the authoritative requested artifact using the resolved engineering rules, check the result and report it. No feature spec is needed solely to store prose. |
-| Host cleanup, or a session blocked by a full `/tmp` | Use `skills/vh-adlc-clean/SKILL.md`. It needs no feature document; `--compose` and `--kind` only on the user's request. |
+| Host cleanup, or a session blocked on space | Use `skills/vh-adlc-clean/SKILL.md`. It needs no feature document; `--compose` and `--kind` only on the user's request. |
 | Dependency or security sweep | Use `skills/vh-adlc-maintenance/SKILL.md` for inventory, evidence, durable reporting and selected follow-up; publish reports only through its exact current/adopted authority. |
 | Merge an approved PR, or remove stale merged branches | Merge only under the Merge row in `references/authority.md`: exact approval, a selected audit batch's `conditional-merge`, or a contract-verified merge in an opted-in repository. Then run `after-merge` from `references/branches.md`. Stale-branch cleanup uses that guide's plan and digest-approved apply; inside a sweep it is part of `skills/vh-adlc-maintenance/SKILL.md`. |
 | Bounded maintenance | Follow the maintenance procedure below if the public contract is preserved and local instructions allow it. |

@@ -29,7 +29,7 @@ jobs:
         run: |
           changed=$(bash scripts/release/has-product-changes.sh "$GITHUB_SHA")
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
-      - uses: michielvha/go-ci-action@287fb749175237391a3513e87eb1a1cba9a84a49 # v0.1.8
+      - uses: michielvha/go-ci-action@197db05fb17f1451e688fb2892ce8b82bc71b0b1 # v0.1.10
 
   checker:
     runs-on: ubuntu-latest
@@ -217,7 +217,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: vhco-pro/version-workflow/.github/workflows/version.yml@24b50f46bd54bf5a44c05c961ea8eafb94a7dfcb # v0.1.6
+    uses: vhco-pro/version-workflow/.github/workflows/version.yml@5b5d57eb73b7cf56a43f03d3f1a96209b16c8e0a # v0.1.7
     with:
       release-app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
     secrets:
