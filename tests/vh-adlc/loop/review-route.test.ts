@@ -312,6 +312,25 @@ printf '%s\\n' '{"type":"turn.completed"}'
     expect(result).toMatchObject({ reply: "", read: false, error: expect.stringContaining("the Codex session log could not be read") });
   });
 
+  test("only text a completed command returned counts as reading", () => {
+    const read = (output: unknown) => codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", aggregated_output: output } }), homeDir()).read;
+    for (const output of [undefined, null, "", 1, true, {}, ["text"]]) expect([output, read(output)]).toEqual([output, false]);
+    expect(read("text")).toBe(true);
+  });
+
+  // A FIFO would block a plain read for good, so this test also ends only when the log is never waited on.
+  for (const kind of ["link", "fifo"] as const)
+    test(`a session log that is a ${kind} is refused without being read`, () => {
+      const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
+      mkdirSync(sessions, { recursive: true });
+      const log = join(sessions, `rollout-fixture-${thread}.jsonl`), real = join(home, "real.jsonl");
+      writeFileSync(real, JSON.stringify(turn("gpt-6.2-sol")));
+      if (kind === "link") symlinkSync(real, log); else expect(Bun.spawnSync(["mkfifo", log]).exitCode).toBe(0);
+      const result = codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain("the Codex session log could not be read");
+    });
+
   // Each reply below also fails every later check, so losing or reordering a check changes the reason.
   for (const [name, model, commands, body, expected] of [
     ["the served model, before anything else", "gpt-5.3-codex", [], "PAGE NOT CACHED: README.md", "model attestation found gpt-5.3-codex"],
