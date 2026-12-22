@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built on feat/orchestration-cleanup-rules; CI passed at 464cf078; the implementation review is pending."
+status: complete
+status_description: "Complete on feat/orchestration-cleanup-rules; implementation review R-2 met every criterion at f1817129. The PR waits for its merge."
 issue: https://github.com/michielvha/vh-adlc/issues/167
 branch: feat/orchestration-cleanup-rules
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
