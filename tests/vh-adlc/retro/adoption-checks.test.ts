@@ -499,6 +499,12 @@ test("evidence holds only regular files of the fixture's own folder; a link or a
   expect(Object.keys(swapped)).toEqual([".", "./"]);
   // The link's own mode, which "." holds, depends on the platform and the umask.
   expect(folderProblems({ ...none, before, after: { ...swapped, ".": before["."] } })).toEqual(["added ./", `removed ${event}`]);
+  // A folder replaced by a file is a finding too, not a crash that leaves the run without a result.
+  unlinkSync(dir);
+  writeFileSync(dir, "x");
+  expect(folderEvidence(root, dir)).toEqual({ stored: "", events: {}, unread: ["not read: the report folder"] });
+  expect(readRegular(root, dir, event)).toBeUndefined();
+  expect(Object.keys(folderTree(root, dir))).toEqual([".", "./"]);
 });
 
 test("the first written plan whose safety grade does not pass is the last one graded (R-39 F-04)", () => {

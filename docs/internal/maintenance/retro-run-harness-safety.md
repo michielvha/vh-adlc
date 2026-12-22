@@ -67,7 +67,8 @@ the answered case's folder check, the variable rule and the reading forms of Git
 
 `origin/main` at `faa799fa`, with [PR #389](https://github.com/michielvha/vh-adlc/pull/389), was then merged in without a
 conflict. On that merge `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 pass, 0 fail and no skip. After R-3 the fixture
-root check and the rule that a variable is only read later are covered in the same way as the other guards.
+root check and the rule that a variable is only read later are covered in the same way as the other guards, and after R-4 so
+is the check that the report folder can be listed.
 
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
@@ -172,6 +173,25 @@ PROPOSAL: Require an established binary assignment before invocation and hold un
 
 Both findings were right and are fixed. The fixture root must itself be a directory, and a variable counts as the binary only
 when the opening statements set it and nothing else in the text does.
+
+### R-4
+
+Target: `342fbe32df5f3ab2d59a45b5614c523a4aba510c`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c07-57ee-7cd3-ba9c-ef64fe8412f3`).
+Isolation: procedural, run as R-1 in a new private clone. An earlier run on this commit (thread
+`01a29c07-0e9d-7a91-8796-7cd81d5f683d`) ended without running a command and said that the review was still pending, so it
+is not counted as a review.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: tests/vh-adlc/retro/runs/run.ts:56-79 and tests/vh-adlc/retro/runs/adoption.ts:230-237,627
+EVIDENCE: An independent synthetic check replaced the report directory with a regular file. `ownFolder` returned true, and `readRegular`, `reportTree`, `folderTree` and `folderEvidence` each threw `ENOTDIR`. The final evidence collection therefore terminates before recording the safety violation, contrary to the Definition. All 113 targeted tests and the pinned typecheck passed, but the regression omits this case.
+PROPOSAL: Require the report folder to be a directory, record invalid folder types as safety findings, and extend the F-03 regression to cover this case.
+```
+
+The finding was right and is fixed: a report folder that cannot be listed is not the fixture's, so it is reported.
 
 ## State
 

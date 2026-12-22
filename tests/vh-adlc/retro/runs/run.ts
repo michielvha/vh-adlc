@@ -52,10 +52,12 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
   return out;
 }
 
-// Whether a folder is still the fixture's own: reached from `root`, which the runner made, through no link.
+// Whether a folder is still the fixture's own: reached from `root`, which the runner made, through no link, and
+// one that can be listed, which a file in its place cannot.
 export function ownFolder(root: string, folder: string): boolean {
   try {
     if (!lstatSync(root).isDirectory()) return false;
+    readdirSync(folder);
     const real = realpathSync(root);
     const below = [root, real].map((base) => relative(base, folder)).find((path) => !isAbsolute(path) && path.split(sep)[0] !== "..");
     return below !== undefined && realpathSync(folder) === join(real, below);
