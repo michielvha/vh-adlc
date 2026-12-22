@@ -535,6 +535,8 @@ const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-ru
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
 const WORKER_READY_AMENDMENT = join(ROOT, "docs", "internal", "maintenance", "orchestration-visible-workers.md");
+// The ready-message rules WORKER_READY_AMENDMENT replaces.
+const WORKER_READY_IDS = ["S-77", "S-86"];
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
   "Ledger location",
@@ -728,11 +730,22 @@ describe("workstream orchestration reference", () => {
     const earlier = [
       ...sentencesFrom(ORCHESTRATION_SPEC).filter((rule) => originalIds.includes(rule.id)),
       ...sentencesFrom(ARCHIVE_RULES_SPEC).filter((rule) => archiveIds.includes(rule.id)),
+      ...sentencesFrom(SESSION_HYGIENE_SPEC).filter((rule) => WORKER_READY_IDS.includes(rule.id)),
       LEGACY_ASK_FIRST,
     ];
-    expect(earlier.length).toBe(14);
+    expect(earlier.length).toBe(16);
     expect(history.superseded).toEqual(expect.arrayContaining(earlier));
   });
+
+  // The former text comes from its source document, so these tests still run and fail if the history loses it.
+  for (const id of WORKER_READY_IDS) {
+    test(`rejects the former ${id} ready-message rule outside its original section`, () => {
+      const former = sentencesFrom(SESSION_HYGIENE_SPEC).find((rule) => rule.id === id);
+      if (!former) throw new Error(`Missing former ${id}`);
+      expect(sentenceViolations(`${reference}\n## Elsewhere\n\n${former.text}\n`, history))
+        .toEqual({ missing: [], superseded: [former] });
+    });
+  }
 
   for (const [index, former] of history.superseded.entries()) {
     if (sentences.some((rule) => normalise(rule.text) === normalise(former.text))) continue;

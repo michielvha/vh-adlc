@@ -5,9 +5,9 @@
 - Outcome: on December 18 the owner explicitly authorized a local clarification so orchestrators in other workstreams use actual independent host worker sessions, grouped where the host permits, and verify recorded worker identity and checkout before mutations. The Goal continues coordination in the same orchestrator session. The broader #224 full status alias and message format remain separately drafted and unaccepted.
 - Preserved contract: `references/orchestrate.md` already requires separate sub-sessions, their own worktrees, verified briefs, ledger handoffs, admission and capacity gates, and existing ready-message and close-out rules. The clarification makes the native session and checkout requirements explicit. It changes neither permission grants nor capacity, ownership transfer, status format, scratch placement or delivery policy. Where the host lacks visibility or grouping, existing independent worker behavior and reporting continue. No new launcher, parser, runtime mechanism or host-specific dependency is introduced.
 - Task base: `64c143b6a9e701ec51312c69cc52fc6e5e98117e`, observed on public `main` and in the isolated worktree `fix/orchestrator-visible-workers` on December 18. The earlier measured main `6bbfd992` differs only in `docs/research/sources.md`; the orchestration skill/reference were unchanged.
-- Affected paths: `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, `docs/concepts/orchestration.md`, `tests/vh-adlc/check.test.ts`, and this local maintenance record.
+- Affected paths: `plugins/vh-adlc/references/orchestrate.md`, `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md`, `docs/concepts/orchestration.md`, `tests/vh-adlc/check.test.ts`, the version field in `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`, and this local maintenance record.
 - Verification inputs: the four existing orchestration sentence-source documents, owner-ask links spec and test, the orchestration reference, skill, authority/loop references, public guide, repository `AGENTS.md`, `plugins/vh-adlc/knowledge.md`, and the repository's Bun checker. Conventions resolve to `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
-- Proposed change: three required paragraphs in the Decision boundary and The brief sections, a matching orchestrate-skill entry instruction and public-guide paragraph. Reuse the checker's existing section and required-sentence logic, with positive and removal/relocation controls for all five paragraphs.
+- Proposed change: three required paragraphs in the Decision boundary and The brief sections, a matching orchestrate-skill entry instruction and public-guide paragraph. Reuse the checker's existing section and required-sentence logic, with positive and removal/relocation controls for all five paragraphs. Set the version in both plugin manifests to 0.57.11, because the plugin's guidance changes; no other manifest content changes.
 - Required checks: `bun test tests/vh-adlc/check.test.ts --test-name-pattern 'visible orchestration workers|workstream orchestration (reference|authority)|coordination operations|session hygiene follow-up after R-2'` and `bun test tests/vh-adlc/loop/owner-asks.test.ts`; compare the reduced-scope checker against unchanged main and candidate guidance. Read the native host worker list and ledger plus the assigned Git checkout root for observed visibility/identity evidence. Review the exact local source commit independently before publication.
 
 ## Evidence
@@ -79,6 +79,66 @@ The reviewer independently exported exact `b8b98b0c`, observed 34 focused checke
 
 Workstream [#179](https://github.com/michielvha/vh-adlc/issues/179) used the clarified procedure while the local candidate remained unpublished. The host created worker `01a287cb-8a11-7fc0-8142-2eecabe0c526` for issue #145. The worker's first turn reported its native identity, actual Git root `/Users/michielvh/.codex/worktrees/e1ec/investigate-orchestration-queue`, clean state, and exact public base `64c143b6a9e701ec51312c69cc52fc6e5e98117e`, then ended read-only waiting for readiness. The orchestrator checked the native sidebar group, verified the Git root and head independently, and recorded the matching issue and native session in the durable ledger before resuming the worker. After capacity was available, the orchestrator re-read the binding and repeated the local checkout check, then sent the ready message to that exact ID. Native readback showed the worker active and acknowledging the verified admission. The installed plugin remained 0.56.0, so this demonstrates the candidate procedure in the existing live workstream rather than an installed candidate release.
 
+### R-3
+
+Target: `3cc7f7b988668bb43b2aad05ea356b4c7490e3a5`
+Model: `gpt-6.2-sol` (from Codex's session log; the reply reported `unknown`)
+Isolation: procedural (private clone without a remote)
+
+The wording is unchanged. Only trailing spaces at line ends were removed, so that `git diff --check` passes.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `tests/vh-adlc/check.test.ts:725`
+EVIDENCE: Main's history-completeness test omits the newly superseded S-77 and S-86. In a disposable archive, I prevented the checker from retaining those two historical entries and appended both obsolete instructions under an unrelated heading. All 52 selected tests still passed. The two dynamically generated regression tests disappeared along with their inputs.
+PROPOSAL: Explicitly require both historical sentences in the history-completeness test and verify that the combined checker rejects them outside their original sections.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/orchestration-visible-workers.md:8`
+EVIDENCE: Commit `f880eca7` adds changes to both plugin manifests, which the Definition omits from its affected paths. Both manifests correctly advance from main's 0.57.3 to 0.57.4, with all other manifest content preserved.
+PROPOSAL: Record both manifests and the required package version adjustment in the maintenance scope.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/orchestration-visible-workers.md:11`
+EVIDENCE: The Definition requires observed native worker membership, ledger identity and checkout-root evidence. This review context exposes no native worker-list tool, and the dispatch prohibits accessing other checkouts. The historical observations in the record could therefore not be independently verified.
+PROPOSAL: Supply the retained native observations and checkout readbacks for independent verification.
+```
+
+Disposition:
+
+- F-01 applied. The history-completeness test now requires the former S-77 and S-86. Two further tests take each former sentence from `docs/specs/orchestration-session-hygiene.md`, append it to the real reference under another heading and require the checker to reject it. With a checker changed to drop those two history entries, the earlier tests all passed (35 tests) and the new version failed three tests. With a checker changed to search only each sentence's original section, both new tests failed.
+- F-02 applied. The Definition names both manifests and the version change, now 0.57.11.
+- F-03 applied. The original readbacks were found and are retained below.
+
+### Retained admission readback
+
+These values come from the original Codex session logs of the December 18 admission of the #145 worker. The home directory is shortened to `~`. Rows for other workers and all conversation text are left out. The logs stay on the owner's computer:
+
+- Orchestrator log: `rollout-2026-12-12T19-08-14-01a26b70-f5f8-7871-95a4-1318acc27cdc.jsonl`, SHA-256 `c736871e12b6fe571d2de60a393c010efff66df28be2d7d0117537d4ac237f3f`.
+- Worker log: `rollout-2026-12-18T07-16-33-01a287cb-8a11-7fc0-8142-2eecabe0c526.jsonl`, SHA-256 `97cc4fe1b467ee9cdc1fcd525a0b6046532c399ae802764792a6e2f7bcaef3b1`.
+
+In the table, "worker ID" is `01a287cb-8a11-7fc0-8142-2eecabe0c526`, "checkout" is `~/.codex/worktrees/e1ec/investigate-orchestration-queue` and "base" is `64c143b6a9e701ec51312c69cc52fc6e5e98117e`.
+
+| Time (UTC) | Log and line | Observation |
+| --- | --- | --- |
+| 06:16:33.141 | Worker, 1 | Session metadata: worker ID, checkout as working directory, base as commit |
+| 06:16:36.992 | Orchestrator, 30887 | Host worker list: worker ID, `active`, checkout, host `local` |
+| 06:16:37.654 | Worker, 22 | Worker's own `pwd` and `git rev-parse --show-toplevel`: checkout, both times; `HEAD`: base |
+| 06:16:42.308 | Orchestrator, 30893 | Orchestrator's own Git read: checkout root, base, detached `HEAD`, no changed files |
+| 06:16:43.897 | Worker, 34 | `CODEX_THREAD_ID` in the worker's environment: worker ID |
+| 06:17:27.788 | Orchestrator, 30940 | Host worker list: worker ID, `idle`, checkout. Sidebar section `vh-adlc workstream #179` contains the worker ID |
+| 06:21:30.645 | Orchestrator, 31049 | Repeated before readiness. Host worker list: worker ID, `idle`, checkout. Git read: checkout root and base |
+| 06:21:37.830 | Orchestrator, 31057 | Issue #179 ledger row: checkout, detached at `64c143b6`, worker ID, waiting for the ready message |
+| 06:21:44.004 | Orchestrator, 31059 | Ready message sent to the worker ID |
+
+The checkout no longer exists at that path, so the readback cannot be repeated live. The session logs are the evidence.
+
 ## State
 
-Local maintenance complete. Both independent review rounds and the live admission receipt are retained. The reviewed source paths and original Definition are unchanged. Publication and merge await separate authorization.
+R-3's findings are applied and wait for an independent review of the resulting commit. R-1 and R-2 stay as history. The branch is published as pull request [#386](https://github.com/michielvha/vh-adlc/pull/386); merging needs separate authorization.
