@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Being implemented on feat/follow-up-verdicts."
+status: draft
+status_description: "Back in draft: the owner shrank the scope on 2026-12-22 after the controls."
 issue: https://github.com/michielvha/vh-adlc/issues/198
 branch: feat/follow-up-verdicts
 goal: "Once the owner has decided a merged feature's Deferred entries, resume and ship do not ask about them again while the PR that records them is open, and one answer is enough to record them, also when no issue is filed."
