@@ -21,6 +21,17 @@ export GOTOOLCHAIN=local
 export GOWORK=off
 export GOPROXY=off
 export GOSUMDB=off
+# Go before 1.21 can't parse the patch version in go.mod, and its error doesn't say to upgrade.
+while read -r key value; do
+  if [[ $key == go ]]; then required=$value; fi
+done < "$plugin_root/go.mod"
+found=$(cd -- "$plugin_root" && "$go_cmd" version)
+found=${found#go version }
+found=${found%% *}
+if [[ $found == go[0-9]* ]] && ! printf '%s\n' "$required" "${found#go}" | sort -V -C; then
+  printf 'remote-gui needs Go %s or newer; found %s. Upgrade Go, then retry.\n' "$required" "$found" >&2
+  exit 1
+fi
 build_cache=${REMOTE_GUI_BUILD_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME or REMOTE_GUI_BUILD_CACHE is required}/.cache}/remote-gui/builds}
 if [[ $build_cache != /* || -L $build_cache ]]; then
   printf '%s\n' 'remote-gui build cache must be an absolute user-owned directory, without a symlink at that path.' >&2
