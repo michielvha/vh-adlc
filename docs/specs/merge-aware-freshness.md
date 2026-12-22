@@ -1,0 +1,264 @@
+---
+status: in-progress
+status_description: "Being implemented on fix/merge-aware-freshness."
+issue: https://github.com/michielvha/vh-adlc/issues/145
+branch: fix/merge-aware-freshness
+goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
+covers:
+  - internal/fresh/
+  - cmd/vh-adlc/fresh_inherited_test.go
+  - cmd/vh-adlc/testdata/golden/fresh.json
+  - docs/concepts/reviews-and-acceptance.md
+  - docs/concepts/statuses-and-gates.md
+  - docs/concepts/feature-documents.md
+  - docs/reference/compatibility.md
+  - docs/get-started/installation.md
+  - docs/reference/cli.md
+---
+
+# Plan: Merge-aware implementation review freshness
+
+`vh-adlc fresh` judges an implementation review against Git's own merge of the default branch into the reviewed
+commit. A covered path that equals that merge no longer makes the review stale; any difference from it does.
+
+## Context
+
+### Owner summary
+
+An implementation review goes stale when any file the feature covers differs from the reviewed commit. Merging
+main into the feature branch brings in other features' changes to shared files, so a finished feature needs
+another independent review for work it did not do. From the third review on, that also waits for your approval.
+This happened to Stackweaver's check-mode fix on 2026-12-22, while a client was waiting for it.
+
+After this change, `fresh` works out what Git would produce by merging main into the reviewed commit. A covered
+file that matches that result exactly is main's change and no longer makes the review stale. Everything else
+counts: a commit on the feature branch, an edit slipped into a merge commit, a conflict with main, and work merged
+from a branch that is not on main. `fresh` lists the files it left out, so nothing is hidden.
+
+In one case the rule is stricter than today. A merge that throws away main's change to a covered file now makes
+the review stale. Today it goes unnoticed, because the file still looks as it did when it was reviewed.
+
+There is no setting. The rule applies in every repository that uses the binary.
+
+The trade-off: when main and the feature both changed the same file and Git merges them without a conflict, no
+new review runs. Two such changes can still break each other, and the checks ship runs on the final commit are
+what catches that.
+
+The effect has limits. Replayed over 52 past review pairs in Stackweaver, the rule would have avoided one review
+completely and shortened the list of changed files in 22 others. The second incident you reported, the client
+catalogue (#1218), stays stale under this rule, because its branch had three changes of its own after the
+review.
+
+Not included: spec review freshness, guidance on what to list in `covers`, and what a repeated review looks at.
+A Git older than 2.38 keeps today's behavior.
+
+Nothing is implemented yet. A prototype gave the expected answer on both incidents. The one advisory review found
+three gaps and a nit, all fixed in this revision; the first version missed the thrown-away change above. The Test
+Plan lists the planned checks. Acceptance authorizes implementation on a feature branch. Opening the pull request follows the
+ship request already given; merging needs separate approval, and the release follows the merge.
+
+### Background
+
+**Harm.** A feature with a clean review pays for another review with no change of its own, on work about to
+ship, and waits for the owner from the third review on
+(`plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:98`). It does not heal: each later merge of the default branch
+can cause it again. Merging is the only way to bring that branch in, because a reviewed commit may not be
+rebased (`plugins/vh-adlc/references/authority.md:137`).
+
+**Simplest alternative without machinery.** Keep shared files out of `covers`, as
+[#145](https://github.com/michielvha/vh-adlc/issues/145) proposes. That would have avoided the check-mode
+review. It goes against the standard, which defines `covers` as every path whose change can affect the feature,
+and it cannot help with shared source files. This design adds one Git merge and one comparison to the function
+that already decides freshness, with no setting, so it beats that alternative.
+
+Current state:
+
+- `state` diffs the reviewed commit against `HEAD` for an implementation review and counts every changed covered
+  path except a version-only change (`internal/fresh/fresh.go:150`, `:197`, `:205`).
+- `defaultBranch` already resolves the ref the comparison needs: `origin/HEAD`, or the local default branch when
+  there is no remote (`internal/fresh/fresh.go:105`).
+- The binary supports Git 2.35 (`internal/gitcmd/gitcmd.go:20`). `CheckMinVersion` checks a higher floor for one
+  operation (`internal/gitcmd/gitcmd.go:112`).
+- The pinned conventions leave staleness to `vh-adlc fresh` (`conventions/feature-documents.md`, Conditions), so
+  they need no change.
+
+The [analysis](../internal/analysis/merge-inherited-review-staleness.md) holds both incidents, the replay and
+the rejected options.
+
+## Scope
+
+In scope:
+
+- Leaving inherited changes out of the covered changes of an implementation review, and so out of
+  `impl_review_fresh` in `gate` and `next`.
+- An `inherited` list in each review's state in the `fresh` output.
+- The public documentation of freshness and of the Git version it needs.
+
+Out of scope, by name:
+
+- Spec review freshness, which measures what the default branch changed on purpose.
+- Guidance on shared files in `covers`, the rest of #145.
+- The scope of a repeated implementation review.
+- A setting to turn the rule off.
+
+Not handled: a covered path the default branch renamed after the feature edited it counts whenever Git reports a
+conflict for it, because a conflict always counts.
+
+Not handled: a covered path that ends up exactly as the clean merge leaves it is inherited however it got there,
+for example when a later feature commit conflicts with the default branch and the resolution takes the default
+branch's version. Nothing the feature added to that path is left to review (R-1 F-01).
+
+Not handled: a change pushed directly to the default branch and then merged counts as inherited, because the
+default branch's own controls decide what lands there.
+
+## Design
+
+### Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Inherited change | A covered path whose mode and content at `HEAD` equal the clean merge of the reviewed commit and the default-branch commit the feature branch contains |
+
+### The rule
+
+For an implementation review with reviewed commit R, let D be the default branch's commit and M the merge base of
+`HEAD` and D.
+
+1. If R is reachable from D, or M is reachable from R, use today's comparison: every covered path that differs
+   between R and `HEAD` counts. In the first case the default branch may hold the feature's own later commits. In
+   the second the branch took nothing in.
+2. Otherwise compute the merge of R and M with `git merge-tree --write-tree`.
+3. A covered path counts when that merge reports a conflict for it, or when the merged tree and `HEAD` differ in
+   it.
+4. A covered path that differs between R and `HEAD` and does not count under step 3 is inherited. It is listed in
+   `inherited`.
+
+A version-only change between R and `HEAD` is left out first in both cases, as today. Every path that counts is
+reported as `covered-changed`. When its content still equals R's, the message says that the branch did not take
+the default branch's change to it.
+
+The rule compares content, so the shape of the history does not matter. A feature commit before or after the
+merge makes the path differ from the clean merge of R. So do an edit made while committing the merge, a dropped
+default-branch change and content from a branch that is not on D. The conflict list is read as well as the tree,
+because for some conflicts the tree holds one side's version unchanged.
+
+A file both sides changed is inherited when Git merges it cleanly. The analysis explains why the opposite choice
+would bring the problem back for shared files.
+
+### Running the merge
+
+`fresh` stays read-only:
+
+- Git writes the merge's objects to a temporary directory, set with `GIT_OBJECT_DIRECTORY`, with the repository's
+  own object directory as an alternate. The directory is removed before the command returns. A reviewer may run
+  `fresh` where the Git directory is write-protected.
+- `git merge-tree` runs merge drivers configured on the host. A driver is an arbitrary command, and its result
+  would depend on the machine. `fresh` replaces every configured `merge.<name>.driver` with `false` for this one
+  call, so a path that needs one is reported as a conflict and counts. It also sets `merge.renormalize=false`,
+  because renormalizing runs the host's clean filters.
+
+The new code lives in `internal/fresh`, in its own file, and uses the existing `gitcmd.Git` with extra
+environment entries.
+
+### When the merge is not available
+
+Today's comparison applies when Git is older than 2.38, when `HEAD` and D have no merge base or more than one,
+when the temporary directory cannot be created, or when `git merge-tree` exits with anything but 0 or 1. The
+answer stays `answered`; a stale verdict is the safe one, and the finding for each path already says what to look
+at.
+
+If the local copy of D is behind what the branch merged, the newer changes count. The operations fetch D before
+they call `fresh` (`docs/reference/cli.md`).
+
+### Output
+
+`State` gains `inherited`, the sorted paths left out, always present and `[]` when empty. It is always empty for a
+spec review. No finding code, setting or exit code changes.
+
+### Concurrency, release and rollback
+
+`state` resolves every commit once before comparing, so a concurrent fetch cannot mix two versions of D. There is
+no stored state: each run computes its answer from Git, so upgrading or rolling back the binary only changes the
+next answer. The change ships in the `vh-adlc` binary by the normal release and lock workflows after merge.
+
+## Acceptance Criteria
+
+- [ ] AC-01: After a feature branch merges the default branch without conflicts and without other changes, its implementation review stays current even though the merge changed covered paths, including a covered path both sides had changed, and `vh-adlc fresh` lists those paths under `inherited`.
+- [ ] AC-02: After a merge of the default branch, a covered path makes the implementation review stale when its content at `HEAD` differs from the clean merge of the reviewed commit and the merged default-branch commit, or when that merge has a conflict in it. This holds for a feature commit before or after the merge, an edit made inside the merge commit, a dropped default-branch change, a conflict resolved to new text or to either side, and content merged from a branch that is not on the default branch.
+- [ ] AC-03: When the reviewed commit is already on the default branch, every later change to a covered path makes the implementation review stale.
+- [ ] AC-04: With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
+- [ ] AC-05: `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
+- [ ] AC-06: Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
+- [ ] AC-07: On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
+- [ ] AC-08: The public documentation says which merged changes leave a review current, which still make it stale, what `inherited` lists, and that this needs Git 2.38, using "inherited" as the glossary defines it.
+
+## Test Plan
+
+| Criterion | Proof |
+| --- | --- |
+| AC-01 | `TestInheritedChanges` in `internal/fresh`: a clean merge changing one covered file only on main and one on both sides, each listed in `inherited`, review current; `TestFreshInherited` in `cmd/vh-adlc` runs the built command on the same history and checks its JSON, and that `gate complete` does not name `impl_review_fresh` |
+| AC-02 | `TestFeatureSideChanges` in `internal/fresh`: one case each for a feature commit between the review and the merge, a feature commit after the merge, an edit inside the merge commit, a merge commit that restores the reviewed version of a path main changed, a conflict resolved to new text, to the feature's side and to main's side, and a merged sibling branch. Each case expects `covered-changed` for that path and still lists the untouched merged path as inherited |
+| AC-03 | `TestReviewedCommitOnDefaultBranch` in `internal/fresh`: the reviewed commit is pushed to the default branch, a covered path changes there, and the review is stale |
+| AC-04 | `TestMergeUnavailable` in `internal/fresh`: a `git` wrapper on `PATH` reporting 2.37, a wrapper whose `merge-tree` exits 128, and a criss-cross history; each answers and counts the path |
+| AC-05 | `TestMergeLeavesNoTrace` in `internal/fresh`: with the object directory read-only and `TMPDIR` set to an empty directory, the clean merge is still inherited, the list of object files is unchanged and `TMPDIR` is empty; a configured driver and, with `merge.renormalize=true`, a configured clean filter that would each create a marker file create none, and the driver's path counts |
+| AC-06 | The existing `internal/fresh` tests pass unchanged; the golden `fresh.json` shows `inherited` as `[]` in both states |
+| AC-07 | Manual procedure: in a scratch clone of Stackweaver, check out `b899879ec` and then `5e80eb861`, set the origin default-branch ref to `7f0ff10b5` and then `bfd2c182d`, run the built binary's `fresh` on each feature document, and compare with the two tables in the analysis |
+| AC-08 | Read the six documentation pages in `covers` against the Design and the glossary, and search `docs/concepts`, `docs/reference`, `docs/get-started` and `docs/user-guides` for any other statement about covered changes or the required Git version |
+
+## Tasks
+
+- [ ] T1 `internal/fresh/fresh.go`, `cmd/vh-adlc/testdata/golden/fresh.json` - every review state carries `inherited`, `[]` when empty; the golden `fresh` case passes after failing on the missing field, and the existing `internal/fresh` tests pass unchanged (AC-06)
+- [ ] T2 `internal/fresh/inherited.go`, `internal/fresh/fresh.go`, `internal/fresh/inherited_test.go` - the clean-merge comparison with its guard for a reviewed commit already on the default branch; `TestInheritedChanges`, `TestFeatureSideChanges` and `TestReviewedCommitOnDefaultBranch` pass after the first two fail on today's comparison (AC-01, AC-02, AC-03)
+- [ ] T3 `internal/fresh/inherited.go`, `internal/fresh/inherited_test.go` - temporary object storage, no host commands and the fallback to today's comparison; `TestMergeLeavesNoTrace` and `TestMergeUnavailable` pass, each guard seen failing when it is removed (AC-04, AC-05)
+- [ ] T4 `cmd/vh-adlc/fresh_inherited_test.go` - `TestFreshInherited` runs the built command's `fresh` and `gate complete` on a merged history and passes (AC-01)
+- [ ] T5 `docs/concepts/`, `docs/reference/`, `docs/get-started/installation.md` - the six pages in `covers` state the rule and Git 2.38, and a search of the public docs finds no contradicting statement (AC-08)
+- [ ] T6 `docs/specs/merge-aware-freshness.md` - the two Stackweaver merges replayed with the built binary, with the results recorded as evidence (AC-07)
+
+## Open Questions
+
+None.
+
+## Review Log
+
+| Date | Review | Kind | Commit | Model | Isolation | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `a6516406` | claude-opus-5-6 | procedural | 3 should-fix, 1 nit. Run by the host reviewer: the configured Codex route failed because `gpt-6.2-sol` was not available to the account, and the owner's fallback holds while vh-adlc#378 is open |
+| 2026-12-22 | R-1 | spec | `1c9e719a` | n/a | n/a | accepted by owner |
+
+### R-1
+
+TARGET: a65164060857730a523e5cc063f00b5e6ef3d0b8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02; Test Plan AC-02 row; Design, The rule (step list, step 3, and the paragraph after it); Context, Owner summary; frontmatter goal
+EVIDENCE: AC-02 says a conflict resolved by hand, "including to one side's version", and an edit made inside the merge commit make the review stale. A correct implementation of The rule does not do that in three cases, each reproduced in a scratch repository with Git 2.56.0. (1) A conflict in `f` resolved to the feature's side: `f` at `HEAD` equals `f` at R, so `git diff R HEAD` does not list it. Design says the changed paths "are found as today", so the conflict list is never consulted for `f` and nothing counts. (2) A clean merge where the merge commit restores the feature's old `g` and so drops main's change: `g` equals R, is not listed, and nothing counts. (3) R, then a feature commit to `f`, then a merge that conflicts in `f` and is resolved to main's side: the merge of R and M is clean for `f` and equals `HEAD`, so `f` is listed as inherited although a person resolved a conflict in it. The Test Plan case "a conflict resolved to one side" passes for main's side with the feature edit already in R, and fails a correct implementation for the feature's side.
+PROPOSAL: Limit AC-02 to a covered path whose content at `HEAD` differs from both the reviewed commit and the clean merge, plus a conflict in the merge of R and M resolved to the default branch's version. Say in Design that a path ending at its reviewed content does not count, as today, and that a path ending at the clean merge's content is inherited however it got there, then name the side in the Test Plan case and align the Owner summary's "a conflict resolved by hand". If dropping main's change should count, Design needs a further step that also examines paths equal to R.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02; Test Plan AC-02 row
+EVIDENCE: The criterion lists "a commit after the merge" and the test lists "a later commit". Neither covers a feature commit made after the review and before the merge. That is what happened to `backend/internal/apiclient/client.go` in the second incident (`0fd27751a`, the first parent of merge `5e80eb861`). In a scratch repository, a wrong implementation that compares `HEAD` with the merge of the merge commit's own two parents reported nothing for such a commit, while the merge of R and M reported the path. That wrong implementation would hide unreviewed feature work, and only the one-time manual AC-07 procedure would notice.
+PROPOSAL: Change AC-02 to "a commit on the feature branch before or after the merge" and add the before-the-merge case to `TestFeatureSideChanges`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: frontmatter covers; Scope (public documentation item); Acceptance Criteria AC-08; Test Plan AC-08 row
+EVIDENCE: Two other public pages state the rule this feature changes, and neither is in `covers` or the AC-08 proof. `docs/concepts/statuses-and-gates.md:77-79` says an implementation review "also goes stale when a `covers` path changes after it, unless the change is a version bump", which becomes false. `docs/concepts/feature-documents.md:61-62` says "A covered change on the feature branch makes the implementation review stale", which a reader cannot apply to a merge. `docs/reference/compatibility.md:130` also says the other commands need Git 2.35, with no mention of the 2.38 this rule needs. AC-08 could be ticked while the gates page contradicts the binary.
+PROPOSAL: Add `docs/concepts/statuses-and-gates.md`, `docs/concepts/feature-documents.md` and `docs/reference/compatibility.md` to `covers` and to the AC-08 proof.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Running the merge
+EVIDENCE: The section disables merge drivers because a driver is an arbitrary host command whose result depends on the machine. Drivers are not the only such command. With `merge.renormalize=true` and a configured `filter.<name>.clean`, `git merge-tree --write-tree` ran the filter command in a scratch repository (Git 2.56.0, marker file created). Few users set this, and the filter is their own configuration.
+PROPOSAL: Pass `-c merge.renormalize=false` on the same call and say so in the bullet.
+
+## Sources
+
+- [git-merge-tree](https://git-scm.com/docs/git-merge-tree): what `--write-tree` returns, and its exit codes 0 and 1.
+- [Git 2.38 release notes](https://github.com/git/git/blob/v2.38.0/Documentation/RelNotes/2.38.0.txt): the release that
+  added this mode.
