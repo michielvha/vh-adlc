@@ -63,6 +63,7 @@ type computer struct {
 	d        *doc.Doc
 	base     []byte
 	head     string
+	branch   string // the default branch's commit
 	findings []report.Finding
 	// declarations caches each commit's freshness declaration; nil means
 	// none applies, either absent or invalid.
@@ -87,6 +88,7 @@ func Compute(ctx context.Context, g gitcmd.Git, d *doc.Doc) (*Result, []report.F
 	if err != nil {
 		return nil, nil, &Error{Code: report.CodeDefaultBranchUnknown, Message: fmt.Sprintf("%s does not resolve to a commit", baseRef)}
 	}
+	c.branch = baseSHA
 	if res.SpecReview, err = c.state(rules.KindSpec, baseSHA); err != nil {
 		return nil, nil, err
 	}
@@ -149,7 +151,8 @@ func (c *computer) add(code, path, format string, a ...any) {
 // state answers one review's freshness. A non-empty base, the default
 // branch's commit, measures covered drift on the default branch since the
 // reviewed commit's merge base with it (spec reviews); an empty one measures
-// covered changes from the reviewed commit to HEAD (implementation reviews).
+// covered changes from the reviewed commit to HEAD, leaving out what the
+// default branch brought in (implementation reviews).
 func (c *computer) state(kind, base string) (State, error) {
 	s := State{Reasons: []string{}, VersionOnly: []string{}, Inherited: []string{}}
 	rv := c.d.LatestReview(kind)
@@ -202,18 +205,34 @@ func (c *computer) state(kind, base string) (State, error) {
 		return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("diffing covered paths: %v", err)}
 	}
 	exempt := intersect(c.declaration(reviewed), c.declaration(current))
+	changed := c.covered(gitcmd.SplitZ(out))
 	var paths []string
-	for _, p := range c.covered(gitcmd.SplitZ(out)) {
+	for _, p := range changed {
 		if e, ok := exempt[p]; ok && c.mode(from, p) == c.mode(to, p) && e.versionOnly(c.blob(from, p), c.blob(to, p)) {
 			s.VersionOnly = append(s.VersionOnly, p)
 			continue
 		}
 		paths = append(paths, p)
 	}
+	if base == "" {
+		if off, ok := c.offCleanMerge(reviewed); ok {
+			counted := slices.DeleteFunc(c.covered(off), func(p string) bool { return slices.Contains(s.VersionOnly, p) })
+			for _, p := range paths {
+				if !slices.Contains(counted, p) {
+					s.Inherited = append(s.Inherited, p)
+				}
+			}
+			paths = counted
+		}
+	}
 	if len(paths) > 0 {
 		s.Stale = true
 		s.Reasons = append(s.Reasons, code)
 		for _, p := range paths {
+			if !slices.Contains(changed, p) {
+				c.add(code, p, "%s review %s: covered path %s did not take the default branch's change to it", kind, rv.ID, p)
+				continue
+			}
 			c.add(code, p, "%s review %s: covered path %s %s", kind, rv.ID, p, what)
 		}
 	}
