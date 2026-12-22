@@ -1,0 +1,59 @@
+---
+issue: https://github.com/michielvha/vh-adlc/issues/378
+---
+
+# Maintenance: reject a false "page not cached" stop
+
+## Definition
+
+Outcome: on the command review route, a reviewer's `PAGE NOT CACHED: <page>` reply counts as a missing page
+only when the route itself cannot read that page in the docs cache. When the route can read it, the review
+stays `pending`, because there are no records to store, with a reason that rejects the claim and says to run
+the review again. The prompt names the exact path of the first page to read and allows the stop line only
+after a failed read ([issue #378](https://github.com/michielvha/vh-adlc/issues/378)).
+
+Preserved contract: the [review protocol](../../../plugins/vh-adlc/references/review-protocol.md) (Routes).
+Every outcome other than `ready` is `pending` and stores nothing. A page that is absent or unreadable leaves
+the review pending with its existing reason. A record that quotes the stop line is still a record. No
+command flag, stored format, permission or process boundary changes.
+
+Task base: `a670e7554028fa50d1a1b449dc8fafd3a1d385e1`.
+
+Affected paths:
+
+- `plugins/vh-adlc/scripts/loop/pages.ts`: `readablePage`, also used by the check before launch
+- `plugins/vh-adlc/scripts/loop/review-route.ts`: `parseReply` returns the page, `runReviewRoute` checks it
+- `plugins/vh-adlc/scripts/loop/cli.ts`: the prompt lines and the cache directory passed to the route
+- `plugins/vh-adlc/references/review-protocol.md`: the Routes paragraph
+- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: 0.57.2 to 0.57.7, the
+  version the orchestrator assigned
+- `tests/vh-adlc/loop/review-route.test.ts` and `tests/vh-adlc/loop/cli.test.ts`
+- this record
+
+Verification inputs: those files and the test files named under Required checks.
+
+Proposed change: the check before launch reads each page instead of testing that its path exists. After a
+stop, the route reads the page the reviewer named, by page path or by absolute path inside the cache. A path
+outside the cache never rejects a claim. The route does not start the reviewer a second time by itself.
+
+Required checks: `bun test tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/cli.test.ts
+tests/vh-adlc/loop/pages.test.ts tests/vh-adlc/loop/lenses.test.ts tests/vh-adlc/loop/review-scope.test.ts
+tests/vh-adlc/loop/plugin-version.test.ts tests/vh-adlc/loop/model-free.test.ts tests/vh-adlc/check.test.ts
+--timeout 60000` passes on macOS outside any sandbox. The full plugin checker runs in CI on the pushed commit.
+
+## Evidence
+
+Observed 2026-12-22 on the owner's Mac.
+
+Failing first, at the task base with the new tests only: `review-route.test.ts` and `cli.test.ts`, 104 pass,
+5 fail. The route repeated the reviewer's claim for a readable page, named by page path and by absolute path;
+`parseReply` returned no page; the review command started the reviewer although a required page was
+unreadable; and the review command passed on a false claim. The tests for an absent page, an unreadable page
+named in a stop, a path outside the cache and a quoted stop line passed there already and guard existing
+behaviour.
+
+## Reviews
+
+## State
+
+Review pending: the independent review has not run yet.

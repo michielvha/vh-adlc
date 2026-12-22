@@ -2,9 +2,9 @@
 // reads every page the repository routes it to from the binary's cache and stops at the first one it
 // cannot read. A command-route reviewer often cannot fetch, so the dispatching operation caches the
 // pages first, and a review whose pages cannot be cached stays pending without starting the reviewer.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, posix } from "node:path";
+import { join, posix, resolve, sep } from "node:path";
 
 const PAGE = /\b(?:conventions|guides|knowledge)\/[A-Za-z0-9._-]+\.md\b/g;
 /** A Markdown link's target, with an optional title: `[text](target "title")` or `[text](<target>)`. */
@@ -36,6 +36,13 @@ function cachedPage(revision: string, page: string): string {
   try { return readFileSync(join(docsCache(revision), page), "utf8"); } catch { return ""; }
 }
 
+/** The path of `page` under the docs cache directory `dir` when it can be read there; `page` may already be that path. */
+export function readablePage(dir: string, page: string): string | undefined {
+  const path = resolve(dir, page);
+  if (!path.startsWith(`${resolve(dir)}${sep}`)) return undefined;
+  try { readFileSync(path); return path; } catch { return undefined; }
+}
+
 /**
  * The pages named by AGENTS.md at the reviewed commit and by the docs revision's own AGENTS.md, plus the base
  * pages. The docs AGENTS.md also routes through its Markdown links, root pages such as README.md included, and a
@@ -53,7 +60,7 @@ export function reviewPages(repo: string, commit: string, revision: string): str
 
 /** Caches every review page at `revision`; returns the pages still missing afterwards. */
 export function cacheReviewPages(input: { repo: string; commit: string; revision: string; binary: string; pluginPin: string }): { pages: string[]; missing: string[]; reason?: string } {
-  const missingNow = (pages: string[]) => pages.filter(page => !existsSync(join(docsCache(input.revision), page)));
+  const missingNow = (pages: string[]) => pages.filter(page => !readablePage(docsCache(input.revision), page));
   let pages = reviewPages(input.repo, input.commit, input.revision);
   if (missingNow(pages).length === 0) return { pages, missing: [] };
   const fetch = (wanted: string[]) => {
