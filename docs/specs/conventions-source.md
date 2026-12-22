@@ -234,3 +234,48 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `762ff836` | gpt-6.2-sol | procedural | 6 should-fix |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Plugin scripts and instructions; AC-05; Test Plan AC-05
+EVIDENCE: `plugins/vh-adlc/scripts/loop/pages.ts:58` returns immediately when all dispatched pages are cached, before checking the resolved source. The existence of a separate cache directory does not prevent a review from using an incorrect source whose pages were cached earlier. Furthermore, the knowledge call at line 60 reads the current checkout rather than the reviewed commit.
+PROPOSAL: Verify the dispatched source against the declarations at the reviewed commit regardless of cache availability. Test mismatches with both caches populated and with different declarations at HEAD and the reviewed commit.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Plugin scripts and instructions; Acceptance Criteria; Test Plan AC-05
+EVIDENCE: `plugins/vh-adlc/scripts/loop/cli.ts:171` and `:178` trust the supplied `--docs-revision`. Changing the cache path alone still allows skip and delivery decisions against an unrelated cached convention. The criteria do not require these commands to reject a source mismatch.
+PROPOSAL: Require both commands to verify the source identity before making their decisions. Test correct and mismatched source identities with different delivery policies already cached.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Current state; covers; Design, Plugin scripts and instructions; Acceptance Criteria
+EVIDENCE: `plugins/vh-adlc/scripts/triage/controller.ts:155-169` independently collects engineering pages for confined triage using the default cache layout. This third cache reader is absent from the design and covers. A custom source can therefore resolve successfully while triage fails or receives unrelated cached pages.
+PROPOSAL: Include the triage engineering-page collector in the source-aware cache changes and prove that its exported pages match the resolved source.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-01 and AC-05
+EVIDENCE: The binary integration proof requires each command to report the declared repository. The native review proof requires records and a prompt naming that source. Both checks can pass while the command or reviewer applies the default rules.
+PROPOSAL: Use distinguishable rules that produce different observable gate decisions and review findings. Assert those decisions and findings through the normal command and reviewer routes.
+
+FINDING: F-05
+KIND: judgement
+SEVERITY: should-fix
+WHERE: Scope; Design, Resolution and failure; AC-06
+EVIDENCE: `plugins/vh-adlc/references/security-settings.md:3-7` explicitly delegates repository security policy to a fixed vhco-pro/docs convention. This conflicts with the promise that every operation follows the declared source, while the design also preserves plugin-owned permissions.
+PROPOSAL: Define whether repository security policy follows the declared conventions source or remains a fixed plugin policy. Document and verify that boundary.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Resolution and failure; AC-03; Test Plan AC-03
+EVIDENCE: `internal/report/report.go:46-49` assigns `malformed` exit code 3, contradicting the introduction to the failure table. The cited stopping procedure in `plugins/vh-adlc/references/loop.md:114-116` also omits malformed knowledge results. AC-03 has no proof for an unusable rules block.
+PROPOSAL: Specify the correct exit codes, require operations to stop on malformed convention rules, and add an unavailable or unsupported rules-block scenario to the proof.
