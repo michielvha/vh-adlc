@@ -595,6 +595,18 @@ test("dated-layout fix proposals retain per-finding history without a permanent 
 });
 
 
+test("a dated fix that finds an OPEN finding still present keeps its evidence note without a status marker",()=>{
+ const f=fixture();projects.push(f);f.write("docs/audit.md","## How this audit was performed\nHistorical pass.\n\n"+ledger);const base=f.commit(),config=loadSettings(f.root);
+ const snap=captureSnapshot(config,{mode:"fix",ids:["AUD-001"],baseline:base,scope_baseline:base,artifact_root:f.artifacts,required_checks:{"AUD-001":["unit"]}});
+ const row=terminal(f,snap);row.verdict="STILL_PRESENT";row.reason="Original scenario still reproduces.";row.checks[0].exit_code=1;
+ const document={schema_version:1,snapshot_digest:snap.digest,assessments:[row]};
+ const candidate=createLedgerCandidate(config,snap,{document,at:"2026-11-03",run_id:"still-open",provisional:true});
+ expect(candidate.bytes).toContain("| AUD-001 | High | Incorrect result | OPEN |");
+ expect(candidate.bytes).toContain("<!-- audit-run:still-open:AUD-001 -->");expect(candidate.bytes).toContain("⚠️ **STILL_PRESENT** (previous recorded state: OPEN).");
+ expect(candidate.bytes).not.toContain("audit-status:still-open");
+ expect(validateFrozenFixCandidate(config,snap,candidate,document)).toBe(true);
+});
+
 test.each(["assessment-only","authored-repair"] as const)("a dated %s fix recorded FIXED retains its new provenance",disposition=>{
  const f=fixture();projects.push(f);
  const original="## How this audit was performed\nHistorical pass.\n\n"+ledger.replace("| Incorrect result | OPEN |","| Incorrect result | FIXED |");

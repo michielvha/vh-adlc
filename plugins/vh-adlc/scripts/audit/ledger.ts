@@ -96,7 +96,8 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
       "Scenario: " + safe(row.reason), "Evidence: " + row.evidence.map(e => safe(e.path + (e.line === undefined ? "" : ":" + e.line) + "#" + e.symbol)).join(", "),
       "Checks: " + row.checks.map(c => safe(c.name + " exit " + c.exit_code)).join(", "),
       "Residuals: " + (row.residuals.map(safe).join("; ") || "none recorded"), "");
-    if (finding.recorded_status !== row.verdict) {
+    // The dated layout treats an OPEN finding that is still present as unchanged; the minimal one records the new status.
+    if (datedLayout ? !unchangedState(finding.recorded_status, row.verdict) : finding.recorded_status !== row.verdict) {
       const current = `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`;
       if (rendering === "before-0.57.3") {
         if (datedLayout) lines.splice(finding.entry_lines[0], 0, "", current, "");
