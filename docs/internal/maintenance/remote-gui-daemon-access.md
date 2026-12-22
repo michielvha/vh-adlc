@@ -215,6 +215,13 @@ The same job passed `go build`, `go test -race ./...` (`internal/session` in 115
 (0 issues), `go mod tidy -diff`, `bun test tests/remote-gui` (11 pass, 47 skip, 0 fail), the phone test and
 the four browser suites (13 pass). It ran the daemon test as first written, before R-1's F-02.
 
+CI run [50980244383](https://github.com/michielvha/vh-adlc/actions/runs/50980244383) at
+`531cd0de9580f752ce7716308dd0ccbbe5a78037` passed every job with the corrected test: the amd64 result for
+`internal/session` (115.4 s). The two browser runs took 207.1 s and 326.3 s.
+
+Main was merged into the branch after that run. In the verification inputs it brought one change to
+`tailnet_integration_test.go`, in another test, and an environment variable for the `checker` job.
+
 ## Reviews
 
 ### R-1
