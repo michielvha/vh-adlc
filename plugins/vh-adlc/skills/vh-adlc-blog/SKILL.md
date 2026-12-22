@@ -1,6 +1,6 @@
 ---
 name: vh-adlc-blog
-description: Draft, revise or review public-facing product copy and articles using project evidence and the adopter's voice. Use for launch announcements, forum posts, community replies, public install and recovery guides, support instructions and social drafts. Rehearse the actions readers are asked to take. Drafting only.
+description: Draft, revise or review public-facing product copy and articles using project evidence and the adopter's voice. Use for launch announcements, forum posts, community replies, public install and recovery guides, support instructions and social drafts, and for a requested discoverability review of an article. Rehearse the actions readers are asked to take. Drafting only.
 ---
 
 # vh-adlc-blog
@@ -31,6 +31,10 @@ and names the missing assets; a Markdown-only inspection is never called a rende
 The handoff names each treatment placed on its own line with the point it serves,
 and quotes every entry of the editor's last `Presentation repairs` line, marked
 `applied` or `open`, as `references/blog.md` shows; a summary never replaces them.
+
+When the request or the adopter's instructions ask for discoverability or content SEO
+on an article, also run Article discoverability in `references/blog.md` and give the
+editor the opt-in and the reader questions.
 
 Dispatch the prose and presentation editor at `agents/vh-adlc-blog-editor.agent.md`
 without parent history, as `references/blog.md` says, with the original or source
