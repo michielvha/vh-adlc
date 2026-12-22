@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 78d56ca0 after advisory review R-1; tasks written; ready to build."
+status: in-progress
+status_description: "Being built on feat/orchestration-cleanup-rules."
 issue: https://github.com/michielvha/vh-adlc/issues/167
+branch: feat/orchestration-cleanup-rules
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
 covers:
   - plugins/vh-adlc/references/orchestrate.md
