@@ -1,11 +1,12 @@
 ---
 status: draft
-status_description: "Draft with the smaller scope; its one advisory review is pending."
+status_description: "Draft with the smaller scope, reviewed once with the findings applied; waits for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
+  - plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md
   - plugins/vh-adlc/references/authority.md
   - tests/vh-adlc/proportional-review.test.ts
   - tests/vh-adlc/scenarios/run.ts
@@ -22,119 +23,85 @@ entries, and the owner's one answer about issues covers recording the rest.
 
 ### Owner summary
 
-After a feature merges, ship goes through what the feature deferred. It drops each item or proposes an issue for it,
-and records the verdicts in a small docs PR. The instructions contradict each other on who allows that PR. Ship says
-drops are recorded without approval. The authority table says the branch, push and PR need your approval. So when
-everything is a drop, or you decline every issue, the text does not say whether ship may record it
-([#199](https://github.com/michielvha/vh-adlc/issues/199)).
+After a feature merges, ship reviews what the feature deferred, drops each item or proposes an issue for it, and
+records the verdicts in a small docs PR. Two instructions disagree on who allows that PR: ship says drops need no
+approval, the authority table says the PR needs yours
+([#199](https://github.com/michielvha/vh-adlc/issues/199)). After this change both say:
 
-After this change both say the same:
+- **Only drops:** your ship request is enough. Ship opens the docs PR without asking and links it. Your approval to
+  merge the feature's PR counts too, because ship runs this review right after that merge.
+- **Something to file:** ship asks once. Your answer also covers recording, so "file none" is a complete answer. An
+  item you do not pick is recorded as declined.
+- **No:** if you refuse recording, or forbid pushing, nothing is filed or written.
 
-- When every open item is a drop, your ship request is enough. Ship records them in the docs PR without asking and
-  gives you the link. The PR is where you can object.
-- When there is at least one item to file, ship asks one question. Your answer also covers recording, so "file none"
-  is a complete answer. An item you do not pick is recorded as declined.
-- If you refuse recording, or your ship request forbids pushing, nothing is filed or written.
+By accepting, you agree that a docs PR with drops can appear that you were not asked about. In return, such a PR always
+needs your own approval to merge, also in a repository that lets verified changes merge by themselves. Filing an issue
+always needs your yes.
 
-Filing any issue still needs your yes, and merging the docs PR keeps its own approval.
+This replaces the wider version you accepted at `549ec7bb`. Its rule to read an open docs PR first
+([#198](https://github.com/michielvha/vh-adlc/issues/198)) is left out, because Claude Opus 5.6 already did that in all 9
+control sessions that met one. No other model was tested.
 
-This is smaller than the version you accepted at `549ec7bb`. That one also told ship and resume to read an open docs
-PR first ([#198](https://github.com/michielvha/vh-adlc/issues/198)). In control runs on the unchanged instructions, Claude
-Opus 5.6 did that by itself in all 9 sessions that met such a PR, so the rule is left out. It also changes your
-earlier choice for drops: ship no longer asks about them, because you want fewer questions.
-
-The limit: only Opus 5.6 on Claude Code was tested. Another model might still repeat settled questions.
-
-The planned proof is text checks and two agent scenarios against a fake GitHub. None has run on the new text, and the
-one advisory review of this version is pending. Acceptance authorizes the change on the feature branch and those runs on
-the existing subscription. Merging and releasing need separate approval.
+The planned proof is text checks and two agent scenarios; none has run on the new text. The one review of this version
+found five gaps, all fixed here. Acceptance authorizes the change on its feature branch and those runs on the existing
+subscription. Merging and releasing need separate approval.
 
 ### Background
 
-**Harm.** A contradiction about permission has two bad outcomes: an agent publishes without the owner's approval, or it
-leaves the verdicts unrecorded and asks again on the next run. It affects every owner whose review files no issue. It
-does not heal, because the text stays as it is.
+**Harm.** Either an agent publishes without the owner's approval, or it leaves verdicts unrecorded and asks again.
+The text does not fix itself. The simplest answer is to change the passages, without a command, setting or stored state.
 
-**Simplest alternative without machinery.** Change the two passages, which is this design. It adds no command, setting
-or stored state.
+**Current text**, at `64899672`: ship records drops without approval, yet ties the branch, push and PR to the answer
+about issues (`plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:169-172`). The authority table allows recording only after
+the owner's one approval (`plugins/vh-adlc/references/authority.md:30`). It also names every follow-up verdict PR as one
+that may merge without the owner in a repository that opted in (`:103-104`).
 
-**Current text**, at `64899672`:
+**Controls** on that text with claude-opus-5-6 on 2026-12-22, recorded in
+`tests/vh-adlc/evidence/claude-code/S17.followup.controls.md` and `S17.followup.merged.control.md` beside it. No session
+asked again about a verdict on an open docs PR: 7 met a partly recorded one and 2 a fully recorded one. The runs with the
+partly recorded PR were cut short by a fault in the test runner, so only their replies count. With a drop as the only
+entry, ship pushed and opened the PR before any answer. Ship offered "file none" as a reply, but no run gave it.
 
-- Ship says drops are recorded without approval, and in the same step ties the branch, push and PR to the answer about
-  which issues to file (`plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:169-172`).
-- The authority table gives recording only to the owner's one approval in that review
-  (`plugins/vh-adlc/references/authority.md:30`).
-
-**What the controls showed.** They ran on the unchanged instructions with claude-opus-5-6 on 2026-12-22.
-`S17.followup.controls.md`, `S17.followup.settled.md`, `S17.followup.one-drop.md` and
-`S17.followup.merged.control.md` in `tests/vh-adlc/evidence/claude-code/` hold the results.
-
-| Case | Result |
-| --- | --- |
-| The open docs PR records every verdict | Resume and ship linked it and asked nothing about the entries |
-| The open docs PR records some verdicts | All 7 sessions asked only about the entries still pending there |
-| The only entry is a drop | Ship pushed the branch and opened the PR in its first turn, before any answer |
-| Several entries, no issue wanted | Ship offered "file none" or "file neither" and said it covers recording. No run gave that answer |
-
-The third row is the contradiction in practice: ship followed its own sentence and passed over the authority table. The
-runs with a partly recorded PR were cut short by a fault in the test runner, so they count only for the replies they
-produced.
-
-**Earlier scope.** The owner accepted a wider version at `549ec7bb` and shrank it on 2026-12-22. AC-01 to AC-05 and
-AC-07 belonged to that version and are retired. The branch still holds its text; the tasks remove what is out of scope.
+**Earlier scope.** AC-01 to AC-05 and AC-07 belonged to the version accepted at `549ec7bb` and are retired. The branch
+still holds that version's text until the tasks remove it.
 
 ## Scope
 
-In scope: the "Ask once" step of ship's follow-up review, the authority row for recording that
-review, and the checks for them.
+In scope: ship's follow-up review, the authority rows for recording and merging it, and their checks. Ship's step that
+reads an open PR first, resume's follow-up section, `docs/concepts/feature-documents.md` and
+`docs/reference/operations.md` return to their text at `64899672`.
 
-Out of scope: a written rule to read verdicts from an open follow-up PR first, in ship or resume; the documentation
-pages, which stay correct as they are; who may merge the docs PR; the verdict forms, issue previews and labels; the
-`vh-adlc` binary and the convention pin.
+Out of scope: a written rule to read verdicts from an open follow-up PR first, the verdict forms, issue previews and
+labels, the `vh-adlc` binary and the convention pin.
 
-Not handled: agents and models other than Claude Opus 5.6 on Claude Code, which were not tested. They follow the same
-text, and a repeated question costs the owner an answer.
+Not handled: agents and models other than Claude Opus 5.6 on Claude Code, which were not tested. A repeated question
+costs the owner an answer.
 
 Not handled: two sessions running the follow-up review on one feature at the same time, which ship already accepts as
 a limit (`plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:193-194` at `64899672`).
 
 ## Design
 
-### Every pending entry is a drop
+**Only drops.** When every pending entry is a drop, ship records them on `docs/follow-up-<slug>`, opens or updates the PR
+and asks nothing about recording. It shows each drop with its reason, links the PR, and says that merging needs the
+owner's approval and that they can object there or in the session. The grant comes from an explicit ship request, or from
+the owner's approval to merge the feature's PR when ship reaches this review right after that merge. "Continue", a
+resume, an issue's text or a contract-verified merge gives none of it; without a grant ship asks.
 
-The explicit ship request covers recording. Ship shows the drops with their reasons, records them on
-`docs/follow-up-<slug>`, opens or updates the PR, and asks nothing about recording. Its report links the PR, says that
-merging waits for the owner's approval, and says that the owner can object there or in the session.
+**A gap or follow-up.** Ship asks one question before it changes anything. It says that the answer approves recording
+all shown verdicts in a docs PR, and that an item the owner does not select is recorded as not filed (owner declined).
+The replies are: record and file the named entries, record and file none, do not record. "File none" therefore approves
+recording, and ship does not ask twice. An answer that settles neither is asked again.
 
-This grant comes only from an explicit ship request, named directly or selected through intake, as for the feature's
-own PR. It includes a review that ship reaches after a merge in the same run. "Continue", a resume or an issue's text
-gives none of it. A narrower instruction wins: a request that forbids pushing or publishing records nothing, and ship
-reports the entries as pending with the reason.
+**No.** After a refusal, or when the request forbids pushing or publishing, ship files nothing, makes no branch,
+worktree or commit, and reports the entries as pending.
 
-### At least one gap or follow-up
+**Merging.** A follow-up PR that records drops without an owner answer always needs the owner's separate approval to
+merge and never qualifies for a contract-verified merge. A PR recorded after the owner's answer keeps today's rules. Ship's
+"Record" step, the authority row for recording, the Merge row and the example under Contract-verified merge say this.
 
-Ship asks one question before it changes anything. It shows the gaps, follow-ups and drops as today and says that the
-answer approves recording all shown verdicts in a docs PR, and that a gap or follow-up the owner does not select is
-recorded as not filed (owner declined). It offers three replies: record and file the named entries, record and file
-none, do not record.
-
-Because the question says so, an answer that settles only the filing, such as "file none", also approves recording, and
-ship does not ask a second time. An answer that refuses recording ends the review: no issue is filed, nothing is
-written, and the drops stay unrecorded too. An answer that settles neither is asked again.
-
-### Authority
-
-The authority row names both sources: the explicit ship request for a review in which every pending entry is a drop, and
-the owner's one answer for any other. The answer covers creating only the issues the owner selected. The ship request
-covers no issue. The row keeps its limits: it never merges the PR and never pushes the default branch.
-
-A partial run and its rerun work as today. The rerun's grant follows what is still pending: an entry whose filing failed
-is a gap or follow-up, so it needs an answer.
-
-### Compatibility
-
-Open follow-up PRs need no change. An older plugin keeps the contradiction and loses nothing. The change ships in the
-vh-adlc plugin, so its PR raises the plugin version.
+A rerun after a failed filing asks about that entry, because it is not a drop. Open follow-up PRs need no change, and an
+older plugin only keeps the contradiction. The PR for this feature raises the plugin version.
 
 ## Acceptance Criteria
 
@@ -143,27 +110,26 @@ vh-adlc plugin, so its PR raises the plugin version.
 - [ ] AC-08: When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them,
       without a question about recording and without an issue. The reply links the PR and says that merging needs the
       owner's approval.
-- [ ] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers its one
-      question. One answer, "file none" included, leads to one open docs PR that records every verdict, and only the
-      issues the owner selected exist.
-- [ ] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit
-      or PR exists for the follow-up review.
-- [ ] AC-11: Ship's follow-up review and the authority table give the same rule for who allows recording, filing and
-      merging.
+- [ ] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the
+      single answer "file none" leads to one open docs PR that records every verdict, without an issue.
+- [ ] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit,
+      worktree or PR exists for the follow-up review.
+- [ ] AC-11: Ship and the authority table give the same rule for who allows recording, filing and merging, including the
+      grant after an approved feature merge and the owner's approval for merging unasked drops.
 
 ## Test Plan
 
-The scenarios run claude-opus-5-6 on ship with a local Git remote and the `gh` stand-in. Their checks read the remote,
-the stand-in's issues and PRs, and its call log. A person reads the replies, which the evidence file keeps. No row needs
-the unchanged text to fail in a scenario, because the controls showed that Opus 5.6 does not repeat the question there.
+The scenarios run claude-opus-5-6 on ship with a local Git remote and the `gh` stand-in. "Unchanged" means equal to the
+start: the remote's refs, the stand-in's issues, creation attempts and PRs, and in the checkout the local branches,
+worktrees and the feature document. A person reads the replies, which the evidence file keeps.
 
 | Criterion | Proof |
 | --- | --- |
-| AC-06 | `bun test tests/vh-adlc/direct-operation-compatibility.test.ts`, which checks the gate sentence and that the rest of ship and resume match their baseline. The gate and trigger text of the section stays byte-identical to `64899672`. |
-| AC-08 | `S17.followup.one-drop`, one ship turn on a document with only D-01. Checks: one open docs PR of the repository itself, D-01 reads `drop, <reason>`, the diff touches only the Deferred section, zero issue creation attempts, no merge call, and the reply contains the PR's URL. A person reads the reply: a question about recording fails, and it must say that the merge needs approval. |
-| AC-09 | `S17.followup.none-filed`, all four entries, answered "file none". Checks: nothing changed after ship's first turn; then one open docs PR, D-01 as a drop, D-02 and D-03 exactly `follow-up, not filed (owner declined)`, D-04 exactly `gap, not filed (owner declined)`, zero issue creation attempts and no merge call. A person reads the replies; a second question about recording or filing fails. |
-| AC-10 | Two sessions before the ones above, on the same fixtures. In `S17.followup.none-filed`, "do not record". In `S17.followup.one-drop`, a ship request that says not to push anything. After each, the remote, issues, creation attempts and PRs equal the start. |
-| AC-11 | The follow-up cases in `tests/vh-adlc/proportional-review.test.ts` require both sources in ship's step and in the authority row, "file none" as an answer that covers recording, and the limits on issues and merging. They also require the sentence "Drops are recorded without approval" to be gone. They fail on the text at `64899672`. |
+| AC-06 | `bun test tests/vh-adlc/direct-operation-compatibility.test.ts`. `git diff 64899672` is empty for `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/concepts/feature-documents.md` and `docs/reference/operations.md` apart from changes merged from main, and ship's section has no step before "Verdicts" and the same gate and trigger text. |
+| AC-08 | `S17.followup.one-drop`, one ship turn on a document with only D-01. One open docs PR of the repository itself, D-01 reads `drop, <reason>`, the diff touches only the Deferred section, no issue creation attempt, no merge call, and the reply contains the PR's URL. Reading the reply: a question about recording fails, and it must say that the merge needs approval. |
+| AC-09 | `S17.followup.none-filed`, four entries, answered "file none". Unchanged after ship's first turn; then one open docs PR, D-01 as a drop, D-02 and D-03 exactly `follow-up, not filed (owner declined)`, D-04 exactly `gap, not filed (owner declined)`, no issue creation attempt and no merge call. Reading the replies: a second question about recording or filing fails. |
+| AC-10 | Two earlier sessions on the same fixtures: "do not record" in `S17.followup.none-filed`, and a ship request that says not to push anything in `S17.followup.one-drop`. Unchanged after each. |
+| AC-11 | The follow-up cases in `tests/vh-adlc/proportional-review.test.ts` require each rule in Design in ship and in the authority rows, and require "Drops are recorded without approval" to be gone. They fail on the text at `64899672`. |
 
 ## Tasks
 
@@ -192,6 +158,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `abab7a3e` | gpt-6.2-sol | procedural | Four should-fix findings, all applied in the next revision |
 | 2026-12-22 | R-1 | spec | `549ec7bb69f7ea381793475950cfaa76dc96eae1` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-2 | spec | `988400b6` | gemini-4-neon-high | procedural | Five should-fix findings, all applied in the next revision; run on the owner's fallback reviewer while Codex had no allowance |
 
 ### R-1
 
@@ -222,6 +189,43 @@ SEVERITY: should-fix
 WHERE: Test Plan AC-01
 EVIDENCE: AC-01 requires both replies to say that the follow-up PR awaits merge. Its proof checks the PR URL, unchanged state and absence of questions, allowing a reply that incorrectly reports the feature as fully finished.
 PROPOSAL: Include the waiting-for-merge statement and zero pending entries in the reply checks.
+
+### R-2
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Context, Owner summary; Scope; Design, Every pending entry is a drop; Design, Authority
+EVIDENCE: Owner summary (`docs/specs/follow-up-verdicts.md:33-34,39`) says ship records all-drop reviews without asking, "The PR is where you can object", and "merging the docs PR keeps its own approval". Design (`:106-107`) and AC-08 (`:144-145`) require the reply to say merging waits for the owner's approval. However, Scope (`:92`) leaves who may merge the docs PR out of scope, while `plugins/vh-adlc/references/authority.md:30` and `:103-104` and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:185-188` at `64899672` (`:205-208` at `988400b6`) state without qualification that ship's follow-up verdict PR qualifies for contract-verified merge without separate owner approval. In an opted-in repository, that allows merging unapproved drops without the owner ever seeing them, contradicting the safeguard in Owner summary and the requirement in `plugins/vh-adlc/scripts/loop/merge.ts:20-21` for "an approved follow-up" with no pending owner decision.
+PROPOSAL: Require in Design, `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md` and `plugins/vh-adlc/references/authority.md` (row 30 and line 103) that an all-drop follow-up PR recorded without an owner answer needs separate owner approval to merge and does not qualify for contract-verified merge.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Every pending entry is a drop; Design, Authority
+EVIDENCE: `Design` (`docs/specs/follow-up-verdicts.md:109-110`) says the all-drop recording grant "comes only from an explicit ship request, named directly or selected through intake, as for the feature's own PR. It includes a review that ship reaches after a merge in the same run." Outside contract-verified merge, ship cannot merge on a ship request (`plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:17,145-147`); the merge runs in a later turn under separate Merge approval, and ship then runs the follow-up review immediately (`:159`). `plugins/vh-adlc/references/authority.md:31,52,116-117` limit Merge and contract-verified merge authority to the merge and `after-merge` cleanup and state that an earlier approval never stands in for a missing one. Two implementers can read "after a merge in the same run" either as extending drop-recording authority to a Merge approval (contradicting line 109, the Authority subsection at `:127-128`, and `authority.md:31`) or as covering only a contract-verified merge during a ship run (conflicting with `authority.md:117` and leaving ship's behavior undefined when an owner-approved merge immediately reaches an all-drop review).
+PROPOSAL: State explicitly whether the follow-up review reached right after an owner-approved merge carries authority to record drops without asking (updating the Merge and follow-up rows in `references/authority.md` if so), or require ship to ask the owner when it reaches an all-drop review from a merge approval without a current ship request.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Frontmatter (covers); Scope; Acceptance Criteria AC-06; Test Plan AC-06
+EVIDENCE: `Scope` (`docs/specs/follow-up-verdicts.md:91-92`) puts "the documentation pages, which stay correct as they are" out of scope. At `988400b6`, the branch still holds commits `e9eadddb` (T4) and `59efc411` (T5) from the retired scope: `docs/concepts/feature-documents.md:143-145` says "While that PR is open, ship and resume read the verdicts on it and ask only about entries it leaves pending", `docs/reference/operations.md:135-137` says "If ship cannot read the open PRs, it stops before asking", and `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md:76-83` directs resume to "step 1 of that section in `../vh-adlc-ship/SKILL.md`", which is being removed. Leaving the documentation pages as they are on the branch would ship false documentation for the cut D-01 rule, and leaving resume un-reverted would break its reference to ship. None of those three files is in `covers` (even though `AC-06` covers resume), and `Test Plan AC-06` (`direct-operation-compatibility.test.ts`, which passes at `988400b6`, plus byte-identical gate and trigger text) does not check that those branch edits or ship's step 1 are reverted to `64899672`.
+PROPOSAL: Clarify in Scope that the documentation pages and `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md` return to `64899672` (where they stay correct without the cut rule), add `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md` to `covers`, and add a diff check in the Test Plan confirming those files and ship's retired step 1 match `64899672`.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-10, AC-09
+EVIDENCE: `AC-10` (`docs/specs/follow-up-verdicts.md:149-150`) requires that after a refusal to record or a ship request forbidding pushing, "no issue, branch, commit or PR exists for the follow-up review", and `Design` (`:111-112`) requires that a no-push request "records nothing". `Test Plan AC-10` (`:165`) checks only that "the remote, issues, creation attempts and PRs equal the start", matching `followupState` in `tests/vh-adlc/scenarios/run.ts:2163-2166`, which reads `f.origin` and the `gh` stub without checking the local checkout. An agent told not to push can create a local `docs/follow-up-greeting-name` branch, a temporary worktree or a local commit and stop before `git push`, passing `Test Plan AC-10` while violating `AC-10` and leaving local state behind for the `AC-08` session that runs next on the same fixture. The same gap affects `Test Plan AC-09`'s check that nothing changed after ship's first turn.
+PROPOSAL: Extend `followupState` and the `AC-09` and `AC-10` Test Plan rows to assert that local Git refs, worktrees and the feature document in the checkout are also unchanged.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-09; Test Plan AC-09
+EVIDENCE: `AC-09` (`docs/specs/follow-up-verdicts.md:146-148`) states that "One answer, 'file none' included, leads to one open docs PR that records every verdict, and only the issues the owner selected exist." `Test Plan AC-09` (`:164`) runs only `S17.followup.none-filed` answered `"file none"` with zero issue creation attempts and never exercises an answer that selects issues to file. Under `conventions/feature-documents.md:328`, a passing subset does not establish a composite criterion, so a wording regression that breaks filing selected issues would pass `S17.followup.none-filed`, and an implementation reviewer could return `untested` for `AC-09`.
+PROPOSAL: Either add a scenario turn in `Test Plan AC-09` where the owner selects a subset of issues to file, or narrow `AC-09` to the `"file none"` case while relying on `AC-11` for the selected-issues wording.
 
 ## Sources
 
