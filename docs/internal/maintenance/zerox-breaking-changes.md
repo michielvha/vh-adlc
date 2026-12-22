@@ -10,6 +10,7 @@
 - Verification inputs: the affected paths, `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/knowledge.md` and `conventions/feature-documents.md` at the pinned revision `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 - Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, make the older upgrade checks and the author's Open Questions rule yield to it, give the changelog entry an acceptance criterion, have implementation reviews check it, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Seven tests match the required text inside the section where it must stand.
 - Excluded: the matching edit to `conventions/feature-documents.md` in vhco-pro/docs, its two checks, and any change to how release notes are generated.
+- Stated limit: a feature accepted without a changelog criterion, for example before this rule, can still complete when its breaking change has no entry. The implementation review reports the missing entry as `should-fix`, and the owner sees it before merge. Sending such a feature back through a spec revision would block completion over a changelog entry, and the issue asks for wording and a sentence check only.
 - Required checks: the seven new tests fail on the old wording and pass on the new, each weakened wording listed below is rejected, and the focused checker, the package checker and the orchestration test pass. The full plugin suite runs in PR CI.
 
 ## Evidence
@@ -98,6 +99,23 @@ PROPOSAL: Require the spec reviewer to verify the changelog criterion and route 
 ```
 
 Disposition: F-01 applied by giving the 0.x rule precedence over every later rule in both files. F-02 applied for the spec reviewer, which now checks for the criterion. Its second half, routing a missing criterion during implementation through a normative revision, is declined: the implementation review already reports the missing entry, and the issue asks for no new machinery.
+
+### R-4
+
+Target: `03afc0517020a0df14243784cf7c91bd6563ee17`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: as R-1. Trailing spaces in the returned text are removed.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:156-179`, `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:93-94`
+EVIDENCE: R-3 F-02 remains partially unresolved. A previously accepted feature without a changelog criterion can complete with an undocumented breaking change because implementation findings are advisory. The targeted checks passed all 140 tests, and all 19 tested mutations were rejected, but this completion path remains permitted.
+PROPOSAL: Route a missing changelog criterion through the existing normative revision procedure before completion.
+```
+
+Disposition: declined as the author's scope decision, and now a stated limit in the Definition. The instruction files and tests are unchanged since this review.
 
 ## State
 
