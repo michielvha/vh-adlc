@@ -119,12 +119,13 @@ Independent reviews run through Antigravity's generic subagent fallback reading 
 
 ## What the plugin installs
 
-The package's twenty-two skills include the generic `vh-adlc` entry,
-eleven engineering operations and eight content operations. `vh-adlc-blog` drafts articles and promotion
+The package's twenty-three skills include the generic `vh-adlc` entry,
+eleven engineering operations and nine content operations. `vh-adlc-blog` drafts articles and promotion
 copy, `vh-adlc-diagram` draws architecture diagrams, `vh-adlc-docs-impact` reviews
 docs affected by a change, `vh-adlc-docs-drift` audits a documentation corpus,
 `vh-adlc-docs-truth` reviews factual claims, `vh-adlc-retro` runs session retrospectives, `vh-adlc-seo` assesses website search readiness,
-and `vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session.
+`vh-adlc-handoff` returns a Markdown note for continuing a task in a fresh session, and
+`vh-adlc-deep-dive` provides an optional visual learning conversation about a technical topic.
 The remaining skills are the one coordination operation, `vh-adlc-orchestrate`, and
 `vh-adlc-clean` for host cleanup. The package includes
 separate feature-reviewer, prose-editor and SEO assessor definitions. Its first operation

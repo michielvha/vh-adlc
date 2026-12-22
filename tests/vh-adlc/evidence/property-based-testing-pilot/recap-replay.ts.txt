@@ -1,0 +1,13 @@
+import { buildRunModel } from './adapter';
+import { mergeSlices } from './slices';
+import type { AnsibleJobEvent } from '@/api/ansible';
+const base = { job_id: 'job-0', created_at: '2026-01-01T00:00:01.000Z' };
+const events: AnsibleJobEvent[] = [
+  { ...base, id: 'evt-1', counter: 1, event_type: 'v2_playbook_on_play_start', event_data: { play: { name: 'Pilot' }, _event: 'v2_playbook_on_play_start' } },
+  { ...base, id: 'evt-2', counter: 2, event_type: 'v2_runner_on_ok', event_data: { task: { id: 'task-1', name: 'Task', path: '/runner/project/tasks.yml:1' }, hosts: { 'host-0-0': {} }, _event: 'v2_runner_on_ok' } },
+  { ...base, id: 'evt-3', counter: 3, event_type: 'v2_playbook_on_stats', event_data: { stats: { 'host-0-0': { ok: 1 }, 'recap-only-0': { ok: 0 } }, _event: 'v2_playbook_on_stats' } },
+];
+const input = buildRunModel(events);
+const { model, slices } = mergeSlices([{ sliceNumber: 1, jobId: 'job-0', model: input }]);
+console.log(JSON.stringify({ inputHosts: input.hosts, inputResultHosts: [...input.results.keys()], mergedHosts: model.hosts, mergedRecapHosts: Object.keys(model.statsByHost ?? {}), sliceHostCount: slices[0].hosts }, null, 2));
+if (JSON.stringify(input.hosts) !== JSON.stringify(model.hosts)) process.exitCode = 1;
