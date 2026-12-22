@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built and reviewed (R-2): 7 of 8 criteria met; waiting for the owner on AC-05."
+status_description: "Built and reviewed (R-2): 7 of 8 criteria met; the owner accepted AC-05 as a residual."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
@@ -56,6 +56,10 @@ You accepted this scope on 2026-12-22. It is implemented, its Go tests pass, and
 answer on both incidents; the criteria below hold the evidence. The advisory spec review found three gaps and a nit,
 all fixed before you accepted; the first version missed the thrown-away change above. Merging needs your separate
 approval, and the release follows the merge.
+
+One limit remains, which you accepted on 2026-12-22 ([#420](https://github.com/michielvha/vh-adlc/issues/420)). The
+new comparison runs no command configured on the host, but the `git status` call `fresh` already made can still run a
+clean filter, as in 0.70.0.
 
 ### Background
 
@@ -192,8 +196,7 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
 - [x] AC-04: With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
       Evidence: `TestMergeUnavailable` passes at `787774eb` for Git 2.37, a failing `merge-tree`, no temporary directory and two merge bases. The Git 2.37 case uses a wrapper that reports the version, not an old Git.
 - [ ] AC-05: `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
-      Evidence: `TestMergeLeavesNoTrace` passes at `787774eb` with a read-only object directory, a host merge driver and a host clean filter; removing each protection fails a case. Checked on Linux only.
-      Evidence: R-2 returned not met at `3a358e4e`: the `git status` call in `tree()` can run a configured clean filter. The rest of the criterion held in the review.
+      Residual: https://github.com/michielvha/vh-adlc/issues/420
 - [x] AC-06: Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
       Evidence: `go test -count=1 ./...` passes at `787774eb` with the earlier `internal/fresh` tests unchanged; the golden `fresh.json` failed until both states carried `inherited`.
 - [x] AC-07: On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
