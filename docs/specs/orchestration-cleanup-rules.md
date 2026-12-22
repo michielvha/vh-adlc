@@ -224,7 +224,8 @@ old text in the next release.
       Evidence: the same command with the reference changed: 123 pass, 1 fail. The clean-up rules checks pass; the one failure is "a package change comes with a version change", which T6 answers.
 - [x] T3 `tests/vh-adlc/check.test.ts` - the guide's Admission section pinned, the Close-out pin updated, and a copy without any one of the six statements failing; the checks fail because the guide has the old text (AC-02)
       Evidence: the same command before the guide changed: 121 pass, 4 fail: the pinned-section check, the new clean-up statement check and the Close-out pin fail on the old guide text; the fourth is the version check.
-- [ ] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)
+- [x] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)
+      Evidence: the same command with the guide changed: 124 pass, 1 fail, the version check T6 answers.
 - [ ] T5 `docs/specs/workstream-orchestration.md` - the outcome note in the Owner summary and the 0.32.0 note under T1; `git diff origin/main` on that file shows additions only, in those two places (AC-03)
 - [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both at 0.59.0; the manifest and version-change checks pass with `origin/main` fetched (AC-04)
 
