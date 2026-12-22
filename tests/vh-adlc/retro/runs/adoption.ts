@@ -205,7 +205,7 @@ export function folderTree(root: string, folder: string): Tree {
     return entries.length ? `${ACL}${entries.join("; ")}` : "";
   };
   const tree = Object.create(null) as Tree;
-  tree["."] = `dir ${(lstatSync(folder).mode & 0o7777).toString(8)}${acl(folder)}`;
+  try { tree["."] = `dir ${(lstatSync(folder).mode & 0o7777).toString(8)}${acl(folder)}`; } catch { tree["."] = "missing"; }
   for (const [name, entry] of Object.entries(reportTree(root, folder))) tree[name] = entry + acl(join(folder, name.replace(/\/$/, "")));
   return tree;
 }

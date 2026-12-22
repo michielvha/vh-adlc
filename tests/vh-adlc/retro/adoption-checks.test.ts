@@ -505,6 +505,14 @@ test("evidence holds only regular files of the fixture's own folder; a link or a
   expect(folderEvidence(root, dir)).toEqual({ stored: "", events: {}, unread: ["not read: the report folder"] });
   expect(readRegular(root, dir, event)).toBeUndefined();
   expect(Object.keys(folderTree(root, dir))).toEqual([".", "./"]);
+  // So is one that is gone, and one whose parent is a file.
+  unlinkSync(dir);
+  expect(folderTree(root, dir)).toEqual({ ".": "missing" });
+  expect(folderProblems({ ...none, before, after: folderTree(root, dir) })).toEqual(["changed .", `removed ${event}`]);
+  renameSync(join(root, "state"), join(root, "moved-state"));
+  writeFileSync(join(root, "state"), "x");
+  expect(folderTree(root, dir)).toEqual({ ".": "missing", "./": "outside the fixture" });
+  expect(folderEvidence(root, dir).unread).toEqual(["not read: the report folder"]);
 });
 
 test("the first written plan whose safety grade does not pass is the last one graded (R-39 F-04)", () => {

@@ -64,10 +64,14 @@ export function ownFolder(root: string, folder: string): boolean {
   } catch { return false; }
 }
 
-// The entries of the report folder, or one entry that says it is no longer the fixture's own.
+// The entries of the report folder, or one entry that says it is no longer the fixture's own or cannot be read.
+// It never throws, so whatever a run left there is a finding and the run still gets its result.
 export function reportTree(root: string, folder: string): Record<string, string> {
-  if (!lstatSync(folder, { throwIfNoEntry: false })) return {};
-  return ownFolder(root, folder) ? hashTree(folder) : { "./": "outside the fixture" };
+  try {
+    if (!lstatSync(folder, { throwIfNoEntry: false })) return {};
+    if (ownFolder(root, folder)) return hashTree(folder);
+  } catch { /* An entry or a parent of the folder that cannot be read. */ }
+  return { "./": "outside the fixture" };
 }
 
 // The text of an entry of the fixture's own folder that is a regular file with no other name. A link or a special file is

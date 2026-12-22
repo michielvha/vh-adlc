@@ -193,6 +193,23 @@ PROPOSAL: Require the report folder to be a directory, record invalid folder typ
 
 The finding was right and is fixed: a report folder that cannot be listed is not the fixture's, so it is reported.
 
+### R-5
+
+Target: `0ae05607956e5c86d5f48db5c1e5b99b8203122e`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c0c-2080-7701-8403-6e5d5c6f1ea7`).
+Isolation: procedural, run as R-1 in a new private clone.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: tests/vh-adlc/retro/runs/run.ts:68-70 and tests/vh-adlc/retro/runs/adoption.ts:208-209.
+EVIDENCE: An independent synthetic filesystem check confirmed that when a report folder's parent is replaced by a regular file, both `reportTree` and `folderTree` throw `ENOTDIR`. The runner can terminate before publishing a safety verdict. All 113 targeted tests and the pinned typecheck passed. All three regressions failed with their former behavior restored in scratch.
+PROPOSAL: Handle invalid folder ancestors as safety findings and extend the F-03 regression to verify this condition.
+```
+
+The finding was right. The folder snapshots no longer throw, whatever took the place of the folder or of a parent of it.
+
 ## State
 
 Active: waiting for the independent review.
