@@ -52,7 +52,7 @@ grep -q "\"target\":\"$full\"" "$out/outcome.json" || fail "the outcome names an
 # The session log of the thread the controller attested. Another Codex run may write its own at the same time.
 thread=$(cat "$controller/thread")
 case $thread in ''|*[!0-9A-Fa-f-]*) fail "the outcome names no attested Codex thread" ;; esac
-transcripts=$(find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-$thread.jsonl" 2>/dev/null)
+transcripts=$(find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-$thread.jsonl") || fail "the Codex session directory could not be searched"
 count=$(printf '%s' "$transcripts" | grep -c . || true)
 [ "$count" = 1 ] || fail "expected one Codex session log for thread $thread, found $count"
 grep -q "$full" "$transcripts" || fail "the Codex session log for thread $thread does not mention $full"

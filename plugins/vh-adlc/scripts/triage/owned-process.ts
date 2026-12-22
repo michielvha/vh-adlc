@@ -115,7 +115,9 @@ export function pidNamespaceAvailable(): boolean {
 export const OWNER_MARKER_VARIABLE = "VH_ADLC_OWNED_PROCESS";
 
 /** Process ids whose environment carries `marker`, other than this process. */
-export function markedProcesses(marker: string): number[] {
+export function markedProcesses(marker: string): number[] { return scanMarked(marker) ?? []; }
+/** The same, or undefined when this host's processes can't be listed. */
+function scanMarked(marker: string): number[] | undefined {
   const needle = `${OWNER_MARKER_VARIABLE}=${marker}`;
   if (existsSync("/proc/self/environ")) {
     const found: number[] = [];
@@ -127,7 +129,7 @@ export function markedProcesses(marker: string): number[] {
     }
     return found;
   }
-  return process.platform === "darwin" ? processesWithEnvironment(needle) : [];
+  return process.platform === "darwin" ? processesWithEnvironment(needle) : undefined;
 }
 
 /** Call before the client starts. The returned scan lists processes that may be the client's but show no marker. */
@@ -216,14 +218,15 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
       return await Promise.race([child.exited.then(exit => ({ exit })), new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), milliseconds); })]);
     } finally { clearTimeout(timer); }
   }
-  async function stopMarked(): Promise<number[]> {
+  /** The marked processes that outlive both signals, or undefined when a scan failed. */
+  async function stopMarked(): Promise<number[] | undefined> {
     for (const value of ["SIGTERM", "SIGKILL"] as const) {
-      const live = markedProcesses(marker);
-      if (!live.length) return [];
+      const live = scanMarked(marker);
+      if (!live?.length) return live;
       for (const pid of live) { try { process.kill(pid, value); } catch { /* already gone */ } }
       await Bun.sleep(value === "SIGTERM" ? limits.grace_ms : 100);
     }
-    return markedProcesses(marker);
+    return scanMarked(marker);
   }
   const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
   let capturedBytes = 0;
@@ -277,7 +280,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     clearTimeout(timeout);
     if (signal("SIGTERM")) { await Bun.sleep(limits.grace_ms); signal("SIGKILL"); }
     const final = first ?? await wait(limits.reap_ms);
-    const survivors = await stopMarked();
+    const marked = await stopMarked(), survivors = marked ?? [];
     // A killed group's last members can still await reaping just after the client exits, longer on
     // a busy host, so wait within the reap window for the group to disappear before judging it.
     let probe = groupAbsent ? "gone" : probeGroup(child.pid);
@@ -289,7 +292,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     const groupGone = probe === "gone";
     if (groupGone) groupAbsent = true;
     // A detached process may be about to exit by itself, so give it the same reap window.
-    let unattributed = unattributedNow();
+    let unattributed = marked ? unattributedNow() : "unavailable";
     while (unattributed.length > 0 && unattributed !== "unavailable" && final !== null && Date.now() < settle) {
       await Bun.sleep(20);
       unattributed = unattributedNow();

@@ -27,7 +27,8 @@ const system = () => library ??= open();
 
 function processIds(): number[] {
   const pids = new Int32Array(PID_LIMIT), count = system().proc_listallpids(ptr(pids), pids.byteLength);
-  return [...pids.subarray(0, Math.max(0, count))].filter(pid => pid > 0);
+  if (count <= 0 || count >= PID_LIMIT) throw Error("the process list is unavailable or incomplete");
+  return [...pids.subarray(0, count)].filter(pid => pid > 0);
 }
 function information(pid: number, flavor: number, size: number, argument = 0): Buffer | undefined {
   const buffer = Buffer.alloc(size);
@@ -76,8 +77,12 @@ export function unattributedProcesses(since: bigint | undefined): number[] | und
   return found && unattributedAmong(found.scan, found.self, since!);
 }
 
-/** Process ids whose readable environment holds `entry`, other than this process. */
-export function processesWithEnvironment(entry: string): number[] {
+/**
+ * Process ids whose readable environment holds `entry`, other than this process; undefined when the processes
+ * can't be listed. A process whose environment can't be read is left out: that is normal for other users'
+ * processes, and unattributedProcesses reports one that may be the client's.
+ */
+export function processesWithEnvironment(entry: string): number[] | undefined {
   const buffer = Buffer.alloc(ARGUMENTS_LIMIT);
   try {
     return processIds().filter(pid => {
@@ -86,5 +91,5 @@ export function processesWithEnvironment(entry: string): number[] {
       return system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0
         && buffer.toString("latin1", 0, Number(size[0])).split("\0").includes(entry);
     });
-  } catch { return []; }
+  } catch { return undefined; }
 }

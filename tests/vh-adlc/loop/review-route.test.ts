@@ -282,6 +282,14 @@ printf '%s\\n' '{"type":"turn.completed"}'
     const { root, commit } = repository(), home = homeDir();
     pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home, false), home), "attest");
   });
+  routed("a session directory that can't be searched leaves the review pending, because it may hold a second log", async () => {
+    const { root, commit } = repository(), home = homeDir(), locked = join(home, ".codex/sessions/locked");
+    mkdirSync(locked, { recursive: true });
+    chmodSync(locked, 0o000);
+    try {
+      pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home), "could not be searched");
+    } finally { chmodSync(locked, 0o700); }
+  });
   routed("a self-report naming a different model leaves the review pending even when the log attests the requested one", async () => {
     const { root, commit } = repository(), home = homeDir();
     pending(await attested(root, commit, codex(`MODEL: claude-opus-5-5\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home), "model");

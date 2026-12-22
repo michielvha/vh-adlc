@@ -174,9 +174,12 @@ darwin("macOS cleanup stays unconfirmed when the host refuses the process scan",
     const script = `const { runOwnedClient } = await import(${JSON.stringify(module)});
       const result = await runOwnedClient(["/usr/bin/true"], { cwd: ${JSON.stringify(root)}, env: {}, stdout: ${JSON.stringify(join(root, "o"))},
         stderr: ${JSON.stringify(join(root, "e"))} }, { timeout_ms: 2000, grace_ms: 50, reap_ms: 200 });
-      console.log(JSON.stringify(result));`;
-    const run = Bun.spawnSync(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny process-info-listpids)", process.execPath, "-e", script]);
-    expect(JSON.parse(run.stdout.toString())).toMatchObject({ exit_code: 0, group_absent: true, unattributed: "unavailable", confirmed: false });
+      const { processesWithEnvironment } = await import(${JSON.stringify(join(import.meta.dir, "../../../plugins/vh-adlc/scripts/triage/macos-processes.ts"))});
+      console.log(JSON.stringify({ ...result, marker_scan: processesWithEnvironment("X=1") ?? "unavailable" }));`;
+    // Only the listing is denied: without its own process information, Bun itself crashes at startup.
+    const run = Bun.spawnSync(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny process-info-listpids)", process.execPath, "-e", script],
+      { env: { ...process.env, BUN_ENABLE_CRASH_REPORTING: "0" } });
+    expect(JSON.parse(run.stdout.toString())).toMatchObject({ exit_code: 0, group_absent: true, unattributed: "unavailable", confirmed: false, marker_scan: "unavailable" });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

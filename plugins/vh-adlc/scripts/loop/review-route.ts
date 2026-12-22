@@ -324,15 +324,16 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
   const found: string[] = [];
   const walk = (dir: string) => {
-    let names: string[];
-    try { names = readdirSync(dir); } catch { return; }
-    for (const name of names) {
+    for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (lstatSync(path).isDirectory()) walk(path);
       else if (name.startsWith("rollout-") && name.endsWith(`-${thread}.jsonl`)) found.push(path);
     }
   };
-  walk(sessions);
+  // A partial search can't show that the log is the only one.
+  try { walk(sessions); } catch (error) {
+    return { reply, error: `the Codex session logs could not be searched (${(error as Error).message}), so the served model cannot be attested` };
+  }
   if (found.length !== 1) return { reply, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
   const models = new Set<string>();
   for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
