@@ -46,15 +46,47 @@ Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`; prose edi
   task-base binary with that edit present gave the same result as the repaired one. No document has a
   `+dirty` acceptance row.
 - `go vet ./...`, `golangci-lint config verify`, `golangci-lint run` and `go mod tidy -diff` are clean.
-- `go test -count=1 ./...` passes in ten packages, including `gate`, `next`, `doc` and `fresh`.
-  `cmd/vh-adlc` and `internal/clean` fail on this Mac with 38 failing test names. The task base fails 37 of them.
-  The other, `TestComposeRemovesAbandonedProject`, depends on the length of the random temporary path: a
-  Unix socket path over the macOS limit cannot be bound. It failed 16 of 20 runs on the task base and
-  passed 10 of 10 with the repair under a short `TMPDIR`. Linux CI decides these two packages.
+- `go test -count=1 -timeout 60m ./...` ran on the exact commit `f096ec9f93dabc6659e79aecc2014158eae3ef48`
+  and on an export of the task base, both with `TMPDIR=/tmp/vhd393`. The short path keeps Unix sockets
+  under the macOS length limit; under the default path `TestComposeRemovesAbandonedProject` and others fail
+  on both. Ten packages pass on both, including `gate`, `next`, `doc` and `fresh`. `cmd/vh-adlc` and
+  `internal/clean` fail on both with the same 13 names, listed below. Linux CI decides these two packages.
+
+```text
+TestCleanAndEnvIgnorePin
+TestEnvPointsGoTestAtTheRoot
+TestEnvShFailurePrintsNothing
+TestGoldenCleanAndEnv
+TestGoldenCleanAndEnv/clean-host-settings-invalid
+TestGoldenCleanAndEnv/env-manifest-missing
+TestSiblingsChanged
+TestSiblingsEntries
+TestSiblingsFlag
+TestSiblingsHeldBeforeUnreadable
+TestSiblingsKeep
+TestSiblingsUnreadableFile
+TestSiblingsUnremovable
+```
 
 ## Reviews
 
-None yet.
+### R-1
+
+Target: `f096ec9f93dabc6659e79aecc2014158eae3ef48`
+Model: gpt-6.2-sol (attested from the Codex session log)
+Isolation: procedural
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: docs/internal/maintenance/dirty-acceptance.md:25-28,49-53
+EVIDENCE: The record reports 38 failing tests on the repaired commit and 37 on the task base without supplying the corresponding execution outputs. Independent checks confirmed the regression fix, all 216 gate comparisons, and the socket-path failure on both revisions. The remaining full-suite failures are unverified. The dispatch explicitly excludes rerunning the full suite.
+PROPOSAL: Supply the commit-bound full-suite outputs demonstrating equivalent baseline failures, or obtain a passing full-suite run on the exact reviewed commit. Keep maintenance completion pending until this check is verified.
+```
+
+Disposition of F-01: applied. The full suite was run on the exact commit and on the task base, and
+Evidence lists the failing names.
 
 ## State
 
