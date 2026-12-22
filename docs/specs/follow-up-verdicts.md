@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft with the smaller scope, reviewed once with the findings applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at 837b71ea after advisory review R-2; the remaining tasks are being planned."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
@@ -159,6 +159,7 @@ None.
 | 2026-12-22 | R-1 | spec | `abab7a3e` | gpt-6.2-sol | procedural | Four should-fix findings, all applied in the next revision |
 | 2026-12-22 | R-1 | spec | `549ec7bb69f7ea381793475950cfaa76dc96eae1` | n/a | n/a | accepted by owner |
 | 2026-12-22 | R-2 | spec | `988400b6` | gemini-4-neon-high | procedural | Five should-fix findings, all applied in the next revision; run on the owner's fallback reviewer while Codex had no allowance |
+| 2026-12-22 | R-2 | spec | `837b71ea006421f69002a69099db3a99f5292c95` | n/a | n/a | accepted by owner |
 
 ### R-1
 
