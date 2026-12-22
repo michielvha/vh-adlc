@@ -88,6 +88,17 @@ PROPOSAL: Supply the commit-bound full-suite outputs demonstrating equivalent ba
 Disposition of F-01: applied. The full suite was run on the exact commit and on the task base, and
 Evidence lists the failing names.
 
+### R-2
+
+Target: `635fb5e5b2e65b5b967a47308425819dc34459b7`
+Model: gpt-6.2-sol (attested from the Codex session log)
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending.
+Locally complete. The required checks ran and R-2 returned no findings on the current source,
+verification inputs and Definition.
