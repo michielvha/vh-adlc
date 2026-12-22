@@ -102,6 +102,9 @@ RUN 9 exit 0 load 4.71
 RUN 10 exit 0 load 4.00
 ```
 
+CI run [51004477252](https://github.com/michielvha/vh-adlc/actions/runs/51004477252) at
+`e43588c5ee9e80bdf9d09582ef1a106c13a0700c` passed every job. The phone test took 25 s in its remote-gui job.
+
 ## Reviews
 
 ### R-1
@@ -174,6 +177,48 @@ Disposition. All four findings are valid.
   named and an old "Re-enter missed keys" is visible as old.
 - F-04: collecting the evidence has a limit, and an unexpected answer counts as no notices.
 
+### R-2
+
+Target: `e43588c5ee9e80bdf9d09582ef1a106c13a0700c`. Dispatched as R-1.
+Model: self-reported `unknown`; the orchestrator reports `gemini-4-neon-high` from the CLI's event log.
+Isolation: procedural. The CLI ran its request to GitHub outside its sandbox after DNS failed inside it.
+Reply SHA-256: `2de03672fd051d5c5166f0c5f595bcb42b80addd3e871427ff194a5ba7006c9f`.
+
+```text
+NO FINDINGS
+
+## CHECKS RUN
+
+- `/Library/Developer/CommandLineTools/usr/bin/git rev-parse HEAD refs/review/main && /Library/Developer/CommandLineTools/usr/bin/git status --short && /Library/Developer/CommandLineTools/usr/bin/git log --stat --oneline ea59cc98f201ef222284544821d9d9c84a274acc..e43588c5ee9e80bdf9d09582ef1a106c13a0700c && /Library/Developer/CommandLineTools/usr/bin/git diff ea59cc98f201ef222284544821d9d9c84a274acc e43588c5ee9e80bdf9d09582ef1a106c13a0700c`:
+  Exited 0. Detached clean `HEAD` at `e43588c5ee9e80bdf9d09582ef1a106c13a0700c`; `refs/review/main` at `ea59cc98f201ef222284544821d9d9c84a274acc`. Diff touches only `docs/internal/maintenance/remote-gui-typing-evidence.md` (179 insertions) and `tests/remote-gui/mobile.e2e.test.js` (58 insertions, 7 deletions). Zero product code, plugin version, or workflow changes.
+- `/Library/Developer/CommandLineTools/usr/bin/git diff ea59cc98f201ef222284544821d9d9c84a274acc e43588c5ee9e80bdf9d09582ef1a106c13a0700c -- tests/remote-gui/mobile.e2e.test.js`:
+  Exited 0. Verified all changes to `tests/remote-gui/mobile.e2e.test.js`: `addInitScript` `#mobile-hint` observer, `typingEvidence` (3000 ms cap, `.catch(() => null)`, `Array.isArray` guard), `awaitLookup` (5500 ms cap on `focusHeld` and `lookupHeld`), and `assertTyped` (`isDeepStrictEqual` on snapshotted `observations.value`).
+- `grep -n "mobile-hint" plugins/remote-gui/internal/proxy/*` and `grep -rn "Timeout\|timeout\|Deadline\|500\|460\|3000" plugins/remote-gui/internal/mobile/ plugins/remote-gui/internal/proxy/mobile.js` (plus reading `plugins/remote-gui/internal/proxy/mobile.js`, `viewer.go`, `mobile.go`, and `plugins/remote-gui/internal/browser/mobile.go`):
+  Exited 0. Confirmed `#mobile-hint` only holds three static viewer status strings and never user-typed text; confirmed focus polling cadence is 170 ms with 460 ms client abort, 370 ms server deadline, 20 ms retry, 500 ms prompt lease expiry, and 3500 ms total keyboard recovery expiry, so 5500 ms exceeds any check that can still arrive.
+- `bun test tests/remote-gui/mobile.e2e.test.js`:
+  Exited 0 (`bun test v1.4.5`; 0 pass, 1 skip, 0 fail; file parses and loads cleanly with `REMOTE_GUI_MOBILE_E2E` unset).
+- `bun test tests/remote-gui/package.test.ts`:
+  Exited 1 on macOS (`9 pass, 3 fail`, because `package.test.ts` spawns `/usr/bin/bash`, which is Linux-only; macOS uses `/bin/bash`).
+- `cd plugins/remote-gui && GOOS=linux go vet ./... && GOOS=linux go build -o <tmp>/remote-gui ./cmd/remote-gui && for pkg in $(GOOS=linux go list ./...); do GOOS=linux go test -c -o <tmp>/pkg.test "$pkg" || exit 1; done && go version`:
+  Exited 0 (`go version go1.27.5 darwin/arm64`). All Linux packages vetted, built, and compiled test binaries cleanly.
+- `bun <tmp>/probe.mjs`:
+  Exited 0. Verified `isDeepStrictEqual` parity with `node:assert/strict` `assert.deepEqual` across 10 edge cases, pause before `since` reporting (R-1 F-02), stale `missedInput` visibility before address typing (R-1 F-03), non-array `notices` safety (R-1 F-04), 3001 ms timeout on a hanging `page.evaluate` with 0 unhandled rejections on late rejection, and pre-await snapshotting of `observations.value`.
+- `time bun test <tmp>/timer.test.js` and `time bun test <tmp>/timer-fail.test.js`:
+  Exited 0 (`1 pass`, 81 ms total) and exited 1 (`1 fail`, 9 ms total). Confirmed leftover `node:timers/promises` `delay(5500, false)` / `delay(3000, null)` timers from `Promise.race` do not block `bun test` exit or affect subsequent assertions.
+- `curl -sS https://api.github.com/repos/michielvha/vh-adlc/commits/e43588c5ee9e80bdf9d09582ef1a106c13a0700c/check-runs` and `curl -sS https://api.github.com/repos/michielvha/vh-adlc/actions/jobs/157465217184` (run outside sandbox after sandboxed `curl` failed DNS resolution):
+  Exited 0. All 6 check runs for workflow run `51004477252` on `e43588c5ee9e80bdf9d09582ef1a106c13a0700c` completed with `success`: `remote-gui` (`157465217184`, `2026-12-22T07:57:30Z` to `08:14:08Z`, including step 8 `Verify browser phases and session continuity`), `verify` (`157465217310`), `checker` (`157465216871`), `checker-macos` (`157465217353`), `paseo-hosts` (`157465217452`), and `version / version` (`157480993555`). Note that the committed maintenance record does not yet list this CI run URL because CI ran after `e43588c5` was committed and pushed; it can be appended as bookkeeping without changing the Definition or affected source.
+- `docker version`:
+  Exited 1 (blocked by sandbox: `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`).
+- `bun -e '...'` (dash check on `docs/internal/maintenance/remote-gui-typing-evidence.md`) and `/Library/Developer/CommandLineTools/usr/bin/git status --short && /Library/Developer/CommandLineTools/usr/bin/git rev-parse HEAD refs/review/main`:
+  Exited 0. Confirmed no em dashes, en dashes, or ` -- ` dashes in the record, and confirmed the checkout remained clean at `e43588c5ee9e80bdf9d09582ef1a106c13a0700c`.
+
+Could not check:
+- Running `tests/remote-gui/mobile.e2e.test.js` live (10 consecutive passes and the 3 forced failures `closed`, `paused`, `frozen`) locally: requires Linux/X11/x11vnc/noVNC/Chromium or Docker, and Docker is blocked by the sandbox on this arm64 Mac. (The live E2E test ran and passed once in CI job `157465217184` step 8 on `e43588c5ee9e80bdf9d09582ef1a106c13a0700c`.)
+- Running `plugins/remote-gui` Go unit/browser tests natively: `remote-gui` targets Linux only.
+- Reading the raw GitHub Actions log for job `157465217184`: GitHub's job-log API requires authentication, and credentials were not read.
+```
+
 ## State
 
-Review pending.
+Locally complete at `e43588c5`: the required checks passed at that commit and R-2 has no findings. The commit that adds
+this section changes only this record. The workstream orchestrator merges.
