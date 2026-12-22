@@ -117,6 +117,8 @@ vh-adlc stops with a message and never falls back to the default rules.
 - One source per repository, at one commit. Sources cannot be combined or inherited.
 - vh-adlc does not check that the commit is on a branch of the named repository. Whoever reviews the
   `AGENTS.md` change approves the commit.
+- A review checks the source it was given against your checkout. The skip-CI and delivery checks do not: they
+  use the source the agent passes to them.
 - Changing the source does not make existing reviews stale, as with moving a pin. To make it do so, list
   `AGENTS.md` in a feature's `covers`.
 - An edit to `AGENTS.md` always needs your approval to merge; the contract-verified route refuses it.
