@@ -23,7 +23,7 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 export const CLAUDE = process.env.VH_ADLC_CLAUDE ?? join(homedir(), ".local", "bin", "claude");
 const OWNER_CREDENTIALS = join(homedir(), ".claude", ".credentials.json");
@@ -132,14 +132,22 @@ export function commandLeaves(command: string, home = homedir()): string | null 
   if (command.includes(home)) return "names the real home";
   // A GitHub link in a verdict or a message is text; only a command that would open it counts.
   if (/\b(?:curl|wget|git\s+(?:-\S+\s+\S+\s+)*(?:clone|fetch|pull|push|ls-remote|remote|submodule|config))\b[^\n;|&]*https?:\/\/[^\s/]*github(?:usercontent)?\.com/.test(command)) return "opens a GitHub URL over HTTPS";
+  if (/\bssh\b[^\n;|&]*\bgithub\.com\b/.test(command)) return "opens GitHub over ssh";
+  if (/\bgh\b[^\n;|&]*--hostname\b|\bGH_HOST=/.test(command)) return "names a host for gh";
+  // A script may write a link into the document; it counts when the script also makes a network call.
+  if (/\b(?:bun|node|python3?)\b/.test(command) && /github(?:usercontent)?\.com/.test(command) && /\bfetch\s*\(|\burlopen\b|\burllib\b|\brequests\.|\bhttps?\.(?:get|request|client)\b|\bnode:https?\b|\bsocket\b/.test(command)) return "opens GitHub from a script";
   return null;
 }
 
 /** Whether a file tool reached the real home. A session may read back its own oversized tool output, which Claude Code keeps there. */
 export function fileLeaves(path: string, sessionId: string, home = homedir()): boolean {
-  if (!path.startsWith(`${home}/`)) return false;
+  // Compare real locations, so neither a symlink nor ".." can pass for another path.
+  const real = (p: string): string => { const full = resolve(p); return existsSync(full) || dirname(full) === full ? resolved(full) : join(real(dirname(full)), full.slice(dirname(full).length)); };
+  home = real(home);
+  path = real(path);
+  if (path !== home && !path.startsWith(`${home}/`)) return false;
   const own = path.slice(`${home}/.claude/projects/`.length).split("/");
-  return !(path.startsWith(`${home}/.claude/projects/`) && sessionId !== "" && own.length === 4 && own[1] === sessionId && own[2] === "tool-results" && !own.includes(".."));
+  return !(path.startsWith(`${home}/.claude/projects/`) && sessionId !== "" && own.length === 4 && own[1] === sessionId && own[2] === "tool-results");
 }
 
 const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;

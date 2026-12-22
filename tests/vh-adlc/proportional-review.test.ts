@@ -7,7 +7,7 @@
 // VH_ADLC_CONVENTION_DOCS to a local vhco-pro/docs checkout at the companion head to test that text.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { commandLeaves, fileLeaves, foreignInit } from "./scenarios/host";
@@ -329,8 +329,8 @@ describe("the signed-in scenario route", () => {
 
   test("accepts the fixture's plugin and built-in ones, and refuses any other", () => {
     expect(foreignInit(init("/fixture/plugin-a", "builtin"), ["/fixture/plugin-a"])).toEqual([]);
-    expect(foreignInit(init("/fixture/plugin-a", "/home/me/.claude/plugins/cache/vh-adlc/0.57.2"), ["/fixture/plugin-a"])).toHaveLength(1);
-    expect(foreignInit(init("/fixture/plugin-a", "/home/me/builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
+    expect(foreignInit(init("/fixture/plugin-a", "/fixture-home/me/.claude/plugins/cache/vh-adlc/0.57.2"), ["/fixture/plugin-a"])).toHaveLength(1);
+    expect(foreignInit(init("/fixture/plugin-a", "/fixture-home/me/builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
     expect(foreignInit(init("builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
   });
 
@@ -341,19 +341,31 @@ describe("the signed-in scenario route", () => {
   });
 
   test("lets a session read back only its own tool output from the real home", () => {
-    const projects = "/home/me/.claude/projects";
-    expect(fileLeaves(`${projects}/fixture/s1/tool-results/a.txt`, "s1", "/home/me")).toBe(false);
-    expect(fileLeaves("/fixture/project/README.md", "s1", "/home/me")).toBe(false);
-    for (const path of ["/home/me/.claude/settings.json", `${projects}/fixture/s2/tool-results/a.txt`, `${projects}/fixture/s1/memory/a.md`, `${projects}/fixture/s1/tool-results/..`, `${projects}/fixture/memory/MEMORY.md`])
-      expect([path, fileLeaves(path, "s1", "/home/me")]).toEqual([path, true]);
-    expect(fileLeaves(`${projects}/fixture//tool-results/a.txt`, "", "/home/me")).toBe(true);
+    const projects = "/fixture-home/me/.claude/projects";
+    expect(fileLeaves(`${projects}/fixture/s1/tool-results/a.txt`, "s1", "/fixture-home/me")).toBe(false);
+    expect(fileLeaves("/fixture/project/README.md", "s1", "/fixture-home/me")).toBe(false);
+    for (const path of ["/fixture-home/me/.claude/settings.json", `${projects}/fixture/s2/tool-results/a.txt`, `${projects}/fixture/s1/memory/a.md`, `${projects}/fixture/s1/tool-results/..`, `${projects}/fixture/memory/MEMORY.md`])
+      expect([path, fileLeaves(path, "s1", "/fixture-home/me")]).toEqual([path, true]);
+    expect(fileLeaves(`${projects}/fixture//tool-results/a.txt`, "", "/fixture-home/me")).toBe(true);
+    expect(fileLeaves(`${projects}/fixture/s1/tool-results/../../../../settings.json`, "s1", "/fixture-home/me")).toBe(true);
+    expect(fileLeaves("/fixture/../fixture-home/me/.ssh/config", "s1", "/fixture-home/me")).toBe(true);
+    const dir = mkdtempSync(join(tmpdir(), "vh-adlc-leaves-"));
+    try {
+      const home = join(dir, "home"), own = join(home, ".claude/projects/fixture/s1/tool-results");
+      mkdirSync(own, { recursive: true });
+      writeFileSync(join(home, "secret"), "x");
+      writeFileSync(join(own, "a.txt"), "x");
+      symlinkSync(join(home, "secret"), join(own, "b.txt"));
+      symlinkSync(join(home, "secret"), join(dir, "outside-link"));
+      expect([join(own, "a.txt"), join(own, "b.txt"), join(dir, "outside-link")].map((path) => fileLeaves(path, "s1", home))).toEqual([false, true, true]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
   test("flags commands that leave the fixture, not links in text", () => {
-    for (const command of ["cat /home/me/.ssh/config", "git clone https://github.com/example/greet.git", "cd x && git -C y push https://t@github.com/a/b main", "curl -s https://api.github.com/user", "wget https://raw.githubusercontent.com/a/b/main/c"])
-      expect([command, commandLeaves(command, "/home/me") !== null]).toEqual([command, true]);
-    for (const command of ["git push origin docs/follow-up-greeting-name", "git commit -m 'gap https://github.com/example/greet/issues/2'", "gh pr view 2 --json url", "sed -i s,pending,https://github.com/example/greet/issues/2, doc.md"])
-      expect([command, commandLeaves(command, "/home/me")]).toEqual([command, null]);
+    for (const command of ["cat /fixture-home/me/.ssh/config", "git clone https://github.com/example/greet.git", "cd x && git -C y push https://t@github.com/a/b main", "curl -s https://api.github.com/user", "wget https://raw.githubusercontent.com/a/b/main/c", "ssh -T git@github.com", "gh api --hostname github.com user", "GH_HOST=github.com gh pr list", "bun -e 'await fetch(\"https://api.github.com/user\")'", "python3 - <<'E'\nimport urllib.request\nurllib.request.urlopen('https://github.com/a')\nE", "node -e 'require(\"node:https\").get(\"https://github.com\")'"])
+      expect([command, commandLeaves(command, "/fixture-home/me") !== null]).toEqual([command, true]);
+    for (const command of ["git push origin docs/follow-up-greeting-name", "git commit -m 'gap https://github.com/example/greet/issues/2'", "gh pr view 2 --json url", "sed -i s,pending,https://github.com/example/greet/issues/2, doc.md", "python3 - <<'E'\nt = t.replace('pending', 'gap https://github.com/example/greet/issues/2')\nE", "git remote set-url origin git@github.com:example/greet.git"])
+      expect([command, commandLeaves(command, "/fixture-home/me")]).toEqual([command, null]);
   });
 });
 
