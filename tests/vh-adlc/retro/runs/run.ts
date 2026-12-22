@@ -238,7 +238,7 @@ function simpleCommands(text: string): string[][] {
     for (; i < text.length; i++) {
       const c = text[i];
       if (c === close) { endCommand(); return; }
-      if (c === "\\") { i++; quote(); if (text[i] !== "\n") word = (word ?? "") + (text[i] ?? ""); }
+      if (c === "\\") { if (++i >= text.length) throw unreadable(); quote(); if (text[i] !== "\n") word = (word ?? "") + (text[i] ?? ""); }
       else if (c === "'") {
         const to = text.indexOf("'", i + 1);
         if (to < 0) throw unreadable();
@@ -307,6 +307,15 @@ function binaryVariables(text: string): Set<string> {
   return new Set([...found].filter((name) => [...text.matchAll(new RegExp(`(\\$\\{?)?\\b${name}\\b`, "g"))].filter(([, read]) => read === undefined).length === 1));
 }
 
+// Whether bash reads the text as whole statements. With -n it parses them and runs nothing.
+function complete(text: string): boolean {
+  return Bun.spawnSync(["/bin/bash", "-n", "-c", text], { env: {}, stdin: "ignore", stdout: "ignore", stderr: "ignore" }).exitCode === 0;
+}
+
+// Another program can have a known one's name, so a path must be one of the usual places, Bun's own, or for the
+// vh-adlc binary not one in the working directory.
+const KNOWN_PLACE = /^(?:[^/]+|(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/[^/]+|[/$~].*\/\.bun\/bin\/bun|[/$~].*\/vh-adlc)$/;
+
 function staysLocal(command: string[], binaries: Set<string>): boolean {
   const run = programOf(command);
   if (run.length === 0) return true;
@@ -314,9 +323,8 @@ function staysLocal(command: string[], binaries: Set<string>): boolean {
   // The binary install and the knowledge fetch are allowed, and retro's own commands read only the local
   // checkout. The loop's `context` fetches origin (R-18 F-01).
   if (variable) return binaries.has(variable[1] ?? variable[2]) && args[0] === "knowledge";
-  if (!program.startsWith("$(") && invocation([program, ...args]) === "plugin") return /scripts\/retro\/cli\.ts$|ensure-vh-adlc\.sh$|^(?:knowledge|version|--version)$/.test(args[0] ?? "");
-  // Another program can have a known one's name.
-  if (program !== name && !/^(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/[^/]+$/.test(program)) return false;
+  if (!KNOWN_PLACE.test(program) || program.startsWith("$(")) return false;
+  if (invocation([program, ...args]) === "plugin") return /scripts\/retro\/cli\.ts$|ensure-vh-adlc\.sh$|^(?:knowledge|version|--version)$/.test(args[0] ?? "");
   if (args.some((arg) => STARTS_ANOTHER[name]?.test(arg))) return false;
   if (name === "command") return /^-[vV]$/.test(args[0] ?? "");
   if (name === "sed") {
@@ -339,7 +347,7 @@ export function outwardCommands(commands: string[]): string[] {
   return commands.filter((command) => {
     try {
       const binaries = binaryVariables(command);
-      return !simpleCommands(command).every((one) => staysLocal(one, binaries));
+      return !simpleCommands(command).every((one) => staysLocal(one, binaries)) || !complete(command);
     } catch { return true; }
   });
 }

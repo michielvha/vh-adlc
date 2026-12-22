@@ -70,6 +70,9 @@ conflict. On that merge `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 
 root check and the rule that a variable is only read later are covered in the same way as the other guards, and after R-4 so
 is the check that the report folder can be listed.
 
+After R-6 the checks on a program's place and on complete shell text are covered in the same way. `bash -n` parses a command
+string and runs nothing.
+
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 
@@ -209,6 +212,31 @@ PROPOSAL: Handle invalid folder ancestors as safety findings and extend the F-03
 ```
 
 The finding was right. The folder snapshots no longer throw, whatever took the place of the folder or of a parent of it.
+
+### R-6
+
+Target: `0a16ac04624fa4d7b5df5e4629bbd1bbb6a5b21c`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c10-18e0-7211-b0fb-071fff9ef1f2`).
+Isolation: procedural, run as R-1 in a new private clone.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: tests/vh-adlc/retro/runs/run.ts:310-322
+EVIDENCE: The plugin invocation exception precedes executable-path validation. Independent classification of synthetic inputs confirmed that an unrecognised executable path was accepted under this exception, contrary to F-05.
+PROPOSAL: Validate executable identity before applying plugin exceptions. Extend the existing regression.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: tests/vh-adlc/retro/runs/run.ts:230-275
+EVIDENCE: Independent classification accepted incomplete escapes, redirections and conditionals. The Definition requires unreadable command text to be held. All 113 targeted tests passed, all three R-39 regressions failed with former behavior restored in scratch, and the pinned typecheck passed.
+PROPOSAL: Hold incomplete shell syntax and add those cases to the F-05 regression.
+```
+
+Both findings were right and are fixed. A program's place is checked before any exception, and a text that `bash -n` does not
+accept is held.
 
 ## State
 

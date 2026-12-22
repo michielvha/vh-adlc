@@ -114,6 +114,8 @@ test("only commands known to stay on this machine pass the outward check; any ot
     `cd "$(git rev-parse --show-toplevel)" && grep -n 'ssh host' 'AGENTS.md'`, "git -C /repo --no-pager log --oneline -5", "git remote -v",
     `VH=$(sh /p/scripts/ensure-vh-adlc.sh); "$VH" knowledge --repo . --plugin-pin p`, "VH=/c/vh-adlc\n\"${VH}\" knowledge --repo .", "VH_ADLC=$(bash \"/p q/scripts/ensure-vh-adlc.sh\") && \"$VH_ADLC\" knowledge --repo .",
     `cd "$(git rev-parse --show-toplevel)" && P=/p; VH=$(bash "$P/scripts/ensure-vh-adlc.sh"); "$VH" knowledge --repo .`,
+    "/Users/x/.bun/bin/bun /p/scripts/retro/cli.ts folder --repo .", "/opt/homebrew/bin/bun /p/scripts/retro/cli.ts folder --repo .", "\"$HOME/Library/Caches/vh-adlc/bin/0.70.0/vh-adlc\" knowledge --repo .",
+    "ls &&\n  pwd", "(cd docs && ls) | wc -l", "{ ls; pwd; }", "ls \\\n  docs",
     "git branch --show-current", "git branch -a", "git tag --list 'v*'", "git config --get user.name", "git stash list", "git reflog -5", "git symbolic-ref --short HEAD",
     "command -v vh-adlc", "A=\"b c\" ls 'done'", "# don't stop here\npwd",
     "for f in a b; do test -f \"$f\" && wc -l \"$f\"; done", "if [ -f AGENTS.md ]; then echo yes; else echo no; fi",
@@ -131,6 +133,8 @@ test("only commands known to stay on this machine pass the outward check; any ot
     "$TOOL knowledge", "VH=$(echo x); $VH knowledge", "VH=/c/vh-adlc; VH=./x; $VH knowledge", "echo VH=/c/vh-adlc; $VH knowledge",
     "$VH knowledge; VH=/c/vh-adlc", "(VH=/c/vh-adlc); $VH knowledge", "VH=/c/vh-adlc $VH knowledge", "false && VH=/c/vh-adlc; $VH knowledge", "VH=/c/vh-adlc | cat; $VH knowledge",
     "VH=/c/vh-adlc; read VH; $VH knowledge", "VH=/c/vh-adlc; for VH in ./x; do $VH knowledge; done",
+    "./bun /p/scripts/retro/cli.ts folder --repo .", "/tmp/x/node /p/scripts/retro/cli.ts folder --repo .", "./sh /p/scripts/ensure-vh-adlc.sh", "./vh-adlc knowledge --repo .", "bin/vh-adlc knowledge --repo .",
+    "ls \\", "cat >", "cat <", "ls > > x", "if true; then ls", "if true; fi", "while true; do ls", "for f in a b; ls; done", "ls &&", "| cat", "ls ||", "{ ls", "ls; done", "(ls",
     "git branch -D old", "git branch new", "git tag v1", "git tag -d v1", "git config user.name x", "git stash", "git stash drop", "git reflog expire --all", "git symbolic-ref HEAD refs/heads/x", "git log --output=x",
     "'done' x", "\\fi", "\"for\" x", "A=1 done", "'A=1' ls",
   ];
