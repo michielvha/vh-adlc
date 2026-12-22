@@ -252,30 +252,43 @@ printf '%s\\n' '{"type":"turn.completed"}'
   }
   const homeDir = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-home-"))); made.push(dir); return dir; };
 
-  const reviewTurn = (model: string) => ({ type: "turn_context", payload: { model } });
-  const approvalEvent = { type: "event_msg", payload: { model: "codex-auto-review" } };
+  // Synthetic records in the shape Codex 0.179.0 writes; no session content.
+  const turn = (model: string) => ({ type: "turn_context", payload: { turn_id: "t1", model } });
+  const usage = (model: string) => ({ type: "token_usage_record", payload: { turn_id: "t1", response_id: "r1", model, usage: {} } });
+  const approval = (model: string) => ({ type: "event_msg", payload: { type: "raw_response_completed", response_id: "r2",
+    guardian: { parent_turn_id: "t1", model, incomplete_error: false }, token_usage: {}, usage_metadata: null } });
 
   function attestLog(events: unknown[]) {
-    const home = homeDir(), thread = crypto.randomUUID();
-    const sessions = join(home, ".codex", "sessions");
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
     mkdirSync(sessions, { recursive: true });
-    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`),
-      events.map(event => JSON.stringify(event)).join("\n"));
+    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`), events.map(event => JSON.stringify(event)).join("\n"));
     return codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
   }
 
-  test("the reviewer model comes from the turn context, independent of the approval checker", () => {
-    expect(attestLog([reviewTurn("gpt-6.2-sol"), approvalEvent]).model).toBe("gpt-6.2-sol");
+  test("Codex's own approval helper beside the reviewer's turns leaves the reviewer's model attested", () => {
+    expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review"), approval("codex-auto-review")]))
+      .toEqual({ reply: "", model: "gpt-6.2-sol" });
   });
 
-  test("an approval checker without a review turn cannot attest a model", () => {
-    expect(attestLog([approvalEvent]).error).toContain("no model");
-  });
+  for (const [name, events] of [
+    ["a second model in another turn", [turn("gpt-6.2-sol"), turn("gpt-6.1-sol"), approval("codex-auto-review")]],
+    ["a response served by a model other than the turn's", [turn("gpt-6.2-sol"), usage("gpt-6.1-sol"), approval("codex-auto-review")]],
+    ["an approval helper with an unknown model", [turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("some-other-helper")]],
+    ["the helper's name on a response of the review itself", [turn("gpt-6.2-sol"), usage("codex-auto-review")]],
+    ["the helper's name in an event that is not its approval record", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "raw_response_completed", model: "codex-auto-review" } }]],
+  ] as const)
+    test(`${name} cannot be attested`, () => {
+      expect(attestLog([...events]).error).toContain("several models");
+    });
 
-  test("different review-turn models still leave attestation ambiguous", () => {
-    expect(attestLog([reviewTurn("gpt-6.2-sol"), reviewTurn("gpt-6.1-sol"), approvalEvent]).error)
-      .toContain("several models");
-  });
+  for (const [name, events] of [
+    ["only the approval helper", [approval("codex-auto-review")]],
+    ["a model in the session settings but no turn", [{ type: "session_meta", payload: { base_instructions: { provenance: { model: "gpt-6.2-sol" } } } }]],
+    ["a turn that names no model", [{ type: "turn_context", payload: { turn_id: "t1" } }, approval("codex-auto-review")]],
+  ] as const)
+    test(`a log with ${name} cannot be attested`, () => {
+      expect(attestLog([...events]).error).toContain("no model");
+    });
 
   routed("a session log that records the requested model lets a MODEL: unknown reply be stored, recording the attested model", async () => {
     const { root, commit } = repository(), home = homeDir();

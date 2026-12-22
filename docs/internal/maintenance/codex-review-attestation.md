@@ -1,47 +1,68 @@
-# Attest the model that served the Codex review turn
+---
+issue: https://github.com/michielvha/vh-adlc/issues/398
+---
+
+# Maintenance: attest a Codex review when Codex's approval helper ran
 
 ## Definition
 
-Outcome: Fix the model attestation failure that left the cleanup implementation review pending during [#317](https://github.com/michielvha/vh-adlc/issues/317).
+Outcome: a Codex command-route review is no longer left pending only because Codex consulted its own
+approval helper, `codex-auto-review`, during the run
+([issue #398](https://github.com/michielvha/vh-adlc/issues/398), first seen during
+[#317](https://github.com/michielvha/vh-adlc/issues/317)).
 
-Preserved contract: The command route in [the review protocol](../../../plugins/vh-adlc/references/review-protocol.md#routes) checks that the served model matches the requested model. Missing or conflicting review-turn models continue to leave the review pending.
+Preserved contract: the command route in the
+[review protocol](../../../plugins/vh-adlc/references/review-protocol.md#routes) takes the served model from
+Codex's session log and stores a review only when that model matches the requested one. A log that names two
+models, an unknown helper or no reviewer model leaves the review pending.
 
 Task base: `e415f53eb387cbe41313561f43fb424a06b67170`.
 
-Affected paths: `plugins/vh-adlc/scripts/loop/review-route.ts`, `tests/vh-adlc/loop/review-route.test.ts`, both vh-adlc plugin manifests and this record.
+Affected paths:
 
-Verification inputs: The locked vh-adlc binary, Bun, Git, the review route's process boundary and repository conventions at `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
+- `plugins/vh-adlc/scripts/loop/review-route.ts`: `codexSession`
+- `plugins/vh-adlc/references/loop-settings.md`: the `model_attestation` row
+- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: the plugin version
+- `tests/vh-adlc/loop/review-route.test.ts`
+- this record
 
-Proposed change: Read the model from typed `turn_context` payloads in the matching Codex session log. Other events can record models for auxiliary activity and do not attest a review turn. Preserve ambiguity when two turn contexts name different models. Increase both plugin manifests by a patch version.
+Verification inputs: those files and the test files named under Required checks.
 
-Required checks: Observe the new regression tests fail before the parser change and pass afterward. Run `bun test tests/vh-adlc/loop/review-route.test.ts --timeout 20000`, the manifest and marketplace tests, and `git diff --check`. Obtain an independent maintenance review.
+Proposed change: keep collecting every `"model"` value in the session log and refusing when they differ. Leave
+out one value: `codex-auto-review` as `payload.guardian.model` of an `event_msg` whose payload type is
+`raw_response_completed`, which is how Codex 0.179.0 records its approval helper. The same name anywhere else,
+or another name in that place, still counts as a model. Also require at least one `turn_context` entry that names a
+model, so a log without a reviewer turn cannot be attested.
+
+Required checks: the new tests fail against the parser at the task base or against the earlier version of this
+fix, and pass with the change. `bun test tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/cli.test.ts
+tests/vh-adlc/loop/plugin-version.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes on macOS outside
+any sandbox. The full plugin checker runs in CI on the pushed commit.
 
 ## Evidence
 
-In the authorized review of `fedc078f0f24a4ef7e767a88a1f689ff53b23aed`, the matching Codex session recorded only `gpt-6.2-sol` in `turn_context`. The old scan also counted `codex-auto-review` from an `event_msg` and returned a multiple-model error. Only event types and model names were extracted for diagnosis.
+The structure of two session logs from 2026-12-22 that failed attestation was read for record types, keys and model
+names only. In both, `gpt-6.2-sol` is the model in `session_meta`, `world_state`, `turn_context`,
+`thread_settings_applied` and every `token_usage_record`. `codex-auto-review` appears only in the `guardian`
+object described above, once in one log and twice in the other. The test fixtures are synthetic records of that
+shape and hold no session content.
 
-With the old parser, the fixture that mixed a review-turn model with approval-checker metadata failed attestation. The fixture with approval-checker metadata alone incorrectly attested. Both assertions failed. The control for two different review-turn models already passed.
+The earlier version of this fix (`59b406ca`) read models from `turn_context` alone. An independent review by an
+unnamed model returned no findings on it, but it accepted logs that this version refuses: a response served by
+another model, an unknown helper, and the helper's name outside its own record. That version was never merged.
 
-On the candidate, all 84 review-route tests passed with 199 assertions. All five manifest and marketplace tests passed, including the paired 0.54.3 manifests. The diff check passed.
+Failing first, with the new tests:
+
+- Against the task base, 4 of 15 failed: the approval helper beside the reviewer's turns was refused, while a log with
+  only the helper, one with a model in the session settings but no turn, and one whose turn names no model were
+  attested.
+- Against `59b406ca`, 4 of 15 failed: the three cases named above, one of them in two forms.
+
+With this change all 90 tests in `review-route.test.ts` pass, and the parser attests `gpt-6.2-sol` for both real
+logs.
 
 ## Reviews
 
-### R-1
-
-Target: `59b406ca7fa741204ae07d5a3fa8f4ecac130aa1`
-Model: unknown
-Isolation: procedural
-
-```text
-NO FINDINGS
-```
-
-The independent reviewer reproduced both failures against the base parser and passed all three
-attestation cases against the candidate. The reviewer passed all five manifest and marketplace
-checks. An existing HOME-unset fixture failed with an empty synthetic home and passed when
-rerun with a synthetic `.ssh` directory. The author observed all 84 review-route tests pass in
-one run.
-
 ## State
 
-Locally complete. The independently reviewed source and Definition still match the candidate.
+Review pending: this version has not been reviewed yet.

@@ -333,14 +333,20 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   };
   walk(sessions);
   if (found.length !== 1) return { reply, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
+  // Every model the log names must be the same one, and at least one turn must name it.
   const models = new Set<string>();
+  let turn = false;
   for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
-    let event: { type?: string; payload?: { model?: unknown } } | null;
-    try { event = JSON.parse(line); } catch { continue; }
-    if (event?.type !== "turn_context") continue;
-    const model = event.payload?.model;
-    if (typeof model === "string" && model.length > 0) models.add(model);
+    let entry: { type?: unknown; payload?: { type?: unknown; model?: unknown; guardian?: { model?: unknown } } } | null = null;
+    try { entry = JSON.parse(line); } catch { /* an unreadable line is still scanned below */ }
+    const payload = entry?.payload;
+    if (entry?.type === "turn_context" && typeof payload?.model === "string" && payload.model) turn = true;
+    // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
+    // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
+    const helper = entry?.type === "event_msg" && payload?.type === "raw_response_completed" && payload.guardian?.model === "codex-auto-review";
+    for (const match of (helper ? line.replace('"model":"codex-auto-review"', "") : line).matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
   }
+  if (!turn) models.clear();
   if (models.size !== 1) return { reply, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
   return { reply, model: [...models][0] };
 }
