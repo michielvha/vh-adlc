@@ -127,7 +127,8 @@ described under [host cleanup](#host-cleanup).
 `vh-adlc-clean` needs plugin 0.13.0 and a binary with the `clean` command, installed on the shell's `PATH`
 as the [installation guide](../get-started/installation.md#host-cleanup) shows. The operation calls that
 binary unverified, so the allow rule can match it. `clean` and `env` run on Linux only, and `clean` needs
-Git 2.45 or newer, above the 2.35 the other commands need.
+Git 2.45 or newer, above the 2.35 the other commands need. `fresh`, `gate` and `next` need Git 2.38 to recognize
+changes inherited from the default branch; an older Git counts them as changes to the feature.
 
 `clean` refuses with `pid-namespace` inside a PID-namespace sandbox, because `kill` and `/proc` give
 wrong answers there. Follow the [cleanup fallback](../../plugins/vh-adlc/references/clean.md#when-the-binary-cannot-run)
