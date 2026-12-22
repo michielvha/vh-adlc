@@ -205,7 +205,8 @@ require the sentence about recording drops without approval to be gone. They fai
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts`: 46 pass, 0 fail; the three T1 cases failed before this change.
 - [x] T5 `docs/concepts/feature-documents.md`, `docs/reference/operations.md` - both pages state both points; read against T4's text (AC-07)
       Evidence: read both passages against the ship text of the previous commit: each says recorded verdicts on an open PR are not asked again and one answer covers recording without an issue.
-- [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - plugin version 0.60.0 in both; the package version checks pass (Design, compatibility)
+- [x] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - plugin version 0.60.0 in both; the package version checks pass (Design, compatibility)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000`: 115 pass, 0 fail with 0.60.0 in both files.
 - [ ] T7 `tests/vh-adlc/evidence/claude-code/` - the four follow-up scenarios and the two controls pass one at a time, their replies are read, and the evidence is committed (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06)
 
 ## Open Questions
