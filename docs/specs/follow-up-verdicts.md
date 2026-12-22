@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Being implemented on feat/follow-up-verdicts: trimming to the accepted smaller scope."
+status_description: "Built on feat/follow-up-verdicts with green CI; its implementation review is pending."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
@@ -107,7 +107,7 @@ older plugin only keeps the contradiction. The PR for this feature raises the pl
 
 - [x] AC-06: Ship and resume behave as before for a complete feature whose PR is not merged, and in a repository
       on an older convention.
-      Evidence: `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/proportional-review.test.ts`, a904f37, 57 pass and 0 fail; `git diff --stat 64899672` is empty for resume and both pages, and ship's section is byte-identical up to its first step; no agent run on an unmerged feature or an older convention.
+      Evidence: `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/proportional-review.test.ts`, a904f37, 57 pass and 0 fail; `git diff --stat 64899672` is empty for resume and both pages, and ship's section is byte-identical up to its first step; no agent run on an unmerged feature or an older convention. CI passed on cb6d7ce5, full checker on Linux and macOS included: https://github.com/michielvha/vh-adlc/actions/runs/51034656236
 - [x] AC-08: When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them,
       without a question about recording and without an issue. The reply links the PR and says that merging needs the
       owner's approval.
