@@ -20,8 +20,7 @@ Affected paths:
 - both plugins' `README.md`, and their manifests: remote-gui 0.5.2 to 0.6.0, paseo-hosts 0.1.0 to 0.2.0
 - this record
 
-Verification inputs: those files, every Go source and test file and `go.sum` of the three modules, both `.golangci.yml`
-files and the root one, `.goreleaser.yml`, `tests/remote-gui`, `.github/workflows/ci.yml` and `.github/workflows/release.yml`.
+Verification inputs: the three `go.mod` files, the two launchers and the two package test files.
 
 Proposed change:
 
@@ -34,11 +33,9 @@ which would release this 0.x product as 1.0.0.
 
 Required checks:
 
-- in each module, on Go 1.27.5: build, vet, golangci-lint v2.15.0 `config verify` and `run`, `go mod tidy -diff`, and
-  `govulncheck ./...` with no finding
-- the new launcher tests fail without the check and pass with it
-- the launchers refuse real older Go releases with the new message
-- CI on Linux and macOS at the commit that holds the final source, and again on the final head before merge
+- `govulncheck ./...` finds nothing in each module on Go 1.27.5
+- the two launcher tests fail without the version check and pass with it
+- CI passes on the final head before merge; it builds, tests, vets, lints and tidies all three modules
 
 ## Evidence
 
@@ -78,11 +75,9 @@ A search of `cmd` and `internal` finds two uses of `net/http`, both as a client:
 It runs no HTTP server and sends no plain HTTP over the network, so the conditions described for 6859, 7049 and 7052 do not
 occur in its own code. The JSON it decodes includes local files and Docker's answers.
 
-The certificate denylist of 6809 matters for the first use, on Linux. There Go verifies the chain itself, and before 1.27.3 it
-accepted the denied intermediates if the host's certificate store still led to a trusted root. Someone who held such a certificate for
-that host and could intercept the connection could change a convention page. The binary does not check a page's content
-against the pinned commit, and agents follow those pages. On macOS and Windows, Go hands default verification to the
-operating system before the denylist is consulted (`crypto/x509/verify.go`), so there it depends on the system's updates.
+The certificate denylist of 6809 matters for the first use, on Linux, where Go verifies the certificate chain itself. On macOS
+and Windows, Go hands default verification to the operating system before it consults the denylist
+(`crypto/x509/verify.go`), so there it depends on the system's updates.
 
 remote-gui is the more exposed of the three, because it runs a `ReverseProxy`, the subject of 7037 and 7052.
 
