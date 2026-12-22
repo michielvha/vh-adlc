@@ -198,6 +198,39 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `a6516406` | claude-opus-5-6 | procedural | 3 should-fix, 1 nit. Run by the host reviewer: the configured Codex route failed because `gpt-6.2-sol` was not available to the account, and the owner's fallback holds while vh-adlc#378 is open |
+
+### R-1
+
+TARGET: a65164060857730a523e5cc063f00b5e6ef3d0b8
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02; Test Plan AC-02 row; Design, The rule (step list, step 3, and the paragraph after it); Context, Owner summary; frontmatter goal
+EVIDENCE: AC-02 says a conflict resolved by hand, "including to one side's version", and an edit made inside the merge commit make the review stale. A correct implementation of The rule does not do that in three cases, each reproduced in a scratch repository with Git 2.56.0. (1) A conflict in `f` resolved to the feature's side: `f` at `HEAD` equals `f` at R, so `git diff R HEAD` does not list it. Design says the changed paths "are found as today", so the conflict list is never consulted for `f` and nothing counts. (2) A clean merge where the merge commit restores the feature's old `g` and so drops main's change: `g` equals R, is not listed, and nothing counts. (3) R, then a feature commit to `f`, then a merge that conflicts in `f` and is resolved to main's side: the merge of R and M is clean for `f` and equals `HEAD`, so `f` is listed as inherited although a person resolved a conflict in it. The Test Plan case "a conflict resolved to one side" passes for main's side with the feature edit already in R, and fails a correct implementation for the feature's side.
+PROPOSAL: Limit AC-02 to a covered path whose content at `HEAD` differs from both the reviewed commit and the clean merge, plus a conflict in the merge of R and M resolved to the default branch's version. Say in Design that a path ending at its reviewed content does not count, as today, and that a path ending at the clean merge's content is inherited however it got there, then name the side in the Test Plan case and align the Owner summary's "a conflict resolved by hand". If dropping main's change should count, Design needs a further step that also examines paths equal to R.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02; Test Plan AC-02 row
+EVIDENCE: The criterion lists "a commit after the merge" and the test lists "a later commit". Neither covers a feature commit made after the review and before the merge. That is what happened to `backend/internal/apiclient/client.go` in the second incident (`0fd27751a`, the first parent of merge `5e80eb861`). In a scratch repository, a wrong implementation that compares `HEAD` with the merge of the merge commit's own two parents reported nothing for such a commit, while the merge of R and M reported the path. That wrong implementation would hide unreviewed feature work, and only the one-time manual AC-07 procedure would notice.
+PROPOSAL: Change AC-02 to "a commit on the feature branch before or after the merge" and add the before-the-merge case to `TestFeatureSideChanges`.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: frontmatter covers; Scope (public documentation item); Acceptance Criteria AC-08; Test Plan AC-08 row
+EVIDENCE: Two other public pages state the rule this feature changes, and neither is in `covers` or the AC-08 proof. `docs/concepts/statuses-and-gates.md:77-79` says an implementation review "also goes stale when a `covers` path changes after it, unless the change is a version bump", which becomes false. `docs/concepts/feature-documents.md:61-62` says "A covered change on the feature branch makes the implementation review stale", which a reader cannot apply to a merge. `docs/reference/compatibility.md:130` also says the other commands need Git 2.35, with no mention of the 2.38 this rule needs. AC-08 could be ticked while the gates page contradicts the binary.
+PROPOSAL: Add `docs/concepts/statuses-and-gates.md`, `docs/concepts/feature-documents.md` and `docs/reference/compatibility.md` to `covers` and to the AC-08 proof.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Design, Running the merge
+EVIDENCE: The section disables merge drivers because a driver is an arbitrary host command whose result depends on the machine. Drivers are not the only such command. With `merge.renormalize=true` and a configured `filter.<name>.clean`, `git merge-tree --write-tree` ran the filter command in a scratch repository (Git 2.56.0, marker file created). Few users set this, and the filter is their own configuration.
+PROPOSAL: Pass `-c merge.renormalize=false` on the same call and say so in the bullet.
 
 ## Sources
 
