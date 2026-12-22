@@ -182,7 +182,8 @@ CLI exits. On macOS it runs the CLI under a `sandbox-exec` profile that denies e
 writes to the owning worktree, its Git directory and common Git directory, the private clone or export,
 and each of their parent directories, outside `review_scratch`. Everything else stays writable, such as
 the temporary directory, `~/.codex` and build caches. After the CLI exits, the route stops every process
-that still shows its owner marker. macOS hides the environment of its own binaries, such as `/bin/sh`, so
+that still shows its owner marker; on macOS only one that started after the review began, in the route's own
+terminal or app, and any other marked one leaves the review pending. macOS hides the environment of its own binaries, such as `/bin/sh`, so
 a detached process that started during the review from the same terminal or app, and that the route can't
 identify, leaves the review pending with its process ID. The route never stops such a process, because
 another program may own it. On macOS a review also stays pending when a protected file already has a second hard

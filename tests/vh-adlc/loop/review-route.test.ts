@@ -609,13 +609,25 @@ const darwin = process.platform === "darwin" && ROUTE_BOUNDARY ? test : test.ski
 /**
  * A late writer: forks a process that leaves the session and clears its environment. It waits for the test
  * to create `release`, which the test does only after the route has returned, then runs `command` and
- * writes `done`. It gives up after ten seconds without a release.
+ * writes `done`. It gives up after ten seconds without a release. It records its process id in `done`.pid once it
+ * has left the group.
  */
 function lateWriter(command: string, release: string, done: string) {
   const wait = `n=0; while [ ! -e ${release} ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done; [ -e ${release} ] || exit 0`;
   // Double-quoted for the stub's bash, with `$`, `"`, `\` and backquotes escaped so only the writer's sh expands them.
   const script = `${wait}; ${command}; echo done > ${done}`.replace(/["\\$`]/g, "\\$&");
-  return `perl -MPOSIX -e 'if (fork() == 0) { POSIX::setsid(); exec("/usr/bin/env", "-i", "/bin/sh", "-c", $ARGV[0]); }' "${script}"`;
+  // The parent waits for that record; otherwise the group stop could still reach the writer.
+  return `perl -MPOSIX -e 'pipe(R, W); if (fork() == 0) { close(R); POSIX::setsid(); open(F, ">", $ARGV[1]); print F $$; close(F); close(W); exec("/usr/bin/env", "-i", "/bin/sh", "-c", $ARGV[0]); } close(W); <R>;' "${script}" ${done}.pid`;
+}
+/** The writer outlives the review, so its cleanup can't be confirmed (#186) and the reason names the writer. */
+function outlived(outcome: ReviewOutcome, done: string) {
+  const pid = readFileSync(`${done}.pid`, "utf8");
+  if (outcome.status === "ready") {
+    let state = "alive";
+    try { process.kill(Number(pid), 0); } catch { state = "gone"; }
+    throw Error(`the review is ready although writer ${pid} had detached; it is now ${state}`);
+  }
+  expect(outcome.reason).toMatch(new RegExp(`detached processes that may be the reviewer's: .*\\b${pid}\\b`));
 }
 /** Waits for a late writer's `done` record, up to a deadline. */
 async function finished(done: string, deadlineMs = 10_000) {
@@ -654,8 +666,7 @@ describe("the macOS write boundary", () => {
   darwin("a detached writer that cleared its environment cannot write into the owning worktree after the review", async () => {
     const { wt, commit } = linkedWorktree();
     const late = join(wt, "src/late.txt"), done = recordFile(), release = recordFile();
-    // The writer outlives the review, so its cleanup can't be confirmed (#186); the profile still refuses the write.
-    pending(await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit))), "detached processes that may be the reviewer's");
+    outlived(await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit))), done);
     writeFileSync(release, "go\n");
     await finished(done);
     expect(existsSync(late)).toBe(false);
@@ -665,7 +676,7 @@ describe("the macOS write boundary", () => {
     const { top, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), late = join(wt, "src/late.txt"), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${top}/a ${top}/ax 2>/dev/null; then echo renamed > ${rec}; echo late > ${top}/ax/b/wt/src/late.txt; mv ${top}/ax ${top}/a; else echo refused > ${rec}; fi`, release, done);
-    pending(await review(wt, commit, stub(body, ok(commit))), "cleanup");
+    outlived(await review(wt, commit, stub(body, ok(commit))), done);
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
@@ -676,7 +687,7 @@ describe("the macOS write boundary", () => {
     const { top, main, gitDir, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), index = join(gitDir, "index"), before = contentDigest(index), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${main} ${main}x 2>/dev/null; then echo renamed > ${rec}; echo junk >> ${main}x/.git/worktrees/wt/index; mv ${main}x ${main}; else echo refused > ${rec}; fi`, release, done);
-    pending(await review(wt, commit, stub(body, ok(commit))), "cleanup");
+    outlived(await review(wt, commit, stub(body, ok(commit))), done);
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");

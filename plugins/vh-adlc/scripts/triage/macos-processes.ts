@@ -80,43 +80,54 @@ export function newestProcess(): bigint | undefined {
 }
 
 /**
- * The processes that may have outlived a client started after `since`: detached ones in this process's
- * coalition whose parent is gone, and ones the kernel would not describe. A process another program in the
- * same coalition detached meanwhile is listed too, because nothing tells the two apart.
+ * The processes of a client started after `since`. `marked` ones show its marker, started after it and are in
+ * this process's coalition; only those may be stopped. `unattributed` ones may have outlived it: detached ones in
+ * this coalition whose parent is gone, marked ones in another coalition, and ones the kernel would not describe.
+ * A process another program in the same coalition detached meanwhile is listed too, because nothing tells the two
+ * apart.
  */
-export function unattributedAmong(scan: ProcessScan, self: ProcessFacts, since: bigint): number[] {
-  const running = new Set(scan.map(entry => entry.pid));
-  return scan.filter(entry => "unreadable" in entry
-    || entry.unique > since && entry.coalition === self.coalition && (entry.ppid === 1 || !running.has(entry.ppid))).map(entry => entry.pid);
+export function clientProcessesAmong(scan: ProcessScan, self: ProcessFacts, since: bigint, showsMarker: (pid: number) => boolean) {
+  const running = new Set(scan.map(entry => entry.pid)), marked: number[] = [], unattributed: number[] = [];
+  for (const entry of scan) {
+    if ("unreadable" in entry) { unattributed.push(entry.pid); continue; }
+    if (entry.unique <= since || entry.pid === self.pid) continue;
+    const ours = entry.coalition === self.coalition, shown = showsMarker(entry.pid);
+    if (ours && shown) marked.push(entry.pid);
+    if (ours ? entry.ppid === 1 || !running.has(entry.ppid) : shown) unattributed.push(entry.pid);
+  }
+  return { marked, unattributed };
 }
-export function unattributedProcesses(since: bigint | undefined): number[] | undefined {
-  const found = since === undefined ? undefined : scanProcesses();
-  return found && unattributedAmong(found.scan, found.self, since!);
+/** The same for this host, with `entry` as the marker; undefined when the processes can't be listed. */
+export function clientProcesses(entry: string, since: bigint): { marked: number[]; unattributed: number[] } | undefined {
+  const found = scanProcesses();
+  return found && clientProcessesAmong(found.scan, found.self, since, environmentReader(entry));
 }
 
 /**
  * The environment in a KERN_PROCARGS2 reply: the argument count, the executable's path, padding, the
  * arguments, then the environment. An empty first argument looks like padding, which can only hide an entry.
+ * A process can overwrite its arguments, so this can't prove that an entry is environment: a string ends the
+ * environment when it is empty, and cleanup also requires that the process started after its client.
  */
-function environmentOf(reply: Buffer): string[] {
+export function environmentOf(reply: Buffer): string[] {
+  const count = reply.readInt32LE(0);
+  if (count < 0) return [];
   const strings = reply.toString("latin1", 4).split("\0");
   let first = 1;
   while (first < strings.length && strings[first] === "") first++;
-  return strings.slice(first + reply.readInt32LE(0));
+  const environment = strings.slice(first + count), end = environment.indexOf("");
+  return end < 0 ? environment : environment.slice(0, end);
 }
-/**
- * Process ids whose readable environment holds `entry`, other than this process; undefined when the processes
- * can't be listed. A process whose environment can't be read is left out: that is normal for other users'
- * processes, and unattributedProcesses reports one that may be the client's.
- */
-export function processesWithEnvironment(entry: string): number[] | undefined {
+/** Tells whether a process's readable environment holds `entry`; one that can't be read doesn't show it. */
+function environmentReader(entry: string): (pid: number) => boolean {
   const buffer = Buffer.alloc(ARGUMENTS_LIMIT);
-  try {
-    return processIds().filter(pid => {
-      if (pid === process.pid) return false;
-      const name = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]), size = new BigUint64Array([BigInt(buffer.length)]);
-      return system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0
-        && size[0]! > 4n && environmentOf(buffer.subarray(0, Number(size[0]))).includes(entry);
-    });
-  } catch { return undefined; }
+  return pid => {
+    const name = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]), size = new BigUint64Array([BigInt(buffer.length)]);
+    return system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0
+      && size[0]! > 4n && environmentOf(buffer.subarray(0, Number(size[0]))).includes(entry);
+  };
+}
+/** Every other process id whose readable environment holds `entry`; undefined when the processes can't be listed. */
+export function processesWithEnvironment(entry: string): number[] | undefined {
+  try { return processIds().filter(pid => pid !== process.pid).filter(environmentReader(entry)); } catch { return undefined; }
 }

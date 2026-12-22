@@ -10,7 +10,7 @@
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { newestProcess, processesWithEnvironment, unattributedProcesses } from "./macos-processes";
+import { clientProcesses, newestProcess, processesWithEnvironment } from "./macos-processes";
 
 type Signal = "SIGTERM" | "SIGKILL";
 export type SignalRecord = { signal: Signal; accepted: boolean; error?: string };
@@ -132,12 +132,16 @@ function scanMarked(marker: string): number[] | undefined {
   return process.platform === "darwin" ? processesWithEnvironment(needle) : undefined;
 }
 
-/** Call before the client starts. The returned scan lists processes that may be the client's but show no marker. */
-function watchUnattributed(): () => number[] | "unavailable" {
-  if (existsSync("/proc/self/environ")) return () => [];
-  if (process.platform !== "darwin") return () => "unavailable";
-  const since = newestProcess();
-  return () => unattributedProcesses(since) ?? "unavailable";
+/**
+ * Call before the client starts. `marked` lists the processes cleanup may stop: on macOS only ones that started
+ * after this call in this process's coalition. `unattributed` lists others that may be the client's.
+ */
+function watchProcesses(marker: string): { marked: () => number[] | undefined; unattributed: () => number[] | "unavailable" } {
+  if (existsSync("/proc/self/environ")) return { marked: () => scanMarked(marker), unattributed: () => [] };
+  const since = process.platform === "darwin" ? newestProcess() : undefined;
+  if (since === undefined) return { marked: () => undefined, unattributed: () => "unavailable" };
+  const now = () => clientProcesses(`${OWNER_MARKER_VARIABLE}=${marker}`, since);
+  return { marked: () => now()?.marked, unattributed: () => now()?.unattributed ?? "unavailable" };
 }
 
 /** What a signal-0 probe of a process group tells: `unknown` when the host forbids the probe (EPERM). */
@@ -194,7 +198,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     : options.writeDeny && seatbeltAvailable() ? "seatbelt" as const : "marker" as const;
   if (boundary === "pid-namespace") argv = ["unshare", "--user", "--map-current-user", "--pid", "--fork", "--kill-child", "--", ...argv];
   if (boundary === "seatbelt") argv = [...seatbeltPrefix(options.writeDeny!), ...argv];
-  const unattributedNow = watchUnattributed();
+  const watch = watchProcesses(marker);
   const child = Bun.spawn(argv, { cwd: options.cwd, env: { ...options.env, [OWNER_MARKER_VARIABLE]: marker },
     stdout: options.capture === "memory" ? "pipe" : Bun.file(options.stdout),
     stderr: options.capture === "memory" ? "pipe" : Bun.file(options.stderr), stdin: "ignore", detached: true });
@@ -221,12 +225,12 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
   /** The marked processes that outlive both signals, or undefined when a scan failed. */
   async function stopMarked(): Promise<number[] | undefined> {
     for (const value of ["SIGTERM", "SIGKILL"] as const) {
-      const live = scanMarked(marker);
+      const live = watch.marked();
       if (!live?.length) return live;
       for (const pid of live) { try { process.kill(pid, value); } catch { /* already gone */ } }
       await Bun.sleep(value === "SIGTERM" ? limits.grace_ms : 100);
     }
-    return scanMarked(marker);
+    return watch.marked();
   }
   const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
   let capturedBytes = 0;
@@ -285,17 +289,18 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     // a busy host, so wait within the reap window for the group to disappear before judging it.
     let probe = groupAbsent ? "gone" : probeGroup(child.pid);
     const settle = Date.now() + limits.reap_ms;
-    while (probe === "alive" && final !== null && Date.now() < settle) {
+    // macOS can also refuse the probe (EPERM) for a moment while the group exits. Only "gone" confirms.
+    while (probe !== "gone" && final !== null && Date.now() < settle) {
       await Bun.sleep(10);
       probe = probeGroup(child.pid);
     }
     const groupGone = probe === "gone";
     if (groupGone) groupAbsent = true;
     // A detached process may be about to exit by itself, so give it the same reap window.
-    let unattributed = marked ? unattributedNow() : "unavailable";
+    let unattributed = marked ? watch.unattributed() : "unavailable";
     while (marked && unattributed.length > 0 && final !== null && Date.now() < settle) {
       await Bun.sleep(20);
-      unattributed = unattributedNow();
+      unattributed = watch.unattributed();
     }
     checkOutputs();
     const captured = capturedResult ? await capturedResult : null;
