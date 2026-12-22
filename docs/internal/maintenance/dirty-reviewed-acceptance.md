@@ -52,8 +52,37 @@ Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`; prose edi
 
 ## Reviews
 
-None yet.
+### R-1
+
+Target: `cb4ee4bfa6e49377eb8a8ace000ad6c7d0dab8e8`
+Model: gpt-6.2-sol (attested from the Codex session log)
+Isolation: procedural
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Independent verification
+EVIDENCE: The source, maintenance Definition and required checks remain unverified in this review.
+PROPOSAL: Keep the review pending until an independent reviewer completes verification at the specified commit.
+```
+
+This run does not count as a review. Its session log shows a reply after four seconds without any tool
+call. The next dispatch told the reviewer to do the checks itself before replying and suggested no result.
+
+### R-2
+
+Target: `cb4ee4bfa6e49377eb8a8ace000ad6c7d0dab8e8`
+Model: gpt-6.2-sol (attested from the Codex session log)
+Isolation: procedural
+
+```text
+NO FINDINGS
+```
+
+The session log shows 19 tool calls, including the reviewer's own test and gate runs.
 
 ## State
 
-Review pending.
+Locally complete. The required checks ran and R-2 returned no findings on the current source,
+verification inputs and Definition.
