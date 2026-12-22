@@ -2,7 +2,7 @@ import { settingsYAML } from "../settings-yaml";
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLedgerCandidate, validateLedgerCandidate, applyLedgerCandidate, cleanupOwnedLedger, appendFindings, validateHistoricalCandidate, validateFrozenFixCandidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
+import { createLedgerCandidate, validateLedgerCandidate, applyLedgerCandidate, cleanupOwnedLedger, appendFindings, validateHistoricalCandidate, validateFrozenFixCandidate, type Candidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
 import { captureSnapshot, hash, digest } from "../../../plugins/vh-adlc/scripts/audit/snapshot";
 import { inventory, visibleLines } from "../../../plugins/vh-adlc/scripts/audit/inventory";
 import { loadSettings } from "../../../plugins/vh-adlc/scripts/audit/settings";
@@ -388,6 +388,50 @@ test.each(["historical", "provisional"])("%s reconstruction re-derives history a
     const altered={...candidateBody,snapshot_digest:forged.digest,assessments_digest:digest(doc),scope_baseline:forged.scope_baseline!,bytes};
     expect(check(c.config,forged,{...altered,digest:digest(altered)},doc)).toBe(false);
   }
+});
+
+
+type ReleasedReport = { original: string; note?: string; report: string };
+const releasedReports: Record<string, Record<string, ReleasedReport>> = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/released-reports.json"), "utf8")).reports;
+/** A fixture project whose candidate holds a report exactly as an earlier plugin version wrote it. */
+function releasedReport(version: string, name: string) {
+  const f = fixture(); projects.push(f);
+  const { original, note, report } = releasedReports[version][name];
+  if (note) f.settings(baseSettings({ profile: { ...baseSettings().profile, section_note_headings: [note] } }));
+  f.write("docs/audit.md", original); f.write("seed.txt", "seed\n");
+  const base = f.commit(), config = loadSettings(f.root);
+  const snap = captureSnapshot(config, { mode: "reverify", ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  const candidate = (edit = (bytes: string) => bytes): Candidate => {
+    const body = { schema_version: 1 as const, run_id: "committed-report", at: "2026-11-02", snapshot_digest: snap.digest, assessments_digest: digest(document),
+      source_target: base, scope_baseline: base, ids: ["AUD-001"], new_findings: [],
+      ...(note ? { section_notes: [{ heading: note, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] } : {}),
+      verdict_eligibility: "checked-proposal" as const, bytes: edit(report.replaceAll("{{commit}}", base).replaceAll("{{snapshot}}", snap.digest)) };
+    return { ...body, digest: digest(body) };
+  };
+  const commit = (candidate: Candidate) => { f.write("docs/audit.md", candidate.bytes); return f.commit("docs(audit): committed report"); };
+  return { config, snap, document, candidate, commit };
+}
+const releasedCases = Object.entries(releasedReports).flatMap(([version, reports]) => Object.keys(reports).map(name => [version, name] as const));
+test.each(releasedCases)("a report committed with plugin %s stays valid after an upgrade: %s", (version, name) => {
+  const c = releasedReport(version, name), candidate = c.candidate(), commit = c.commit(candidate);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, commit)).toBe(true);
+});
+test.each(releasedCases)("an altered plugin %s report is refused even when it is committed: %s", (version, name) => {
+  const c = releasedReport(version, name);
+  for (const edit of [(bytes: string) => bytes + "\n", (bytes: string) => bytes.replace("Checks: unit exit 0", "Checks: unit exit 1"), (bytes: string) => bytes.replace("Historical observation", "Rewritten observation")]) {
+    const altered = c.candidate(edit);
+    expect(altered.bytes).not.toBe(c.candidate().bytes);
+    expect(validateHistoricalCandidate(c.config, c.snap, altered, c.document, c.commit(altered))).toBe(false);
+  }
+});
+test("an earlier rendering is accepted only for the report the named commit holds, never for a new candidate", () => {
+  const c = releasedReport("0.57.2", "changed-status"), candidate = c.candidate(), before = c.snap.source.commit;
+  expect(validateLedgerCandidate(c.config, c.snap, candidate, c.document).valid).toBe(false);
+  expect(createLedgerCandidate(c.config, c.snap, { document: c.document, at: candidate.at, run_id: candidate.run_id }).bytes).not.toBe(candidate.bytes);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document)).toBe(false);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, before)).toBe(false);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.commit(candidate))).toBe(true);
 });
 
 

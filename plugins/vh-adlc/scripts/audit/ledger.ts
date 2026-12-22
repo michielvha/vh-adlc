@@ -41,7 +41,11 @@ export function createLedgerCandidate(config: Settings, snap: Snapshot, options:
   if (!assessed.pass) fail("assessment evidence is incomplete");
   return renderCandidate(config, snap, options, readFileSync(join(config.root, config.ledger_path), "utf8"));
 }
-function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOptions, original: string): Candidate {
+/** Earlier ledger renderings, by the plugin version that replaced them. They only verify reports already committed;
+ *  every new candidate uses the current one. Add an entry here whenever the rendered bytes change. */
+const EARLIER_RENDERINGS = ["before-0.57.3"] as const;
+type Rendering = "current" | typeof EARLIER_RENDERINGS[number];
+function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOptions, original: string, rendering: Rendering = "current"): Candidate {
   if (snap.inventory.diagnostics.some(row => row.code === "unsupported-markdown-structure")) fail("unsupported Markdown structure requires explicit reconciliation");
   if (!snap.scope_baseline) fail("a reachable next scope baseline is required for this update");
   const lines = original.split("\n");
@@ -93,9 +97,14 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
       "Checks: " + row.checks.map(c => safe(c.name + " exit " + c.exit_code)).join(", "),
       "Residuals: " + (row.residuals.map(safe).join("; ") || "none recorded"), "");
     if (finding.recorded_status !== row.verdict) {
+      const current = `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`;
+      if (rendering === "before-0.57.3") {
+        if (datedLayout) lines.splice(finding.entry_lines[0], 0, "", current, "");
+        continue;
+      }
       const heading = sections.get(finding.entry_lines[0] - 1);
       if (!heading) fail("finding heading changed");
-      statusMarkers.set(heading.title, `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`);
+      statusMarkers.set(heading.title, current);
     }
   }
   const gaps = options.document.assessments.filter(row => !snap.inventory.findings.find(f => f.id === row.id)?.identity_valid);
@@ -162,12 +171,20 @@ export function validateLedgerCandidate(config: Settings, snap: Snapshot, candid
     return { valid: canonicalJSON(candidate) === canonicalJSON(expected), reason: "Candidate must exactly match the checked deterministic proposal." };
   } catch { return { valid: false, reason: "Candidate evidence or source changed." }; }
 }
-export function validateHistoricalCandidate(config: Settings, snap: Snapshot, candidate: Candidate, document: Document) {
+/** Verify a report against its original evidence. `commit` names the commit that holds the report; only a report
+ *  committed there byte for byte may also match an earlier rendering. */
+export function validateHistoricalCandidate(config: Settings, snap: Snapshot, candidate: Candidate, document: Document, commit?: string) {
   try {
     if (!["reverify", "full"].includes(snap.mode) || !evaluateCommittedAssessments(config, snap, document).pass) return false;
-    const expected = renderCandidate(config, snap, { document, at: candidate.at, run_id: candidate.run_id, new_findings: candidate.new_findings, section_notes: candidate.section_notes },
-      gitBytes(config.root, "show", `${snap.source.commit}:${config.ledger_path}`).toString());
-    return canonicalJSON(candidate) === canonicalJSON(expected);
+    const original = gitBytes(config.root, "show", `${snap.source.commit}:${config.ledger_path}`).toString();
+    const matches = (rendering: Rendering) => {
+      try {
+        return canonicalJSON(candidate) === canonicalJSON(renderCandidate(config, snap, { document, at: candidate.at, run_id: candidate.run_id, new_findings: candidate.new_findings, section_notes: candidate.section_notes }, original, rendering));
+      } catch { return false; } // This rendering refuses the ledger; another one may have produced the report.
+    };
+    if (matches("current")) return true;
+    if (commit === undefined || gitBytes(config.root, "show", `${commit}:${config.ledger_path}`).toString() !== candidate.bytes) return false;
+    return EARLIER_RENDERINGS.some(matches);
   } catch { return false; }
 }
 /** Reconstruct a provisional fix proposal from immutable frozen-source Git objects. */
