@@ -70,6 +70,12 @@ the feature's owning worktree with `feature_tree_clean` true. An uncommitted dia
 with a `+dirty` commit and never counts as current. The reviewer uses the host's existing worktree; it does
 not create one.
 
+When the host has no independent route for a maintenance or audit review, leave `review pending` with a
+self-contained handoff. It names the requested model, source/record repositories, exact targets, record
+path/Definition, task base, scope, checks, engineering revision and the reviewer's instructions,
+`maintenance-review.md` or `audit-review.md`. Do not self-review or launch another CLI automatically. A
+separate operator can return a real independent artifact; resume by checking its identity/targets and storing its raw records before any permitted publication.
+
 ## Models
 
 Agent files name no model. Decide whether this dispatch has a requested model before comparing identities.
