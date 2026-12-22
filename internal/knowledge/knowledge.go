@@ -1,5 +1,5 @@
-// Package knowledge resolves which vhco-pro/docs revision a repository
-// follows, reads the pages an operation needs at that revision, and loads the
+// Package knowledge resolves which conventions source, a public repository at
+// one commit, a repository follows, reads the pages an operation needs at that revision, and loads the
 // rules block from the feature-document standard.
 package knowledge
 
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -41,7 +42,22 @@ var bridges = []string{".github/copilot-instructions.md", "AGENTS.md", "CLAUDE.m
 var (
 	pinLink = regexp.MustCompile("https://github\\.com/vhco-pro/docs/blob/([^/\\s)>\\]\"'`]+)/")
 	fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+	// declarationStart finds a line meant as a declaration, whatever its case or
+	// Markdown markers, so a near miss is reported and never selects the default.
+	declarationStart = regexp.MustCompile(`(?i)^(?:[\s>*_+-]|\d+[.)])*conventions source[*_]*:`)
+	declaration      = regexp.MustCompile(`^Conventions source: https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)/blob/([0-9a-f]{40})/AGENTS\.md$`)
 )
+
+const declarationForm = "Conventions source: https://github.com/<owner>/<repo>/blob/<full commit SHA>/AGENTS.md"
+
+// source is a conventions repository at one commit.
+type source struct {
+	repository string // owner/repo, lowercase
+	revision   string
+}
+
+func (s source) String() string { return s.repository + "@" + s.revision }
 
 // Options are the inputs of a resolution.
 type Options struct {
@@ -97,7 +113,7 @@ func Resolve(ctx context.Context, o Options) (*Resolved, report.Result, []report
 			return nil, report.Error, []report.Finding{{Code: report.CodeError, Message: fmt.Sprintf("finding the user cache directory: %v", err)}}
 		}
 	}
-	f := fetcher{revision: k.Revision, offline: o.Offline, source: o.DocsSource, cacheDir: cacheDir}
+	f := fetcher{source: source{repository: k.ConventionsRepository, revision: k.Revision}, offline: o.Offline, docsSource: o.DocsSource, cacheDir: cacheDir}
 	read := map[string][]byte{}
 	var missing, unreachable []report.Finding
 	for _, p := range append(pages, StandardPage) {
@@ -109,7 +125,7 @@ func Resolve(ctx context.Context, o Options) (*Resolved, report.Result, []report
 		case found:
 			read[p] = body
 		case absent:
-			missing = append(missing, report.Finding{Code: report.CodeMissingPage, Message: fmt.Sprintf("%s does not exist at vhco-pro/docs@%s; bump the pin to a revision that has it", p, k.Revision), Path: p})
+			missing = append(missing, report.Finding{Code: report.CodeMissingPage, Message: fmt.Sprintf("%s does not exist at %s; bump the pin to a revision that has it", p, f.source), Path: p})
 		default:
 			unreachable = append(unreachable, report.Finding{Code: report.CodeUnreachable, Message: msg, Path: p})
 		}
@@ -158,46 +174,89 @@ func cleanPages(pages []string) ([]string, error) {
 	return slices.Compact(out), nil
 }
 
-// pin reads the repository pin from the bridge files, or falls back to the
-// plugin pin. Findings are returned for an invalid pin.
+// declared returns the source a line declares. The first result is false when
+// the line is no declaration, the second when its form is wrong.
+func declared(line string) (src source, is, ok bool) {
+	if !declarationStart.MatchString(line) {
+		return source{}, false, false
+	}
+	m := declaration.FindStringSubmatch(line)
+	if m == nil || m[2] == "." || m[2] == ".." {
+		return source{}, true, false
+	}
+	// GitHub ignores case in names, so one repository has one spelling here.
+	return source{repository: strings.ToLower(m[1] + "/" + m[2]), revision: m[3]}, true, true
+}
+
+// pin reads the conventions source from the bridge files, or falls back to
+// the plugin pin. Findings are returned for an invalid source.
 func pin(root, pluginPin string) (report.Knowledge, []report.Finding) {
-	refs := map[string][]string{}
+	refs := map[source][]string{}
 	var files []string
+	var malformed []report.Finding
+	declares := false
 	for _, b := range bridges {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(b)))
 		if err != nil {
 			continue
 		}
-		matched := false
-		for _, m := range pinLink.FindAllStringSubmatch(string(data), -1) {
-			if !slices.Contains(refs[m[1]], b) {
-				refs[m[1]] = append(refs[m[1]], b)
+		text := strings.TrimPrefix(string(data), "\xef\xbb\xbf")
+		var found []source
+		number := 0
+		for line := range strings.Lines(text) {
+			number++
+			line = strings.TrimRight(line, "\r\n")
+			src, is, ok := declared(line)
+			switch {
+			case ok:
+				found = append(found, src)
+				declares = true
+			case is:
+				malformed = append(malformed, report.Finding{
+					Code: report.CodeInvalidPin, Path: b, Line: number,
+					Message: fmt.Sprintf("%q does not declare a conventions source; the whole line must read %s", line, declarationForm),
+				})
 			}
-			matched = true
 		}
-		if matched {
+		for _, m := range pinLink.FindAllStringSubmatch(text, -1) {
+			found = append(found, source{repository: defaultRepository, revision: m[1]})
+		}
+		for _, src := range found {
+			if !slices.Contains(refs[src], b) {
+				refs[src] = append(refs[src], b)
+			}
+		}
+		if found != nil {
 			files = append(files, b)
 		}
+	}
+	if malformed != nil {
+		return report.Knowledge{}, malformed
 	}
 	if len(refs) == 0 {
 		return report.Knowledge{Revision: pluginPin, Source: "plugin", ConventionsRepository: defaultRepository}, nil
 	}
-	keys := make([]string, 0, len(refs))
-	for k := range refs {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
+	keys := slices.SortedFunc(maps.Keys(refs), func(a, b source) int { return strings.Compare(a.String(), b.String()) })
 	if len(keys) > 1 {
 		var parts []string
 		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s (%s)", k, strings.Join(refs[k], ", ")))
+			name := k.revision
+			if declares {
+				name = k.String()
+			}
+			parts = append(parts, fmt.Sprintf("%s (%s)", name, strings.Join(refs[k], ", ")))
 		}
-		return report.Knowledge{}, []report.Finding{{Code: report.CodeInvalidPin, Message: "the repository pins several vhco-pro/docs revisions: " + strings.Join(parts, "; ")}}
+		problem := "the repository pins several vhco-pro/docs revisions: "
+		if declares {
+			problem = "the repository names several conventions sources; keep one: "
+		}
+		return report.Knowledge{}, []report.Finding{{Code: report.CodeInvalidPin, Message: problem + strings.Join(parts, "; ")}}
 	}
-	if !fullSHA.MatchString(keys[0]) {
-		return report.Knowledge{}, []report.Finding{{Code: report.CodeInvalidPin, Message: fmt.Sprintf("the repository pins vhco-pro/docs at %q (%s), which is not a full 40-character SHA", keys[0], strings.Join(refs[keys[0]], ", "))}}
+	src := keys[0]
+	if !fullSHA.MatchString(src.revision) {
+		return report.Knowledge{}, []report.Finding{{Code: report.CodeInvalidPin, Message: fmt.Sprintf("the repository pins vhco-pro/docs at %q (%s), which is not a full 40-character SHA", src.revision, strings.Join(refs[src], ", "))}}
 	}
-	return report.Knowledge{Revision: keys[0], Source: "repository", PinFiles: files, ConventionsRepository: defaultRepository}, nil
+	return report.Knowledge{Revision: src.revision, Source: "repository", PinFiles: files, ConventionsRepository: src.repository}, nil
 }
 
 type fetchStatus int
@@ -209,31 +268,41 @@ const (
 )
 
 type fetcher struct {
-	revision string
-	offline  bool
-	source   string
-	cacheDir string
+	source
+	offline    bool
+	docsSource string
+	cacheDir   string
+}
+
+// cachePath is where a page of the source is cached. The default repository
+// keeps the path it had before other repositories could be declared.
+func (f fetcher) cachePath(page string) string {
+	dir := filepath.Join(f.cacheDir, "vh-adlc", "docs")
+	if f.repository != defaultRepository {
+		dir = filepath.Join(f.cacheDir, "vh-adlc", "sources", filepath.FromSlash(f.repository))
+	}
+	return filepath.Join(dir, f.revision, filepath.FromSlash(page))
 }
 
 func (f fetcher) fetch(ctx context.Context, page string) ([]byte, fetchStatus, string) {
-	if f.source != "" {
+	if f.docsSource != "" {
 		return f.fromSource(ctx, page)
 	}
-	cached := filepath.Join(f.cacheDir, "vh-adlc", "docs", f.revision, filepath.FromSlash(page))
+	cached := f.cachePath(page)
 	if body, err := os.ReadFile(cached); err == nil {
 		return body, found, ""
 	}
 	if f.offline {
-		return nil, failed, fmt.Sprintf("%s at vhco-pro/docs@%s is not in the cache and --offline forbids the network", page, f.revision)
+		return nil, failed, fmt.Sprintf("%s at %s is not in the cache and --offline forbids the network", page, f.source)
 	}
-	url := BaseURL + "/vhco-pro/docs/" + f.revision + "/" + page
+	url := BaseURL + "/" + f.repository + "/" + f.revision + "/" + page
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, failed, fmt.Sprintf("reading %s: %v", page, err)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, failed, fmt.Sprintf("vhco-pro/docs is unreachable reading %s at %s", page, f.revision)
+		return nil, failed, fmt.Sprintf("%s is unreachable reading %s at %s", f.repository, page, f.revision)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch resp.StatusCode {
@@ -241,11 +310,11 @@ func (f fetcher) fetch(ctx context.Context, page string) ([]byte, fetchStatus, s
 	case http.StatusNotFound:
 		return nil, absent, ""
 	default:
-		return nil, failed, fmt.Sprintf("vhco-pro/docs answered %d reading %s at %s", resp.StatusCode, page, f.revision)
+		return nil, failed, fmt.Sprintf("%s answered %d reading %s at %s", f.repository, resp.StatusCode, page, f.revision)
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, failed, fmt.Sprintf("vhco-pro/docs is unreachable reading %s at %s", page, f.revision)
+		return nil, failed, fmt.Sprintf("%s is unreachable reading %s at %s", f.repository, page, f.revision)
 	}
 	if err := store(cached, body); err != nil {
 		return nil, failed, fmt.Sprintf("caching %s: %v", page, err)
@@ -254,7 +323,7 @@ func (f fetcher) fetch(ctx context.Context, page string) ([]byte, fetchStatus, s
 }
 
 func (f fetcher) fromSource(ctx context.Context, page string) ([]byte, fetchStatus, string) {
-	g := gitcmd.Git{Dir: f.source}
+	g := gitcmd.Git{Dir: f.docsSource}
 	if _, err := g.Run(ctx, "cat-file", "-e", f.revision+"^{commit}"); err != nil {
 		return nil, failed, fmt.Sprintf("the docs source has no commit %s", f.revision)
 	}
