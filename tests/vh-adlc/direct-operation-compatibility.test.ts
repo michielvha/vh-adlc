@@ -113,6 +113,15 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current).toContain(handover);
     current = current.replace(handover, ".");
   }
+  // The native harness feature check (michielvha/vh-adlc#369) adds one sentence beside the harm statement.
+  const nativeCheck: Record<string, string> = {
+    spec: "\n  When the design would give an agent harness a capability, record the native feature check that section\n  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is\n  retired.",
+    investigate: "\n   When the fix would give an agent harness a capability, include the native feature check that section\n   describes.",
+  };
+  if (nativeCheck[name]) {
+    expect(current).toContain(nativeCheck[name]);
+    current = current.replace(nativeCheck[name], "");
+  }
   // Version-only freshness (docs/specs/version-only-freshness.md, accepted 2026-12-12) has ship ask
   // `vh-adlc fresh` before obtaining another implementation review.
   if (name === "ship") {

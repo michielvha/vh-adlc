@@ -91,6 +91,9 @@ reports missing labels, create nothing and give its next step.
 - Start Background with the harm statement from `references/loop.md` (Weigh the harm before building
   machinery): the harm, the simplest alternative without machinery, and why the design beats it. Keep
   the design in proportion to that harm.
+  When the design would give an agent harness a capability, record the native feature check that section
+  describes and, for a fallback, the supported harnesses that lack the feature and how the fallback is
+  retired.
 - Write criteria as end states, each with a Test Plan row naming a real check.
 - Where the design changes state, runs concurrently, or crosses a process or network boundary, state in
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
