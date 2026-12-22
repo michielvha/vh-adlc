@@ -167,6 +167,9 @@ func (e *Evaluator) accepted() (bool, string, error) {
 	if rv == nil || rv.Kind != rules.KindSpec || !e.specClean(rv) {
 		return false, fmt.Sprintf("the acceptance names %s, which is not a clean spec review", a.ID), nil
 	}
+	if a.Dirty {
+		return false, fmt.Sprintf("the acceptance names uncommitted work (%s), and only a commit can be accepted", a.RawCommit), nil
+	}
 	raw, err := e.g.Run(e.ctx, "show", a.Commit+":"+e.d.Path)
 	if err != nil || !bytes.Equal(doc.Baseline(raw, e.r), e.d.Baseline()) {
 		return false, fmt.Sprintf("the normative baseline changed since the accepted commit %s", a.Commit), nil
