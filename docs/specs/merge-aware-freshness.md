@@ -1,6 +1,6 @@
 ---
 status: complete
-status_description: "Implementation review R-2 met 7 of 8 criteria; AC-05 is a residual the owner accepted (#420)."
+status_description: "Fixes from a diff review of the pull request are in; the implementation review is being re-checked. AC-05 is a residual the owner accepted (#420)."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
@@ -231,6 +231,10 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
       Evidence: read the six pages against Design and the glossary; `grep` over `docs/concepts`, `docs/reference`, `docs/get-started` and `docs/user-guides` for covered changes, staleness and Git versions found no other statement the rule contradicts.
 - [x] T6 `docs/specs/merge-aware-freshness.md` - the two Stackweaver merges replayed with the built binary, with the results recorded as evidence (AC-07)
       Evidence: see AC-07.
+- [x] T7 `internal/fresh/inherited.go`, `internal/fresh/fresh.go`, `internal/fresh/inherited_test.go` - conflicts in renamed files, submodule changes hidden by configuration, replaced, grafted or shallow history and partial clones; each case fails before its fix (AC-02, AC-03, AC-04)
+      Evidence: a diff review of the pull request at `ad0b9be5` raised these cases. The new tests failed on that code and pass at `f30dba0c`; removing any one of the fixes fails its test. Both Stackweaver replays give the same answer as before.
+- [x] T8 `docs/concepts/reviews-and-acceptance.md` - the page states the conflict rule as Scope limits it, and names several merge bases, shallow and partial clones (AC-08)
+      Evidence: read against Scope and Design at `f30dba0c`.
 
 ## Open Questions
 
