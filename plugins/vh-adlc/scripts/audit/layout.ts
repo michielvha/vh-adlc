@@ -22,6 +22,20 @@ function section(lines:string[],title:string,earlier=false) {
   const body=earlier?head.at+(/^ {0,3}(?:=+|-+)[ \t]*$/.test(lines[head.at+1]??"")?2:1):head.afterHeading;
   return {...head,end:next?.at??lines.length,body};
 }
+/** Find a declared section of the original ledger in its rendered update. New finding bodies and the pass summary can
+ *  repeat its title, so it is matched by its position among the original headings: a new finding is skipped with
+ *  everything below it, and the summary comes after them all. */
+function originalSection(config:Settings,original:string,lines:string[],title:string,added:string[]) {
+  const source=section(original.split("\n"),title),position=[...markdownSections(original).headings.values()].findIndex(row=>row.at===source.at);
+  let inAdded=false;
+  const sections=[...markdownSections(lines.join("\n")).headings.values()],kept=sections.filter(row=>{
+    if(row.level<=config.profile.finding_level)inAdded=added.some(id=>row.title.startsWith(id+" - "));
+    return !inAdded;
+  });
+  const place=kept[position];
+  if(!place||place.title!==title||place.level!==source.level)return fail();
+  return {level:place.level,body:place.afterHeading,end:sections.find(row=>row.at>place.at&&row.level<=place.level)?.at??lines.length};
+}
 export function indexMetadata(config:Settings,finding:NewFinding,columns:string[]) {
   const cells=finding.index_cells??{};if(!cells||typeof cells!=="object"||Array.isArray(cells))fail();
   const reserved=/^(ID|Sev|Severity|Status|State|Title|Finding|Description)$/i,result=new Map<string,string>();
@@ -33,7 +47,7 @@ export function indexMetadata(config:Settings,finding:NewFinding,columns:string[
   for(const required of config.profile.required_index_columns??[])if(!columns.some(column=>column.toLowerCase()===required.toLowerCase())||!result.has(required.toLowerCase()))fail();
   return result;
 }
-export function insertEntries(config:Settings,lines:string[],findings:NewFinding[],earlier=false) {
+export function insertEntries(config:Settings,lines:string[],findings:NewFinding[],original:string,earlier=false) {
   const groups=new Map<string,NewFinding[]>();
   for(const finding of findings){
     const mapping=config.profile.severity_sections;
@@ -42,32 +56,20 @@ export function insertEntries(config:Settings,lines:string[],findings:NewFinding
     if(config.profile.workstream_heading?!finding.workstream||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(finding.workstream):finding.workstream!==undefined)fail();
   }
   const groupsAt=[...groups].map(([target,rows])=>{
-    if(target){const place=section(lines,target);if(place.level>=config.profile.finding_level)fail();return {at:place.end,rows};}
+    if(target){const place=earlier?section(lines,target,true):originalSection(config,original,lines,target,[]);if(place.level>=config.profile.finding_level)fail();return {at:place.end,rows};}
     const heads=[...markdownSections(lines.join("\n")).headings.values()],id=new RegExp("^"+config.id_prefix+"-[0-9]+(?=\\s|$|:)");
     const last=heads.filter(head=>head.level===config.profile.finding_level&&id.test(head.title)).at(-1);
     return {at:last?heads.find(head=>head.at>last.at&&head.level<=config.profile.finding_level)?.at??lines.length:lines.length,rows};
   }).sort((a,b)=>b.at-a.at);
   for(const group of groupsAt)lines.splice(group.at,0,...group.rows.flatMap(finding=>["","#".repeat(config.profile.finding_level)+" "+finding.id+" - "+escapeInlineHtml(finding.title),finding.body,""]));
+  // An inserted body spans several lines; split them so positions count lines again. Earlier plugins did not.
+  if(!earlier)lines=lines.join("\n").split("\n");
   if(config.profile.workstream_heading){
-    const target=section(lines,config.profile.workstream_heading,earlier),members=new Map<string,NewFinding[]>();
+    const heading=config.profile.workstream_heading,target=earlier?section(lines,heading,true):originalSection(config,original,lines,heading,findings.map(row=>row.id)),members=new Map<string,NewFinding[]>();
     for(const finding of findings)members.set(finding.workstream!,[...members.get(finding.workstream!)??[],finding]);
     lines.splice(target.body,0,"",...Array.from(members,([key,rows])=>`**${key} (audit additions):** `+rows.map(row=>row.id+" - "+escapeInlineHtml(row.title)).join("; ")+"."),"");
   }
   return lines.join("\n");
-}
-/** Find a declared section of the original ledger in its rendered update. New finding bodies and the pass summary can
- *  repeat its title, so it is matched by its position among the original headings: a new finding is skipped with
- *  everything below it, and the summary comes after them all. */
-function originalSection(config:Settings,original:string,lines:string[],title:string,added:string[]) {
-  const source=section(original.split("\n"),title),position=[...markdownSections(original).headings.values()].findIndex(row=>row.at===source.at);
-  let inAdded=false;
-  const kept=[...markdownSections(lines.join("\n")).headings.values()].filter(row=>{
-    if(row.level<=config.profile.finding_level)inAdded=added.some(id=>row.title.startsWith(id+" - "));
-    return !inAdded;
-  });
-  const place=kept[position];
-  if(!place||place.title!==title||place.level!==source.level)return fail();
-  return {level:place.level,body:place.afterHeading};
 }
 export function addSectionNotes(config:Settings,snap:Snapshot,bytes:string,notes:SectionNote[],options:{at:string;run_id:string;ids:string[];original:string;added:string[];earlier?:boolean}) {
   if(!Array.isArray(notes))fail();const lines=bytes.split("\n"),seen=new Set<string>();

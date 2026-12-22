@@ -434,20 +434,20 @@ test.each(["historical", "provisional"])("%s reconstruction re-derives history a
 });
 
 
-type ReleasedReport = { original: string; note?: string; report: string };
+type ReleasedReport = { original: string; note?: string; mode?: "full"; profile?: Record<string, unknown>; new_findings?: Candidate["new_findings"]; report: string };
 const releasedReports: Record<string, Record<string, ReleasedReport>> = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/released-reports.json"), "utf8")).reports;
 /** A fixture project whose candidate holds a report exactly as an earlier plugin version wrote it. */
 function releasedReport(version: string, name: string) {
   const f = fixture(); projects.push(f);
-  const { original, note, report } = releasedReports[version][name];
-  if (note) f.settings(baseSettings({ profile: { ...baseSettings().profile, section_note_headings: [note] } }));
+  const { original, note, mode = "reverify", profile, new_findings = [], report } = releasedReports[version][name];
+  if (note || profile) f.settings(baseSettings({ profile: { ...baseSettings().profile, ...profile, ...(note ? { section_note_headings: [note] } : {}) } }));
   f.write("docs/audit.md", original); f.write("seed.txt", "seed\n");
   const base = f.commit(), config = loadSettings(f.root);
-  const snap = captureSnapshot(config, { mode: "reverify", ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const snap = captureSnapshot(config, { mode, ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
   const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
   const candidate = (edit = (bytes: string) => bytes): Candidate => {
     const body = { schema_version: 1 as const, run_id: "committed-report", at: "2026-11-02", snapshot_digest: snap.digest, assessments_digest: digest(document),
-      source_target: base, scope_baseline: base, ids: ["AUD-001"], new_findings: [],
+      source_target: base, scope_baseline: base, ids: ["AUD-001", ...new_findings.map(finding => finding.id)], new_findings,
       ...(note ? { section_notes: [{ heading: note, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] } : {}),
       verdict_eligibility: "checked-proposal" as const, bytes: edit(report.replaceAll("{{commit}}", base).replaceAll("{{snapshot}}", snap.digest)) };
     return { ...body, digest: digest(body) };
@@ -502,6 +502,24 @@ test("checked section updates preserve prior positive and coverage history with 
   expect(candidate.bytes).toContain("Earlier positive claim.");expect(candidate.bytes).toContain("Earlier coverage limitation.");
   expect(validateLedgerCandidate(c.config,c.snap,candidate,document).valid).toBe(true);
   const tampered=structuredClone(candidate);tampered.bytes=tampered.bytes.replace(section_notes[0].text,"An unsupported changed claim.");expect(validateLedgerCandidate(c.config,c.snap,tampered,document).valid).toBe(false);
+});
+test.each([
+  ["a multi-line finding", "First line.\n\nSecond line.\n\nThird line."],
+  ["a finding that repeats the heading", "Observed scenario.\n\n#### Workstreams\n\nAffects one team."],
+])("a new finding's workstream entry goes below the ledger's own workstream heading: %s", (_, body) => {
+  const c = structuredLedger(), { bytes } = appendFindings(c.config, c.snap, [{ ...c.finding, body }]);
+  expect(bytes).toContain("\n## Workstreams\n\n**A (audit additions):** AUD-003 - New current cause.\n\n\n**A. Runtime:** AUD-001.\n");
+  expect(bytes).toContain("\n## Positive\n\nEarlier positive claim.\n\n## Coverage\n\nEarlier coverage limitation.\n");
+  expect(bytes).toContain(body);
+});
+test("a severity section is matched against the ledger's own headings when the pass summary repeats its title", () => {
+  const f = fixture(); projects.push(f);
+  f.write("docs/audit.md", ledger.replace("## Severity index", "## How this audit was performed\n\nEarlier pass.\n\n## Severity index").replace("### AUD-001", "## Unknown\n\n### AUD-001") + "\n## Appendix\n\nEarlier text.\n");
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, severity_sections: { Unknown: "Unknown" } } })); f.commit();
+  const config = loadSettings(f.root), snap = captureSnapshot(config, { mode: "full", ids: ["AUD-001"], artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const { bytes } = createLedgerCandidate(config, snap, { document: { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] }, at: "2026-11-02", run_id: "severity-heading",
+    new_findings: [{ id: "AUD-003", severity: "Unknown", title: "New cause", body: "Observed scenario." }] });
+  expect(bytes.indexOf("### AUD-003")).toBeGreaterThan(bytes.indexOf("### AUD-002")); expect(bytes.indexOf("### AUD-003")).toBeLessThan(bytes.indexOf("## Appendix"));
 });
 test.each(["missing-area","reserved-cell","missing-workstream","wrong-severity"])("new-entry metadata cannot omit or escape declared adopter structure: %s", kind => {
   const c=structuredLedger(),finding:any=structuredClone(c.finding);

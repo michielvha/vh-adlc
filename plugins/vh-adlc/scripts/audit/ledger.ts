@@ -130,7 +130,7 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
     const present = options.document.assessments.filter(row => row.verdict === "STILL_PRESENT").map(row => row.id);
     lines.push("", "Assessed still present: " + (present.join(", ") || "none in the selected scope") + ".", "Unselected findings retain their recorded history; this pass does not freshly verify them.", "");
   }
-  let bytes = options.new_findings?.length ? appendBytes(config, snap, lines.join("\n"), options.new_findings, rendering !== "current") : lines.join("\n");
+  let bytes = options.new_findings?.length ? appendBytes(config, snap, lines.join("\n"), options.new_findings, original, rendering !== "current") : lines.join("\n");
   if (options.section_notes?.length) bytes = addSectionNotes(config,snap,bytes,options.section_notes,{at:options.at,run_id:options.run_id,ids:[...snap.selected_ids,...(options.new_findings??[]).map(row=>row.id)],original,added:(options.new_findings??[]).map(row=>row.id),earlier:rendering!=="current"});
   // Place the current marker before any section updates at the same heading.
   if (statusMarkers.size) {
@@ -199,7 +199,7 @@ export function validateFrozenFixCandidate(config: Settings, snap: Snapshot, can
     return canonicalJSON(expected) === canonicalJSON(candidate);
   } catch { return false; }
 }
-function appendBytes(config: Settings, snap: Snapshot, original: string, findings: NewFinding[], earlier = false) {
+function appendBytes(config: Settings, snap: Snapshot, original: string, findings: NewFinding[], ledger = original, earlier = false) {
   if (snap.inventory.diagnostics.some(row => row.code === "unsupported-markdown-structure")) fail("unsupported Markdown structure requires explicit reconciliation");
   if (!["full", "reverify"].includes(snap.mode) || snap.inventory.next_id === null || !findings.length) fail("new findings require a selected audit pass and safe allocation");
   const delta = snap.mode === "reverify" && snap.history.status === "scoped" && snap.history.baseline ?
@@ -231,7 +231,7 @@ function appendBytes(config: Settings, snap: Snapshot, original: string, finding
     return extra.get(cell.toLowerCase())??"";
   }).join(" | ") + " |"; });
   lines.splice(end, 0, ...rows);
-  return insertEntries(config,lines,findings,earlier);
+  return insertEntries(config,lines,findings,ledger,earlier);
 }
 export function appendFindings(config: Settings, snap: Snapshot, findings: NewFinding[]) {
   if (!checkSnapshot(config, snap).current) fail("new-finding source changed");
