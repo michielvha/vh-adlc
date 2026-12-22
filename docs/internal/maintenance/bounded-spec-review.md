@@ -33,13 +33,15 @@
 
 ## Evidence
 
-Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0` (repository pin). Prose edited with `guides/humanize-prose.md` and `guides/write-for-agents.md` at that revision.
+Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`, the repository pin until this task moved it to `6be2e0614b4d69c778986319dc45a211855e3800`. Prose edited with `guides/humanize-prose.md` and `guides/write-for-agents.md` at that revision.
 
-- Failing first: with `internal/doc/lint.go` from `main`, the three new `TestLintCodes` cases fail (cut-off review row, empty goal, `covers` with no value). In an export of `main`, `review-scope.test.ts` has 5 failures, and `bounded-spec-review.test.ts` stops because the reviewer has no `What a spec review raises` section.
+- Failing first: with `internal/doc/lint.go` from `main`, the first three new `TestLintCodes` cases fail (cut-off review row, empty goal, `covers` with no value). The two cases added after R-1 cover gaps the reviewer reproduced. In an export of `main`, `review-scope.test.ts` has 5 failures, and `bounded-spec-review.test.ts` stops because the reviewer has no `What a spec review raises` section.
 - `go test ./...` passed in full before the last lint adjustment, and `go test ./internal/doc` passed after it. `go vet ./...`, `golangci-lint config verify`, `golangci-lint run` and `go mod tidy -diff` are clean, with golangci-lint 2.14.0 locally where CI uses 2.15.0.
 - The 29 plugin test files that read an edited file gave 556 passes, 23 skips and one failure, `review-route.test.ts` "a helper that detached into its own session is stopped too". That test times a child process, the host's load average was about 60 on 8 cores, and it passed when run alone. This change does not touch `review-route.ts`.
 - The old and new `lint` were compared over 155 well-formed feature documents of two repositories, on copies without Git history. No document changed its result. 111 list at least one uncovered path. Version tags and qualified symbols showed up as paths in the first run and are now filtered out.
 - The rebase onto `main` after pull request #405 conflicted only on the version line of the two manifests.
+- After the pin move, `proportional-review.test.ts` passes 36 tests at the new pin. Reviewer R-4 ran it against the `bde4301e` page and saw the two updated wording tests fail, the severity definitions and the scoped re-review. Eight test files that read a pin or an edited file pass 219 tests.
+- A wider local run after the pin move was stopped at its 10-minute limit. Five docs-drift publication tests had failed in it with 60-second Git timeouts at a load average near 35. This change does not touch docs-drift, and branch CI runs those tests.
 
 ## Reviews
 
@@ -136,6 +138,23 @@ Isolation: as R-1. The same reviewer checked the two R-2 fixes and the diff sinc
 NO FINDINGS
 ```
 
+### R-4
+
+Target: `f2db1866ef7be496b13e49d96019d6286539dc1b`
+Model: `claude-opus-5-6[1m]`, as the reviewer reported.
+Isolation: as R-1. The same reviewer checked the pin move, the updated wording tests and the agreement between the new convention page and the plugin.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: docs/internal/maintenance/bounded-spec-review.md, Evidence and State
+EVIDENCE: The record was not brought up to date with the pin move in Proposed change item 6. Evidence still says "Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0` (repository pin)", but `AGENTS.md:4` now pins `6be2e0614b4d69c778986319dc45a211855e3800`. State says "Review complete at the R-3 target. The full plugin suite in branch CI is the remaining required check", but R-3 reviewed `43b67de6`, before the Definition changed. Evidence records no result for the pin move or the updated wording tests. It also says "the three new `TestLintCodes` cases", and there have been five since the R-1 fixes. The missing result exists: in this review `proportional-review.test.ts` gave 36 passes at the new pin, and 2 failures when `VH_ADLC_CONVENTION_DOCS` pointed at the cached `bde4301e` pages. The failures were the severity definition test and the scoped re-review test.
+PROPOSAL: Mark the `bde4301e` line as the revision used before the pin move and name the current pin. Add the before and after result of the wording tests, correct the case count, and update State when this review is stored.
+```
+
+Disposition: applied to Evidence and State. The Definition, the source and the tests are unchanged since the R-4 target.
+
 ## State
 
-Review complete at the R-3 target. The full plugin suite in branch CI is the remaining required check.
+Review complete at the R-4 target. The full plugin suite in branch CI is the remaining required check.
