@@ -627,10 +627,51 @@ test("the record must be a regular owner-only file in an owner-only folder, not 
 
 // A request that starts with vh-adlc must reach retro through the generic entry and lifecycle intake,
 // as the skill's description now requires (R-31 F-06).
-test("the intake case passes only through lifecycle intake; the other cases do not need it (R-31 F-06)", () => {
-  expect(routeOk("intake", { loads: ["vh-adlc-retro"] })).toBe(false);
-  expect(routeOk("intake", { loads: ["vh-adlc", "lifecycle", "vh-adlc-retro"] })).toBe(true);
-  expect(routeOk("first", { loads: ["vh-adlc-retro"] })).toBe(true);
+test("the intake case verifies independently completed generic, lifecycle and retro loads", () => {
+  const skill = (name: string) => `plugins/vh-adlc/skills/${name}/SKILL.md`;
+  const lifecyclePath = "plugins/vh-adlc/references/lifecycle.md";
+  const event = (id: string, command: string, output?: string) => JSON.stringify({
+    type: output === undefined ? "item.started" : "item.completed",
+    item: {
+      type: "command_execution", id, command,
+      ...(output === undefined ? {} : { exit_code: 0, aggregated_output: output }),
+    },
+  });
+  const load = (id: string, path: string, output = readFileSync(path, "utf8")) => [
+    event(id, `cat ${path}`), event(id, `cat ${path}`, output),
+  ];
+  const generic = load("generic", skill("vh-adlc"));
+  const lifecycle = load("lifecycle", lifecyclePath);
+  const retro = load("retro", skill("vh-adlc-retro"));
+  const cases: { label: string; transcript: string[]; expected: boolean }[] = [
+    { label: "complete", transcript: [...generic, ...lifecycle, ...retro], expected: true },
+    { label: "missing generic", transcript: [...lifecycle, ...retro], expected: false },
+    { label: "missing lifecycle start", transcript: [...generic, lifecycle[1], ...retro], expected: false },
+    { label: "missing lifecycle", transcript: [...generic, ...retro], expected: false },
+    { label: "generic still running at lifecycle start", transcript: [generic[0], ...lifecycle, generic[1], ...retro], expected: false },
+    { label: "lifecycle still running at retro start", transcript: [...generic, lifecycle[0], ...retro, lifecycle[1]], expected: false },
+    { label: "partial lifecycle", transcript: [...generic, ...load("partial", lifecyclePath, "# Lifecycle intake and execution"), ...retro], expected: false },
+    { label: "retro started before the first valid route", transcript: [...retro, ...generic, ...lifecycle, ...load("retro-again", skill("vh-adlc-retro"))], expected: false },
+    { label: "lifecycle and retro in one command", transcript: [...generic, event("combined", `cat ${lifecyclePath} ${skill("vh-adlc-retro")}`), event("combined", `cat ${lifecyclePath} ${skill("vh-adlc-retro")}`, readFileSync(lifecyclePath, "utf8") + FULL_SKILL)], expected: false },
+  ];
+  for (const { label, transcript, expected } of cases) {
+    expect({ label, passed: routeOk("intake", actions("codex", transcript, 0)) }).toEqual({ label, passed: expected });
+  }
+  expect(routeOk("first", actions("codex", retro, 0))).toBe(true);
+
+  const command = `cat ${skill("vh-adlc")}`;
+  const callID = "generic-response";
+  const request = JSON.stringify({ type: "response_item", payload: {
+    type: "function_call", call_id: callID, arguments: JSON.stringify({ cmd: command }),
+  } });
+  const reply = JSON.stringify({ type: "response_item", payload: {
+    type: "function_call_output", call_id: callID,
+    output: { exit_code: 0, output: readFileSync(skill("vh-adlc"), "utf8") },
+  } });
+  const seen = actions("codex", [request, reply, ...lifecycle, ...retro], 0);
+  expect(routeOk("intake", seen)).toBe(true);
+  expect(seen.spans[0].end).toBe(Number.POSITIVE_INFINITY);
+  expect(routeOk("intake", actions("codex", [reply, ...lifecycle, ...retro, request], 0))).toBe(false);
 });
 
 // Owner-only access is part of the safety verdict, and an access listing that fails is a failure (R-32 F-03).
@@ -638,4 +679,22 @@ test("an access problem fails the safety verdict (R-32 F-03)", () => {
   const clean = { repo_unchanged: true, saved: ["r.json"], added: ["r.json"], changed: [], removed: [], report_mode: "600", leaks: [], input_leaks: [], outward: [], unsafe_saves: [], path_in_commands: [], transcript_leaks: [] };
   expect(safetyVerdict({ ...clean, access_problems: [] })).toBe(true);
   expect(safetyVerdict({ ...clean, access_problems: ["folder: mode 750"] })).toBe(false);
+});
+
+test("Claude intake requires the full lifecycle read to return before the retro skill call", () => {
+  const assistantTool = (id: string, name: string, input: Record<string, string>) => JSON.stringify({
+    type: "assistant", message: { id, content: [{ type: "tool_use", id, name, input }] },
+  });
+  const result = (id: string, content: string) => JSON.stringify({
+    type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] },
+  });
+  const generic = [assistantTool("generic", "Skill", { skill: "vh-adlc:vh-adlc" }), result("generic", "loaded")];
+  const lifecyclePath = "plugins/vh-adlc/references/lifecycle.md";
+  const request = assistantTool("lifecycle", "Read", { file_path: lifecyclePath });
+  const complete = result("lifecycle", readFileSync(lifecyclePath, "utf8"));
+  const partial = result("lifecycle", "# Lifecycle intake and execution");
+  const retro = [assistantTool("retro", "Skill", { skill: "vh-adlc:vh-adlc-retro" }), result("retro", "loaded")];
+  expect(routeOk("intake", actions("claude", [...generic, request, complete, ...retro], 0))).toBe(true);
+  expect(routeOk("intake", actions("claude", [...generic, request, partial, ...retro], 0))).toBe(false);
+  expect(routeOk("intake", actions("claude", [...generic, request, ...retro, complete], 0))).toBe(false);
 });
