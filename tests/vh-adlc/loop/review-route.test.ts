@@ -327,6 +327,13 @@ printf '%s\\n' '{"type":"turn.completed"}'
       expect(attestLog([...events]).error).toContain("several models");
     });
 
+  test("the models are read from the records, however their JSON is spaced", () => {
+    const spaced = (event: unknown) => JSON.stringify(event, null, 1).replace(/\n */g, " ");
+    expect(spaced(turn("m"))).toContain('"model": "m"');
+    expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review")].map(spaced)).model).toBe("gpt-6.2-sol");
+    expect(attestLog([turn("gpt-6.2-sol"), spaced(usage("gpt-6.1-sol"))]).error).toContain("several models: gpt-6.2-sol in turn_context, gpt-6.1-sol in token_usage_record");
+  });
+
   // A Codex update may change the log's format, so the reason names the record that was not understood.
   for (const [name, events, reason] of [
     ["a model in a record it does not know", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "helper_answered", helper: { model: "codex-auto-review" } } }], "codex-auto-review in event_msg helper_answered"],

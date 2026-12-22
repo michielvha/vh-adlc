@@ -352,8 +352,14 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
     // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
     const helper = record === "event_msg raw_response_completed" && payload?.guardian?.model === "codex-auto-review";
-    for (const match of (helper ? line.replace('"model":"codex-auto-review"', "") : line).matchAll(/"model":"([^"]+)"/g))
-      if (!models.has(match[1]!)) models.set(match[1]!, record);
+    const collect = (value: unknown) => {
+      if (!value || typeof value !== "object") return;
+      for (const [key, inner] of Object.entries(value)) {
+        if (key !== "model" || typeof inner !== "string") collect(inner);
+        else if (inner && !(helper && value === payload?.guardian) && !models.has(inner)) models.set(inner, record);
+      }
+    };
+    collect(entry);
   }
   if (!turn) return refuse(`the Codex session log records no model for a turn: no turn_context record names a model${models.size ? `; models appear only in ${[...new Set(models.values())].join(", ")}` : ""}`);
   if (models.size !== 1) return refuse(`the Codex session log records several models: ${[...models].map(([model, record]) => `${model} in ${record}`).join(", ")}`);

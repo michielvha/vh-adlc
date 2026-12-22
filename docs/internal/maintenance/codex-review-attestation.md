@@ -84,6 +84,24 @@ The parser was also run read-only over the session logs of reviews R-15 and R-16
 
 ## Reviews
 
+### R-1
+
+Target: `abba4a3d143150dffd5ae336fac9fde21733a742`, through this repository's Codex command route.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:347-360
+EVIDENCE: All 13 independent parser tests passed. A separate check returned the expected model for compact JSON but refused equivalent JSON containing spaces, reporting several models when it had collected none. Model extraction still depends on text formatting.
+PROPOSAL: Collect model values from the parsed JSON structure and exclude only the documented guardian field. Add regression coverage for equivalent JSON formatting and accurate refusal reasons.
+```
+
+F-01 is applied: the parser collects models from the parsed records instead of their text. The new test for spaced
+JSON failed first. It also covers a second model that the text scan would have missed.
+
 ## State
 
 Review pending: this version has not been reviewed yet.
