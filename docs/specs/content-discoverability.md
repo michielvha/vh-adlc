@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 113c0262 after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Being implemented on feat/content-discoverability."
 issue: https://github.com/michielvha/vh-adlc/issues/382
+branch: feat/content-discoverability
 goal: "An adopter can map useful answers to reader questions and improve the discoverability of technical articles using evidence and existing editorial and SEO workflows."
 covers:
   - plugins/vh-adlc/references/blog.md
