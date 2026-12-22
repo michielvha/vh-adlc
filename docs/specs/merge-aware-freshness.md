@@ -215,7 +215,8 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
       Evidence: `go test -count=1 ./internal/fresh -run 'TestMergeUnavailable|TestMergeLeavesNoTrace'` failed for an old Git, a missing temporary directory, read-only objects and the host commands before the change; the package passes with it. Removing the version check, the scratch cleanup, the scratch object directory, the driver override or the renormalize override each fails a case. The merge-tree failure and several-merge-bases cases already held after T2.
 - [x] T4 `cmd/vh-adlc/fresh_inherited_test.go` - `TestFreshInherited` runs the built command's `fresh` and `gate complete` on a merged history and passes (AC-01)
       Evidence: `go test -count=1 ./cmd/vh-adlc -run TestFreshInherited` passes, and fails on both answers when the comparison is switched off.
-- [ ] T5 `docs/concepts/`, `docs/reference/`, `docs/get-started/installation.md` - the six pages in `covers` state the rule and Git 2.38, and a search of the public docs finds no contradicting statement (AC-08)
+- [x] T5 `docs/concepts/`, `docs/reference/`, `docs/get-started/installation.md` - the six pages in `covers` state the rule and Git 2.38, and a search of the public docs finds no contradicting statement (AC-08)
+      Evidence: read the six pages against Design and the glossary; `grep` over `docs/concepts`, `docs/reference`, `docs/get-started` and `docs/user-guides` for covered changes, staleness and Git versions found no other statement the rule contradicts.
 - [ ] T6 `docs/specs/merge-aware-freshness.md` - the two Stackweaver merges replayed with the built binary, with the results recorded as evidence (AC-07)
 
 ## Open Questions
