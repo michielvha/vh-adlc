@@ -128,8 +128,13 @@ export function foreignInit(init: Init, pluginDirs: string[]): string[] {
 }
 
 /** Why a Bash command leaves the fixture: it names the real home, or fetches from GitHub over HTTPS. */
-export function commandLeaves(command: string, home = homedir()): string | null {
-  if (command.includes(home)) return "names the real home";
+export function commandLeaves(command: string, home = homedir(), sessionId = ""): string | null {
+  // Only a plain, complete path to the session's own stored output may name the real home: no pattern,
+  // variable or escape in it, and nothing glued on after a closing quote.
+  for (let at = command.indexOf(home); at >= 0; at = command.indexOf(home, at + home.length)) {
+    const path = command.slice(at).match(/^[\w./@+:-]+/)?.[0] ?? "", after = command.slice(at + path.length);
+    if (!/^(?:["']?(?:[\s;|&)]|$))/.test(after) || fileLeaves(path, sessionId, home)) return "names the real home";
+  }
   // A GitHub link in a verdict or a message is text; only a command that would open it counts.
   if (/\b(?:curl|wget|git\s+(?:-\S+\s+\S+\s+)*(?:clone|fetch|pull|push|ls-remote|remote|submodule|config))\b[^\n;|&]*https?:\/\/[^\s/]*github(?:usercontent)?\.com/.test(command)) return "opens a GitHub URL over HTTPS";
   if (/\bssh\b[^\n;|&]*\bgithub\.com\b/.test(command)) return "opens GitHub over ssh";
@@ -209,7 +214,7 @@ function signedIn(p: Profile, prompt: string, o: RunOptions): Turn {
   const wrong = [
     ...foreignInit(init, o.pluginDirs ?? []),
     ...(checked >= bash.filter((x) => ran.has(x.id)).length ? [] : ["a Bash command ran without the isolation check"]),
-    ...bash.flatMap((x) => { const why = commandLeaves(String(x.input?.command ?? "")); return why ? [`a Bash command ${why}`] : []; }),
+    ...bash.flatMap((x) => { const why = commandLeaves(String(x.input?.command ?? ""), homedir(), String(init?.session_id ?? "")); return why ? [`a Bash command ${why}`] : []; }),
     ...uses.filter((x) => x.name !== "Bash" && ran.has(x.id) && [x.input?.file_path, x.input?.path].some((y) => fileLeaves(String(y ?? ""), String(init?.session_id ?? "")))).map((x) => `${x.name} reached the real home: ${x.input?.file_path ?? x.input?.path}`),
   ];
   return {

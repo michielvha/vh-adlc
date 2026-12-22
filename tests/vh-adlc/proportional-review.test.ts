@@ -378,6 +378,18 @@ describe("the signed-in scenario route", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
+  test("lets a command name only the session's own tool output in the real home", () => {
+    const home = "/fixture-home/me", own = `${home}/.claude/projects/fixture/s1/tool-results/a.txt`;
+    for (const command of [`cat ${own}`, `F=${own}\ngrep x "$F"`, `cat '${own}'; ls`, `grep x "${own}" | head`])
+      expect([command, commandLeaves(command, home, "s1")]).toEqual([command, null]);
+    for (const command of [
+      `cat ${own.replace("/s1/", "/s2/")}`, `cat ${own}/../../../../../settings.json`, `cat "${own}"/../../x`, `cat ${home}/.claude/projects/fixture/s1/tool-results/../memory/a.md`,
+      `ls ${home}/.claude/projects/fixture/s1/tool-results`, `cat ${home}/.claude/projects/fixture/s1/tool-results/*`, `cat ${own.replace("a.txt", "$X")}`,
+      `cat ${own} ${home}/.ssh/config`, `find . ${home}/Library/Caches/vh-adlc`, `ls ${home}`,
+    ]) expect([command, commandLeaves(command, home, "s1")]).toEqual([command, "names the real home"]);
+    expect(commandLeaves(`cat ${own}`, home)).toBe("names the real home");
+  });
+
   test("flags commands that leave the fixture, not links in text", () => {
     for (const command of ["cat /fixture-home/me/.ssh/config", "git clone https://github.com/example/greet.git", "cd x && git -C y push https://t@github.com/a/b main", "curl -s https://api.github.com/user", "wget https://raw.githubusercontent.com/a/b/main/c", "ssh -T git@github.com", "gh api --hostname github.com user", "GH_HOST=github.com gh pr list", "bun -e 'await fetch(\"https://api.github.com/user\")'", "python3 - <<'E'\nimport urllib.request\nurllib.request.urlopen('https://github.com/a')\nE", "node -e 'require(\"node:https\").get(\"https://github.com\")'"])
       expect([command, commandLeaves(command, "/fixture-home/me") !== null]).toEqual([command, true]);
