@@ -77,7 +77,7 @@ export type Rendered =
 
 export function parseRenderedChecks(value: string): Rendered {
   const text = value.trim();
-  if (/^unverified, \S/.test(text)) return { kind: "unverified", reason: text.slice("unverified, ".length) };
+  if (/^unverified, [^\s;][^;]*$/.test(text)) return { kind: "unverified", reason: text.slice("unverified, ".length) };
   if (!text) return { kind: "invalid" };
   const entries = [];
   for (const part of text.split(";").map((p) => p.trim())) {
@@ -96,12 +96,34 @@ export function coversPairs(parsed: Rendered, pairs: string[]): boolean {
 
 // ---- Article structure ----
 
-export type Block = { kind: "frontmatter" | "heading" | "code" | "figure" | "quote" | "directive" | "prose" | "blank" | "other"; lines: string[] };
+export type Block = { kind: "frontmatter" | "heading" | "code" | "figure" | "quote" | "directive" | "prose" | "blank" | "other"; lines: string[];
+  /** What a prose line is: body paragraph text, a list item's first line, other text in a list, or a thematic break. */
+  text?: "paragraph" | "item" | "list" | "rule" };
 
 const FIGURE_OPEN = /^\s*<figure\b/i;
 const FIGURE_CLOSE = /<\/figure>/i;
 const QUOTE_OPEN = /^\s*<blockquote\b[^>]*class="[^"]*\bpull-quote\b/i;
 const QUOTE_CLOSE = /<\/blockquote>/i;
+const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/;
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
+const ATX_HEADING = /^ {0,3}#{1,6}(?:\s|$)/;
+const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
+/** The items that can start right under text of the same container; "2024. was" there is wrapped text. */
+const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])[ \t]/;
+
+/** The line with tabs expanded to Markdown's four-column tab stops. */
+const columns = (line: string) => line.replace(/ *\t/g, (gap, at: number, all: string) => {
+  let width = 0;
+  for (const c of all.slice(0, at)) width = c === "\t" ? width - width % 4 + 4 : width + 1;
+  const start = width + gap.length - 1;
+  return " ".repeat(start - start % 4 + 4 - width);
+});
+const indent = (line: string) => columns(line).search(/\S|$/);
+/** The indentation a list item's later paragraphs need: the column its text starts at. */
+function itemIndent(line: string): number {
+  const [, marker, gap] = columns(line).match(/^(\s*(?:[-*+]|\d{1,9}[.)]))( *)/) ?? ["", "", ""];
+  return marker.length + (gap.length >= 1 && gap.length <= 4 ? gap.length : 1);
+}
 
 /** Splits an article into blocks; body prose is paragraph and list text outside every other block. */
 export function blocks(article: string): Block[] {
@@ -110,6 +132,9 @@ export function blocks(article: string): Block[] {
   const bare = (l: string) => l.replace(/\r$/, "");
   const out: Block[] = [];
   let i = 0;
+  // The indentation that keeps a new block inside each open list item, outermost first.
+  const items: number[] = [];
+  const leaveItems = (width: number) => { while (width < (items.at(-1) ?? 0)) items.pop(); };
   if (bare(lines[0] ?? "") === "---") {
     const end = lines.findIndex((l, n) => n > 0 && bare(l) === "---");
     if (end > 0) {
@@ -118,6 +143,7 @@ export function blocks(article: string): Block[] {
     }
   }
   const take = (kind: Block["kind"], close: (line: string, index: number) => boolean) => {
+    leaveItems(indent(lines[i]));
     const start = i;
     while (i < lines.length && !close(lines[i], i - start)) i++;
     out.push({ kind, lines: lines.slice(start, Math.min(i + 1, lines.length)) });
@@ -125,28 +151,61 @@ export function blocks(article: string): Block[] {
   };
   while (i < lines.length) {
     const line = lines[i];
+    const previous = out.at(-1);
+    const continues = previous?.kind === "prose" && previous.text !== "rule";
+    if (line.trim() && !continues) leaveItems(indent(line));
+    const width = indent(line), inner = items.at(-1) ?? 0;
+    // The line's own indentation inside the innermost item that holds it.
+    const local = columns(line).slice(items.findLast((n) => n <= width) ?? 0);
     const fence = line.match(/^\s*(```+|~~~+)/);
     if (fence) take("code", (l, n) => n > 0 && l.trim().startsWith(fence[1]));
     else if (FIGURE_OPEN.test(line)) take("figure", (l) => FIGURE_CLOSE.test(l));
     else if (QUOTE_OPEN.test(line)) take("quote", (l) => QUOTE_CLOSE.test(l));
-    else if (/^#{1,6}\s/.test(line)) { out.push({ kind: "heading", lines: [line] }); i++; }
+    else if (ATX_HEADING.test(local)) { leaveItems(width); out.push({ kind: "heading", lines: [line] }); i++; }
     else if (/^:::/.test(line)) { out.push({ kind: "directive", lines: [line] }); i++; }
     else if (!line.trim()) { out.push({ kind: "blank", lines: [line] }); i++; }
     else if (/^\s*</.test(line) || /^\s*!\[/.test(line) || /^\s*>/.test(line)) { out.push({ kind: "other", lines: [line] }); i++; }
-    else { out.push({ kind: "prose", lines: [line] }); i++; }
+    else {
+      if (continues && width >= inner && SETEXT_UNDERLINE.test(local)) {
+        // The underline turns the paragraph above it into a heading, from the item's first line when it is in a list.
+        let start = out.length - 1;
+        while (start > 0 && out[start].text !== "item" && out[start - 1].kind === "prose" && out[start - 1].text !== "rule") start--;
+        const text = out.splice(start).flatMap((b) => b.lines);
+        out.push({ kind: "heading", lines: [...text, line] });
+      } else if (RULE.test(local)) {
+        leaveItems(width);
+        out.push({ kind: "prose", lines: [line], text: "rule" });
+      } else {
+        const item = (continues && width >= inner ? LIST_AFTER_TEXT : LIST_ITEM).test(line) && /^ {0,3}\S/.test(local);
+        if (item) {
+          leaveItems(width);
+          items.push(itemIndent(line));
+        }
+        if (item && ATX_HEADING.test(columns(line).slice(itemIndent(line)))) out.push({ kind: "heading", lines: [line] });
+        else out.push({ kind: "prose", lines: [line], text: item ? "item" : items.length ? "list" : "paragraph" });
+      }
+      i++;
+    }
   }
   return out;
 }
 
+/** A heading block's level and text, in the `#` form or the underlined Setext form. */
+export function heading(block: Block): { level: number; text: string } {
+  const marks = block.lines[0].match(/^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(#{1,6})(?:\s+(.*))?$/s);
+  if (marks && block.lines.length === 1) return { level: marks[1].length, text: marks[2] ?? "" };
+  return { level: block.lines.at(-1)?.includes("=") ? 1 : 2, text: block.lines.slice(0, -1).join(" ") };
+}
+
 export const bodyProse = (article: string) => blocks(article).filter((b) => b.kind === "prose").flatMap((b) => b.lines).join("\n");
-/** Words of body prose; list markers such as `-`, `*` and `1.` are formatting, not words. */
+/** Words of body prose; thematic breaks and list markers such as `-`, `*` and `1.` are formatting, not words. */
 export const bodyWords = (article: string) =>
-  bodyProse(article).split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")).join(" ").split(/\s+/).filter(Boolean).length;
+  blocks(article).filter((b) => b.kind === "prose" && b.text !== "rule").map((b) => b.text !== "item" ? b.lines[0] : b.lines[0].replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
 
 /** True when some treatment block has a body paragraph before it and one after it. */
 export function hasBodyTreatment(article: string): boolean {
-  const kinds = blocks(article).map((b) => b.kind);
-  return kinds.some((k, n) => (k === "figure" || k === "quote") && kinds.slice(0, n).includes("prose") && kinds.slice(n + 1).includes("prose"));
+  const all = blocks(article);
+  return all.some((b, n) => (b.kind === "figure" || b.kind === "quote") && all.slice(0, n).some((x) => x.text === "paragraph") && all.slice(n + 1).some((x) => x.text === "paragraph"));
 }
 
 export const treatments = (article: string) => blocks(article).filter((b) => b.kind === "figure" || b.kind === "quote").map((b) => b.lines.join("\n"));
@@ -169,7 +228,7 @@ export function skeleton(article: string): string {
   const all = blocks(article).filter((b) => b.kind !== "frontmatter");
   for (let n = 0; n < all.length; n++) {
     const b = all[n];
-    if (b.kind === "heading") out.push(`<heading ${b.lines[0].match(/^#+/)?.[0].length}>`);
+    if (b.kind === "heading") out.push(`<heading ${heading(b).level}>`);
     else if (b.kind === "prose") {
       if (out.at(-1) !== "<prose>") {
         // A blank line between two prose lines belongs to the same run.
@@ -185,17 +244,34 @@ export function skeleton(article: string): string {
 
 const TOKEN = /[^\s"'()<>,]+\.(png|jpe?g|gif|webp|avif|svg)(?=[?#\s"'()<>,]|$)/gi;
 
-const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
+const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+/** An attribute's value, or null when the tag does not have it. */
 const attrValue = (tag: string, name: string) => {
-  const m = attr(tag, name);
-  return m ? (m[2] ?? m[3] ?? "") : null;
+  const found = [...tag.replace(/^<\w+/, "").matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
+  return found ? (found[2] ?? found[3] ?? found[4] ?? "") : null;
 };
+/**
+ * A comment or a whole tag, so markup inside a comment or a quoted attribute is not taken for a tag of its own.
+ * As in HTML, `--!>` closes a comment too, `<!-->` is an empty one, and an unclosed one runs to the end.
+ */
+const MARKUP = /<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(\/?[a-z][\w-]*)(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
+/** The opening tags with one of these names. */
+const tags = (text: string, ...names: string[]) => [...text.matchAll(MARKUP)].filter((m) => names.includes(m[1]?.toLowerCase())).map((m) => m[0]);
+/** The text of a figure's caption, or null when it has none. */
+function captionText(text: string): string | null {
+  const found = [...text.matchAll(MARKUP)];
+  const open = found.findIndex((m) => m[1]?.toLowerCase() === "figcaption");
+  const close = found.findIndex((m, n) => n > open && m[1]?.toLowerCase() === "/figcaption");
+  if (open < 0 || close < 0) return null;
+  // The text between one comment or tag and the next, from the opening tag to the closing one.
+  return fold(found.slice(open, close).map((m, n) => text.slice(m.index + m[0].length, found[open + n + 1].index)).join(""));
+}
 
 /** Every source in declared image markup, with srcset split and descriptors dropped. */
 export function declaredSources(article: string): string[] {
   const sources: string[] = [];
   for (const figure of blocks(article).filter((b) => b.kind === "figure")) {
-    for (const tag of figure.lines.join("\n").match(/<(img|source)\b[^>]*>/gi) ?? []) {
+    for (const tag of tags(figure.lines.join("\n"), "img", "source")) {
       const src = attrValue(tag, "src");
       if (src !== null) sources.push(src);
       const srcset = attrValue(tag, "srcset");
@@ -253,15 +329,24 @@ export function drawingMarkup(article: string): string[] {
   return found;
 }
 
+/** `alt` joins the alt text of every image element, and is null when one of them has none. */
 export type Figure = { sources: string[]; alt: string | null; caption: string | null };
 
 export function figures(article: string): Figure[] {
   return blocks(article).filter((b) => b.kind === "figure").map((b) => {
     const text = b.lines.join("\n");
-    const img = text.match(/<img\b[^>]*>/i)?.[0] ?? "";
-    const caption = text.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i)?.[1];
-    return { sources: declaredSources(text), alt: attrValue(img, "alt"), caption: caption === undefined ? null : fold(caption.replace(/<[^>]+>/g, "")) };
+    const alts = tags(text, "img").map((img) => attrValue(img, "alt")?.trim() ?? "");
+    return { sources: declaredSources(text), alt: alts.length && alts.every(Boolean) ? alts.join(" | ") : null, caption: captionText(text) };
   });
+}
+
+/** True when every image in the figure has alt text and the figure has a caption. */
+export const described = (f: Figure) => !!f.alt?.trim() && !!f.caption?.trim();
+
+/** True when every figure the original did not hold is described. */
+export function addedImagesDescribed(original: string, revised: string): boolean {
+  const before = new Set(figures(original).map((f) => JSON.stringify(f)));
+  return figures(revised).filter((f) => !before.has(JSON.stringify(f))).every(described);
 }
 
 // ---- Quotes ----
@@ -286,6 +371,9 @@ export function addedQuotes(before: string, after: string): Quote[] {
 /** True when the quote appears word for word, on word boundaries, in one of the sources, whitespace folded. */
 export const quoteFrom = (quote: Quote, sources: string[]) =>
   quote.text.length > 0 && sources.some((s) => new RegExp(`(?<![\\w])${escape(quote.text)}(?![\\w])`).test(fold(s)));
+
+/** True when the quote's citation, whitespace folded, is the author's name. */
+export const attributedTo = (quote: Quote, author: string) => fold(quote.cite) === author;
 
 /** Quote-like markup outside declared pull-quote markup, counted as the AC-03 row describes. */
 export function undeclaredQuotes(article: string): number {
@@ -753,6 +841,6 @@ export function addedTreatmentsBetweenParagraphs(original: string, revised: stri
     let a = n - 1, z = n + 1;
     while (isTreatment(kinds[a])) a--;
     while (isTreatment(kinds[z])) z++;
-    return kinds[a]?.kind === "prose" && kinds[z]?.kind === "prose";
+    return kinds[a]?.text === "paragraph" && kinds[z]?.text === "paragraph";
   });
 }
