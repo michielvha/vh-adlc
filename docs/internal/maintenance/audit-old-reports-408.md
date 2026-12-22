@@ -2,12 +2,12 @@
 
 ## Definition
 
-- Outcome: `batch-check` accepts a carried audit report that an earlier plugin version committed, and three related ledger rendering defects are repaired. [Issue #408](https://github.com/michielvha/vh-adlc/issues/408)
+- Outcome: `batch-check` accepts a carried audit report that an earlier plugin version committed, and related ledger rendering defects are repaired: the three that review R-2 of [#143's record](audit-ledger-markdown-143.md) reported and the misplaced or refused new-finding entries that R-1 below reported. [Issue #408](https://github.com/michielvha/vh-adlc/issues/408)
 - Preserved contract: [Audit](../../../plugins/vh-adlc/references/audit.md) and [audit settings](../../../plugins/vh-adlc/references/audit-settings.md) require deterministic candidate bytes, existing headings kept, declared sections that exist, and markers only for changed statuses in the dated layout. New candidates and provisional fix proposals still match only the current rendering. Evidence, authority and publication rules stay the same.
 - Task base: `4791ece9b071bbb96849443c4664dfe471306be0`
 - Affected paths: `plugins/vh-adlc/scripts/audit/ledger.ts`, `plugins/vh-adlc/scripts/audit/layout.ts`, `plugins/vh-adlc/scripts/audit/batch.ts`, `plugins/vh-adlc/references/audit-settings.md`, the version field in `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`, `tests/vh-adlc/audit/ledger.test.ts`, `tests/vh-adlc/audit/batch.test.ts`, `tests/vh-adlc/audit/fixtures/released-reports.json`, `docs/internal/maintenance/audit-ledger-markdown-143.md` and this record.
 - Verification inputs: the audit scripts and their imported helpers, `plugins/vh-adlc/vh-adlc.lock.json`, the audit test fixtures and support files, the Bun 1.4.5 pin in `.github/workflows/ci.yml`, and the renderers released in v0.70.2 (plugin 0.57.2) and v0.70.3 (plugin 0.57.3).
-- Proposed change: keep the two released renderings and try them only for a report whose named commit holds exactly those bytes. Put section updates below the whole parsed heading. Look declared sections up among the original ledger's headings. Leave out the status marker in the dated layout when the documented rule calls the status unchanged. Set the version in both manifests to 0.57.15.
+- Proposed change: keep the two released renderings and try them only for a report whose named commit holds exactly those bytes. Put section updates below the whole parsed heading. Look declared sections, the workstream section and severity sections up among the original ledger's headings, and place a workstream entry by its line after multi-line findings are inserted. Leave out the status marker in the dated layout when the documented rule calls the status unchanged. Set the version in both manifests to 0.57.15.
 - Required checks: each new regression test fails before its repair and passes after it. Reports written by the released 0.57.2 and 0.57.3 renderers pass, and altered copies fail. Run `bun test tests/vh-adlc/audit/ledger.test.ts tests/vh-adlc/audit/inventory.test.ts tests/vh-adlc/audit/cli.test.ts tests/vh-adlc/audit/batch.test.ts tests/vh-adlc/audit/report.test.ts --parallel --timeout 60000` and `git diff --check`. Obtain an independent maintenance review of the exact commit. The full suite runs in CI.
 
 ## Evidence
@@ -16,16 +16,45 @@ Conventions resolve to `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 
 - Cause: `validateHistoricalCandidate` renders a carried report again and compares it byte for byte. #384 changed the rendering, so an unchanged older report stopped matching. A fixture batch that carries a report from the real 0.57.2 renderer passes `checkBatch` with the 0.57.2 code and fails at the task base.
 - The rendering did not change between v0.11.0, the first release with the audit, and v0.70.2. It also did not change between plugin 0.57.3 (v0.70.3) and the task base (0.57.7). Two earlier renderings therefore cover every version up to the task base.
-- `released-reports.json` holds real output of both released renderers for three ledgers: a changed status, a CRLF ledger with a note on an underlined section, and a note on a heading the pass summary also generates. Only the run-specific commit and snapshot digest are placeholders.
+- `released-reports.json` holds real output of both released renderers for four ledgers: a changed status, a CRLF ledger with a note on an underlined section, a note on a heading the pass summary also generates, and a multi-line new finding with a workstream entry. Only the run-specific commit and snapshot digest are placeholders.
 - The regression tests failed before each repair: four for the rejected reports, three for section placement, two for heading lookup and one for the status marker.
 - Repairing the section placement without keeping the 0.57.3 rendering made two released reports fail. This is why the second earlier rendering exists.
 - With all repairs, a fixture batch passes `checkBatch` when its carried report comes from the real 0.57.2 renderer, the real 0.57.3 renderer or the current one.
-- The required command passed 199 tests across the five files, with 630 assertions and no failures (113.83 seconds). `git diff --check` passed.
+- After R-1, three more tests failed before their repair: a multi-line finding, a finding that repeats the workstream heading, and a severity section whose title the pass summary repeats. The third was found while repairing the second.
+- The required command passed 206 tests across the five files, with 652 assertions and no failures (105.17 seconds). `git diff --check` passed.
 - Limit: a fix batch that is still in progress across an upgrade must generate its provisional ledger candidate again. Only committed carried reports may match an earlier rendering.
 
 ## Reviews
 
-Pending.
+### R-1
+
+Target: `52317432f9febb9b6708b306788d46f0c891a5ad`
+Model: `gpt-6.2-sol` (from Codex's session log; the reply reported `unknown`)
+Isolation: procedural (private clone without a remote)
+
+The wording is unchanged; only trailing spaces at line ends were removed.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/layout.ts:50-54`
+EVIDENCE: A multiline new finding causes the workstream membership update to land under the subsequent `## Coverage` heading instead of `## Workstreams`. I reproduced this at `52317432` using a disposable fixture. Candidate validation returned `true`. The code parses physical line positions while retaining multiline finding bodies as single array elements.
+PROPOSAL: Normalize the line array before locating the workstream insertion point. Preserve historical rendering compatibility and add a multiline regression.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/layout.ts:52`
+EVIDENCE: With both `workstream_heading` and `section_note_headings` declaring `Workstreams`, a new finding containing `#### Workstreams` causes candidate generation to fail with `duplicate declared Markdown heading "Workstreams"`. The original ledger contains exactly one matching heading. Removing the workstream configuration allows the section note to land correctly.
+PROPOSAL: Resolve the workstream heading against the original ledger, retaining its identity through insertion of new findings.
+```
+
+The reviewer found all five R-2 findings of #143 resolved. It rendered 16 reports with the released renderers: every
+committed one passed and every altered one failed.
+
+Disposition: F-01 and F-02 applied. Both defects are older than this task. They are repaired here because they change
+the same rendering, so one earlier rendering covers them all.
 
 ## State
 
