@@ -138,7 +138,11 @@ The real-browser runs above were made on a branch that also held the fix for
 [#414](https://github.com/michielvha/vh-adlc/issues/414). The helper and `mobile.go` are the same here. CI passed every
 job on that branch at `af0e3fd566435719f5c88f6ee0aea6dc0daf1b74`, run
 [51008301234](https://github.com/michielvha/vh-adlc/actions/runs/51008301234). It is not evidence for this branch's
-commits, which get their own run.
+commits.
+
+CI run [51017621769](https://github.com/michielvha/vh-adlc/actions/runs/51017621769) at
+`2f71274229cf186e9783502020f8bbf422dfbfe7`, this branch, passed every job. Its remote-gui job ran the new helper test, the
+phone test and the real viewport tests.
 
 ## Reviews
 
@@ -234,6 +238,45 @@ Disposition. F-01 to F-03 concern #414, which now has its own branch. F-04: fixe
 from its D-Bus name and every question must carry the 80 ms limit. F-05: the run for the final commit is added here once
 it exists. No finding concerns this fix's product code, and it has not changed since.
 
+### R-2
+
+Target: `2f71274229cf186e9783502020f8bbf422dfbfe7`. Dispatched as R-1.
+Model: self-reported `unknown`; the orchestrator reports `gemini-4-neon-high` from the CLI's event log.
+Isolation: procedural. The CLI ran one read-only request outside its sandbox after DNS failed inside it.
+Reply SHA-256: `df9b8c91ca2778f132cfb9402b12f5fee6bcb944503560e428b862e64e058729`.
+
+```text
+NO FINDINGS
+
+## CHECKS RUN
+
+- `git rev-parse HEAD refs/review/main`, `git status --short`, `git log --oneline 0fba726f..2f712742`, `git diff --stat 0fba726f 2f712742`, `git diff 0fba726f 2f712742`, and `git show --no-patch --format=fuller 2f71274229cf186e9783502020f8bbf422dfbfe7`:
+  Confirmed detached HEAD at `2f71274229cf186e9783502020f8bbf422dfbfe7`, parent and `refs/review/main` at `0fba726f7e2d8b31a1630e3866f2e21cb9721b57` (matching the record's Task base), clean working tree, 1 commit with Conventional Commit message and no AI credit trailer, and 8 changed files (`354 insertions(+), 6 deletions(-)`) matching the record's declared Affected paths.
+- `grep -rn "0\.6\.[012]" plugins/remote-gui tests/remote-gui .agents .claude-plugin docs/internal/maintenance/remote-gui-focus-timeout.md` and `grep -rn "errMobileFocusUnavailable\|editableAt\|mobileFocus\|mobileSample\|timed_out\|TimedOut" plugins/remote-gui`:
+  Confirmed `0.6.1` matches across `plugins/remote-gui/plugin.json`, `plugins/remote-gui/.claude-plugin/plugin.json`, and `tests/remote-gui/package.test.ts`, and confirmed all callers of `editableAt`, `mobileFocus.sample`, and `errMobileFocusUnavailable`.
+- `cd plugins/remote-gui && go version && GOOS=linux GOARCH=amd64 go vet ./... && GOOS=linux GOARCH=amd64 go build -o $TMPDIR/remote-gui-bin ./cmd/remote-gui && GOOS=linux GOARCH=amd64 go test -c -o $TMPDIR/browser.test ./internal/browser && GOOS=linux GOARCH=amd64 go test -c -o $TMPDIR/proxy.test ./internal/proxy && go mod tidy -diff && golangci-lint --version && golangci-lint config verify && GOOS=linux GOARCH=amd64 golangci-lint run` (`go1.27.5 darwin/arm64`, `golangci-lint 2.15.0`, `GOPROXY=off`):
+  All exited 0; `golangci-lint run` reported `0 issues.`.
+- `bun --version && bun test tests/remote-gui/package.test.ts` (Bun 1.4.5):
+  9 passed (`0.6.1` manifests, catalog paths, CI wiring, docs checks, viewer diagnostic redaction); 3 failed on macOS with `ENOENT: no such file or directory, posix_spawn '/usr/bin/bash'` (macOS ships `/bin/bash`).
+- `docker info`:
+  Blocked by the sandbox (`operation not permitted` on `~/.docker/config.json`, `permission denied` on `/var/run/docker.sock`).
+- `python3 $TMPDIR/probe_py.py` running the real `plugins/remote-gui/internal/browser/mobile_focus.py` over a `SOCK_DGRAM` socketpair (fd 3) against a realistic `dbus-python` and `Atspi` stand-in (separate `_dbus_error_name` and message, real `Atspi.StateType` bit positions, asserting `introspect=False` and `timeout == 0.08` on every call):
+  All 23 cases passed. All 9 D-Bus call sites (`GetChildren`, `GetConnectionUnixProcessID`, `GetMatches`, `GetState`, `GetExtents`, `GetRoleName`, `Properties.Get`, parent `GetRoleName`, `GetAttributes`) raising `org.freedesktop.DBus.Error.NoReply` produced `timed_out=True, field=None` (49 bytes <= 512). `UnknownObject`, `Timeout`, `TimedOut`, `None` error name (each with `"NoReply."` in the message text), `IndexError`, `TypeError`, `ValueError`, empty `GetMatches`, 2 matches, `READ_ONLY`, and out-of-bounds points produced `timed_out=False, field=None` (51 bytes). Valid `url`, `email`, and `password` fields produced `timed_out=False` with expected modes (143 to 148 bytes). Only `org.freedesktop.DBus.Error.NoReply` represents a D-Bus method reply timeout (`dbus_connection_send_with_reply_and_block`); `Timeout` (socket `ETIMEDOUT`) and `TimedOut` (activation timeout) do not apply on this private abstract-socket bus without service activation.
+- `cd $TMPDIR/go_probe && go test -v -race -count=10 ./...` copying `mobileFocus.sample` and `mobileSample` verbatim from `2f712742` and running `accessibilityFake` verbatim from `mobile_test.go` (adapted to macOS `SOCK_DGRAM`):
+  Passed `10/10` (`1.987s`): `TestBranchHelperAndFakePass` passed all 7 checks against `2f712742`'s `mobile_focus.py`; `TestMainHelperFailsNewTest` confirmed `0fba726f`'s helper misclassifies `NoReply` as `"no field"`; `TestStaleTimedOutDoesNotLeakIntoNextSample` confirmed a stale `timed_out: true` reply for a canceled sequence is discarded without poisoning the next `field: null, timed_out: false` reply, and a `timed_out: true` reply with a non-nil `field` fails closed with `errMobileFocusUnavailable`.
+- `bun run $TMPDIR/probe_js.mjs` loading the real `plugins/remote-gui/internal/proxy/mobile.js` under a deterministic fake clock:
+  All 7 cases passed: initial tap with permanent 503 stopped after 5 attempts without showing a prompt; unopened prompt with permanent 503 closed at `575ms` (`75 + 500`, lease not extended); open keyboard with permanent 503 (while `editable-phase` kept returning 200) sent a key at `740ms`, blocked keys at `745ms`, `1500ms`, and `3744ms`, and closed at `3745ms` (`745 + 3000`); 900ms of 503 paused, discarded keys, and resumed after recovery; `200 null` closed immediately at `415ms`; one `503` followed by `200 null` stayed open on `503` and closed immediately on `200 null` at `435ms`; focus moving to a different field token closed immediately at `415ms`.
+- `curl -sS https://api.github.com/repos/michielvha/vh-adlc/commits/2f71274229cf186e9783502020f8bbf422dfbfe7/check-runs` (failed DNS resolution inside the sandbox; read-only retry outside the sandbox succeeded):
+  CI run `51017621769` on exact commit `2f71274229cf186e9783502020f8bbf422dfbfe7` completed with all 6 check runs `completed` / `success`: `remote-gui` (`https://github.com/michielvha/vh-adlc/actions/runs/51017621769/job/157509301232`), `verify`, `checker`, `checker-macos`, `paseo-hosts`, and `version / version`. Note that this run ID is not yet recorded in `docs/internal/maintenance/remote-gui-focus-timeout.md` at `2f712742` because it ran after the commit was pushed; it can be appended as bookkeeping per `lifecycle.md`.
+- Could not check locally:
+  - Native Linux `go test -race ./...` inside `plugins/remote-gui` (host is darwin/arm64 and Docker is blocked by the sandbox); covered by passing CI `remote-gui` job `157509301232`.
+  - Real Linux Chromium/noVNC/AT-SPI browser suite (`tests/remote-gui/mobile.e2e.test.js`) and the `/usr/bin/bash` cases of `tests/remote-gui/package.test.ts`; covered by passing CI `remote-gui` job `157509301232`.
+  - The real-browser timeout-injection runs recorded in `Evidence` (require a modified scratch binary inside Linux/Docker, which the sandbox blocks).
+- Final `git rev-parse HEAD && git status --short && git diff --stat 0fba726f 2f712742`:
+  Clone untouched, clean working tree at `2f71274229cf186e9783502020f8bbf422dfbfe7`.
+```
+
 ## State
 
-Review pending.
+Locally complete at `2f712742`: the required checks passed at that commit and R-2 has no findings. The commit that adds
+this section changes only this record. The workstream orchestrator merges.
