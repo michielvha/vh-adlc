@@ -61,8 +61,9 @@ organization's rules, replace the pin in `AGENTS.md` with this line:
 Conventions source: https://github.com/example-org/conventions/blob/<full 40-character SHA>/AGENTS.md
 ```
 
-Everyone who works in the repository needs plugin 0.62.1 or later. An older plugin ignores the line and
-applies its default rules without a warning. To check, run any operation: its report opens with a line such as
+Everyone who works in the repository needs a plugin that supports the line. An older one ignores it and
+applies its default rules without a warning; [compatibility](../reference/compatibility.md#support-matrix) says
+which versions support it. To check, run any operation: its report opens with a line such as
 `Conventions: example-org/conventions@0e52f51 (repository pin, AGENTS.md)`.
 
 Write the line exactly in this form, alone on its line, without a list marker, bold text or a trailing
@@ -86,7 +87,7 @@ pages at the same paths:
 | `conventions/delivery.md` | Spec, tasks, implement, review, ship, resume, orchestration, triage, maintenance, audit and documentation drift |
 | `conventions/coding.md` | Implement, triage, maintenance and audit |
 | `conventions/documentation.md` | Spec, ship, investigate, triage, maintenance, audit, articles, SEO, projects and documentation checks |
-| `conventions/documentation-impact.md` | Documentation impact and drift checks |
+| `conventions/documentation-impact.md` | Documentation impact and drift checks, and implement and ship when `Documentation impact roots` is declared |
 
 It also needs each page your own `AGENTS.md` sends agents to, and any page you list under `knowledge_pages` in
 your audit or documentation drift settings. A missing page stops the operation that needs it; vh-adlc does not

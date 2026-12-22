@@ -145,8 +145,8 @@ test("the skip-CI check reads the delivery convention of the named source (conve
   const run = Bun.spawnSync([process.execPath, "-e", `import { conventionSupportsSkipPaths, skipMarker } from ${JSON.stringify(join(LOOP, "delivery.ts"))};
 const changed = { commit: ["tools/x.sh"], pushRange: ["tools/x.sh"], prDiff: ["tools/x.sh"] };
 console.log(JSON.stringify(JSON.parse(process.env.SOURCES).map(source => skipMarker({ skip_ci_paths: ["tools/**"] }, changed, { supportsSkipPaths: conventionSupportsSkipPaths(source), featureRoot: "docs/specs/" }).marker)));`],
-    { stdout: "pipe", stderr: "pipe", env: { ...process.env, ...stub.env, SOURCES: JSON.stringify([`${ORG}@abc`, "other-org/conventions@abc", "abc", `${ORG}@def`, "../sources/example-org/conventions@abc"]) } });
+    { stdout: "pipe", stderr: "pipe", env: { ...process.env, ...stub.env, SOURCES: JSON.stringify([`${ORG}@abc`, "other-org/conventions@abc", "abc", `${ORG}@def`, "../sources/example-org/conventions@abc", "../sources/example-org/conventions/abc", `../sources/${ORG}/abc@`]) } });
   expect(run.stderr.toString()).toBe("");
   // An uncached or malformed source gives the stricter answer.
-  expect(JSON.parse(run.stdout.toString())).toEqual([true, false, false, false, false]);
+  expect(JSON.parse(run.stdout.toString())).toEqual([true, false, false, false, false, false, false]);
 });

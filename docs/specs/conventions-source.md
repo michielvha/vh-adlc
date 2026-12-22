@@ -270,6 +270,8 @@ Each task writes its test first and watches it fail before the change it names.
       Done so far: the built binary, with a fresh cache and `Michielvha/VH-ADLC` declared at `ed4d90a5`, stored `README.md` in `vh-adlc/sources/michielvha/vh-adlc/<sha>/`, byte for byte the file at that commit; it then answered `missing-page`, because that repository holds no feature document standard. The spec review through the Codex route is open until Codex has allowance again, on 26 December.
 - [x] T10 `docs/specs/conventions-source.md` - the full Go and plugin suites pass in CI at the implementation commit, recorded with the run (AC-01, AC-02, AC-03, AC-04, AC-05)
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`: all jobs passed. `verify` ran the Go suite on Linux; `checker` ran the full plugin suite with 5311 passed, 30 skipped and 0 failed; `checker-macos` ran its portable subset with 1578 passed, 2 skipped and 0 failed.
+- [x] T11 `tests/vh-adlc/loop/pages.test.ts`, `plugins/vh-adlc/scripts/loop/pages.ts`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the fixes for R-2: a bare revision that is no plain SHA cannot leave the cache's `docs/` directory, the page table names implement and ship, and no page names a predicted version; the new skip-CI case fails first, then the loop and triage tests pass (AC-05, AC-06)
+      Evidence: `bun test tests/vh-adlc/loop/pages.test.ts -t skip-CI` failed because `../sources/example-org/conventions/abc` read another source's page. After the fix the pages, CLI, delivery and engineering-inputs tests pass 61 of 61.
 
 ## Open Questions
 

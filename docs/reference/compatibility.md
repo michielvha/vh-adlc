@@ -259,10 +259,10 @@ pins an older convention keeps the earlier review loop. See the
 [spec skill](../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md#review-mode).
 
 A repository that [declares its own conventions source](../user-guides/configuring-a-repository.md#use-your-own-conventions-repository)
-needs plugin 0.62.1 or later in every session, with binary 0.71.0 or later. Plugin 0.62.0 has the instructions
-but still installs a binary that ignores the line. Older plugins ignore it too and apply their default rules
-without a warning, and so does a plugin you roll back. A binary that supports the line reports
-`conventions_repository` in the output of `vh-adlc knowledge`.
+needs, in every session, a plugin that installs the binary from the release that contains this feature, or a
+later one. Plugin 0.62.0 has the instructions but still installs an older binary. A plugin with an older binary
+ignores the line and applies its default rules without a warning, and so does a plugin you roll back. A binary
+that supports the line reports `conventions_repository` in the output of `vh-adlc knowledge`.
 
 From plugin 0.62.0, a review through another CLI always checks its conventions revision against the checkout
 and stays pending when they differ. Earlier versions started the review when its pages were already cached. If a

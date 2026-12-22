@@ -31,7 +31,7 @@ export function sourceName(source: string): string {
 export function docsCache(source: string): string {
   const { repository, revision } = conventionsSource(source);
   // Owner, repository and SHA become path components, so nothing may step out of its place.
-  if (source.includes("@") && !/^[a-z0-9-]+\/(?!\.{1,2}@)[a-z0-9._-]+@[A-Za-z0-9]+$/.test(`${repository}@${revision}`))
+  if (!/^[a-z0-9-]+\/(?!\.{1,2}@)[a-z0-9._-]+@[A-Za-z0-9]+$/.test(`${repository}@${revision}`))
     throw Error(`${source} is not a conventions source; write <owner>/<repo>@<sha>, or a bare SHA for ${DEFAULT_REPOSITORY}`);
   const base = process.platform === "darwin" ? join(homedir(), "Library", "Caches") : (process.env.XDG_CACHE_HOME?.trim() || join(homedir(), ".cache"));
   return repository === DEFAULT_REPOSITORY ? join(base, "vh-adlc", "docs", revision) : join(base, "vh-adlc", "sources", repository, revision);
