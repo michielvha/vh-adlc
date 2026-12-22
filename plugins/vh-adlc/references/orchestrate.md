@@ -29,6 +29,8 @@ names the actions (start, message, interrupt, archive) and you use the host's eq
 
 ## Decision boundary
 
+The orchestrator coordinates through admitted independent sub-sessions. Each worker carries out its assigned work, and the orchestrator does not replace a worker by performing its assigned tasks itself. A Goal or equivalent continuation mechanism resumes coordination in the orchestrator's own session and cannot count as a worker.
+
 The orchestrator decides alone: sequencing, batch membership, applying a recorded owner decision to the case it names, following repository rules, pausing its own admissions and messaging sub-sessions.
 
 The owner's request to orchestrate a workstream authorizes exactly these writes: editing its workstream ledger, dated owner-answer comments on work-item issues, its own harm statements and handoffs in the ledger, and archiving the workstream's sub-sessions, including those a previous orchestrator started, under the Close-out rules.
@@ -39,6 +41,13 @@ That grant is also a row in `authority.md`. Anything outside it needs the author
 gives for the action.
 
 Scope, accepting or parking a feature, any change to or bending of a rule in the repository's instruction files, merging and releasing go to the owner.
+
+Before classifying an owner question, read the affected repository's `## Product profile`. When it
+explicitly declares 0.x, return compatibility-only questions about existing installations, upgrade
+paths or migrations for current users to the owning session to plan a changelog entry stating the
+breaking change and required operator action. The settled question needs no owner answer. Security,
+data-loss and tenant-isolation defects remain subject to the existing exception and decision rules.
+Apply this rule before the Status pass, suspension and owner-question batching.
 
 When unsure which side a question falls on, ask the owner.
 
@@ -113,6 +122,10 @@ The worktree comes from the host's worktree tool or the project's worktree provi
 
 Start every sub-session in its own worktree, so it works there from its first turn.
 
+Start admitted workers through the host's independent session mechanism. Where the host supports owner-visible worker sessions, use that surface. Group the workstream's workers in its native UI when grouping is available and permitted, verifying membership when the host exposes it. On a host without a visible surface, use its equivalent independent sessions. Report unavailable visibility or grouping; if independent sessions are unavailable, leave the work queued and report the blocker.
+
+Before a worker mutates its assigned work, record its actual host session ID or equivalent addressable identity and owned worktree in the ledger. Start the worker read-only and have it verify and report its actual Git checkout root against the intended worktree. The orchestrator verifies the report and ledger binding before any ready message to the recorded session identity, including a resend; the worker stays read-only until confirmed. A mismatched or unknown session identity or checkout keeps the worker read-only for reconciliation; unverified UI grouping is reported separately and never justifies a duplicate launch.
+
 On a host whose archive action removes host-managed worktrees, provision external worktrees outside the host's lifecycle (through Worktree provisioning, with sub-sessions inheriting the workspace) so suspending and resuming keeps each worktree, branch and uncommitted change on disk.
 
 A sub-session never uses `EnterWorktree` or `ExitWorktree`; one that started in its worktree is already isolated, and if an operation still answers `enter-host-worktree` it stops and reports to the orchestrator.
@@ -143,7 +156,7 @@ Also record which sessions report `plugin.stale` and the release each one waits 
 
 Each status pass checks every live sub-session against the Close-out, Suspending and Plugin upgrades rules and acts in the same turn: it archives the finished, starts suspending the idle and the stale, and records the rest; a suspension is complete once the host shows the session archived.
 
-Each status pass finds every started fresh session whose ledger entry does not record its ready message as delivered, checks that the entry still names that session's host ID, and resends the ready message to that ID.
+Each status pass finds every started fresh session whose ledger entry does not record its ready message as delivered, checks that the entry still names that session's host ID and verifies the worker's read-only checkout-root report against the intended worktree as The brief requires, and only then resends the ready message to that ID; an unknown or mismatched identity or checkout keeps the worker read-only for reconciliation.
 
 The owner should never have to ask why a session is still open. After the pass, every live sub-session
 in the table either has runnable work, holds a pending owner conversation, waits on a permission prompt,
@@ -254,7 +267,7 @@ The handoff names the branch and its head commit, the worktree, any slot or othe
 
 A suspended sub-session writes its handoff to a file in its worktree's scratch directory, `.tmp/` unless the project procedure sets another `Scratch directory`, only after `git check-ignore` confirms the directory is ignored, and sends the same handoff by message; a stale sub-session, or one whose scratch directory is not ignored, sends it by message only.
 
-The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; once the blocker clears and the host shows the suspended session archived, it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, messages that session that its entry is ready, naming its host ID, and records the message's delivery there, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
+The orchestrator records each handoff, and its file path where there is one, in the workstream ledger; once the blocker clears and the host shows the suspended session archived, it starts one fresh session from the handoff, in the same worktree, through admission, then records that session's host ID and the handover to it in the same entry, verifies the fresh session's read-only checkout-root report and session identity against the entry's intended worktree and host ID as The brief requires, and only then messages that session that its entry is ready, naming its host ID, and records the message's delivery there; an unknown or mismatched identity or checkout keeps the session read-only for reconciliation, and when the start's result is unknown it lists the host's sessions and settles that entry before it starts or names any other session.
 
 A fresh session that resumes a sub-session this orchestrator suspended takes over its feature under the orchestration handover in `references/authority.md` (Handoff), with no owner handoff of its own: the brief names the ledger entry, the session waits read-only for the orchestrator's message that the entry is ready and names its own host ID, then stays read-only until that entry records the suspension, the archive and the handover to its own host ID, uses the handover only when its own checkout's conventions name it, transfers only the reservation operation the handoff recorded, and any other change of writer still needs the owner in the receiving session.
 
