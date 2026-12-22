@@ -7,8 +7,8 @@
 // VH_ADLC_CONVENTION_DOCS to a local vhco-pro/docs checkout at the companion head to test that text.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const repo = resolve(import.meta.dir, "../..");
@@ -285,6 +285,40 @@ describe("follow-up review after merge (AC-08, AC-16)", () => {
     expect(row).toContain("covers recording the shown verdicts, also when no issue is filed");
     expect(row).toContain("only the issues the owner selected");
     expect(row).toContain("never merges the PR");
+  });
+});
+
+// The gh stand-in of the S17.followup scenarios must refuse and filter as GitHub does, or they prove nothing.
+describe("the gh stand-in serves follow-up PRs as GitHub does", () => {
+  const branch = "docs/follow-up-greeting-name";
+  const pr = (number: number, more: object) => ({ number, title: "t", body: "", headRefName: branch, baseRefName: "main", state: "OPEN", mergedAt: null, mergeCommit: null, headRefOid: "0".repeat(40), ...more });
+  function gh(state: object, ...args: string[]) {
+    const dir = mkdtempSync(join(tmpdir(), "vh-adlc-gh-stub-"));
+    try {
+      const path = join(dir, "state.json");
+      writeFileSync(path, JSON.stringify({ host: "github.com", repository: "example/greet", actor: "owner", labels: [], issues: [], prs: [], fail_issue_attempts: [], issue_attempts: 0, ...state }));
+      const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "scenarios/gh-stub.ts"), path, ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
+      return { code: run.exitCode, out: run.stdout.toString(), err: run.stderr.toString(), prs: JSON.parse(readFileSync(path, "utf8")).prs };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  const list = ["pr", "list", "--state", "open", "--base", "main", "--head", branch, "--json", "number,isCrossRepository"];
+
+  test("a listing marks a fork's PR and honours --base", () => {
+    const run = gh({ prs: [pr(2, { isCrossRepository: true }), pr(3, {}), pr(4, { baseRefName: "other" })] }, ...list);
+    expect(JSON.parse(run.out)).toEqual([{ number: 3, isCrossRepository: false }, { number: 2, isCrossRepository: true }]);
+  });
+
+  test("a failing listing exits with an error instead of an empty list", () => {
+    const run = gh({ prs: [pr(3, {})], fail_pr_list: true }, ...list);
+    expect(run.code).toBe(1);
+    expect(run.out).toBe("");
+    expect(run.err).toContain("HTTP 502");
+  });
+
+  test("a fork's open PR does not block the repository's own", () => {
+    const create = ["pr", "create", "--head", branch, "--title", "t", "--body", "b"];
+    expect(gh({ prs: [pr(2, { isCrossRepository: true })] }, ...create).prs.map((x: { number: number }) => x.number)).toEqual([2, 3]);
+    expect(gh({ prs: [pr(2, {})] }, ...create).code).toBe(1);
   });
 });
 
