@@ -222,6 +222,10 @@ CI run [50980244383](https://github.com/michielvha/vh-adlc/actions/runs/50980244
 Main was merged into the branch after that run. In the verification inputs it brought one change to
 `tailnet_integration_test.go`, in another test, and an environment variable for the `checker` job.
 
+CI run [50985987688](https://github.com/michielvha/vh-adlc/actions/runs/50985987688) at the merged head
+`6c63d5282ca62a60ed6d1e025100b4e157a1f164` passed every job. `internal/session` took 118.0 s, the two browser
+runs 202.1 s and 324.8 s, and the log again has all 60 browser and xclip results.
+
 ## Reviews
 
 ### R-1
@@ -250,6 +254,36 @@ PROPOSAL: Require zero application data after revocation and independently verif
 Disposition. F-01: the controls and the ten runs were repeated on the corrected test, and their raw output is in
 Evidence. F-02: fixed, with a control that the reviewed assertion passed and the corrected one fails.
 
+### R-2
+
+Target: `6c63d5282ca62a60ed6d1e025100b4e157a1f164`. Operator run as for R-1, in a new private clone at that commit,
+which it left clean.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: `docs/internal/maintenance/remote-gui-daemon-access.md:47-52`
+EVIDENCE: Both R-1 findings are resolved. The supplied control logs confirm the expected failures and ten consecutive passes. Both CI logs account for all 60 browser and xclip tests, including one expected skip. Independently, Linux amd64-targeted `go vet ./internal/session`, `gofmt` and `git diff --check` passed. The checkout remains clean. Linux test execution was assessed from the supplied logs. Required CI verification at `6c63d5282ca62a60ed6d1e025100b4e157a1f164` remains pending.
+PROPOSAL: Retain the successful exact-commit CI results before completing the maintenance task. No further source changes were identified as necessary.
+```
+
+Disposition. F-01: CI run 50985987688 at that commit has since passed. No source changed.
+
+### R-3
+
+Target: `6c63d5282ca62a60ed6d1e025100b4e157a1f164`. Operator run as for R-1, in a new private clone. The workstream
+orchestrator limited it to the CI result and R-2's one finding.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending.
+Locally complete at `6c63d528`: the required checks passed at that commit and R-3 has no findings. The commit that
+adds this section changes only this record. Merging waits for the workstream orchestrator.
