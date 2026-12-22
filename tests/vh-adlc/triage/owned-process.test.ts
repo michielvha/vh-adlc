@@ -117,7 +117,10 @@ test.each(["gone", "briefly unknown", "unknown"] as const)("cleanup uses the fin
         started: pid => { ownedPid = pid; } },
       { timeout_ms: 2000, grace_ms: 50, reap_ms: 1000 });
     expect(result.signals).toContainEqual({ signal: "SIGTERM", accepted: false, error: "EPERM" });
-    expect(result).toMatchObject({ exit_code: 0, reaped: true, survivors: [], group_absent: state !== "unknown", confirmed: state !== "unknown" });
+    // Only macOS asks again after a refusal. Linux stops at the first one, so it stays unconfirmed even when a later probe would answer.
+    const absent = state === "gone" || state === "briefly unknown" && process.platform === "darwin";
+    expect(result).toMatchObject({ exit_code: 0, reaped: true, survivors: [], group_absent: absent, confirmed: absent });
+    if (process.platform !== "darwin" && state === "briefly unknown") expect(probes).toBe(1);
   } finally {
     kill.mockRestore();
     rmSync(root, { recursive: true, force: true });
@@ -217,10 +220,24 @@ test("a scan counts only when it read every process it listed", async () => {
   expect(collectProcesses(() => [20], () => undefined)).toBeUndefined();
 });
 
+test("a process that exits between its two reads makes the round incomplete, and one that hides its marker does not", async () => {
+  const { collectProcesses, withMarker } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
+  const facts = (pid: number) => ({ pid, ppid: 1, unique: BigInt(pid), coalition: 7n });
+  // 20 forks 21 and exits as soon as either of its reads is done; no read of 20 can succeed after that.
+  const gone = new Set<number>();
+  const once = <T>(pid: number, value: T) => { if (gone.has(pid)) return undefined; if (pid === 20) gone.add(pid); return value; };
+  const read = withMarker(pid => once(pid, false) ?? false, pid => once(pid, facts(pid)));
+  expect(collectProcesses(() => gone.has(20) ? [10, 21] : [10, 20], read)).toEqual([{ ...facts(10), marked: false }, { ...facts(21), marked: false }]);
+  // The marker can't be read, but the process is still there: hidden, or another user's.
+  let rounds = 0;
+  expect(collectProcesses(() => { rounds++; return [10]; }, withMarker(() => false, facts))).toEqual([{ ...facts(10), marked: false }]);
+  expect(rounds).toBe(1);
+});
+
 test("a process is a suspect when it shows the marker, is new and detached in this coalition, or can't be read", async () => {
   const { suspectsAmong } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
   const self = { pid: 10, ppid: 5, unique: 100n, coalition: 7n }, stray = { pid: 20, ppid: 1, unique: 201n, coalition: 7n };
-  const scan = (other: Parameters<typeof suspectsAmong>[0][number], marked = false) => suspectsAmong([self, other], self, 200n, pid => marked || pid === self.pid);
+  const scan = (other: Parameters<typeof suspectsAmong>[0][number]) => suspectsAmong([{ ...self, marked: true }, other], self, 200n);
   const detached = [{ pid: 20, why: "detached during the run" as const }];
   expect(scan(stray)).toEqual(detached);
   expect(scan({ ...stray, unique: 200n })).toEqual([]);
@@ -230,7 +247,7 @@ test("a process is a suspect when it shows the marker, is new and detached in th
   expect(scan({ ...stray, ppid: 19 })).toEqual(detached);
   expect(scan({ pid: 20, unreadable: true })).toEqual([{ pid: 20, why: "not described by the system" }]);
   // The marker counts whatever the age, coalition and parent.
-  expect(scan({ pid: 20, ppid: 10, unique: 1n, coalition: 8n }, true)).toEqual([{ pid: 20, why: "shows the marker" }]);
+  expect(scan({ pid: 20, ppid: 10, unique: 1n, coalition: 8n, marked: true })).toEqual([{ pid: 20, why: "shows the marker" }]);
 });
 
 test("only a complete last scan that names nothing clears cleanup, and a failed scan is final", async () => {

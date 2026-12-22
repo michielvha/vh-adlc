@@ -287,8 +287,9 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     // a busy host, so wait within the reap window for the group to disappear before judging it.
     let probe = groupAbsent ? "gone" : probeGroup(child.pid);
     const settle = Date.now() + limits.reap_ms;
-    // macOS can also refuse the probe (EPERM) for a moment while the group exits. Only "gone" confirms.
-    while (probe !== "gone" && final !== null && Date.now() < settle) {
+    // macOS can also refuse the probe (EPERM) for a moment while the group exits, so only there a refusal is asked
+    // again. Only "gone" confirms.
+    while ((probe === "alive" || probe === "unknown" && process.platform === "darwin") && final !== null && Date.now() < settle) {
       await Bun.sleep(10);
       probe = probeGroup(child.pid);
     }

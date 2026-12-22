@@ -11,9 +11,10 @@ import { dlopen, FFIType, ptr } from "bun:ffi";
 const PROC_PIDT_SHORTBSDINFO = 13, PROC_PIDUNIQIDENTIFIERINFO = 17, PROC_PIDCOALITIONINFO = 20;
 const INCLUDE_ZOMBIES = 1, SZOMB = 5, CTL_KERN = 1, KERN_PROCARGS2 = 49, ARGUMENTS_LIMIT = 1024 * 1024, PID_LIMIT = 100_000;
 
-export type ProcessFacts = { pid: number; ppid: number; unique: bigint; coalition: bigint };
+export type ProcessFacts = { pid: number; ppid: number; unique: bigint; coalition: bigint; /** Set by withMarker. */ marked?: boolean };
 /** A process that is running but whose facts the kernel did not give. */
 export type UnreadableProcess = { pid: number; unreadable: true };
+type Reading = ProcessFacts | UnreadableProcess | "zombie" | undefined;
 export type ProcessScan = (ProcessFacts | UnreadableProcess)[];
 /** `program` is the executable's path, never its arguments, which can hold secrets. */
 export type Suspect = { pid: number; program: string; why: "shows the marker" | "detached during the run" | "not described by the system" };
@@ -42,7 +43,7 @@ function gone(pid: number): boolean {
   try { process.kill(pid, 0); return false; } catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH"; }
 }
 /** The facts of one process, "zombie" when it has exited but still has an id, or undefined when it is gone. */
-function facts(pid: number): ProcessFacts | UnreadableProcess | "zombie" | undefined {
+function facts(pid: number): Reading {
   const short = information(pid, PROC_PIDT_SHORTBSDINFO, 64, INCLUDE_ZOMBIES);
   if (short?.readUInt32LE(12) === SZOMB) return "zombie";
   const unique = information(pid, PROC_PIDUNIQIDENTIFIERINFO, 56), coalition = information(pid, PROC_PIDCOALITIONINFO, 40);
@@ -52,11 +53,24 @@ function facts(pid: number): ProcessFacts | UnreadableProcess | "zombie" | undef
 }
 
 /**
+ * Reads a process's marker, then its facts. The kernel gives the same answer for the marker of a process that has
+ * exited and of one that hides it, such as Apple's own binaries and other users' processes. The facts tell them
+ * apart: they can still be read when the marker was only hidden, and a process that is gone by then is lost to
+ * the round.
+ */
+export function withMarker(showsMarker: (pid: number) => boolean, read: (pid: number) => Reading): (pid: number) => Reading {
+  return pid => {
+    const marked = showsMarker(pid), reading = read(pid);
+    return typeof reading === "object" && !("unreadable" in reading) ? { ...reading, marked } : reading;
+  };
+}
+
+/**
  * Every running process, from one round that read all it listed. A process that exits before it is read may have
  * forked a child after the listing, so such a round is thrown away and taken again; undefined when none succeeds.
  * A zombie forks nothing, so one that was a zombie in the round before is no loss.
  */
-export function collectProcesses(list: () => number[], read: typeof facts): ProcessScan | undefined {
+export function collectProcesses(list: () => number[], read: (pid: number) => Reading): ProcessScan | undefined {
   let before = new Set<number>();
   for (let round = 0; round < 20; round++) {
     const scan: ProcessScan = [], zombies = new Set<number>();
@@ -73,9 +87,9 @@ export function collectProcesses(list: () => number[], read: typeof facts): Proc
   return undefined;
 }
 /** Every running process, or undefined when this host does not let this process look. */
-function scanProcesses(): { self: ProcessFacts; scan: ProcessScan } | undefined {
+function scanProcesses(read = facts): { self: ProcessFacts; scan: ProcessScan } | undefined {
   try {
-    const scan = collectProcesses(processIds, facts), self = scan?.find(entry => entry.pid === process.pid);
+    const scan = collectProcesses(processIds, read), self = scan?.find(entry => entry.pid === process.pid);
     return scan && self && !("unreadable" in self) ? { self, scan } : undefined;
   } catch { return undefined; }
 }
@@ -92,14 +106,14 @@ export function newestProcess(): bigint | undefined {
  * kernel would not describe. Others can match too, such as a process another program in the same coalition
  * detached meanwhile.
  */
-export function suspectsAmong(scan: ProcessScan, self: ProcessFacts, since: bigint, showsMarker: (pid: number) => boolean): Omit<Suspect, "program">[] {
+export function suspectsAmong(scan: ProcessScan, self: ProcessFacts, since: bigint): Omit<Suspect, "program">[] {
   const running = new Set(scan.map(entry => entry.pid));
   const suspects: Omit<Suspect, "program">[] = [];
   for (const entry of scan) {
     const { pid } = entry;
     if (pid === self.pid) continue;
     if ("unreadable" in entry) suspects.push({ pid, why: "not described by the system" });
-    else if (showsMarker(pid)) suspects.push({ pid, why: "shows the marker" });
+    else if (entry.marked) suspects.push({ pid, why: "shows the marker" });
     else if (entry.unique > since && entry.coalition === self.coalition && (entry.ppid === 1 || !running.has(entry.ppid)))
       suspects.push({ pid, why: "detached during the run" });
   }
@@ -111,11 +125,13 @@ function programOf(pid: number): string {
 }
 /** The same for this host; undefined when its processes can't be listed. */
 export function suspectProcesses(marker: string, since: bigint): Suspect[] | undefined {
-  const found = scanProcesses(), buffer = Buffer.alloc(ARGUMENTS_LIMIT);
+  const buffer = Buffer.alloc(ARGUMENTS_LIMIT), size = new BigUint64Array(1);
   // The reply holds the arguments and the environment. Both count, because a process can overwrite its arguments.
-  return found && suspectsAmong(found.scan, found.self, since, pid => {
-    const name = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]), size = new BigUint64Array([BigInt(buffer.length)]);
+  const found = scanProcesses(withMarker(pid => {
+    const name = new Int32Array([CTL_KERN, KERN_PROCARGS2, pid]);
+    size[0] = BigInt(buffer.length);
     return system().sysctl(ptr(name), name.length, ptr(buffer), ptr(size), null, 0) === 0
       && buffer.subarray(0, Number(size[0])).includes(marker);
-  }).map(({ pid, why }) => ({ pid, program: programOf(pid), why }));
+  }, facts));
+  return found && suspectsAmong(found.scan, found.self, since).map(({ pid, why }) => ({ pid, program: programOf(pid), why }));
 }
