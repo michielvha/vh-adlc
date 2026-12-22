@@ -27,11 +27,21 @@ Affected paths:
 - the Bun pins in `.github/workflows/ci.yml`, `.github/workflows/seo-evidence.yml` and the docs-drift example workflow,
   and the Bun version in the docs-drift example and SEO evidence READMEs
 - `tests/vh-adlc/docs-drift/archive.test.ts`, the asserted package manager version
-- `plugins/vh-adlc/plugin.json` and `.claude-plugin/plugin.json`, version 0.57.17 as the orchestrator assigned,
-  and the same two files of paseo-hosts, 0.2.0 to 0.2.1
+- `plugins/vh-adlc/plugin.json` and `.claude-plugin/plugin.json`, the version the orchestrator assigns at merge
+  time, and the same two files of paseo-hosts, 0.2.0 to 0.2.1
 - this record
 
-Verification inputs: the files above, `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` and `zip-reader.ts`.
+Verification inputs: the affected paths above, and the files each required check reads:
+
+- `go mod tidy -diff` and `govulncheck`: `go.mod`, `go.sum` and the Go files under `cmd` and `internal` in `plugins/paseo-hosts`
+- retro typecheck: `typecheck.sh`, `tsconfig.json`, `package.json`, `bun.lock` and the `*.ts` files in
+  `plugins/vh-adlc/scripts/retro`; the `*.ts` files under `tests/vh-adlc/retro`; and, in `plugins/vh-adlc/scripts`,
+  `git-read.ts`, `settings-file.ts`, `loop/{freshness,git-paths,merge,plugin-version,procedure,rungs,settings}.ts` and
+  `triage/{controller-clients,settings,types}.ts`
+- `build-zip.ts --check`: `build-zip.ts`, `zip-reader.ts`, `package.json`, `bun.lock`, `tsconfig.json` and
+  `vendor/zip-reader.cjs` in `plugins/vh-adlc/scripts/docs-drift`
+- version test: `tests/vh-adlc/check.test.ts`, the two vh-adlc manifests, and whether `plugins/vh-adlc` differs from main
+- `actionlint`: the three changed workflow files
 
 Proposed change: apply each update, tidy `go.sum`, accept a null exit code in `aclProblem`, rebuild the ZIP reader and set
 the plugin version.
@@ -41,6 +51,8 @@ Required checks:
 - `go mod tidy -diff` in `plugins/paseo-hosts`, the check #280 and #254 failed
 - the retro typecheck and `build-zip.ts --check` with Bun 1.5.0, the checks #372 failed
 - the package version test, the check #355 failed
+- `actionlint` on the three changed workflow files, and `govulncheck ./...` in `plugins/paseo-hosts`, which the conventions
+  require and CI does not run
 - CI passes on the final head before merge; it runs the plugin typechecks and all suites with the new versions. SEO evidence
   has its own workflow, which passed at `8254cf0f` ([run](https://github.com/michielvha/vh-adlc/actions/runs/50972044976)); its
   files have not changed since
@@ -77,8 +89,16 @@ The required local checks pass on the owner's Mac at `bb2c60219f1173bc40ca409070
 The later commits change this record and the paseo-hosts version. Also at that commit:
 
 - All four typechecks pass, and 193 tests in `check`, `docs-drift/archive`, `retro/save` and `tests/paseo-hosts`.
-- `govulncheck` finds nothing in `plugins/paseo-hosts`, and the package that uses the websocket library passes `go test -race`.
+- The package that uses the websocket library passes `go test -race`.
   `internal/remote` fails there only in `TestCallPastItsDeadlineTimesOut`, as on main on this host; it passes in Linux CI.
+
+At `2fae8be481302ab2445f6a7f88b32d86b8cd06c3`, `actionlint` 1.7.12 on the three workflow files and `govulncheck` 1.11.0 (`./...` in
+`plugins/paseo-hosts`, Go 1.27.5) both exit 0 with no finding. CI
+[run 50997727480](https://github.com/michielvha/vh-adlc/actions/runs/50997727480) passed in all six jobs there.
+
+The input list comes from running each check in a scratch clone and seeing which tracked files had a new access time. A control
+read was detected. Two entries come from reading the code instead: `bun.lock` of the retro typecheck, which `cp` can copy
+without an access-time change, and the version test's comparison with main, for which Git re-read the whole tree.
 
 Every lockfile entry the updates changed has the integrity hash Renovate recorded.
 
@@ -178,6 +198,41 @@ PROPOSAL: Correct the evidence chronology and retain the checks against their ac
 After R-3: main is merged in again, the version is the newly assigned one, and the stale sentence is gone. The Definition now
 lists only the checks the bot PRs failed and their inputs. R-1 to R-3 judged the earlier, broader Definition.
 
+### R-4
+
+Target: `2fae8be481302ab2445f6a7f88b32d86b8cd06c3`.
+Model: self-reported `unknown`; the Antigravity CLI's event log names `gemini-4-neon-high`. The owner chose it for when the
+Codex allowance runs out.
+Isolation: procedural. Operator run in a private clone with `agy --sandbox`, API keys cleared, and the same instructions as the
+earlier rounds. The log shows shell commands with output. The clone was unchanged afterwards.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Definition, Outcome and Task base; plugins/vh-adlc/plugin.json and plugins/vh-adlc/.claude-plugin/plugin.json
+EVIDENCE: `refs/remotes/origin/main` has advanced to `794c721424357a64fcc363c6431a9020363c05b5`, 19 commits ahead of the merge base `ea59cc98f201ef222284544821d9d9c84a274acc` merged at `bb2c6021`. `origin/main` changed `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json` from `0.57.12` to `0.57.15`, while `HEAD` (`2fae8be4`) changes both from `0.57.12` to `0.57.17`. A read-only three-way merge (`git merge-tree ea59cc98 origin/main HEAD`) reports `changed in both` conflicts in both manifests. `origin/main` also changed `plugins/vh-adlc/scripts/audit/` and `tests/vh-adlc/audit/` (12 files total), which CI run `50997727480` on `2fae8be4` did not run against. Although run `50997727480` passed all six jobs at `2fae8be4`, the branch is not mergeable against current `origin/main`.
+PROPOSAL: Merge current `origin/main` (`794c7214`) into the branch, resolve both manifest conflicts keeping version `0.57.17`, and verify the resulting commit with passing CI and a renewed independent review before merge.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Definition, Required checks, lines 39-46, and Evidence, lines 76-87
+EVIDENCE: Commit `75fbea15` removed `actionlint` and `govulncheck ./...` from Required checks and removed `actionlint` from Evidence. `conventions/github-actions.md` requires `actionlint` over `.github/workflows/` and `examples/`, and this branch changes `.github/workflows/ci.yml`, `.github/workflows/seo-evidence.yml` and `plugins/vh-adlc/examples/docs-drift/basic/.github/workflows/docs-drift-worker.yml`, with `.github/workflows/ci.yml` changing again in `bb2c6021`. `conventions/go.md` requires `govulncheck ./...` for the affected `plugins/paseo-hosts` module. Neither check runs in `.github/workflows/ci.yml`, Evidence line 80 gives no command or scanner version for `govulncheck`, and neither `actionlint` nor `govulncheck` is installed in the review environment. Independent checks at `2fae8be4` passed `go mod tidy -diff`, `go vet ./...`, `golangci-lint` 2.15.0 `config verify` and `run`, targeted `internal/clientapp` race tests, `build-zip.ts --check`, all four TypeScript 7.1.2 typechecks with Bun 1.5.0, `archive.test.ts`, `retro/save.test.ts` and the package version test, and public GitHub API checks confirmed CI run `50997727480` passed at `2fae8be4` and SEO evidence run `50972044976` passed at `8254cf0f` with no later `tools/seo-evidence` changes.
+PROPOSAL: Restore `actionlint` on the three changed workflow files and `govulncheck ./...` in `plugins/paseo-hosts` to Required checks, run both on the post-merge commit, and record the commands, tool versions and results in Evidence.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Definition, Verification inputs, line 34
+EVIDENCE: After `75fbea15`, Verification inputs names only the affected paths plus `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` and `zip-reader.ts`. That omits inputs read by the remaining Required checks: the Go sources in `plugins/paseo-hosts` read by `go mod tidy -diff`, `plugins/vh-adlc/scripts/retro/typecheck.sh`, `tsconfig.json` and the other retro TypeScript files that config includes, `tests/vh-adlc/check.test.ts` for the package version test, and the `docs-impact`, `docs-drift` and `tools/seo-evidence` typecheck configs and test suites run by the required CI workflows.
+PROPOSAL: List the actual inputs read by each required check under Verification inputs so changes to those files from edits or main merges mark a prior review stale.
+```
+
+After R-4: `actionlint` and `govulncheck` are required checks again and their results are recorded, for F-02. The inputs of every
+local check are listed, for F-03. F-01 waits for the merge window the orchestrator will open: main is merged in then, followed by CI
+and a new review.
+
 ## State
 
-Review pending: the Definition changed after R-3.
+Review pending: the Definition changed after R-4. Waiting for the orchestrator's merge window.
