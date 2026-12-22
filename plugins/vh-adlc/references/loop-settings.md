@@ -188,6 +188,18 @@ or can't be read while the route checks for hard links, which is worth a retry. 
 boundary, including a process already inside another Seatbelt sandbox, a command-route review stays
 pending.
 
+Codex can end its turn on its first message, before it has run a command, and return a reply that
+reviewed nothing. Give each Codex route this pair of arguments, which makes it inspect first:
+
+```text
+-c
+developer_instructions="Inspect the repository with shell commands before you answer. Your first message is a short commentary update followed by a command, never the final answer: a reply written before you have run any command is not a review."
+```
+
+In the `argv` it also covers a prompt written by hand and run with the same arguments. With
+`model_attestation: codex-session`, the route leaves a review pending when no command the reviewer ran
+returned output.
+
 Seatbelt profiles do not nest, which has two consequences on macOS. A Codex route passes
 `-s danger-full-access`, because Codex's own sandbox cannot start inside the route's profile; its tool
 commands can then write outside the protected paths and reach the network. And a reviewer inside the
