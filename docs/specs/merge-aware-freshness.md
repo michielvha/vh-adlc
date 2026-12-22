@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Being implemented on fix/merge-aware-freshness."
+status_description: "Built and reviewed (R-2): 7 of 8 criteria met; waiting for the owner on AC-05."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
@@ -191,8 +191,9 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
       Evidence: `TestReviewedCommitOnDefaultBranch` passes at `787774eb` and fails without the reachability guard.
 - [x] AC-04: With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
       Evidence: `TestMergeUnavailable` passes at `787774eb` for Git 2.37, a failing `merge-tree`, no temporary directory and two merge bases. The Git 2.37 case uses a wrapper that reports the version, not an old Git.
-- [x] AC-05: `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
+- [ ] AC-05: `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
       Evidence: `TestMergeLeavesNoTrace` passes at `787774eb` with a read-only object directory, a host merge driver and a host clean filter; removing each protection fails a case. Checked on Linux only.
+      Evidence: R-2 returned not met at `3a358e4e`: the `git status` call in `tree()` can run a configured clean filter. The rest of the criterion held in the review.
 - [x] AC-06: Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
       Evidence: `go test -count=1 ./...` passes at `787774eb` with the earlier `internal/fresh` tests unchanged; the golden `fresh.json` failed until both states carried `inherited`.
 - [x] AC-07: On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
@@ -238,6 +239,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `a6516406` | claude-opus-5-6 | procedural | 3 should-fix, 1 nit. Run by the host reviewer: the configured Codex route failed because `gpt-6.2-sol` was not available to the account, and the owner's fallback holds while vh-adlc#378 is open |
 | 2026-12-22 | R-1 | spec | `1c9e719a` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-2 | implementation | `3a358e4e` | claude-opus-5-6 | procedural | 7 of 8 met. AC-05 not met: the `git status` call `fresh` already made can run a host clean filter, as in 0.70.0; the new merge step does not. 1 nit. Run by the host reviewer, as R-1 was |
 
 ### R-1
 
@@ -270,6 +272,49 @@ SEVERITY: nit
 WHERE: Design, Running the merge
 EVIDENCE: The section disables merge drivers because a driver is an arbitrary host command whose result depends on the machine. Drivers are not the only such command. With `merge.renormalize=true` and a configured `filter.<name>.clean`, `git merge-tree --write-tree` ran the filter command in a scratch repository (Git 2.56.0, marker file created). Few users set this, and the filter is their own configuration.
 PROPOSAL: Pass `-c merge.renormalize=false` on the same call and say so in the bullet.
+
+### R-2
+
+TARGET: 3a358e4ee92e91afca9f479a2be4c3a2800c12be
+
+CRITERION: AC-01 After a feature branch merges the default branch without conflicts and without other changes, its implementation review stays current even though the merge changed covered paths, including a covered path both sides had changed, and `vh-adlc fresh` lists those paths under `inherited`.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` and `go test -count=1 -v ./cmd/vh-adlc -run 'Fresh|Golden'` in a scratch clone at 3a358e4e with Git 2.56.0: `TestInheritedChanges` (one merge, two merges, a path main deleted; `src/both.go` was changed by both sides) and `TestFreshInherited` (built binary, `fresh` and `gate complete`) pass. With the comparison switched off in a scratch copy, all three `TestInheritedChanges` cases fail. An extra probe where main renamed the file both sides changed also left the review current, with the old and new paths inherited.
+
+CRITERION: AC-02 After a merge of the default branch, a covered path makes the implementation review stale when its content at `HEAD` differs from the clean merge of the reviewed commit and the merged default-branch commit, or when that merge has a conflict in it. This holds for a feature commit before or after the merge, an edit made inside the merge commit, a dropped default-branch change, a conflict resolved to new text or to either side, and content merged from a branch that is not on the default branch.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` in a scratch clone at 3a358e4e: all ten `TestFeatureSideChanges` cases pass, covering every case the criterion names plus a mode change and a binary conflict. Two mutations in a scratch copy were caught: ignoring the conflict list fails the binary conflict case, and merging from `HEAD^1` instead of the reviewed commit fails the case with a feature commit before the merge.
+
+CRITERION: AC-03 When the reviewed commit is already on the default branch, every later change to a covered path makes the implementation review stale.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` in a scratch clone at 3a358e4e: `TestReviewedCommitOnDefaultBranch` passes with both changed paths counted and none inherited. Removing the guard for a reviewed commit reachable from the default branch, in a scratch copy, makes it fail.
+
+CRITERION: AC-04 With a Git older than 2.38, several merge bases, or a merge Git cannot complete, `vh-adlc fresh` still answers and every changed covered path counts.
+VERDICT: met
+EVIDENCE: `go test -count=1 -v ./internal/fresh` in a scratch clone at 3a358e4e: the four `TestMergeUnavailable` cases pass (Git reporting 2.37.9, `merge-tree` exiting 128, no temporary directory, two merge bases). Lowering the version floor fails the old Git case, and reading only the first merge base fails the several-bases case. The old Git case is a wrapper around Git 2.56.0 that reports the version; no real Git older than 2.38 was run.
+
+CRITERION: AC-05 `vh-adlc fresh` answers correctly when the repository's object directory is read-only, leaves no new object or temporary directory behind, and never runs a merge driver or clean filter configured on the host.
+VERDICT: not met
+EVIDENCE: The clean filter part is contradicted. In a scratch clone of Stackweaver at `b899879ec` with main at `7f0ff10b5`, I set `filter.mark.clean` to a command that creates a marker file, assigned that filter to `scripts/changelog/data/changes.json` in `.git/info/attributes`, and ran the binary built at 3a358e4e: `vh-adlc fresh docs/internal/plans/features/ansible/check-mode-on-agent-pool-projects.md`. The marker was created, both with the file untouched and after `touch`. A probe test calling `Compute` on the `diverged` fixture gave the same result. The likely cause is `git status --porcelain=v1` in `tree()` in `internal/fresh/fresh.go`, which runs clean filters itself. `TestMergeLeavesNoTrace` does not show this: its filter case calls `offCleanMerge` directly, and its comment says `git status`, "which Compute also runs, may use a clean filter on its own". The locked binary 0.70.0 also runs the filter in the same setup, so this is not a regression. The new merge step itself does not run it. The other parts hold: the read-only object directory case passes, the object file list was unchanged, the temporary directory was empty, and a configured merge driver did not run and its path counted. Removing the scratch object directory, the cleanup or the renormalize override each fails a case. Limitation: Linux only. The Design promises this protection only for the `merge-tree` call, so the criterion's wording is wider than the design.
+
+CRITERION: AC-06 Spec review freshness and version-only changes give the same answer as before, and every review state in the output has an `inherited` list.
+VERDICT: met
+EVIDENCE: `go test -count=1 ./...` in a scratch clone at 3a358e4e exits 0 for every package. The feature's diff against origin/main leaves the earlier `internal/fresh` tests unchanged, and they pass, including the drift and version-only tests. `TestGolden/fresh` passes with `"inherited":[]` in both states. On both Stackweaver commits, the built binary and 0.70.0 listed the same `covered-drift` paths for the spec review.
+
+CRITERION: AC-07 On the two reported Stackweaver merges, the check-mode review is current with `changes.json` listed as inherited, and the client catalogue review is stale for exactly the three paths its branch changed.
+VERDICT: met
+EVIDENCE: Binary built at 3a358e4e, run in a scratch `git clone --shared --no-checkout` of Stackweaver with `origin/main` and `origin/HEAD` set as the Test Plan says. At `b899879ec` with main at `7f0ff10b5`, R-4 (`7bf78ca77`) is current and `inherited` is `scripts/changelog/data/changes.json` alone. At `5e80eb861` with main at `bfd2c182d`, R-4 (`fd6a85846`) is stale, with `covered-changed` for `base-operations.json`, `stamp.txt` and `client.go` only and the other four paths inherited. Binary 0.70.0 reports one and seven `covered-changed` paths on the same commits, which matches the analysis. Limitation: Stackweaver is private.
+
+CRITERION: AC-08 The public documentation says which merged changes leave a review current, which still make it stale, what `inherited` lists, and that this needs Git 2.38, using "inherited" as the glossary defines it.
+VERDICT: met
+EVIDENCE: Read the feature's changes to the six pages at 3a358e4e against the Design, the glossary and the behavior observed above. `docs/concepts/reviews-and-acceptance.md` states what stays current, the four causes that still make a review stale, what `inherited` lists and the 2.38 floor. `statuses-and-gates.md`, `feature-documents.md` and `cli.md` agree and link to it, and `compatibility.md` and `installation.md` state Git 2.38. A search of `docs/concepts`, `docs/reference`, `docs/get-started`, `docs/user-guides` and `README.md` for stale, covered paths, inherited and Git 2.35 or 2.38 found no statement that contradicts the inherited rule. One omission is recorded as F-01.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: docs/concepts/reviews-and-acceptance.md, Changes merged from the default branch
+EVIDENCE: The closing paragraph lists when every covered change counts: the reviewed commit is on the default branch, Git is older than 2.38, or Git cannot compute the merge. It leaves out a branch and default branch with more than one merge base, where `offCleanMerge` in `internal/fresh/inherited.go` also falls back, although Git can compute that merge. Someone who merged part of the feature into main earlier would see an empty `inherited` list that the page does not explain.
+PROPOSAL: Add "when the two branches have more than one merge base" to that sentence.
 
 ## Sources
 
