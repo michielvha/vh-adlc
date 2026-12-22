@@ -272,8 +272,14 @@ describe("file-only spec reviews read the committed export", () => {
 });
 
 describe("model attestation through the Codex session log", () => {
-  /** A Codex-style stub: prints a JSON stream with a thread id and the reply as the final agent message, and writes a session log. */
-  function codex(reply: string, sessionModel: string | null, home: string, writeLog = true) {
+  const command = (type: "item.started" | "item.completed", output: string) => JSON.stringify({ type, item: { id: "c", type: "command_execution",
+    command: "cat AGENTS.md", aggregated_output: output, exit_code: type === "item.started" ? null : 0, status: type === "item.started" ? "in_progress" : "completed" } });
+  const READ = [command("item.started", ""), command("item.completed", "committed instructions")];
+  /**
+   * A Codex-style stub: prints a JSON stream with a thread id, the reviewer's commands and the reply as the final
+   * agent message, and writes a session log.
+   */
+  function codex(reply: string, sessionModel: string | null, home: string, writeLog = true, commands = READ) {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-codex-")));
     made.push(dir);
     const script = join(dir, "codex.sh"), thread = crypto.randomUUID(), replyFile = join(dir, "reply.txt");
@@ -284,6 +290,7 @@ describe("model attestation through the Codex session log", () => {
 ${writeLog ? `mkdir -p ${dirname(log)}; printf '%s\\n' '${meta}' > ${log}` : ""}
 printf '%s\\n' '{"type":"thread.started","thread_id":"${thread}"}'
 printf '%s\\n' '{"type":"turn.started"}'
+${commands.map(event => `printf '%s\\n' '${event}'`).join("\n")}
 python3 -c 'import json,sys; print(json.dumps({"type":"item.completed","item":{"id":"i","type":"agent_message","text":open(sys.argv[1]).read()}}))' ${replyFile}
 printf '%s\\n' '{"type":"turn.completed"}'
 `);
@@ -327,6 +334,17 @@ printf '%s\\n' '{"type":"turn.completed"}'
     const { root, commit } = repository(), home = homeDir();
     pending(await attested(root, commit, codex(`MODEL: claude-opus-5-5\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home), "model");
   });
+  // #378: Codex can end its turn on a first message that nothing backs, or get no output from any command.
+  for (const [name, commands] of [
+    ["ran no command", []],
+    ["started a command that never completed", [command("item.started", "")]],
+    ["got no output from any command", [command("item.started", ""), command("item.completed", "")]],
+  ] as const) for (const body of ["NO FINDINGS", "PAGE NOT CACHED: conventions/feature-documents.md"])
+    routed(`a Codex reviewer that ${name} leaves "${body}" pending`, async () => {
+      const { root, commit } = repository(), home = homeDir();
+      const script = codex(`MODEL: unknown\nTARGET: ${commit}\n\n${body}`, "gpt-6.1-sol", home, true, [...commands]);
+      pending(await attested(root, commit, script, home), "read nothing");
+    });
 });
 
 describe("preservation hardening", () => {

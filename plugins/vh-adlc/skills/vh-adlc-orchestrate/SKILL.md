@@ -32,6 +32,8 @@ For a new owner message, apply `references/orchestrate.md` (Owner-directed work)
    `scripts/ensure-vh-adlc.sh` prints, never a `vh-adlc` found on PATH.
 3. Follow `references/orchestrate.md` for the whole workstream.
 
+Coordinate through actual independent host worker sessions as `references/orchestrate.md` (The brief) requires. Use owner-visible workers and workstream grouping where supported, record each actual native session identity and owned worktree, and verify the worker's own checkout before its first mutation. A Goal continues the orchestrator's coordination; admitted workers carry out their assigned work.
+
 ## Status
 
 This operation changes no feature status. Sub-sessions change status through their own operations

@@ -201,6 +201,8 @@ scope. An empty ID list is allowed only for assessment-mode coverage observation
 inside declared existing sections, retaining prior prose as history with the current source/run
 binding. They cannot introduce an equal/ancestor heading, raw HTML or an unclosed block. Rebuilding
 a candidate revalidates the same section updates and evidence; editing only its bytes cannot pass.
+A report already committed by an earlier plugin version stays valid as a carried report when it matches
+that version's rendering byte for byte. New candidates and fix proposals must match the current one.
 A source evidence item may supply `line`; it must name a nonempty line in the same hash-bound
 current file. The dated note records that location without rewriting old historical references.
 

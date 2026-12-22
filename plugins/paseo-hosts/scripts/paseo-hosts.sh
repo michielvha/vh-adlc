@@ -19,6 +19,17 @@ else
 fi
 export GOTOOLCHAIN=local
 export GOWORK=off
+# Go before 1.21 can't parse the patch version in go.mod, and its error doesn't say to upgrade.
+while read -r key value; do
+  if [[ $key == go ]]; then required=$value; fi
+done < "$plugin_root/go.mod"
+found=$(cd -- "$plugin_root" && go version)
+found=${found#go version }
+found=${found%% *}
+if [[ $found == go[0-9]* ]] && ! printf '%s\n' "$required" "${found#go}" | sort -V -C; then
+  printf 'paseo-hosts needs Go %s or newer; found %s. Upgrade Go, then retry.\n' "$required" "$found" >&2
+  exit 1
+fi
 cache=${PASEO_HOSTS_CACHE:-${XDG_CACHE_HOME:-${HOME:?HOME or PASEO_HOSTS_CACHE is required}/.cache}/paseo-hosts}
 if [[ $cache != /* ]]; then
   printf '%s\n' 'PASEO_HOSTS_CACHE must be an absolute path.' >&2
