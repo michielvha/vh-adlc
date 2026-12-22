@@ -147,7 +147,11 @@ describe("F-04: rendered evidence stays outside the project", () => {
 
   test("a caller's Git variables, as a hook sets them, do not redirect the checks", () => {
     const caller = realpathSync(mkdtempSync(join(tmpdir(), "bvr-caller-")));
-    const variables = { GIT_DIR: join(caller, ".git"), GIT_WORK_TREE: caller, GIT_INDEX_FILE: join(caller, ".git/index") };
+    const variables = {
+      GIT_DIR: join(caller, ".git"), GIT_WORK_TREE: caller, GIT_INDEX_FILE: join(caller, ".git/index"),
+      GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: join(caller, "hooks"),
+      GIT_CONFIG_PARAMETERS: "'user.name'='Caller'",
+    };
     const saved = Object.keys(variables).map((name) => [name, process.env[name]] as const);
     try {
       git(caller, "init", "-q");
@@ -155,7 +159,9 @@ describe("F-04: rendered evidence stays outside the project", () => {
       git(caller, "add", ".");
       const index = readFileSync(variables.GIT_INDEX_FILE);
       Object.assign(process.env, variables);
-      expect(setUp(true).changed()).toEqual(["article.md"]);
+      const run = setUp(true);
+      expect(run.changed()).toEqual(["article.md"]);
+      expect(git(run.project, "config", "--list")).not.toMatch(/hookspath|Caller/i);
       expect(readFileSync(variables.GIT_INDEX_FILE).equals(index)).toBe(true);
     } finally {
       for (const [name, value] of saved) if (value === undefined) delete process.env[name]; else process.env[name] = value;

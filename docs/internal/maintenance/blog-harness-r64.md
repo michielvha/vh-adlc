@@ -31,8 +31,8 @@ Proposed change:
 - F-04: `visual-rendered` gets a `TMPDIR` outside the project, its file checks cover the whole project, and its
   preflight checks that the sandbox can write to that directory. The other scenarios keep `.scratch/`.
 - F-05: the standalone `unverified` reason rejects a semicolon.
-- The shared `git` test helper drops the repository variables a Git hook sets, so a fixture never touches the caller's
-  repository (R-4 F-01).
+- The shared `git` test helper drops every inherited `GIT_*` variable, so a caller's repository, index and
+  configuration never reach a fixture (R-4 F-01, R-5 F-01).
 
 Required checks:
 
@@ -180,6 +180,28 @@ PROPOSAL: Recognize thematic breaks relative to list indentation, preserve list 
 Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `4424f218` (3 tests
 failed). The `git` helper that the fixtures share drops the repository variables, and a break indented to a list item's text
 stays in the list. The required test command then gives 73 pass, 0 fail, and the typecheck reports no errors.
+
+### R-5
+
+Target: `3dbe6f4fa3110ad7193d3ae2bbacfc80594ced01`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-12-55-01a29bf3-c9e1-7ee1-b2fd-80e0c286f1c9.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `tests/vh-adlc/lifecycle/fixtures.ts:24-26`, R-4 F-01  
+EVIDENCE: The fixture helper retains `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT`. Independent probes using disposable repositories confirmed that both can cause a caller's pre-commit hook to execute during a fixture commit. The repository isolation repair is incomplete.  
+PROPOSAL: Clear Git's repository-local environment variables comprehensively and add a regression confirming that caller-configured hooks do not execute inside fixtures.
+```
+
+Disposition: fixed in the commit that stores this review. The helper drops every inherited `GIT_*` variable, and the test
+with a caller's variables also sets the two configuration forms; it was seen failing at `3dbe6f4f`. The required test
+command gives 73 pass, 0 fail, the typecheck reports no errors, and three lifecycle test files that use the helper pass
+(50 tests).
 
 ## State
 
