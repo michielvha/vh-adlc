@@ -120,6 +120,19 @@ func TestInheritedChanges(t *testing.T) {
 		f.merge("main")
 		wantPaths(t, f, nil, []string{bothPath, "src/later.go", mainPath})
 	})
+	t.Run("a path both sides changed and main renamed", func(t *testing.T) {
+		f := diverged(t)
+		f.onMain(func() { f.repo.Git("mv", bothPath, "src/renamed.go") })
+		f.merge("main")
+		wantPaths(t, f, nil, []string{bothPath, mainPath, "src/renamed.go"})
+	})
+	t.Run("a submodule main moved, hidden by configuration", func(t *testing.T) {
+		f := diverged(t)
+		f.repo.Git("config", "diff.ignoreSubmodules", "all")
+		f.mainSubmodule("1")
+		f.merge("main")
+		wantPaths(t, f, nil, []string{bothPath, mainPath, "src/sub"})
+	})
 	t.Run("a path main deleted", func(t *testing.T) {
 		f := diverged(t)
 		f.onMain(func() { f.repo.Remove("src/a.go") })
@@ -188,6 +201,38 @@ func TestFeatureSideChanges(t *testing.T) {
 			},
 			stale: []string{"src/data.bin"}, inherited: []string{bothPath, mainPath},
 		},
+		// Git records this conflict at the new path, which covers does not name.
+		"conflict in a file main renamed out of covers": {
+			change: func(f *fixture) {
+				f.onMain(func() {
+					f.repo.Remove(bothPath)
+					f.repo.Write("archive/both.go", lines(map[int]string{1: "main", 9: "main"}))
+				})
+				f.mergeEdited("main", func() {
+					f.repo.Write("archive/both.go", lines(map[int]string{1: "resolved", 9: "main"}))
+				})
+			},
+			stale: []string{bothPath}, inherited: []string{mainPath},
+		},
+		"submodule moved after the merge, hidden by configuration": {
+			change: func(f *fixture) {
+				f.repo.Git("config", "diff.ignoreSubmodules", "all")
+				f.mainSubmodule("1")
+				f.merge("main")
+				f.submodule("2")
+			},
+			stale: []string{"src/sub"}, inherited: []string{bothPath, mainPath},
+		},
+		"merge commit that drops main's submodule change, hidden by configuration": {
+			change: func(f *fixture) {
+				f.repo.Git("config", "diff.ignoreSubmodules", "all")
+				f.mainSubmodule("1")
+				f.merge("main")
+				f.repo.Git("rm", "-q", "--cached", "src/sub")
+				f.repo.Git("commit", "-q", "--amend", "--no-edit")
+			},
+			stale: []string{"src/sub"}, inherited: []string{bothPath, mainPath},
+		},
 		"sibling branch that is not on main": {
 			change: func(f *fixture) {
 				f.merge("main")
@@ -217,6 +262,22 @@ func TestFeatureSideChanges(t *testing.T) {
 	}
 }
 
+// submodule commits a pointer to a made-up commit at src/sub. It bypasses
+// Commit, whose git add would drop a submodule without a checkout.
+func (f *fixture) submodule(digit string) {
+	f.t.Helper()
+	f.repo.Git("update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat(digit, 40)+",src/sub")
+	f.repo.Git("commit", "-q", "-m", "move the submodule")
+}
+
+func (f *fixture) mainSubmodule(digit string) {
+	f.t.Helper()
+	f.repo.Git("switch", "-q", "main")
+	f.submodule(digit)
+	f.repo.Git("push", "-q", "origin", "main")
+	f.repo.Git("switch", "-q", "feat")
+}
+
 // conflict makes main change the line of src/both.go the feature changed, and
 // resolves the merge to the given content.
 func conflict(resolution string) func(f *fixture) {
@@ -229,21 +290,25 @@ func conflict(resolution string) func(f *fixture) {
 // With the reviewed commit on the default branch, that branch may hold the
 // feature's own later commits, so nothing is inherited.
 func TestReviewedCommitOnDefaultBranch(t *testing.T) {
+	f := landed(t)
+	wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+}
+
+// landed returns a repository whose reviewed feature is merged into main,
+// where a covered path then changed again.
+func landed(t *testing.T) *fixture {
+	t.Helper()
 	f := diverged(t)
 	f.repo.Git("switch", "-q", "main")
 	f.repo.Git("merge", "-q", "--no-ff", "-m", "merge feat", "feat")
 	f.repo.Write(bothPath, lines(map[int]string{1: "feature", 5: "later", 9: "main"}))
 	f.repo.Commit("edit on main")
 	f.repo.Git("push", "-q", "origin", "main")
-	wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+	return f
 }
 
 // Without a usable merge every change counts and the answer still comes.
 func TestMergeUnavailable(t *testing.T) {
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
 	for name, script := range map[string]string{
 		"git older than 2.38": "for a; do [ \"$a\" = --version ] && echo 'git version 2.37.9' && exit 0; done\n",
 		"merge-tree fails":    "for a; do [ \"$a\" = merge-tree ] && exit 128; done\n",
@@ -251,11 +316,7 @@ func TestMergeUnavailable(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := diverged(t)
 			f.merge("main")
-			bin := t.TempDir()
-			if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"exec '"+git+"' \"$@\"\n"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			wrapGit(t, script)
 			wantPaths(t, f, []string{bothPath, mainPath}, []string{})
 		})
 	}
@@ -282,6 +343,100 @@ func TestMergeUnavailable(t *testing.T) {
 		}
 		wantPaths(t, f, []string{bothPath, mainPath}, []string{})
 	})
+}
+
+// comparison returns the comparison of the reviewed commit alone, without the
+// other Git calls Compute makes.
+func (f *fixture) comparison(branch string) *computer {
+	f.t.Helper()
+	return &computer{
+		ctx: f.t.Context(), g: gitcmd.Git{Dir: f.repo.Dir, Env: testrepo.Env(f.repo.Home)},
+		head: f.repo.Git("rev-parse", "HEAD"), branch: f.repo.Git("rev-parse", branch),
+	}
+}
+
+// Local history that differs from the real one must not hide a change.
+func TestLocalHistory(t *testing.T) {
+	t.Run("replaced commit", func(t *testing.T) {
+		f := diverged(t)
+		f.merge("main")
+		f.repo.Write(mainPath, lines(map[int]string{5: "later", 9: "main"}))
+		f.repo.Commit("feature work after the merge")
+		// Locally, main's commit now seems to hold the feature's later edit.
+		main := f.repo.Git("rev-parse", "main")
+		f.repo.Git("replace", main, f.repo.Git("commit-tree", "-p", main+"^", "-m", "stand-in", "HEAD^{tree}"))
+		wantPaths(t, f, []string{mainPath}, []string{bothPath})
+	})
+	t.Run("grafted commit", func(t *testing.T) {
+		f := landed(t)
+		// Locally, the merge that landed the feature now has main's parent only,
+		// so the reviewed commit seems to be missing from main.
+		land := f.repo.Git("rev-parse", "main^")
+		f.repo.Git("switch", "-q", "feat")
+		f.merge("main")
+		f.repo.Write(".git/info/grafts", land+" "+f.repo.Git("rev-parse", "main^^1")+"\n")
+		wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+	})
+	t.Run("shallow history", func(t *testing.T) {
+		f := diverged(t)
+		f.merge("main")
+		reviewed := f.repo.Git("rev-parse", "HEAD^1^1")
+		if _, ok := f.comparison("main").offCleanMerge(reviewed); !ok {
+			t.Fatal("the comparison does not apply to the full history")
+		}
+		f.repo.Write(".git/shallow", f.repo.Git("rev-list", "--max-parents=0", "HEAD")+"\n")
+		if paths, ok := f.comparison("main").offCleanMerge(reviewed); ok {
+			t.Fatalf("paths = %q from a shallow history, want no comparison", paths)
+		}
+	})
+}
+
+// A partial clone lacks blobs the merge needs. fresh never fetches, so the
+// comparison does not apply there.
+func TestPartialCloneFetchesNothing(t *testing.T) {
+	f := diverged(t)
+	f.merge("main")
+	reviewed := f.repo.Git("rev-parse", "HEAD^1^1")
+	bare := f.repo.Git("remote", "get-url", "origin")
+	f.repo.Git("--git-dir", bare, "config", "uploadpack.allowFilter", "true")
+	f.repo.Git("push", "-q", "origin", "feat")
+	clone := filepath.Join(t.TempDir(), "clone")
+	f.repo.Git("clone", "-q", "--filter=blob:none", "--branch", "feat", "file://"+bare, clone)
+	partial := *f.repo
+	partial.Dir = clone
+	marker := filepath.Join(t.TempDir(), "fetched")
+	partial.Git("config", "remote.origin.uploadpack", "touch '"+marker+"'; git-upload-pack")
+	c := (&fixture{t: t, repo: &partial}).comparison("origin/main")
+	if paths, ok := c.offCleanMerge(reviewed); ok {
+		t.Errorf("paths = %q, want no comparison without the blobs", paths)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("the comparison fetched from the remote")
+	}
+	// Before 2.45 Git ignores GIT_NO_LAZY_FETCH, so a partial clone is refused
+	// outright. HEAD's own blobs are present, so nothing else would refuse it.
+	wrapGit(t, "for a; do [ \"$a\" = --version ] && echo 'git version 2.44.0' && exit 0; done\n")
+	if c.complete(c.g) {
+		t.Error("a partial clone counts as complete on a Git that would fetch")
+	}
+	full := diverged(t).comparison("main")
+	if !full.complete(full.g) {
+		t.Error("a full clone does not count as complete on Git 2.44")
+	}
+}
+
+// wrapGit puts a git on PATH that runs script before the real one.
+func wrapGit(t *testing.T, script string) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"exec '"+git+"' \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 // The comparison writes nothing to the repository, removes its scratch and
@@ -328,11 +483,7 @@ func TestMergeLeavesNoTrace(t *testing.T) {
 			f.repo.Write(".git/info/attributes", bothPath+" "+c.attribute+"\n")
 			// Called directly: git status, which Compute also runs, may use a
 			// clean filter on its own.
-			cmp := &computer{
-				ctx: t.Context(), g: gitcmd.Git{Dir: f.repo.Dir, Env: testrepo.Env(f.repo.Home)},
-				head: f.repo.Git("rev-parse", "HEAD"), branch: f.repo.Git("rev-parse", "main"),
-			}
-			paths, ok := cmp.offCleanMerge(f.repo.Git("rev-parse", "HEAD^1^1"))
+			paths, ok := f.comparison("main").offCleanMerge(f.repo.Git("rev-parse", "HEAD^1^1"))
 			if !ok || slices.Contains(paths, bothPath) != c.counts {
 				t.Errorf("paths = %q, %v, want %s among them: %v", paths, ok, bothPath, c.counts)
 			}

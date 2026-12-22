@@ -200,7 +200,11 @@ func (c *computer) state(kind, base string) (State, error) {
 		to, current = base, base
 		code, what = report.CodeCoveredDrift, "changed on the default branch since the reviewed commit"
 	}
-	out, err := c.g.Run(c.ctx, "diff", "--name-only", "-z", "--no-renames", from, to)
+	diff := []string{"diff", "--name-only", "-z", "--no-renames"}
+	if base == "" {
+		diff = append(diff, allSubmodules)
+	}
+	out, err := c.g.Run(c.ctx, append(diff, from, to)...)
 	if err != nil {
 		return s, &Error{Code: report.CodeError, Message: fmt.Sprintf("diffing covered paths: %v", err)}
 	}

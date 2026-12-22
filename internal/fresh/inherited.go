@@ -13,6 +13,9 @@ import (
 // git merge-tree --write-tree arrived in Git 2.38, above the binary's floor.
 const mergeTreeMajor, mergeTreeMinor = 2, 38
 
+// GIT_NO_LAZY_FETCH arrived in Git 2.45.
+const noLazyFetchMajor, noLazyFetchMinor = 2, 45
+
 // offCleanMerge returns the paths where HEAD is not the clean merge of the
 // reviewed commit and the default-branch commit HEAD contains: paths whose
 // mode or content differs from that merge, and paths the merge has a conflict
@@ -20,19 +23,23 @@ const mergeTreeMajor, mergeTreeMinor = 2, 38
 // changed it. ok is false when the comparison does not apply, and every change
 // since the reviewed commit then counts.
 func (c *computer) offCleanMerge(reviewed string) (paths []string, ok bool) {
-	// The default branch may hold the feature's own later commits once it
-	// holds the reviewed one, so nothing merged from it is known to be foreign.
-	if c.reachable(reviewed, c.branch) {
+	// Replacement objects and grafts would show a history other than the
+	// branch's own, and a missing object must fail instead of being fetched.
+	g := gitcmd.Git{Dir: c.g.Dir, Env: append(slices.Clone(c.g.Env),
+		"GIT_NO_REPLACE_OBJECTS=1", "GIT_GRAFT_FILE="+os.DevNull, "GIT_NO_LAZY_FETCH=1")}
+	if g.CheckMinVersion(c.ctx, mergeTreeMajor, mergeTreeMinor) != nil || !c.complete(g) {
 		return nil, false
 	}
-	merged, err := c.g.Output(c.ctx, "merge-base", "--all", c.head, c.branch)
+	// The default branch may hold the feature's own later commits once it
+	// holds the reviewed one, so nothing merged from it is known to be foreign.
+	if c.reachable(g, reviewed, c.branch) {
+		return nil, false
+	}
+	merged, err := g.Output(c.ctx, "merge-base", "--all", c.head, c.branch)
 	if err != nil || strings.Contains(merged, "\n") {
 		return nil, false
 	}
-	if c.reachable(merged, reviewed) {
-		return nil, false
-	}
-	if c.g.CheckMinVersion(c.ctx, mergeTreeMajor, mergeTreeMinor) != nil {
+	if c.reachable(g, merged, reviewed) {
 		return nil, false
 	}
 	scratch, err := os.MkdirTemp("", "vh-adlc-fresh-")
@@ -40,46 +47,79 @@ func (c *computer) offCleanMerge(reviewed string) (paths []string, ok bool) {
 		return nil, false
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
-	g, err := c.scratchObjects(scratch)
+	if g, err = c.scratchObjects(g, scratch); err != nil {
+		return nil, false
+	}
+	noDrivers, err := c.withoutMergeDrivers(g)
 	if err != nil {
 		return nil, false
 	}
-	noDrivers, err := c.withoutMergeDrivers()
-	if err != nil {
-		return nil, false
-	}
-	args := slices.Concat([]string{"-c", "merge.renormalize=false"}, noDrivers,
-		[]string{"merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", reviewed, merged})
 	g.Env = append(g.Env, failingDriver+"=false")
-	out, err := g.Run(c.ctx, args...)
-	if err != nil && gitcmd.ExitCode(err) != 1 {
-		return nil, false
+	options := append([]string{"-c", "merge.renormalize=false"}, noDrivers...)
+	paths, conflict, ok := c.offMerge(g, options, reviewed, merged)
+	if !ok || !conflict {
+		return paths, ok
 	}
+	// Git reports a conflict in a renamed file at its new path only. Without
+	// rename detection the old path conflicts or differs too, so a covered
+	// path is inherited next to a conflict only when both merges agree.
+	unrenamed, _, ok := c.offMerge(g, append(options, "-c", "merge.renames=false"), reviewed, merged)
+	return append(paths, unrenamed...), ok
+}
+
+// offMerge merges ours and theirs with the given Git options and returns the
+// paths that conflict or whose merged version HEAD does not hold, and whether
+// any path conflicts.
+func (c *computer) offMerge(g gitcmd.Git, options []string, ours, theirs string) (paths []string, conflict, ok bool) {
+	out, err := g.Run(c.ctx, slices.Concat(options,
+		[]string{"merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", ours, theirs})...)
+	if err != nil && gitcmd.ExitCode(err) != 1 {
+		return nil, false, false
+	}
+	conflict = err != nil
 	// The conflicted paths follow the tree. They are read as well as compared,
 	// because a conflict can leave one side's version unchanged in the tree.
 	tree, conflicts, found := bytes.Cut(out, []byte{0})
 	if !found {
-		return nil, false
+		return nil, false, false
 	}
-	diff, err := g.Run(c.ctx, "diff", "--name-only", "-z", "--no-renames", string(tree), c.head)
+	diff, err := g.Run(c.ctx, "diff", "--name-only", "-z", "--no-renames", allSubmodules, string(tree), c.head)
 	if err != nil {
-		return nil, false
+		return nil, false, false
 	}
-	return append(gitcmd.SplitZ(conflicts), gitcmd.SplitZ(diff)...), true
+	return append(gitcmd.SplitZ(conflicts), gitcmd.SplitZ(diff)...), conflict, true
+}
+
+// allSubmodules keeps diff.ignoreSubmodules and .gitmodules from hiding a
+// changed submodule pointer.
+const allSubmodules = "--ignore-submodules=none"
+
+// complete reports whether the repository holds its whole history and g can
+// read it without fetching.
+func (c *computer) complete(g gitcmd.Git) bool {
+	if shallow, err := g.Output(c.ctx, "rev-parse", "--is-shallow-repository"); err != nil || shallow != "false" {
+		return false
+	}
+	if g.CheckMinVersion(c.ctx, noLazyFetchMajor, noLazyFetchMinor) == nil {
+		return true
+	}
+	// This Git would fetch what a partial clone lacks. Exit 1: not partial.
+	_, err := g.Run(c.ctx, "config", "--get-regexp", `^(extensions\.partialclone|remote\..*\.promisor)$`)
+	return gitcmd.ExitCode(err) == 1
 }
 
 // reachable reports whether commit is target or one of its ancestors. A check
 // Git cannot answer counts as reachable, which keeps every change counting.
-func (c *computer) reachable(commit, target string) bool {
-	_, err := c.g.Run(c.ctx, "merge-base", "--is-ancestor", commit, target)
+func (c *computer) reachable(g gitcmd.Git, commit, target string) bool {
+	_, err := g.Run(c.ctx, "merge-base", "--is-ancestor", commit, target)
 	return gitcmd.ExitCode(err) != 1
 }
 
-// scratchObjects returns a Git that stores new objects under dir and reads the
+// scratchObjects returns g storing new objects under dir and reading the
 // repository's own, so computing a merge leaves the repository untouched and
 // works where its object directory is write-protected.
-func (c *computer) scratchObjects(dir string) (gitcmd.Git, error) {
-	objects, err := c.g.Output(c.ctx, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+func (c *computer) scratchObjects(g gitcmd.Git, dir string) (gitcmd.Git, error) {
+	objects, err := g.Output(c.ctx, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
 		return gitcmd.Git{}, err
 	}
@@ -89,7 +129,8 @@ func (c *computer) scratchObjects(dir string) (gitcmd.Git, error) {
 	if err := os.WriteFile(filepath.Join(dir, "info", "alternates"), []byte(objects+"\n"), 0o600); err != nil {
 		return gitcmd.Git{}, err
 	}
-	return gitcmd.Git{Dir: c.g.Dir, Env: append(slices.Clone(c.g.Env), "GIT_OBJECT_DIRECTORY="+dir)}, nil
+	g.Env = append(g.Env, "GIT_OBJECT_DIRECTORY="+dir)
+	return g, nil
 }
 
 // failingDriver names the environment variable that holds the command every
@@ -98,8 +139,8 @@ const failingDriver = "VH_ADLC_MERGE_DRIVER"
 
 // withoutMergeDrivers returns the Git options that make every merge driver the
 // host configured report a conflict instead of running its command.
-func (c *computer) withoutMergeDrivers() ([]string, error) {
-	out, err := c.g.Run(c.ctx, "config", "--null", "--name-only", "--get-regexp", `^merge\..*\.driver$`)
+func (c *computer) withoutMergeDrivers(g gitcmd.Git) ([]string, error) {
+	out, err := g.Run(c.ctx, "config", "--null", "--name-only", "--get-regexp", `^merge\..*\.driver$`)
 	if err != nil && gitcmd.ExitCode(err) != 1 { // 1: none is configured
 		return nil, err
 	}
