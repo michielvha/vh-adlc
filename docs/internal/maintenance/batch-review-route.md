@@ -3,7 +3,7 @@
 ## Definition
 
 - Outcome: combine four finished changes to the Codex review route into one branch, so they share one CI run and one review.
-- Task base: `92779f3a7703eb48eb5c139cd612f32bbe001b6b`. Main at `734463ae2bb9cc1e431cd0df92a67d661308627f` was merged in later, so `git diff 734463ae2bb9cc1e431cd0df92a67d661308627f HEAD` shows the batch alone.
+- Task base: `92779f3a7703eb48eb5c139cd612f32bbe001b6b`. Main was merged in twice later, at `734463ae2bb9cc1e431cd0df92a67d661308627f` and `794c721424357a64fcc363c6431a9020363c05b5`, so `git diff 794c721424357a64fcc363c6431a9020363c05b5 HEAD` shows the batch alone. The second merge brought in only audit files and an analysis document, and conflicted only on the version.
 - Merged heads, in order, each with a merge commit:
   1. [#402](https://github.com/michielvha/vh-adlc/pull/402) at `0234a88e903e722d2bd68822c597c336c31759b1`: keep advice for a missing reviewer out of the reviewer's pages ([record](maintenance-review-reader.md)).
   2. [#405](https://github.com/michielvha/vh-adlc/pull/405) at `6c8b10e90dae80dfe86ac67cf00cd7342f875182`: leave a Codex review pending when the reviewer read nothing ([record](review-no-command-guard.md)). It was also merged to main on its own while this batch was being built, so its check and the change to `.vh-adlc/loop.yaml` are no longer part of the difference with main.
