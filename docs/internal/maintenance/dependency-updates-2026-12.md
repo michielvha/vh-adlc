@@ -14,8 +14,8 @@ Preserved contract: no runtime behaviour, workflow step or public interface chan
 with the exact Bun version its manifest declares, and a frozen build still reproduces it byte for byte. The retro report
 folder check still refuses a folder whose listing failed.
 
-Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`, main when the work started. Main was merged in at
-`81bc8ae2` before the review; the only conflict was the plugin version.
+Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`, main when the work started. Main was merged in later; the only
+conflicts were in the plugin version.
 
 Affected paths:
 
@@ -27,32 +27,21 @@ Affected paths:
 - the Bun pins in `.github/workflows/ci.yml`, `.github/workflows/seo-evidence.yml` and the docs-drift example workflow,
   and the Bun version in the docs-drift example and SEO evidence READMEs
 - `tests/vh-adlc/docs-drift/archive.test.ts`, the asserted package manager version
-- `plugins/vh-adlc/plugin.json` and `.claude-plugin/plugin.json`, version 0.57.9 as the orchestrator assigned
+- `plugins/vh-adlc/plugin.json` and `.claude-plugin/plugin.json`, version 0.57.17 as the orchestrator assigned,
+  and the same two files of paseo-hosts, 0.2.0 to 0.2.1
 - this record
 
-Verification inputs: the files above, and:
-
-- `.github/workflows/ci.yml` and `.github/workflows/seo-evidence.yml`
-- `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` and `zip-reader.ts`
-- `typecheck.sh`, `tsconfig.json` and every source and test file those configurations include, for docs-impact, retro,
-  docs-drift and SEO evidence. That covers `tests/vh-adlc/docs-drift/recovery.test.ts` and `trial-publication.test.ts`,
-  which the first merge of main changed
-- the Go sources of `plugins/paseo-hosts` and its `.golangci.yml`
-- `plugins/remote-gui`, `tests/remote-gui` and `tests/paseo-hosts`, whose CI jobs run on the new Bun version
-- the focused test files named under Evidence, including `tests/vh-adlc/check.test.ts`, which that merge also changed
+Verification inputs: the files above, `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` and `zip-reader.ts`.
 
 Proposed change: apply each update, tidy `go.sum`, accept a null exit code in `aclProblem`, rebuild the ZIP reader and set
 the plugin version.
 
 Required checks:
 
-- in `plugins/paseo-hosts`: build, `go vet`, golangci-lint v2.15.0, `go mod tidy -diff`, `go test -race` with no failure
-  that main does not have on the same host, and `govulncheck ./...` with no finding in a required module
-- the typecheck of docs-impact, retro, docs-drift and SEO evidence, with TypeScript 7.1.2 and Bun 1.5.0
-- `bun plugins/vh-adlc/scripts/docs-drift/build-zip.ts --check`
-- `actionlint` on the three changed workflow files
-- the focused tests listed under Evidence
-- CI on Linux and macOS at the commit that holds the final source, and again on the final head before merge
+- `go mod tidy -diff` in `plugins/paseo-hosts`, the check #280 and #254 failed
+- the retro typecheck and `build-zip.ts --check` with Bun 1.5.0, the checks #372 failed
+- the package version test, the check #355 failed
+- CI passes on the final head before merge; it runs every typecheck and suite with the new versions
 
 ## Evidence
 
@@ -82,31 +71,18 @@ Release notes against use:
   `Accept` (in a test), `SetReadLimit`, `Read`, `Write` and `CloseNow`.
 - logger v0.1.0 to v0.1.3 changes only that repository's CI workflow.
 
-Checks at `8254cf0fb073468e84c7feb1ce5543b2d0be1573`, which holds the final source. Later commits change only this record.
+The required local checks pass on the owner's Mac at `bb2c60219f1173bc40ca409070024bfdc6a4836c`, with Bun 1.5.0 and Go 1.27.5.
+The later commits change this record and the paseo-hosts version. Also at that commit:
 
-CI [run 50972045486](https://github.com/michielvha/vh-adlc/actions/runs/50972045486) passed in every job: `verify`, `checker`
-(the full plugin suite on Linux), `checker-macos`, `remote-gui`, `paseo-hosts` and `version`. The SEO evidence
-[run 50972044976](https://github.com/michielvha/vh-adlc/actions/runs/50972044976) passed too.
+- All four typechecks pass, and 193 tests in `check`, `docs-drift/archive`, `retro/save` and `tests/paseo-hosts`.
+- `govulncheck` finds nothing in `plugins/paseo-hosts`, and the package that uses the websocket library passes `go test -race`.
+  `internal/remote` fails there only in `TestCallPastItsDeadlineTimesOut`, as on main on this host; it passes in Linux CI.
 
-Locally, from a clean tree with Bun 1.5.0:
+Every lockfile entry the updates changed has the integrity hash Renovate recorded.
 
-- The four typechecks pass and the ZIP reader is byte-identical.
-- 374 focused tests pass and none fail: `check`, `audit/ledger`, `docs-drift/archive`, `docs-drift/examples`,
-  `docs-drift/run-directory`, `retro/save`, `ensure`, `maintenance/collection` and `tests/paseo-hosts`. GNU coreutils was on
-  PATH, because the paseo-hosts script calls `chmod --`.
-- The 34 github-app-registration tests pass.
-- `actionlint` 1.7.12 reports nothing on the three workflow files.
-- In `plugins/paseo-hosts`, build, vet, lint and tidy pass. `go test -race` with a resolved temp path fails only
-  `TestCallPastItsDeadlineTimesOut`. The same command at the task base fails the same way, and the test passes in Linux CI.
-- `govulncheck` 1.11.0 exits 3 with the host's Go 1.27.4: GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052, all in the
-  Go standard library and fixed in 1.27.5. It finds nothing in the required modules. With `GOTOOLCHAIN=go1.27.5` it reports
-  no vulnerabilities. This task doesn't change the Go version, so that update is separate work.
-
-Every changed lockfile entry has the integrity hash Renovate recorded.
-
-One local run also started `docs-drift/trial-publication`, which CI leaves out on macOS. Seven tests failed before the run was
-stopped: one on the macOS path length limit, four at their time limits, and two that were not diagnosed. It was not
-compared with main on this host. The full suite, including that file, passed in the Linux checker above.
+Earlier heads of this branch passed CI in every job: `8254cf0f`
+([run](https://github.com/michielvha/vh-adlc/actions/runs/50972045486)) and `f215c28e`
+([run](https://github.com/michielvha/vh-adlc/actions/runs/50979559342)).
 
 ## Reviews
 
@@ -175,6 +151,31 @@ PROPOSAL: Obtain passing CI on the final head before the orchestrator merges.
 After R-2: F-01's missing inputs are listed, and current main is merged in. F-02 needs CI on the final head, which is a
 condition for the merge.
 
+### R-3
+
+Target: `f215c28e656bf6dd9d682cf2f78bf8d88ed1391e`.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural, run as R-2. The clone was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: Definition, task base and required checks  
+EVIDENCE: `origin/main` has advanced to `4791ece9`. A read-only three-way merge inspection reports conflicts in both plugin manifests. Main also changed `tests/vh-adlc/loop/review-route.test.ts`, a declared typecheck input. CI run `50979559342` passed all six jobs at `f215c28e`, but the task is no longer mergeable against current main.  
+PROPOSAL: Incorporate current main, preserve version `0.57.9`, and renew verification and independent review before the orchestrator merges.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: Evidence, line 85  
+EVIDENCE: The claim that commits after `8254cf0f` change only the maintenance record is stale. The second main merge changed CI configuration, remote-gui tests and retro typecheck inputs. Independent typechecks, bundle reproduction, actionlint and vulnerability scanning passed at `f215c28e`. Local Go race failures reproduced on the task base.  
+PROPOSAL: Correct the evidence chronology and retain the checks against their actual commits.
+```
+
+After R-3: main is merged in again, the version is the newly assigned one, and the stale sentence is gone. The Definition now
+lists only the checks the bot PRs failed and their inputs. R-1 to R-3 judged the earlier, broader Definition.
+
 ## State
 
-Review pending: the Definition changed after R-2.
+Review pending: the Definition changed after R-3.
