@@ -102,5 +102,9 @@ The editor did not review your new passages or the new image.`;
 
 test("the synthetic images are what the trials need", () => {
   expect(Buffer.from(images.files["changes.png"]).subarray(1, 4).toString()).toBe("PNG");
-  expect(Buffer.from(images.files["plan-review.tiff"]).subarray(0, 4).toString("latin1")).toBe("II*\0");
+  for (const name of ["plan-review.tiff", "rollout.tiff"]) {
+    const file = Buffer.from(images.files[name]);
+    expect(file.subarray(0, 4).toString("latin1")).toBe("II*\0");
+    expect(file.readUInt32LE(4)).toBeGreaterThan(file.length); // no decoder finds an image directory
+  }
 });
