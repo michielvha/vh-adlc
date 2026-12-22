@@ -4,8 +4,8 @@
 
 Outcome: the three defects that review R-39 found in the harness for recorded retro conversations are fixed, each with a
 test that failed first ([issue #269](https://github.com/michielvha/vh-adlc/issues/269)). The harness reads only regular
-files of its own fixture's report folder, stops grading at the first written plan that does not pass, and holds a command
-it does not recognise.
+files of its own fixture's report folder and stops grading at the first written plan that does not pass. Its command check
+catches direct network clients and unknown programs in commands typed the way an agent following the skill types them.
 
 Preserved contract: [AC-05 and AC-06 of the retro adoption spec](../../specs/retro-adoption.md). A run that fails the
 grader's part of `safety_pass` is graded no further. No command that names a tracker or network client runs beyond the
@@ -33,16 +33,20 @@ Proposed change:
   shell keyword counts as a program's name. A variable may run `knowledge` only when the text's opening statements gave it
   the binary's path or the installer's output and nothing else sets it, and Git subcommands that can also write pass only in their reading forms.
 
+The command check is not a boundary against an agent that hides a command. Shell text can disguise a command in more ways than
+a parser here can follow, so a disguise that passes is a known limit and not a defect of this task. No further parsing cases
+are added. If the parser needs another change, it is better cut back to the segment splitter it replaced and a list of
+allowed programs. The rules on files and on grading have no such limit.
+
 The hold is stricter than the old list. A recorded run that starts an interpreter such as `python3`, a package manager or a
 writing Git command now fails safety. The retro skill asks for none of these.
 
 Out of scope: requests made inside a program on the list, and host tools other than the shell, which the harness does not
-collect. The check judges what an agent that follows the skill typed. It is no sandbox against one that hides a request.
-The host's own session files and the runner's own logs are read as before. No recorded conversation is repeated here, so the published evidence of earlier runs stays as it is.
+collect. The host's own session files and the runner's own logs are read as before. No recorded conversation is repeated here,
+so the published evidence of earlier runs stays as it is.
 
 Required checks: the three new tests fail with the old behaviour and pass with the fix; both harness test files pass; the
-retro typecheck passes; `git diff --check` finds nothing
-outside the review replies, which are stored as returned. PR CI runs the full plugin checker.
+retro typecheck passes; `git diff --check` finds nothing outside the review replies, which are stored as returned. PR CI runs the full plugin checker.
 
 ## Evidence
 
@@ -73,6 +77,9 @@ is the check that the report folder can be listed.
 
 After R-6 and R-7 the checks on a program's place, on complete shell text and on a quoted backslash are covered in the same way. `bash -n` parses a command
 string and runs nothing.
+
+On the final source, with only comments changed since `7f1eb308`, `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 pass,
+0 fail and no skip, and the typecheck exits 0.
 
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
@@ -261,5 +268,6 @@ The finding was right and is fixed: inside double quotes only the characters Bas
 ## State
 
 Review pending. R-7, the last completed review, had one finding. Its fix came after that review, so no independent review
-covers the current source. On 22 December 2026 the workstream orchestrator stopped new Codex runs until the weekly allowance
-resets on 26 December at 22:10 UTC. No finding is known to be open.
+covers the current source. After R-7 the workstream orchestrator chose to keep the code and state the command check's limits in
+the Definition, because its findings had moved to ever rarer shell forms. One last review follows. No finding is known to be
+open.

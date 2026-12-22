@@ -198,6 +198,9 @@ const KEYWORD = /^(?:if|then|elif|else|while|until|do|time|!|\{|for|done|fi|\})$
 // Every simple command of a shell text as its words, those in substitutions, subshells and process
 // substitutions included, without comments, redirections and quoted heredoc bodies. It throws on what it
 // cannot read, such as an open quote, a function or a substitution in an unquoted heredoc.
+// It serves a check that catches direct network clients and unknown programs in commands typed the way an agent
+// following the skill types them. It is not a boundary against an agent that hides a command. Add no more parsing
+// cases: if this needs another change, go back to `shellSegments` and a list of allowed programs.
 function simpleCommands(text: string): string[][] {
   const out: string[][] = [], heredocs: { end: string; tabs: boolean; quoted: boolean }[] = [];
   let i = 0;
