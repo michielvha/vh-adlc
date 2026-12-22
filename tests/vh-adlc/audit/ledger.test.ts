@@ -512,14 +512,19 @@ test.each([
   expect(bytes).toContain("\n## Positive\n\nEarlier positive claim.\n\n## Coverage\n\nEarlier coverage limitation.\n");
   expect(bytes).toContain(body);
 });
-test("a severity section is matched against the ledger's own headings when the pass summary repeats its title", () => {
+test.each([
+  ["repeated by the summary, before another section", "Unknown", "##", "\n## Appendix\n\nEarlier text.\n"],
+  ["repeated by the summary, last in the ledger", "Unknown", "#", ""],
+  ["not repeated, last in the ledger", "Open items", "#", ""],
+])("a new finding stays inside the ledger's own severity section: %s", (_, title, level, tail) => {
   const f = fixture(); projects.push(f);
-  f.write("docs/audit.md", ledger.replace("## Severity index", "## How this audit was performed\n\nEarlier pass.\n\n## Severity index").replace("### AUD-001", "## Unknown\n\n### AUD-001") + "\n## Appendix\n\nEarlier text.\n");
-  f.settings(baseSettings({ profile: { ...baseSettings().profile, severity_sections: { Unknown: "Unknown" } } })); f.commit();
+  f.write("docs/audit.md", ledger.replace("## Severity index", "## How this audit was performed\n\nEarlier pass.\n\n## Severity index").replace("### AUD-001", `${level} ${title}\n\n### AUD-001`) + tail);
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, severity_sections: { Low: title } } })); f.commit();
   const config = loadSettings(f.root), snap = captureSnapshot(config, { mode: "full", ids: ["AUD-001"], artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
   const { bytes } = createLedgerCandidate(config, snap, { document: { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] }, at: "2026-11-02", run_id: "severity-heading",
-    new_findings: [{ id: "AUD-003", severity: "Unknown", title: "New cause", body: "Observed scenario." }] });
-  expect(bytes.indexOf("### AUD-003")).toBeGreaterThan(bytes.indexOf("### AUD-002")); expect(bytes.indexOf("### AUD-003")).toBeLessThan(bytes.indexOf("## Appendix"));
+    new_findings: [{ id: "AUD-003", severity: "Low", title: "New cause", body: "Observed scenario." }] });
+  const order = ["### AUD-002", "### AUD-003", ...(tail ? ["## Appendix"] : []), "## Re-verification summary (2026-11-02)"].map(heading => bytes.indexOf("\n" + heading));
+  expect(order).not.toContain(-1); expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 test.each(["missing-area","reserved-cell","missing-workstream","wrong-severity"])("new-entry metadata cannot omit or escape declared adopter structure: %s", kind => {
   const c=structuredLedger(),finding:any=structuredClone(c.finding);

@@ -26,15 +26,17 @@ function section(lines:string[],title:string,earlier=false) {
  *  repeat its title, so it is matched by its position among the original headings: a new finding is skipped with
  *  everything below it, and the summary comes after them all. */
 function originalSection(config:Settings,original:string,lines:string[],title:string,added:string[]) {
-  const source=section(original.split("\n"),title),position=[...markdownSections(original).headings.values()].findIndex(row=>row.at===source.at);
+  const source=section(original.split("\n"),title),own=[...markdownSections(original).headings.values()],position=own.findIndex(row=>row.at===source.at);
   let inAdded=false;
-  const sections=[...markdownSections(lines.join("\n")).headings.values()],kept=sections.filter(row=>{
+  const kept=[...markdownSections(lines.join("\n")).headings.values()].filter(row=>{
     if(row.level<=config.profile.finding_level)inAdded=added.some(id=>row.title.startsWith(id+" - "));
     return !inAdded;
   });
   const place=kept[position];
   if(!place||place.title!==title||place.level!==source.level)return fail();
-  return {level:place.level,body:place.afterHeading,end:sections.find(row=>row.at>place.at&&row.level<=place.level)?.at??lines.length};
+  // The section ends at the next original heading of its level, or where the generated text begins.
+  const next=kept.slice(position+1,own.length).find(row=>row.level<=place.level)??kept[own.length];
+  return {level:place.level,body:place.afterHeading,end:next?.at??lines.length};
 }
 export function indexMetadata(config:Settings,finding:NewFinding,columns:string[]) {
   const cells=finding.index_cells??{};if(!cells||typeof cells!=="object"||Array.isArray(cells))fail();
