@@ -17,7 +17,8 @@ Every outcome other than `ready` is `pending` and stores nothing. A page that is
 the review pending with its existing reason. A record that quotes the stop line is still a record. No
 command flag, stored format, permission or process boundary changes.
 
-Task base: `a670e7554028fa50d1a1b449dc8fafd3a1d385e1`.
+Task base: `a670e7554028fa50d1a1b449dc8fafd3a1d385e1`. Main was merged at
+`63f5c071b93269de195b56eda188bc8811d3b843`, so this task's own diff is `git diff 63f5c071b93269de195b56eda188bc8811d3b843 HEAD`.
 
 Affected paths:
 
@@ -25,8 +26,8 @@ Affected paths:
 - `plugins/vh-adlc/scripts/loop/review-route.ts`: `parseReply` returns the page, `runReviewRoute` checks it
 - `plugins/vh-adlc/scripts/loop/cli.ts`: the prompt lines and the cache directory passed to the route
 - `plugins/vh-adlc/references/review-protocol.md`: the Routes paragraph
-- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: 0.57.2 to 0.57.7, the
-  version the orchestrator assigned
+- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: to 0.57.7, the version
+  the orchestrator assigned
 - `tests/vh-adlc/loop/review-route.test.ts` and `tests/vh-adlc/loop/cli.test.ts`
 - this record
 
@@ -69,7 +70,11 @@ route and stayed pending, so neither is stored under Reviews:
   `codex-auto-review` approval helper beside `gpt-6.2-sol`. That is outside this task.
 
 The finding is fixed: with a space in the test cache's path the absolute-path test failed first, and it passes
-with the fix. The required checks pass on the commit that adds this paragraph.
+with the fix. The required checks passed at `f0c4c6f12832fc60ce3fa914bf7627c9e0b3efd9`: 249 pass, 0 fail.
+
+A third attempt, at `f0c4c6f12832fc60ce3fa914bf7627c9e0b3efd9`, returned `NO FINDINGS` but stayed pending for
+the same attestation reason, so it is not stored either. The approval helper ran because the reviewer removed
+its scratch copy with `rm -rf`. The next dispatch asks the reviewer to leave scratch files in place.
 
 ## Reviews
 
