@@ -25,6 +25,12 @@ An open-source agent workflow plugin and Go binary, used by a few developers on 
 repositories. Alpha, on 0.x. At stake are the user's repositories, branches and credentials, and the
 correctness of the gates other projects rely on.
 
+## Native harness features
+
+When a supported harness provides a native feature for something vh-adlc needs, use it. Build vh-adlc
+fallback machinery only for supported harnesses that lack the capability, and retire that fallback once
+they cover it.
+
 ## Local commands and constraints
 
 Feature documents: docs/specs/

@@ -6,7 +6,7 @@ nav_order: 1
 
 # Operations
 
-vh-adlc ships 22 operations as skills. You can name one, or describe the work and let the generic
+vh-adlc ships 23 operations as skills. You can name one, or describe the work and let the generic
 `vh-adlc` entry choose. In Claude Code an operation is a slash command such as `/vh-adlc:vh-adlc-spec`;
 in Codex you pick it from the plugin's skills. [Installation](../get-started/installation.md) covers
 each client.
@@ -21,6 +21,7 @@ flowchart LR
   feat -->|yes, tasks open| impl[vh-adlc-implement]
   feat -->|not sure where it stands| resume[vh-adlc-resume]
   q -->|understand a failure or question| inv[vh-adlc-investigate]
+  q -->|explicit visual learning| dive[vh-adlc-deep-dive]
   q -->|look after the codebase| health{Which part?}
   health -->|issues backlog| triage[vh-adlc-triage]
   health -->|dependencies and alerts| maint[vh-adlc-maintenance]
@@ -37,7 +38,7 @@ flowchart LR
 | Entry | [vh-adlc](#vh-adlc) |
 | Feature loop | [spec](#vh-adlc-spec), [tasks](#vh-adlc-tasks), [implement](#vh-adlc-implement), [review](#vh-adlc-review), [ship](#vh-adlc-ship), [resume](#vh-adlc-resume), [investigate](#vh-adlc-investigate) |
 | Codebase care | [triage](#vh-adlc-triage), [maintenance](#vh-adlc-maintenance), [audit](#vh-adlc-audit), [projects](#vh-adlc-projects) |
-| Documentation and content | [docs-impact](#vh-adlc-docs-impact), [docs-drift](#vh-adlc-docs-drift), [docs-truth](#vh-adlc-docs-truth), [blog](#vh-adlc-blog), [diagram](#vh-adlc-diagram), [seo](#vh-adlc-seo) |
+| Documentation and content | [docs-impact](#vh-adlc-docs-impact), [docs-drift](#vh-adlc-docs-drift), [docs-truth](#vh-adlc-docs-truth), [blog](#vh-adlc-blog), [diagram](#vh-adlc-diagram), [deep-dive](#vh-adlc-deep-dive), [seo](#vh-adlc-seo) |
 | Sessions and host | [orchestrate](#vh-adlc-orchestrate), [handoff](#vh-adlc-handoff), [retro](#vh-adlc-retro), [clean](#vh-adlc-clean) |
 
 The loop and codebase-care operations start the same way: they install the verified binary, resolve the
@@ -282,6 +283,21 @@ Authors a source-backed architecture diagram, or a proposed design, from reposit
 | It stops | When the main relationship is unresolved; it asks instead of guessing. |
 
 It needs a local draw.io Desktop renderer; see the [diagram reference](../../plugins/vh-adlc/references/diagram.md).
+
+### vh-adlc-deep-dive
+
+Helps you understand a system or design through source-backed visuals, concrete examples and follow-up questions.
+
+| | |
+| --- | --- |
+| Use it when | You explicitly want to explore how something works or challenge a design before committing to a specification. |
+| You give | A technical topic, question or proposed design. In Claude Code, use `/vh-adlc:vh-adlc-deep-dive <topic>`. In Codex, select and submit `vh-adlc:vh-adlc-deep-dive` with your topic. |
+| It changes | Temporary local visual artifacts when needed. The project, tracker and feature status stay intact. |
+| It stops | When you finish exploring. A later feature specification or implementation follows its ordinary lifecycle. |
+
+The host can render an inline diagram or deliver a local visual artifact. If neither route is available,
+the agent gives an explanatory text diagram and names the limitation. An eligible interactive diagram can
+use the bundled [Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md).
 
 ### vh-adlc-seo
 

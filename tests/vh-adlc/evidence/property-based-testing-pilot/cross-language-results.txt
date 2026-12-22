@@ -1,0 +1,9 @@
+bun test v1.4.5 (a7733435c)
+
+vh-portability.property_pilot.test.ts:
+(pass) Go settings CLI matches independent JS JSON semantics on generated vectors [453.02ms]
+
+ 1 pass
+ 0 fail
+ 256 expect() calls
+Ran 1 test across 1 file. [465.00ms]

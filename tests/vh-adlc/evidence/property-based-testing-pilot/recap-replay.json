@@ -1,0 +1,17 @@
+{
+  "inputHosts": [
+    "host-0-0",
+    "recap-only-0"
+  ],
+  "inputResultHosts": [
+    "host-0-0"
+  ],
+  "mergedHosts": [
+    "host-0-0"
+  ],
+  "mergedRecapHosts": [
+    "host-0-0",
+    "recap-only-0"
+  ],
+  "sliceHostCount": 2
+}
