@@ -89,7 +89,8 @@ All mapping uses evidence already available to the bounded SEO assessment. Exist
       Evidence: `bun tests/vh-adlc/content-discoverability/run.ts` at `2e5b49dc`, Claude Code 2.1.332 on macOS, claude-opus-5-5, subscription sign-in, trials `promote-short` and `promote-full`: two drafts and a reported shortage from two supported points, three distinct drafts from three, the canonical URL in every draft, the destination reported pending, and the independent editor given each whole set. Limits: synthetic articles, channel-neutral copy, no campaign links.
 - [x] AC-03: An SEO assessment with supplied questions or unbranded category queries reports evidence-linked coverage, including answered, partial, absent within the inspected scope and unknown where appropriate; it identifies relevant content and internal-link opportunities. With neither questions nor category queries supplied it continues the existing assessment and records the gap. It respects the existing request and output boundaries, and makes no ranking, currency or site-wide absence claim without evidence.
       Evidence: `bun tests/vh-adlc/content-discoverability/run.ts` at `2e5b49dc`, Claude Code 2.1.332 on macOS, claude-opus-5-5, subscription sign-in, trial `seo`: four adapter category queries mapped to answered (with the blocked FAQ listed), partial, absent in inspected pages and unknown; the install-to-backup link was proposed; the request record holds no blocked page; the adapter and fixture were unchanged. `bun test tests/vh-adlc/seo.test.ts` covers the branch with neither input. Limits: one loopback site; reader questions given in a request were not observed natively.
-- [x] AC-04: The existing blog and SEO entry points and owner documentation describe the additions, both package manifests carry the same updated version, and the plugin's focused contracts and full suite pass.
+- [ ] AC-04: The existing blog and SEO entry points and owner documentation describe the additions, both package manifests carry the same updated version, and the plugin's focused contracts and full suite pass.
+      Evidence: R-2 returned not verified. Its full suite met missing Linux capabilities and denied process inspection in the review sandbox, then ended with exit 143 because the implementing session stopped it to relieve the host, as the owner had asked. CI passed the suite at `7727a36f`, not at the reviewed commit.
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/50972904822 at `7727a36fe06c67aa5c4a7a96703d6ebd80d920a8`, the merge of main into this branch: the full plugin suite passed on Linux (5196 passed, 30 platform skips, 0 failed). `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/seo.test.ts` passed 121 of 121 at `b8cd9ee1`; the merge changed no covered file. Both manifests carry 0.58.0. Limits: macOS ran the portable subset only; the native trials ran on Claude Opus 5.5 (`claude-opus-5-5`), not Opus 5.6, and their transcripts at `2e5b49dc` are kept on the owner's Mac in `~/.local/share/vh-adlc/content-discoverability-evidence`.
 
 ## Test Plan
@@ -130,6 +131,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | R-1 | spec | `ce4a7b7eca9210b91b1c0e12e351edf68e46de04` | gpt-6.2-sol | procedural | Five should-fix findings |
 | 2026-12-22 | R-1 | spec | `113c0262a8b1df096a8f4d16137d286319c66177` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-2 | implementation | `f81b6de9683994019c8fad050ef0e1c3d93026a4` | gpt-6.2-sol | procedural | AC-01 to AC-03 met; AC-04 not verified |
 
 ### R-1
 
@@ -167,6 +169,24 @@ SEVERITY: should-fix
 WHERE: Frontmatter `covers`; Scope; AC-04; Test Plan AC-04
 EVIDENCE: `docs/reference/compatibility.md:276` states that SEO assessment has never been observed in a forward run. `tests/vh-adlc/seo.test.ts:306-315` explicitly requires that statement. A successful native SEO trial would make it obsolete.
 PROPOSAL: Include the compatibility record in scope and coverage. Update its claim and corresponding assertion to reflect the native evidence actually obtained.
+
+### R-2
+
+CRITERION: AC-01 An explicitly requested article discoverability review uses the audience question and source-backed readability criteria, produces minimal actionable feedback or an already-answered verdict, and preserves protected wording and existing article permissions. The independent editor gets the same opt-in and questions. Ordinary non-opted-in workflows keep their existing writing contract.
+VERDICT: met
+EVIDENCE: Executed the native review trial at the target commit. Independently inspected the transcript, editor dispatch, returned findings and unchanged fixture files. Both questions received appropriate answers. The editor identified the unsupported 40 percent claim. The focused contract tests passed. The runner failed during process cleanup because the host denied `ps`, but the completed session and saved artifacts established the criterion.
+
+CRITERION: AC-02 When the owner requests multiple promotion drafts based on an article, the writer and editor keep each substantive point distinct and article-backed, retain the existing link and availability checks, and report a shortage of supported points without padding the count.
+VERDICT: met
+EVIDENCE: Executed both native promotion trials at the target commit. Inspected two distinct drafts with an explained shortage and three distinct drafts where sufficient material existed. Every canonical link was correct, both destinations remained pending, and both independent editors returned assessments. All promotion grading checks passed when replayed against the saved artifacts.
+
+CRITERION: AC-03 An SEO assessment with supplied questions or unbranded category queries reports evidence-linked coverage, including answered, partial, absent within the inspected scope and unknown where appropriate; it identifies relevant content and internal-link opportunities. With neither questions nor category queries supplied it continues the existing assessment and records the gap. It respects the existing request and output boundaries, and makes no ranking, currency or site-wide absence claim without evidence.
+VERDICT: met
+EVIDENCE: Executed the native SEO trial and repeated it using a temporary copy of the runner that retained the server request record despite the host cleanup failure. Verified all four coverage values against the fixture, relevant passage evidence, the contextual link opportunity, ten permitted requests, no blocked-page requests and exactly three report files. The fixture remained unchanged. All SEO grading checks passed. Manual inspection also established evidence quality because a separate negative probe showed that the automatic grader accepted a report with empty evidence cells. The neither-input and explicit-question branches passed their procedure contract tests.
+
+CRITERION: AC-04 The existing blog and SEO entry points and owner documentation describe the additions, both package manifests carry the same updated version, and the plugin's focused contracts and full suite pass.
+VERDICT: not verified
+EVIDENCE: Verified the entry points, documentation and both manifests at version 0.58.0. The focused contract suite passed 121 tests with zero failures. The full suite could not complete successfully on the review host. It encountered missing Linux/Bubblewrap capabilities and denied process inspection before terminating with exit code 143. A passing full suite at the exact target remains unverified.
 
 ## Sources
 
