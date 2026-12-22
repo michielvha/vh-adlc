@@ -86,6 +86,36 @@ test("native candidates include checked section updates without changing source"
 });
 
 
+test.each([
+  ["bold label", "\n**Positive:** Earlier observation.\n", 'audit ledger: missing declared Markdown heading "Positive"'],
+  ["missing heading", "", 'audit ledger: missing declared Markdown heading "Positive"'],
+  ["duplicate heading", "\n## Positive\n\nEarlier observation.\n\n## Positive\n\nAnother observation.\n", 'audit ledger: duplicate declared Markdown heading "Positive"'],
+])("native candidate identifies the declared section with a %s", (_, section, diagnostic) => {
+  const f = fixture(); projects.push(f);
+  const original = ledger + section;
+  f.write("docs/audit.md", original);
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, section_note_headings: ["Positive"] } }));
+  const head = f.commit();
+  const before = git(f.root, "status", "--porcelain");
+  const required = f.artifact("required.json", JSON.stringify({ "AUD-001": ["unit"] }));
+  const snapshot = invoke(f, "snapshot", "--mode", "full", "--ids", "AUD-001", "--artifact-root", f.artifacts,
+    "--requirements", join(f.artifacts, required.path), "--name", "section-snapshot");
+  expect(snapshot.exitCode).toBe(0);
+  const saved = JSON.parse(snapshot.stdout.toString()), snap = JSON.parse(readFileSync(saved.path, "utf8"));
+  const document = f.artifact("section-document.json", JSON.stringify({ schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] }));
+  const proof = f.artifact("section-proof.txt");
+  const notes = f.artifact("section-notes.json", JSON.stringify([{ heading: "Positive", ids: ["AUD-001"], text: "Checked observation.", evidence: [proof] }]));
+  const result = invoke(f, "candidate", "--snapshot", saved.path, "--input", join(f.artifacts, document.path),
+    "--date", "2026-11-02", "--run-id", "section-diagnostic", "--name", "candidate", "--section-notes", join(f.artifacts, notes.path));
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout.toString()).toBe("");
+  expect(result.stderr.toString().trim()).toBe(diagnostic);
+  expect(existsSync(join(f.artifacts, "candidate.json"))).toBe(false);
+  expect(readFileSync(join(f.root, "docs/audit.md"), "utf8")).toBe(original);
+  expect(git(f.root, "status", "--porcelain")).toBe(before);
+  expect(git(f.root, "rev-parse", "HEAD")).toBe(head);
+});
+
 test("native owner-handoff reconciliation retires old cleanup without reactivating its run",()=>{
  const f=fixture();projects.push(f);const batch="f".repeat(64);
  const created=invoke(f,"journal-new","--artifact-root",f.artifacts,"--run-id","old-policy","--batch-digest",batch);const directory=JSON.parse(created.stdout.toString()).directory,args=["--directory",directory,"--batch-digest",batch];

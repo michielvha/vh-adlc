@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 113c0262 after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Being implemented on feat/content-discoverability."
 issue: https://github.com/michielvha/vh-adlc/issues/382
+branch: feat/content-discoverability
 goal: "An adopter can map useful answers to reader questions and improve the discoverability of technical articles using evidence and existing editorial and SEO workflows."
 covers:
   - plugins/vh-adlc/references/blog.md
@@ -98,7 +99,15 @@ All mapping uses evidence already available to the bounded SEO assessment. Exist
 
 ## Tasks
 
-None yet; written once the document is planned.
+Each task writes its test first and watches it fail before the change it names.
+
+- [ ] T1 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md` - the opt-in article discoverability pass for writer, editor and handoff; the new contract tests fail before the text exists, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-01, AC-04)
+- [ ] T2 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/skills/vh-adlc-blog/SKILL.md` - several distinct drafts from one article in promote mode, with the shortage path; the new contract tests fail first, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02, AC-04)
+- [ ] T3 `tests/vh-adlc/seo.test.ts`, `plugins/vh-adlc/references/seo.md`, `plugins/vh-adlc/agents/vh-adlc-seo.agent.md`, `plugins/vh-adlc/skills/vh-adlc-seo/SKILL.md` - question coverage, its precedence rule and evidence limits; the new contract tests fail first, then `bun test tests/vh-adlc/seo.test.ts` passes (AC-03, AC-04)
+- [ ] T4 `tests/vh-adlc/blog.test.ts`, `tests/vh-adlc/seo.test.ts`, `docs/user-guides/workflows.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - owner documentation for both additions and version 0.58.0 in both manifests; the documentation and version tests fail first, then both focused test files pass (AC-04)
+- [ ] T5 `tests/vh-adlc/content-discoverability/` - the native trial script, its synthetic article and site fixtures and its checks; tests of the checks fail before the checks exist, reject the failures the Test Plan names, then `bun test tests/vh-adlc/content-discoverability` passes (AC-01, AC-02, AC-03)
+- [ ] T6 `tests/vh-adlc/seo.test.ts`, `docs/reference/compatibility.md` - run the article, promotion and SEO trials with `tests/vh-adlc/content-discoverability/run.ts` on Claude Code and record what was observed; the changed compatibility assertion fails first, then `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/seo.test.ts` passes (AC-01, AC-02, AC-03, AC-04)
+- [ ] T7 `docs/specs/content-discoverability.md` - the full plugin suite's result; `bun test tests/vh-adlc --parallel --timeout 60000` passes at the implementation commit (AC-04)
 
 ## Open Questions
 
