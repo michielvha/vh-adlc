@@ -124,6 +124,31 @@ describe("review pages", () => {
     expect(run.json.reason).toContain("conventions/frontend-testing.md");
     expect(existsSync(ran)).toBe(false);
   });
+
+  test("a routed page that is present in the cache but cannot be read leaves the review pending without starting the reviewer", () => {
+    const { stub, ran } = reviewer(), pages = pagesStub("abc");
+    made.push(pages.dir);
+    mkdirSync(join(pages.cache, "vh-adlc", "docs", "abc", "conventions/feature-documents.md"), { recursive: true });
+    const { root, commit } = repo(routed(stub));
+    const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+      "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
+    expect([run.code, run.json.status]).toEqual([3, "pending"]);
+    expect(run.json.reason).toContain("could not be cached: conventions/feature-documents.md");
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  test("the review command tells the reviewer the exact path to read first and rejects its claim that the page is missing", () => {
+    const { stub } = reviewer(), pages = pagesStub("abc"), seen = join(dirname(stub), "prompt.txt");
+    made.push(pages.dir);
+    writeFileSync(stub, `#!/bin/bash\nprintf '%s' "$2" > ${seen}\necho 'PAGE NOT CACHED: conventions/feature-documents.md'\n`);
+    const { root, commit } = repo(routed(stub));
+    const run = cliWith(pages.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+      "--docs-revision", "abc", "--binary", pages.binary, "--plugin-pin", "def");
+    const path = join(pages.cache, "vh-adlc", "docs", "abc", "conventions/feature-documents.md");
+    expect([run.code, run.json.status]).toEqual([3, "pending"]);
+    expect(run.json.reason).toContain(`the route can read ${path}; claim rejected`);
+    expect(readFileSync(seen, "utf8")).toContain(`Your first action is a command that reads \`${path}\`.`);
+  });
 });
 
 describe("claim", () => {

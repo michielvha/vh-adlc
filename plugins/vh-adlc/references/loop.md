@@ -32,6 +32,11 @@ signalling between systems. Before you recommend, file or specify it, write the 
 - The simplest alternative without machinery: a process rule, a manual step, documentation, or
   waiting for a later milestone.
 
+When the machinery would give an agent harness a capability, such as scheduling or messaging between
+sessions, first check whether each harness the repository supports already provides it. Use the native
+feature where one exists. Build a fallback only for the supported harnesses that lack it: name them, cite
+what you checked, and say how the fallback is retired once they provide the feature.
+
 Recommend machinery only when it clearly beats that alternative, and say why. Otherwise recommend
 the alternative. The same check comes first when one feature would become a prerequisite of another,
 before it gates any work or any fan-out waits on it: a prerequisite that loses to its alternative

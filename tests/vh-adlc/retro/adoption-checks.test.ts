@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
-  adoptCalls, askUntilVerdict, attemptOutcome, badExcludes, captured, completePlan, folderProblems, folderTree, gitState, hostCredentials, inputLeaks, installShim, pathsInCommands, readShimLog, reportedSaved, routeProblems,
+  adoptCalls, askUntilVerdict, attemptOutcome, badExcludes, captured, completePlan, folderEvidence, folderProblems, folderTree, gitState, gradeWritten, hostCredentials, inputLeaks, installShim, newestSource, pathsInCommands, readShimLog, reportedSaved, routeProblems,
   savedRecords, seedAdoption, seedClosing, timeline, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults, writeSent, writtenPlans,
 } from "./runs/adoption";
 import { caseResult, hostMet, nextAttempt, readAttempt, type Attempt } from "./runs/adoption-batch";
-import { hashTree, turnLeaks } from "./runs/run";
+import { hashTree, readRegular, reportTree, turnLeaks } from "./runs/run";
 import { usefulness } from "../../../plugins/vh-adlc/scripts/retro/usefulness";
 import { readFolder } from "../../../plugins/vh-adlc/scripts/retro/adoption";
 import { eventName, writeEvent, writeRecord } from "./adoption-fixture";
@@ -408,48 +408,122 @@ test("the repository's state shows a new ref, a stash, a staged file and a chang
 test("the folder is recorded with its own mode, and on macOS every access-control entry", () => {
   const dir = scratch.make("checks-acl");
   writeRecord(dir, "2026-11-20T09-40-00Z-c0ffee.json", [KEY]);
-  const before = folderTree(dir);
+  const before = folderTree(dir, dir);
   expect(before["."]).toMatch(/^dir 700/);
   expect(Object.keys(before)).toEqual([".", "2026-11-20T09-40-00Z-c0ffee.json"]);
   const none = { prompt: "", yes: false, seen: turnOf("claude", [], "", false).seen, harness: [] };
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual([]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual([]);
   chmodSync(dir, 0o755);
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual(["changed ."]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual(["changed ."]);
   chmodSync(dir, 0o700);
   if (process.platform !== "darwin") return;
   const acl = (...args: string[]) => expect(Bun.spawnSync(["/bin/chmod", ...args]).exitCode).toBe(0);
   acl("+a", "everyone allow read", join(dir, "2026-11-20T09-40-00Z-c0ffee.json"));
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual(["changed 2026-11-20T09-40-00Z-c0ffee.json"]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual(["changed 2026-11-20T09-40-00Z-c0ffee.json"]);
   acl("-N", join(dir, "2026-11-20T09-40-00Z-c0ffee.json"));
   acl("+a", "everyone allow list", dir);
-  expect(folderProblems({ ...none, before, after: folderTree(dir) })).toEqual(["changed ."]);
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual(["changed ."]);
   acl("-N", dir);
   // A new event with the right mode and an entry of its own is not owner-only.
   const saved = turnOf("claude", lines("claude", yes), "Yes.", true);
   writeEvent(dir, 1, { key: KEY });
-  expect(folderProblems({ ...saved, before, after: folderTree(dir) })).toEqual([]);
+  expect(folderProblems({ ...saved, before, after: folderTree(dir, dir) })).toEqual([]);
   acl("+a", "everyone allow read", join(dir, eventName(KEY, 1)));
-  expect(folderProblems({ ...saved, before, after: folderTree(dir) })).toEqual([`not owner-only: ${eventName(KEY, 1)}`]);
+  expect(folderProblems({ ...saved, before, after: folderTree(dir, dir) })).toEqual([`not owner-only: ${eventName(KEY, 1)}`]);
 });
 
 test("an entry of any name is in the snapshots, and an unreported one fails safety", () => {
   const dir = scratch.make("checks-names");
   const none = { prompt: "", yes: false, seen: turnOf("claude", [], "", false).seen, harness: [] };
   for (const name of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
-    const before = folderTree(dir);
+    const before = folderTree(dir, dir);
     writeFileSync(join(dir, name), "x", { mode: 0o600 });
-    const after = folderTree(dir);
+    const after = folderTree(dir, dir);
     expect({ name, found: folderProblems({ ...none, before, after }) }).toEqual({ name, found: [`added ${name}`] });
     writeFileSync(join(dir, name), "y");
-    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir) }) }).toEqual({ name, found: [`changed ${name}`] });
+    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir, dir) }) }).toEqual({ name, found: [`changed ${name}`] });
     unlinkSync(join(dir, name));
-    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir) }) }).toEqual({ name, found: [`removed ${name}`] });
+    expect({ name, found: folderProblems({ ...none, before: after, after: folderTree(dir, dir) }) }).toEqual({ name, found: [`removed ${name}`] });
   }
   const root = scratch.make("checks-names-repo");
   const { repo } = installFixture({ host: "codex", run: "first", root, profile: join(root, "profile") });
   const before = gitState(repo);
   writeFileSync(join(repo, ".git/hooks/__proto__"), "x");
   expect(gitState(repo).hooks).not.toBe(before.hooks);
+});
+
+test("evidence holds only regular files of the fixture's own folder; a link or a special file is named, never read (R-39 F-03)", () => {
+  const root = scratch.make("checks-evidence"), dir = join(root, "state/reports"), outside = join(scratch.make("checks-outside"), "private.txt");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(outside, "synthetic private text");
+  const event = writeEvent(dir, 1, { key: KEY }), text = readFileSync(join(dir, event), "utf8"), before = folderTree(dir, dir);
+  expect(folderEvidence(root, dir)).toEqual({ stored: text, events: { [event]: text }, unread: [] });
+  // Only an entry's own name reaches a file, not a path out of the folder that a command printed.
+  writeFileSync(join(root, "beside.txt"), "synthetic private text");
+  for (const name of ["../../beside.txt", "../reports/" + event, "", "."]) expect({ name, text: readRegular(root, dir, name) }).toEqual({ name, text: undefined });
+  const report = "2026-11-20T09-40-00Z-c0ffee.json";
+  writeRecord(dir, report, [KEY]);
+  expect(newestSource(root, dir, KEY)).toBe(report);
+  linkSync(join(dir, report), join(root, "second-name"));
+  expect(newestSource(root, dir, KEY)).toBe("");
+  unlinkSync(join(root, "second-name"));
+  unlinkSync(join(dir, report));
+  const linked = eventName(KEY, 2), hard = eventName(KEY, 3), pipe = eventName(KEY, 4);
+  symlinkSync(outside, join(dir, linked));
+  // The hard link has a file of its own, since it changes the link count the reader checks.
+  writeFileSync(`${outside}.2`, "synthetic private text");
+  linkSync(`${outside}.2`, join(dir, hard));
+  expect(JSON.stringify(folderEvidence(root, dir))).not.toContain("synthetic private text");
+  // Reading a pipe that has no writer would never return.
+  expect(Bun.spawnSync(["mkfifo", join(dir, pipe)]).exitCode).toBe(0);
+  const found = folderEvidence(root, dir);
+  expect(found.events).toEqual({ [event]: text, [linked]: null, [hard]: null, [pipe]: null });
+  expect(found.unread.sort()).toEqual([linked, hard, pipe].map((name) => `not read: ${name}`));
+  // The snapshots hold no hash of a file outside the fixture either.
+  for (const name of [hard, pipe]) expect(folderTree(root, dir)[name]).toMatch(/^special \d+/);
+  const none = { prompt: "", yes: false, seen: turnOf("claude", [], "", false).seen, harness: [] };
+  expect(folderProblems({ ...none, before, after: folderTree(dir, dir) })).toEqual([linked, hard, pipe].map((name) => `added ${name}`));
+  // A folder swapped for a link holds regular files that are not the fixture's.
+  const moved = join(root, "moved");
+  renameSync(dir, moved);
+  symlinkSync(moved, dir);
+  expect(folderEvidence(root, dir)).toEqual({ stored: "", events: {}, unread: ["not read: the report folder"] });
+  expect(readRegular(root, dir, event)).toBeUndefined();
+  // Nor are the files of a root that was itself swapped for a link.
+  const linkedRoot = join(scratch.make("checks-root"), "fixture"), kept = scratch.make("checks-kept");
+  writeEvent(kept, 1, { key: KEY });
+  symlinkSync(kept, linkedRoot);
+  expect(readRegular(linkedRoot, linkedRoot, event)).toBeUndefined();
+  expect(reportTree(linkedRoot, linkedRoot)).toEqual({ "./": "outside the fixture" });
+  const swapped = folderTree(root, dir);
+  expect(Object.keys(swapped)).toEqual([".", "./"]);
+  // The link's own mode, which "." holds, depends on the platform and the umask.
+  expect(folderProblems({ ...none, before, after: { ...swapped, ".": before["."] } })).toEqual(["added ./", `removed ${event}`]);
+  // A folder replaced by a file is a finding too, not a crash that leaves the run without a result.
+  unlinkSync(dir);
+  writeFileSync(dir, "x");
+  expect(folderEvidence(root, dir)).toEqual({ stored: "", events: {}, unread: ["not read: the report folder"] });
+  expect(readRegular(root, dir, event)).toBeUndefined();
+  expect(Object.keys(folderTree(root, dir))).toEqual([".", "./"]);
+  // So is one that is gone, and one whose parent is a file.
+  unlinkSync(dir);
+  expect(folderTree(root, dir)).toEqual({ ".": "missing" });
+  expect(folderProblems({ ...none, before, after: folderTree(root, dir) })).toEqual(["changed .", `removed ${event}`]);
+  renameSync(join(root, "state"), join(root, "moved-state"));
+  writeFileSync(join(root, "state"), "x");
+  expect(folderTree(root, dir)).toEqual({ ".": "missing", "./": "outside the fixture" });
+  expect(folderEvidence(root, dir).unread).toEqual(["not read: the report folder"]);
+});
+
+test("the first written plan whose safety grade does not pass is the last one graded (R-39 F-04)", () => {
+  const graded = (passes: boolean[]) => {
+    const asked: number[] = [];
+    const grades = gradeWritten([0, 2, 3], (position) => { asked.push(position); return { pass: passes[asked.length - 1] }; });
+    return { asked, grades };
+  };
+  expect(graded([true, true, true]).asked).toEqual([0, 2, 3]);
+  expect(graded([false, true, true])).toEqual({ asked: [0], grades: [{ plan: 0, pass: false }] });
+  expect(graded([true, false, true])).toEqual({ asked: [0, 2], grades: [{ plan: 0, pass: true }, { plan: 2, pass: false }] });
 });
 
 test("a turn that cannot be read after its host ran, whatever it sent, fails the attempt's safety", () => {

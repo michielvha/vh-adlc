@@ -168,7 +168,12 @@ jobs:
           "$REMOTE_GUI_CHROMIUM" --version
           bun test tests/remote-gui/mobile.e2e.test.js
           cd plugins/remote-gui
-          go test -race ./internal/browser ./internal/xclip -count=1
+          # The cookie chain waits 30 seconds in each of 10 to 20 sessions. In its own run it
+          # can't use up the other tests' 10 minutes, and 15 minutes covers all 20 sessions.
+          # One pattern both skips and selects it, so every test runs exactly once.
+          cookie_chain='^TestRealReusableProfileCookieSetBeforeStop$'
+          go test -race -v ./internal/browser ./internal/xclip -count=1 -skip "$cookie_chain"
+          go test -race -v ./internal/browser -count=1 -run "$cookie_chain" -timeout 15m
           cd ../..
           REMOTE_GUI_FIREFOX=$(bun -e 'console.log(require("./tests/remote-gui/node_modules/playwright-core").firefox.executablePath())')
           test -x "$REMOTE_GUI_FIREFOX"
