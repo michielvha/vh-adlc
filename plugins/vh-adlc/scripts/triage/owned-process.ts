@@ -2,10 +2,10 @@
 //
 // The group the child leads is signalled after the child exits, because even a successful parent can leave a
 // driver or helper behind in it. A helper can also leave the group with setsid or setpgid, so every child
-// carries an owner marker in its environment, which descendants inherit. On Linux, processes that still carry
-// it after the group is gone are stopped as well. macOS can't prove which processes those are, so there only
-// the group is signalled, and any other process that may be the client's is named in `unattributed`.
-// `confirmed` is true only when the group is gone and nothing marked or unattributed remains.
+// carries an owner marker in its environment, which descendants inherit, and processes that still carry it after
+// the group is gone are stopped as well. macOS can't prove which processes those are, so there only the group is
+// signalled, and any other process that may be the client's is named in `unattributed`. `confirmed` is true only
+// when the group is gone and nothing marked or unattributed remains.
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -113,24 +113,32 @@ export function pidNamespaceAvailable(): boolean {
 
 export const OWNER_MARKER_VARIABLE = "VH_ADLC_OWNED_PROCESS";
 
-/** On Linux, the process ids whose environment carries `marker`, other than this process. Elsewhere none. */
+/** Process ids whose environment carries `marker`, other than this process. None on macOS, where cleanup must not signal them. */
 export function markedProcesses(marker: string): number[] {
-  if (!existsSync("/proc/self/environ")) return [];
-  const needle = `${OWNER_MARKER_VARIABLE}=${marker}`, found: number[] = [];
-  for (const name of readdirSync("/proc")) {
-    if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
-    try {
-      if (readFileSync(`/proc/${name}/environ`, "latin1").split("\0").includes(needle)) found.push(Number(name));
-    } catch { /* gone, or not ours */ }
+  if (process.platform === "darwin") return [];
+  const needle = `${OWNER_MARKER_VARIABLE}=${marker}`;
+  if (existsSync("/proc/self/environ")) {
+    const found: number[] = [];
+    for (const name of readdirSync("/proc")) {
+      if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
+      try {
+        if (readFileSync(`/proc/${name}/environ`, "latin1").split("\0").includes(needle)) found.push(Number(name));
+      } catch { /* gone, or not ours */ }
+    }
+    return found;
   }
-  return found;
+  const ps = Bun.spawnSync(["ps", "-axeww", "-o", "pid=,command="], { stdout: "pipe", stderr: "ignore" });
+  return ps.stdout.toString().split("\n").flatMap(line => {
+    const match = /^\s*(\d+)\s(.*)$/.exec(line);
+    return match && Number(match[1]) !== process.pid && match[2]!.split(/\s+/).includes(needle) ? [Number(match[1])] : [];
+  });
 }
 
 type Suspects = Suspect[] | "unavailable";
-/** Call before the client starts. The returned scan names processes that may be the client's; Linux stops its own instead. */
+/** Call before the client starts. The returned scan names processes that may be the client's on macOS; elsewhere stopMarked stops them. */
 function watchSuspects(marker: string): () => Suspects {
-  if (existsSync("/proc/self/environ")) return () => [];
-  const since = process.platform === "darwin" ? newestProcess() : undefined;
+  if (process.platform !== "darwin") return () => [];
+  const since = newestProcess();
   return () => since === undefined ? "unavailable" : suspectProcesses(marker, since) ?? "unavailable";
 }
 /** Scans until one complete scan names nothing or the deadline passes. A failed scan is final: a later one can't make up for it. */
@@ -138,6 +146,7 @@ export async function settledSuspects(scan: () => Suspects, deadline: number): P
   let suspects = scan();
   while (suspects !== "unavailable" && suspects.length > 0 && Date.now() < deadline) {
     await Bun.sleep(20);
+    if (Date.now() >= deadline) break;
     suspects = scan();
   }
   return suspects;

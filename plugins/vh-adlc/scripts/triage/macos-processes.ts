@@ -30,11 +30,14 @@ function open() {
 let library: ReturnType<typeof open> | undefined;
 const system = () => library ??= open();
 
-function processIds(): number[] {
+function listProcessIds(): number[] {
   const pids = new Int32Array(PID_LIMIT), count = system().proc_listallpids(ptr(pids), pids.byteLength);
   if (count <= 0 || count >= PID_LIMIT) throw Error("the process list is unavailable or incomplete");
   return [...pids.subarray(0, count)].filter(pid => pid > 0);
 }
+/** Two listings in one. The kernel can cut a listing short, without an error, when many processes start while it is taken. */
+export function listedTwice(list: () => number[]): number[] { return [...new Set([...list(), ...list()])]; }
+const processIds = () => listedTwice(listProcessIds);
 function information(pid: number, flavor: number, size: number, argument = 0): Buffer | undefined {
   const buffer = Buffer.alloc(size);
   return system().proc_pidinfo(pid, flavor, argument, ptr(buffer), size) === size ? buffer : undefined;

@@ -1,5 +1,5 @@
 import{test,expect,spyOn}from"bun:test";
-import{existsSync,mkdtempSync,readFileSync,realpathSync,rmSync}from"node:fs";
+import{existsSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync}from"node:fs";
 import{join}from"node:path";
 import{runOwnedClient}from"../../../plugins/vh-adlc/scripts/triage/owned-process";
 
@@ -127,6 +127,28 @@ test.each(["gone", "briefly unknown", "unknown"] as const)("cleanup uses the fin
   }
 });
 
+// A Linux host without /proc, on any test host: a fresh process hides it, reports linux and gets a ps of its own.
+test("without /proc, Linux finds a marked process through ps, stops it and confirms", async () => {
+  const root = mkdtempSync("/tmp/triage-owned-no-proc-"), marker = `no-proc-${crypto.randomUUID()}`;
+  const helper = Bun.spawn(["/bin/sleep", "20"], { stdout: "ignore", stderr: "ignore" });
+  try {
+    writeFileSync(join(root, "ps"), `#!/bin/sh\nkill -0 ${helper.pid} 2>/dev/null && echo "  ${helper.pid} sleep 20 VH_ADLC_OWNED_PROCESS=${marker}"\nexit 0\n`, { mode: 0o700 });
+    const script = `const fs = require("node:fs"), exists = fs.existsSync;
+      fs.existsSync = path => path !== "/proc/self/environ" && exists(path);
+      Object.defineProperty(process, "platform", { value: "linux" });
+      const { runOwnedClient } = await import(${JSON.stringify(join(import.meta.dir, "../../../plugins/vh-adlc/scripts/triage/owned-process.ts"))});
+      const result = await runOwnedClient(["/bin/sh", "-c", "exit 0"], { cwd: ${JSON.stringify(root)}, env: {}, marker: ${JSON.stringify(marker)},
+        stdout: ${JSON.stringify(join(root, "o"))}, stderr: ${JSON.stringify(join(root, "e"))} }, { timeout_ms: 4000, grace_ms: 200, reap_ms: 1000 });
+      console.log(JSON.stringify(result));`;
+    const run = Bun.spawn([process.execPath, "-e", script], { env: { ...process.env, PATH: `${root}:/usr/bin:/bin` }, stdout: "pipe", stderr: "inherit" });
+    const result = JSON.parse(await new Response(run.stdout).text());
+    expect(result).toMatchObject({ exit_code: 0, group_absent: true, survivors: [], confirmed: true });
+    expect(result.unattributed).toBeUndefined();
+    await Promise.race([helper.exited, Bun.sleep(1000)]);
+    expect(helper.signalCode).toBe("SIGTERM");
+  } finally { helper.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
+});
+
 // On macOS cleanup signals only the client's process group. Whatever else may be the client's is named instead (#186).
 const darwin = process.platform === "darwin" ? test : test.skip;
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -204,6 +226,12 @@ for (const [name, secret] of [["has the marker in its environment", undefined], 
     } finally { bystander.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
   });
 
+test("a process missing from one of two listings is still listed, once", async () => {
+  const { listedTwice } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
+  const listings = [[1, 2], [2, 3]];
+  expect(listedTwice(() => listings.shift()!)).toEqual([1, 2, 3]);
+});
+
 test("a scan counts only when it read every process it listed", async () => {
   const { collectProcesses } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
   const process = (pid: number) => ({ pid, ppid: 1, unique: BigInt(pid), coalition: 7n });
@@ -257,4 +285,6 @@ test("only a complete last scan that names nothing clears cleanup, and a failed 
   expect(await settle([[five], []])).toEqual([]);
   expect(await settle([[five], "unavailable", []])).toBe("unavailable");
   expect(await settle([[five], []], -1)).toEqual([five]);
+  // The window passes while it waits for the next scan.
+  expect(await settle([[five], []], 5)).toEqual([five]);
 });
