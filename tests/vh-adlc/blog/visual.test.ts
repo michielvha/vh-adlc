@@ -36,6 +36,12 @@ describe("F-01: body words and treatment placement", () => {
     expect(visual.bodyWords("- One.\n  - Nested.\n  ---\n")).toBe(2);
   });
 
+  test("an indented heading and one inside a list item are not body prose", () => {
+    expect(visual.bodyWords(`  ## Heading only\n\n${words(797)}\n`)).toBe(797);
+    expect(visual.bodyWords("- One.\n\n  ## In the item\n- # As the item\n")).toBe(1);
+    expect(visual.skeleton("  ## Title\n\nBody.\n")).toBe(visual.skeleton("## Title\n\nBody.\n"));
+  });
+
   test("list text still counts, and a rule under a list item is no heading", () => {
     expect(visual.bodyWords("- one two\n1. three")).toBe(3);
     expect(visual.bodyWords("It was in\n2024. A good year.")).toBe(7);
@@ -63,6 +69,7 @@ describe("F-01: body words and treatment placement", () => {
     expect(placed("1.\tBefore item.\n\n    Its second paragraph.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  ---\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  ---\nBefore text.", "After text.")).toEqual([true, true]);
+    expect(placed("  ## Heading only", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.", "1. After item.")).toEqual([false, false]);
     expect(placed("- Before item\non a second line.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
@@ -101,6 +108,10 @@ describe("F-03: alt text of figures with several images", () => {
     expect(added(figure(`${first}\n<!-- <img src="asset-2.png"> -->`))).toBe(true);
     expect(added(`<figure>\n${first}\n<figcaption title="Example: <img>">The plan screen</figcaption>\n</figure>`)).toBe(true);
     expect(added(`<figure>\n${first}\n<figcaption title="a > b"></figcaption>\n</figure>`)).toBe(false);
+    expect(added(`<figure>\n${first}\n<!-- <figcaption>Screen</figcaption> -->\n</figure>`)).toBe(false);
+    expect(added(`<figure>\n<img src="asset-1.png" alt="First" title="<figcaption>Screen</figcaption>">\n</figure>`)).toBe(false);
+    expect(added(figure(first, "<!-- later -->"))).toBe(false);
+    expect(added(figure(first, "The <em>plan</em> screen"))).toBe(true);
     expect(added(figure(first, ""))).toBe(false);
     expect(added(figure(`<picture>\n<source srcset="asset-1.webp 2x">\n${first}\n</picture>`))).toBe(true);
   });

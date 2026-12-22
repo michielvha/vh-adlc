@@ -54,8 +54,8 @@ Not part of this task: the nineteen native scenarios, which #232 also asks for. 
 - Repair commit, the child of `920ff4e4`: the same command gives 70 pass, 0 fail. The review fixes add cases, recorded
   under each review. `visual.test.ts` passes ten times in a row (`--rerun-each=10`).
 - Typecheck with TypeScript 5.9.3, `strict` and `noUnusedLocals`: no errors.
-- After R-7, the block parser was compared with Bun's Markdown renderer on 200,000 random combinations of 2 to 8 paragraph,
-  list, rule and underline lines with nested items, leaving out inputs that render indented code or start with `---`. The word count and
+- After R-8, the block parser was compared with Bun's Markdown renderer on 200,000 random combinations of 2 to 8 paragraph,
+  list, rule, heading and underline lines with nested items, leaving out inputs that render indented code or start with `---`. The word count and
   whether a paragraph exists agree on every one. Before the nested lines were added, an empty list
   item among the lines made about 2% differ, which is the case not handled.
 - `codex sandbox` (codex-cli 0.179.0, macOS) with the runner's settings wrote to a `TMPDIR` beside the project. A write to
@@ -260,6 +260,34 @@ PROPOSAL: Respect quoted attribute boundaries when identifying image elements an
 Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `b6f8ffbf` (2 tests
 failed). The parser now tracks each open list item, and tags are found by scanning every tag with its quoted attributes, the
 caption's included. The required test command gives 73 pass, 0 fail, and the typecheck reports no errors.
+
+### R-8
+
+Target: `44d4b4171df0910e29581f519b88ed83e6f48973`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-25-16-01a29bff-19ab-7572-b766-e1e4344993b3.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:160-200`, R-64 F-01  
+EVIDENCE: `bodyWords` counts an indented `## Heading only` followed by 797 prose words as 800 words. Both placement predicates also accept a figure between that heading and a paragraph. Bun's Markdown renderer confirms the first block is a heading.  
+PROPOSAL: Recognize valid indented ATX headings and add regressions for word count and treatment placement.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:329-331`, R-64 F-03  
+EVIDENCE: `addedImagesDescribed` accepts a figure with two correctly described images whose only caption is `<!-- <figcaption>Screen</figcaption> -->`. It also accepts caption markup appearing solely inside an image's `title` attribute. Neither figure has a rendered caption.  
+PROPOSAL: Apply the comment-aware and attribute-aware tag scanner to captions and add regressions for both cases.
+```
+
+Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `44d4b417` (3 tests
+failed). A `#` heading is found at any valid indentation and inside list items, and the caption is read with the same tag
+scanner as the images. The required test command gives 74 pass, 0 fail, and the typecheck reports no errors.
 
 ## State
 

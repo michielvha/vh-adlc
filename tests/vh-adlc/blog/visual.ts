@@ -106,6 +106,7 @@ const QUOTE_OPEN = /^\s*<blockquote\b[^>]*class="[^"]*\bpull-quote\b/i;
 const QUOTE_CLOSE = /<\/blockquote>/i;
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
+const ATX_HEADING = /^ {0,3}#{1,6}(?:\s|$)/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
 /** The items that can start right under text of the same container; "2024. was" there is wrapped text. */
 const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])[ \t]/;
@@ -142,6 +143,7 @@ export function blocks(article: string): Block[] {
     }
   }
   const take = (kind: Block["kind"], close: (line: string, index: number) => boolean) => {
+    leaveItems(indent(lines[i]));
     const start = i;
     while (i < lines.length && !close(lines[i], i - start)) i++;
     out.push({ kind, lines: lines.slice(start, Math.min(i + 1, lines.length)) });
@@ -152,18 +154,18 @@ export function blocks(article: string): Block[] {
     const previous = out.at(-1);
     const continues = previous?.kind === "prose" && previous.text !== "rule";
     if (line.trim() && !continues) leaveItems(indent(line));
+    const width = indent(line), inner = items.at(-1) ?? 0;
+    // The line's own indentation inside the innermost item that holds it.
+    const local = columns(line).slice(items.findLast((n) => n <= width) ?? 0);
     const fence = line.match(/^\s*(```+|~~~+)/);
     if (fence) take("code", (l, n) => n > 0 && l.trim().startsWith(fence[1]));
     else if (FIGURE_OPEN.test(line)) take("figure", (l) => FIGURE_CLOSE.test(l));
     else if (QUOTE_OPEN.test(line)) take("quote", (l) => QUOTE_CLOSE.test(l));
-    else if (/^#{1,6}\s/.test(line)) { out.push({ kind: "heading", lines: [line] }); i++; }
+    else if (ATX_HEADING.test(local)) { leaveItems(width); out.push({ kind: "heading", lines: [line] }); i++; }
     else if (/^:::/.test(line)) { out.push({ kind: "directive", lines: [line] }); i++; }
     else if (!line.trim()) { out.push({ kind: "blank", lines: [line] }); i++; }
     else if (/^\s*</.test(line) || /^\s*!\[/.test(line) || /^\s*>/.test(line)) { out.push({ kind: "other", lines: [line] }); i++; }
     else {
-      const width = indent(line), inner = items.at(-1) ?? 0;
-      // The line's own indentation inside the innermost item that holds it.
-      const local = columns(line).slice(items.findLast((n) => n <= width) ?? 0);
       if (continues && width >= inner && SETEXT_UNDERLINE.test(local)) {
         // The underline turns the paragraph above it into a heading, from the item's first line when it is in a list.
         let start = out.length - 1;
@@ -179,7 +181,8 @@ export function blocks(article: string): Block[] {
           leaveItems(width);
           items.push(itemIndent(line));
         }
-        out.push({ kind: "prose", lines: [line], text: item ? "item" : items.length ? "list" : "paragraph" });
+        if (item && ATX_HEADING.test(columns(line).slice(itemIndent(line)))) out.push({ kind: "heading", lines: [line] });
+        else out.push({ kind: "prose", lines: [line], text: item ? "item" : items.length ? "list" : "paragraph" });
       }
       i++;
     }
@@ -189,8 +192,8 @@ export function blocks(article: string): Block[] {
 
 /** A heading block's level and text, in the `#` form or the underlined Setext form. */
 export function heading(block: Block): { level: number; text: string } {
-  const marks = block.lines[0].match(/^(#{1,6})\s+(.*)$/s);
-  if (marks && block.lines.length === 1) return { level: marks[1].length, text: marks[2] };
+  const marks = block.lines[0].match(/^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)?(#{1,6})(?:\s+(.*))?$/s);
+  if (marks && block.lines.length === 1) return { level: marks[1].length, text: marks[2] ?? "" };
   return { level: block.lines.at(-1)?.includes("=") ? 1 : 2, text: block.lines.slice(0, -1).join(" ") };
 }
 
@@ -247,11 +250,18 @@ const attrValue = (tag: string, name: string) => {
   const found = [...tag.replace(/^<\w+/, "").matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
   return found ? (found[2] ?? found[3] ?? found[4] ?? "") : null;
 };
-/** The rest of a tag after its name; a `>` inside a quoted value does not end it. */
-const TAG_REST = `(?:"[^"]*"|'[^']*'|[^>"'])*>`;
-/** The tags with one of these names, outside comments and outside the attributes of other tags. */
-const tags = (text: string, ...names: string[]) =>
-  [...text.matchAll(new RegExp(`<!--[\\s\\S]*?-->|</?([a-z][\\w-]*)${TAG_REST}`, "gi"))].filter((m) => !m[0].startsWith("</") && names.includes(m[1]?.toLowerCase())).map((m) => m[0]);
+/** A comment or a whole tag, so markup inside a comment or a quoted attribute is not taken for a tag of its own. */
+const MARKUP = /<!--[\s\S]*?-->|<(\/?[a-z][\w-]*)(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
+/** The opening tags with one of these names. */
+const tags = (text: string, ...names: string[]) => [...text.matchAll(MARKUP)].filter((m) => names.includes(m[1]?.toLowerCase())).map((m) => m[0]);
+/** The text of a figure's caption, or null when it has none. */
+function captionText(text: string): string | null {
+  const found = [...text.matchAll(MARKUP)];
+  const open = found.findIndex((m) => m[1]?.toLowerCase() === "figcaption");
+  const close = found.find((m, n) => n > open && m[1]?.toLowerCase() === "/figcaption");
+  if (open < 0 || !close) return null;
+  return fold(text.slice(found[open].index + found[open][0].length, close.index).replace(MARKUP, ""));
+}
 
 /** Every source in declared image markup, with srcset split and descriptors dropped. */
 export function declaredSources(article: string): string[] {
@@ -322,8 +332,7 @@ export function figures(article: string): Figure[] {
   return blocks(article).filter((b) => b.kind === "figure").map((b) => {
     const text = b.lines.join("\n");
     const alts = tags(text, "img").map((img) => attrValue(img, "alt")?.trim() ?? "");
-    const caption = text.match(new RegExp(`<figcaption\\b${TAG_REST}([\\s\\S]*?)</figcaption>`, "i"))?.[1];
-    return { sources: declaredSources(text), alt: alts.length && alts.every(Boolean) ? alts.join(" | ") : null, caption: caption === undefined ? null : fold(caption.replace(/<[^>]+>/g, "")) };
+    return { sources: declaredSources(text), alt: alts.length && alts.every(Boolean) ? alts.join(" | ") : null, caption: captionText(text) };
   });
 }
 
