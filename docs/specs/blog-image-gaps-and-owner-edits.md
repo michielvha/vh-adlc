@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 0e7ecfce after advisory review R-1; tasks planned; ready to build."
+status: in-progress
+status_description: "Being implemented on feat/blog-image-gaps-and-owner-edits."
 issue: https://github.com/michielvha/vh-adlc/issues/204
+branch: feat/blog-image-gaps-and-owner-edits
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
 covers:
   - plugins/vh-adlc/references/blog.md
