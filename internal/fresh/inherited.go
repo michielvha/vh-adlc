@@ -19,8 +19,8 @@ const noLazyFetchMajor, noLazyFetchMinor = 2, 45
 // offCleanMerge returns the paths where HEAD is not the clean merge of the
 // reviewed commit and the default-branch commit HEAD contains: paths whose
 // mode or content differs from that merge, and paths the merge has a conflict
-// in. A path that is gone at HEAD is in the list unless its content is known to
-// have ended up as that merge has it. A covered path outside the list changed
+// in. A path that is gone at HEAD is in the list too, unless HEAD is that
+// clean merge in full, apart from the feature document. A covered path outside the list changed
 // only because the default branch changed it. ok is false when the comparison does not apply, and every change
 // since the reviewed commit then counts.
 func (c *computer) offCleanMerge(reviewed string) (paths []string, ok bool) {
@@ -66,41 +66,21 @@ func (c *computer) offCleanMerge(reviewed string) (paths []string, ok bool) {
 	if !merge.conflict && len(gone) == 0 {
 		return merge.off, true
 	}
-	// Without rename detection, a file the feature changed and the default
-	// branch renamed conflicts at its old path.
-	unrenamed, ok := c.offMerge(g, append(options, "-c", "merge.renames=false"), reviewed, merged)
-	if !ok {
-		return nil, false
-	}
-	base, err := g.Output(c.ctx, "merge-base", "--all", reviewed, merged)
-	if err != nil {
-		return nil, false
-	}
-	if merge.conflict || strings.Contains(base, "\n") {
+	if merge.conflict {
 		// Git names a conflict in a renamed file at its new path only, so next
-		// to any conflict nothing is known about a path that is gone. Several
-		// bases leave no single diff that shows what the merge saw as renamed.
-		return slices.Concat(merge.off, unrenamed.off, gitcmd.SplitZ(gone)), true
-	}
-	renames, err := g.Run(c.ctx, "diff", "--name-status", "-z", "-M", "-l0", "--diff-filter=R", base, merged)
-	if err != nil {
-		return nil, false
-	}
-	movedTo := map[string]string{}
-	for r := range slices.Chunk(gitcmd.SplitZ(renames), 3) { // status, old path, new path
-		if len(r) != 3 {
+		// to any conflict nothing is known about a path that is gone. Without
+		// rename detection the conflict shows at the path main changed.
+		unrenamed, ok := c.offMerge(g, append(options, "-c", "merge.renames=false"), reviewed, merged)
+		if !ok {
 			return nil, false
 		}
-		movedTo[r[1]] = r[2]
+		return slices.Concat(merge.off, unrenamed.off, gitcmd.SplitZ(gone)), true
 	}
-	for _, p := range gitcmd.SplitZ(gone) {
-		// The content of a moved file lives on at its new path, covered or not.
-		// When Git names no such path, the feature's own content must not have
-		// been in the file.
-		to, moved := movedTo[p]
-		if moved && slices.Contains(merge.off, to) || !moved && slices.Contains(unrenamed.off, p) {
-			merge.off = append(merge.off, p)
-		}
+	// The content of a file that is gone may live on under any other path, and
+	// which one is a guess. It is accounted for only while the feature's side
+	// changed nothing at all, covered or not, except the feature document.
+	if slices.ContainsFunc(merge.off, func(p string) bool { return p != c.d.Path }) {
+		return append(merge.off, gitcmd.SplitZ(gone)...), true
 	}
 	return merge.off, true
 }

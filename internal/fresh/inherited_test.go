@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/michielvha/vh-adlc/internal/doc"
 	"github.com/michielvha/vh-adlc/internal/gitcmd"
 	"github.com/michielvha/vh-adlc/internal/report"
 	"github.com/michielvha/vh-adlc/internal/rules"
@@ -68,7 +69,11 @@ func (f *fixture) mergeEdited(ref string, edit func()) {
 	f.t.Helper()
 	// The strategy option keeps a conflicting merge from failing the helper;
 	// edit then writes the resolution under test.
-	f.repo.Git("merge", "-q", "--no-ff", "--no-commit", "-X", "ours", ref)
+	cmd := exec.Command("git", "merge", "-q", "--no-ff", "--no-commit", "-X", "ours", ref)
+	cmd.Dir, cmd.Env = f.repo.Dir, testrepo.Env(f.repo.Home)
+	if out, err := cmd.CombinedOutput(); err != nil && !strings.Contains(string(out), "CONFLICT (modify/delete)") {
+		f.t.Fatalf("git merge %s: %v\n%s", ref, err, out)
+	}
 	edit()
 	f.repo.Commit("merge " + ref)
 }
@@ -151,7 +156,7 @@ func TestInheritedChanges(t *testing.T) {
 	t.Run("a submodule main moved, hidden by configuration", func(t *testing.T) {
 		f := diverged(t)
 		f.repo.Git("config", "diff.ignoreSubmodules", "all")
-		f.mainSubmodule("1")
+		f.mainSubmodule("src/sub", "1")
 		f.merge("main")
 		wantPaths(t, f, nil, []string{bothPath, mainPath, "src/sub"})
 	})
@@ -287,7 +292,82 @@ func TestFeatureSideChanges(t *testing.T) {
 				f.repo.Write("archive/dir/new.go", "package dir // later\n")
 				f.repo.Commit("feature work on the moved file")
 			},
-			stale: []string{"src/dir/new.go"}, inherited: []string{"src/dir/old.go"},
+			stale: []string{"src/dir/new.go", "src/dir/old.go"}, inherited: []string{},
+		},
+		// Git follows main's rename and then the feature's directory rename, so the
+		// file ends at a path neither side gave it.
+		"later edit to a file moved by both sides": {
+			change: func(f *fixture) {
+				f.repo.Git("config", "merge.directoryRenames", "true")
+				f.onMain(func() {
+					f.repo.Write("old/x", "x\n")
+					f.repo.Write("old/y", "y\n")
+				})
+				f.merge("main")
+				f.repo.Write("new/keep", "")
+				f.repo.Git("mv", "old/x", "old/y", "new/")
+				f.repo.Commit("move a directory")
+				f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+				f.repo.Commit("record the review")
+				f.onMain(func() { f.repo.Git("mv", mainPath, "old/main.go") })
+				f.merge("main")
+				f.repo.Write("new/main.go", lines(map[int]string{5: "later", 9: "main"}))
+				f.repo.Commit("feature work on the moved file")
+			},
+			stale: []string{mainPath}, inherited: []string{},
+		},
+		"later change to a submodule main renamed out of covers, hidden by configuration": {
+			change: func(f *fixture) {
+				f.repo.Git("config", "diff.ignoreSubmodules", "all")
+				f.mainSubmodule("src/sub", "1")
+				f.merge("main")
+				f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+				f.repo.Git("commit", "-q", "-m", "record the review", "--", docPath)
+				f.repo.Git("switch", "-q", "main")
+				f.repo.Git("rm", "-q", "--cached", "src/sub")
+				f.submodule("archive/sub", "1")
+				f.repo.Git("push", "-q", "origin", "main")
+				f.repo.Git("switch", "-q", "feat")
+				f.repo.Git("merge", "-q", "--no-ff", "-m", "merge main", "main")
+				f.submodule("archive/sub", "2")
+			},
+			stale: []string{"src/sub"}, inherited: []string{},
+		},
+		// Main moved the file and later deleted it, but the feature kept its own
+		// edited copy at the new path.
+		"edited copy kept of a file main moved and then deleted": {
+			change: func(f *fixture) {
+				f.onMain(func() {
+					f.repo.Write("archive/keep", "")
+					f.repo.Git("mv", mainPath, "archive/main.go")
+				})
+				f.merge("main")
+				f.repo.Write("archive/main.go", lines(map[int]string{5: "later", 9: "main"}))
+				f.repo.Commit("feature work on the moved file")
+				f.onMain(func() { f.repo.Remove("archive/main.go") })
+				f.mergeEdited("main", func() {
+					f.repo.Write("archive/main.go", lines(map[int]string{5: "later", 9: "main"}))
+				})
+			},
+			stale: []string{mainPath}, inherited: []string{bothPath},
+		},
+		// The file main moved lands on an equal file the feature already had.
+		"later edit to a moved file that matched an existing one": {
+			change: func(f *fixture) {
+				f.merge("main")
+				f.repo.Write("archive/main.go", lines(map[int]string{9: "main"}))
+				f.repo.Commit("add an uncovered copy")
+				f.review("R-3", rules.KindImplementation, f.repo.Git("rev-parse", "--short=7", "HEAD"))
+				f.repo.Commit("record the review")
+				f.onMain(func() {
+					f.repo.Write("archive/keep", "")
+					f.repo.Git("mv", mainPath, "archive/main.go")
+				})
+				f.merge("main")
+				f.repo.Write("archive/main.go", lines(map[int]string{5: "later", 9: "main"}))
+				f.repo.Commit("feature work on the moved file")
+			},
+			stale: []string{mainPath}, inherited: []string{},
 		},
 		"later edit to a changed file main renamed out of covers": {
 			change:    editRenamed(bothPath, map[int]string{1: "feature", 5: "later", 9: "main"}),
@@ -302,16 +382,16 @@ func TestFeatureSideChanges(t *testing.T) {
 		"submodule moved after the merge, hidden by configuration": {
 			change: func(f *fixture) {
 				f.repo.Git("config", "diff.ignoreSubmodules", "all")
-				f.mainSubmodule("1")
+				f.mainSubmodule("src/sub", "1")
 				f.merge("main")
-				f.submodule("2")
+				f.submodule("src/sub", "2")
 			},
 			stale: []string{"src/sub"}, inherited: []string{bothPath, mainPath},
 		},
 		"merge commit that drops main's submodule change, hidden by configuration": {
 			change: func(f *fixture) {
 				f.repo.Git("config", "diff.ignoreSubmodules", "all")
-				f.mainSubmodule("1")
+				f.mainSubmodule("src/sub", "1")
 				f.merge("main")
 				f.repo.Git("rm", "-q", "--cached", "src/sub")
 				f.repo.Git("commit", "-q", "--amend", "--no-edit")
@@ -362,18 +442,18 @@ func editRenamed(path string, edited map[int]string) func(f *fixture) {
 	}
 }
 
-// submodule commits a pointer to a made-up commit at src/sub. It bypasses
+// submodule commits a pointer to a made-up commit at path. It bypasses
 // Commit, whose git add would drop a submodule without a checkout.
-func (f *fixture) submodule(digit string) {
+func (f *fixture) submodule(path, digit string) {
 	f.t.Helper()
-	f.repo.Git("update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat(digit, 40)+",src/sub")
+	f.repo.Git("update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat(digit, 40)+","+path)
 	f.repo.Git("commit", "-q", "-m", "move the submodule")
 }
 
-func (f *fixture) mainSubmodule(digit string) {
+func (f *fixture) mainSubmodule(path, digit string) {
 	f.t.Helper()
 	f.repo.Git("switch", "-q", "main")
-	f.submodule(digit)
+	f.submodule(path, digit)
 	f.repo.Git("push", "-q", "origin", "main")
 	f.repo.Git("switch", "-q", "feat")
 }
@@ -451,7 +531,7 @@ func (f *fixture) comparison(branch string) *computer {
 	f.t.Helper()
 	return &computer{
 		ctx: f.t.Context(), g: gitcmd.Git{Dir: f.repo.Dir, Env: testrepo.Env(f.repo.Home)},
-		head: f.repo.Git("rev-parse", "HEAD"), branch: f.repo.Git("rev-parse", branch),
+		d: doc.Parse(docPath, []byte(f.text), f.r), head: f.repo.Git("rev-parse", "HEAD"), branch: f.repo.Git("rev-parse", branch),
 	}
 }
 
@@ -513,7 +593,7 @@ func TestPartialCloneFetchesNothing(t *testing.T) {
 	partial.Dir = clone
 	marker := filepath.Join(t.TempDir(), "fetched")
 	partial.Git("config", "remote.origin.uploadpack", "touch '"+marker+"'; git-upload-pack")
-	c := (&fixture{t: t, repo: &partial}).comparison("origin/main")
+	c := (&fixture{t: t, repo: &partial, r: f.r, text: f.text}).comparison("origin/main")
 	if paths, ok := c.offCleanMerge(reviewed); ok {
 		t.Errorf("paths = %q, want no comparison without the blobs", paths)
 	}
