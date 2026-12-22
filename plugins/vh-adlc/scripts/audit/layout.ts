@@ -15,7 +15,9 @@ export function boundedBody(text:string,level:number) {
 }
 function section(lines:string[],title:string) {
   const sections=[...markdownSections(lines.join("\n")).headings.values()],matches=sections.filter(row=>row.title===title);
-  if(matches.length!==1)fail();const head=matches[0],next=sections.find(row=>row.at>head.at&&row.level<=head.level);
+  if (!matches.length) throw Error(`audit ledger: missing declared Markdown heading ${JSON.stringify(title)}`);
+  if (matches.length > 1) throw Error(`audit ledger: duplicate declared Markdown heading ${JSON.stringify(title)}`);
+  const head=matches[0],next=sections.find(row=>row.at>head.at&&row.level<=head.level);
   return {...head,end:next?.at??lines.length,body:head.at+(/^ {0,3}(?:=+|-+)[ \t]*$/.test(lines[head.at+1]??"")?2:1)};
 }
 export function indexMetadata(config:Settings,finding:NewFinding,columns:string[]) {
