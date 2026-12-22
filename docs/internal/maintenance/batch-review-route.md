@@ -65,9 +65,10 @@ The batch review must cover these fixes, because no stored review does:
 
 - On macOS a leftover process keeps running until the user stops it. The pending reason gives its program and process ID.
 - A process that another program in the same terminal or app detaches during a review leaves that review pending. In the macOS session's last two measurements that was 1 of 920 and 0 of 420 quiet runs.
-- No complete Codex review has gone through this cleanup, because the Codex allowance was used up; only the start described above has. The first real review is the full test. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Main does not notice such a helper at all.
+- No complete Codex review has gone through this cleanup, because the Codex allowance was used up; only the start described above has. The first real review is the full test. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Main notices one only when the marker is visible in its command line.
 - The client's process group number could be reused by another program in the instant before cleanup signals it. Main has the same race on every platform. Outside macOS the same holds for a process ID found by the marker scan, as on main.
-- On macOS a leftover can still be missed if it is absent from both process listings of a scan. The kernel can cut a listing short when more than about 20 processes start while it is taken. Main never sees such a leftover on macOS at all.
+- On macOS a leftover can still be missed if it is absent from both process listings of a scan. The kernel can cut a listing short when more than about 20 processes start while it is taken. Main lists processes in another way, through `ps`, and notices a leftover only when the marker is visible in its command line. It misses one whose marker is only in its environment, and one that shows no marker.
+- On macOS a scan that starts within the reap window can finish just after it, because an incomplete round is taken again. If that late scan is complete and names nothing, it confirms, although an earlier scan had named a suspect. It is still a true observation that nothing was left.
 - Git metadata that disappears during a review gives an error instead of pending. No review is accepted then ([#431](https://github.com/michielvha/vh-adlc/issues/431)).
 
 ## Reviews
@@ -282,6 +283,37 @@ The orchestrator set the end point before this round: a wrong confirmation that 
 
 This reviewer has not seen the fixes.
 
+### R-5
+
+Target: `85eecabd17670d51b51f2a4073f6fa1d7c71aaf8`, run by the workstream orchestrator and limited to the changes since the R-4 target.
+Model: `gpt-6.2-sol` through the Copilot CLI, named in all 11 final model call records of its event log, as reported by the orchestrator. As with R-2, this is not a run through this repository's Codex route.
+Isolation: procedural. A private clone in Copilot's own sandbox, left unchanged. All 23 tool calls returned output. It read this record only down to the Reviews heading.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/batch-review-route.md:15,35; plugins/vh-adlc/scripts/triage/owned-process.ts:145-152,305-316; plugins/vh-adlc/scripts/triage/macos-processes.ts:76-88
+EVIDENCE: `settledSuspects` checks the deadline before calling the scanner, but the scanner can discard an incomplete round and start another after the deadline. In an independent clock-controlled check, the first scan named a suspect, the retry began at 90 with a deadline of 100, and its complete round began at 101. `settledSuspects` returned `[]`, which can confirm cleanup despite the last complete in-window scan naming a suspect.
+PROPOSAL: Keep the last suspect result unless a complete clean observation finishes within the reap window. Keep failed scans final, and add a regression test that crosses the deadline inside a scan retry.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/batch-review-route.md:68,70
+EVIDENCE: The record says main does not notice a helper that shows the marker and never sees a leftover omitted from both new listings. At `53ef6cb0`, `owned-process.ts:125-129` matches the exact marker token in `ps` command text. The new scanner also checks arguments (`macos-processes.ts:130-139`), so main can detect a helper with the marker in its arguments through a separate enumeration.
+PROPOSAL: Say that main does not detect leftovers by coalition or unreadable process details, but can detect a marker visible in `ps` command text. Do not equate omission from the new listings with omission from main's scan.
+```
+
+- F-01: no code change. It is under Known limits, by the end point set before R-4.
+- F-02: the two sentences under Known limits are corrected.
+
+The review reports no process that main would not stop, no weaker model check and no change outside macOS.
+
+## After the last review
+
+Main at `ec6183c640d66e3007c82f898000ab0c1f6cd82b` was merged after R-5, and the plugin version became 0.59.2, because main had taken 0.59.1. Of the batch's own files, only the version line in the two manifests changed after the R-5 target, and this record. In `plugins/vh-adlc`, `.vh-adlc`, `tests/vh-adlc` and `.github` the merge brought in the two version lines and `vh-adlc.lock.json`; the rest is `internal/fresh` with its command, the remote-gui plugin, and their tests and documents. None of these is a review input, so R-5 stays current. `check` and `loop/plugin-version` ran again on the merged tree: 148 pass, 0 fail.
+
 ## State
 
-Review pending: PR CI comes first, then an independent review of the final source.
+Review complete: R-5 left no finding open that needs a code change. PR CI on the final head and the owner's approval remain. The Definition is left as reviewed, so it still names main at R-5 and version 0.59.1.
