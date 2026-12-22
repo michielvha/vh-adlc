@@ -30,20 +30,28 @@ Affected paths:
 - `plugins/vh-adlc/plugin.json` and `.claude-plugin/plugin.json`, version 0.57.9 as the orchestrator assigned
 - this record
 
-Verification inputs: the files above, `plugins/vh-adlc/scripts/docs-drift/build-zip.ts`, the three `typecheck.sh` scripts
-and their `tsconfig.json` files, and `.github/workflows/ci.yml`.
+Verification inputs: the files above, and:
+
+- `.github/workflows/ci.yml` and `.github/workflows/seo-evidence.yml`
+- `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` and `zip-reader.ts`
+- `typecheck.sh`, `tsconfig.json` and every source and test file those configurations include, for docs-impact, retro,
+  docs-drift and SEO evidence. That covers `tests/vh-adlc/docs-drift/recovery.test.ts` and `trial-publication.test.ts`,
+  which the merge of main changed
+- the Go sources of `plugins/paseo-hosts` and its `.golangci.yml`
+- the focused test files named under Evidence, including `tests/vh-adlc/check.test.ts`, which the merge also changed
 
 Proposed change: apply each update, tidy `go.sum`, accept a null exit code in `aclProblem`, rebuild the ZIP reader and set
 the plugin version.
 
 Required checks:
 
-- in `plugins/paseo-hosts`: build, `go vet`, golangci-lint v2.15.0, `go mod tidy -diff`, and `go test -race` with no
-  failure that main does not have on the same host
+- in `plugins/paseo-hosts`: build, `go vet`, golangci-lint v2.15.0, `go mod tidy -diff`, `go test -race` with no failure
+  that main does not have on the same host, and `govulncheck ./...` with no finding in a required module
 - the typecheck of docs-impact, retro, docs-drift and SEO evidence, with TypeScript 7.1.2 and Bun 1.5.0
 - `bun plugins/vh-adlc/scripts/docs-drift/build-zip.ts --check`
+- `actionlint` on the three changed workflow files
 - the focused tests listed under Evidence
-- CI on the final head, on Linux and macOS, before merge
+- CI on Linux and macOS at the commit that holds the final source, and again on the final head before merge
 
 ## Evidence
 
@@ -71,24 +79,76 @@ Release notes against use:
   source change.
 - websocket 1.8.16 and 1.8.17 change close codes, close reasons and failed handshakes. This module calls only `Dial`,
   `Accept` (in a test), `SetReadLimit`, `Read`, `Write` and `CloseNow`.
-- logger 0.1.1 to 0.1.3 change only that repository's CI workflow.
+- logger v0.1.0 to v0.1.3 changes only that repository's CI workflow.
 
-Checks:
+Checks at `8254cf0fb073468e84c7feb1ce5543b2d0be1573`, which holds the final source. Later commits change only this record.
 
-- Every changed lockfile entry has the integrity hash Renovate recorded.
+CI [run 50972045486](https://github.com/michielvha/vh-adlc/actions/runs/50972045486) passed in every job: `verify`, `checker`
+(the full plugin suite on Linux), `checker-macos`, `remote-gui`, `paseo-hosts` and `version`. The SEO evidence
+[run 50972044976](https://github.com/michielvha/vh-adlc/actions/runs/50972044976) passed too.
+
+Locally, from a clean tree with Bun 1.5.0:
+
 - The four typechecks pass and the ZIP reader is byte-identical.
-- Under Bun 1.5.0, `archive`, `examples`, `run-directory`, `retro/save`, `ensure`, `maintenance/collection`, `check` and
-  `tests/paseo-hosts` pass. `tests/paseo-hosts` needs GNU coreutils on PATH on macOS, because its script calls `chmod --`.
+- 374 focused tests pass and none fail: `check`, `audit/ledger`, `docs-drift/archive`, `docs-drift/examples`,
+  `docs-drift/run-directory`, `retro/save`, `ensure`, `maintenance/collection` and `tests/paseo-hosts`. GNU coreutils was on
+  PATH, because the paseo-hosts script calls `chmod --`.
 - The 34 github-app-registration tests pass.
+- `actionlint` 1.7.12 reports nothing on the three workflow files.
 - In `plugins/paseo-hosts`, build, vet, lint and tidy pass. `go test -race` with a resolved temp path fails only
-  `TestCallPastItsDeadlineTimesOut`, which fails the same way on main on this host.
+  `TestCallPastItsDeadlineTimesOut`. The same command at the task base fails the same way, and the test passes in Linux CI.
+- `govulncheck` 1.11.0 exits 3 with the host's Go 1.27.4: GO-2026-7038, GO-2026-7049, GO-2026-7051 and GO-2026-7052, all in the
+  Go standard library and fixed in 1.27.5. It finds nothing in the required modules. With `GOTOOLCHAIN=go1.27.5` it reports
+  no vulnerabilities. This task doesn't change the Go version, so that update is separate work.
 
-Not run locally: the full plugin suite, the remote-gui suite and the Linux checks. PR CI covers them.
+Every changed lockfile entry has the integrity hash Renovate recorded.
+
+One local run also started `docs-drift/trial-publication`, which CI leaves out on macOS. Seven tests failed before the run was
+stopped: one on the macOS path length limit, four at their time limits, and two that were not diagnosed. It was not
+compared with main on this host. The full suite, including that file, passed in the Linux checker above.
 
 ## Reviews
 
-Pending.
+### R-1
+
+Target: `8254cf0fb073468e84c7feb1ce5543b2d0be1573`.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural. Operator run in a private clone: `codex exec -m gpt-6.2-sol -s workspace-write`, with
+`references/maintenance-review.md` and the dispatch inputs as the prompt. The clone was unchanged afterwards.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Maintenance record, Evidence, lines 80–84
+EVIDENCE: Independent verification at `8254cf0f` produced 275 passing and nine failing focused tests. The empty-cache Paseo package test also failed because `proxy.golang.org` could not resolve. Sandbox restrictions prevented localhost binding and process inspection. The example collection, ACL and Go race failures also reproduced on main. These results leave required checks unverified.
+PROPOSAL: Obtain exact-commit execution evidence for the affected checks in an environment that supports their prerequisites. Require passing final-head CI before merge.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Maintenance record, Definition, lines 33–34, and Evidence, lines 76–84
+EVIDENCE: The verification inputs omit focused test files and sources included by the typecheck configurations. The main merge changed `check.test.ts`, `recovery.test.ts` and `trial-publication.test.ts`. The recorded execution claims identify no tested commit, so their freshness cannot be established.
+PROPOSAL: Complete the verification input inventory and bind each executed check to its actual commit. Obtain renewed review of the completed Definition.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: Maintenance record, Required checks
+EVIDENCE: The resolved Go convention requires `govulncheck ./...` for affected modules. The GitHub Actions convention requires `actionlint` for workflows and examples. Neither check has recorded execution evidence, and neither executable was available in the review environment.
+PROPOSAL: Run both applicable checks using the repository's approved tool versions and retain their results.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: nit
+WHERE: Maintenance record, line 74
+EVIDENCE: The logger dependency changes from `v0.1.0` to `v0.1.3`, as shown by `git diff origin/main...HEAD -- plugins/paseo-hosts/go.mod`. Comparing the cached module versions confirms that only their CI workflow differs.
+PROPOSAL: Correct the starting version to `0.1.0`.
+```
+
+After R-1: the evidence above answers F-01 and F-03. The Definition's inputs and checks are complete for F-02, and each result
+names its commit. F-04's wording is corrected.
 
 ## State
 
-Review pending.
+Review pending: the Definition changed after R-1.
