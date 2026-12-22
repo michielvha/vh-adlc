@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Being implemented on feat/content-discoverability."
+status: complete
+status_description: "All four criteria met; implementation review R-3 is clean. Ready to ship."
 issue: https://github.com/michielvha/vh-adlc/issues/382
 branch: feat/content-discoverability
 goal: "An adopter can map useful answers to reader questions and improve the discoverability of technical articles using evidence and existing editorial and SEO workflows."
