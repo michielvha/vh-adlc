@@ -326,7 +326,23 @@ PROPOSAL: Record the new review and commit-specific typecheck evidence before de
 Disposition: resolved by the commit that stores this review, which records this review and the typecheck at `4859a679`. That
 commit changes only this record.
 
+### R-11
+
+Target: `3cbd55e774f056739bed90ce8a98aa9d5e7edb12`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-54-15-01a29c19-9fa8-7033-b297-2b4e5679674b.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+NO FINDINGS
+```
+
+This review confirms that R-10's finding is resolved. It ran on the PR head, and is stored after the merge.
+
 ## State
 
-R-10 is current for the code; its one finding was about this record and is resolved. PR CI is the one required check still to be observed; its result is reported on the PR.
+Locally complete. R-11 is current and has no findings, and every required check was observed. PR CI passed on `3cbd55e7`
+([run 50973844277](https://github.com/michielvha/vh-adlc/actions/runs/50973844277); Linux full suite 5147 pass, 0 fail, 30
+skip). [PR #394](https://github.com/michielvha/vh-adlc/pull/394) merged as `3e463ed7`.
 #232 stays open for the nineteen native scenarios, which were not rerun.
