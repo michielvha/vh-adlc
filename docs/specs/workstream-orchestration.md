@@ -88,6 +88,15 @@ and Q29. Acceptance
 authorizes the plugin edits, tests and docs rows on a feature branch and one PR; merging and releasing
 need the owner's separate approval.
 
+Outcome, added on 2026-12-22: the owner accepted the document at R-7 and sent its open findings to
+follow-up; the safeguard from R-7 F-01 went into the reference during the build. Drift re-review R-8 left
+the acceptance standing. Implementation review R-9 found all 16 criteria met at `4221d175`, from the package
+tests and the reviewer's written procedures; no live host run was part of that proof. Later documents
+replaced some of the rules above. [Session hygiene](orchestration-session-hygiene.md) replaced S-30 and
+S-45, so a stale sub-session is suspended without a batched archive approval, and only a replaced stale
+orchestrator still needs one. The [clean-up and batch rules](orchestration-cleanup-rules.md) replaced S-50,
+which now names `scripts/host/remote-control.sh`.
+
 ### Owner decisions
 
 All answered on 2026-11-23 and relayed by the orchestrating session; each was the recommended option.
@@ -584,6 +593,8 @@ plugin removes the skill and nothing else.
       files that fail with the same counts on `origin/main` (Linux-only Bubblewrap, `/proc`, GNU sed and
       path-length cases), apart from one closure-worker timeout under shard load that passed alone (27
       pass, 0 fail).
+      Note, 2026-12-22: the 0.31.0 bump became 0.32.0 after main was merged in, and 0.32.0 is what
+      `4221d175` carries (R-9 F-01).
 - [x] T4 Add `plugins/vh-adlc/skills/vh-adlc-orchestrate/SKILL.md` and, since the authority row
       names that file, the request-to-orchestrate row in `plugins/vh-adlc/references/authority.md` with
       exactly S-02's four writes. Add the coordination kind and the row test, which must fail when any

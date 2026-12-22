@@ -226,7 +226,8 @@ old text in the next release.
       Evidence: the same command before the guide changed: 121 pass, 4 fail: the pinned-section check, the new clean-up statement check and the Close-out pin fail on the old guide text; the fourth is the version check.
 - [x] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)
       Evidence: the same command with the guide changed: 124 pass, 1 fail, the version check T6 answers.
-- [ ] T5 `docs/specs/workstream-orchestration.md` - the outcome note in the Owner summary and the 0.32.0 note under T1; `git diff origin/main` on that file shows additions only, in those two places (AC-03)
+- [x] T5 `docs/specs/workstream-orchestration.md` - the outcome note in the Owner summary and the 0.32.0 note under T1; `git diff origin/main` on that file shows additions only, in those two places (AC-03)
+      Evidence: `git diff --stat origin/main -- docs/specs/workstream-orchestration.md`: 11 insertions, 0 deletions, at the end of the Owner summary and under T1. `vh-adlc lint` on that file passes.
 - [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both at 0.59.0; the manifest and version-change checks pass with `origin/main` fetched (AC-04)
 
 ## Open Questions
