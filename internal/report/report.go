@@ -61,7 +61,7 @@ type Finding struct {
 	Line    int    `json:"line"`
 }
 
-// Knowledge is the resolved docs revision a command worked from.
+// Knowledge is the resolved conventions source a command worked from.
 type Knowledge struct {
 	Revision    string   `json:"revision"`
 	Source      string   `json:"source"`
@@ -70,6 +70,8 @@ type Knowledge struct {
 	RulesSchema int      `json:"rules_schema"`
 	FeatureRoot string   `json:"feature_root"`
 	LocalFormat bool     `json:"local_format"`
+	// ConventionsRepository is the owner/repo the revision belongs to.
+	ConventionsRepository string `json:"conventions_repository"`
 }
 
 // Report is the one object a command prints.

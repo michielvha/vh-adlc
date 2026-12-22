@@ -25,6 +25,10 @@ import (
 // StandardPage is the docs page that holds the rules block. It is always read.
 const StandardPage = "conventions/feature-documents.md"
 
+// defaultRepository holds the conventions of a repository that declares no
+// conventions source of its own.
+const defaultRepository = "vhco-pro/docs"
+
 // BaseURL is the host pages are read from. Only tests replace it; no flag or
 // environment variable can point the binary elsewhere.
 var BaseURL = "https://raw.githubusercontent.com"
@@ -176,7 +180,7 @@ func pin(root, pluginPin string) (report.Knowledge, []report.Finding) {
 		}
 	}
 	if len(refs) == 0 {
-		return report.Knowledge{Revision: pluginPin, Source: "plugin"}, nil
+		return report.Knowledge{Revision: pluginPin, Source: "plugin", ConventionsRepository: defaultRepository}, nil
 	}
 	keys := make([]string, 0, len(refs))
 	for k := range refs {
@@ -193,7 +197,7 @@ func pin(root, pluginPin string) (report.Knowledge, []report.Finding) {
 	if !fullSHA.MatchString(keys[0]) {
 		return report.Knowledge{}, []report.Finding{{Code: report.CodeInvalidPin, Message: fmt.Sprintf("the repository pins vhco-pro/docs at %q (%s), which is not a full 40-character SHA", keys[0], strings.Join(refs[keys[0]], ", "))}}
 	}
-	return report.Knowledge{Revision: keys[0], Source: "repository", PinFiles: files}, nil
+	return report.Knowledge{Revision: keys[0], Source: "repository", PinFiles: files, ConventionsRepository: defaultRepository}, nil
 }
 
 type fetchStatus int
