@@ -398,6 +398,7 @@ printf '%s\\n' '{"type":"turn.completed"}'
     ["another model", approval("some-other-helper")],
     ["the reviewer's own model", approval("gpt-6.2-sol")],
     ["no model", { type: "event_msg", payload: { type: "raw_response_completed", guardian: { parent_turn_id: "t1" } } }],
+    ...[null, false, 0, ""].map(guardian => [`the malformed value ${JSON.stringify(guardian)}`, { type: "event_msg", payload: { type: "raw_response_completed", guardian } }] as const),
     ["both type names in one field", { type: "event_msg raw_response_completed", payload: { guardian: { model: "codex-auto-review" } } }],
   ] as const)
     test(`an approval helper's record with ${name} is not one the route knows, so nothing is attested`, () => {

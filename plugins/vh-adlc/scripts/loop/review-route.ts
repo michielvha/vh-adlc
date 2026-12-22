@@ -384,7 +384,7 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
     // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
     const helper = entry.type === "event_msg" && payload?.type === "raw_response_completed" && payload.guardian?.model === "codex-auto-review";
-    if (payload?.guardian && !helper) return refuse(`the Codex session log holds an approval helper's record the route does not know, in ${record}`);
+    if (payload && typeof payload === "object" && "guardian" in payload && !helper) return refuse(`the Codex session log holds an approval helper's record the route does not know, in ${record}`);
     const collect = (value: unknown) => {
       if (!value || typeof value !== "object") return;
       for (const [key, inner] of Object.entries(value)) {
