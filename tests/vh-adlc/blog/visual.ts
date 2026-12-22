@@ -264,6 +264,15 @@ export function figures(article: string): Figure[] {
   });
 }
 
+/** True when the figure has alt text and a caption. */
+export const described = (f: Figure) => !!f.alt?.trim() && !!f.caption?.trim();
+
+/** True when every figure the original did not hold has alt text and a caption. */
+export function addedImagesDescribed(original: string, revised: string): boolean {
+  const before = new Set(figures(original).map((f) => JSON.stringify(f)));
+  return figures(revised).filter((f) => !before.has(JSON.stringify(f))).every(described);
+}
+
 // ---- Quotes ----
 
 export type Quote = { text: string; cite: string };
@@ -286,6 +295,9 @@ export function addedQuotes(before: string, after: string): Quote[] {
 /** True when the quote appears word for word, on word boundaries, in one of the sources, whitespace folded. */
 export const quoteFrom = (quote: Quote, sources: string[]) =>
   quote.text.length > 0 && sources.some((s) => new RegExp(`(?<![\\w])${escape(quote.text)}(?![\\w])`).test(fold(s)));
+
+/** True when the quote's citation names the author. */
+export const attributedTo = (quote: Quote, author: string) => quote.cite.includes(author);
 
 /** Quote-like markup outside declared pull-quote markup, counted as the AC-03 row describes. */
 export function undeclaredQuotes(article: string): number {
