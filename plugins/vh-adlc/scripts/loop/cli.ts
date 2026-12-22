@@ -9,7 +9,7 @@
 //   bun scripts/loop/cli.ts delivery --repo <dir> --merge <sha> --feature-root <dir> --docs-revision <sha>
 //   bun scripts/loop/cli.ts isolation --repo <dir> --host-worktree-tool true|false
 //   bun scripts/loop/cli.ts claim    --repo <dir> --document <doc> --feature-branch <b> --default-branch <b> --status-description <text>
-//                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude] [--no-push true]
+//                                    --message <text> [--owned <branch>[,<branch>...]] [--client codex|claude|antigravity] [--no-push true]
 //   bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <sha> --kind spec|implementation
 //                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
@@ -22,7 +22,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
-import { runReviewRoute } from "./review-route";
+import { reviewBoundaryAvailable, runReviewRoute } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
 import { cacheReviewPages, docsCache } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
@@ -71,6 +71,10 @@ ${context && context.read.length ? `Repository instructions to check the documen
 ` : ""}${context && context.lenses.length ? `Declared lenses, each a check whose failure is a finding at the given severity:
 ${context.lensText}
 ` : ""}
+Your first action is a command that reads \`${join(docsCache(input.docsRevision), "conventions", "feature-documents.md")}\`.
+The dispatcher read every page the repository routes you to in that cache just before starting you. Reply \`PAGE NOT CACHED: <page>\` only after
+your own command to read that page's exact path failed in this review; the dispatcher checks the claim.
+
 This dispatch asks for a TARGET line: after the MODEL line, give \`TARGET: ${input.commit}\` with the exact commit you
 reviewed, then the records.
 ${limitLines(input.scope)}`;
@@ -137,7 +141,11 @@ export async function main(argv: string[]): Promise<number> {
   const settings = command === "review" ? (undefined as unknown as ReturnType<typeof loadLoopSettings>) : loadLoopSettings(repo);
   if (command === "route") {
     const operation = need(options, "operation") as LoopOperation;
-    console.log(JSON.stringify(routeFor(settings, operation, options.continues ? { continues: options.continues as Exclude<LoopOperation, "resume"> } : {})));
+    const boundaryAvailable = settings.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
+    console.log(JSON.stringify(routeFor(settings, operation, {
+      ...(options.continues ? { continues: options.continues as Exclude<LoopOperation, "resume"> } : {}),
+      ...(boundaryAvailable === undefined ? {} : { boundaryAvailable }),
+    })));
     return 0;
   }
   if (command === "context") { console.log(JSON.stringify(contextReport(settings, options["default-branch"]))); return 0; }
@@ -212,7 +220,9 @@ export async function main(argv: string[]): Promise<number> {
     if (kind !== "spec" && kind !== "implementation") throw Error("--kind must be spec or implementation");
     // The review policy is the one committed at the reviewed commit, never the working tree's.
     const policy = loadLoopSettingsAt(repo, need(options, "commit"));
-    const route = routeFor(policy, kind === "spec" ? "spec review" : "review");
+    const boundaryAvailable = policy.fallback_to_host_without_boundary ? reviewBoundaryAvailable() : undefined;
+    const route = routeFor(policy, kind === "spec" ? "spec review" : "review",
+      boundaryAvailable === undefined ? {} : { boundaryAvailable });
     if (route.route !== "command" || !route.argv) { console.log(JSON.stringify({ status: "host", ...route })); return 0; }
     const document = need(options, "document"), commit = need(options, "commit");
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
@@ -227,7 +237,7 @@ export async function main(argv: string[]): Promise<number> {
       ...(kind === "implementation" && options.recheck ? { recheck: { criteria: options.recheck.split(",").map(id => id.trim()).filter(Boolean), since: need(options, "since") } } : {}) }, loopContext(policy));
     const outcome = await runReviewRoute({ repo, commit, kind, document, route: { model: route.model!, argv: route.argv, ...(route.model_attestation ? { model_attestation: route.model_attestation } : {}) }, prompt,
       scratch: policy.review_scratch, timeoutMs: options["timeout-ms"] ? Number(options["timeout-ms"]) : undefined,
-      convention: conventionText(need(options, "docs-revision")) });
+      convention: conventionText(need(options, "docs-revision")), pagesDir: docsCache(need(options, "docs-revision")) });
     console.log(JSON.stringify({ role: route.role, ...outcome }));
     return outcome.status === "ready" ? 0 : 3;
   }

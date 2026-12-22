@@ -10,16 +10,14 @@ entry points can point `TMPDIR` and `GOTMPDIR` at.
 
 ## Procedure
 
-1. Run `vh-adlc clean --dry-run` from the repository, or with `--repo <dir>`. Report what it would
-   remove, what it keeps and why, and what needs a flag.
-2. When the user asked for cleanup, the session cannot work because `/tmp` is full, or the session's
-   work is done (see "Clean up when the session's work is done" in `references/loop.md`), and the dry
-   run answered with no failing finding, run `vh-adlc clean`. Report what it removed and the space freed.
-3. Pass `--compose` or `--kind` when the user asks for them, and at the end of a session's work, where
-   `references/loop.md` runs both. Pass `--siblings` when the user asked for cleanup and at the end of a
-   session's work, where `references/loop.md` runs it too. Otherwise a dry run without them still lists
-   an abandoned Compose project, kind cluster or sibling under `needs_flag`, so you can tell the user it
-   exists.
+1. Use this procedure when the user asks for cleanup or the session is blocked on space. Add
+   `--siblings` when the user asks for cleanup. Add `--compose` or `--kind` only when the user requests
+   the corresponding flag. A session blocked on space alone uses plain cleanup.
+2. Run `vh-adlc clean --dry-run` with the authorized flags from the repository, or with `--repo <dir>`.
+   Report what it would remove, what it keeps and why, and what needs a flag. If the dry run has a
+   failing finding, report it and stop.
+3. When the dry run answers without a failing finding, run `vh-adlc clean`. Use the same cleanup
+   flags in the dry run and the applied run. Report what it removed and the space freed.
 4. If the session is still blocked, list the kept entries and the `unmatched` count and size for the
    user. Remove nothing by hand.
 
@@ -42,7 +40,7 @@ The binary prints one JSON report. `knowledge` is `null`, because neither comman
 
 | Result | When | What to do |
 | --- | --- | --- |
-| `answered` | A dry run with no failing finding | Report the plan and apply it if step 2 allows. |
+| `answered` | A dry run with no failing finding | Report the plan and apply it with the same authorized flags when the procedure allows. |
 | `pass` | An applied run that removed what it planned | Report what went. |
 | `fail` | `removal-failed`, `manifest-invalid`, `engine-unreachable`, `kind-unavailable`, `temp-base-refused` or `host-settings-invalid`; a dry run fails on them too | Report the finding and do not apply. |
 | `error` | `unsupported-platform`, `running-as-root`, `pid-namespace` or `git-too-old`, or the code `error` when Git cannot run in the repository, such as a missing directory | Report it; nothing was read or removed. |
@@ -78,11 +76,15 @@ what the container uses. A container mounting all of `/tmp` or `/` should never 
 - No `vh-adlc` on `PATH`, or `clean` answered with `usage` by an older binary: say in one line that the
   binary with `clean` must be installed on `PATH`, as the installation guide's host cleanup step shows,
   and stop.
-- `pid-namespace`: say in one line that this session runs in a sandbox where `clean` cannot see the
-  host's processes, and that the user can run `vh-adlc clean` in a terminal. A default `workspace-write`
-  Codex session may be one.
-- A shell that cannot start because `/tmp` is full: the user runs `vh-adlc clean` in a terminal. The
-  binary writes nothing to `/tmp`.
+- `pid-namespace`: explain that the session's sandbox prevents `clean` from seeing the host's
+  processes. A default `workspace-write` Codex session may have this restriction.
+- A shell that cannot start because `/tmp` is full: use a terminal that can run the binary.
+  The binary writes nothing to `/tmp`.
+
+In either case, give the user the terminal procedure. Start with `vh-adlc clean --dry-run` in a terminal.
+Use the same authorized cleanup flags in both runs, from the same repository or with the same `--repo`.
+Run `vh-adlc clean` to apply only if the preview succeeds without a failing finding. If it fails, stop
+and inspect the finding.
 
 ## Allow rules
 

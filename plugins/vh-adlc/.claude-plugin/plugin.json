@@ -1,7 +1,6 @@
 {
   "name": "vh-adlc",
-  "version": "0.54.3",
-  "description": "Shared lifecycle, dependency/security maintenance and article/promotion drafting, documentation impact and website SEO assessment, with project-specific rules and independent review.",
+  "version": "0.57.12",
   "author": {
     "name": "Michiel VH"
   },

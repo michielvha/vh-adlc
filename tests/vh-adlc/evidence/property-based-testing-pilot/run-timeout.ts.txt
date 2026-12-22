@@ -1,0 +1,15 @@
+import { expect, test } from 'bun:test';
+import fc from 'fast-check';
+import { minutesText, parseTimeoutMinutes } from './runTimeout';
+
+test('generated stored timeout seconds survive displaying and saving', () => {
+  fc.assert(fc.property(fc.integer({ min: 0, max: 86400 }), (seconds) => {
+    expect(parseTimeoutMinutes(minutesText(seconds))).toEqual({ seconds });
+  }), { seed: 20261218, numRuns: Number(process.env.PILOT_CASES ?? 1000) });
+});
+
+test('every supported stored timeout second survives displaying and saving', () => {
+  for (let seconds = 0; seconds <= 86400; seconds++) {
+    expect(parseTimeoutMinutes(minutesText(seconds))).toEqual({ seconds });
+  }
+});

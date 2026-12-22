@@ -1,5 +1,5 @@
 // Which vh-adlc plugin this session runs, and whether the Claude Code install record differs.
-// Codex reports the running version and skips the install comparison.
+// Non-Claude hosts (Codex, Antigravity, plain shells, etc.) report the running version and skip the install comparison.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -36,11 +36,17 @@ function installedFor(entries: { scope?: string; version?: string; projectPath?:
   return typeof chosen?.version === "string" ? chosen.version : undefined;
 }
 
+function isClaudeCodeSession(env: NodeJS.ProcessEnv = process.env): boolean {
+  // A nested non-Claude host (such as Codex or Antigravity) can inherit Claude markers from its parent shell.
+  if (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID) return false;
+  if (env.ANTIGRAVITY_AGENT || env.ANTIGRAVITY_CONVERSATION_ID) return false;
+  return Boolean(env.CLAUDECODE || env.CLAUDE_CODE_SESSION_ID);
+}
+
 export function pluginStatus(repo: string): PluginStatus {
   const running = JSON.parse(readFileSync(resolve(import.meta.dir, "../../plugin.json"), "utf8")).version as string;
   const binary = pathBinary();
-  // A nested Codex process can inherit Claude markers from its parent shell.
-  if (process.env.CODEX_THREAD_ID || process.env.CODEX_SESSION_ID) return { running, stale: false, ...binary };
+  if (!isClaudeCodeSession()) return { running, stale: false, ...binary };
 
   let installed: string | undefined;
   try {

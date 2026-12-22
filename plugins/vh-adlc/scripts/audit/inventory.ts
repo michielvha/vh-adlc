@@ -102,7 +102,7 @@ export function markdownVisibility(text: string,options:{inlineHtml?:boolean}={}
 }
 export function visibleLines(text: string): string[] { return markdownVisibility(text).lines; }
 
-export type Section = { at: number; level: number; title: string };
+export type Section = { at: number; afterHeading: number; level: number; title: string };
 /** Let the renderer decide which annotated section candidates really render as headings. */
 export function markdownSections(text: string) {
   requireAuditRuntime();
@@ -114,12 +114,12 @@ export function markdownSections(text: string) {
     if (heading) {
       const visible = visibleLines(line)[0], visibleHeading = visible.match(/^ {0,3}#{1,6}(?:[ \t]+(.*?)|$)$/);
       const title = (visibleHeading?.[1] ?? "").replace(/[ \t]+#+[ \t]*$/, "").trim();
-      candidates.set(at, { at, level: heading[1].length, title });
+      candidates.set(at, { at, afterHeading: at + 1, level: heading[1].length, title });
       return line.slice(0, line.indexOf("#")) + heading[1] + " " + marker + at + "End " + (heading[2] ?? "");
     }
     const underline = raw[at + 1]?.match(/^ {0,3}(=+|-+)[ \t]*$/);
     if (underline && /^ {0,3}\S/.test(line) && !/^(?: {0,3}(?:[-+*>#]|[0-9]+[.)])[ \t]| {0,3}[<`~]|[ \t]*[=-]+[ \t]*$)/.test(line) && !line.includes("|")) {
-      candidates.set(at, { at, level: underline[1][0] === "=" ? 1 : 2, title: visibleLines(line)[0].trim() });
+      candidates.set(at, { at, afterHeading: at + 2, level: underline[1][0] === "=" ? 1 : 2, title: visibleLines(line)[0].trim() });
       return line.slice(0, line.length - line.trimStart().length) + marker + at + "End " + line.trimStart();
     }
     return line;

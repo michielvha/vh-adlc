@@ -10,6 +10,17 @@ Check the plugin version as well as the host: a successful run on an older versi
 does not establish support for a newer workflow. Installation instructions are in
 [Install vh-adlc](../get-started/installation.md).
 
+## Visual deep dive
+
+The 0.57.0 candidate passed native clean installation, upgrade from 0.56.0, installed-byte comparisons
+and skill discovery on Codex CLI 0.167.2 and Claude Code 2.1.348 through a disposable local Git catalog.
+Its explicit invocation metadata is present in both packages. The skill can use host-supported visual
+artifacts and the bundled Archify renderer. The latter requires a
+supported local runtime, browser and verifiable source evidence for repository-backed diagrams. A host
+without a usable visual route can provide a text diagram. The bundled renderer passed a separate
+source-backed sequence diagram check. Native model replies and actual visual delivery from the skill
+remain unverified. See the [feature evidence](../specs/deep-dive.md) for the exact candidate and qualification.
+
 ## Projects coordinator candidate
 
 The candidate operation requires Git, authenticated `gh`, Bun and explicit project configuration.
@@ -119,7 +130,8 @@ binary unverified, so the allow rule can match it. `clean` and `env` run on Linu
 Git 2.45 or newer, above the 2.35 the other commands need.
 
 `clean` refuses with `pid-namespace` inside a PID-namespace sandbox, because `kill` and `/proc` give
-wrong answers there; run the command in a terminal then. On Codex CLI 0.163.0 the documented allow rule
+wrong answers there. Follow the [cleanup fallback](../../plugins/vh-adlc/references/clean.md#when-the-binary-cannot-run)
+to preview in a terminal and apply only after the preview succeeds. On Codex CLI 0.163.0 the documented allow rule
 ran `clean` outside the default `workspace-write` sandbox, while the same command inside `codex sandbox`
 reported `pid-namespace`. `DOCKER_HOST` values other than `unix://`, and Docker contexts, read as no engine. Age is the only
 protection against other users' processes, same-user processes whose `/proc` entries cannot be read,
@@ -153,6 +165,32 @@ ledger entry, and checks the running-session limit before a dependent session he
 cleared. The handover applies only when the conventions the receiving checkout resolves name it, which
 needs `vhco-pro/docs` revision `bde4301` or later; on an older pin the session asks the owner. The plugin's
 fallback pin moves to that revision.
+
+## Antigravity
+
+On macOS with plugin 0.56.0, verified operations are binary bootstrap (`scripts/ensure-vh-adlc.sh`),
+knowledge resolution (`vh-adlc knowledge`), loop context (`scripts/loop/cli.ts context`), host capacity
+checks (`scripts/host/capacity.sh`), feature ownership checks (`scripts/ownership/cli.ts`, with native
+session identity from [issue #343](https://github.com/michielvha/vh-adlc/issues/343)), and native
+sub-session orchestration (`invoke_subagent`, `send_message`, and `manage_subagents` `list` and `kill`).
+Earlier CLI and App smoke runs are recorded in the [Support matrix](#support-matrix) below.
+
+Host configuration and known limits on Antigravity:
+
+- Native subagents are parent-scoped and do not transfer across an orchestrator restart; follow the
+  parent-scoped handoff rule in the
+  [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#plugin-upgrades).
+- `manage_subagents` `kill` removes host-managed `share` and `branch` workspaces. Workstreams that
+  suspend and resume sub-sessions should use `Worktree provisioning` (external worktrees on disk with
+  `Workspace: "inherit"`) so each worktree, branch and uncommitted change stays on disk; see the
+  [orchestration reference](../../plugins/vh-adlc/references/orchestrate.md#the-brief).
+- On macOS hosts where an outer Seatbelt sandbox prevents `sandbox-exec` from nesting, setting
+  `fallback_to_host_without_boundary: true` in `~/.config/vh-adlc/loop.local.yaml`
+  ([issue #341](https://github.com/michielvha/vh-adlc/issues/341)) routes `command`-route reviews to
+  the host's own default reviewer instead of leaving them pending, while keeping `command`-route
+  execution active whenever a process boundary is available and fail-closed without the opt-in.
+- `scripts/host/remote-control.sh` is specific to Claude Code Remote Control and does not apply to
+  Antigravity.
 
 ## Support matrix
 

@@ -15,7 +15,7 @@ Use vh-adlc to repair this regression and finish locally.
 ```
 
 Or name an operation, such as `/vh-adlc:vh-adlc-triage`. The [operations reference](../reference/operations.md)
-lists all 22. A generic request grants only the work you asked for; publication needs its own request
+lists all 23. A generic request grants only the work you asked for; publication needs its own request
 (see [authority](../concepts/authority.md)). Check [compatibility](../reference/compatibility.md) for what
 has been tested on your host.
 
@@ -27,6 +27,7 @@ without a new CLI or plugin release.
 | Work | What happens |
 | --- | --- |
 | A question | The agent inspects the source and answers. A saved artifact needs a request. |
+| Visual learning | Explicitly request a [deep dive](#visual-deep-dive). Explore a system through visuals at your own pace. |
 | Diagnosis | [Investigate](../reference/operations.md#vh-adlc-investigate) and report. A report-only request never becomes a fix. |
 | Documentation edit | The agent edits the document and checks it. No feature document is needed to store prose. |
 | Small maintenance | The agent keeps the public contract, writes a short task record, runs the checks and gets an independent review. |
@@ -187,12 +188,13 @@ Dependabot config and no Renovate. See the
 Use vh-adlc-clean to free space.
 ```
 
-The operation runs `vh-adlc clean --dry-run`, shows the plan, and applies it when you asked for cleanup
-or the session is blocked because `/tmp` is full. By default it removes only `/tmp` entries and the
-project's temp root. When you ask for cleanup, and at the end of a session's work, it adds `--siblings`,
+The operation runs `vh-adlc clean --dry-run` when you ask for cleanup or the session is blocked on
+space. It reports the plan and applies it with the same cleanup flags only after the dry run answers
+without a failing finding. By default it removes only `/tmp` entries and the project's temp root.
+When you ask for cleanup, it adds `--siblings`,
 which removes old entries beside the repository that the project's `siblings` rules match, such as an
-abandoned run folder or old reviews in an archive. Name `--compose` or `--kind` to also remove an
-abandoned Compose project or a kind cluster whose runs have all ended. Operations keep their scratch
+abandoned run folder or old reviews in an archive. Ask for `--compose` or `--kind` by flag to include
+all eligible matches for that engine. Operations keep their scratch
 under the temp root or `/tmp`, so new runs leave nothing beside the repository. Add a `siblings` rule
 only once every host that uses the repository runs a binary that accepts
 `vh-adlc clean --dry-run --siblings`; an older binary refuses the whole manifest.
@@ -361,3 +363,25 @@ command.
 For an interactive diagram that readers can explore offline, use the bundled
 [Archify renderer](../../plugins/vh-adlc/vendor/archify/README.md). It takes a JSON
 diagram with references to a pinned source revision and produces standalone HTML.
+
+## Visual deep dive
+
+When you want to understand a part of your system in detail, select and submit
+`vh-adlc:vh-adlc-deep-dive` in Codex with a topic, or invoke the skill in Claude Code.
+
+```text
+/vh-adlc:vh-adlc-deep-dive How does a request travel through our cache?
+```
+
+The agent starts with the actual code or design and one visual example. You can ask what happens on a
+cache miss, choose a particular component to explore, request a failure-path diagram, or compare
+alternatives. The explanation stays grounded in the available evidence. Proposed behavior and unknowns
+are identified.
+
+For a complex view, ask to explore the diagram interactively. Where its prerequisites and source evidence
+are available, the bundled Archify renderer creates offline HTML. If the host cannot render or deliver a
+view, the agent uses a text diagram and describes the limitation. Visual artifacts stay local by default.
+
+Finish whenever you have enough understanding. Ask for a learning summary if you want to carry the
+evidence, decisions and open questions into a later specification. Deep dives are optional and have no
+effect on feature status or normal approval requirements.

@@ -127,7 +127,11 @@ async function trial(client: Client, repository: string, commit: string, output:
       return JSON.stringify([head, createHash("sha256").update(readFileSync(index)).digest("hex"), refs]);
     };
     const before = new Map([a, b].map(path => [path, sourceState(path)]));
-    const nativeEnv = { ...fixtureEnv, CODEX_THREAD_ID: undefined, CODEX_SESSION_ID: undefined, CLAUDECODE: undefined, CLAUDE_CODE_SESSION_ID: undefined };
+    const nativeEnv = {
+      ...fixtureEnv, CODEX_THREAD_ID: undefined, CODEX_SESSION_ID: undefined,
+      CLAUDECODE: undefined, CLAUDE_CODE_SESSION_ID: undefined,
+      ANTIGRAVITY_AGENT: undefined, ANTIGRAVITY_CONVERSATION_ID: undefined,
+    };
     async function entry(id: string, cwd: string, expectedStatus: string, args: string[], resume?: string, extra: Env = {}) {
       const result = join(logs, id + ".decision.json");
       const command = [process.execPath, cli, ...args, "--repo", cwd];
@@ -160,7 +164,7 @@ async function trial(client: Client, repository: string, commit: string, output:
     const mixed = client === "codex" ? { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "fixture-parent" } : { CODEX_THREAD_ID: "fixture-parent" };
     const vacant = ["enter", "--issue", "88"];
     const refused = await entry("mixed", a, "held", vacant, undefined, mixed);
-    if (refused.decision.reason !== "use an ordinary Codex or Claude Code session with an unambiguous session identity") {
+    if (refused.decision.reason !== "use an ordinary Codex, Claude Code or Antigravity session with an unambiguous session identity") {
       throw Error("the vacant item was not held for an ambiguous native identity");
     }
     if (f.git(f.bare, "rev-parse", REF) !== tip || !started.decision.operation || started.id === other.id) throw Error("resume or a conflicting session changed the reservation");

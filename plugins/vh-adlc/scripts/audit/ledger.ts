@@ -70,6 +70,7 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
     lines[index] = replaceCell(lines[index], column, title ? raw => raw + ` - ${marker(row.verdict)} **${row.verdict} (${options.at})**` : row.verdict);
   }
   // Append dated notes inside each finding section, without rewriting prior content or anchors.
+  const statusMarkers = new Map<string, string>();
   const rows = [...options.document.assessments].filter(row => snap.inventory.findings.find(f => f.id === row.id)?.identity_valid).sort((a, b) =>
     snap.inventory.findings.find(f => f.id === b.id)!.entry_lines[0] - snap.inventory.findings.find(f => f.id === a.id)!.entry_lines[0]);
   for (const row of rows) {
@@ -91,7 +92,11 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
       "Scenario: " + safe(row.reason), "Evidence: " + row.evidence.map(e => safe(e.path + (e.line === undefined ? "" : ":" + e.line) + "#" + e.symbol)).join(", "),
       "Checks: " + row.checks.map(c => safe(c.name + " exit " + c.exit_code)).join(", "),
       "Residuals: " + (row.residuals.map(safe).join("; ") || "none recorded"), "");
-    if (datedLayout && finding.recorded_status !== row.verdict) lines.splice(finding.entry_lines[0], 0, "", `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`, "");
+    if (finding.recorded_status !== row.verdict) {
+      const heading = sections.get(finding.entry_lines[0] - 1);
+      if (!heading) fail("finding heading changed");
+      statusMarkers.set(heading.title, `${stateMarker} **${row.verdict} (${options.at})** <!-- audit-status:${options.run_id}:${row.id} --> Current status; supersedes any historical heading annotation.`);
+    }
   }
   const gaps = options.document.assessments.filter(row => !snap.inventory.findings.find(f => f.id === row.id)?.identity_valid);
   if (gaps.length) {
@@ -117,6 +122,19 @@ function renderCandidate(config: Settings, snap: Snapshot, options: CandidateOpt
   }
   let bytes = options.new_findings?.length ? appendBytes(config, snap, lines.join("\n"), options.new_findings) : lines.join("\n");
   if (options.section_notes?.length) bytes = addSectionNotes(config,snap,bytes,options.section_notes,{at:options.at,run_id:options.run_id,ids:[...snap.selected_ids,...(options.new_findings??[]).map(row=>row.id)]});
+  // Place the current marker before any section updates at the same heading.
+  if (statusMarkers.size) {
+    const updatedLines = bytes.split("\n");
+    const headings = [...markdownSections(bytes).headings.values()].filter(heading => heading.level === config.profile.finding_level);
+    for (const heading of headings.reverse()) {
+      const current = statusMarkers.get(heading.title);
+      if (!current) continue;
+      updatedLines.splice(heading.afterHeading, 0, "", current, "");
+      statusMarkers.delete(heading.title);
+    }
+    if (statusMarkers.size) fail("finding heading changed");
+    bytes = updatedLines.join("\n");
+  }
   verifyRenderedInventory(config, snap, original, bytes, (options.new_findings ?? []).map(f => f.id), options.document.assessments.map(row => row.id));
   const body = { schema_version: 1 as const, run_id: options.run_id, at: options.at, snapshot_digest: snap.digest,
     assessments_digest: digest(options.document), source_target: snap.source.commit, scope_baseline: snap.scope_baseline,

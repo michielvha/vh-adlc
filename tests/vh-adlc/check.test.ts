@@ -20,7 +20,7 @@ const SCHEDULE: Record<number, string[]> = {
   7: ["ship", "triage", "maintenance", "audit", "projects"],
 };
 const ALL_OPERATIONS = Object.values(SCHEDULE).flat();
-const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo"];
+const CONTENT_OPERATIONS = ["blog", "diagram", "docs-impact", "docs-drift", "docs-truth", "retro", "handoff", "seo", "deep-dive"];
 // Host operations call the vh-adlc binary on PATH, unverified and without
 // knowledge, as references/loop.md's exception allows.
 const HOST_OPERATIONS = ["clean"];
@@ -252,6 +252,21 @@ describe("skills", () => {
       expect(fm?.name).toBe(`vh-adlc-${op}`);
       expect(fm).not.toHaveProperty("model");
     }
+  });
+
+  test("deep dive is an explicitly selected content operation with native invocation controls", () => {
+    const instructions = read(skillPath("deep-dive"));
+    const metadata = frontmatter(instructions);
+    expect(metadata?.["disable-model-invocation"]).toBe(true);
+    const codexMetadata = Bun.YAML.parse(read(join(PKG, "skills", "vh-adlc-deep-dive", "agents", "openai.yaml")));
+    expect(codexMetadata).toMatchObject({ policy: { allow_implicit_invocation: false } });
+    expect(instructions).toContain("vendor/archify/README.md");
+    expect(instructions).toContain("references/authority.md");
+    const intake = read(join(PKG, "references", "lifecycle.md"));
+    expect(intake).toMatch(/\| Explicit(?:ly requested)? visual (?:learning )?deep dive[^\n]*skills\/vh-adlc-deep-dive\/SKILL.md/);
+    expect(intake).toContain("| Answer or advice |");
+    expect(intake).toContain("| Diagnosis or findings |");
+    expect(read(join(PKG, "references", "authority.md"))).toContain("`vh-adlc-deep-dive`");
   });
 
   for (const op of SCHEDULED) {
@@ -536,6 +551,15 @@ const ORCHESTRATION_FIELDS = [
 const ADOPTER_TERMS = ["stackweaver", "sw-e2e", "agent-slot", "worktree-dev.sh", "iac_platform"];
 
 type RequiredSentence = { id: string; section: string; text: string };
+type SentenceHistory = { active: RequiredSentence[]; superseded: RequiredSentence[] };
+
+// Archive rules D-07 refers to this old reference paragraph, which predates its S-57 entry.
+// Source: e456afaeab68758a98f875f694f10b749741a684, plugins/vh-adlc/references/orchestrate.md, Close-out.
+const LEGACY_ASK_FIRST: RequiredSentence = {
+  id: "S-57",
+  section: "## Close-out",
+  text: "Where the host's archive action would remove a taken-over session's worktree, ask the owner before archiving it.",
+};
 
 function specSection(text: string, heading: string): string {
   const start = text.indexOf(`\n${heading}\n`);
@@ -545,9 +569,11 @@ function specSection(text: string, heading: string): string {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-// requiredSentences merges each amending document's sentences into the earlier list by ID, in order.
+// requiredSentences merges each amending document's sentences into the earlier list by ID, in order,
+// retaining the superseded wording for the reference check.
 // Each document's IDs must be unique within it first, so a duplicate fails instead of being overwritten.
-function requiredSentences(): RequiredSentence[] {
+function requiredSentences(): SentenceHistory {
+  const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
   for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC]) {
     const list = sentencesFrom(spec);
@@ -556,10 +582,13 @@ function requiredSentences(): RequiredSentence[] {
     for (const s of list) {
       const i = merged.findIndex((m) => m.id === s.id);
       if (i < 0) merged.push(s);
-      else merged[i] = s;
+      else {
+        superseded.push(merged[i]);
+        merged[i] = s;
+      }
     }
   }
-  return merged;
+  return { active: merged, superseded };
 }
 
 function duplicateIds(list: RequiredSentence[]): string[] {
@@ -602,6 +631,24 @@ function missingSentences(reference: string, sentences: RequiredSentence[]): str
   return sentences
     .filter((s) => !normalise(referenceSection(reference, s.section)).includes(normalise(s.text)))
     .map((s) => s.id);
+}
+
+function sentenceViolations(reference: string, history: SentenceHistory): { missing: string[]; superseded: RequiredSentence[] } {
+  const referenceText = normalise(reference);
+  const activeText = history.active.map((rule) => normalise(rule.text));
+  const superseded = history.superseded.filter((rule) => {
+    const oldText = normalise(rule.text);
+    if (activeText.includes(oldText)) return false;
+
+    // An amendment can retain the old wording inside a longer required sentence.
+    // Ignore those occurrences while checking for a separate copy of the old text.
+    let remaining = referenceText;
+    for (const currentText of activeText) {
+      if (currentText.includes(oldText)) remaining = remaining.replaceAll(currentText, "\n");
+    }
+    return remaining.includes(oldText);
+  });
+  return { missing: missingSentences(reference, history.active), superseded };
 }
 
 // misspelledSentences lists every sentence its section lacks with exact spelling, letter case included.
@@ -660,16 +707,72 @@ function adopterHits(files: string[]): string[] {
 
 describe("workstream orchestration reference", () => {
   const reference = existsSync(ORCHESTRATE) ? read(ORCHESTRATE) : "";
-  const sentences = requiredSentences();
+  const history = requiredSentences();
+  const sentences = history.active;
 
   test("the feature document lists the required sentences with unique IDs", () => {
     expect(sentences.length).toBeGreaterThanOrEqual(53);
     expect(new Set(sentences.map((s) => s.id)).size).toBe(sentences.length);
   });
 
-  test("states every required sentence under the section its heading names (AC-02 to AC-13)", () => {
+  test("states every active required sentence under its section and excludes superseded wording (AC-02 to AC-13)", () => {
     expect(existsSync(ORCHESTRATE)).toBe(true);
-    expect(missingSentences(reference, sentences)).toEqual([]);
+    expect(sentenceViolations(reference, history)).toEqual({ missing: [], superseded: [] });
+  });
+
+  test("retains the earlier required sentence versions and the D-07 Close-out wording", () => {
+    const originalIds = ["S-02", "S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45"];
+    const archiveIds = ["S-36", "S-45", "S-55", "S-57"];
+    const earlier = [
+      ...sentencesFrom(ORCHESTRATION_SPEC).filter((rule) => originalIds.includes(rule.id)),
+      ...sentencesFrom(ARCHIVE_RULES_SPEC).filter((rule) => archiveIds.includes(rule.id)),
+      LEGACY_ASK_FIRST,
+    ];
+    expect(earlier.length).toBe(14);
+    expect(history.superseded).toEqual(expect.arrayContaining(earlier));
+  });
+
+  for (const [index, former] of history.superseded.entries()) {
+    if (sentences.some((rule) => normalise(rule.text) === normalise(former.text))) continue;
+    test(`rejects superseded ${former.id} (history entry ${index + 1}) beside its replacement`, () => {
+      const current = sentences.find((rule) => rule.id === former.id);
+      if (!current) throw new Error(`Missing active sentence ${former.id}`);
+      const synthetic = `${current.section}\n\n${current.text}\n\n${former.text}\n`;
+      const fixture: SentenceHistory = { active: [current], superseded: [former] };
+      expect(sentenceViolations(synthetic, fixture)).toEqual({ missing: [], superseded: [former] });
+    });
+  }
+
+  test("rejects both superseded versions of S-45 in the same reference", () => {
+    const former = history.superseded.filter((rule) => rule.id === "S-45");
+    const current = sentences.find((rule) => rule.id === "S-45");
+    if (!current) throw new Error("Missing active S-45");
+    const synthetic = `${current.section}\n\n${current.text}\n\n${former.map((rule) => rule.text).join("\n\n")}\n`;
+    expect(sentenceViolations(synthetic, { active: [current], superseded: former }))
+      .toEqual({ missing: [], superseded: former });
+  });
+
+  test("rejects obsolete wording outside its original section, with Markdown decoration and wrapping", () => {
+    const former = history.superseded.find((rule) => rule.id === "S-45");
+    const current = sentences.find((rule) => rule.id === "S-45");
+    if (!former || !current) throw new Error("Missing S-45 history");
+    const decorated = former.text.replace("needs the owner's", "\nneeds the owner's");
+    expect(decorated).not.toBe(former.text);
+    const synthetic = `${current.section}\n\n${current.text}\n\n## Elsewhere\n\n**${decorated}**\n`;
+    expect(sentenceViolations(synthetic, { active: [current], superseded: [former] }))
+      .toEqual({ missing: [], superseded: [former] });
+  });
+
+  test("permits retained wording inside an active sentence, but rejects a separate copy", () => {
+    const former = { id: "S-01", section: "## Example", text: "Complete the check." };
+    const current = { ...former, text: "Complete the check. Report the result." };
+    const synthetic = `${current.section}\n\n${current.text}\n`;
+    const fixture = { active: [current], superseded: [former] };
+    expect(sentenceViolations(synthetic, fixture)).toEqual({ missing: [], superseded: [] });
+    expect(sentenceViolations(`${synthetic}\n${former.text}\n`, fixture))
+      .toEqual({ missing: [], superseded: [former] });
+    expect(sentenceViolations(synthetic, { active: [current], superseded: [current] }))
+      .toEqual({ missing: [], superseded: [] });
   });
 
   test("the sentence check fails when one sentence is reworded", () => {
@@ -933,7 +1036,7 @@ const PINNED_HANDOFF = "A session cannot see whether another session is still wr
 const PINNED_GUIDE: Record<string, string> = {
   "## Status passes": "The orchestrator runs a status pass before every admission, after every sub-session report, and at least every two hours while any sub-session is active or the ledger holds suspended work. Each pass: - re-reads the repository context and checks its own plugin version; - records each sub-session's state on the host: working, idle, pending, failed or archived; - reads every recorded blocker at the source that clears it: the PR or issue with the forge CLI, the ledger's queue for an exclusive resource, an owner answer in the ledger, or the plugin release; a read that fails is unknown, never \"merged\" or \"clear\"; - checks the running-session limit before it tells a dependent session that its blocker cleared, and suspends that session instead when no slot is free; - archives finished sub-sessions, starts suspending the idle and the stale, and resends a ready message that never reached a resumed session; - reports sessions waiting on a permission prompt, without answering the prompt; - ends with one table of every sub-session and every open question for you, or one line saying nothing waits on you. At most three sub-sessions with runnable work run at once, unless your project procedure sets another `Running-session limit`. A session that has had no runnable work for two passes or 24 hours is suspended: it writes a handoff, the orchestrator records it in the ledger and archives the session, keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.",
   "## Plugin upgrades: suspend and resume": "A session is stale when the plugin version it runs differs from the version installed locally, which happens once you update the plugin. Claude Code compares the two and reports `plugin.stale`; Codex cannot, so there the session is stale once you confirm that its running version differs from the one installed in its profile. A stale session writes nothing. The orchestrator suspends a stale sub-session at once, without waiting for an archive approval, and resumes the work in a fresh session once the host shows the stale session archived and the release has landed. ```mermaid sequenceDiagram participant O as Orchestrator participant S as Stale sub-session participant N as Fresh session O->>S: Send your handoff S-->>O: Handoff (worktree, branch, next step) O->>O: Record the handoff in the ledger O->>S: Archive, keeping worktree and branch O->>O: Wait until the host shows S archived O->>N: Start through admission O->>O: Record N's session ID and the handover O->>N: Your ledger entry is ready N->>N: Check the entry and the archive, then continue ``` The fresh session takes the feature over under the [orchestration handover](../../plugins/vh-adlc/references/authority.md#handoff): your request to orchestrate counts as the handover for a session the same orchestrator suspended, for the same feature. It waits read-only for the ready message, checks its ledger entry and the archive, and asks you only when a check fails or its checkout pins conventions older than the handover. Any other change of writer still needs you in the receiving session. If the orchestrator itself is stale, it sends you its handoff and stops steering. You start the replacement orchestrator first, and it collects the reports again.",
-  "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. It is archived once its cleanup has finished. - **Taken over.** Another session carries the feature on. It may be archived early, but only once its handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may be archived before the work is finished, but only once its handoff, naming its worktree, is in the ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it. On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept, or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes what it created and runs `vh-adlc clean`.",
+  "## Close-out": "A sub-session ends in one of three ways: - **Work finished.** The forge shows its work merged, or its issue closed with nothing to merge, or you said the work is abandoned. A session's own report of \"done\" is not enough. It is archived once its cleanup has finished. - **Taken over.** Another session carries the feature on. It may be archived early, but only once its handoff is in the ledger and only in a way that keeps its worktree, branch and uncommitted changes. - **Suspended.** It had no runnable work, so it wrote a handoff and the work waits in the ledger. It may be archived before the work is finished, but only once its handoff, naming its worktree, is in the ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session that resumes it. On every route, an archive that might remove a worktree, branch or uncommitted changes the session kept, or whose effect the orchestrator cannot tell, waits: the session stays open and the orchestrator asks you. Before any archive, the orchestrator reads the session's latest events. While you have an unsettled exchange there, the session stays open and the status pass lists it; a read that fails leaves it open until a later pass reads it. Handoffs go to the orchestrator by message and into the ledger, never into `/tmp`. After the last merge, the orchestrator removes only what it created and no open work needs, then reports what it removed and kept.",
 };
 
 // Incident 17's row and the orchestration authority row, pinned whole (session hygiene AC-03 and AC-05, R-6):

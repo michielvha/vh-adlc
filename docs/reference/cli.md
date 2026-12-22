@@ -106,8 +106,8 @@ a differing working-tree manifest under `unmerged`. `--older-than` can only
 raise an age. Compose projects and kind clusters change only with `--compose`
 and `--kind`, and entries beside the repository that the manifest's `siblings`
 rules match only with `--siblings`; without them a run lists them under
-`needs_flag`. A session passes `--siblings` when you ask for cleanup and at the
-end of its work. A repository with no folder to look in, such as a bare one, gets
+`needs_flag`. A session passes `--siblings` when you ask for cleanup. A repository
+with no folder to look in, such as a bare one, gets
 the note `siblings-unavailable`. An older binary refuses a manifest with a
 `siblings` section, so add one only once every host runs a binary that accepts
 `vh-adlc clean --dry-run --siblings`.

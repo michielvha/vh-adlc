@@ -80,10 +80,10 @@ test("ignored-content exclusion is opt-in and preserves the lifecycle snapshot d
   expect(snapshot(root, [], "owning", { ignored: "exclude" })).toEqual(excluded);
 });
 
-async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string } = {}): Promise<ReviewOutcome> {
+async function review(root: string, commit: string, script: string, options: { kind?: "spec" | "implementation"; scratch?: string[]; timeoutMs?: number; model?: string; pagesDir?: string } = {}): Promise<ReviewOutcome> {
   return runReviewRoute({ repo: root, commit, kind: options.kind ?? "implementation", document: "docs/specs/feature.md",
     route: { model: options.model ?? "gpt-6.1-sol", argv: [script, "{model}", "{prompt_file}", "{export_dir}"] },
-    prompt: `Review docs/specs/feature.md at ${commit}.`, scratch: options.scratch ?? ["build"], timeoutMs: options.timeoutMs ?? 10_000 });
+    prompt: `Review docs/specs/feature.md at ${commit}.`, scratch: options.scratch ?? ["build"], timeoutMs: options.timeoutMs ?? 10_000, pagesDir: options.pagesDir });
 }
 function pending(outcome: ReviewOutcome, reason: string) {
   expect(outcome.status).toBe("pending");
@@ -136,6 +136,51 @@ describe("replies", () => {
   routed("a reviewer that hangs is stopped and the review stays pending", async () => {
     const { root, commit } = repository();
     pending(await review(root, commit, stub("sleep 30", ok(commit)), { timeoutMs: 1_000 }), "timed out");
+  });
+});
+
+// A model may stop on a page without trying to read it (#378), so the route reads the named page itself.
+describe("a missing-page claim is checked against the cache", () => {
+  const PAGE = "conventions/feature-documents.md";
+  function cache(state: "readable" | "absent" | "unreadable") {
+    const parent = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-pages-")));
+    made.push(parent);
+    // A home or cache directory may hold a space.
+    const dir = join(parent, "My Cache");
+    mkdirSync(join(dir, "conventions"), { recursive: true });
+    if (state === "readable") writeFileSync(join(dir, PAGE), "# Feature documents\n");
+    // A directory at the page's path fails to read for every user, root included, unlike a mode change.
+    if (state === "unreadable") mkdirSync(join(dir, PAGE));
+    return dir;
+  }
+  const headers = (commit: string) => `MODEL: gpt-6.1-sol\nTARGET: ${commit}\n\n`;
+
+  for (const [name, claim] of [["its page path", () => PAGE], ["a path that starts with ./", () => `./${PAGE}`], ["its absolute path", (dir: string) => join(dir, PAGE)]] as const)
+    routed(`a readable page named by ${name} rejects the claim, and nothing is stored`, async () => {
+      const { root, commit } = repository(), pagesDir = cache("readable");
+      const outcome = await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${claim(pagesDir)}`), { pagesDir });
+      pending(outcome, "claim rejected");
+      pending(outcome, join(pagesDir, PAGE));
+      expect(outcome).not.toHaveProperty("records");
+      expect(outcome).toMatchObject({ reply: expect.stringContaining("PAGE NOT CACHED") });
+    });
+
+  for (const state of ["absent", "unreadable"] as const)
+    routed(`an ${state} page leaves the review pending on that page`, async () => {
+      const { root, commit } = repository(), pagesDir = cache(state);
+      expect(await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${PAGE}`), { pagesDir }))
+        .toMatchObject({ status: "pending", reason: `the reviewer stopped: page not cached: ${PAGE}` });
+    });
+
+  routed("a readable file outside the cache does not reject the claim", async () => {
+    const { root, commit } = repository(), pagesDir = cache("readable");
+    pending(await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${join(root, "README.md")}`), { pagesDir }), "the reviewer stopped: page not cached");
+  });
+
+  routed("a record that quotes the claim about a readable page is stored", async () => {
+    const { root, commit } = repository(), records = `FINDING: F-01\nEVIDENCE: the reply was\nPAGE NOT CACHED: ${PAGE}\n`;
+    expect(await review(root, commit, stub("", `${headers(commit)}${records.trimEnd()}`), { pagesDir: cache("readable") }))
+      .toMatchObject({ status: "ready", records });
   });
 });
 
@@ -461,7 +506,7 @@ describe("reply bytes", () => {
       ["MODEL: m\nTARGET: abcdef1\n\n```\nPAGE NOT CACHED: README.md\n```\n", "README.md"], ["I could not read the page from the cache.\nPAGE NOT CACHED: README.md", "README.md"],
       ["MODEL: m\nTARGET: abcdef1\n\nPage not cached: README.md\n", "README.md"], ["MODEL: m\nTARGET: abcdef1\n\n**PAGE NOT CACHED**: README.md\n", "README.md"],
       ["MODEL: m\nTARGET: abcdef1\n\nPAGE NOT CACHED - README.md\n", "README.md"], ["MODEL: m\nTARGET: abcdef1\n\nPAGE  NOT CACHED README.md\n", "README.md"]] as const)
-      expect([reply, parseReply(reply)]).toEqual([reply, { error: `the reviewer stopped: page not cached: ${page}` }]);
+      expect([reply, parseReply(reply)]).toEqual([reply, { error: `the reviewer stopped: page not cached: ${page}`, page: page === "unnamed" ? undefined : page }]);
     // Only the first line after the header lines can stop the review: a record that quotes the marker,
     // inside a line or on a continuation line of its own, is still a record.
     for (const reply of ["MODEL: m\nTARGET: abcdef1\n\nFINDING: F-01\nEVIDENCE: the reviewer prompt says PAGE NOT CACHED: README.md\n",
@@ -470,10 +515,10 @@ describe("reply bytes", () => {
       expect([reply, parseReply(reply)]).toMatchObject([reply, { model: "m", target: "abcdef1" }]);
     // Prose that starts with NO FINDINGS is not a record, so a stop line after it still stops the review (R-2 F-03).
     const prose = "MODEL: m\nTARGET: abcdef1\n\nNO FINDINGS because I could not read the conventions.\nPAGE NOT CACHED: README.md\n";
-    expect([prose, parseReply(prose)]).toEqual([prose, { error: "the reviewer stopped: page not cached: README.md" }]);
+    expect([prose, parseReply(prose)]).toEqual([prose, { error: "the reviewer stopped: page not cached: README.md", page: "README.md" }]);
     // The body is classified once, after the real header lines; a repeated TARGET: line is body text (R-3 F-02).
     const repeated = "MODEL: m\nTARGET: abcdef1\n\nTARGET: abcdef1\nFINDING: is the required format.\nPAGE NOT CACHED: README.md\n";
-    expect([repeated, parseReply(repeated)]).toEqual([repeated, { error: "the reviewer stopped: page not cached: README.md" }]);
+    expect([repeated, parseReply(repeated)]).toEqual([repeated, { error: "the reviewer stopped: page not cached: README.md", page: "README.md" }]);
   });
   test("a reply whose records are neither finding or criterion records nor a single NO FINDINGS line gives no records to store (#184)", async () => {
     const { parseReply } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");

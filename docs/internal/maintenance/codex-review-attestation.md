@@ -16,13 +16,15 @@ Preserved contract: the command route in the
 Codex's session log and stores a review only when that model matches the requested one. A log that names two
 models, an unknown helper or no reviewer model leaves the review pending.
 
-Task base: `e415f53eb387cbe41313561f43fb424a06b67170`.
+Task base: `e415f53eb387cbe41313561f43fb424a06b67170`. Main was merged at
+`20308365b58079d22de4a2264dfabe7a17aede9e`, so this task's own diff is
+`git diff 20308365b58079d22de4a2264dfabe7a17aede9e HEAD`.
 
 Affected paths:
 
 - `plugins/vh-adlc/scripts/loop/review-route.ts`: `codexSession`
 - `plugins/vh-adlc/references/loop-settings.md`: the `model_attestation` row
-- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: the plugin version
+- `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: version 0.57.12
 - `tests/vh-adlc/loop/review-route.test.ts`
 - this record
 

@@ -38,10 +38,15 @@ export function verifyDestination(git: OwnershipGit): string {
 export function writerIdentity(env: Environment, client?: string, host = hostname()): Pick<Writer, "fingerprint" | "host"> {
   const codex = Boolean(env.CODEX_THREAD_ID || env.CODEX_SESSION_ID);
   const claude = Boolean(env.CLAUDECODE || env.CLAUDE_CODE_SESSION_ID);
-  const kind = codex && !claude ? "codex" : claude && !codex ? "claude" : undefined;
-  const id = kind === "codex" ? env.CODEX_THREAD_ID : kind === "claude" ? env.CLAUDE_CODE_SESSION_ID : undefined;
+  const antigravity = Boolean(env.ANTIGRAVITY_AGENT || env.ANTIGRAVITY_CONVERSATION_ID);
+  const active = (codex ? 1 : 0) + (claude ? 1 : 0) + (antigravity ? 1 : 0);
+  const kind = active === 1 ? (codex ? "codex" : claude ? "claude" : "antigravity") : undefined;
+  const id = kind === "codex" ? env.CODEX_THREAD_ID
+    : kind === "claude" ? env.CLAUDE_CODE_SESSION_ID
+    : kind === "antigravity" ? env.ANTIGRAVITY_CONVERSATION_ID
+    : undefined;
   if (!kind || !id || (client !== undefined && client !== kind) || !/^[a-z0-9_-]{1,200}$/i.test(id)) {
-    throw Error("use an ordinary Codex or Claude Code session with an unambiguous session identity");
+    throw Error("use an ordinary Codex, Claude Code or Antigravity session with an unambiguous session identity");
   }
   if (!validHost(host)) throw Error("work location is invalid");
   return { fingerprint: createHash("sha256").update(`${kind}:\0${id}`).digest("hex"), host };
