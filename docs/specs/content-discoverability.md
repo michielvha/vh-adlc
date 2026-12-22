@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Advisory review R-1 applied; owner acceptance pending."
+status: planned
+status_description: "Accepted by the owner at 113c0262 after advisory review R-1; ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/382
 goal: "An adopter can map useful answers to reader questions and improve the discoverability of technical articles using evidence and existing editorial and SEO workflows."
 covers:
@@ -109,6 +109,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | R-1 | spec | `ce4a7b7eca9210b91b1c0e12e351edf68e46de04` | gpt-6.2-sol | procedural | Five should-fix findings |
+| 2026-12-22 | R-1 | spec | `113c0262a8b1df096a8f4d16137d286319c66177` | n/a | n/a | accepted by owner |
 
 ### R-1
 
