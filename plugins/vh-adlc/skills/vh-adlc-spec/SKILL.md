@@ -83,8 +83,8 @@ reports missing labels, create nothing and give its next step.
 
 Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile`
 explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations
-for current users in Design. Plan a changelog entry in Tasks for each breaking change, stating the
-change and required operator action. Compatibility alone warrants no Open Question, including when a
+for current users in Design. Record each breaking change and its required operator action in Design, and
+plan its changelog entry in Tasks. Compatibility alone warrants no Open Question, including when a
 reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing
 exception rules. The stated goal and criteria still apply.
 
@@ -101,7 +101,8 @@ exception rules. The stated goal and criteria still apply.
 - Write criteria as end states, each with a Test Plan row naming a real check.
 - Where the design changes state, runs concurrently, or crosses a process or network boundary, state in
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
-  from the previous version. Put any of those choices you cannot settle into Open Questions.
+  from the previous version. Put any of those choices you cannot settle into Open Questions, except
+  a compatibility-only choice the 0.x rule in Start settles.
 - When you change a rule, limit or default, search the document for every other place that states it and
   change them all in the same commit.
 - Put every judgement call into Open Questions in the standard's decision shape, and put each to the owner

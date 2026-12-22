@@ -8,9 +8,9 @@
 - Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`.
 - Affected paths: `AGENTS.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/proportional-review.test.ts`, the two vh-adlc plugin manifests (version 0.57.6) and this record.
 - Verification inputs: the affected paths, `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/knowledge.md` and `conventions/feature-documents.md` at the pinned revision `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
-- Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Five tests match each paragraph inside the section where it must stand.
+- Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, make the older upgrade checks and the author's Open Questions rule yield to it, have implementation reviews check the changelog entry, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Seven tests match the required text inside the section where it must stand.
 - Excluded: the matching edit to `conventions/feature-documents.md` in vhco-pro/docs, its two checks, and any change to how release notes are generated.
-- Required checks: the five new tests fail on the old wording and pass on the new, each weakened wording listed below is rejected, and the focused checker, the package checker and the orchestration test pass. The full plugin suite runs in PR CI.
+- Required checks: the seven new tests fail on the old wording and pass on the new, each weakened wording listed below is rejected, and the focused checker, the package checker and the orchestration test pass. The full plugin suite runs in PR CI.
 
 ## Evidence
 
@@ -21,7 +21,41 @@
 - Until then the pinned shared page does not state the 0.x rule. The plugin wording carries it.
 - This repository has no changelog file. GoReleaser builds the release notes from commit subjects, which leaves little room for an operator action. The first breaking change under the rule must add that text to the release notes.
 
+- After review R-1, the extended tests were run before the fix: 33 passes and 3 failures, all in the new group. With the fix, the same three test files passed 140 tests with no failures. Fifteen mutations were rejected: the twelve above plus the older upgrade check, the author's Open Questions exception and the implementation reviewer's changelog check, each removed.
+- The tests check that the required text is present in its section. They do not detect a contradicting sentence added elsewhere, and they cannot show how a model applies the rule.
+
 ## Reviews
+
+### R-1
+
+Target: `dc20d55554c23e5e1aa3606826f62bddd8f43511`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: procedural. Codex CLI in a private clone, with its workspace-write sandbox. `.vh-adlc/loop.yaml`'s review command accepts only feature documents, so its configured model was run directly.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:106-113`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:102-104`
+EVIDENCE: The existing instructions require upgrade and rollback analysis, findings for undefined paths under older conventions, and owner questions for unresolved choices. Neither instruction explicitly exempts compatibility-only concerns for 0.x products. Both can contradict the new common rule. An independent mutation introducing an explicit compatibility-only blocking finding in the older review branch still passed all 34 focused tests.
+PROPOSAL: Apply the 0.x exception directly to these branches and extend the tests to cover them.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:148-178`
+EVIDENCE: The new rule applies exclusively to spec reviews. Implementation reviewers can still report compatibility-only defects outside accepted criteria, contrary to the maintenance Definition.
+PROPOSAL: Apply the compatibility exception to implementation findings while preserving every accepted criterion and its verification requirements.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84-89`, `plugins/vh-adlc/skills/vh-adlc-tasks/SKILL.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:156-170`
+EVIDENCE: The changelog requirement is recorded only as a planned task. Task replanning permits unfinished tasks to be dropped, and implementation review verifies accepted criteria. A breaking change can therefore complete without the required changelog entry.
+PROPOSAL: Record the changelog obligation in the accepted Design and require verification of the actual entry through the existing feature review process.
+```
+
+Disposition: all three applied. F-01 binds the older upgrade check and the author's Open Questions rule to the 0.x rule. F-02 adds the rule to both implementation review modes. F-03 records the breaking change and operator action in Design, and implementation reviews report a missing entry.
 
 ## State
 

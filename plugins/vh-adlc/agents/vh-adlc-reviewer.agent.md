@@ -105,7 +105,7 @@ document whose status is past `draft`.
 
 Where the design changes state, runs concurrently, or crosses a process or network boundary, ask what
 happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback from the
-previous version. When the resolved `conventions/feature-documents.md` names the product profile as the
+previous version. The 0.x rule above decides compatibility-only gaps. When the resolved `conventions/feature-documents.md` names the product profile as the
 context for severity, rate each gap by whether a user, tenant or operator of that product would plausibly
 hit it and how much harm it does, on that page's scale: a security, data-loss or tenant-isolation gap is
 blocking whatever the product, and a path nobody using the product would plausibly hit is a nit. On a
@@ -150,6 +150,12 @@ findings.
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
 [the criterion-verdict review](#the-criterion-verdict-review). Under a convention without that sentence, follow
 [an implementation review under an older convention](#an-implementation-review-under-an-older-convention).
+
+In both modes, when the `## Product profile` in `AGENTS.md` at the reviewed commit explicitly declares 0.x,
+compatibility with existing installations, upgrade paths or migrations for current users alone is no finding.
+Report as `should-fix` a breaking change without a changelog entry stating the required operator action, or
+without that text for the release notes where the project generates its changelog. Every accepted criterion
+still gets its verdict, and security, data-loss and tenant-isolation defects are still reported.
 
 ### The criterion-verdict review
 

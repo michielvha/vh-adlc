@@ -290,7 +290,19 @@ describe("0.x products plan a changelog entry for a breaking change (#225)", () 
 
   test("the spec skill settles compatibility in Design in both modes", () => {
     const start = flat(section(raw("skills/vh-adlc-spec/SKILL.md"), "Start"));
-    expect(start).toContain("Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Plan a changelog entry in Tasks for each breaking change, stating the change and required operator action. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
+    expect(start).toContain("Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Record each breaking change and its required operator action in Design, and plan its changelog entry in Tasks. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
+  });
+
+  test("the older upgrade checks and the author's Open Questions rule yield to the 0.x rule", () => {
+    const older = flat(reviewer.split("\n### A spec review under an older convention\n")[1].split("\n## ", 1)[0]);
+    expect(older).toContain("upgrade or rollback from the previous version. The 0.x rule above decides compatibility-only gaps.");
+    const author = flat(section(raw("skills/vh-adlc-spec/SKILL.md"), "Author mode"));
+    expect(author).toContain("Put any of those choices you cannot settle into Open Questions, except a compatibility-only choice the 0.x rule in Start settles.");
+  });
+
+  test("both implementation review modes skip compatibility-only findings and check the changelog entry", () => {
+    const common = flat(section(reviewer, "An implementation review").split("\n### ", 1)[0]);
+    expect(common).toContain("In both modes, when the `## Product profile` in `AGENTS.md` at the reviewed commit explicitly declares 0.x, compatibility with existing installations, upgrade paths or migrations for current users alone is no finding. Report as `should-fix` a breaking change without a changelog entry stating the required operator action, or without that text for the release notes where the project generates its changelog. Every accepted criterion still gets its verdict, and security, data-loss and tenant-isolation defects are still reported.");
   });
 
   test("the orchestrator returns a compatibility-only question to the owning session", () => {
