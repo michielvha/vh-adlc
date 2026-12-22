@@ -1,5 +1,5 @@
 import{test,expect,spyOn}from"bun:test";
-import{existsSync,mkdtempSync,readFileSync,rmSync}from"node:fs";
+import{existsSync,mkdtempSync,readFileSync,realpathSync,rmSync}from"node:fs";
 import{join}from"node:path";
 import{runOwnedClient}from"../../../plugins/vh-adlc/scripts/triage/owned-process";
 
@@ -124,7 +124,7 @@ test.each(["gone", "briefly unknown", "unknown"] as const)("cleanup uses the fin
   }
 });
 
-// macOS hides the environment of its own binaries, so the marker alone cannot show that nothing survived (#186).
+// On macOS cleanup signals only the client's process group. Whatever else may be the client's is named instead (#186).
 const darwin = process.platform === "darwin" ? test : test.skip;
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 /** Runs a client that starts `helper` in a session of its own, records its pid and exits. */
@@ -148,29 +148,17 @@ async function withDetachedHelper(helper: string[], env: Record<string, string> 
 }
 const idle = [process.execPath, "-e", "setTimeout(() => {}, 20_000)"];
 
-darwin("macOS cleanup finds and stops a detached helper whose marker is readable", async () => {
-  await withDetachedHelper(idle, undefined, (pid, result) => {
-    expect(alive(pid)).toBe(false);
-    expect(result).toMatchObject({ survivors: [], confirmed: true });
+for (const [name, helper, env] of [["shows the marker", idle, undefined], ["cleared its marker", idle, {}],
+  ["is a system binary", ["/bin/sleep", "20"], undefined]] as const)
+  darwin(`macOS cleanup names a surviving detached helper that ${name}, and never stops it`, async () => {
+    await withDetachedHelper([...helper], env, (pid, result) => {
+      expect(alive(pid)).toBe(true);
+      expect(result).toMatchObject({ survivors: [], confirmed: false });
+      const [why, program] = name === "shows the marker" ? [name, realpathSync(process.execPath)]
+        : name === "cleared its marker" ? ["detached during the run", realpathSync(process.execPath)] : [expect.any(String), "/bin/sleep"];
+      expect(result.unattributed).toContainEqual({ pid, program, why });
+    });
   });
-});
-
-darwin("macOS cleanup stays unconfirmed while a detached helper that cleared its marker survives", async () => {
-  await withDetachedHelper(idle, {}, (pid, result) => {
-    expect(alive(pid)).toBe(true);
-    expect(result.confirmed).toBe(false);
-    expect(result.unattributed).toContain(pid);
-  });
-});
-
-darwin("macOS cleanup confirms a detached system binary only when it is gone", async () => {
-  await withDetachedHelper(["/bin/sleep", "20"], undefined, (pid, result) => {
-    // Most Macs hide this process's environment, so it survives; GitHub's runner shows it, so it is stopped.
-    const survived = alive(pid);
-    expect(result.confirmed).toBe(!survived);
-    expect(result.unattributed ?? []).toEqual(survived ? expect.arrayContaining([pid]) : []);
-  });
-});
 
 darwin("macOS cleanup stays unconfirmed when the host refuses the process scan", () => {
   const root = mkdtempSync("/tmp/triage-owned-refused-");
@@ -179,33 +167,12 @@ darwin("macOS cleanup stays unconfirmed when the host refuses the process scan",
     const script = `const { runOwnedClient } = await import(${JSON.stringify(module)});
       const result = await runOwnedClient(["/usr/bin/true"], { cwd: ${JSON.stringify(root)}, env: {}, stdout: ${JSON.stringify(join(root, "o"))},
         stderr: ${JSON.stringify(join(root, "e"))} }, { timeout_ms: 2000, grace_ms: 50, reap_ms: 200 });
-      const { processesWithEnvironment } = await import(${JSON.stringify(join(import.meta.dir, "../../../plugins/vh-adlc/scripts/triage/macos-processes.ts"))});
-      console.log(JSON.stringify({ ...result, marker_scan: processesWithEnvironment("X=1") ?? "unavailable" }));`;
+      console.log(JSON.stringify(result));`;
     // Only the listing is denied: without its own process information, Bun itself crashes at startup.
     const run = Bun.spawnSync(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny process-info-listpids)", process.execPath, "-e", script],
       { env: { ...process.env, BUN_ENABLE_CRASH_REPORTING: "0" } });
-    expect(JSON.parse(run.stdout.toString())).toMatchObject({ exit_code: 0, group_absent: true, unattributed: "unavailable", confirmed: false, marker_scan: "unavailable" });
+    expect(JSON.parse(run.stdout.toString())).toMatchObject({ exit_code: 0, group_absent: true, unattributed: "unavailable", confirmed: false });
   } finally { rmSync(root, { recursive: true, force: true }); }
-});
-
-darwin("a process that only names the marker in its arguments is not the client's", async () => {
-  const { OWNER_MARKER_VARIABLE, markedProcesses } = await import("../../../plugins/vh-adlc/scripts/triage/owned-process");
-  const marker = `arguments-${crypto.randomUUID()}`, entry = `${OWNER_MARKER_VARIABLE}=${marker}`;
-  const env = { PATH: "/usr/bin:/bin" }, children = [Bun.spawn([...idle, entry], { env }), Bun.spawn(idle, { env: { ...env, [OWNER_MARKER_VARIABLE]: marker } })];
-  try { expect(markedProcesses(marker)).toEqual([children[1]!.pid]); } finally { for (const child of children) child.kill("SIGKILL"); }
-});
-
-darwin("an unrelated process that names the run's marker in its arguments survives the cleanup", async () => {
-  const root = mkdtempSync("/tmp/triage-owned-bystander-"), marker = `bystander-${crypto.randomUUID()}`;
-  const bystander = Bun.spawn([...idle, `VH_ADLC_OWNED_PROCESS=${marker}`], { env: { PATH: "/usr/bin:/bin" } });
-  try {
-    const result = await runOwnedClient(["/usr/bin/true"], { cwd: root, env: {}, stdout: join(root, "stdout"), stderr: join(root, "stderr"), marker },
-      { timeout_ms: 4000, grace_ms: 50, reap_ms: 500 });
-    expect(result).toMatchObject({ exit_code: 0, survivors: [], confirmed: true });
-    // A signalled child is reaped by now, so its exit would show here.
-    await Bun.sleep(100);
-    expect([bystander.exitCode, bystander.signalCode]).toEqual([null, null]);
-  } finally { bystander.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
 });
 
 /** Overwrites the argument before the last with zeros, as programs do to hide a secret, then reports and waits. */
@@ -214,65 +181,63 @@ const scrub = `const { dlopen, read, toBuffer } = require("bun:ffi");
   const at = read.ptr(read.ptr(c._NSGetArgv()) + 8 * (read.i32(c._NSGetArgc()) - 2));
   toBuffer(at, 0, process.argv.at(-2).length).fill(0);
   require("node:fs").writeFileSync(process.env.READY, "ready"); setTimeout(() => {}, 20_000);`;
-for (const [name, secret] of [["has the marker in its environment", undefined],
+for (const [name, secret] of [["has the marker in its environment", undefined], ["names the marker in its arguments", ""],
   ["cleared an argument before one that names the marker", "secret"], ["cleared a one-character argument before one that names the marker", "x"]] as const)
-darwin(`a process that ran before the client and ${name} is never signalled`, async () => {
-  const root = mkdtempSync("/tmp/triage-owned-earlier-"), ready = join(root, "ready"), marker = `earlier-${crypto.randomUUID()}`;
-  const entry = `VH_ADLC_OWNED_PROCESS=${marker}`, env = { PATH: "/usr/bin:/bin", READY: ready };
-  const bystander = secret === undefined ? Bun.spawn(idle, { env: { ...env, VH_ADLC_OWNED_PROCESS: marker } })
-    : Bun.spawn([process.execPath, "-e", scrub, secret, entry], { env });
-  try {
-    for (let i = 0; secret !== undefined && i < 200 && !existsSync(ready); i++) await Bun.sleep(20);
-    expect(existsSync(ready)).toBe(secret !== undefined);
-    const result = await runOwnedClient(["/usr/bin/true"], { cwd: root, env: {}, stdout: join(root, "stdout"), stderr: join(root, "stderr"), marker },
-      { timeout_ms: 4000, grace_ms: 50, reap_ms: 500 });
-    expect(result).toMatchObject({ exit_code: 0, survivors: [], confirmed: true });
-    await Bun.sleep(100);
-    expect([bystander.exitCode, bystander.signalCode]).toEqual([null, null]);
-  } finally { bystander.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
-});
+  darwin(`a process that ran before the client and ${name} survives, and cleanup names it`, async () => {
+    const root = mkdtempSync("/tmp/triage-owned-earlier-"), ready = join(root, "ready"), marker = `earlier-${crypto.randomUUID()}`;
+    const entry = `VH_ADLC_OWNED_PROCESS=${marker}`, env = { PATH: "/usr/bin:/bin", READY: ready };
+    const bystander = secret === undefined ? Bun.spawn(idle, { env: { ...env, VH_ADLC_OWNED_PROCESS: marker } })
+      : Bun.spawn(secret ? [process.execPath, "-e", scrub, secret, entry] : [...idle, entry], { env });
+    try {
+      for (let i = 0; secret && i < 200 && !existsSync(ready); i++) await Bun.sleep(20);
+      expect(existsSync(ready)).toBe(Boolean(secret));
+      const result = await runOwnedClient(["/usr/bin/true"], { cwd: root, env: {}, stdout: join(root, "stdout"), stderr: join(root, "stderr"), marker },
+        { timeout_ms: 4000, grace_ms: 50, reap_ms: 500 });
+      expect(result).toMatchObject({ exit_code: 0, survivors: [], confirmed: false });
+      expect(result.unattributed).toContainEqual({ pid: bystander.pid, program: realpathSync(process.execPath), why: "shows the marker" });
+      // A signalled child is reaped by now, so its exit would show here.
+      await Bun.sleep(100);
+      expect([bystander.exitCode, bystander.signalCode]).toEqual([null, null]);
+    } finally { bystander.kill("SIGKILL"); rmSync(root, { recursive: true, force: true }); }
+  });
 
-test("arguments are never read as environment when a process cleared one or the count is negative", async () => {
-  const { environmentOf } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
-  const reply = (count: number, text: string) => { const head = Buffer.alloc(4); head.writeInt32LE(count); return Buffer.concat([head, Buffer.from(text)]); };
-  expect(environmentOf(reply(2, "/bin/x\0\0\0x\0MARK=1\0A=1\0B=2\0"))).toEqual(["A=1", "B=2"]);
-  // An empty argument is an ordinary one.
-  expect(environmentOf(reply(3, "/bin/x\0\0x\0\0MARK=1\0A=1\0"))).toEqual(["A=1"]);
-  // A process that overwrites "secret" with zeros leaves seven empty strings where one argument was.
-  expect(environmentOf(reply(3, `/bin/x\0\0x\0${"\0".repeat(7)}MARK=1\0A=1\0`))).toEqual([]);
-  expect(environmentOf(reply(-1, "/bin/x\0\0x\0MARK=1\0A=1\0"))).toEqual([]);
-});
-
-test("a process that exits during the scan leads to another listing, so its child is seen", async () => {
+test("a scan counts only when it read every process it listed", async () => {
   const { collectProcesses } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
-  const known = new Map([[10, { pid: 10, ppid: 5, unique: 100n, coalition: 7n }], [21, { pid: 21, ppid: 1, unique: 202n, coalition: 7n }]]);
+  const process = (pid: number) => ({ pid, ppid: 1, unique: BigInt(pid), coalition: 7n });
   // 20 is listed, forks 21 and exits before it is read.
   const listings = [[10, 20], [10, 21]];
-  expect(collectProcesses(() => listings.shift()!, pid => known.get(pid))).toEqual([...known.values()]);
-  let next = 100;
-  expect(collectProcesses(() => [next++], () => undefined)).toBeUndefined();
+  expect(collectProcesses(() => listings.shift()!, pid => pid === 20 ? undefined : process(pid))).toEqual([process(10), process(21)]);
+  // 20 is lost once, and the next listing holds a new process with that id.
+  let reads = 0;
+  expect(collectProcesses(() => [20], pid => reads++ === 0 ? undefined : process(pid))).toEqual([process(20)]);
+  // A zombie may have forked just before it exited, so it needs one more round and then no longer counts.
+  let rounds = 0;
+  expect(collectProcesses(() => { rounds++; return [10, 30]; }, pid => pid === 30 ? "zombie" : process(pid))).toEqual([process(10)]);
+  expect(rounds).toBe(2);
+  expect(collectProcesses(() => [20], () => undefined)).toBeUndefined();
 });
 
-test("a process counts as unattributed only when it is new, detached and from this coalition, or unreadable", async () => {
-  const { clientProcessesAmong } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
-  const self = { pid: 10, ppid: 5, unique: 100n, coalition: 7n };
-  const scan = (...others: Parameters<typeof clientProcessesAmong>[0]) => clientProcessesAmong([self, ...others], self, 200n, () => false).unattributed;
-  const stray = { pid: 20, ppid: 1, unique: 201n, coalition: 7n };
-  expect(scan(stray)).toEqual([20]);
+test("a process is a suspect when it shows the marker, is new and detached in this coalition, or can't be read", async () => {
+  const { suspectsAmong } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
+  const self = { pid: 10, ppid: 5, unique: 100n, coalition: 7n }, stray = { pid: 20, ppid: 1, unique: 201n, coalition: 7n };
+  const scan = (other: Parameters<typeof suspectsAmong>[0][number], marked = false) => suspectsAmong([self, other], self, 200n, pid => marked || pid === self.pid);
+  const detached = [{ pid: 20, why: "detached during the run" as const }];
+  expect(scan(stray)).toEqual(detached);
   expect(scan({ ...stray, unique: 200n })).toEqual([]);
   expect(scan({ ...stray, coalition: 8n })).toEqual([]);
   expect(scan({ ...stray, ppid: 10 })).toEqual([]);
   // Its parent exited while the scan ran.
-  expect(scan({ ...stray, ppid: 19 })).toEqual([20]);
-  expect(scan({ pid: 21, unreadable: true })).toEqual([21]);
+  expect(scan({ ...stray, ppid: 19 })).toEqual(detached);
+  expect(scan({ pid: 20, unreadable: true })).toEqual([{ pid: 20, why: "not described by the system" }]);
+  // The marker counts whatever the age, coalition and parent.
+  expect(scan({ pid: 20, ppid: 10, unique: 1n, coalition: 8n }, true)).toEqual([{ pid: 20, why: "shows the marker" }]);
 });
 
-test("cleanup may stop a marked process only when it is new and in this coalition, and reports one elsewhere", async () => {
-  const { clientProcessesAmong } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
-  const self = { pid: 10, ppid: 5, unique: 100n, coalition: 7n }, child = { pid: 20, ppid: 10, unique: 201n, coalition: 7n };
-  const scan = (other: Parameters<typeof clientProcessesAmong>[0][number]) => clientProcessesAmong([self, other], self, 200n, () => true);
-  expect(scan(child)).toEqual({ marked: [20], unattributed: [] });
-  expect(scan({ ...child, unique: 200n })).toEqual({ marked: [], unattributed: [] });
-  expect(scan({ ...child, coalition: 8n })).toEqual({ marked: [], unattributed: [20] });
-  expect(scan({ pid: 20, unreadable: true })).toEqual({ marked: [], unattributed: [20] });
+test("only a complete last scan that names nothing clears cleanup, and a failed scan is final", async () => {
+  const { settledSuspects } = await import("../../../plugins/vh-adlc/scripts/triage/owned-process");
+  const five = { pid: 5, program: "/bin/x", why: "shows the marker" as const };
+  const settle = (scans: ((typeof five)[] | "unavailable")[], wait = 5000) => settledSuspects(() => scans.shift()!, Date.now() + wait);
+  expect(await settle([[five], []])).toEqual([]);
+  expect(await settle([[five], "unavailable", []])).toBe("unavailable");
+  expect(await settle([[five], []], -1)).toEqual([five]);
 });

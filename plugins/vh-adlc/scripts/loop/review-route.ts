@@ -537,8 +537,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const attested = request.route.model_attestation === "codex-session", reply = attested ? codexStream(raw).reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
     if (!cleanup.confirmed) {
-      const unattributed = result.unattributed === "unavailable" ? "this host can't be scanned for detached processes"
-        : result.unattributed && `detached processes that may be the reviewer's: ${result.unattributed.join(", ")}`;
+      const unattributed = result.unattributed === "unavailable" ? "this host's processes can't be listed"
+        : result.unattributed && `processes that may be the reviewer's: ${result.unattributed.map(({ pid, program, why }) => `${program} (pid ${pid}, ${why})`).join(", ")}`;
       return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || unattributed || "group"})`, reply };
     }
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;

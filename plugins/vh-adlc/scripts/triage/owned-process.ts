@@ -1,16 +1,15 @@
 // The controller owns one detached process group. Never signal by process name.
 //
-// Cleanup has two parts. The group the child leads is signalled after the child exits, because even a
-// successful parent can leave a driver or helper behind in it. A helper can also leave the group with
-// setsid or setpgid, so every child carries an owner marker in its environment, which descendants
-// inherit, and processes that still carry it after the group is gone are stopped as well. macOS hides the
-// environment of its own binaries, so there a process that may be the client's but can't be identified is
-// reported and never signalled. `confirmed` is true only when the group, every marked process and every
-// such unattributed process are gone.
+// The group the child leads is signalled after the child exits, because even a successful parent can leave a
+// driver or helper behind in it. A helper can also leave the group with setsid or setpgid, so every child
+// carries an owner marker in its environment, which descendants inherit. On Linux, processes that still carry
+// it after the group is gone are stopped as well. macOS can't prove which processes those are, so there only
+// the group is signalled, and any other process that may be the client's is named in `unattributed`.
+// `confirmed` is true only when the group is gone and nothing marked or unattributed remains.
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { clientProcesses, newestProcess, processesWithEnvironment } from "./macos-processes";
+import { newestProcess, suspectProcesses, type Suspect } from "./macos-processes";
 
 type Signal = "SIGTERM" | "SIGKILL";
 export type SignalRecord = { signal: Signal; accepted: boolean; error?: string };
@@ -18,8 +17,8 @@ export type OwnedResult = {
   pid: number; exit_code: number; timed_out: boolean; reaped: boolean; signals: SignalRecord[];
   cancelled: string | null; output_limit: boolean; captured?: { stdout: Uint8Array; stderr: Uint8Array };
   group_absent: boolean; survivors: number[]; confirmed: boolean;
-  /** Set only when it blocks confirmation: processes that may be the client's, or a host that can't be scanned for them. */
-  unattributed?: number[] | "unavailable";
+  /** Set only when it blocks confirmation: processes that may be the client's, never signalled, or a host that can't be scanned for them. */
+  unattributed?: Suspect[] | "unavailable";
   /**
    * `pid-namespace` when the client ran in its own PID namespace, whose every process the kernel stops when
    * the client exits; `seatbelt` when every process it started ran under a sandbox-exec profile that refuses
@@ -114,34 +113,34 @@ export function pidNamespaceAvailable(): boolean {
 
 export const OWNER_MARKER_VARIABLE = "VH_ADLC_OWNED_PROCESS";
 
-/** Process ids whose environment carries `marker`, other than this process. */
-export function markedProcesses(marker: string): number[] { return scanMarked(marker) ?? []; }
-/** The same, or undefined when this host's processes can't be listed. */
-function scanMarked(marker: string): number[] | undefined {
-  const needle = `${OWNER_MARKER_VARIABLE}=${marker}`;
-  if (existsSync("/proc/self/environ")) {
-    const found: number[] = [];
-    for (const name of readdirSync("/proc")) {
-      if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
-      try {
-        if (readFileSync(`/proc/${name}/environ`, "latin1").split("\0").includes(needle)) found.push(Number(name));
-      } catch { /* gone, or not ours */ }
-    }
-    return found;
+/** On Linux, the process ids whose environment carries `marker`, other than this process. Elsewhere none. */
+export function markedProcesses(marker: string): number[] {
+  if (!existsSync("/proc/self/environ")) return [];
+  const needle = `${OWNER_MARKER_VARIABLE}=${marker}`, found: number[] = [];
+  for (const name of readdirSync("/proc")) {
+    if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
+    try {
+      if (readFileSync(`/proc/${name}/environ`, "latin1").split("\0").includes(needle)) found.push(Number(name));
+    } catch { /* gone, or not ours */ }
   }
-  return process.platform === "darwin" ? processesWithEnvironment(needle) : undefined;
+  return found;
 }
 
-/**
- * Call before the client starts. `marked` lists the processes cleanup may stop: on macOS only ones that started
- * after this call in this process's coalition. `unattributed` lists others that may be the client's.
- */
-function watchProcesses(marker: string): { marked: () => number[] | undefined; unattributed: () => number[] | "unavailable" } {
-  if (existsSync("/proc/self/environ")) return { marked: () => scanMarked(marker), unattributed: () => [] };
+type Suspects = Suspect[] | "unavailable";
+/** Call before the client starts. The returned scan names processes that may be the client's; Linux stops its own instead. */
+function watchSuspects(marker: string): () => Suspects {
+  if (existsSync("/proc/self/environ")) return () => [];
   const since = process.platform === "darwin" ? newestProcess() : undefined;
-  if (since === undefined) return { marked: () => undefined, unattributed: () => "unavailable" };
-  const now = () => clientProcesses(`${OWNER_MARKER_VARIABLE}=${marker}`, since);
-  return { marked: () => now()?.marked, unattributed: () => now()?.unattributed ?? "unavailable" };
+  return () => since === undefined ? "unavailable" : suspectProcesses(marker, since) ?? "unavailable";
+}
+/** Scans until one complete scan names nothing or the deadline passes. A failed scan is final: a later one can't make up for it. */
+export async function settledSuspects(scan: () => Suspects, deadline: number): Promise<Suspects> {
+  let suspects = scan();
+  while (suspects !== "unavailable" && suspects.length > 0 && Date.now() < deadline) {
+    await Bun.sleep(20);
+    suspects = scan();
+  }
+  return suspects;
 }
 
 /** What a signal-0 probe of a process group tells: `unknown` when the host forbids the probe (EPERM). */
@@ -198,7 +197,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     : options.writeDeny && seatbeltAvailable() ? "seatbelt" as const : "marker" as const;
   if (boundary === "pid-namespace") argv = ["unshare", "--user", "--map-current-user", "--pid", "--fork", "--kill-child", "--", ...argv];
   if (boundary === "seatbelt") argv = [...seatbeltPrefix(options.writeDeny!), ...argv];
-  const watch = watchProcesses(marker);
+  const suspectsNow = watchSuspects(marker);
   const child = Bun.spawn(argv, { cwd: options.cwd, env: { ...options.env, [OWNER_MARKER_VARIABLE]: marker },
     stdout: options.capture === "memory" ? "pipe" : Bun.file(options.stdout),
     stderr: options.capture === "memory" ? "pipe" : Bun.file(options.stderr), stdin: "ignore", detached: true });
@@ -222,15 +221,14 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
       return await Promise.race([child.exited.then(exit => ({ exit })), new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), milliseconds); })]);
     } finally { clearTimeout(timer); }
   }
-  /** The marked processes that outlive both signals, or undefined when a scan failed. */
-  async function stopMarked(): Promise<number[] | undefined> {
+  async function stopMarked(): Promise<number[]> {
     for (const value of ["SIGTERM", "SIGKILL"] as const) {
-      const live = watch.marked();
-      if (!live?.length) return live;
+      const live = markedProcesses(marker);
+      if (!live.length) return [];
       for (const pid of live) { try { process.kill(pid, value); } catch { /* already gone */ } }
       await Bun.sleep(value === "SIGTERM" ? limits.grace_ms : 100);
     }
-    return watch.marked();
+    return markedProcesses(marker);
   }
   const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
   let capturedBytes = 0;
@@ -284,7 +282,7 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     clearTimeout(timeout);
     if (signal("SIGTERM")) { await Bun.sleep(limits.grace_ms); signal("SIGKILL"); }
     const final = first ?? await wait(limits.reap_ms);
-    const marked = await stopMarked(), survivors = marked ?? [];
+    const survivors = await stopMarked();
     // A killed group's last members can still await reaping just after the client exits, longer on
     // a busy host, so wait within the reap window for the group to disappear before judging it.
     let probe = groupAbsent ? "gone" : probeGroup(child.pid);
@@ -296,12 +294,8 @@ export async function runOwnedClient(argv: string[], options: OwnedOptions,
     }
     const groupGone = probe === "gone";
     if (groupGone) groupAbsent = true;
-    // A detached process may be about to exit by itself, so give it the same reap window.
-    let unattributed = marked ? watch.unattributed() : "unavailable";
-    while (marked && unattributed.length > 0 && final !== null && Date.now() < settle) {
-      await Bun.sleep(20);
-      unattributed = watch.unattributed();
-    }
+    // Taken after the group has gone. A process may be about to exit by itself, so it gets the same reap window.
+    const unattributed = await settledSuspects(suspectsNow, final === null ? 0 : settle);
     checkOutputs();
     const captured = capturedResult ? await capturedResult : null;
     if (startupFailure) throw startupFailure.error;

@@ -181,12 +181,13 @@ On Linux it runs the CLI in its own PID namespace (`unshare --user --pid`), so a
 CLI exits. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
 writes to the owning worktree, its Git directory and common Git directory, the private clone or export,
 and each of their parent directories, outside `review_scratch`. Everything else stays writable, such as
-the temporary directory, `~/.codex` and build caches. After the CLI exits, the route stops every process
-that still shows its owner marker; on macOS only one that started after the review began, in the route's own
-terminal or app, and any other marked one leaves the review pending. macOS hides the environment of its own binaries, such as `/bin/sh`, so
-a detached process that started during the review from the same terminal or app, and that the route can't
-identify, leaves the review pending with its process ID. The route never stops such a process, because
-another program may own it. On macOS a review also stays pending when a protected file already has a second hard
+the temporary directory, `~/.codex` and build caches. After the CLI exits, the route stops the CLI's own
+process group. On Linux it also stops every process that still carries the review's owner marker. On macOS
+it stops nothing else, because it can't prove that another process belongs to the review. It names any that
+may, and leaves the review pending: a process that shows the marker, a detached one that started during the
+review from the same terminal or app, and one the system won't describe. Another program's process can match
+too. A process list that can't be read has the same result.
+On macOS a review also stays pending when a protected file already has a second hard
 link, when a `review_scratch` entry resolves onto a protected path, and when a protected file, the
 index included, is missing or can't be read while the route checks for hard links, which is worth a retry.
 An index or `HEAD` that is a symlink is refused the same way. On a host with neither

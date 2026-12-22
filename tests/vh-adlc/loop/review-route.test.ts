@@ -646,7 +646,7 @@ function outlived(outcome: ReviewOutcome, done: string) {
     try { process.kill(Number(pid), 0); } catch { state = "gone"; }
     throw Error(`the review is ready although writer ${pid} had detached; it is now ${state}`);
   }
-  expect(outcome.reason).toMatch(new RegExp(`detached processes that may be the reviewer's: .*\\b${pid}\\b`));
+  expect(outcome.reason).toMatch(new RegExp(`processes that may be the reviewer's: .*pid ${pid}, detached during the run`));
 }
 /** Waits for a late writer's `done` record, up to a deadline. */
 async function finished(done: string, deadlineMs = 10_000) {
