@@ -218,7 +218,8 @@ old text in the next release.
 
 ## Tasks
 
-- [ ] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` reads this document last, with the exact-spelling check over its ten sentences, the removal and old-wording mutations, and the session hygiene checks using the merged text for replaced IDs; `bun test tests/vh-adlc/check.test.ts` fails because the reference still has the old sentences (AC-01)
+- [x] T1 `tests/vh-adlc/check.test.ts` - `requiredSentences()` reads this document last, with the exact-spelling check over its ten sentences, the removal and old-wording mutations, and the session hygiene checks using the merged text for replaced IDs; `bun test tests/vh-adlc/check.test.ts` fails because the reference still has the old sentences (AC-01)
+      Evidence: `bun test tests/vh-adlc/check.test.ts --timeout 60000` on the claim commit `884925e5` with only the checker changed, macOS: 117 pass, 7 fail. Every failure reports the ten sentences of this document as missing, or the seven old sentences as superseded wording.
 - [ ] T2 `plugins/vh-adlc/references/orchestrate.md` - the seven replaced and three new sentences; the T1 checks pass (AC-01)
 - [ ] T3 `tests/vh-adlc/check.test.ts` - the guide's Admission section pinned, the Close-out pin updated, and a copy without any one of the six statements failing; the checks fail because the guide has the old text (AC-02)
 - [ ] T4 `docs/concepts/orchestration.md` - Admission, its ramp diagram and Close-out say what the reference says; the T3 checks pass (AC-02)

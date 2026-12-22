@@ -529,10 +529,12 @@ describe("README", () => {
 // amends that list: a sentence there replaces the one with the same ID, a new ID adds one.
 // docs/specs/orchestration-worktree-start.md adds sentences after it in the same way, and
 // docs/specs/orchestration-session-hygiene.md replaces and adds after that.
+// docs/specs/orchestration-cleanup-rules.md is read last and does the same.
 const ORCHESTRATION_SPEC = join(ROOT, "docs", "specs", "workstream-orchestration.md");
 const ARCHIVE_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-archive-rules.md");
 const WORKTREE_START_SPEC = join(ROOT, "docs", "specs", "orchestration-worktree-start.md");
 const SESSION_HYGIENE_SPEC = join(ROOT, "docs", "specs", "orchestration-session-hygiene.md");
+const CLEANUP_RULES_SPEC = join(ROOT, "docs", "specs", "orchestration-cleanup-rules.md");
 const ORCHESTRATE = join(PKG, "references", "orchestrate.md");
 const ORCHESTRATION_FIELDS = [
   "Ledger location",
@@ -575,7 +577,7 @@ function specSection(text: string, heading: string): string {
 function requiredSentences(): SentenceHistory {
   const superseded = [LEGACY_ASK_FIRST];
   const merged: RequiredSentence[] = [];
-  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC]) {
+  for (const spec of [ORCHESTRATION_SPEC, ARCHIVE_RULES_SPEC, WORKTREE_START_SPEC, SESSION_HYGIENE_SPEC, CLEANUP_RULES_SPEC]) {
     const list = sentencesFrom(spec);
     const dupes = duplicateIds(list);
     if (dupes.length > 0) throw new Error(`duplicate required sentence IDs: ${dupes.join(", ")}`);
@@ -825,7 +827,8 @@ describe("workstream orchestration reference", () => {
   });
 
   test("the session hygiene sentences are in their sections with exact spelling (session hygiene AC-01)", () => {
-    const listed = sentencesFrom(SESSION_HYGIENE_SPEC);
+    const historical = sentencesFrom(SESSION_HYGIENE_SPEC);
+    const listed = historical.map((rule) => sentences.find((current) => current.id === rule.id) ?? rule);
     expect(listed.map((s) => s.id).sort()).toEqual(
       ["S-18", "S-20", "S-25", "S-30", "S-31", "S-36", "S-37", "S-45", "S-55", "S-57", "S-71", "S-72", "S-73", "S-74", "S-75", "S-76", "S-77", "S-78", "S-79", "S-80", "S-81", "S-82", "S-83", "S-84", "S-85", "S-86"],
     );
@@ -867,6 +870,26 @@ describe("workstream orchestration reference", () => {
     const withOldS55 = reference.replace(text("S-55"), oldS55);
     expect(withOldS55).not.toBe(reference);
     expect(missingSentences(withOldS55, sentences)).toEqual(["S-55"]);
+  });
+
+  test("the clean-up rules are in their sections with exact spelling (clean-up rules AC-01)", () => {
+    const listed = sentencesFrom(CLEANUP_RULES_SPEC);
+    expect(listed.map((s) => s.id).sort()).toEqual(["S-10", "S-36", "S-50", "S-52", "S-56", "S-57", "S-59", "S-87", "S-88", "S-89"]);
+    expect(misspelledSentences(reference, listed)).toEqual([]);
+    for (const rule of listed) {
+      const without = reference.replace(rule.text, "");
+      expect(without).not.toBe(reference);
+      expect(missingSentences(without, sentences)).toEqual([rule.id]);
+    }
+  });
+
+  test("no wording the clean-up rules replace may stand beside them (clean-up rules AC-01)", () => {
+    const listed = sentencesFrom(CLEANUP_RULES_SPEC);
+    const former = history.superseded.filter((old) => listed.some((rule) => rule.id === old.id));
+    expect(new Set(former.map((old) => old.id))).toEqual(new Set(["S-10", "S-36", "S-50", "S-52", "S-56", "S-57", "S-59"]));
+    for (const old of former) {
+      expect(sentenceViolations(`${reference}\n\n${old.text}\n`, history)).toEqual({ missing: [], superseded: [old] });
+    }
   });
 
   test("carries the session hygiene glossary rows verbatim (session hygiene AC-02)", () => {
