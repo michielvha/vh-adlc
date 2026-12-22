@@ -289,6 +289,21 @@ Dispositions: both are fixed in the commit that stores this review, with test ca
 failed). A `#` heading is found at any valid indentation and inside list items, and the caption is read with the same tag
 scanner as the images. The required test command gives 74 pass, 0 fail, and the typecheck reports no errors.
 
+### R-9
+
+Target: `1c2320f76d4b82286354d56da9ca47501b821971`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-29-12-01a29c02-b305-75b0-9323-e68496e32d78.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+NO FINDINGS
+```
+
+Commits after this target change only the Reviews and State sections of this record.
+
 ## State
 
-Review pending.
+R-9 is current and has no findings. PR CI is the one required check still to be observed; its result is reported on the PR.
+#232 stays open for the nineteen native scenarios, which were not rerun.
