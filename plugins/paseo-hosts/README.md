@@ -19,6 +19,10 @@ Onboard Linux servers as SSH-only Paseo daemons and link the Paseo desktop app o
 
 ## Install
 
+**Upgrade Go to 1.27.5 or newer first.** Since version 0.2.0, `paseo-hosts` refuses an older Go, because it builds on your
+machine and 1.27.5 fixes security flaws in Go's standard library. Check with `go version`. This is needed on the
+operator host only.
+
 Install `paseo-hosts` from the vhco-tools marketplace. For Claude Code:
 
 ```sh
@@ -28,7 +32,7 @@ claude plugin install paseo-hosts@vhco-tools
 
 In Codex desktop, add `michielvha/vh-adlc` as a marketplace and select `paseo-hosts`. Start a new session so the skill is found.
 
-`scripts/paseo-hosts.sh` builds the CLI on first use into `builds/` under `PASEO_HOSTS_CACHE` and runs it. The first build downloads two Go modules through the module proxy and checks them against `go.sum`. Since 0.2.0 it needs Go 1.27.5 or newer, because that release fixes vulnerabilities in the standard library. Upgrade Go before you update the plugin.
+`scripts/paseo-hosts.sh` builds the CLI on first use into `builds/` under `PASEO_HOSTS_CACHE` and runs it. The first build downloads two Go modules through the module proxy and checks them against `go.sum`.
 
 ## Requirements
 
