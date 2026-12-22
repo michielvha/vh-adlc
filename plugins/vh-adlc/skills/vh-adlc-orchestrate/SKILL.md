@@ -16,6 +16,9 @@ Follow `references/loop.md` for every step it describes and `references/authorit
 may do without asking. The owner's request to orchestrate a workstream grants exactly the writes in
 that table's orchestration row.
 
+For automatic Goal continuation, apply `references/orchestrate.md` (Goal continuation) before any reply or new action.
+For a new owner message, apply `references/orchestrate.md` (Owner-directed work) before any reply or new action.
+
 ## Start
 
 1. Get the binary and run `vh-adlc knowledge` with `conventions/delivery.md`,

@@ -1,0 +1,498 @@
+=== settings / control / examples (exit 0, wall 0.4766 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.308}
+
+=== settings / control / one (exit 0, wall 0.2677 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsOneExample","Elapsed":0}
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.136}
+
+=== settings / control / twenty (exit 0, wall 0.2678 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsTwentyExamples","Elapsed":0}
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.137}
+
+=== settings / control / generated (exit 0, wall 0.3205 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsRoundTrip","Elapsed":0.01}
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.189}
+
+=== settings / nil-empty-list / examples (exit 1, wall 0.4322 s) ===
+    settings_test.go:135: value = map[string]interface {}{"a":interface {}(nil)}, want map[string]interface {}{"a":[]interface {}{}}
+--- FAIL: TestAccepted/empty_sequence (0.00s)
+    settings_test.go:135: value = map[string]interface {}{"archived":false, "label_map":map[string]interface {}{"bug":"defect", "enhancement":"feature"}, "labels":interface {}(nil), "limit":25, "owner":interface {}(nil)}, want map[string]interface {}{"archived":false, "label_map":map[string]interface {}{"bug":"defect", "enhancement":"feature"}, "labels":[]interface {}{}, "limit":25, "owner":interface {}(nil)}
+--- FAIL: TestAccepted/pretty-printed_JSON (0.00s)
+--- FAIL: TestAccepted (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestAccepted/empty_sequence","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestAccepted/pretty-printed_JSON","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestAccepted","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.265}
+
+=== settings / nil-empty-list / one (exit 0, wall 0.2741 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsOneExample","Elapsed":0}
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.146}
+
+=== settings / nil-empty-list / twenty (exit 1, wall 0.2728 s) ===
+    property_pilot_test.go:70: seed 2: JSON settings round-trip differs: got map[items:[[false leaf <nil> -6274] [false leaf <nil> -6274] 9352  two words ] message: padded text  settings:map[left:<nil> right:[[leaf]]]], want map[items:[[false leaf <nil> -6274] [false leaf <nil> -6274] 9352  two words ] message: padded text  settings:map[left:[] right:[[leaf]]]]
+--- FAIL: TestPilotSettingsTwentyExamples (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsTwentyExamples","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.145}
+
+=== settings / nil-empty-list / generated (exit 1, wall 0.2802 s) ===
+    property_pilot_test.go:60: seed 2: JSON settings round-trip differs: got map[items:[[false leaf <nil> -6274] [false leaf <nil> -6274] 9352  two words ] message: padded text  settings:map[left:<nil> right:[[leaf]]]], want map[items:[[false leaf <nil> -6274] [false leaf <nil> -6274] 9352  two words ] message: padded text  settings:map[left:[] right:[[leaf]]]]
+--- FAIL: TestPilotSettingsRoundTrip (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsRoundTrip","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.152}
+
+=== settings / reverse-list / examples (exit 1, wall 0.4353 s) ===
+    settings_test.go:135: value = map[string]interface {}{"a":[]interface {}{1, "b"}}, want map[string]interface {}{"a":[]interface {}{"b", 1}}
+--- FAIL: TestAccepted/sequence (0.00s)
+--- FAIL: TestAccepted (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestAccepted/sequence","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestAccepted","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.269}
+
+=== settings / reverse-list / one (exit 1, wall 0.2745 s) ===
+    property_pilot_test.go:65: seed 0: JSON settings round-trip differs: got map[items:[1505 <nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsOneExample (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsOneExample","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.147}
+
+=== settings / reverse-list / twenty (exit 1, wall 0.2733 s) ===
+    property_pilot_test.go:70: seed 0: JSON settings round-trip differs: got map[items:[1505 <nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsTwentyExamples (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsTwentyExamples","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.145}
+
+=== settings / reverse-list / generated (exit 1, wall 0.2585 s) ===
+    property_pilot_test.go:60: seed 0: JSON settings round-trip differs: got map[items:[1505 <nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsRoundTrip (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsRoundTrip","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.131}
+
+=== settings / drop-after-three / examples (exit 0, wall 0.4511 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.285}
+
+=== settings / drop-after-three / one (exit 1, wall 0.2788 s) ===
+    property_pilot_test.go:65: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsOneExample (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsOneExample","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.149}
+
+=== settings / drop-after-three / twenty (exit 1, wall 0.2789 s) ===
+    property_pilot_test.go:70: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsTwentyExamples (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsTwentyExamples","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.149}
+
+=== settings / drop-after-three / generated (exit 1, wall 0.279 s) ===
+    property_pilot_test.go:60: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil>] message: padded text  settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsRoundTrip (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsRoundTrip","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.147}
+
+=== settings / trim-string / examples (exit 0, wall 0.4415 s) ===
+{"Action":"pass","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.273}
+
+=== settings / trim-string / one (exit 1, wall 0.2731 s) ===
+    property_pilot_test.go:65: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil> 1505] message:padded text settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsOneExample (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsOneExample","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.145}
+
+=== settings / trim-string / twenty (exit 1, wall 0.2742 s) ===
+    property_pilot_test.go:70: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil> 1505] message:padded text settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsTwentyExamples (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsTwentyExamples","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.145}
+
+=== settings / trim-string / generated (exit 1, wall 0.2713 s) ===
+    property_pilot_test.go:60: seed 0: JSON settings round-trip differs: got map[items:[<nil> <nil> <nil> 1505] message:padded text settings:<nil>], want map[items:[<nil> <nil> <nil> 1505] message: padded text  settings:<nil>]
+--- FAIL: TestPilotSettingsRoundTrip (0.00s)
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Test":"TestPilotSettingsRoundTrip","Elapsed":0}
+{"Action":"fail","Package":"github.com/michielvha/vh-adlc/internal/settings","Elapsed":0.144}
+
+=== slices / control / examples (exit 0, wall 0.0422 s) ===
+(pass) mergeSlices > presents the fan-out as one run [0.02ms]
+(pass) mergeSlices > merges the same task into one column despite differing task ids [0.02ms]
+(pass) mergeSlices > keeps every host result reachable under the merged task id [0.02ms]
+(pass) mergeSlices > sums the totals across slices [0.01ms]
+(pass) mergeSlices > puts the merged stream on one clock [0.03ms]
+(pass) mergeSlices > spans the whole launch, earliest start to latest end
+(pass) mergeSlices > reports a per-slice breakdown in slice order
+(pass) mergeSlices > handles a single slice and an empty set [0.03ms]
+ 43 expect() calls
+Ran 8 tests across 1 file. [37.00ms]
+
+=== slices / control / one (exit 0, wall 0.0448 s) ===
+(pass) generated sliced jobs conserve their task identities, results, jobs, totals and streams [1.59ms]
+ 65 expect() calls
+Ran 1 test across 1 file. [40.00ms]
+
+=== slices / control / twenty (exit 0, wall 0.0482 s) ===
+(pass) generated sliced jobs conserve their task identities, results, jobs, totals and streams [5.76ms]
+ 1607 expect() calls
+Ran 1 test across 1 file. [43.00ms]
+
+=== slices / control / generated (exit 0, wall 0.0798 s) ===
+(pass) generated sliced jobs conserve their task identities, results, jobs, totals and streams [36.22ms]
+ 28613 expect() calls
+Ran 1 test across 1 file. [74.00ms]
+
+=== slices / name-only-task-key / examples (exit 0, wall 0.0421 s) ===
+(pass) mergeSlices > presents the fan-out as one run [0.02ms]
+(pass) mergeSlices > merges the same task into one column despite differing task ids [0.02ms]
+(pass) mergeSlices > keeps every host result reachable under the merged task id [0.02ms]
+(pass) mergeSlices > sums the totals across slices [0.01ms]
+(pass) mergeSlices > puts the merged stream on one clock [0.03ms]
+(pass) mergeSlices > spans the whole launch, earliest start to latest end
+(pass) mergeSlices > reports a per-slice breakdown in slice order
+(pass) mergeSlices > handles a single slice and an empty set [0.03ms]
+ 43 expect() calls
+Ran 8 tests across 1 file. [37.00ms]
+
+=== slices / name-only-task-key / one (exit 1, wall 0.0489 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:5:1:1:1:1:1:1:1:1", endOnFailure: true }
+Counterexample: [[[0,0],[{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 9 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [5.75ms]
+ 483 expect() calls
+Ran 1 test across 1 file. [44.00ms]
+
+=== slices / name-only-task-key / twenty (exit 1, wall 0.0481 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:5:1:1:1:1:1:1:1:1", endOnFailure: true }
+Counterexample: [[[0,0],[{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 9 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [5.46ms]
+ 483 expect() calls
+Ran 1 test across 1 file. [43.00ms]
+
+=== slices / name-only-task-key / generated (exit 1, wall 0.0479 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:5:1:1:1:1:1:1:1:1", endOnFailure: true }
+Counterexample: [[[0,0],[{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 9 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [5.54ms]
+ 483 expect() calls
+Ran 1 test across 1 file. [43.00ms]
+
+=== slices / omit-source-job / examples (exit 0, wall 0.0415 s) ===
+(pass) mergeSlices > presents the fan-out as one run [0.03ms]
+(pass) mergeSlices > merges the same task into one column despite differing task ids [0.02ms]
+(pass) mergeSlices > keeps every host result reachable under the merged task id [0.02ms]
+(pass) mergeSlices > sums the totals across slices [0.01ms]
+(pass) mergeSlices > puts the merged stream on one clock [0.03ms]
+(pass) mergeSlices > spans the whole launch, earliest start to latest end
+(pass) mergeSlices > reports a per-slice breakdown in slice order
+(pass) mergeSlices > handles a single slice and an empty set [0.03ms]
+ 43 expect() calls
+Ran 8 tests across 1 file. [36.00ms]
+
+=== slices / omit-source-job / one (exit 1, wall 0.0454 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:0:0:0:0:0:0", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 8 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [2.89ms]
+ 63 expect() calls
+Ran 1 test across 1 file. [40.00ms]
+
+=== slices / omit-source-job / twenty (exit 1, wall 0.0455 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:0:0:0:0:0:0", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 8 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [2.94ms]
+ 63 expect() calls
+Ran 1 test across 1 file. [40.00ms]
+
+=== slices / omit-source-job / generated (exit 1, wall 0.0448 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:0:0:0:0:0:0", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 8 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [3.09ms]
+ 63 expect() calls
+Ran 1 test across 1 file. [40.00ms]
+
+=== slices / swap-unreachable-changed / examples (exit 0, wall 0.0422 s) ===
+(pass) mergeSlices > presents the fan-out as one run [0.02ms]
+(pass) mergeSlices > merges the same task into one column despite differing task ids [0.02ms]
+(pass) mergeSlices > keeps every host result reachable under the merged task id [0.02ms]
+(pass) mergeSlices > sums the totals across slices [0.01ms]
+(pass) mergeSlices > puts the merged stream on one clock [0.03ms]
+(pass) mergeSlices > spans the whole launch, earliest start to latest end
+(pass) mergeSlices > reports a per-slice breakdown in slice order
+(pass) mergeSlices > handles a single slice and an empty set [0.03ms]
+ 43 expect() calls
+Ran 8 tests across 1 file. [37.00ms]
+
+=== slices / swap-unreachable-changed / one (exit 0, wall 0.044 s) ===
+(pass) generated sliced jobs conserve their task identities, results, jobs, totals and streams [1.54ms]
+ 65 expect() calls
+Ran 1 test across 1 file. [39.00ms]
+
+=== slices / swap-unreachable-changed / twenty (exit 1, wall 0.0504 s) ===
+error: Property failed after 3 tests
+{ seed: 20261218, path: "2:0:1:0:2:2:6:5:5:5:5:5:5", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":2,"start":1,"results":["unreachable","changed"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 12 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [7.67ms]
+ 1304 expect() calls
+Ran 1 test across 1 file. [45.00ms]
+
+=== slices / swap-unreachable-changed / generated (exit 1, wall 0.051 s) ===
+error: Property failed after 3 tests
+{ seed: 20261218, path: "2:0:1:0:2:2:6:5:5:5:5:5:5", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":2,"start":1,"results":["unreachable","changed"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 12 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [7.88ms]
+ 1304 expect() calls
+Ran 1 test across 1 file. [46.00ms]
+
+=== slices / overwrite-totals / examples (exit 1, wall 0.0424 s) ===
+(pass) mergeSlices > presents the fan-out as one run [0.03ms]
+(pass) mergeSlices > merges the same task into one column despite differing task ids [0.02ms]
+(pass) mergeSlices > keeps every host result reachable under the merged task id [0.02ms]
+112 |     expect(merged.model.totals.failed).toBe(1);
+113 |     expect(merged.model.totals.changed).toBe(sliceOne.totals.changed + sliceTwo.totals.changed);
+error: expect(received).toBe(expected)
+Expected: 3
+Received: 1
+(fail) mergeSlices > sums the totals across slices [0.12ms]
+(pass) mergeSlices > puts the merged stream on one clock [0.03ms]
+(pass) mergeSlices > spans the whole launch, earliest start to latest end
+(pass) mergeSlices > reports a per-slice breakdown in slice order
+(pass) mergeSlices > handles a single slice and an empty set [0.03ms]
+ 41 expect() calls
+Ran 8 tests across 1 file. [37.00ms]
+
+=== slices / overwrite-totals / one (exit 1, wall 0.0463 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:1:1:1:1:1:1:1:1", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 10 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [3.78ms]
+ 384 expect() calls
+Ran 1 test across 1 file. [41.00ms]
+
+=== slices / overwrite-totals / twenty (exit 1, wall 0.0464 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:1:1:1:1:1:1:1:1", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 10 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [3.92ms]
+ 384 expect() calls
+Ran 1 test across 1 file. [41.00ms]
+
+=== slices / overwrite-totals / generated (exit 1, wall 0.0479 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:0:0:1:1:1:1:1:1:1:1", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 10 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [3.97ms]
+ 384 expect() calls
+Ran 1 test across 1 file. [41.00ms]
+
+=== slices / only-first-two-slices / examples (exit 0, wall 0.0431 s) ===
+(pass) mergeSlices > presents the fan-out as one run [0.03ms]
+(pass) mergeSlices > merges the same task into one column despite differing task ids [0.02ms]
+(pass) mergeSlices > keeps every host result reachable under the merged task id [0.02ms]
+(pass) mergeSlices > sums the totals across slices [0.01ms]
+(pass) mergeSlices > puts the merged stream on one clock [0.03ms]
+(pass) mergeSlices > spans the whole launch, earliest start to latest end
+(pass) mergeSlices > reports a per-slice breakdown in slice order
+(pass) mergeSlices > handles a single slice and an empty set [0.03ms]
+ 43 expect() calls
+Ran 8 tests across 1 file. [37.00ms]
+
+=== slices / only-first-two-slices / one (exit 0, wall 0.0445 s) ===
+(pass) generated sliced jobs conserve their task identities, results, jobs, totals and streams [1.56ms]
+ 65 expect() calls
+Ran 1 test across 1 file. [39.00ms]
+
+=== slices / only-first-two-slices / twenty (exit 1, wall 0.0488 s) ===
+error: Property failed after 2 tests
+{ seed: 20261218, path: "1:0:0:1:0:1:1:1:1:1:2:2:2:2:2:2", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 15 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [6.38ms]
+ 471 expect() calls
+Ran 1 test across 1 file. [43.00ms]
+
+=== slices / only-first-two-slices / generated (exit 1, wall 0.0495 s) ===
+error: Property failed after 2 tests
+{ seed: 20261218, path: "1:0:0:1:0:1:1:1:1:1:2:2:2:2:2:2", endOnFailure: true }
+Counterexample: [[[0],[{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]},{"hostCount":1,"start":1,"results":["ok"]}]]]
+Shrunk 15 time(s)
+(fail) generated sliced jobs conserve their task identities, results, jobs, totals and streams [6.28ms]
+ 471 expect() calls
+Ran 1 test across 1 file. [44.00ms]
+
+=== timeout / control / examples (exit 0, wall 0.007 s) ===
+(pass) parseTimeoutMinutes > reads an empty field as inherit [0.10ms]
+(pass) parseTimeoutMinutes > converts minutes to seconds, fractions included [0.02ms]
+(pass) parseTimeoutMinutes > refuses a negative value instead of saving it as inherit [0.05ms]
+(pass) parseTimeoutMinutes > refuses a value above 24 hours [0.01ms]
+(pass) parseTimeoutMinutes > refuses text that is not a number
+(pass) minutesText > shows inherit as empty and keeps seconds that are not whole minutes [0.04ms]
+(pass) minutesText > round-trips any whole number of seconds [0.04ms]
+ 21 expect() calls
+Ran 7 tests across 1 file. [2.00ms]
+
+=== timeout / control / one (exit 0, wall 0.0155 s) ===
+(pass) generated stored timeout seconds survive displaying and saving [0.69ms]
+ 1 expect() calls
+Ran 1 test across 1 file. [11.00ms]
+
+=== timeout / control / twenty (exit 0, wall 0.0159 s) ===
+(pass) generated stored timeout seconds survive displaying and saving [0.92ms]
+ 20 expect() calls
+Ran 1 test across 1 file. [11.00ms]
+
+=== timeout / control / generated (exit 0, wall 0.0177 s) ===
+(pass) generated stored timeout seconds survive displaying and saving [2.39ms]
+ 1000 expect() calls
+Ran 1 test across 1 file. [13.00ms]
+
+=== timeout / control / exhaustive (exit 0, wall 0.0287 s) ===
+(pass) every supported stored timeout second survives displaying and saving [13.27ms]
+ 86401 expect() calls
+Ran 1 test across 1 file. [24.00ms]
+
+=== timeout / round-down / examples (exit 1, wall 0.0066 s) ===
+(pass) parseTimeoutMinutes > reads an empty field as inherit [0.10ms]
+(pass) parseTimeoutMinutes > converts minutes to seconds, fractions included [0.02ms]
+(pass) parseTimeoutMinutes > refuses a negative value instead of saving it as inherit [0.05ms]
+(pass) parseTimeoutMinutes > refuses a value above 24 hours [0.01ms]
+(pass) parseTimeoutMinutes > refuses text that is not a number
+(pass) minutesText > shows inherit as empty and keeps seconds that are not whole minutes [0.03ms]
+37 |     expect(minutesText(90)).toBe('1.5');
+42 |       expect(parseTimeoutMinutes(minutesText(s))).toEqual({ seconds: s });
+error: expect(received).toEqual(expected)
+(fail) minutesText > round-trips any whole number of seconds [0.15ms]
+ 16 expect() calls
+Ran 7 tests across 1 file. [2.00ms]
+
+=== timeout / round-down / one (exit 0, wall 0.0155 s) ===
+(pass) generated stored timeout seconds survive displaying and saving [0.68ms]
+ 1 expect() calls
+Ran 1 test across 1 file. [11.00ms]
+
+=== timeout / round-down / twenty (exit 1, wall 0.0171 s) ===
+error: Property failed after 3 tests
+{ seed: 20261218, path: "2:4:0:0", endOnFailure: true }
+Counterexample: [9416]
+Shrunk 3 time(s)
+(fail) generated stored timeout seconds survive displaying and saving [1.53ms]
+ 17 expect() calls
+Ran 1 test across 1 file. [12.00ms]
+
+=== timeout / round-down / generated (exit 1, wall 0.0172 s) ===
+error: Property failed after 3 tests
+{ seed: 20261218, path: "2:4:0:0", endOnFailure: true }
+Counterexample: [9416]
+Shrunk 3 time(s)
+(fail) generated stored timeout seconds survive displaying and saving [1.57ms]
+ 17 expect() calls
+Ran 1 test across 1 file. [13.00ms]
+
+=== timeout / round-down / exhaustive (exit 1, wall 0.0157 s) ===
+ 8 |   }), { seed: 20261218, numRuns: Number(process.env.PILOT_CASES ?? 1000) });
+13 |     expect(parseTimeoutMinutes(minutesText(seconds))).toEqual({ seconds });
+error: expect(received).toEqual(expected)
+(fail) every supported stored timeout second survives displaying and saving [0.18ms]
+ 3 expect() calls
+Ran 1 test across 1 file. [11.00ms]
+
+=== timeout / one-decimal / examples (exit 1, wall 0.0068 s) ===
+(pass) parseTimeoutMinutes > reads an empty field as inherit [0.10ms]
+(pass) parseTimeoutMinutes > converts minutes to seconds, fractions included [0.02ms]
+(pass) parseTimeoutMinutes > refuses a negative value instead of saving it as inherit [0.05ms]
+(pass) parseTimeoutMinutes > refuses a value above 24 hours [0.01ms]
+(pass) parseTimeoutMinutes > refuses text that is not a number
+(pass) minutesText > shows inherit as empty and keeps seconds that are not whole minutes [0.03ms]
+37 |     expect(minutesText(90)).toBe('1.5');
+42 |       expect(parseTimeoutMinutes(minutesText(s))).toEqual({ seconds: s });
+error: expect(received).toEqual(expected)
+(fail) minutesText > round-trips any whole number of seconds [0.14ms]
+ 14 expect() calls
+Ran 7 tests across 1 file. [2.00ms]
+
+=== timeout / one-decimal / one (exit 1, wall 0.0165 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:1:0", endOnFailure: true }
+Counterexample: [1]
+Shrunk 2 time(s)
+(fail) generated stored timeout seconds survive displaying and saving [1.44ms]
+ 5 expect() calls
+Ran 1 test across 1 file. [12.00ms]
+
+=== timeout / one-decimal / twenty (exit 1, wall 0.0169 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:1:0", endOnFailure: true }
+Counterexample: [1]
+Shrunk 2 time(s)
+(fail) generated stored timeout seconds survive displaying and saving [1.43ms]
+ 5 expect() calls
+Ran 1 test across 1 file. [12.00ms]
+
+=== timeout / one-decimal / generated (exit 1, wall 0.0166 s) ===
+error: Property failed after 1 tests
+{ seed: 20261218, path: "0:1:0", endOnFailure: true }
+Counterexample: [1]
+Shrunk 2 time(s)
+(fail) generated stored timeout seconds survive displaying and saving [1.46ms]
+ 5 expect() calls
+Ran 1 test across 1 file. [12.00ms]
+
+=== timeout / one-decimal / exhaustive (exit 1, wall 0.0156 s) ===
+ 8 |   }), { seed: 20261218, numRuns: Number(process.env.PILOT_CASES ?? 1000) });
+13 |     expect(parseTimeoutMinutes(minutesText(seconds))).toEqual({ seconds });
+error: expect(received).toEqual(expected)
+(fail) every supported stored timeout second survives displaying and saving [0.18ms]
+ 2 expect() calls
+Ran 1 test across 1 file. [11.00ms]
+
+=== timeout / exclude-maximum / examples (exit 1, wall 0.0068 s) ===
+(pass) parseTimeoutMinutes > reads an empty field as inherit [0.10ms]
+13 |     expect(parseTimeoutMinutes('30')).toEqual({ seconds: 1800 });
+14 |     expect(parseTimeoutMinutes('1.5')).toEqual({ seconds: 90 });
+15 |     expect(parseTimeoutMinutes(String(MAX_RUN_TIMEOUT_MINUTES))).toEqual({ seconds: 86400 });
+error: expect(received).toEqual(expected)
+(fail) parseTimeoutMinutes > converts minutes to seconds, fractions included [0.13ms]
+(pass) parseTimeoutMinutes > refuses a negative value instead of saving it as inherit [0.05ms]
+(pass) parseTimeoutMinutes > refuses a value above 24 hours [0.01ms]
+(pass) parseTimeoutMinutes > refuses text that is not a number
+(pass) minutesText > shows inherit as empty and keeps seconds that are not whole minutes [0.04ms]
+37 |     expect(minutesText(90)).toBe('1.5');
+42 |       expect(parseTimeoutMinutes(minutesText(s))).toEqual({ seconds: s });
+error: expect(received).toEqual(expected)
+(fail) minutesText > round-trips any whole number of seconds [0.07ms]
+ 21 expect() calls
+Ran 7 tests across 1 file. [3.00ms]
+
+=== timeout / exclude-maximum / one (exit 0, wall 0.0157 s) ===
+(pass) generated stored timeout seconds survive displaying and saving [0.67ms]
+ 1 expect() calls
+Ran 1 test across 1 file. [11.00ms]
+
+=== timeout / exclude-maximum / twenty (exit 0, wall 0.0165 s) ===
+(pass) generated stored timeout seconds survive displaying and saving [0.97ms]
+ 20 expect() calls
+Ran 1 test across 1 file. [12.00ms]
+
+=== timeout / exclude-maximum / generated (exit 1, wall 0.0184 s) ===
+error: Property failed after 477 tests
+{ seed: 20261218, path: "476", endOnFailure: true }
+Counterexample: [86400]
+Shrunk 0 time(s)
+(fail) generated stored timeout seconds survive displaying and saving [2.92ms]
+ 494 expect() calls
+Ran 1 test across 1 file. [14.00ms]
+
+=== timeout / exclude-maximum / exhaustive (exit 1, wall 0.031 s) ===
+ 8 |   }), { seed: 20261218, numRuns: Number(process.env.PILOT_CASES ?? 1000) });
+13 |     expect(parseTimeoutMinutes(minutesText(seconds))).toEqual({ seconds });
+error: expect(received).toEqual(expected)
+(fail) every supported stored timeout second survives displaying and saving [13.73ms]
+ 86401 expect() calls
+Ran 1 test across 1 file. [24.00ms]

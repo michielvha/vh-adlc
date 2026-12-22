@@ -151,6 +151,7 @@ is pending or failed, or is waiting for an archive the Close-out rules do not ye
 says which.
 
 Each status pass ends with one table of every sub-session and every open owner question.
+For automatic Goal continuations, Goal continuation governs when that table reaches chat.
 
 Only the orchestrator writes the workstream ledger; sub-sessions report to the orchestrator.
 
@@ -168,12 +169,76 @@ A read that fails, times out or returns an error is unknown, never merged, clear
 A failed read is retried on the next status pass.
 
 Each status pass reports to the owner every session the host shows waiting on a permission prompt (on Claude Code, `waitingFor: permission prompt` in `claude agents --json`) that is, or could be, a sub-session in the workstream ledger, with its working directory and its name where the host shows one, marking its identity unknown when it matches no single ledger entry, and reports a state it cannot read as unknown.
+For automatic Goal continuation, send a newly observed or changed permission prompt to the owner immediately. Keep unchanged prompts visible in the ledger without repeating the chat report.
 
 A merge question goes to the owner only when the PR is not a contract-verified change under `references/authority.md` in a repository that opted in. A sub-session whose PR qualifies merges it under that section and reports the helper's result and the semantic checks it confirmed; the orchestrator records that in the workstream ledger and asks the owner nothing about it. When a condition fails, the merge joins the batched owner questions with the helper's report.
 
 A waiting sub-session is only reported: the orchestrator never answers or approves its prompt, and a restart, or a stop other than an emergency stop, is the owner's decision.
 
 Under a convention without that sentence, the one that makes a spec review one advisory pass, when the spec operation's convergence trigger has fired for a sub-session, add that session's pending proportionality question to the batched owner questions, do not ask a second one, and apply no convergence threshold of its own. Under the advisory convention a spec gets one advisory review, so there is no such question to batch.
+
+## Owner-directed work
+
+Apply this section to new owner messages, including a reply to a pending question or an instruction
+to perform a recovery task. A paused Goal stops automatic Goal work. It does not stop a separately
+authorized task in a new owner message. Apply the following steps when the owner requests execution.
+
+1. Resolve each requested action's authority, prerequisites and dependency on the other actions separately.
+   Begin with a concrete read-only tool check of the next permitted action's current state.
+   When the owner authorizes a concrete pending action, attempt that action using the available tools
+   in the same turn. Re-read the current action's inputs, authority and gates before executing it.
+   Reuse the owner's existing approval when it still covers the action. Continue through its
+   required checks and waits without another approval for the same scope.
+2. Keep the workstream Goal paused until the owner resumes it through the host. A separately
+   authorized recovery task can prepare, publish or verify a repair under its own authority while
+   the workstream waits. Record the recovery outcome without changing the Goal status or admitting
+   further workstream sessions.
+3. If an attempted action fails, read its result and try a permitted recovery when available.
+   Record the observed blocker against that action and continue any independently authorized runnable work in the same turn.
+   When no authorized step remains, report the exact outstanding action and observed blocker.
+   A repeated final reply without a tool attempt or a newly observed blocker does not satisfy an
+   execution request.
+4. A completed turn with no tool attempt or new evidence establishes no new execution blocker.
+   Preserve existing permission decisions. On recovery, start with the next permitted concrete
+   read-only state check and apply steps 1 to 3.
+   Keep the owner's selected model and reasoning effort for recovery.
+
+## Goal continuation
+
+Apply this section when the host resumes a persistent Goal automatically. The host owns the Goal
+status and its completion and blocked-audit rules. Follow those rules, including their required
+number of consecutive turns, and preserve the owner's original objective.
+
+1. On every automatic Goal continuation, read the current Goal status first.
+   When the owner pauses the Goal, stop Goal work immediately. Preserve the existing ledger and handoffs.
+   For an active Goal, read the ledger and the live sources for the previous turn's next action before replying.
+2. Classify the previous turn from evidence. Progress changes authoritative state, completes work or
+   produces evidence that changes the next action. A verified wait checks a specific live process,
+   session or job handle. A turn that only repeats a report, plan, blocker or owner question without new evidence is a no-progress turn.
+   Never count a repeated tool error, an unchanged ledger write or a new timestamp as progress.
+3. For a no-progress turn, re-read each remaining item's current blocker and carry out any authorized
+   runnable step. Poll a verified live handle within the turn using the host's available wait mechanism instead of ending the turn with an unchanged report.
+   A timeout or failed observation keeps the handle unknown until its current state can be checked.
+   If a worker has work and a capacity or interval wait is due, wait for the applicable check or
+   event. Do not retry an uncertain start or a refused action merely to create activity. A live wait
+   is not a blocked Goal.
+4. If every remaining item is genuinely blocked, retain the blocker evidence and consecutive
+   no-progress count in the orchestrator's existing handoff or ledger. Count an unchanged blocker
+   across continuation turns even when its wording changes. Reset the count when evidence changes
+   the next action or the owner resumes the blocked Goal. When the same genuine blocker has persisted for the host's required blocked-audit threshold, set the Goal to blocked before ending the turn and verify the returned status.
+   If that operation is unavailable or refuses the change, retain the actual error and request an
+   owner stop once. Wait for the owner through the host when it provides a wait mechanism. Do not
+   retry a refused operation or repeat the request unless its conditions change. A status-operation failure does not establish a genuine work blocker while independent work remains.
+   Never claim completion for incomplete work.
+5. Keep unchanged status tables and questions out of automatic continuation replies. The complete
+   status table required by Status pass stays in the ledger. An explicit owner status request still
+   receives the table. Send a concise update when evidence changes, an owner decision is newly needed,
+   or the Goal changes status. If the host requires an intermediate turn to reach the blocked-audit
+   threshold, use a minimal checkpoint, retaining the count. Once the threshold is met, finish
+   after verifying the blocked status or applying the unavailable-operation fallback in step 4.
+   If neither status changes nor owner waits are supported, the host controls any further automatic
+   turns. Keep the outcome incomplete and do not send another unchanged report. Repeating the same
+   final answer with an active Goal is a failure of this procedure.
 
 ## Suspending
 

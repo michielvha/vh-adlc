@@ -120,6 +120,20 @@ suspended: it writes a handoff, the orchestrator records it in the ledger and ar
 keeping its worktree and branch. When the blocker clears, the host shows the session archived and a slot
 is free, a fresh session resumes from the handoff. A suspended session keeps its place in a resource queue.
 
+## Automatic Goal continuation
+
+A persistent Goal records a blocked status when the host's blocked-audit threshold is met and no meaningful work can advance.
+The orchestrator checks the current ledger and live state before each continuation, works on any
+runnable item and waits on verified live handles in the same turn. It records unchanged blockers and
+honors an owner's pause. Unchanged automatic status reports stay out of chat. The ledger retains the
+full status table, and explicit status requests still receive it. A Goal is complete only when the
+original outcome is verified.
+
+A paused Goal still permits explicitly authorized recovery tasks in a new owner turn. The orchestrator
+executes and verifies that task under its own approval while the workstream Goal stays paused.
+When a delivery is held, it verifies the reason and continues any separately authorized local work
+that does not depend on that delivery. Recovery keeps the owner's selected model and reasoning effort.
+
 ## Messages, not interrupts
 
 The orchestrator steers by message. A message can be followed by another; an interrupt makes the

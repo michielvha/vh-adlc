@@ -215,3 +215,9 @@ processes.
 Act now on proposals 1 to 5 as one PR, after the owner approves the batch and with each step's evidence
 rerun on the final change. Track proposals 6 to 8: the split waits for proposal 1 and more parallel
 workers, and the budgets and prose tests wait on owner decisions.
+
+## Follow-up: generated properties (2026-12-18)
+
+The owner approved selective adoption after the [property-based testing pilot](property-based-testing-pilot.md). Its new checks caught all 12 sampled logic mutations across vh-adlc and Stackweaver, compared with six in the existing examples. The [shared test strategy](https://github.com/vhco-pro/docs/blob/7fbc708703ad89d01920224c2e0b90952be0bd4c/conventions/test-strategy.md#generated-inputs-and-properties) now recommends properties for relevant input domains and exhaustive checks for suitable finite domains.
+
+For the remaining test-value audit, rank candidates for generated checks by the invariant's importance, observed gaps in existing examples, generator and assertion quality, additional sampled defects caught and execution cost. A useful comparison holds the property constant while varying the number of inputs. Use the existing test-layer and time budgets. The auditor can report a proposed test and its evidence alongside proposals to move, merge or remove tests. No property-count target or extra shipping gate is implied. The Stackweaver workstream continues the adopter evaluation in https://github.com/michielvha/stackweaver/issues/1366.
