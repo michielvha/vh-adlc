@@ -57,8 +57,28 @@ were pending for the missing page, which was not what had happened.
 
 With the change, the six new tests repeated ten times: 60 pass, 0 fail.
 
+A first run of the command-route, page, lens, scope, version and manifest tests on the uncommitted tree had one
+failure: "an implementation reviewer's detached helper that cleared its environment cannot write after the
+review". That test's route has no session attestation, so it never reaches the new check. It passed 5 of 5
+alone, with this change and at the task base. The host's load was about 40; the cause was not established.
+
+At `51d3dad4211f5562aa64719835fccb37472ae3ad`, clean tree: the required checks, 281 pass, 0 fail, 22 skipped,
+across 9 files in 85 s. The skipped cases need macOS.
+
 ## Reviews
+
+### R-1
+
+Target: `51d3dad4211f5562aa64719835fccb37472ae3ad`, through this branch's own Codex command route, with the new
+check and the new argument in place. The session made 31 tool calls.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+NO FINDINGS
+```
 
 ## State
 
-Active: the required checks on the committed tree and the independent review are outstanding.
+Locally complete: R-1 returned no findings. Only this record changes after the reviewed commit. The macOS cases
+and the full plugin checker run in CI on the pushed commit.
