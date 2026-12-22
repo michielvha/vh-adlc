@@ -81,8 +81,8 @@ reports missing labels, create nothing and give its next step.
    before editing or dispatching a review. [Review mode](#review-mode) says how to continue work that an
    older convention's drift rule began.
 
-Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile`
-explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations
+Apply the 0.x product rule in both author and review mode; it takes precedence over every Open Questions
+rule below. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations
 for current users in Design. Record each breaking change and its required operator action in Design, give
 its changelog entry an acceptance criterion, and plan the entry in Tasks. Compatibility
 alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing

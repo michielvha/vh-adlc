@@ -280,7 +280,7 @@ describe("0.x products plan a changelog entry for a breaking change (#225)", () 
 
   test("the reviewer applies the rule in both spec review modes and still reports the always-blocking classes", () => {
     const common = flat(section(reviewer, "A spec review").split("\n### ", 1)[0]);
-    expect(common).toContain("Apply this rule in both spec review modes. Read the `## Product profile` in `AGENTS.md` at the reviewed commit. When it explicitly declares 0.x, check that each breaking change has a planned changelog entry stating the change and required operator action. Raise a missing entry as `should-fix`. Compatibility with existing installations, upgrade paths or migrations for current users alone warrants no finding or owner question. Report security, data-loss and tenant-isolation defects first as `should-fix` under the advisory convention, or as `blocking` under an older blocking-review convention. The stated goal and criteria still apply.");
+    expect(common).toContain("Apply this rule in both spec review modes; it takes precedence over the mode sections below. Read the `## Product profile` in `AGENTS.md` at the reviewed commit. When it explicitly declares 0.x, check that each breaking change has a planned changelog entry, with an acceptance criterion, stating the change and required operator action. Raise a missing entry or criterion as `should-fix`. Compatibility with existing installations, upgrade paths or migrations for current users alone warrants no finding or owner question. Report security, data-loss and tenant-isolation defects first as `should-fix` under the advisory convention, or as `blocking` under an older blocking-review convention. The stated goal and criteria still apply.");
   });
 
   test("the advisory review still raises an accepted limit that leaves a tenant-isolation defect", () => {
@@ -290,7 +290,7 @@ describe("0.x products plan a changelog entry for a breaking change (#225)", () 
 
   test("the spec skill settles compatibility in Design in both modes", () => {
     const start = flat(section(raw("skills/vh-adlc-spec/SKILL.md"), "Start"));
-    expect(start).toContain("Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Record each breaking change and its required operator action in Design, give its changelog entry an acceptance criterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
+    expect(start).toContain("Apply the 0.x product rule in both author and review mode; it takes precedence over every Open Questions rule below. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Record each breaking change and its required operator action in Design, give its changelog entry an acceptance criterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
   });
 
   test("the older upgrade checks and the author's Open Questions rule yield to the 0.x rule", () => {

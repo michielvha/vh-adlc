@@ -23,6 +23,7 @@
 - After review R-1, the extended tests were run before the fix: 33 passes and 3 failures, all in the new group. With the fix, the same three test files passed 140 tests with no failures. Fifteen mutations were rejected: the twelve above plus the older upgrade check, the author's Open Questions exception and the implementation reviewer's changelog check, each removed.
 - The tests check that the required text is present in its section. They do not detect a contradicting sentence added elsewhere, and they cannot show how a model applies the rule.
 - After review R-2, the spec skill test failed on the missing acceptance-criterion clause and passed once the clause was added. The same three files passed 140 tests with no failures.
+- After review R-3, the reviewer and spec tests failed on the missing precedence and criterion text and passed once it was added. The same three files passed 140 tests with no failures, and removing each of the three additions was rejected.
 
 ## Reviews
 
@@ -73,6 +74,30 @@ PROPOSAL: Require an acceptance criterion covering the changelog entry and opera
 ```
 
 Disposition: applied. The spec skill now gives the changelog entry an acceptance criterion, so the existing criterion verdict stops completion when the entry is missing.
+
+### R-3
+
+Target: `feea4f58d7d272ff5682479af66dcf2ccad15cd2`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: as R-1.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:108-113`, `:195-205`, `:226-229`, `tests/vh-adlc/proportional-review.test.ts:296-301`
+EVIDENCE: R-1's exception covers the upgrade-specific check, but the older convention still explicitly sends every judgement call to Open Questions. A mutation explicitly requiring compatibility-only owner questions in that branch passed all 36 focused tests.
+PROPOSAL: Apply the 0.x exception to the general judgement-call rules in both author and review modes, and extend the regression check.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:48-54`, `:154-178`
+EVIDENCE: R-2 adds the required acceptance criterion to the spec author's instructions, but the spec reviewer checks only for a planned changelog entry. A feature accepted without that criterion can still complete with a missing changelog entry because the implementation finding is advisory. All 140 targeted tests passed using the pinned local conventions.
+PROPOSAL: Require the spec reviewer to verify the changelog criterion and route its absence during implementation through the existing normative revision procedure.
+```
+
+Disposition: F-01 applied by giving the 0.x rule precedence over every later rule in both files. F-02 applied for the spec reviewer, which now checks for the criterion. Its second half, routing a missing criterion during implementation through a normative revision, is declined: the implementation review already reports the missing entry, and the issue asks for no new machinery.
 
 ## State
 
