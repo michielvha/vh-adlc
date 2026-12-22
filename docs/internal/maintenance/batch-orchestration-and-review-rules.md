@@ -45,6 +45,16 @@ PROPOSAL: Anchor each approved addition to its original surrounding text before 
 
 Disposition: applied. Each approved addition is now matched with the text before and after it. The native feature check from #396 had the same gap in the same test, so it is anchored too. The misplacements were run as one-off mutations and are not committed as tests.
 
+### R-2
+
+Target: `e6bccf7c07254f332de640060230199406b3d40f`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: as R-1.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending.
+Review complete at the R-2 target. PR CI, which runs the full suite, is the remaining required check.
