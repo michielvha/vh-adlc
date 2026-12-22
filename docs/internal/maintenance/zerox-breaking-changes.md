@@ -117,6 +117,16 @@ PROPOSAL: Route a missing changelog criterion through the existing normative rev
 
 Disposition: declined as the author's scope decision, and now a stated limit in the Definition. The instruction files and tests are unchanged since this review.
 
+### R-5
+
+Target: `d0fbbb1cc09e75066d1ee2108f0ce6106935aba6`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: as R-1.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending.
+Locally complete at the R-5 target. The full plugin suite runs in PR CI. The vhco-pro/docs change and the pin bump that adopts it remain open under issue #225.
