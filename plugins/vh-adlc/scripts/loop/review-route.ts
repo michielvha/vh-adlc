@@ -351,7 +351,7 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     if (entry.type === "turn_context" && typeof payload?.model === "string" && payload.model) turn = true;
     // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
     // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
-    const helper = record === "event_msg raw_response_completed" && payload?.guardian?.model === "codex-auto-review";
+    const helper = entry.type === "event_msg" && payload?.type === "raw_response_completed" && payload.guardian?.model === "codex-auto-review";
     const collect = (value: unknown) => {
       if (!value || typeof value !== "object") return;
       for (const [key, inner] of Object.entries(value)) {

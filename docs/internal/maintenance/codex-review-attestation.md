@@ -108,6 +108,24 @@ the logs of #318's R-15 and R-16 still attest `gpt-6.2-sol`. The parser broken o
 attestation tests, the second-model test among them. Main's parser finds the same single model in R-1's own log, so R-1's
 attestation does not rest on the code under review. Only this record changes after that commit.
 
+### R-2
+
+Target: `02b8f1d9c1b739501381dd431dbb2a38c9148a5c`, through this repository's Codex command route.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`. Main's parser finds the same single model.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:350-354
+EVIDENCE: The helper exclusion compares a concatenated diagnostic label. That label does not uniquely identify the two record type fields required by the Definition. All 14 runnable attestation tests passed, but none checks this distinction.
+PROPOSAL: Compare the two type fields independently before excluding the guardian model, and add a regression test for malformed record types.
+```
+
+F-01 is applied: the two type fields are compared separately. The new test, a record with both names in one type
+field, failed first.
+
 ## State
 
 Review pending: the commit that applies R-1 F-01 has not been reviewed yet.

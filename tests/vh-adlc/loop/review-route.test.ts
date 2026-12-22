@@ -322,6 +322,7 @@ printf '%s\\n' '{"type":"turn.completed"}'
     ["an approval helper with an unknown model", [turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("some-other-helper")]],
     ["the helper's name on a response of the review itself", [turn("gpt-6.2-sol"), usage("codex-auto-review")]],
     ["the helper's name in an event that is not its approval record", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "raw_response_completed", model: "codex-auto-review" } }]],
+    ["the helper's record with both type names in one field", [turn("gpt-6.2-sol"), { type: "event_msg raw_response_completed", payload: { guardian: { model: "codex-auto-review" } } }]],
   ] as const)
     test(`${name} cannot be attested`, () => {
       expect(attestLog([...events]).error).toContain("several models");
