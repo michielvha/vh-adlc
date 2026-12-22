@@ -36,9 +36,10 @@ Verification inputs: the files above, and:
 - `plugins/vh-adlc/scripts/docs-drift/build-zip.ts` and `zip-reader.ts`
 - `typecheck.sh`, `tsconfig.json` and every source and test file those configurations include, for docs-impact, retro,
   docs-drift and SEO evidence. That covers `tests/vh-adlc/docs-drift/recovery.test.ts` and `trial-publication.test.ts`,
-  which the merge of main changed
+  which the first merge of main changed
 - the Go sources of `plugins/paseo-hosts` and its `.golangci.yml`
-- the focused test files named under Evidence, including `tests/vh-adlc/check.test.ts`, which the merge also changed
+- `plugins/remote-gui`, `tests/remote-gui` and `tests/paseo-hosts`, whose CI jobs run on the new Bun version
+- the focused test files named under Evidence, including `tests/vh-adlc/check.test.ts`, which that merge also changed
 
 Proposed change: apply each update, tidy `go.sum`, accept a null exit code in `aclProblem`, rebuild the ZIP reader and set
 the plugin version.
@@ -149,6 +150,31 @@ PROPOSAL: Correct the starting version to `0.1.0`.
 After R-1: the evidence above answers F-01 and F-03. The Definition's inputs and checks are complete for F-02, and each result
 names its commit. F-04's wording is corrected.
 
+### R-2
+
+Target: `d287814e5b2aa5377174e142e613be6bb39d9657`.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural, run as R-1 with network access enabled. The clone was unchanged afterwards.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Definition, verification inputs, lines 33–41
+EVIDENCE: The inventory omits `plugins/remote-gui` and `tests/remote-gui`, although the Bun update affects their required CI job. The current `origin/main` has also advanced to `64899672`, changing verification inputs since the recorded merge at `81bc8ae2`.
+PROPOSAL: Complete the verification input inventory. Renew verification and review if incorporating main changes those inputs.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: Definition, required checks, line 54
+EVIDENCE: Both supplied CI runs passed at `8254cf0f`, and Git confirms that subsequent changes affect only the maintenance record. Independent compatibility checks passed, and local test failures reproduced on the baseline. However, the GitHub API reports zero CI runs at `d287814e`.
+PROPOSAL: Obtain passing CI on the final head before the orchestrator merges.
+```
+
+After R-2: F-01's missing inputs are listed, and current main is merged in. F-02 needs CI on the final head, which is a
+condition for the merge.
+
 ## State
 
-Review pending: the Definition changed after R-1.
+Review pending: the Definition changed after R-2.
