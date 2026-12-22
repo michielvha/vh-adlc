@@ -100,10 +100,23 @@ its titles name no removed or changed API. The setup-go manifest has it for Linu
   Two full runs of each differ in three tests, and repeated runs show those three failing on main too. The one examined fails
   because its Unix socket path is too long for macOS. CI on Linux decides these packages.
 
+CI [run 50985727875](https://github.com/michielvha/vh-adlc/actions/runs/50985727875) at
+`c78189fea1963a4e514a98c188a4c646ab0c0219` passed in all six jobs. The logs of `verify`, `remote-gui`, `paseo-hosts` and
+`checker-macos` name Go 1.27.5, and both launcher tests pass there. That commit includes the one merge of main.
+
 ## Reviews
 
-Pending.
+### R-1
+
+Target: `c78189fea1963a4e514a98c188a4c646ab0c0219`.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural. Operator run in a private clone: `codex exec -m gpt-6.2-sol -s workspace-write` with network access,
+and `references/maintenance-review.md` plus the dispatch inputs as the prompt. It ran 26 commands and left the clone unchanged.
+
+```text
+NO FINDINGS
+```
 
 ## State
 
-Review pending.
+Locally complete. CI must pass on the final head before the merge.
