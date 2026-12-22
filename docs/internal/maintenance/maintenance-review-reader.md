@@ -15,7 +15,8 @@ Affected paths: `plugins/vh-adlc/references/maintenance-review.md`, `plugins/vh-
 `plugins/vh-adlc/references/review-protocol.md`, both plugin manifests, `tests/vh-adlc/maintenance/discovery.test.ts` and
 this record.
 
-Verification inputs: `plugins/vh-adlc/references/`, `plugins/vh-adlc/skills/`, `plugins/vh-adlc/agents/` and the test files named below.
+Verification inputs: everything under `plugins/vh-adlc/`, its binary lock `vh-adlc.lock.json` included, everything under
+`tests/vh-adlc/` that the test files named below load, and Bun 1.4.5.
 
 Proposed change:
 
@@ -41,7 +42,10 @@ The new test failed on the old pages, first because `maintenance-review.md` did 
 With the change, 15 test files that read these pages gave 240 pass and 0 fail on Bun 1.4.5: the maintenance and audit discovery
 tests, `repair-route`, `native-review`, `check`, `criterion-verdict-review`, `direct-operation-compatibility`,
 `proportional-review`, `review-convergence`, `settings-references`, `orchestration-goal-no-progress`, the loop's `pages`,
-`glossary` and `owner-asks`, and docs-drift's `public-docs`.
+`glossary` and `owner-asks`, and docs-drift's `public-docs`. After R-2, 12 more files gave 285 pass and 0 fail: `review-route` and
+docs-drift's `authority`, which read `review-protocol.md` and were missed at first, and ten others that read reference pages
+(docs-drift's `procedure`, the loop's `context-freshness`, `clean-siblings`, `seo`, `blog`, `issue-labels`, `vocabulary`, the
+ownership `adapter`, and the triage and docs-truth discovery tests).
 
 The cause in #400 is a likely one, not a proven one: two of nine Codex runs reported that no review had taken place, while
 six reviewed with the same prompt and one with an added sentence that named it the reviewer. One run with the new page cannot prove the fix.
@@ -71,6 +75,27 @@ The finding is about the run and not the change. The dispatch barred real sessio
 evidence folders that hold some, so a search of the whole repository reached them. R-2 names those folders. As a live check of the new
 page, Codex acted as the reviewer: it ran 44 commands and the required checks. That is one observation.
 
+### R-2
+
+Target: `7861cef6f7ea7fcdce0c1a6514bc2acad15525c7`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c23-b734-7141-b35c-dda4f38473ce`).
+Isolation: procedural, run as R-1 in a new private clone, with the evidence folders named.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/maintenance-review-reader.md:18
+EVIDENCE: Verification inputs omit the plugin binary lock, checker fixtures, and two tests that directly read review-protocol.md: loop/review-route.test.ts and docs-drift/authority.test.ts. Both relevant assertions passed independently.
+PROPOSAL: Include these verification inputs in the Definition so subsequent changes correctly invalidate the review.
+```
+
+The finding was right. The Definition now names the whole directories, and the missed tests ran and pass. Codex again acted as the
+reviewer, with 38 commands.
+
 ## State
 
-Active: waiting for the independent review.
+The two review rounds the workstream orchestrator allowed are used. Neither found a problem in the changed pages, the test or
+the manifests, and these have not changed since R-1. R-2's fix changed this Definition's verification inputs, and no review covers
+that edit, so the task is not locally complete under the lifecycle's freshness rule. The orchestrator decides whether that needs
+another round.
