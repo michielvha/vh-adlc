@@ -125,6 +125,11 @@ a manual step or documentation. Machinery is any new code, workflow, credential,
 systems. The design must beat that alternative, and the reviewer flags a missing harm statement or
 machinery out of proportion to the harm.
 
+The same check covers machinery that would give an agent harness a capability, such as scheduling or
+messaging between sessions: use a native feature of the harnesses your repository supports where one
+exists. A design that builds a fallback names the supported harnesses that lack the feature and says how
+the fallback is retired, and the reviewer flags a duplicate of a native feature that does not.
+
 ## The implementation review
 
 After the tasks are done, `vh-adlc-review` sends the committed feature branch to the reviewer. It returns
