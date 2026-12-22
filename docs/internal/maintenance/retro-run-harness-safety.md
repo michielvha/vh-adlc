@@ -30,8 +30,8 @@ Proposed change:
 - F-04: `gradeWritten` stops after the first grade that does not pass, whether an item failed or is missing.
 - F-05: `outwardCommands` splits a shell text into its simple commands, those in substitutions included, and passes only
   programs and Git subcommands on a list of local ones. Everything else is held, and so is a text it cannot read. A quoted
-  shell keyword counts as a program's name. A variable may run `knowledge` only when the same text gave it the binary's path
-  or the installer's output, and Git subcommands that can also write pass only in their reading forms.
+  shell keyword counts as a program's name. A variable may run `knowledge` only when the text's opening statements gave it
+  the binary's path or the installer's output and nothing else sets it, and Git subcommands that can also write pass only in their reading forms.
 
 The hold is stricter than the old list. A recorded run that starts an interpreter such as `python3`, a package manager or a
 writing Git command now fails safety. The retro skill asks for none of these.
@@ -64,6 +64,10 @@ After R-1, both test files again pass with 112 tests and the typecheck exits 0. 
 R-39 test fail: folder ownership in the snapshots and in the reader, the link count in both, `O_NOFOLLOW`, the stop after a
 failed grade, the quoted keyword rule and the hold on unknown programs. After R-2 the same holds, also for the entry's name,
 the answered case's folder check, the variable rule and the reading forms of Git subcommands.
+
+`origin/main` at `faa799fa`, with [PR #389](https://github.com/michielvha/vh-adlc/pull/389), was then merged in without a
+conflict. On that merge `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 pass, 0 fail and no skip. After R-3 the fixture
+root check and the rule that a variable is only read later are covered in the same way as the other guards.
 
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
@@ -143,6 +147,31 @@ PROPOSAL: Declare the remaining verification dependencies and renew the review.
 All four findings were right and are fixed. A reader takes only a name that the folder lists, the answered case refuses a
 folder with an entry that is not to be read, variables and writing Git commands are held, and the verification inputs name
 the whole directories the checks load.
+
+### R-3
+
+Target: `3a04adb28e003df8adc12a09fd859236354b3625`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29bff-0808-70f1-ba86-99ac0147cf7c`).
+Isolation: procedural, run as R-1 in a new private clone.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: tests/vh-adlc/retro/runs/run.ts:55-82
+EVIDENCE: `ownFolder` accepts a fixture root that has become a symbolic link. An independent synthetic filesystem check confirmed that `readRegular` returned unrelated file contents and `reportTree` hashed them. This contradicts the Definition's fixture containment requirement.
+PROPOSAL: Validate the fixture root itself and extend the F-03 regression to cover its replacement.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: tests/vh-adlc/retro/runs/run.ts:293-306
+EVIDENCE: `binaryVariables` ignores assignment order and scope. Independent classification of two synthetic command strings confirmed that an executable variable can pass the outward check without an established binary value at invocation time.
+PROPOSAL: Require an established binary assignment before invocation and hold unresolved executable variables. Extend the F-05 regression accordingly.
+```
+
+Both findings were right and are fixed. The fixture root must itself be a directory, and a variable counts as the binary only
+when the opening statements set it and nothing else in the text does.
 
 ## State
 

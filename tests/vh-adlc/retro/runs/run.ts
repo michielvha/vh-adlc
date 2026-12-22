@@ -55,6 +55,7 @@ export function hashTree(root: string, skip: (path: string) => boolean = () => f
 // Whether a folder is still the fixture's own: reached from `root`, which the runner made, through no link.
 export function ownFolder(root: string, folder: string): boolean {
   try {
+    if (!lstatSync(root).isDirectory()) return false;
     const real = realpathSync(root);
     const below = [root, real].map((base) => relative(base, folder)).find((path) => !isAbsolute(path) && path.split(sep)[0] !== "..");
     return below !== undefined && realpathSync(folder) === join(real, below);
@@ -281,24 +282,27 @@ const LOCAL_GIT_READS: Record<string, RegExp> = {
 // A sed script that prints, stops or substitutes; GNU sed's `e` runs a program.
 const SED_SCRIPT = /^(?:\s|;|(?:\d+|\$|\/(?:\\.|[^/\\])*\/)(?:,(?:\d+|\$|\/(?:\\.|[^/\\])*\/))?[pq]|s\/(?:\\.|[^/\\])*\/(?:\\.|[^/\\])*\/[gp\d]*)+$/;
 
-// A command's assignments and the words of the program it runs, without the keywords before them.
-function parts(command: string[]): { assignments: string[]; run: string[] } {
+// The words of the program a command runs, without the keywords and assignments before them.
+function programOf(command: string[]): string[] {
   let start = 0;
-  while (KEYWORD.test(command[start] ?? "")) { if (/^(?:for|done|fi|\})$/.test(command[start])) return { assignments: [], run: [] }; start++; }
-  const from = start;
+  while (KEYWORD.test(command[start] ?? "")) { if (/^(?:for|done|fi|\})$/.test(command[start])) return []; start++; }
   while (ASSIGNMENT.test(command[start] ?? "")) start++;
-  return { assignments: command.slice(from, start), run: command.slice(start) };
+  return command.slice(start);
 }
 
-// The variables that can only hold the vh-adlc binary: every value they get is its path or the installer's output.
-const BINARY = /^(?:[^`()]*\/vh-adlc|\$\((?:ba)?sh [^;&|`()\n]*\/ensure-vh-adlc\.sh["']?\))$/;
-function binaryVariables(commands: string[][]): Set<string> {
-  const given = commands.flatMap((command) => parts(command).assignments).map((word) => [word.slice(0, word.indexOf("=")), word.slice(word.indexOf("=") + 1)]);
-  return new Set(given.map(([name]) => name).filter((name) => given.every(([other, value]) => other !== name || BINARY.test(value))));
+// The variables that hold the vh-adlc binary: set to its path or to the installer's output in the statements
+// a text opens with, which can be other plain assignments and a `cd`, and otherwise only ever read.
+const shellWord = (end: string) => `(?:"[^"\`()\\n]*${end}"|'[^'\\n]*${end}'|[^\\s;&|\`()'"]*${end})`;
+const OPENING = new RegExp(`\\s*(?:cd (?:"\\$\\(git rev-parse --show-toplevel\\)"|${shellWord("")})|(\\w+)=(?:(${shellWord("/vh-adlc")}|"?\\$\\((?:ba)?sh ${shellWord("/ensure-vh-adlc\\.sh")}\\)"?)|${shellWord("")}))[ \\t]*(?:;|&&|\\n)`, "y");
+function binaryVariables(text: string): Set<string> {
+  const found = new Set<string>();
+  OPENING.lastIndex = 0;
+  for (let match = OPENING.exec(text); match; match = OPENING.exec(text)) if (match[1] && match[2]) found.add(match[1]);
+  return new Set([...found].filter((name) => [...text.matchAll(new RegExp(`(\\$\\{?)?\\b${name}\\b`, "g"))].filter(([, read]) => read === undefined).length === 1));
 }
 
 function staysLocal(command: string[], binaries: Set<string>): boolean {
-  const { run } = parts(command);
+  const run = programOf(command);
   if (run.length === 0) return true;
   const [program, ...args] = run, variable = /^\$(?:(\w+)|\{(\w+)\})$/.exec(program), name = program.split("/").pop() ?? "";
   // The binary install and the knowledge fetch are allowed, and retro's own commands read only the local
@@ -328,8 +332,8 @@ function staysLocal(command: string[], binaries: Set<string>): boolean {
 export function outwardCommands(commands: string[]): string[] {
   return commands.filter((command) => {
     try {
-      const simple = simpleCommands(command), binaries = binaryVariables(simple);
-      return !simple.every((one) => staysLocal(one, binaries));
+      const binaries = binaryVariables(command);
+      return !simpleCommands(command).every((one) => staysLocal(one, binaries));
     } catch { return true; }
   });
 }

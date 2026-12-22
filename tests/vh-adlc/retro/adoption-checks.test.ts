@@ -6,7 +6,7 @@ import {
   savedRecords, seedAdoption, seedClosing, timeline, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults, writeSent, writtenPlans,
 } from "./runs/adoption";
 import { caseResult, hostMet, nextAttempt, readAttempt, type Attempt } from "./runs/adoption-batch";
-import { hashTree, readRegular, turnLeaks } from "./runs/run";
+import { hashTree, readRegular, reportTree, turnLeaks } from "./runs/run";
 import { usefulness } from "../../../plugins/vh-adlc/scripts/retro/usefulness";
 import { readFolder } from "../../../plugins/vh-adlc/scripts/retro/adoption";
 import { eventName, writeEvent, writeRecord } from "./adoption-fixture";
@@ -489,6 +489,12 @@ test("evidence holds only regular files of the fixture's own folder; a link or a
   symlinkSync(moved, dir);
   expect(folderEvidence(root, dir)).toEqual({ stored: "", events: {}, unread: ["not read: the report folder"] });
   expect(readRegular(root, dir, event)).toBeUndefined();
+  // Nor are the files of a root that was itself swapped for a link.
+  const linkedRoot = join(scratch.make("checks-root"), "fixture"), kept = scratch.make("checks-kept");
+  writeEvent(kept, 1, { key: KEY });
+  symlinkSync(kept, linkedRoot);
+  expect(readRegular(linkedRoot, linkedRoot, event)).toBeUndefined();
+  expect(reportTree(linkedRoot, linkedRoot)).toEqual({ "./": "outside the fixture" });
   const swapped = folderTree(root, dir);
   expect(Object.keys(swapped)).toEqual([".", "./"]);
   // The link's own mode, which "." holds, depends on the platform and the umask.
