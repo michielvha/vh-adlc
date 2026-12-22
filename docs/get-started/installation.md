@@ -11,7 +11,8 @@ Choose the client you use to work on a local Git repository. Check
 versions. A successful installation does not establish that every workflow works
 on that host.
 
-The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. The installer uses Bash, curl, tar, and a
+The binary requires Git 2.35 or newer, and its `clean` command Git 2.45. With Git 2.38 or newer, merging the
+default branch into a feature branch does not make its implementation review stale by itself. The installer uses Bash, curl, tar, and a
 SHA-256 utility (`sha256sum` or `shasum`). It downloads releases for Linux and
 macOS on amd64 and arm64; you do not need Go to use the plugin.
 
