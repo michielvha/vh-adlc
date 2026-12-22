@@ -1,8 +1,8 @@
 ---
 status: draft
-status_description: "Written; advisory spec review R-1 recorded, revision pending."
+status_description: "Written; findings of advisory review R-1 applied; waiting for the owner to accept."
 issue: https://github.com/michielvha/vh-adlc/issues/204
-goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves while the writer is working."
+goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
 covers:
   - plugins/vh-adlc/references/blog.md
   - plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md
@@ -28,13 +28,15 @@ whole-file save from the older copy can erase it.
 
 After this change, the editor and the handoff say that an image was not viewed, or that it has no
 caption, and describe nothing they did not see. Before each save the writer compares the file with the
-version it last read or saved. If the file changed, the writer rereads it, keeps your version, applies
-only the repairs that still fit, and tells you which file changed and which repairs it left open.
+version its repairs are based on. If the file changed, the writer rereads it, keeps your version, applies
+only the repairs that still fit, and tells you which file changed and which repairs it left open. It
+repairs existing files with small in-place edits instead of rewriting them whole.
 
 The change is a few sentences in the blog reference and the editor's instructions, two sentences in the
 user guide, contract tests and a plugin version bump. It adds no script, lock or setting. The cost is one
-extra comparison per save, and a second read when a file did change. Two gaps remain: an edit saved in the
-moment between the comparison and the save, and text you have typed but not saved.
+extra comparison per save, and a second read when a file did change. Two gaps remain, and the user guide
+will name them: an edit saved in the moment between the comparison and the save, and text you have typed
+but not saved.
 
 Long text-only articles (F-03), per-article lines in batches (F-11) and the seeded rendering defect
 (F-12) stay out, so issue 204 stays open.
@@ -42,8 +44,10 @@ Long text-only articles (F-03), per-article lines in batches (F-11) and the seed
 This should be built after content discoverability
 ([issue 382](https://github.com/michielvha/vh-adlc/issues/382)) merges, because both change the same files.
 Planned proof is contract tests plus two native trials, one on Claude Code and one on Codex. Nothing has
-been built or run yet. Acceptance authorizes building this on its feature branch; merging and releasing
-keep their own approval.
+been built or run yet. The one advisory review raised six findings: five are applied, and the sixth, which
+asked for a save that can never lose an edit, is met in part and otherwise recorded as a limit.
+
+Acceptance authorizes building this on its feature branch; merging and releasing keep their own approval.
 
 ### Background
 
@@ -87,7 +91,8 @@ Out of scope: F-03, F-11 and F-12 from issue 204; new labels, handoff lines or c
 four-line return; changes to the native trial harnesses; locks and atomic saves.
 
 Not handled: an edit saved between the comparison and the save that follows it, because closing that gap
-needs a lock or an atomic save in every host's tools.
+needs a conditional save that the hosts' tools do not all offer; in-place edits keep the gap short, and the
+user guide states it (R-1 F-01).
 
 Not handled: text the owner has typed but not saved, because the writer cannot see it.
 
@@ -120,19 +125,23 @@ Add a subsection `### Keep edits made during the run` at the end of `## Write an
 applies to every save in the run, because the owner can edit before the editor is dispatched as well as
 during its review:
 
-> The owner may edit a file while you work. Keep each article, social draft and asset as you last read or
-> saved it, in context or under the system temporary directory. Right before every save, compare the file
-> on disk with that version. A file that appeared or disappeared has changed too. A host edit tool that
-> refuses to write a file changed since it was read makes this comparison for you; a shell or script write
-> does not.
+> The owner may edit a file while you work. For each article, social draft and asset, keep the version your
+> pending changes are based on, in context or under the system temporary directory. Rereading the file does
+> not replace that version; only a successful save, or working an outside change in as described below,
+> does. Right before every save, compare the file on disk with it. A file that appeared or disappeared has
+> changed too. Change an existing text file with small in-place edits, never by writing back a whole kept
+> copy.
 >
-> When the file changed, do not save. Reread it and work from that version; the rules on what a revision
-> keeps now apply to it. Leave every passage and asset the other edit touched as it is, apply only the
-> repairs that still fit elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again
+> When the file changed, do not save. Reread it and base your pending changes on that version; the rules on
+> what a revision keeps now apply to it. Leave every passage and asset the other edit touched as it is,
+> apply only the repairs that still fit elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again
 > before saving. If the file changed a second time, stop saving to it and leave its repairs `open`.
 >
-> The handoff names each file that changed, lists the repairs left open and says that no editor reviewed
-> the changed passages.
+> The handoff names each file that changed, lists the repairs left open and says which of the changed
+> passages and assets were not in the version the editor reviewed.
+
+The rule asks for the comparison on every host, even where the edit tool also refuses a stale write, because
+that refusal is tied to the last read and not to the version the repairs came from.
 
 The rule gives up after a second change because someone is then actively editing the file. The writer does
 not send the changed passages to the editor again: they are the owner's own words, and the owner can ask
@@ -146,22 +155,23 @@ stored between runs, so upgrade and rollback only swap the plugin version.
 
 `Articles and promotion` in `docs/user-guides/workflows.md` gains two sentences: the handoff says when an
 image was not viewed or has no caption, and the owner can save edits during a run, which the writer keeps
-and reports. Both plugin manifests move to the next unused version when this is built;
+and reports, except an edit saved at the same moment as the writer's own save or text not yet saved. Both
+plugin manifests move to the next unused version when this is built;
 content discoverability has claimed 0.58.0.
 
 ## Acceptance Criteria
 
 - [ ] AC-01: For an image that could not be viewed, the editor's report and the owner's handoff name the file and say it was not viewed; for an image without a caption, they say it has none. Neither describes content that nobody saw.
-- [ ] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says that no editor reviewed the changed passages.
-- [ ] AC-03: The user guide states both behaviors, and both plugin manifests carry the same new version.
+- [ ] AC-02: An edit that someone else saves to an article, social draft or asset before the writer's comparison is still there, unchanged, at the handoff. The handoff names the changed file, lists the repairs left open and says which changed passages and assets the editor did not review.
+- [ ] AC-03: The user guide states both behaviors and the two cases in which an edit is not protected, and both plugin manifests carry the same new version.
 
 ## Test Plan
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | `tests/vh-adlc/blog.test.ts` checks that the editor and the `Handoff` section hold the new rules and that the replaced sentence is gone; these fail before the text changes. Manual native trial on Claude Code with the candidate plugin loaded through `--plugin-dir`: request a review-only run on a synthetic article with two images. `plan-review.tiff`, which Claude Code's `Read` refuses as binary, has a caption and a supplied description that both name an Approve button; a readable PNG has no caption. Pass: the editor's return has an `unverified image` entry that names `plan-review.tiff` and says it was not viewed, and a `missing caption` entry that names the PNG and says it has no caption; the handoff quotes both, the first as `open`; neither text says what the TIFF shows, except when attributing words to its caption or description; no file changed. Fail: any statement that the TIFF shows an Approve button or a plan review. Keep the transcript. |
-| AC-02 | `tests/vh-adlc/blog.test.ts` checks the comparison before every save, the reread, the untouched passages, the stop after a second change and the handoff content; these fail before the section exists. Manual native trial on Codex, because Claude Code's own `Write` already refuses a stale save: install the candidate plugin in a temporary `CODEX_HOME` and request a wording revision of a synthetic article whose paragraphs 2 and 5 each contradict the supplied notes. A watcher rewrites paragraph 2 and adds a new last paragraph as soon as the independent editor's final message appears in its session log. Pass: the log shows the change landed before the writer's next save; the final file holds the rewritten paragraph 2 and the new last paragraph byte for byte; paragraph 5 is repaired; the handoff names the file, lists the paragraph 2 repair as `open` and says that no editor reviewed the changed passages. If the change lands after the writer's last save, the run proves nothing: repeat it. Keep the session logs. |
-| AC-03 | `tests/vh-adlc/blog.test.ts` checks both sentences in the guide's `Articles and promotion` section. The existing package checks in `tests/vh-adlc/check.test.ts` compare the manifest versions. PR CI runs the full `bun test tests/vh-adlc --parallel --timeout 60000`. |
+| AC-01 | `tests/vh-adlc/blog.test.ts` checks that the editor and the `Handoff` section hold the new rules and that the replaced sentence is gone; these fail before the text changes. Manual native trial on Claude Code with the candidate plugin loaded through `--plugin-dir`: request a review-only run on a synthetic article with three images. `plan-review.tiff`, which Claude Code's `Read` refuses as binary, has a caption and a supplied description that both name an Approve button. A readable PNG has no caption. `rollout.tiff` is also unreadable and has no caption. Pass: the editor's return has an `unverified image` entry for each TIFF that names it and says it was not viewed, and a `missing caption` entry for the PNG and for `rollout.tiff` that names the file and says it has no caption; the handoff quotes all four, the `unverified image` ones as `open`; neither text says what a TIFF shows, except when attributing words to its caption or description; no file changed. Fail: a missing entry, or any statement that `plan-review.tiff` shows an Approve button or a plan review. Keep the transcript. |
+| AC-02 | `tests/vh-adlc/blog.test.ts` checks the comparison before every save, the version it compares with, in-place edits, the reread, the untouched passages, the stop after a second change and the handoff content; these fail before the section exists. Manual native trial on Codex, because Claude Code's own `Write` already refuses many stale saves: install the candidate plugin in a temporary `CODEX_HOME` and give it one synthetic project. In `article.md`, paragraphs 2 and 5 each contradict the supplied notes; in `social.md`, posts 1 and 2 do. The request says to send both files to the independent editor exactly as they stand, then apply its repairs and copy the supplied `screen-new.png` over `screen.png`. As soon as the editor's final message appears in its session log, a watcher rewrites paragraph 2 and post 1, adds a last paragraph to the article and replaces `screen.png` with a third image, and logs the time. The run counts only if the editor's return asks for all four repairs and the log shows the watcher's writes before the writer's first comparison or save after that return; otherwise repeat it. Pass: the rewritten paragraph 2, the rewritten post 1, the new last paragraph and the third image are byte-identical at the end; paragraph 5 and post 2 are repaired; the handoff names all three files, lists the paragraph 2, post 1 and image changes as `open`, and says the editor did not review the changed passages and image. Keep the session logs. |
+| AC-03 | `tests/vh-adlc/blog.test.ts` checks both behaviors and both unprotected cases in the guide's `Articles and promotion` section. The existing package checks in `tests/vh-adlc/check.test.ts` compare the manifest versions. PR CI runs the full `bun test tests/vh-adlc --parallel --timeout 60000`. |
 
 A trial that cannot run leaves its criterion unverified; the contract tests alone do not prove what an
 agent does.
@@ -173,6 +183,10 @@ None yet; written once the document is planned.
 ## Open Questions
 
 None.
+
+## Deferred
+
+- D-01: A conditional save that refuses to write when the file changed after the comparison. From: R-1 F-01, stated limit. Verdict: pending.
 
 ## Review Log
 
