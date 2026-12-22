@@ -98,7 +98,9 @@ export function coversPairs(parsed: Rendered, pairs: string[]): boolean {
 
 export type Block = { kind: "frontmatter" | "heading" | "code" | "figure" | "quote" | "directive" | "prose" | "blank" | "other"; lines: string[];
   /** Set on a prose line of a paragraph; list text and thematic breaks leave it out. */
-  paragraph?: true };
+  paragraph?: true;
+  /** Set on a thematic break. */
+  rule?: true };
 
 const FIGURE_OPEN = /^\s*<figure\b/i;
 const FIGURE_CLOSE = /<\/figure>/i;
@@ -156,7 +158,7 @@ export function blocks(article: string): Block[] {
   while (i < lines.length) {
     const line = lines[i];
     const previous = out.at(-1);
-    if (line.trim() && previous?.kind !== "prose" && indent(line) < list) list = 0;
+    if (line.trim() && (previous?.kind !== "prose" || previous.rule) && indent(line) < list) list = 0;
     const fence = line.match(/^\s*(```+|~~~+)/);
     if (fence) take("code", (l, n) => n > 0 && l.trim().startsWith(fence[1]));
     else if (FIGURE_OPEN.test(line)) take("figure", (l) => FIGURE_CLOSE.test(l));
@@ -176,10 +178,16 @@ export function blocks(article: string): Block[] {
       out.push({ kind: "heading", lines: [...text, line] });
       i++;
     } else {
-      const rule = RULE.test(line);
-      if (rule) list = 0;
-      else if ((previous?.paragraph ? LIST_AFTER_TEXT : LIST_ITEM).test(line) && (!list || indent(line) < list)) list = itemIndent(line);
-      out.push({ kind: "prose", lines: [line], ...(rule || list ? {} : { paragraph: true as const }) });
+      // Inside a list item the break is indented to the item's text; one further left ends the list.
+      const rule = RULE.test(columns(line).slice(Math.min(list, indent(line))));
+      if (rule) {
+        if (indent(line) < list) list = 0;
+        out.push({ kind: "prose", lines: [line], rule: true });
+        i++;
+        continue;
+      }
+      if ((previous?.paragraph ? LIST_AFTER_TEXT : LIST_ITEM).test(line) && (!list || indent(line) < list)) list = itemIndent(line);
+      out.push({ kind: "prose", lines: [line], ...(list ? {} : { paragraph: true as const }) });
       i++;
     }
   }
@@ -196,7 +204,7 @@ export function heading(block: Block): { level: number; text: string } {
 export const bodyProse = (article: string) => blocks(article).filter((b) => b.kind === "prose").flatMap((b) => b.lines).join("\n");
 /** Words of body prose; thematic breaks and list markers such as `-`, `*` and `1.` are formatting, not words. */
 export const bodyWords = (article: string) =>
-  blocks(article).filter((b) => b.kind === "prose" && !RULE.test(b.lines[0])).map((b) => b.paragraph ? b.lines[0] : b.lines[0].replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
+  blocks(article).filter((b) => b.kind === "prose" && !b.rule).map((b) => b.paragraph ? b.lines[0] : b.lines[0].replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
 
 /** True when some treatment block has a body paragraph before it and one after it. */
 export function hasBodyTreatment(article: string): boolean {

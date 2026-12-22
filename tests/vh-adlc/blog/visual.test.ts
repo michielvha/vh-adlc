@@ -1,7 +1,7 @@
 // Regressions for the five R-64 findings of docs/specs/blog-visual-reading.md (issue #232).
 // They call the checks run.ts uses; run.ts itself starts native trials when it is imported.
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../lifecycle/fixtures";
@@ -24,6 +24,7 @@ describe("F-01: body words and treatment placement", () => {
   test("a thematic break and a bare list marker are not words", () => {
     for (const rule of ["---", "***", "* * *"]) expect(visual.bodyWords(`${words(799)}\n\n${rule}\n`)).toBe(799);
     expect(visual.bodyWords("-\n  one two\n")).toBe(2);
+    expect(visual.bodyWords("- one\n\n    ---\n\n  two\n")).toBe(2);
   });
 
   test("a Setext heading inside a list item is not body prose", () => {
@@ -57,6 +58,8 @@ describe("F-01: body words and treatment placement", () => {
     expect(placed("1. Before item.\n\n  Before text, indented less than the item's.", "After text.")).toEqual([true, true]);
     expect(placed("1. Before item.\n   - Nested item.\n\n   Its second paragraph.", "After text.")).toEqual([false, false]);
     expect(placed("1.\tBefore item.\n\n    Its second paragraph.", "After text.")).toEqual([false, false]);
+    expect(placed("- Before item.\n\n  ---\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
+    expect(placed("- Before item.\n\n  ---\nBefore text.", "After text.")).toEqual([true, true]);
     expect(placed("- Before item.", "1. After item.")).toEqual([false, false]);
     expect(placed("- Before item\non a second line.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
@@ -139,6 +142,24 @@ describe("F-04: rendered evidence stays outside the project", () => {
       expect(run.changed()).toContain(path);
       rmSync(join(run.project, path));
       expect(run.supplied()).toBe(true);
+    }
+  });
+
+  test("a caller's Git variables, as a hook sets them, do not redirect the checks", () => {
+    const caller = realpathSync(mkdtempSync(join(tmpdir(), "bvr-caller-")));
+    const variables = { GIT_DIR: join(caller, ".git"), GIT_WORK_TREE: caller, GIT_INDEX_FILE: join(caller, ".git/index") };
+    const saved = Object.keys(variables).map((name) => [name, process.env[name]] as const);
+    try {
+      git(caller, "init", "-q");
+      writeFileSync(join(caller, "owned.txt"), "owned");
+      git(caller, "add", ".");
+      const index = readFileSync(variables.GIT_INDEX_FILE);
+      Object.assign(process.env, variables);
+      expect(setUp(true).changed()).toEqual(["article.md"]);
+      expect(readFileSync(variables.GIT_INDEX_FILE).equals(index)).toBe(true);
+    } finally {
+      for (const [name, value] of saved) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+      rmSync(caller, { recursive: true, force: true });
     }
   });
 

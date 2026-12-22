@@ -17,9 +17,9 @@ semicolon.
 Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`
 
 Affected paths: `tests/vh-adlc/blog/visual.ts`, `tests/vh-adlc/blog/run.ts`, `tests/vh-adlc/blog/workspace.ts` (new),
-`tests/vh-adlc/blog/visual.test.ts` (new), the Test Plan section of `docs/specs/blog-visual-reading.md`, and this record.
+`tests/vh-adlc/blog/visual.test.ts` (new), the `git` helper in `tests/vh-adlc/lifecycle/fixtures.ts`, the Test Plan section of `docs/specs/blog-visual-reading.md`, and this record.
 
-Verification inputs: the affected paths, `tests/vh-adlc/blog.test.ts` and `tests/vh-adlc/lifecycle/fixtures.ts`.
+Verification inputs: the affected paths, `tests/vh-adlc/blog.test.ts`.
 
 Proposed change:
 
@@ -31,6 +31,8 @@ Proposed change:
 - F-04: `visual-rendered` gets a `TMPDIR` outside the project, its file checks cover the whole project, and its
   preflight checks that the sandbox can write to that directory. The other scenarios keep `.scratch/`.
 - F-05: the standalone `unverified` reason rejects a semicolon.
+- The shared `git` test helper drops the repository variables a Git hook sets, so a fixture never touches the caller's
+  repository (R-4 F-01).
 
 Required checks:
 
@@ -53,7 +55,7 @@ Not part of this task: the nineteen native scenarios, which #232 also asks for. 
   under each review. `visual.test.ts` passes ten times in a row (`--rerun-each=10`).
 - Typecheck with TypeScript 5.9.3, `strict` and `noUnusedLocals`: no errors.
 - A comparison of the block parser with Bun's Markdown renderer on 20,000 random combinations of paragraph, list, rule and
-  underline lines, run after R-3: 419 differ in the word count or in whether a paragraph exists. The 12 printed examples all fall under the two cases not handled.
+  underline lines, rerun after R-4: 399 differ in the word count or in whether a paragraph exists. The 12 printed examples all fall under the two cases not handled.
 - `codex sandbox` (codex-cli 0.179.0, macOS) with the runner's settings wrote to a `TMPDIR` beside the project. A write to
   another directory beside the project was refused.
 
@@ -150,6 +152,34 @@ PROPOSAL: Recognize Setext headings within list items and verify their exclusion
 Dispositions: both are fixed in the commit that stores this review, each with a test case seen failing at `55ac3f1a`
 (2 tests failed). Tabs expand to four-column stops, and an underline inside a list item makes its paragraph a heading. The
 required test command then gives 72 pass, 0 fail, and the typecheck reports no errors.
+
+### R-4
+
+Target: `4424f218000b06410d9c8398aeec58772b9c7de4`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-09-29-01a29bf0-a67d-72e1-bd80-8ce90c74ba7a.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `tests/vh-adlc/blog/visual.test.ts:115-117`, `tests/vh-adlc/lifecycle/fixtures.ts:23-25`  
+EVIDENCE: The new fixture tests inherit Git environment variables when running `git init` and `git add`. With `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` pointing to a separate disposable repository, the rendered scratch test failed because it inspected that repository instead of its fixture. This violates the test isolation requirement in `conventions/testing.md` and risks modifying the caller's index.  
+PROPOSAL: Clear repository-specific Git environment variables for fixture commands and verify that the caller's index remains unchanged.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:179-199`, R-64 F-01  
+EVIDENCE: For `"- List item.\n\n  ---\n\n  Continuation paragraph."`, Bun's Markdown renderer places the thematic break and continuation inside the list. The harness instead marks the continuation as a body paragraph, causing both treatment-placement predicates to accept invalid placement. Indenting the break four spaces also causes `bodyWords` to count the break as a word.  
+PROPOSAL: Recognize thematic breaks relative to list indentation, preserve list membership across them, and add regressions for both placement and word count.
+```
+
+Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `4424f218` (3 tests
+failed). The `git` helper that the fixtures share drops the repository variables, and a break indented to a list item's text
+stays in the list. The required test command then gives 73 pass, 0 fail, and the typecheck reports no errors.
 
 ## State
 

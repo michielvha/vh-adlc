@@ -21,7 +21,9 @@ export type Check = { name: string; pass: boolean; detail?: string };
 
 function hash(value: string | Buffer): string { return createHash("sha256").update(value).digest("hex"); }
 export function git(cwd: string, ...args: string[]): string {
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+  // A Git hook sets these for the repository being committed to; the fixture's own repository applies here.
+  const { GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, GIT_COMMON_DIR, GIT_OBJECT_DIRECTORY, GIT_PREFIX, ...inherited } = process.env;
+  const env = { ...inherited, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
   const r = Bun.spawnSync(["git", ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
   if (r.exitCode !== 0) throw new Error(`git ${args[0]}: ${r.stderr.toString()}`);
   return r.stdout.toString().trim();
