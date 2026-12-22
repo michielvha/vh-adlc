@@ -33,7 +33,7 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 
 | Command | Question |
 | --- | --- |
-| `knowledge --page <path>` | Which conventions revision and feature root apply? Repeat `--page` for each needed page. |
+| `knowledge --page <path>` | Which conventions source and feature root apply? Repeat `--page` for each needed page. |
 | `find --issue <number>` or `find --slug <slug>` | Is there an existing feature document? |
 | `lint <doc>` | Is the document well formed? |
 | `fresh <doc>` | Are its reviews current? |
@@ -50,6 +50,10 @@ conventions, so they need no pin, ignore one if given and report `knowledge: nul
 Read the current value from [knowledge.md](../../plugins/vh-adlc/knowledge.md).
 `--repo <dir>` selects the repository and defaults to the current directory.
 `--offline` reads documentation from the cache only.
+
+The pin applies only when the repository names no source of its own. A
+[conventions source](../user-guides/configuring-a-repository.md#use-your-own-conventions-repository)
+or pin in `AGENTS.md`, `CLAUDE.md` or `.github/copilot-instructions.md` comes first.
 
 For example, replace the placeholders with the pin and paths for your checkout:
 
@@ -117,7 +121,9 @@ the note `siblings-unavailable`. An older binary refuses a manifest with a
 Commands return one JSON object with `schema_version`, `command`, `result`,
 `knowledge`, `data`, and `findings`. The `--version` option prints a plain version
 line, and `env --sh` prints shell lines. See the
-[JSON schema](../../schema/vh-adlc.schema.json) for the full contract.
+[JSON schema](../../schema/vh-adlc.schema.json) for the full contract. When the
+conventions resolved, `knowledge.conventions_repository` names the repository they came
+from and `knowledge.revision` its commit.
 
 | Exit | Result |
 | --- | --- |

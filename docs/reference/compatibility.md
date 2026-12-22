@@ -258,6 +258,16 @@ skills follow the [criterion-verdict reviews](../specs/criterion-verdict-review.
 pins an older convention keeps the earlier review loop. See the
 [spec skill](../../plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md#review-mode).
 
+A repository that [declares its own conventions source](../user-guides/configuring-a-repository.md#use-your-own-conventions-repository)
+needs plugin 0.62.1 or later in every session, with binary 0.71.0 or later. Plugin 0.62.0 has the instructions
+but still installs a binary that ignores the line. Older plugins ignore it too and apply their default rules
+without a warning, and so does a plugin you roll back. A binary that supports the line reports
+`conventions_repository` in the output of `vh-adlc knowledge`.
+
+From plugin 0.62.0, a review through another CLI always checks its conventions revision against the checkout
+and stays pending when they differ. Earlier versions started the review when its pages were already cached. If a
+review stays pending for this reason, pass the revision that `vh-adlc knowledge` answers.
+
 ## Article operation
 
 The article and promotion procedure is packaged as `vh-adlc-blog`. Its source

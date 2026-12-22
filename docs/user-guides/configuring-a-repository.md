@@ -12,7 +12,7 @@ want the loop to know more about your project.
 
 | File | What it sets | Needed? |
 | --- | --- | --- |
-| `AGENTS.md` | Conventions pin, feature root, product profile, documentation roots | Recommended; the first writing operation adds the pin |
+| `AGENTS.md` | Conventions pin or conventions source, feature root, product profile, documentation roots | Recommended; the first writing operation adds the pin |
 | `.vh-adlc/loop.yaml` | Review routes, project procedure, lenses, verification rungs, delivery, merge policy | Optional |
 | Project procedure (any path) | Local rules every loop operation reads, including orchestration settings | Optional |
 | `~/.config/vh-adlc/loop.local.yaml` | Your machine's path to a reviewer CLI | Optional, per user |
@@ -45,11 +45,81 @@ small teams; it holds cloud credentials, so security and data loss outweigh conv
 
 | Part | What vh-adlc does with it |
 | --- | --- |
-| The pin | One full commit SHA of [vhco-pro/docs](https://github.com/vhco-pro/docs). Operations read the feature document format, delivery rules and prose guide at that revision. Move it in a reviewed change. |
+| The pin | One full commit SHA of [vhco-pro/docs](https://github.com/vhco-pro/docs). Operations read the feature document format, delivery rules and prose guide at that revision. Move it in a reviewed change. To follow another repository, declare a [conventions source](#use-your-own-conventions-repository) instead. |
 | `Feature documents:` | Names the folder for feature documents. Leave it out to use the convention's default. |
 | The commands | Implement and ship run them as verification when no rungs are declared. |
 | `## Product profile` | Tells reviewers what is at stake: what the product is, who uses it, its stage, and what could go wrong (tenants, user data, money, credentials). Spec reviews rate findings by it. A few lines are enough. |
 | `Documentation impact roots: ["docs/"]` | Optional. Makes implement and ship run the documentation impact check on those roots. |
+
+## Use your own conventions repository
+
+A conventions source is the public GitHub repository and full commit SHA that vh-adlc reads its engineering
+conventions from. Without a declaration that is `vhco-pro/docs`, at your pin or the plugin's. To follow your
+organization's rules, replace the pin in `AGENTS.md` with this line:
+
+```markdown
+Conventions source: https://github.com/example-org/conventions/blob/<full 40-character SHA>/AGENTS.md
+```
+
+Everyone who works in the repository needs plugin 0.62.1 or later. An older plugin ignores the line and
+applies its default rules without a warning. To check, run any operation: its report opens with a line such as
+`Conventions: example-org/conventions@0e52f51 (repository pin, AGENTS.md)`.
+
+Write the line exactly in this form, alone on its line, without a list marker, bold text or a trailing
+comment. The commit is 40 lowercase hexadecimal characters; a branch, tag or short SHA is refused. GitHub
+ignores case in owner and repository names, and so does vh-adlc. Operations also accept the line in
+`CLAUDE.md` or `.github/copilot-instructions.md`, but keep it in one place.
+
+A link to another repository without `Conventions source:` in front of it changes nothing.
+
+### What the repository must contain
+
+Start from a copy of [vhco-pro/docs](https://github.com/vhco-pro/docs) and edit it. vh-adlc reads these
+pages at the same paths:
+
+| Page | Read by |
+| --- | --- |
+| `AGENTS.md` | Reviews that run through another CLI, which also read every page it links |
+| `conventions/feature-documents.md` | Every command and operation. It must hold one `yaml vh-adlc-rules` block with `schema: 1` |
+| `guides/humanize-prose.md` | Every operation that writes prose |
+| `guides/feature-document-template.md` | Spec and tasks |
+| `conventions/delivery.md` | Spec, tasks, implement, review, ship, resume, orchestration, triage, maintenance, audit and documentation drift |
+| `conventions/coding.md` | Implement, triage, maintenance and audit |
+| `conventions/documentation.md` | Spec, ship, investigate, triage, maintenance, audit, articles, SEO, projects and documentation checks |
+| `conventions/documentation-impact.md` | Documentation impact and drift checks |
+
+It also needs each page your own `AGENTS.md` sends agents to, and any page you list under `knowledge_pages` in
+your audit or documentation drift settings. A missing page stops the operation that needs it; vh-adlc does not
+take the page from `vhco-pro/docs`.
+
+### What the source decides
+
+The rules block in `conventions/feature-documents.md` defines the statuses and the gates, so your organization
+owns them and can make them stricter or weaker. Permissions, merge approval, reviewer independence and the
+GitHub security settings policy come from the plugin, and a conventions source does not change them. For one
+project's extra rules, keep the default source and add local instructions, [lenses](#add-review-lenses) or a
+[project procedure](#write-the-project-procedure).
+
+### When the source is wrong or unavailable
+
+vh-adlc stops with a message and never falls back to the default rules.
+
+| Result | Cause | What to do |
+| --- | --- | --- |
+| `invalid-pin` | The line is not in the exact form, or your files name two different sources. A `vhco-pro/docs` link left beside the line counts as a second source | Correct the line, or remove the other link |
+| `missing-page` | GitHub has no such page at that commit, or the repository is not public | Make the repository public, or move the line to a commit that has the page |
+| `unreachable` | GitHub could not be reached, or `--offline` was given and the page is not cached | Try again when GitHub answers. Pages already cached keep working |
+| `malformed` | The feature document page has no usable rules block | Correct that page and move the line to the new commit |
+
+### Limits
+
+- The repository must be public on github.com. vh-adlc sends no credentials.
+- One source per repository, at one commit. Sources cannot be combined or inherited.
+- vh-adlc does not check that the commit is on a branch of the named repository. Whoever reviews the
+  `AGENTS.md` change approves the commit.
+- Changing the source does not make existing reviews stale, as with moving a pin. To make it do so, list
+  `AGENTS.md` in a feature's `covers`.
+- An edit to `AGENTS.md` always needs your approval to merge; the contract-verified route refuses it.
 
 ## Add loop settings
 

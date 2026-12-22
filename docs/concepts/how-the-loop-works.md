@@ -70,17 +70,20 @@ When the binary cannot be installed or verified, the agent opens its report with
 ## Where the rules come from
 
 The workflow lives in the plugin. The engineering rules it applies, such as the feature document
-format and the delivery convention, live in [vhco-pro/docs](https://github.com/vhco-pro/docs) at a
-pinned revision.
+format and the delivery convention, live in the conventions source: a public GitHub repository at one
+full commit SHA. By default that repository is [vhco-pro/docs](https://github.com/vhco-pro/docs).
 
-- A repository pins a revision in its root `AGENTS.md`.
-- Without a pin, the plugin uses its own pin from
+- A repository pins a revision of the default in its root `AGENTS.md`, or
+  [declares its own conventions repository](../user-guides/configuring-a-repository.md#use-your-own-conventions-repository)
+  there.
+- Without either, the plugin uses its own pin from
   [knowledge.md](../../plugins/vh-adlc/knowledge.md).
-- Every loop operation opens its report with the revision it used, for example
+- Every loop operation opens its report with the source it used, for example
   `Conventions: vhco-pro/docs@ad0abe5 (repository pin, AGENTS.md)`.
 
-The same feature document format and the same gates therefore apply in every repository that pins the
-same revision. Your repository's own instructions apply on top; where they conflict, the local rule
+The same feature document format and the same gates therefore apply in every repository that uses the
+same source. When the declared source is invalid or cannot be read, the operation stops; it never falls back
+to the default. Your repository's own instructions apply on top; where they conflict, the local rule
 wins and the agent reports the conflict.
 
 ## Not every task is a feature
