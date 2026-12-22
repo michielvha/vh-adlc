@@ -185,12 +185,28 @@ setInterval(async ()=>{
         // Missing text has three causes that look alike in the field: the viewer
         // discarded a key and said so, it closed the keyboard, or it sent the key
         // and the remote side lost it.
+        // Collecting this must never replace the failure it explains.
         async function typingEvidence(since, firstFrame) {
-            const notices = await page.evaluate(() => window.typingNotices).catch(() => []);
-            return 'viewer notices, in ms since typing began: '
+            const viewer = await Promise.race([
+                page.evaluate(() => {
+                    const hint = document.getElementById('mobile-hint');
+                    return { notices: window.typingNotices, now: !hint || hint.hidden ? 'keyboard closed' : hint.textContent };
+                }).catch(() => null),
+                delay(3000, null),
+            ]);
+            const notices = Array.isArray(viewer?.notices) ? viewer.notices : [];
+            const before = notices.filter(([time]) => time < since).at(-1)?.[1] ?? 'keyboard closed';
+            return 'the viewer said ' + JSON.stringify(viewer ? before : 'unknown') + ' when typing began and '
+                + JSON.stringify(viewer?.now ?? 'unknown') + ' now; notices between, in ms: '
                 + JSON.stringify(notices.filter(([time]) => time >= since).map(([time, text]) => [time - since, text]))
                 + '; RFB key frames: ' + JSON.stringify(keyFrames.slice(firstFrame))
                 + '; focus replies: ' + JSON.stringify(focusReplies.slice(-8));
+        }
+        // The viewer stops asking once its keyboard or prompt closes. Without a limit
+        // the test would then wait here until its own timeout, which reports nothing.
+        async function awaitLookup(held, since) {
+            const arrived = await Promise.race([held.then(() => true), delay(5500, false)]);
+            if (!arrived) assert.fail('The viewer stopped checking the remote field; ' + await typingEvidence(since, keyFrames.length));
         }
         async function assertTyped(expected, since, firstFrame) {
             const value = observations.value;
@@ -497,7 +513,7 @@ setInterval(async ()=>{
         };
         await page.route('**/__remote_gui/editable', holdFocus);
         try {
-            await focusHeld;
+            await awaitLookup(focusHeld, Date.now());
             await prompt.waitFor({ state: 'hidden', timeout: 2500 });
         } finally {
             releaseLateReply();
@@ -527,6 +543,7 @@ setInterval(async ()=>{
         await delay(550);
         assert.equal(pointerFrames.length, secondPointer, 'prompt tap sent another remote pointer event');
         const firstKey = keyFrames.length;
+        const editStarted = Date.now();
         await page.keyboard.insertText('z');
         for (let i = 0; i < 70 && !observations.edit; i++) await delay(100);
         assert.deepEqual(observations.edit, { exact: true, count: 1 });
@@ -553,7 +570,7 @@ setInterval(async ()=>{
             await route.fulfill({ json: staleField.field }).catch(() => {});
         });
         try {
-            await lookupHeld;
+            await awaitLookup(lookupHeld, editStarted);
             assert.ok(staleField, 'no confirmed old-phase field');
             await editor.evaluate(node => {
                 node.dispatchEvent(new CompositionEvent('compositionstart'));
