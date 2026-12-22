@@ -217,6 +217,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `a6516406` | claude-opus-5-6 | procedural | 3 should-fix, 1 nit. Run by the host reviewer: the configured Codex route failed because `gpt-6.2-sol` was not available to the account, and the owner's fallback holds while vh-adlc#378 is open |
+| 2026-12-22 | R-1 | spec | `1c9e719a` | n/a | n/a | accepted by owner |
 
 ### R-1
 
