@@ -49,6 +49,16 @@ PROPOSAL: Obtain a passing affected-test run before completing maintenance. Seek
 
 Disposition: the required check now has a passing run. The Evidence section gives the cause of the macOS failures and the Linux result. No test or runner changed.
 
+### R-2
+
+Target: `5df4e6cad4dbd9e51f0d610c1efaec325d9e6347`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: as R-1.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Active.
+Locally complete at the R-2 target. The source and Definition are unchanged since that commit. The full plugin suite runs in PR CI.
