@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Being built on feat/orchestration-cleanup-rules."
+status_description: "Built on feat/orchestration-cleanup-rules; CI passed at 464cf078; the implementation review is pending."
 issue: https://github.com/michielvha/vh-adlc/issues/167
 branch: feat/orchestration-cleanup-rules
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
@@ -202,10 +202,14 @@ old text in the next release.
 
 ## Acceptance Criteria
 
-- [ ] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling, and none of the wording they replace.
-- [ ] AC-02: The Admission and Close-out sections of `docs/concepts/orchestration.md` tell an owner the same as the reference about a stale batch member, a workerless session, a named ignored file, the clean-up list, the exact-ID pick and the re-read before an archive.
-- [ ] AC-03: `docs/specs/workstream-orchestration.md` carries the outcome note in its Owner summary and the 0.32.0 note under T1, with its normative sections unchanged.
-- [ ] AC-04: Both plugin manifests carry the same version, and it differs from the default branch's.
+- [x] AC-01: `plugins/vh-adlc/references/orchestrate.md` states every sentence of this document under the section its heading names, with exact spelling, and none of the wording they replace.
+      Evidence: `BUN_ENABLE_CRASH_REPORTING=0 bun test tests/vh-adlc/check.test.ts --timeout 60000` at `464cf078`, macOS: 132 pass, 0 fail, including the exact-spelling, removal and old-wording checks over all ten sentences. The same checks failed on the old reference (T1). CI run https://github.com/michielvha/vh-adlc/actions/runs/50988415389 at `464cf078` ran the full `bun test tests/vh-adlc --parallel` suite on Linux: 5215 pass, 30 skip, 0 fail; its macOS checker job: 1525 pass, 2 skip, 0 fail. Limitations: text checks only; no live host run.
+- [x] AC-02: The Admission and Close-out sections of `docs/concepts/orchestration.md` tell an owner the same as the reference about a stale batch member, a workerless session, a named ignored file, the clean-up list, the exact-ID pick and the re-read before an archive.
+      Evidence: the same local and CI runs: the guide sections equal their pinned text, and a copy without any one of the six statements fails. Read against the reference: the stale member follows S-10 and S-52, the workerless session S-56, the named file S-57 and S-87, the list S-59, the pick S-88, and the re-read S-89. Limitations: the comparison of meaning is a reading, not a test.
+- [x] AC-03: `docs/specs/workstream-orchestration.md` carries the outcome note in its Owner summary and the 0.32.0 note under T1, with its normative sections unchanged.
+      Evidence: `git diff origin/main -- docs/specs/workstream-orchestration.md` at `464cf078`: 11 lines added, none removed, at the end of the Owner summary and under T1. They agree with that document's Review Log rows R-7 to R-9 and with R-9 F-01. Limitations: none.
+- [x] AC-04: Both plugin manifests carry the same version, and it differs from the default branch's.
+      Evidence: the same local and CI runs with `origin/main` fetched: the manifest and version-change checks pass. Both manifests read 0.59.0 and main reads 0.57.11. Limitations: no catalog install was run.
 
 ## Test Plan
 
