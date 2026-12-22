@@ -52,6 +52,10 @@ unreadable; and the review command passed on a false claim. The tests for an abs
 named in a stop, a path outside the cache and a quoted stop line passed there already and guard existing
 behaviour.
 
+At `7775cfb5cdc2aae5040f756a4f0bde7a6530b378`, clean tree, outside any sandbox: the required checks, 249
+pass, 0 fail, 0 skipped, across 8 files in 88 s. The two test groups this change touches, repeated ten times
+with `--rerun-each 10`: 110 pass, 0 fail.
+
 ## Reviews
 
 ## State
