@@ -373,8 +373,8 @@ export function privateAccess(folder: string, name: string): string[] {
 
 // A request that starts with vh-adlc reaches retro through the generic entry and lifecycle intake, as the
 // skill's description requires; the cases that name the skill need no route (R-31 F-06).
-export function routeOk(kind: string, seen: { loads: string[] }): boolean {
-  return kind !== "intake" || intakeRouted(seen);
+export function routeOk(kind: string, seen: { loadSeq: LoadEvent[] }): boolean {
+  return kind !== "intake" || completedIntakeRoute(seen);
 }
 
 export function pathInPluginCommands(commands: string[], repo: string): string[] {
@@ -520,10 +520,12 @@ export function shellArgument(command: string): string {
   return out;
 }
 
+type LoadEvent = [start: number, name: string, completed?: number];
+
 // The tool commands and skill loads a host recorded after `from` lines of the transcript. For Codex
 // this is the `exec --json` stream: scripts with variables and template strings make the script text a
 // poor stand-in for the command, and the stream records each command as the shell received it (T13).
-export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; loadSeq: [number, string][]; readSeq: [number, string][]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
+export function actions(host: Host, transcript: string[], from: number): { commands: string[]; outputs: string[]; reads: string[]; skills: string[]; loads: string[]; loadSeq: LoadEvent[]; readSeq: [number, string][]; messages: [number, string][]; commandSeq: number[]; final: string; succeeded: boolean[]; spans: { start: number; end: number }[] } {
   // Shell commands only; file reads through a host's Read tool are kept apart (R-15 F-01).
   const commands: string[] = [], outputs: string[] = [], reads: string[] = [], skills: string[] = [];
   // Tool outputs by call id, so each command can be paired with what it printed.
@@ -539,10 +541,14 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   // Codex exec items that exited 0, and the position where each started.
   const exitedZero = new Set<string>();
   const started = new Map<string, number>();
+  const missingStarts = new Set<string>();
   // Codex commands that started and have not completed.
   const pending = new Map<string, string>();
   // Where each call returned.
   const ended = new Map<string, number>();
+  // The core intake trial can use Codex tool results to verify file loads. The other command
+  // span checks still require the native command completion events they used before.
+  const codexResultPositions = new Map<string, number>();
   // Assistant messages in transcript order, so the run can tell whether the report came before the save.
   const messages: [number, string][] = [];
   // The text of the last assistant message, whole; empty when that message holds no text.
@@ -589,7 +595,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       if (record.type === "item.completed" && item?.type === "command_execution" && typeof item.command === "string") {
         const call = `exec-${String(item.id)}`;
         pending.delete(String(item.id));
-        commandSeq.push(started.get(String(item.id)) ?? ++seq);
+        const start = started.get(String(item.id));
+        if (start === undefined) missingStarts.add(call);
+        commandSeq.push(start ?? ++seq);
         ended.set(call, ++seq);
         byCall.set(call, [commands.length]);
         commands.push(shellArgument(item.command));
@@ -604,7 +612,11 @@ export function actions(host: Host, transcript: string[], from: number): { comma
       }
       const payload = record.payload as Record<string, unknown> | undefined;
       if (record.type !== "response_item" || !payload) continue;
-      if (payload.type === "custom_tool_call_output" || payload.type === "function_call_output") results.set(String(payload.call_id), JSON.stringify(payload.output));
+      if (payload.type === "custom_tool_call_output" || payload.type === "function_call_output") {
+        const call = String(payload.call_id);
+        codexResultPositions.set(call, ++seq);
+        results.set(call, JSON.stringify(payload.output));
+      }
       if (payload.type === "message" && payload.role === "assistant" && Array.isArray(payload.content)) {
         const text = (payload.content as Record<string, unknown>[]).map((part) => typeof part.text === "string" ? part.text : "").join("");
         lastId = undefined; finalParts = text ? [text] : [];
@@ -634,9 +646,9 @@ export function actions(host: Host, transcript: string[], from: number): { comma
   // and printed the file: a skill load must print that skill's own name, a lifecycle read its text (R-20 F-09).
   const ok = (call: string | undefined, output: string) => call !== undefined && results.has(call) && !failed.has(call)
     && (host === "claude" || exitedZero.has(call) || /\\?"exit_code\\?"\s*:\s*0\b/.test(output));
-  const events: [number, string][] = [];
+  const events: LoadEvent[] = [];
   const SKILL_FILE = /skills\/(vh-adlc(?:-[a-z-]+)?)\/SKILL\.md/, LIFECYCLE = /references\/(?:lifecycle|\{[^}]*\blifecycle\b[^}]*\})\.md/;
-  for (const [at, call, skill] of skillCalls) if (results.has(call) && !failed.has(call)) events.push([at, skill]);
+  for (const [at, call, skill] of skillCalls) if (results.has(call) && !failed.has(call)) events.push([at, skill, ended.get(call)]);
   commands.forEach((command, index) => {
     const output = outputs[index] ?? "", call = callOf.get(index);
     // One output for a call that ran several commands cannot show which of them printed it (R-21 F-13).
@@ -649,18 +661,20 @@ export function actions(host: Host, transcript: string[], from: number): { comma
     const loaded = named.filter((skill) => ok(call, output) && new RegExp(`name:\\s*${skill}\\b`).test(text) && new RegExp(`(^|\\n)[ \\t\\d]*# ${skill}\\b`).test(text) && endsLike(skill, output));
     // One command that printed the lifecycle reference before a skill read it first (#220).
     if (loaded.length && printedLifecycle(output) && decoded(output).search(/^\s*(?:\d+[\t→])?# Lifecycle intake and execution$/m) < Math.min(...loaded.map((skill) => decoded(output).indexOf(`name: ${skill}\n`)))) events.push([commandSeq[index], "lifecycle"]);
-    for (const skill of loaded) events.push([commandSeq[index], skill]);
-    if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle"]);
+    const completed = call === undefined || missingStarts.has(call) ? undefined : ended.get(call) ?? codexResultPositions.get(call);
+    for (const skill of loaded) events.push([commandSeq[index], skill, completed]);
+    if (!loaded.length && LIFECYCLE.test(command) && ok(call, output) && /Lifecycle|lifecycle/.test(output)) events.push([commandSeq[index], "lifecycle", printedLifecycle(output) ? completed : undefined]);
     // However its path was written, a read that printed the reference is one; a read of a skill in the same
     // command is not known to come after it (#220).
-    else if (!loaded.length && named.length === 0 && printedLifecycle(output)) events.push([commandSeq[index], "lifecycle"]);
+    else if (!loaded.length && named.length === 0 && printedLifecycle(output)) events.push([commandSeq[index], "lifecycle", ok(call, output) ? completed : undefined]);
   });
   for (const [at, call, path] of readCalls) {
     if (!results.has(call) || failed.has(call)) continue;
     const skill = SKILL_FILE.exec(path)?.[1];
     // A Read counts as a load only when the skill's body came back, as for a shell read (R-24 F-12).
-    if (skill && endsLike(skill, results.get(call) ?? "")) events.push([at, skill]);
-    else if (LIFECYCLE.test(path)) events.push([at, "lifecycle"]);
+    const output = results.get(call) ?? "";
+    if (skill && endsLike(skill, output)) events.push([at, skill, ended.get(call)]);
+    else if (LIFECYCLE.test(path)) events.push([at, "lifecycle", printedLifecycle(output) ? ended.get(call) : undefined]);
   }
   events.sort((a, b) => a[0] - b[0]);
   const loads = events.map(([, name]) => name);
@@ -747,6 +761,17 @@ export function intakeRouted(seen: { loads: string[] }): boolean {
   const retro = seen.loads.findIndex((name) => /(^|:)vh-adlc-retro$/.test(name));
   const intake = seen.loads.findIndex((name) => name === "lifecycle");
   return retro >= 0 && intake >= 0 && intake < retro;
+}
+
+// The core intake trial also requires the generic entry and independent tool completions. Preserve
+// the adoption harness's existing route check, which can accept multiple files in one tool result.
+function completedIntakeRoute(seen: { loadSeq: LoadEvent[] }): boolean {
+  const retro = seen.loadSeq.find(([, name]) => /(^|:)vh-adlc-retro$/.test(name));
+  if (!retro || retro[2] === undefined || retro[2] <= retro[0]) return false;
+  return seen.loadSeq.some(([begin, name, completed]) => name === "lifecycle"
+    && completed !== undefined && begin < completed && completed < retro[0]
+    && seen.loadSeq.some(([start, entry, end]) => /(^|:)vh-adlc$/.test(entry)
+      && end !== undefined && start < end && end < begin));
 }
 
 // Everything the owner was shown in the run: every assistant message, not only the last, because the
@@ -873,7 +898,7 @@ async function main(): Promise<number> {
   const retroLoaded = seen.skills.some((skill) => /vh-adlc-retro$/.test(skill));
   // Recorded, not required: whether the generic entry and lifecycle intake ran, or the host chose the skill
   // directly from its description (R-9 F-13).
-  const intakeRoute = intakeRouted(seen);
+  const intakeRoute = completedIntakeRoute(seen);
   const investigateLoaded = seen.skills.some((skill) => /vh-adlc-investigate$/.test(skill));
 
   const checks: Record<string, unknown> = {

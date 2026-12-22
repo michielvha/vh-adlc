@@ -21,10 +21,25 @@ function markerVisible(): boolean {
   const child = Bun.spawn(["sleep", "2"], { env: { ...process.env, VH_ADLC_OWNED_PROCESS: marker }, stdout: "ignore", stderr: "ignore" });
   try { return markedProcesses(marker).includes(child.pid); } finally { child.kill("SIGKILL"); }
 }
-const PROBING = probingAllowed() && markerVisible();
-const confirmable = PROBING ? test : test.skip;
-if (!PROBING) console.warn("owned-process: this host forbids probing process groups or hides its children's environments, so confirmed-cleanup fixtures are skipped; cleanup reports unconfirmed here.");
-const namespaced = PROBING && pidNamespaceAvailable() ? test : test.skip;
+const groupAvailable = probingAllowed();
+const markerAvailable = groupAvailable ? markerVisible() : undefined;
+const namespaceAvailable = markerAvailable ? pidNamespaceAvailable() : undefined;
+const confirmable = markerAvailable ? test : test.skip;
+const namespaced = namespaceAvailable ? test : test.skip;
+
+if (!namespaceAvailable) {
+  function status(available: boolean | undefined): string {
+    if (available === undefined) return "not checked";
+    return available ? "available" : "unavailable";
+  }
+  const diagnostic = `owned-process: cleanup fixtures skipped (process group ${status(groupAvailable)}, `
+    + `child marker ${status(markerAvailable)}, PID namespace ${status(namespaceAvailable)})`;
+  if (process.env.VH_ADLC_REQUIRE_OWNED_PROCESS_TESTS === "1") {
+    test("the Linux checker can run its required cleanup fixtures", () => { throw new Error(diagnostic); });
+  } else {
+    console.warn(diagnostic);
+  }
+}
 
 describe("cleanup", () => {
   confirmable("a successful client leaves nothing running and cleanup is confirmed", async () => {

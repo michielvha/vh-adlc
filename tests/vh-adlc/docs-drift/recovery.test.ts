@@ -640,10 +640,15 @@ test("a completed retained operation can be reconstructed read-only while anothe
       verify_original: plan => { verified.push(plan.manifest.operation_id); plan.manifest.operation_id = "mutated"; } });
     expect(verified).toEqual(["operation-1"]);
     expect(inspection.plan.manifest.operation_id).toBe("operation-1");
+    expect(inspection.lease_object).toBeNull();
     f.refs.set(f.settings.publication.lease_ref, foreign.object);
     const before = [...f.executed];
+    const beforeRefs = [...f.refs];
     const restored = await restoreRetainedOperation({ inspection, publication: { ...options(f), artifact_root: artifacts } });
     expect(restored.state).toBe("complete");
+    expect(restored.journal.header.recovery_mode).toBe("observation-only");
+    expect(restored.journal.events.some(event => event.kind === "attempt")).toBe(false);
+    expect([...f.refs]).toEqual(beforeRefs);
     expect(f.executed).toEqual(before);
     expect(f.refs.get(f.settings.publication.lease_ref)).toBe(foreign.object);
   }
