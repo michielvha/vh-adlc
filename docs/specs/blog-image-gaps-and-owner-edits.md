@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Written; waiting for its advisory spec review."
+status_description: "Written; advisory spec review R-1 recorded, revision pending."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves while the writer is working."
 covers:
@@ -178,6 +178,51 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `5f39fba0c2a4af282e73cd8ce07c2c0a5ce117e6` | gpt-6.2-sol | procedural | Six should-fix findings |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Scope; Design, Edits saved while the writer works; Design, User guide and version
+EVIDENCE: "Not handled: an edit saved between the comparison and the save that follows it, because closing that gap needs a lock or an atomic save in every host's tools." This leaves a path that can permanently erase unpublished owner prose. The pinned standard explicitly classifies loss of irreplaceable user data as an always-blocking defect. An ordinary atomic file replacement would still permit this race.
+PROPOSAL: Require a conditional write that rejects changes to its expected baseline. Where the host cannot provide that guarantee, leave the affected repair open and disclose the limitation in the user guide.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Edits saved while the writer works; AC-02
+EVIDENCE: Comparing against the version "last read or saved" allows an incidental reread to replace the baseline while pending repairs still derive from an older version. A subsequent comparison can succeed and the stale candidate can overwrite the owner's edit. This can happen even when the owner saved well before the comparison.
+PROPOSAL: Bind pending edits to the exact version from which they were derived. Advance that baseline only after reconciling outside changes or successfully saving the reconciled result.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Edits saved while the writer works; AC-02
+EVIDENCE: The design applies before editor dispatch but requires the handoff to say that no editor reviewed the changed passages. An owner edit incorporated before dispatch can be present in the candidate the editor reviews under `plugins/vh-adlc/references/blog.md:273-275`. The required statement would then be false.
+PROPOSAL: Report which changed passages or assets were outside the editor's reviewed version, based on the actual candidate it received.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-02
+EVIDENCE: The writer can correctly repair both contradictory paragraphs before dispatching the editor, which may then return `Pass` with no repairs. The proposed watcher would trigger without the pending paragraph 2 and paragraph 5 repairs the proof assumes. The trial also establishes only that the outside edit preceded the save, without establishing that it preceded the comparison.
+PROPOSAL: Establish two actual pending repairs in the editor's return and record the outside write before the comparison that governs their application.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-02
+EVIDENCE: AC-02 covers articles, social drafts and assets. The native trial exercises only a post-editor article save. An implementation that protects article repairs but overwrites an independently modified social draft or asset can pass the entire proof.
+PROPOSAL: Exercise the promotion and asset-writing paths with synthetic outside changes, verifying the preserved files and corresponding handoff entries.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Images that were not viewed or have no caption; Test Plan AC-01
+EVIDENCE: The design requires both entries when one image is unviewable and lacks a caption. The native fixture assigns these conditions to separate images, so an editor that stops checking an image after reporting either condition can pass.
+PROPOSAL: Include an unviewable image without a caption and require both labelled entries in the editor return and handoff.
 
 ## Sources
 
