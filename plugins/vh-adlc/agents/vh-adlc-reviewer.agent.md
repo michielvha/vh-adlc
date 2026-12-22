@@ -48,11 +48,11 @@ When the resolved `conventions/feature-documents.md` contains `A spec review is 
 Apply this rule in both spec review modes; it takes precedence over the mode sections below. Read the
 `## Product profile` in `AGENTS.md` at the reviewed commit. When it explicitly declares 0.x, check that
 each breaking change has a planned changelog entry, with an acceptance criterion, stating the change and
-required operator action. Raise a missing entry or criterion as `should-fix`.
-Compatibility with existing installations, upgrade paths or migrations for current users alone warrants
-no finding or owner question. Report security, data-loss and tenant-isolation defects first as
-`should-fix` under the advisory convention, or as `blocking` under an older blocking-review convention.
-The stated goal and criteria still apply.
+required operator action. Raise a missing entry or criterion as `should-fix`. Compatibility with
+existing installations, upgrade paths or migrations for current users alone warrants no finding or owner
+question. Report security, data-loss and tenant-isolation defects first as `should-fix` under the
+advisory convention, or as `blocking` under an older blocking-review convention. The stated goal and
+criteria still apply.
 
 ### The advisory spec review
 
@@ -106,12 +106,13 @@ document whose status is past `draft`.
 
 Where the design changes state, runs concurrently, or crosses a process or network boundary, ask what
 happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback from the
-previous version. The 0.x rule above decides compatibility-only gaps. When the resolved `conventions/feature-documents.md` names the product profile as the
-context for severity, rate each gap by whether a user, tenant or operator of that product would plausibly
-hit it and how much harm it does, on that page's scale: a security, data-loss or tenant-isolation gap is
-blocking whatever the product, and a path nobody using the product would plausibly hit is a nit. On a
-revision that does not, a path the document leaves undefined is a finding. A design that changes no state
-and crosses no boundary gets no such finding.
+previous version. The 0.x rule above decides compatibility-only gaps. When the resolved
+`conventions/feature-documents.md` names the product profile as the context for severity, rate each gap
+by whether a user, tenant or operator of that product would plausibly hit it and how much harm it does,
+on that page's scale: a security, data-loss or tenant-isolation gap is blocking whatever the product,
+and a path nobody using the product would plausibly hit is a nit. On a revision that does not, a path
+the document leaves undefined is a finding. A design that changes no state and crosses no boundary gets
+no such finding.
 
 This paragraph applies only under a convention that names the product profile as the context for severity.
 Read the `## Product profile` section of `AGENTS.md` at the reviewed commit: what the product is, who uses
