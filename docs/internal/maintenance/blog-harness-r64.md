@@ -60,6 +60,9 @@ Not part of this task: the nineteen native scenarios, which #232 also asks for. 
   item among the lines made about 2% differ, which is the case not handled.
 - `codex sandbox` (codex-cli 0.179.0, macOS) with the runner's settings wrote to a `TMPDIR` beside the project. A write to
   another directory beside the project was refused.
+- CodeQL alert 34 on `dd4abcbf` led to one more defect: an unclosed comment counted as a caption. At `4859a679` the caption is
+  the text between the comments and tags of one scan. Its test was seen failing on the code R-9 reviewed. The required test
+  command gives 75 pass, 0 fail, and the same strict typecheck, rerun on that code, reports no errors.
 
 Not run: the native scenarios, and `visual-rendered`'s preflight as a whole.
 
@@ -301,9 +304,29 @@ that was unchanged afterwards.
 NO FINDINGS
 ```
 
-Commits after this target change only the Reviews and State sections of this record.
+The code changed once after this target, for CodeQL; R-10 covers that change.
+
+### R-10
+
+Target: `4859a6794bcd38756b6897085703d892b795c0e3`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-37-24-01a29c0a-370d-7363-894e-cbf20313d6d5.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `docs/internal/maintenance/blog-harness-r64.md:304-308`  
+EVIDENCE: R-9's target predates changes to `visual.ts` and `visual.test.ts`. The focused suite now passes all 75 tests, and the new regression fails against R-9's implementation. The record contains no current strict typecheck evidence.  
+PROPOSAL: Record the new review and commit-specific typecheck evidence before declaring PR CI the sole remaining check.
+```
+
+Disposition: resolved by the commit that stores this review, which records this review and the typecheck at `4859a679`. That
+commit changes only this record.
 
 ## State
 
-R-9 is current and has no findings. PR CI is the one required check still to be observed; its result is reported on the PR.
+R-10 is current for the code; its one finding was about this record and is resolved. PR CI is the one required check still to be observed; its result is reported on the PR.
 #232 stays open for the nineteen native scenarios, which were not rerun.
