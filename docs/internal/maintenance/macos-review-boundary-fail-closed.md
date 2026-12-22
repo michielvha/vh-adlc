@@ -30,7 +30,7 @@ Affected paths:
 - `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: 0.57.8, the number assigned for this change
 - `tests/vh-adlc/triage/owned-process.test.ts`, `tests/vh-adlc/loop/review-route.test.ts`, the new
   `tests/vh-adlc/loop/run-review-script.test.ts` and `tests/vh-adlc/evidence/macos-review-boundary/run-review.sh`
-- this record
+- this record and its retained check output
 
 Verification inputs: those files, `tests/vh-adlc/loop/owned-process.test.ts`, `tests/vh-adlc/loop/cli.test.ts`,
 `tests/vh-adlc/loop/lenses.test.ts`, `tests/vh-adlc/loop/review-scope.test.ts`,
@@ -38,19 +38,23 @@ Verification inputs: those files, `tests/vh-adlc/loop/owned-process.test.ts`, `t
 
 Proposed change:
 
-- Cleanup asks the macOS kernel instead of `ps`. It finds and stops a process whose marker is readable. The
+- Cleanup asks the macOS kernel instead of `ps`. It finds and stops a process whose environment, not its
+  arguments, holds this run's random marker. Only the client and what it starts are given that marker. The
   kernel hides the environment of Apple's own binaries, so a process that started after the client, lost its
   parent and shares the controller's coalition is listed as unattributed when it is still there after the reap
   window. It blocks confirmation and is never signalled. So does a process the kernel won't describe, or a
-  host that refuses the scan.
+  host that refuses the scan. The process list is read again until no newly listed process is lost, and
+  counts as unavailable after 20 rounds.
 - The route leaves a review pending before the CLI starts when `HOME` is empty or relative.
-- The link check reads the index and `HEAD` after the worktree walk, and a missing one is a retry. The script
+- The link check reads the index and `HEAD` after the worktree walk, and one that is missing or not a
+  regular file is a retry. The script
   takes the log of the attested thread or fails. Both refuse a session directory they can't search completely.
 
 Known limits: a process that another program in the same terminal or app detached during the run also leaves
 cleanup unconfirmed, because nothing tells the two apart. A process handed to launchd, for example with
 `launchctl submit`, leaves the coalition and is not seen; the feature document already lists deferred
-execution as outside the boundary.
+execution as outside the boundary. Cleanup signals by process ID, as it did before and as it does on Linux, so
+an ID reused in the instant between the scan and the signal could reach another process.
 
 Required checks, on macOS outside any sandbox: `bun test tests/vh-adlc/triage/owned-process.test.ts
 tests/vh-adlc/loop/owned-process.test.ts tests/vh-adlc/loop/review-route.test.ts
@@ -96,6 +100,17 @@ At `67f0ad14696546e6eb063e1706f40c8af1225bbf`, which merges main, the required l
 commit: 1501 pass, 2 skip on macOS and 5168 pass, 34 skip on Linux. The macOS job ran the four macOS cleanup
 tests; the Linux job ran the marker and PID namespace cleanup tests, the `HOME`, index and session-log tests and
 the script tests. The review-route tests that need `sandbox-exec` run only locally, outside any sandbox.
+
+After the pending R-2 attempt, failing first: the marker scan listed a process that had the marker only in its
+arguments, and the link check passed a symlinked index. The rescan test failed because the function was new. With
+the scan from `9f69426a` put back, a full cleanup sent SIGTERM to an unrelated process that names the marker in
+its arguments; with the fix it survives.
+
+At `6a4a97c8a6f839c13d4fe98080280df307ae3fe0`, clean tree, outside any sandbox, the required files gave 269
+pass, 5 skip, 0 fail and both typechecks exited 0
+([output](macos-review-boundary-fail-closed/checks-6a4a97c8.txt)). [Hosted CI](https://github.com/michielvha/vh-adlc/actions/runs/50985091854) passed every job on that
+commit: 1504 pass, 2 skip on macOS and 5169 pass, 36 skip on Linux. Only this record and that output
+change after it.
 
 Three boundary tests changed their expectation from `ready` to pending: their late writer is still running when
 the review ends, which cleanup can now see. They still prove that the write is refused. The five skips in
@@ -145,6 +160,37 @@ Applied in `c039f7c4`: F-01 by making a failed or cut-off process list an explic
 unreadable environment stays covered by the unattributed scan. F-02 in the route and the script. F-03 by the
 runs under Evidence and hosted CI.
 
+### R-2: pending, not a stored review
+
+A second run at `9f69426ac896e99ed03a3373900dcd1a4ed472bb` ended `pending`: "model attestation failed: the
+Codex session log records several models". Every turn was served by `gpt-6.2-sol`; the other name,
+`codex-auto-review`, came from Codex's own approval checker in the same log. The route stores nothing in that
+case, so this is no review, and no records are kept here. Its reply raised four findings, which were taken as
+information:
+
+- F-01, the marker scan also matched process arguments, so cleanup could signal a process it doesn't own: fixed
+  in `b998e776` by reading the environment part only, with a full-cleanup test in `6a4a97c8`.
+- F-02, a process that exits during the scan could hide a child: fixed in `b998e776` by listing again until the
+  scan settles, else `unavailable`.
+- F-03, an index that isn't a regular file passed the link check: fixed in `b998e776`.
+- F-04, the output of the unsandboxed run wasn't kept: kept for `6a4a97c8` (Evidence).
+
+No independent review covers `b998e776` or `6a4a97c8`. These fixes land in one batch with other changes to the
+review route, and the review of that batch must cover them.
+
+### Points for the batch reviewer to attack
+
+- Cleanup stops only what this run started (`environmentOf` and `processesWithEnvironment` in
+  `macos-processes.ts`, `stopMarked` in `owned-process.ts`). Look for a reply layout, such as empty arguments or a
+  wrong argument count, that makes an argument read as environment. The process ID reuse under Known limits is
+  the one accepted gap.
+- The listing loop ends in `unavailable` when it doesn't settle (`collectProcesses`). Look for a survivor that no
+  round lists, and for a path where an unsettled or failed scan still gives `confirmed: true`.
+- A symlinked, moved or missing index or `HEAD` never passes (`protectedLinkCheck`). Look for a move between the
+  worktree walk, this check and the snapshot, and check that the batch's edits keep this check after the walk.
+- `unattributed` processes are reported and never signalled.
+
 ## State
 
-Active: R-1's findings are applied; the independent re-review is pending.
+Not complete: independent review is pending and moves to the batch. The branch is frozen at the commit that adds
+this text; no pull request is opened from it.
