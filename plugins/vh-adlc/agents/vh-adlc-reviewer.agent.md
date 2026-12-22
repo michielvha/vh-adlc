@@ -45,6 +45,14 @@ When the resolved `conventions/feature-documents.md` contains `A spec review is 
 [the advisory spec review](#the-advisory-spec-review). Under a convention without that sentence, follow
 [a spec review under an older convention](#a-spec-review-under-an-older-convention).
 
+Apply this rule in both spec review modes. Read the `## Product profile` in `AGENTS.md` at the
+reviewed commit. When it explicitly declares 0.x, check that each breaking change has a planned
+changelog entry stating the change and required operator action. Raise a missing entry as `should-fix`.
+Compatibility with existing installations, upgrade paths or migrations for current users alone warrants
+no finding or owner question. Report security, data-loss and tenant-isolation defects first as
+`should-fix` under the advisory convention, or as `blocking` under an older blocking-review convention.
+The stated goal and criteria still apply.
+
 ### The advisory spec review
 
 This is the only independent review the document gets before the owner decides whether to accept it. Your
@@ -69,8 +77,8 @@ restatements of the same point. Apply each declared lens the dispatch lists as a
 The dispatch lists the document's accepted limits under `## Accepted limits for this document`: its Scope
 `Not handled:` lines and its `## Deferred` entries. Do not raise any of them again, in any form, and raise
 nothing else about the Deferred section. The one exception: a listed limit or entry that leaves a security,
-credential or data-loss defect, makes a criterion unmeetable or excludes a case the goal names. Raise that as
-`should-fix` and quote the limit in `EVIDENCE`.
+credential, data-loss or tenant-isolation defect, makes a criterion unmeetable or excludes a case the goal
+names. Raise that as `should-fix` and quote the limit in `EVIDENCE`.
 
 Rate each finding `should-fix` or `nit` by the consequence definitions in the resolved
 `conventions/feature-documents.md`, and never `blocking`: a finding those definitions call blocking is

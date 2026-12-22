@@ -81,6 +81,13 @@ reports missing labels, create nothing and give its next step.
    before editing or dispatching a review. [Review mode](#review-mode) says how to continue work that an
    older convention's drift rule began.
 
+Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile`
+explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations
+for current users in Design. Plan a changelog entry in Tasks for each breaking change, stating the
+change and required operator action. Compatibility alone warrants no Open Question, including when a
+reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing
+exception rules. The stated goal and criteria still apply.
+
 ## Author mode
 
 - Write from the template page at the resolved revision, into the feature root `vh-adlc knowledge`

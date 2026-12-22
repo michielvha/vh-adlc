@@ -40,6 +40,13 @@ gives for the action.
 
 Scope, accepting or parking a feature, any change to or bending of a rule in the repository's instruction files, merging and releasing go to the owner.
 
+Before classifying an owner question, read the affected repository's `## Product profile`. When it
+explicitly declares 0.x, return compatibility-only questions about existing installations, upgrade
+paths or migrations for current users to the owning session to plan a changelog entry stating the
+breaking change and required operator action. The settled question needs no owner answer. Security,
+data-loss and tenant-isolation defects remain subject to the existing exception and decision rules.
+Apply this rule before the Status pass, suspension and owner-question batching.
+
 When unsure which side a question falls on, ask the owner.
 
 Never write a claimed feature document; only its owning session edits it.

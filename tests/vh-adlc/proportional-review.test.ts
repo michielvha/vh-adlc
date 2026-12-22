@@ -271,3 +271,36 @@ describe("vh-adlc's own instructions (AC-09)", () => {
     expect(agentsPin()).not.toBe(oldPin);
   });
 });
+
+// The owner's 0.x rule (#225). Each guard matches the whole paragraph inside the one section every mode
+// reads, so a weakened rule or a rule moved into a single mode's branch fails.
+describe("0.x products plan a changelog entry for a breaking change (#225)", () => {
+  const raw = (path: string) => readFileSync(join(plugin, path), "utf8");
+  const reviewer = raw("agents/vh-adlc-reviewer.agent.md");
+
+  test("the reviewer applies the rule in both spec review modes and still reports the always-blocking classes", () => {
+    const common = flat(section(reviewer, "A spec review").split("\n### ", 1)[0]);
+    expect(common).toContain("Apply this rule in both spec review modes. Read the `## Product profile` in `AGENTS.md` at the reviewed commit. When it explicitly declares 0.x, check that each breaking change has a planned changelog entry stating the change and required operator action. Raise a missing entry as `should-fix`. Compatibility with existing installations, upgrade paths or migrations for current users alone warrants no finding or owner question. Report security, data-loss and tenant-isolation defects first as `should-fix` under the advisory convention, or as `blocking` under an older blocking-review convention. The stated goal and criteria still apply.");
+  });
+
+  test("the advisory review still raises an accepted limit that leaves a tenant-isolation defect", () => {
+    const advisory = flat(reviewer.split("\n### The advisory spec review\n")[1].split("\n### ", 1)[0]);
+    expect(advisory).toContain("The one exception: a listed limit or entry that leaves a security, credential, data-loss or tenant-isolation defect, makes a criterion unmeetable or excludes a case the goal names.");
+  });
+
+  test("the spec skill settles compatibility in Design in both modes", () => {
+    const start = flat(section(raw("skills/vh-adlc-spec/SKILL.md"), "Start"));
+    expect(start).toContain("Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Plan a changelog entry in Tasks for each breaking change, stating the change and required operator action. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
+  });
+
+  test("the orchestrator returns a compatibility-only question to the owning session", () => {
+    const boundary = flat(section(raw("references/orchestrate.md"), "Decision boundary"));
+    expect(boundary).toContain("Before classifying an owner question, read the affected repository's `## Product profile`. When it explicitly declares 0.x, return compatibility-only questions about existing installations, upgrade paths or migrations for current users to the owning session to plan a changelog entry stating the breaking change and required operator action. The settled question needs no owner answer. Security, data-loss and tenant-isolation defects remain subject to the existing exception and decision rules. Apply this rule before the Status pass, suspension and owner-question batching.");
+  });
+
+  test("vh-adlc's product profile declares 0.x and requires the changelog entry", () => {
+    const profile = flat(section(agentsText(), "Product profile"));
+    expect(profile).toContain("Alpha, on 0.x.");
+    expect(profile).toContain("Breaking changes may enter accepted vh-adlc features. Record each breaking change and required operator action in the changelog.");
+  });
+});
