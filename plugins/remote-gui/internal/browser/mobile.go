@@ -34,6 +34,7 @@ type mobileFocus struct {
 type mobileSample struct {
 	Sequence uint64        `json:"sequence"`
 	Field    *mobile.Field `json:"field"`
+	TimedOut bool          `json:"timed_out"`
 }
 
 const mobilePacketSize = 512
@@ -192,6 +193,11 @@ func (f *mobileFocus) sample(ctx context.Context, pid, x, y int) (mobileSample, 
 			return mobileSample{}, errMobileFocusUnavailable
 		}
 		if sample.Sequence == f.sequence {
+			// Unavailable lets the viewer ask again within its lease. A sample
+			// without a field would end typing.
+			if sample.TimedOut {
+				return mobileSample{}, errMobileFocusUnavailable
+			}
 			return sample, nil
 		}
 	}

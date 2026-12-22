@@ -8,9 +8,9 @@ const plugin = join(repo, 'plugins/remote-gui');
 const read = (path: string) => readFileSync(join(repo, path), 'utf8');
 
 describe('independent remote-gui package', () => {
- test('the iPhone keyboard is packaged as remote-gui 0.5.2', () => {
+ test('the iPhone keyboard is packaged as remote-gui 0.6.2', () => {
   for (const path of ['plugins/remote-gui/plugin.json', 'plugins/remote-gui/.claude-plugin/plugin.json']) {
-   expect(JSON.parse(read(path)).version).toBe('0.5.2');
+   expect(JSON.parse(read(path)).version).toBe('0.6.2');
   }
   for (const path of ['plugins/remote-gui/README.md', 'plugins/remote-gui/skills/remote-gui/SKILL.md']) {
    expect(read(path)).toMatch(/Safari on iPhone|iPhone Safari/);
@@ -74,6 +74,19 @@ describe('independent remote-gui package', () => {
   expect(skill).toContain('human-facing local');
   expect(skill).toContain('connectOverCDP');
  });
+});
+
+test('a host with an older Go is told which version it needs', () => {
+ const root=mkdtempSync(join(tmpdir(),'rg-old-go-'));
+ try {
+  const go=join(root,'go');
+  // Go before 1.21 can't parse the patch version in go.mod and its own error doesn't say to upgrade.
+  writeFileSync(go,'#!/bin/sh\n[ "$1" = version ] && { echo "go version go1.20.14 linux/amd64"; exit 0; }\necho "go: errors parsing go.mod" >&2; exit 1\n',{mode:0o755});
+  const required=read('plugins/remote-gui/go.mod').match(/^go (\S+)$/m)?.[1];
+  const result=Bun.spawnSync(['/usr/bin/bash',join(plugin,'scripts/remote-gui.sh'),'help'],{cwd:root,env:{...process.env,REMOTE_GUI_BUILD_CACHE:join(root,'cache'),REMOTE_GUI_GO:go}});
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain(`remote-gui needs Go ${required} or newer; found go1.20.14. Upgrade Go`);
+ } finally {rmSync(root,{recursive:true,force:true})}
 });
 
 test('installed authentication guidance selects human control and verifies the provider outcome', () => {

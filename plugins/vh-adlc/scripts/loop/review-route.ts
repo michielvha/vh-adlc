@@ -10,6 +10,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pidNamespaceAvailable, resolvedPath, runOwnedClient, seatbeltAvailable } from "../triage/owned-process";
 import { nulRecords, statusEntries } from "./git-paths";
+import { readablePage } from "./pages";
 import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git-read";
 
 export type ReviewKind = "spec" | "implementation";
@@ -28,6 +29,8 @@ export type ReviewRequest = {
   boundary?: "auto" | "unavailable";
   /** The resolved `conventions/feature-documents.md`; under the advisory convention a spec review never blocks. */
   convention?: string;
+  /** The docs cache directory at the dispatched revision; a reviewer's claim that a page is missing is checked there. */
+  pagesDir?: string;
 };
 
 /** The sentence only the advisory convention holds (docs/specs/criterion-verdict-review.md, Convention switch). */
@@ -260,20 +263,21 @@ function isRecords(body: string): boolean {
  * A reviewer that cannot read a convention page from the cache stops on its own line; that is a pending
  * review for the dispatcher, never a record. The marker line is matched leniently: any case and spacing,
  * list or quote markers, emphasis, backticks, a colon, a dash or nothing after the words, code fences, a
- * line of prose before it and trailing text after it.
+ * line of prose before it and trailing text after it. A page given by its path under `pagesDir`, which may hold
+ * spaces, is read as the page it names there.
  */
-function cacheStop(text: string): { error: string } | undefined {
+function cacheStop(text: string, pagesDir?: string): { error: string; page?: string } | undefined {
   for (const line of text.split(/\r?\n/).map(part => part.trim()).filter(Boolean)) {
     const stop = /^PAGE\s+NOT\s+CACHED\b[*_`'"]*\s*[:\-\u2013\u2014]?[*_`'"\s]*(.*)$/i.exec(line.replace(/^[\s>*+\-\d.)`'"_]*/, ""));
     if (!stop) continue;
-    const page = /[A-Za-z0-9_\/-][A-Za-z0-9._\/-]*/.exec(stop[1]!)?.[0]?.replace(/\.+$/, "");
-    return { error: `the reviewer stopped: page not cached: ${page || "unnamed"}` };
+    const page = /(?:\.\/)?[A-Za-z0-9_\/-][A-Za-z0-9._\/-]*/.exec(pagesDir ? stop[1]!.replace(`${pagesDir}/`, "") : stop[1]!)?.[0]?.replace(/\.+$/, "");
+    return { error: `the reviewer stopped: page not cached: ${page || "unnamed"}`, ...(page ? { page } : {}) };
   }
   return undefined;
 }
 
 /** Splits a reply into its two header lines and the records after them. */
-export function parseReply(reply: string): { model: string; target: string; records: string } | { error: string } {
+export function parseReply(reply: string, pagesDir?: string): { model: string; target: string; records: string } | { error: string; page?: string } {
   // Only the two header lines and the blank lines around them are removed; the records keep their bytes.
   let at = 0;
   const line = (): string | undefined => {
@@ -289,7 +293,7 @@ export function parseReply(reply: string): { model: string; target: string; reco
   if (!model || !target) {
     // Without both header lines a stop line still stops the review, unless the rest is records that quote it.
     const body = reply.split("\n").filter(text => !/^(?:MODEL|TARGET): /.test(text.trim())).join("\n");
-    const stop = isRecords(body) ? undefined : cacheStop(body);
+    const stop = isRecords(body) ? undefined : cacheStop(body, pagesDir);
     return stop ?? { error: model ? "the reply has no TARGET: line after MODEL:" : "the reply does not open with a MODEL: line" };
   }
   let rest = reply.slice(at);
@@ -298,7 +302,7 @@ export function parseReply(reply: string): { model: string; target: string; reco
   // Records are records even when they quote the stop line. Anything else, such as prose saying the review
   // could not start, is a failed run with nothing to store (#184): a stop when it has a stop line.
   if (!isRecords(rest))
-    return cacheStop(rest) ?? { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" };
+    return cacheStop(rest, pagesDir) ?? { error: "the reply's records are neither FINDING: or CRITERION: records nor a single NO FINDINGS line" };
   return { model: model[1]!, target: target[1]!, records: rest };
 }
 
@@ -308,17 +312,19 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
 
 /**
  * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
- * model that served it. Returns the reply text (the final agent message) and the attested model.
+ * model that served it. Returns the reply text (the final agent message), the attested model and whether any
+ * of the reviewer's commands returned output.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; model?: string; error?: string } {
-  let thread: string | undefined, reply = "";
+export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; error?: string } {
+  let thread: string | undefined, reply = "", read = false;
   for (const line of stdout.split("\n")) {
-    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string } };
+    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: string } };
     try { event = JSON.parse(line); } catch { continue; }
     if (event.type === "thread.started" && event.thread_id) thread = event.thread_id;
     if (event.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") reply = event.item.text;
+    if (event.type === "item.completed" && event.item?.type === "command_execution" && event.item.aggregated_output) read = true;
   }
-  if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, error: "the Codex stream named no thread id, so the served model cannot be attested" };
+  if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, read, error: "the Codex stream named no thread id, so the served model cannot be attested" };
   // Codex keeps its sessions under CODEX_HOME when that is set, else under ~/.codex.
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
   const found: string[] = [];
@@ -332,13 +338,13 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     }
   };
   walk(sessions);
-  if (found.length !== 1) return { reply, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
+  if (found.length !== 1) return { reply, read, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
   const models = new Set<string>();
   for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
     for (const match of line.matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
   }
-  if (models.size !== 1) return { reply, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
-  return { reply, model: [...models][0] };
+  if (models.size !== 1) return { reply, read, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
+  return { reply, read, model: [...models][0] };
 }
 
 /** An alias matches any ID of its family; a full ID must match exactly; `unknown` never matches. */
@@ -497,8 +503,16 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     if (changed.length) return { status: "pending", reason: `the reviewer changed the owning worktree: ${changed.join(", ")}`, reply };
     if (result.timed_out) return { status: "pending", reason: "the reviewer command timed out", reply };
     if (result.exit_code !== 0) return { status: "pending", reason: `the reviewer command failed with exit ${result.exit_code}`, reply, exit_code: result.exit_code };
-    const parsed = parseReply(reply);
-    if ("error" in parsed) return { status: "pending", reason: parsed.error, reply };
+    // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
+    // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
+    if (attestation && !attestation.read)
+      return { status: "pending", reason: "the reviewer read nothing: no command it ran returned output; run the review again", reply };
+    const parsed = parseReply(reply, request.pagesDir);
+    if ("error" in parsed) {
+      // A model can stop on a page it never tried to read (#378), so the claim holds only when the route cannot read it either.
+      const readable = parsed.page && request.pagesDir ? readablePage(request.pagesDir, parsed.page) : undefined;
+      return { status: "pending", reason: readable ? `the reviewer stopped without a review: it reported a page as not cached, but the route can read ${readable}; claim rejected, run the review again` : parsed.error, reply };
+    }
     let model = parsed.model;
     if (attestation) {
       if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };

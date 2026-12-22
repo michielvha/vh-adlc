@@ -1,7 +1,8 @@
 ---
-status: draft
-status_description: "Revised after its one advisory spec review; waits for the owner's acceptance."
+status: in-progress
+status_description: "Being built on feat/conventions-source; the tasks run from the resolver to the recorded checks."
 issue: https://github.com/michielvha/vh-adlc/issues/361
+branch: feat/conventions-source
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
 covers:
   - internal/knowledge/
@@ -242,7 +243,18 @@ team that rolls back should expect them.
 
 ## Tasks
 
-None yet; written once the document is planned.
+Each task writes its test first and watches it fail before the change it names.
+
+- [ ] T1 `internal/report/report.go`, `internal/knowledge/knowledge.go`, `schema/vh-adlc.schema.json`, `cmd/vh-adlc/testdata/golden/` - every resolved report carries `conventions_repository`, `vhco-pro/docs` by default; the golden and schema tests fail on the missing field, then pass, and the golden diff holds only that field (AC-04)
+- [ ] T2 `internal/knowledge/conventions_source_test.go`, `internal/knowledge/knowledge.go` - the declaration, its validation and conflicts, and the fetch URL and cache path of the declared repository; `TestConventionsSource` and `TestConventionsSourceInvalid` fail because the line is ignored, then pass with the existing package tests unchanged (AC-01, AC-02, AC-04)
+- [ ] T3 `internal/knowledge/conventions_source_test.go`, `internal/knowledge/knowledge.go` - failures name the declared repository and never reach the default source; `TestConventionsSourceUnavailable` fails on the messages, then passes (AC-03)
+- [ ] T4 `cmd/vh-adlc/conventions_source_test.go` - `TestConventionsSourceCommands` runs every document command of the built binary under two cached sources with different gates; it passes, and fails when the resolver ignores the declaration (AC-01)
+- [ ] T5 `tests/vh-adlc/loop/pages.test.ts`, `tests/vh-adlc/loop/pages-stub.ts`, `plugins/vh-adlc/scripts/loop/pages.ts`, `plugins/vh-adlc/scripts/loop/delivery.ts`, `plugins/vh-adlc/scripts/loop/cli.ts` - reviews, `skip` and `delivery` read the named source's cache, and a dispatched source other than the checkout's leaves the review pending; the new cases fail first, then the `tests/vh-adlc/loop` tests pass (AC-05)
+- [ ] T6 `tests/vh-adlc/triage/engineering-inputs.test.ts`, `plugins/vh-adlc/scripts/triage/controller.ts` - the confined triage run copies the declared source's pages; the test fails because it copies the default ones, then passes (AC-05)
+- [ ] T7 `plugins/vh-adlc/references/loop.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md` - how operations and reviewers name a source and find its pages, and `malformed` in the stop list; `bun test tests/vh-adlc/check.test.ts --timeout 60000` passes and a search finds no other instruction with the old cache path (AC-03, AC-05)
+- [ ] T8 `docs/user-guides/configuring-a-repository.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/cli.md`, `docs/reference/compatibility.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - the public documentation and plugin version 0.62.0; the page list matches a search of the plugin, and no public page says that only `vhco-pro/docs` can be used (AC-06)
+- [ ] T9 `docs/specs/conventions-source.md` - the two manual runs of the Test Plan, a fetch from a public repository and a spec review through the Codex route, recorded with their results (AC-01, AC-05)
+- [ ] T10 `docs/specs/conventions-source.md` - the full Go and plugin suites pass in CI at the implementation commit, recorded with the run (AC-01, AC-02, AC-03, AC-04, AC-05)
 
 ## Open Questions
 
@@ -257,6 +269,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `762ff836` | gpt-6.2-sol | procedural | 6 should-fix: 5 applied, 1 answered with a stated limit (F-02). F-01 compares with the checkout, not the reviewed commit, as loop-settings.md already requires |
+| 2026-12-22 | R-1 | spec | `11787f3b1d4982ce284e7005427b4d1406eb3e38` | n/a | n/a | accepted by owner |
 
 ### R-1
 

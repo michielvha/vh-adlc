@@ -68,6 +68,15 @@ a fixed image quota or a replacement article. A missing rendered check or an
 image you could not view is listed but does not by itself make the verdict
 `Needs revision`.
 
+When the writer's inputs hold the line `Discoverability review: requested`, also judge
+each reader question they list by the criteria under Article discoverability in
+`references/blog.md`. Find the answer in the candidate yourself before reading the
+writer's verdict. Put the smallest repair for an unclear or misplaced answer under
+`Copy repairs`, and an answer the evidence does not support, or a repair that would
+touch protected copy, under `Exceptions`, naming the question and the location each
+time. A question the candidate already answers needs no entry. Without that line, do
+not run a discoverability review.
+
 For a task guide, follow the primary reader path in the candidate. Flag details
 that interrupt it, and keep safety checks and observable success on that path.
 Inspect each supplied screenshot against the adjacent step, visible controls,
@@ -81,7 +90,11 @@ publication dependencies against supplied evidence. Launch wording explicitly
 requested for a future release is draft copy, not proof the release exists.
 Private previews cannot become the public call to action. Check social copy
 against the article as well as the notes. Flag unsupported novelty and popularity
-claims rather than supplying a stronger sales pitch.
+claims rather than supplying a stronger sales pitch. When the writer supplies several
+drafts from one article, compare the whole set with the article: under `Copy repairs`
+flag a draft that repeats another draft's point in other words, and under `Exceptions`
+a point the article does not support or a requested count the delivered set misses
+without an explanation. Never ask for a draft the article cannot support.
 
 Do not return a full replacement article. Return this brief review as plain text,
 each line starting with its label and a colon, with no Markdown emphasis, and
