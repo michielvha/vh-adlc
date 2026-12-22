@@ -41,7 +41,8 @@ collect. The check judges what an agent that follows the skill typed. It is no s
 The host's own session files and the runner's own logs are read as before. No recorded conversation is repeated here, so the published evidence of earlier runs stays as it is.
 
 Required checks: the three new tests fail with the old behaviour and pass with the fix; both harness test files pass; the
-retro typecheck passes; `git diff --check` is clean. PR CI runs the full plugin checker.
+retro typecheck passes; `git diff --check` finds nothing
+outside the review replies, which are stored as returned. PR CI runs the full plugin checker.
 
 ## Evidence
 
@@ -70,7 +71,7 @@ conflict. On that merge `bun test --timeout 60000 tests/vh-adlc/retro` gave 346 
 root check and the rule that a variable is only read later are covered in the same way as the other guards, and after R-4 so
 is the check that the report folder can be listed.
 
-After R-6 the checks on a program's place and on complete shell text are covered in the same way. `bash -n` parses a command
+After R-6 and R-7 the checks on a program's place, on complete shell text and on a quoted backslash are covered in the same way. `bash -n` parses a command
 string and runs nothing.
 
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
@@ -238,6 +239,27 @@ PROPOSAL: Hold incomplete shell syntax and add those cases to the F-05 regressio
 Both findings were right and are fixed. A program's place is checked before any exception, and a text that `bash -n` does not
 accept is held.
 
+### R-7
+
+Target: `6a213c3da32458a0a6a18925365dc5901767ab83`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c15-c931-7162-b672-8be67cdfe299`).
+Isolation: procedural, run as R-1 in a new private clone. A first run on this commit (thread
+`01a29c15-87e9-7572-a693-d8593aa6705b`) ended without running a command and is not counted as a review. The dispatch then said
+that Codex is itself the reviewer, because the instructions end with a section for a session that finds no reviewer.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: tests/vh-adlc/retro/runs/run.ts:246-250  
+EVIDENCE: The parser removes every backslash inside double quotes, including those Bash preserves. A synthetic executable name containing a literal backslash was incorrectly accepted as a recognised local command, contrary to F-05. All 113 targeted tests passed, the pinned typecheck passed, and all three regressions failed when the former behavior was restored in scratch.  
+PROPOSAL: Preserve Bash's quoting semantics when identifying executable names. Extend the F-05 regression to cover literal backslashes within double quotes.
+```
+
+The finding was right and is fixed: inside double quotes only the characters Bash escapes lose their backslash.
+
 ## State
 
-Active: waiting for the independent review.
+Review pending. R-7, the last completed review, had one finding. Its fix came after that review, so no independent review
+covers the current source. On 22 December 2026 the workstream orchestrator stopped new Codex runs until the weekly allowance
+resets on 26 December at 22:10 UTC. No finding is known to be open.

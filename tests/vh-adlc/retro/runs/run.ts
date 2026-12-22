@@ -247,7 +247,8 @@ function simpleCommands(text: string): string[][] {
         quote(); word ??= "";
         for (i++; text[i] !== "\""; i++) {
           if (i >= text.length) throw unreadable();
-          if (text[i] === "\\") word += text[++i] ?? ""; else word += substitution() ?? text[i];
+          // Inside double quotes a backslash escapes only these; before anything else it stays.
+          if (text[i] === "\\" && "$`\"\\\n".includes(text[i + 1] ?? " ")) { i++; if (text[i] !== "\n") word += text[i]; } else word += substitution() ?? text[i];
         }
       } else if (c === "`" || text.startsWith("$(", i)) word = (word ?? "") + substitution();
       else if (c === "#" && word === undefined) { while (i + 1 < text.length && text[i + 1] !== "\n") i++; }

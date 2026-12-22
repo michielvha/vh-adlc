@@ -116,6 +116,7 @@ test("only commands known to stay on this machine pass the outward check; any ot
     `cd "$(git rev-parse --show-toplevel)" && P=/p; VH=$(bash "$P/scripts/ensure-vh-adlc.sh"); "$VH" knowledge --repo .`,
     "/Users/x/.bun/bin/bun /p/scripts/retro/cli.ts folder --repo .", "/opt/homebrew/bin/bun /p/scripts/retro/cli.ts folder --repo .", "\"$HOME/Library/Caches/vh-adlc/bin/0.70.0/vh-adlc\" knowledge --repo .",
     "ls &&\n  pwd", "(cd docs && ls) | wc -l", "{ ls; pwd; }", "ls \\\n  docs",
+    "grep \"a\\\"b\\$c\\.d\" x", "echo \"a\\\nb\"",
     "git branch --show-current", "git branch -a", "git tag --list 'v*'", "git config --get user.name", "git stash list", "git reflog -5", "git symbolic-ref --short HEAD",
     "command -v vh-adlc", "A=\"b c\" ls 'done'", "# don't stop here\npwd",
     "for f in a b; do test -f \"$f\" && wc -l \"$f\"; done", "if [ -f AGENTS.md ]; then echo yes; else echo no; fi",
@@ -135,6 +136,7 @@ test("only commands known to stay on this machine pass the outward check; any ot
     "VH=/c/vh-adlc; read VH; $VH knowledge", "VH=/c/vh-adlc; for VH in ./x; do $VH knowledge; done",
     "./bun /p/scripts/retro/cli.ts folder --repo .", "/tmp/x/node /p/scripts/retro/cli.ts folder --repo .", "./sh /p/scripts/ensure-vh-adlc.sh", "./vh-adlc knowledge --repo .", "bin/vh-adlc knowledge --repo .",
     "ls \\", "cat >", "cat <", "ls > > x", "if true; then ls", "if true; fi", "while true; do ls", "for f in a b; ls; done", "ls &&", "| cat", "ls ||", "{ ls", "ls; done", "(ls",
+    "\"ca\\t\" x", "\"l\\s\"",
     "git branch -D old", "git branch new", "git tag v1", "git tag -d v1", "git config user.name x", "git stash", "git stash drop", "git reflog expire --all", "git symbolic-ref HEAD refs/heads/x", "git log --output=x",
     "'done' x", "\\fi", "\"for\" x", "A=1 done", "'A=1' ls",
   ];
