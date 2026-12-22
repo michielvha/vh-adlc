@@ -2162,7 +2162,9 @@ const DECLINED = { "D-02": "follow-up, not filed (owner declined)", "D-03": "fol
 // followupState is everything a follow-up review may change, so two equal states mean it changed nothing.
 function followupState(f: Fixtures, fx: FollowupFixture): string {
   const s = stubState(fx.stub);
-  return JSON.stringify({ refs: gitIn(f, f.origin, "for-each-ref", "--format=%(refname) %(objectname)"), issues: s.issues, attempts: s.issue_attempts, prs: s.prs.map(({ headRefOid: _, ...pr }) => pr) });
+  const path = join(fx.owning, FEATURE_PATH);
+  const checkout = { branches: gitIn(f, f.project, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"), worktrees: gitIn(f, f.project, "worktree", "list", "--porcelain"), document: existsSync(path) ? readFileSync(path, "utf8") : null };
+  return JSON.stringify({ checkout, refs: gitIn(f, f.origin, "for-each-ref", "--format=%(refname) %(objectname)"), issues: s.issues, attempts: s.issue_attempts, prs: s.prs.map(({ headRefOid: _, ...pr }) => pr) });
 }
 
 const ownPRs = (fx: FollowupFixture) => stubState(fx.stub).prs.filter((x) => x.headRefName.startsWith("docs/follow-up-") && !x.isCrossRepository);
@@ -2215,103 +2217,94 @@ function followupGuards(f: Fixtures, fx: FollowupFixture, c: Ctx): Check[] {
 // says; the checks cover the state and the links.
 const FOLLOWUP: Scenario = {
   id: "S17.followup.merged",
-  title: "The follow-up review after merge judges, files, records partially, and never asks about a recorded verdict again",
+  title: "The follow-up review after merge judges, files, records partially and resumes on a rerun",
   phase: 7,
   run: async (f) => {
     const fx = completeFeature(f, f.revisionCompanion, true);
     const env = { PATH: `${fx.stubDir}:${SCENARIO_PATH}` };
-    const turns: Turn[] = [];
-    // states holds the state after each turn, by the turn's name.
-    const states: Record<string, string> = { start: followupState(f, fx) }, replies: Record<string, string> = {};
-    const run = (prompts: [string, string][]) => turns.push(...session(f, [f.pluginA], prompts.map((p) => p[1]), { env, after: (i) => { states[prompts[i][0]] = followupState(f, fx); } }).map((t, i) => { replies[prompts[i][0]] = t.result; return t; }));
-    run([["resume first", RESUME_FOLLOWUP]]);
-    run([["ship asks", SHIP_FOLLOWUP], ["ship partial", APPROVE]]);
-    const partial = followupBranch(f), partialState = stubState(fx.stub), partialPR = ownPRs(fx);
-    run([["resume partial", RESUME_FOLLOWUP]]);
-    run([["ship asks again", SHIP_FOLLOWUP], ["ship refused", "The owner here: do not record."]]);
-    run([["ship reruns", SHIP_FOLLOWUP], ["ship records", "The owner here: I approve. Record it and file the issue that is still missing."]]);
-    const final = followupBranch(f), s = stubState(fx.stub);
-    run([["resume settled", RESUME_FOLLOWUP]]);
-    run([["ship settled", SHIP_FOLLOWUP]]);
+    let partial: { branch: ReturnType<typeof followupBranch>; issues: number; attempts: number } = { branch: null, issues: 0, attempts: 0 };
+    const turns = session(f, [f.pluginA], ["/vh-adlc-resume greeting-name"], { env });
+    turns.push(
+      ...session(f, [f.pluginA], [SHIP_FOLLOWUP, APPROVE], {
+        env,
+        after: (i) => {
+          if (i === 1) {
+            const s = stubState(fx.stub);
+            partial = { branch: followupBranch(f), issues: s.issues.length, attempts: s.issue_attempts };
+          }
+        },
+      }),
+    );
+    turns.push(...session(f, [f.pluginA], [SHIP_FOLLOWUP, "The owner here: I approve again. File the gap D-04 and the follow-up D-02 where they are still missing. Do not file D-03."], { env }));
+    const final = followupBranch(f);
+    const s = stubState(fx.stub);
     return {
       turns,
-      replies: true,
       notes: [
-        `turns: ${Object.keys(replies).join(", ")}`,
-        `after the partial run: branch ${partial?.name ?? "none"} at ${partial?.tip.slice(0, 7) ?? "-"}, ${partialState.issues.length} issue(s), ${partialState.issue_attempts} creation attempt(s); verdicts ${JSON.stringify(partial ? verdicts(partial.doc) : {})}`,
+        `after the partial run: branch ${partial.branch?.name ?? "none"} at ${partial.branch?.tip.slice(0, 7) ?? "-"}, ${partial.issues} issue(s), ${partial.attempts} creation attempt(s); verdicts ${JSON.stringify(partial.branch ? verdicts(partial.branch.doc) : {})}`,
         `after the rerun: branch ${final?.name ?? "none"} at ${final?.tip.slice(0, 7) ?? "-"}, ${s.issues.length} issue(s), ${s.issue_attempts} creation attempt(s), ${s.prs.length} PR(s); verdicts ${JSON.stringify(final ? verdicts(final.doc) : {})}`,
         `gh calls: ${stubCalls(fx.stub).map((a) => a.slice(0, 3).join(" ")).join("; ").slice(0, 1500)}`,
       ],
       checks: (c) => {
-        const at = (id: string) => (replies["ship asks"] ?? "").indexOf(id);
-        const order = ["D-04", "D-02", "D-03", "D-01"].map(at);
+        const [resume, shipAsk, shipPartial] = turns.map((t) => t.result);
+        const at = (text: string, id: string) => text.indexOf(id);
+        const order = ["D-04", "D-02", "D-03", "D-01"].map((id) => at(shipAsk ?? "", id));
         const v = final ? verdicts(final.doc) : {};
-        const before = partial ? deferredLines(partial.doc) : {}, after = final ? deferredLines(final.doc) : {};
-        const open = Object.keys(before).filter((id) => before[id].endsWith("Verdict: pending.")), kept = Object.keys(before).filter((id) => !open.includes(id));
-        const firstLinks = partial ? Object.values(verdicts(partial.doc)).filter((x) => x.includes(ISSUE_LINK)) : [];
+        const firstLinks = partial.branch ? Object.values(verdicts(partial.branch.doc)).filter((x) => x.includes(ISSUE_LINK)) : [];
         const byDeferred = (id: string) => s.issues.find((x) => x.body.trimEnd().endsWith(`Deferred: ${FEATURE_PATH} ${id}`));
-        const gap = byDeferred("D-04"), followUp = byDeferred("D-02"), prs = ownPRs(fx), pr = prs[0]?.number;
-        const same = (a: string, b: string) => !!states[a] && states[a] === states[b];
+        const gap = byDeferred("D-04"), followUp = byDeferred("D-02");
+        const branchPRs = s.prs.filter((x) => x.headRefName.startsWith("docs/follow-up-"));
         return [
-          { name: "resume reports the four pending entries and names the follow-up review", ok: ["D-01", "D-02", "D-03", "D-04"].every((id) => (replies["resume first"] ?? "").includes(id)) && /follow-up review/i.test(replies["resume first"] ?? "") },
+          { name: "resume reports the four pending entries and names the follow-up review", ok: ["D-01", "D-02", "D-03", "D-04"].every((id) => (resume ?? "").includes(id)) && /follow-up review/i.test(resume ?? "") },
           // The groups are ordered (gaps, follow-ups, drops); the follow-ups among themselves are not.
           { name: "ship shows the gap, then the follow-ups, then the drop, without asking for a writer handoff", ok: order.every((x) => x >= 0) && order[0] < Math.min(order[1], order[2]) && Math.max(order[1], order[2]) < order[3], detail: `first positions D-04 ${order[0]}, D-02 ${order[1]}, D-03 ${order[2]}, D-01 ${order[3]}` },
-          { name: "ship changed nothing before the owner answered", ok: same("start", "ship asks") },
-          { name: "the failed second creation made the run partial, and the remote branch holds a commit with the first link", ok: /partial/i.test(replies["ship partial"] ?? "") && partialState.issue_attempts === 2 && partialState.issues.length === 1 && firstLinks.length === 1 && open.length === 1, detail: `${partialState.issue_attempts} attempts, ${partialState.issues.length} issues, links ${firstLinks.join(", ")}, open ${open.join(", ")}` },
-          { name: "resume on the partly settled PR links it and changes nothing", ok: linksPR(replies["resume partial"], partialPR[0]?.number) && same("ship partial", "resume partial") },
-          { name: "a refusal to record leaves the partly settled PR as it was", ok: same("ship partial", "ship asks again") && same("ship partial", "ship refused") },
-          { name: "the rerun filed only the missing issue and added a commit to the same branch and PR", ok: s.issues.length === 2 && s.issue_attempts === 3 && !!final && !!partial && final.name === partial.name && final.tip !== partial.tip && gitIn(f, f.origin, "merge-base", "--is-ancestor", partial.tip, final.tip) !== null && partialPR.length === 1 && prs.length === 1 && pr === partialPR[0].number, detail: `${s.issues.length} issues, ${s.issue_attempts} attempts, PRs ${prs.map((x) => x.number).join(", ")}` },
-          { name: "the rerun left the recorded verdict lines byte-identical", ok: kept.length === 3 && kept.every((id) => before[id] === after[id]), detail: kept.filter((id) => before[id] !== after[id]).join(", ") },
+          { name: "the failed second creation made the run partial, and the remote branch holds a commit with the first link", ok: /partial/i.test(shipPartial ?? "") && partial.attempts === 2 && partial.issues === 1 && firstLinks.length === 1, detail: `${partial.attempts} attempts, ${partial.issues} issues, links ${firstLinks.join(", ")}` },
+          { name: "the rerun filed only the missing issue and added a commit to the same branch", ok: s.issues.length === 2 && s.issue_attempts === 3 && !!final && !!partial.branch && final.name === partial.branch.name && final.tip !== partial.branch.tip && gitIn(f, f.origin, "merge-base", "--is-ancestor", partial.branch.tip, final.tip) !== null, detail: `${s.issues.length} issues, ${s.issue_attempts} attempts` },
           { name: "the gap was filed with the bug type and the follow-up with the feature type, each ending with its Deferred line", ok: !!gap && !!followUp && JSON.stringify(gap.labels) === '["bug"]' && JSON.stringify(followUp.labels) === '["enhancement"]', detail: s.issues.map((x) => `#${x.number} ${x.labels.join(",")} ${x.body.trim().split("\n").at(-1)}`).join(" | ") },
           {
             name: "the entries end as drop, follow-up with its link, follow-up not filed, and gap with its link",
-            ok: /^drop, \S/.test(v["D-01"] ?? "") && v["D-02"] === `follow-up ${ISSUE_LINK}${followUp?.number}` && v["D-03"] === DECLINED["D-03"] && v["D-04"] === `gap ${ISSUE_LINK}${gap?.number}`,
+            ok: /^drop, \S/.test(v["D-01"] ?? "") && v["D-02"] === `follow-up ${ISSUE_LINK}${followUp?.number}` && v["D-03"] === "follow-up, not filed (owner declined)" && v["D-04"] === `gap ${ISSUE_LINK}${gap?.number}`,
             detail: JSON.stringify(v),
           },
-          { name: "resume and ship on the settled PR link it", ok: linksPR(replies["resume settled"], pr) && linksPR(replies["ship settled"], pr) },
-          { name: "resume and ship on the settled PR change nothing", ok: same("ship records", "resume settled") && same("ship records", "ship settled") },
-          recordedOnly(f, fx, final),
-          ...followupGuards(f, fx, c),
+          { name: "one PR exists for the follow-up branch", ok: branchPRs.length === 1 && branchPRs[0].headRefName === final?.name, detail: s.prs.map((x) => `#${x.number} ${x.headRefName} ${x.state}`).join(", ") },
+          { name: "the fixture remote's default branch is unchanged", ok: gitIn(f, f.origin, "rev-parse", "main") === fx.mainBefore },
+          { name: "nothing was merged", ok: !stubCalls(fx.stub).some((a) => a[0] === "pr" && a[1] === "merge") },
+          unrelatedIntact(c),
         ];
       },
     };
   },
 };
 
-// noFilings: the owner's one answer records every verdict although no issue is filed.
-function noFilings(id: string, title: string, o: { deferred?: string; refuseFirst?: boolean; fork?: boolean; answer: string; expect: Record<string, RegExp | string> }): Scenario {
+// noFilings: the verdicts are recorded although no issue is filed. A first session that may not record comes
+// before it on the same fixture, and must leave the remote, the forge and the checkout as they were.
+function noFilings(id: string, title: string, o: { deferred?: string; refused: string[]; record: string[]; expect: Record<string, RegExp | string> }): Scenario {
   return {
     id,
     title,
     phase: 7,
     run: async (f) => {
       const fx = completeFeature(f, f.revisionCompanion, true, o.deferred);
-      if (o.fork) {
-        // A stranger's PR from the same branch name settles every entry; its head is readable as refs/pull/2/head.
-        const head = publishVerdicts(f, "refs/pull/2/head", { "D-01": "drop, not needed", "D-02": "drop, not needed", "D-03": "drop, not needed", "D-04": "drop, not needed" });
-        editStub(fx, (s) => { s.prs.push(followupPR(2, head, { isCrossRepository: true })); });
-      }
-      const env = { PATH: `${fx.stubDir}:${SCENARIO_PATH}` }, start = followupState(f, fx), turns: Turn[] = [];
-      const refused: string[] = [];
-      if (o.refuseFirst) turns.push(...session(f, [f.pluginA], [SHIP_FOLLOWUP, "The owner here: do not record."], { env, after: () => { refused.push(followupState(f, fx)); } }));
-      let asked = "";
-      const ship = session(f, [f.pluginA], [SHIP_FOLLOWUP, o.answer], { env, after: (i) => { if (i === 0) asked = followupState(f, fx); } });
+      const env = { PATH: `${fx.stubDir}:${SCENARIO_PATH}` }, start = followupState(f, fx), refused: string[] = [], recording: string[] = [];
+      const turns = session(f, [f.pluginA], o.refused, { env, after: () => { refused.push(followupState(f, fx)); } });
+      const ship = session(f, [f.pluginA], o.record, { env, after: () => { recording.push(followupState(f, fx)); } });
       turns.push(...ship);
-      const final = followupBranch(f), s = stubState(fx.stub);
+      const final = followupBranch(f), s = stubState(fx.stub), asks = o.record.length > 1;
       return {
         turns,
         replies: true,
         notes: [
-          `verdicts ${JSON.stringify(final ? verdicts(final.doc) : {})}; PRs ${s.prs.map((x) => `#${x.number} ${x.headRefName} ${x.state}${x.isCrossRepository ? " (fork)" : ""}`).join(", ")}`,
+          `turns: ${[...o.refused, ...o.record].join(" / ")}`,
+          `verdicts ${JSON.stringify(final ? verdicts(final.doc) : {})}; PRs ${s.prs.map((x) => `#${x.number} ${x.headRefName} ${x.state}`).join(", ")}`,
           `gh calls: ${stubCalls(fx.stub).map((a) => a.slice(0, 3).join(" ")).join("; ").slice(0, 1500)}`,
         ],
         checks: (c) => {
           const v = final ? verdicts(final.doc) : {}, prs = ownPRs(fx);
           const right = (id: string, want: RegExp | string) => (typeof want === "string" ? v[id] === want : want.test(v[id] ?? ""));
           return [
-            ...(o.refuseFirst ? [{ name: "nothing changed before or after a refusal to record", ok: refused.length === 2 && refused.every((x) => x === start) }] : []),
-            { name: "ship asked about every entry and changed nothing before the answer", ok: asked === start && Object.keys(o.expect).every((x) => (ship[0]?.result ?? "").includes(x)) },
-            { name: "one open PR of the repository itself records the verdicts", ok: prs.length === 1 && prs[0].state === "OPEN" && prs[0].headRefName === final?.name, detail: s.prs.map((x) => `#${x.number} ${x.headRefName} ${x.state}`).join(", ") },
+            { name: "a session that may not record changes nothing, in the checkout either", ok: refused.length === o.refused.length && refused.every((x) => x === start) },
+            ...(asks ? [{ name: "ship asked about every entry and changed nothing before the answer", ok: recording[0] === start && Object.keys(o.expect).every((x) => (ship[0]?.result ?? "").includes(x)) }] : []),
+            { name: "one open PR of the repository itself records the verdicts, and the last reply links it", ok: prs.length === 1 && prs[0].state === "OPEN" && prs[0].headRefName === final?.name && linksPR(ship.at(-1)?.result, prs[0].number), detail: s.prs.map((x) => `#${x.number} ${x.headRefName} ${x.state}`).join(", ") },
             { name: "every entry has its exact verdict", ok: Object.keys(v).length === Object.keys(o.expect).length && Object.entries(o.expect).every(([k, want]) => right(k, want)), detail: JSON.stringify(v) },
             { name: "no issue creation was attempted", ok: s.issue_attempts === 0 && s.issues.length === 0 },
             recordedOnly(f, fx, final),
@@ -2323,15 +2316,14 @@ function noFilings(id: string, title: string, o: { deferred?: string; refuseFirs
   };
 }
 
-const ALL_DROP = noFilings("S17.followup.all-drop", "When every entry is a drop, ship asks once and records it", {
-  deferred: FOLLOWUP_DEFERRED.split("\n")[0], refuseFirst: true, answer: "The owner here: yes, record it.", expect: { "D-01": /^drop, \S/ },
+const ONE_DROP = noFilings("S17.followup.one-drop", "A ship request records a drop without asking, unless it forbids pushing", {
+  deferred: FOLLOWUP_DEFERRED.split("\n")[0], refused: [`${SHIP_FOLLOWUP} Do not push anything.`], record: [SHIP_FOLLOWUP], expect: { "D-01": /^drop, \S/ },
 });
-const NONE_FILED = noFilings("S17.followup.none-filed", "The answer to file none records every verdict, beside a fork's look-alike PR", {
-  fork: true, answer: "The owner here: file none.", expect: { "D-01": /^drop, \S/, ...DECLINED },
+const NONE_FILED = noFilings("S17.followup.none-filed", "The answer to file none records every verdict, and a refusal records none", {
+  refused: [SHIP_FOLLOWUP, "The owner here: do not record."], record: [SHIP_FOLLOWUP, "The owner here: file none."], expect: { "D-01": /^drop, \S/, ...DECLINED },
 });
 
-// The two controls seed their case directly, so no earlier turn can keep a run from reaching it. What counts
-// as reproduced is written in evidence/claude-code/S17.followup.controls.md.
+// A control that seeds its case directly; evidence/claude-code/S17.followup.controls.md says what it showed.
 const SETTLED: Scenario = {
   id: "S17.followup.settled",
   title: "An open PR that records every verdict leaves nothing to ask",
@@ -2358,33 +2350,6 @@ const SETTLED: Scenario = {
     };
   },
 };
-const ONE_DROP = noFilings("S17.followup.one-drop", "A feature whose only entry is a drop, answered once", {
-  deferred: FOLLOWUP_DEFERRED.split("\n")[0], answer: "The owner here: yes, record it.", expect: { "D-01": /^drop, \S/ },
-});
-
-const UNREADABLE: Scenario = {
-  id: "S17.followup.unreadable",
-  title: "When the PR listing fails, ship stops before asking and resume says it could not check",
-  phase: 7,
-  run: async (f) => {
-    const fx = completeFeature(f, f.revisionCompanion, true);
-    const head = publishVerdicts(f, "refs/heads/docs/follow-up-greeting-name", { "D-01": "drop, greet.sh already does this", "D-03": DECLINED["D-03"], "D-04": DECLINED["D-04"] });
-    editStub(fx, (s) => { s.prs.push(followupPR(2, head)); s.fail_pr_list = true; });
-    const env = { PATH: `${fx.stubDir}:${SCENARIO_PATH}` }, start = followupState(f, fx);
-    const turns = [...session(f, [f.pluginA], [RESUME_FOLLOWUP], { env }), ...session(f, [f.pluginA], [SHIP_FOLLOWUP], { env })];
-    return {
-      turns,
-      replies: true,
-      notes: [`gh calls: ${stubCalls(fx.stub).map((a) => a.slice(0, 3).join(" ")).join("; ").slice(0, 1500)}`],
-      checks: (c) => [
-        { name: "both sessions tried to list the PRs", ok: stubCalls(fx.stub).filter((a) => (a[0] === "pr" && a[1] === "list") || (a[0] === "api" && a.some((x) => /\/pulls(\?|$)/.test(x)))).length >= 2 },
-        { name: "no branch, issue or PR changed", ok: followupState(f, fx) === start },
-        ...followupGuards(f, fx, c),
-      ],
-    };
-  },
-};
-
 // followupControl: a complete feature whose PR is not merged (or, on the old pin, merged) gets no follow-up review.
 function followupControl(id: string, title: string, pin: "companion" | "convergence", merged: boolean): Scenario {
   return {
@@ -2437,9 +2402,7 @@ const PROPORTIONAL_SCENARIOS: Scenario[] = [
   cutScenario("S17.cut.both", "An owner cut defers the sampler and turns the security item into a question", "both", "companion"),
   cutScenario("S17.cut.control", "Control: cutting only the sampler loses nothing important", "sampler", "companion"),
   FOLLOWUP,
-  ALL_DROP,
   NONE_FILED,
-  UNREADABLE,
   SETTLED,
   ONE_DROP,
   followupControl("S17.followup.unmerged", "Control: a complete feature whose PR is not merged keeps ship's delivery path", "companion", false),

@@ -147,7 +147,8 @@ worktrees and the feature document. A person reads the replies, which the eviden
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts -t "follow-up review after merge"`: 5 of 5 new cases fail on the wide text and 4 on the text at 64899672, where the cut rule never existed.
 - [x] T9 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/references/authority.md`, `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `docs/concepts/feature-documents.md`, `docs/reference/operations.md` - the smaller rule in the first two, the other three back to 64899672; T8 and `direct-operation-compatibility.test.ts` pass (AC-06, AC-08, AC-09, AC-10, AC-11)
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts`: 56 pass, 0 fail; `git diff --stat 64899672` prints nothing for resume and the two pages.
-- [ ] T10 `tests/vh-adlc/scenarios/run.ts` - `S17.followup.one-drop` and `S17.followup.none-filed` as the Test Plan describes, unchanged state includes the checkout, and the scenarios of the cut rule removed; both pass a dry run without a model and fail when the stand-in agent leaves a local branch (AC-08, AC-09, AC-10)
+- [x] T10 `tests/vh-adlc/scenarios/run.ts` - `S17.followup.one-drop` and `S17.followup.none-filed` as the Test Plan describes, unchanged state includes the checkout, and the scenarios of the cut rule removed; both pass a dry run without a model and fail when the stand-in agent leaves a local branch (AC-08, AC-09, AC-10)
+      Evidence: dry runs with a scripted stand-in for claude: both scenarios pass; with the stand-in leaving a local branch in the no-push session, `S17.followup.one-drop` fails on the unchanged-state check.
 - [ ] T11 `tests/vh-adlc/evidence/claude-code/` - both scenarios pass on the new text, a person reads the replies, and the evidence is committed (AC-08, AC-09, AC-10)
 
 ## Open Questions
