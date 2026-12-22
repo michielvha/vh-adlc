@@ -35,6 +35,9 @@ type State struct {
 	// VersionOnly lists the covered paths whose change was version-only
 	// under the repository's freshness declaration, and so left out.
 	VersionOnly []string `json:"version_only"`
+	// Inherited lists the covered paths whose change came only from merging
+	// the default branch, and so left out. It is empty for a spec review.
+	Inherited []string `json:"inherited"`
 }
 
 // Tree is the feature's part of the working tree.
@@ -148,7 +151,7 @@ func (c *computer) add(code, path, format string, a ...any) {
 // reviewed commit's merge base with it (spec reviews); an empty one measures
 // covered changes from the reviewed commit to HEAD (implementation reviews).
 func (c *computer) state(kind, base string) (State, error) {
-	s := State{Reasons: []string{}, VersionOnly: []string{}}
+	s := State{Reasons: []string{}, VersionOnly: []string{}, Inherited: []string{}}
 	rv := c.d.LatestReview(kind)
 	stale := func(code, format string, a ...any) {
 		s.Stale = true
