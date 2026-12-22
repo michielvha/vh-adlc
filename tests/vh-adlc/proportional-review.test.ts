@@ -256,6 +256,36 @@ describe("follow-up review after merge (AC-08, AC-16)", () => {
     expect(authority).toContain("follow-up review");
     expect(authority).toContain("`docs/follow-up-<slug>`");
   });
+
+  // docs/specs/follow-up-verdicts.md: verdicts on the open follow-up PR are not asked again.
+  test("ship reads the open follow-up PR before it judges or asks", () => {
+    const step = ship.slice(ship.indexOf("1. **Recorded verdicts first.**"), ship.indexOf("2. **Verdicts.**"));
+    expect(step).toContain("gh pr list --state open --base <default branch> --head docs/follow-up-<slug> --json number,url,isCrossRepository");
+    expect(step).toContain("ignore a PR whose `isCrossRepository` is true");
+    expect(step).toContain("pending only when both the default branch and that tip say `Verdict: pending`");
+    expect(step).toContain("Only a listing that succeeds and returns no such PR means there is none");
+    expect(step).toContain("stop before judging or asking anything");
+    expect(step).toContain("say that it waits for merge, ask nothing and change nothing");
+  });
+
+  test("resume reads the same PR and says when it could not", () => {
+    const section = resume.slice(resume.indexOf("## Follow-up review after merge"));
+    expect(section).toContain("step 1 of that section in `../vh-adlc-ship/SKILL.md`");
+    expect(section).toContain("say that it waits for merge");
+    expect(section).toContain("say that the PR could not be checked");
+  });
+
+  test("one answer covers recording, also when no issue is filed", () => {
+    expect(ship).not.toContain("Drops are recorded without approval");
+    expect(ship).toContain("Ask also when every entry is a drop");
+    expect(ship).toContain("their answer approves recording these verdicts in a docs PR");
+    expect(ship).toContain("such as \"file none\", therefore also approves recording");
+    expect(ship).toContain("An answer that refuses recording ends the step: file nothing and write nothing");
+    const row = authority.slice(authority.indexOf("| Record a merged feature's follow-up review"), authority.indexOf("| Merge |"));
+    expect(row).toContain("covers recording the shown verdicts, also when no issue is filed");
+    expect(row).toContain("only the issues the owner selected");
+    expect(row).toContain("never merges the PR");
+  });
 });
 
 describe("vh-adlc's own instructions (AC-09)", () => {
