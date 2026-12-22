@@ -129,6 +129,18 @@ PROPOSAL: Include the required checker files and all repository paths they load 
 The finding was right. The required checks were too broad for their inputs to be listed reliably. They are now the four test files that check this
 change directly, with the inputs observed.
 
+### R-4
+
+Target: `df552650a6e2d7f316cf957a8839bcf828e37a57`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c38-ae72-75b0-bdf1-1f35e4545290`).
+Isolation: procedural, run as R-3 in a new private clone without the same folders and transcripts.
+
+```text
+NO FINDINGS
+```
+
 ## State
 
-Review pending. The Definition changed after R-3, and the workstream orchestrator approved a fourth round.
+Locally complete. The required checks were observed, and R-4 of `df552650` has no findings. The verification inputs and the
+Definition have not changed since that commit; only R-4 and this section were added. CI runs the full plugin checker, and the
+workstream orchestrator merges.
