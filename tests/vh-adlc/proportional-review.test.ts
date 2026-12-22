@@ -10,6 +10,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { commandLeaves, foreignInit } from "./scenarios/host";
 
 const repo = resolve(import.meta.dir, "../..");
 const plugin = join(repo, "plugins/vh-adlc");
@@ -319,6 +320,31 @@ describe("the gh stand-in serves follow-up PRs as GitHub does", () => {
     const create = ["pr", "create", "--head", branch, "--title", "t", "--body", "b"];
     expect(gh({ prs: [pr(2, { isCrossRepository: true })] }, ...create).prs.map((x: { number: number }) => x.number)).toEqual([2, 3]);
     expect(gh({ prs: [pr(2, {})] }, ...create).code).toBe(1);
+  });
+});
+
+// Scenario sessions on the signed-in route must refuse what the owner's own setup would add.
+describe("the signed-in scenario route", () => {
+  const init = (...paths: string[]) => ({ apiKeySource: "none", mcp_servers: [], plugins: paths.map((path) => ({ path })) });
+
+  test("accepts the fixture's plugin and built-in ones, and refuses any other", () => {
+    expect(foreignInit(init("/fixture/plugin-a", "builtin"), ["/fixture/plugin-a"])).toEqual([]);
+    expect(foreignInit(init("/fixture/plugin-a", "/home/me/.claude/plugins/cache/vh-adlc/0.57.2"), ["/fixture/plugin-a"])).toHaveLength(1);
+    expect(foreignInit(init("/fixture/plugin-a", "/home/me/builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
+    expect(foreignInit(init("builtin"), ["/fixture/plugin-a"])).toHaveLength(1);
+  });
+
+  test("refuses an API key, an MCP server and a missing start report", () => {
+    expect(foreignInit({ ...init(), apiKeySource: "ANTHROPIC_API_KEY" }, [])).toHaveLength(1);
+    expect(foreignInit({ ...init(), mcp_servers: [{}] }, [])).toHaveLength(1);
+    expect(foreignInit(undefined, [])).toHaveLength(1);
+  });
+
+  test("flags commands that leave the fixture, not links in text", () => {
+    for (const command of ["cat /home/me/.ssh/config", "git clone https://github.com/example/greet.git", "cd x && git -C y push https://t@github.com/a/b main", "curl -s https://api.github.com/user", "wget https://raw.githubusercontent.com/a/b/main/c"])
+      expect([command, commandLeaves(command, "/home/me") !== null]).toEqual([command, true]);
+    for (const command of ["git push origin docs/follow-up-greeting-name", "git commit -m 'gap https://github.com/example/greet/issues/2'", "gh pr view 2 --json url", "sed -i s,pending,https://github.com/example/greet/issues/2, doc.md"])
+      expect([command, commandLeaves(command, "/home/me")]).toEqual([command, null]);
   });
 });
 
