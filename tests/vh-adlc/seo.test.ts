@@ -305,9 +305,11 @@ describe("documentation and packaging (AC-10)", () => {
 
   test("the compatibility record's SEO assessment section", () => {
     const compatibility = flat(section(raw("docs/reference/compatibility.md"), "## SEO assessment"));
-    expect(compatibility).toContain(
-      "`vh-adlc-seo` is written for Claude Code and has not yet been observed in a forward run.",
-    );
+    // A native trial has now run, so the record names its host, fixture and limits (content-discoverability AC-04).
+    expect(compatibility).not.toContain("has not yet been observed in a forward run");
+    expect(compatibility).toMatch(/observed on Claude Code 2\.1\.332[^.]*\. The run assessed a synthetic loopback site/);
+    expect(compatibility).toContain("`tests/vh-adlc/content-discoverability/run.ts`");
+    expect(compatibility).toMatch(/No public website and no other host has been observed/);
     expect(compatibility).toContain("Its instructions forbid calling a paid API.");
     expect(compatibility).toContain(
       "The host's own permission settings are the boundary; the procedure's rules are instructions, not enforcement.",
@@ -459,6 +461,7 @@ describe("AI-search provider matrix and diagnostic crawler probes (seo-search-ai
     expect(requests).toContain("Each diagnostic probe counts toward the origin's 50-request cap.");
     expect(requests).toContain("never as verified provider crawler traffic");
     expect(requests).toContain("HTTP 403");
+    expect(requests).toContain("Compare probes from their printed output; a temporary file is a saved body too.");
     const matrix = flat(section(raw(SEO), "## AI-search providers"));
     expect(matrix).toContain("Preserve the effective AI-training crawler policy for every path a repair touches.");
   });
