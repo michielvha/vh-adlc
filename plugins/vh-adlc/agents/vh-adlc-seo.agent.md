@@ -20,4 +20,6 @@ Produce a useful assessment from the sources available. Missing account access i
 a coverage gap, not a reason to drop the public checks or to report a zero. Keep
 measurements, inferences and hypotheses distinct. A health score or a short
 keyword sample does not establish commercial viability. Put first the work the
-owner can act on, and name the proof for each item.
+owner can act on, and name the proof for each item. When reader questions or category
+queries are supplied, map them as Question coverage in `references/seo.md` says, and
+keep an unavailable page `unknown` instead of calling its answer absent.

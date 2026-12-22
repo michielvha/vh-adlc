@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Revised after its one advisory spec review; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at 11787f3b after advisory review R-1; ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/361
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
 covers:
@@ -257,6 +257,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `762ff836` | gpt-6.2-sol | procedural | 6 should-fix: 5 applied, 1 answered with a stated limit (F-02). F-01 compares with the checkout, not the reviewed commit, as loop-settings.md already requires |
+| 2026-12-22 | R-1 | spec | `11787f3b1d4982ce284e7005427b4d1406eb3e38` | n/a | n/a | accepted by owner |
 
 ### R-1
 
