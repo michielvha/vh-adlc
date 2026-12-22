@@ -169,7 +169,7 @@ func TestUncoveredPaths(t *testing.T) {
 	c := edit(t, conforming(), "The design. A fenced example", "Changes `lib/change.go`, `src/a.go`, `config.yml`, `Makefile` and `docs/f.md`, and adds `lib/new.go`, `lib/sub/deep.go` and `other/new.go`.\n"+
 		"Read `lib/read.go:12`, `lib/read.go:3-9`, `application/json`, `lib/`, `lib/*.go`, `../lib/change.go`, `/lib/change.go`, `lib/v1.2.0`, `lib/audit.Recorder`, `.git/HEAD` and `lib/change.go` again. A fenced example")
 	c = edit(t, c, "Why the fixture exists.", "Why the fixture exists, unlike `docs/context.md`.")
-	c = edit(t, c, "- [ ] T1 ", "- [ ] T1 `docs/guide.md` and `newpkg/store.go` - ")
+	c = edit(t, c, "- [ ] T1 ", "- [ ] T1 `docs/guide.md`, `https://example.com/a/guide.md`, `~/.config/x.yaml` and `newpkg/store.go` - ")
 	d := Parse("docs/f.md", []byte(c), r)
 	want := []string{"Makefile", "docs/guide.md", "lib/change.go", "lib/new.go", "lib/sub/deep.go", "newpkg/store.go"}
 	if got := d.UncoveredPaths(repo.Dir); !slices.Equal(got, want) {

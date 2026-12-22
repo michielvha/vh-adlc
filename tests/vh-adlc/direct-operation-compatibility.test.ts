@@ -133,9 +133,10 @@ format, so this is where format gets checked.
 2. Run \`vh-adlc lint <doc>\` and fix what it reports until its result is \`pass\`.
 3. Settle \`covers\`. Lint's \`data.uncovered_paths\` lists files the normative sections and Tasks name that
    \`covers\` leaves out. Add each one whose change can affect the feature and leave out the ones the document
-   only mentions. The list skips directories, patterns, files cited with a line number and, outside Tasks, new
-   files under a new top-level directory: compare those yourself. A lint result without that field comes from
-   an older binary: compare every path yourself.
+   only mentions. Compare these yourself, because the list skips them: directories, patterns, files cited with a
+   line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files
+   under a new top-level directory. A lint result without that field comes from an older binary: compare every
+   path yourself.
 4. Read the frontmatter once against the document: \`status_description\`, \`issue\` and \`goal\` are current.
 
 `;

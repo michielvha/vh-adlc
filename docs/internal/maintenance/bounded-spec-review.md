@@ -21,7 +21,7 @@
 
 ### Limits
 
-- `lint` cannot decide whether a named file belongs in `covers`: a document also names files it only mentions. The list is a prompt, so it never fails a document. It skips directories, patterns, files cited with a line number and, outside Tasks, new files under a new top-level directory. The skill tells the author to compare those by hand.
+- `lint` cannot decide whether a named file belongs in `covers`: a document also names files it only mentions. The list is a prompt, so it never fails a document. It skips directories, patterns, files cited with a line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files under a new top-level directory. The skill tells the author to compare those by hand.
 - The plugin runs the locked binary, so the new `lint` output arrives with the first lock bump after this change is released. Until then the spec skill tells the author to compare the paths by hand.
 - The pinned shared page still says that a covered or pin change makes a pass full, and defines `blocking` more widely. The plugin wording takes precedence. The page needs a matching change in vhco-pro/docs.
 - The tests check that the wording stands in the section its reader follows. They do not show how a model applies it.
@@ -100,3 +100,27 @@ PROPOSAL: Write "that changed since the last review, or while drafting when ther
 ```
 
 Disposition: all seven applied. F-02 adds credentials to the owner's list of harms, because they already belong to the always-blocking defects. For F-03, the list now includes new files in new directories, and the skill and the CLI page state what it still leaves out. For F-06, a limit that leaves the stated problem unsolved is `should-fix`.
+
+### R-2
+
+Target: `7cf1739974d9d671a3af6aaa523055591ed8336e`
+Model: `claude-opus-5-6[1m]`, as the reviewer reported.
+Isolation: as R-1. The same reviewer checked the seven fixes and the diff since R-1.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: internal/doc/uncovered.go, namedFile; plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md, Before each review step 3; docs/reference/cli.md, lint paragraph; docs/internal/maintenance/bounded-spec-review.md, Limits
+EVIDENCE: This remains from the earlier F-03. The new text says the list skips "directories, patterns, files cited with a line number and, outside Tasks, new files under a new top-level directory". It also skips new files at the repository root, new files without an extension and new files with an uppercase extension, even when a task names them. In a scratch copy, tasks naming `NEWS.md`, `lib/Dockerfile`, `lib/x.R` and `newpkg/Dockerfile` each returned an empty list, while `newpkg/a.go` was listed. An author following the skill would not know to compare a new Dockerfile or root file by hand.
+PROPOSAL: Add "new files at the repository root or without a lowercase extension" to the skipped cases in the skill, the CLI page and the record.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: internal/doc/uncovered.go, namedFile, the `task` branch
+EVIDENCE: The follow-up change accepts any nested span with a lowercase extension when a task names it, without checking that it is a repository path. In a scratch copy, a task naming `https://example.com/a/guide.md` listed `https:/example.com/a/guide.md`, and one naming `~/.config/x.yaml` listed that path. At 51f0c041 the parent directory had to exist, which filtered both. The list never fails a document, so the harm is a wrong prompt.
+PROPOSAL: Reject spans that contain `://` or start with `~`, and add both to the ignored examples in `TestUncoveredPaths`.
+```
+
+Disposition: both applied.

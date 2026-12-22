@@ -59,7 +59,7 @@ var newFileExt = regexp.MustCompile(`^\.[a-z][a-z0-9]*$`)
 // namedFile returns the repository-relative file a code span names; task says
 // a task names it, so its directories need not exist yet.
 func namedFile(root, span string, task bool) (string, bool) {
-	if citation.MatchString(span) || strings.ContainsAny(span, " \t*?[]{}<>$|\\") || strings.HasSuffix(span, "/") {
+	if citation.MatchString(span) || strings.ContainsAny(span, " \t*?[]{}<>$|\\") || strings.HasSuffix(span, "/") || strings.HasPrefix(span, "~") || strings.Contains(span, "://") {
 		return "", false
 	}
 	p := path.Clean(span)
