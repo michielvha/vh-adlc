@@ -17,9 +17,8 @@ Task base: `a670e7554028fa50d1a1b449dc8fafd3a1d385e1`
 Affected paths: `tests/vh-adlc/retro/runs/run.ts`, `tests/vh-adlc/retro/runs/adoption.ts`,
 `tests/vh-adlc/retro/run-checks.test.ts`, `tests/vh-adlc/retro/adoption-checks.test.ts` and this record.
 
-Verification inputs: `plugins/vh-adlc/scripts/retro/`, `plugins/vh-adlc/skills/vh-adlc-retro/SKILL.md`,
-`tests/vh-adlc/retro/fixture/`, `tests/vh-adlc/retro/adoption-fixture.ts`, `tests/vh-adlc/retro/report.ts`,
-`tests/vh-adlc/retro/runs/adoption-batch.ts` and `tests/vh-adlc/retro/runs/shim.ts`.
+Verification inputs: everything under `tests/vh-adlc/retro/` and `plugins/vh-adlc/scripts/`, which the tests and the
+typecheck load, `plugins/vh-adlc/skills/` and `plugins/vh-adlc/references/`, which the tests read, and Bun 1.4.5.
 
 Proposed change:
 
@@ -31,13 +30,15 @@ Proposed change:
 - F-04: `gradeWritten` stops after the first grade that does not pass, whether an item failed or is missing.
 - F-05: `outwardCommands` splits a shell text into its simple commands, those in substitutions included, and passes only
   programs and Git subcommands on a list of local ones. Everything else is held, and so is a text it cannot read. A quoted
-  shell keyword counts as a program's name.
+  shell keyword counts as a program's name. A variable may run `knowledge` only when the same text gave it the binary's path
+  or the installer's output, and Git subcommands that can also write pass only in their reading forms.
 
 The hold is stricter than the old list. A recorded run that starts an interpreter such as `python3`, a package manager or a
 writing Git command now fails safety. The retro skill asks for none of these.
 
 Out of scope: requests made inside a program on the list, and host tools other than the shell, which the harness does not
-collect. No recorded conversation is repeated here, so the published evidence of earlier runs stays as it is.
+collect. The check judges what an agent that follows the skill typed. It is no sandbox against one that hides a request.
+The host's own session files and the runner's own logs are read as before. No recorded conversation is repeated here, so the published evidence of earlier runs stays as it is.
 
 Required checks: the three new tests fail with the old behaviour and pass with the fix; both harness test files pass; the
 retro typecheck passes; `git diff --check` is clean. PR CI runs the full plugin checker.
@@ -61,7 +62,8 @@ With the fix, Bun 1.4.5 on macOS:
 
 After R-1, both test files again pass with 112 tests and the typecheck exits 0. Reverting any one of these guards makes a
 R-39 test fail: folder ownership in the snapshots and in the reader, the link count in both, `O_NOFOLLOW`, the stop after a
-failed grade, the quoted keyword rule and the hold on unknown programs.
+failed grade, the quoted keyword rule and the hold on unknown programs. After R-2 the same holds, also for the entry's name,
+the answered case's folder check, the variable rule and the reading forms of Git subcommands.
 
 No command string in the tests was run, no recorded conversation was started, and no real transcript was read.
 Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
@@ -101,6 +103,46 @@ PROPOSAL: Include the relevant test dependencies in the Definition's verificatio
 
 All three findings were right and are fixed. The snapshots and the runner's own steps now refuse a folder that is not the
 fixture's, a quoted shell keyword is held, and the missing test dependencies are verification inputs.
+
+### R-2
+
+Target: `0d3a53fbaf80edf602707611ca51d0fdd7a19b63`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29bf8-8942-7c30-8636-b4da59c9d383`).
+Isolation: procedural, run as R-1 in a new private clone.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: tests/vh-adlc/retro/runs/adoption.ts:509
+EVIDENCE: The answered case delegates report reads to `readFolder`, which does not reject hard-linked files. An independent synthetic fixture confirmed that `readRegular` refused a hard-linked report while `readFolder` accepted it.
+PROPOSAL: Apply the same file validation to this read path and extend the F-03 regression.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: tests/vh-adlc/retro/runs/run.ts:72-79 and tests/vh-adlc/retro/runs/adoption.ts:436-439
+EVIDENCE: `readRegular` validates the folder but does not validate the supplied filename's containment. The closing case calls it with a name from captured tool output, even when the preceding folder check fails.
+PROPOSAL: Require a validated direct folder entry before reading it. Add synthetic coverage for rejected filenames.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: tests/vh-adlc/retro/runs/run.ts:146-157,275-300
+EVIDENCE: Independent classification of benign synthetic command strings confirmed that an unresolved executable variable and a writing Git operation both pass the outward check. This contradicts the Definition's stated restrictions.
+PROPOSAL: Restrict exceptions to recognised invocations and permitted Git operations.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/retro-run-harness-safety.md:20-22
+EVIDENCE: The verification inputs omit dependencies including `plugins/vh-adlc/scripts/git-read.ts`, `plugins/vh-adlc/scripts/triage/controller-clients.ts` and other retro tests included by the TypeScript configuration. All 112 targeted tests passed, all three regressions failed with their former behaviour restored in scratch, and typecheck passed after restoring the pinned compiler dependencies to a scratch cache. The omitted inputs could change without invalidating this evidence.
+PROPOSAL: Declare the remaining verification dependencies and renew the review.
+```
+
+All four findings were right and are fixed. A reader takes only a name that the folder lists, the answered case refuses a
+folder with an entry that is not to be read, variables and writing Git commands are held, and the verification inputs name
+the whole directories the checks load.
 
 ## State
 

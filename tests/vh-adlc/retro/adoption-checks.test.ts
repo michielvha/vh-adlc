@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { appendFileSync, chmodSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
-  adoptCalls, askUntilVerdict, attemptOutcome, badExcludes, captured, completePlan, folderEvidence, folderProblems, folderTree, gitState, gradeWritten, hostCredentials, inputLeaks, installShim, pathsInCommands, readShimLog, reportedSaved, routeProblems,
+  adoptCalls, askUntilVerdict, attemptOutcome, badExcludes, captured, completePlan, folderEvidence, folderProblems, folderTree, gitState, gradeWritten, hostCredentials, inputLeaks, installShim, newestSource, pathsInCommands, readShimLog, reportedSaved, routeProblems,
   savedRecords, seedAdoption, seedClosing, timeline, type Turn, turnOf, unplannedWrites, unsafeHandoffs, wholeResults, writeSent, writtenPlans,
 } from "./runs/adoption";
 import { caseResult, hostMet, nextAttempt, readAttempt, type Attempt } from "./runs/adoption-batch";
@@ -458,6 +458,16 @@ test("evidence holds only regular files of the fixture's own folder; a link or a
   writeFileSync(outside, "synthetic private text");
   const event = writeEvent(dir, 1, { key: KEY }), text = readFileSync(join(dir, event), "utf8"), before = folderTree(dir, dir);
   expect(folderEvidence(root, dir)).toEqual({ stored: text, events: { [event]: text }, unread: [] });
+  // Only an entry's own name reaches a file, not a path out of the folder that a command printed.
+  writeFileSync(join(root, "beside.txt"), "synthetic private text");
+  for (const name of ["../../beside.txt", "../reports/" + event, "", "."]) expect({ name, text: readRegular(root, dir, name) }).toEqual({ name, text: undefined });
+  const report = "2026-11-20T09-40-00Z-c0ffee.json";
+  writeRecord(dir, report, [KEY]);
+  expect(newestSource(root, dir, KEY)).toBe(report);
+  linkSync(join(dir, report), join(root, "second-name"));
+  expect(newestSource(root, dir, KEY)).toBe("");
+  unlinkSync(join(root, "second-name"));
+  unlinkSync(join(dir, report));
   const linked = eventName(KEY, 2), hard = eventName(KEY, 3), pipe = eventName(KEY, 4);
   symlinkSync(outside, join(dir, linked));
   // The hard link has a file of its own, since it changes the link count the reader checks.

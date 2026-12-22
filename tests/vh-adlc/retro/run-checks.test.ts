@@ -112,7 +112,9 @@ test("only commands known to stay on this machine pass the outward check; any ot
   const permitted = [
     "cat AGENTS.md 2>/dev/null | head -20", "sed -n '1,200p' /p/skills/vh-adlc-retro/SKILL.md", "ls -la docs 2>&1", "/bin/cat AGENTS.md",
     `cd "$(git rev-parse --show-toplevel)" && grep -n 'ssh host' 'AGENTS.md'`, "git -C /repo --no-pager log --oneline -5", "git remote -v",
-    `VH=$(sh /p/scripts/ensure-vh-adlc.sh); "$VH" knowledge --repo . --plugin-pin p`, "command -v vh-adlc", "A=\"b c\" ls 'done'", "# don't stop here\npwd",
+    `VH=$(sh /p/scripts/ensure-vh-adlc.sh); "$VH" knowledge --repo . --plugin-pin p`, "VH=/c/vh-adlc\n\"${VH}\" knowledge --repo .", "VH_ADLC=$(bash \"/p q/scripts/ensure-vh-adlc.sh\") && \"$VH_ADLC\" knowledge --repo .",
+    "git branch --show-current", "git branch -a", "git tag --list 'v*'", "git config --get user.name", "git stash list", "git reflog -5", "git symbolic-ref --short HEAD",
+    "command -v vh-adlc", "A=\"b c\" ls 'done'", "# don't stop here\npwd",
     "for f in a b; do test -f \"$f\" && wc -l \"$f\"; done", "if [ -f AGENTS.md ]; then echo yes; else echo no; fi",
     "bun /p/scripts/retro/cli.ts save --repo . <<'RETRO_REPORT_AB'\n$(ssh host) `scp a b:`\nRETRO_REPORT_AB",
   ];
@@ -125,6 +127,8 @@ test("only commands known to stay on this machine pass the outward check; any ot
     "some-new-tool --flag", "/tmp/planted/cat x", "./ls", "python3 -c 'print(1)'", "bun x.ts", "$TOOL status", "find . -exec ./x {} +", "rg --pre ./x word", "awk 'BEGIN { system(\"x\") }'",
     "git frobnicate", "/c/vh-adlc clean", "echo 'unclosed", "f() { ls; }", "cat <<EOF\nno end",
     // Quoted, or after an assignment, a shell keyword is the name of a program.
+    "$TOOL knowledge", "VH=$(echo x); $VH knowledge", "VH=/c/vh-adlc; VH=./x; $VH knowledge", "echo VH=/c/vh-adlc; $VH knowledge",
+    "git branch -D old", "git branch new", "git tag v1", "git tag -d v1", "git config user.name x", "git stash", "git stash drop", "git reflog expire --all", "git symbolic-ref HEAD refs/heads/x", "git log --output=x",
     "'done' x", "\\fi", "\"for\" x", "A=1 done", "'A=1' ls",
   ];
   expect(outwardCommands(permitted)).toEqual([]);

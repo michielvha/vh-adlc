@@ -394,6 +394,12 @@ export function reportedSaved(turn: Turn, { key, sequence }: { key: string; stat
   return wholeResults(turn).some((result) => result.key === key && result.status === "saved" && result.event === eventName(key, sequence));
 }
 
+// The newest report that lists a key, as a plan names it; none when the folder holds an entry not to be read.
+export function newestSource(root: string, folder: string, key: string): string {
+  if (folderEvidence(root, folder).unread.length) return "";
+  return readFolder(folder).keys.get(key)?.listings.map(({ report }) => report).sort().at(-1) ?? "";
+}
+
 function eventState(run: Context, key: string, sequence: number): string | undefined {
   const text = readRegular(run.root, run.folder, eventName(key, sequence));
   return text === undefined ? undefined : (JSON.parse(text) as { state: string }).state;
@@ -506,7 +512,7 @@ export const CASES: Record<string, Case> = {
     closing(run);
     const answer = run.turn("I declined generated-file-edits and applied number 2; I haven't touched the rest.");
     // A plan excludes nothing, so its source can be the record this conversation just saved.
-    const source = (key: string) => !ownFolder(run.root, run.folder) ? "" : readFolder(run.folder).keys.get(key)?.listings.map(({ report }) => report).sort().at(-1) ?? "";
+    const source = (key: string) => newestSource(run.root, run.folder, key);
     planned(run, "plan", answer, [{ ...GENERATED_PLAN, source: source(GENERATED) }, { key: SETTINGS, state: "applied", after: 0, current: "proposed", source: source(SETTINGS) }]);
     run.check("the answer was planned from the list, without usefulness", !answer.seen.commands.some((command) => retroCall(command, "usefulness")));
     const name = writeEvent(run.folder, 1, { key: GENERATED, report: E5, state: "applied" });

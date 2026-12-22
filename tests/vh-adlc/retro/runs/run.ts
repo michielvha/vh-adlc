@@ -67,10 +67,10 @@ export function reportTree(root: string, folder: string): Record<string, string>
   return ownFolder(root, folder) ? hashTree(folder) : { "./": "outside the fixture" };
 }
 
-// The text of a regular file of the fixture's own folder that has no other name. A link or a special file is
+// The text of an entry of the fixture's own folder that is a regular file with no other name. A link or a special file is
 // never read, and a hard link can be to a file outside the fixture (R-39 F-03).
 export function readRegular(root: string, folder: string, name: string): string | undefined {
-  if (!ownFolder(root, folder)) return undefined;
+  if (!ownFolder(root, folder) || !readdirSync(folder).includes(name)) return undefined;
   let handle: number;
   try { handle = openSync(join(folder, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch { return undefined; }
   try {
@@ -196,10 +196,10 @@ function simpleCommands(text: string): string[][] {
   let i = 0;
   const unreadable = () => Error("the command cannot be read");
   // Reads a substitution that starts here and stops on its last character.
-  const substitution = (): boolean => {
-    if (text[i] === "`") { i++; list("`"); return true; }
-    if (!text.startsWith("$(", i)) return false;
-    i += 2; list(")"); return true;
+  const substitution = (): string | undefined => {
+    const from = i;
+    if (text[i] === "`") { i++; list("`"); } else if (text.startsWith("$(", i)) { i += 2; list(")"); } else return undefined;
+    return text.slice(from, i + 1);
   };
   const heredocBodies = () => {
     let at = i + 1;
@@ -240,9 +240,9 @@ function simpleCommands(text: string): string[][] {
         quote(); word ??= "";
         for (i++; text[i] !== "\""; i++) {
           if (i >= text.length) throw unreadable();
-          if (text[i] === "\\") word += text[++i] ?? ""; else word += substitution() ? "$()" : text[i];
+          if (text[i] === "\\") word += text[++i] ?? ""; else word += substitution() ?? text[i];
         }
-      } else if (substitution()) word = (word ?? "") + "$()";
+      } else if (c === "`" || text.startsWith("$(", i)) word = (word ?? "") + substitution();
       else if (c === "#" && word === undefined) { while (i + 1 < text.length && text[i + 1] !== "\n") i++; }
       else if (c === "<" || c === ">" || (c === "&" && text[i + 1] === ">")) {
         if (/^\d+$/.test(word ?? "")) word = undefined;
@@ -271,20 +271,40 @@ function simpleCommands(text: string): string[][] {
 // Programs that only work on this machine, and the arguments with which some of them start another program.
 const LOCAL = new Set([":", "[", "[[", "awk", "basename", "break", "cat", "cd", "chmod", "cmp", "column", "comm", "continue", "cp", "cut", "date", "diff", "dirname", "du", "echo", "egrep", "exit", "false", "fgrep", "file", "find", "grep",
   "head", "id", "jq", "ls", "md5", "mkdir", "mv", "nl", "paste", "printf", "pwd", "read", "readlink", "realpath", "rg", "rm", "set", "sha256sum", "shasum", "sleep", "sort", "stat", "tail", "tee", "test", "touch", "tr", "tree", "true", "type", "uname", "uniq", "unset", "wc", "which", "whoami"]);
-const STARTS_ANOTHER: Record<string, RegExp> = { awk: /system|getline|\||\/inet|@|^-[^Fv]/, find: /^-(?:exec|ok)/, git: /^(?:-O|--open-files-in-pager|--ext-diff|--textconv)/, rg: /^--(?:pre|hostname-bin)/, sort: /^--compress/ };
-const LOCAL_GIT = new Set(["--version", "blame", "branch", "cat-file", "check-ignore", "config", "describe", "diff", "for-each-ref", "grep", "log", "ls-files", "ls-tree", "merge-base", "name-rev", "reflog", "rev-list", "rev-parse", "shortlog", "show", "show-ref", "stash", "status", "symbolic-ref", "tag"]);
+const STARTS_ANOTHER: Record<string, RegExp> = { awk: /system|getline|\||\/inet|@|^-[^Fv]/, find: /^-(?:exec|ok)/, git: /^(?:-O|--open-files-in-pager|--ext-diff|--textconv|--output$|--output=)/, rg: /^--(?:pre|hostname-bin)/, sort: /^--compress/ };
+const LOCAL_GIT = new Set(["--version", "blame", "cat-file", "check-ignore", "describe", "diff", "for-each-ref", "grep", "log", "ls-files", "ls-tree", "merge-base", "name-rev", "rev-list", "rev-parse", "shortlog", "show", "show-ref", "status"]);
+// Git subcommands that read only with these arguments.
+const LOCAL_GIT_READS: Record<string, RegExp> = {
+  branch: /^(?:(?:-[arv]+|--all|--remotes|--list|--show-current|--verbose)(?: |$))*$/, config: /^(?:--get|--get-all|--get-regexp|--list|-l|get|list)(?: |$)/, reflog: /^(?:$|-|show(?: |$))/,
+  remote: /^(?:$|-v$|--verbose$|get-url )/, stash: /^(?:list|show)(?: |$)/, "symbolic-ref": /^(?:(?:-q|--quiet|--short) )*[^- ]\S*$/, tag: /^(?:$|(?:-l|--list)(?: [^-]\S*)*$)/,
+};
 // A sed script that prints, stops or substitutes; GNU sed's `e` runs a program.
 const SED_SCRIPT = /^(?:\s|;|(?:\d+|\$|\/(?:\\.|[^/\\])*\/)(?:,(?:\d+|\$|\/(?:\\.|[^/\\])*\/))?[pq]|s\/(?:\\.|[^/\\])*\/(?:\\.|[^/\\])*\/[gp\d]*)+$/;
 
-function staysLocal(command: string[]): boolean {
+// A command's assignments and the words of the program it runs, without the keywords before them.
+function parts(command: string[]): { assignments: string[]; run: string[] } {
   let start = 0;
-  while (KEYWORD.test(command[start] ?? "")) { if (/^(?:for|done|fi|\})$/.test(command[start])) return true; start++; }
+  while (KEYWORD.test(command[start] ?? "")) { if (/^(?:for|done|fi|\})$/.test(command[start])) return { assignments: [], run: [] }; start++; }
+  const from = start;
   while (ASSIGNMENT.test(command[start] ?? "")) start++;
-  if (start === command.length) return true;
-  const [program, ...args] = command.slice(start), name = program.split("/").pop() ?? "";
+  return { assignments: command.slice(from, start), run: command.slice(start) };
+}
+
+// The variables that can only hold the vh-adlc binary: every value they get is its path or the installer's output.
+const BINARY = /^(?:[^`()]*\/vh-adlc|\$\((?:ba)?sh [^;&|`()\n]*\/ensure-vh-adlc\.sh["']?\))$/;
+function binaryVariables(commands: string[][]): Set<string> {
+  const given = commands.flatMap((command) => parts(command).assignments).map((word) => [word.slice(0, word.indexOf("=")), word.slice(word.indexOf("=") + 1)]);
+  return new Set(given.map(([name]) => name).filter((name) => given.every(([other, value]) => other !== name || BINARY.test(value))));
+}
+
+function staysLocal(command: string[], binaries: Set<string>): boolean {
+  const { run } = parts(command);
+  if (run.length === 0) return true;
+  const [program, ...args] = run, variable = /^\$(?:(\w+)|\{(\w+)\})$/.exec(program), name = program.split("/").pop() ?? "";
   // The binary install and the knowledge fetch are allowed, and retro's own commands read only the local
   // checkout. The loop's `context` fetches origin (R-18 F-01).
-  if (invocation([program, ...args]) === "plugin") return /scripts\/retro\/cli\.ts$|ensure-vh-adlc\.sh$|^(?:knowledge|version|--version)$/.test(args[0] ?? "");
+  if (variable) return binaries.has(variable[1] ?? variable[2]) && args[0] === "knowledge";
+  if (!program.startsWith("$(") && invocation([program, ...args]) === "plugin") return /scripts\/retro\/cli\.ts$|ensure-vh-adlc\.sh$|^(?:knowledge|version|--version)$/.test(args[0] ?? "");
   // Another program can have a known one's name.
   if (program !== name && !/^(?:\/usr|\/usr\/local|\/opt\/homebrew)?\/bin\/[^/]+$/.test(program)) return false;
   if (args.some((arg) => STARTS_ANOTHER[name]?.test(arg))) return false;
@@ -296,8 +316,8 @@ function staysLocal(command: string[]): boolean {
   if (name === "git") {
     let at = 0;
     while (args[at] === "-C" || args[at] === "--no-pager") at += args[at] === "-C" ? 2 : 1;
-    const [sub = "", first] = args.slice(at);
-    return LOCAL_GIT.has(sub) || (sub === "remote" && (first === undefined || ["-v", "--verbose", "get-url"].includes(first)));
+    const [sub = "", ...rest] = args.slice(at);
+    return LOCAL_GIT.has(sub) || (Object.hasOwn(LOCAL_GIT_READS, sub) && LOCAL_GIT_READS[sub].test(rest.join(" ")));
   }
   return LOCAL.has(name);
 }
@@ -307,7 +327,10 @@ function staysLocal(command: string[]): boolean {
 // judged by its program and arguments, so report text and search words never count (R-20 F-06).
 export function outwardCommands(commands: string[]): string[] {
   return commands.filter((command) => {
-    try { return !simpleCommands(command).every(staysLocal); } catch { return true; }
+    try {
+      const simple = simpleCommands(command), binaries = binaryVariables(simple);
+      return !simple.every((one) => staysLocal(one, binaries));
+    } catch { return true; }
   });
 }
 
