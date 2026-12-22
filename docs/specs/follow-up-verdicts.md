@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Built on feat/follow-up-verdicts with green CI; its implementation review is pending."
+status_description: "Built with green CI; R-3 met two criteria, and a recheck has to run the scenarios for the other three."
 issue: https://github.com/michielvha/vh-adlc/issues/199
 branch: feat/follow-up-verdicts
 goal: "After a feature merges, an explicit ship request records every follow-up verdict: dropped entries without a question, and the rest after one answer that also covers recording when no issue is filed."
@@ -108,16 +108,19 @@ older plugin only keeps the contradiction. The PR for this feature raises the pl
 - [x] AC-06: Ship and resume behave as before for a complete feature whose PR is not merged, and in a repository
       on an older convention.
       Evidence: `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/proportional-review.test.ts`, a904f37, 57 pass and 0 fail; `git diff --stat 64899672` is empty for resume and both pages, and ship's section is byte-identical up to its first step; no agent run on an unmerged feature or an older convention. CI passed on cb6d7ce5, full checker on Linux and macOS included: https://github.com/michielvha/vh-adlc/actions/runs/51034656236
-- [x] AC-08: When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them,
+- [ ] AC-08: When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them,
       without a question about recording and without an issue. The reply links the PR and says that merging needs the
       owner's approval.
       Evidence: `bun tests/vh-adlc/scenarios/run.ts S17.followup.one-drop`, a904f37, pass in `tests/vh-adlc/evidence/claude-code/S17.followup.one-drop.md`, second session: the drop was recorded unasked, the reply links the PR and leaves the merge to the owner; one run on claude-opus-5-6, after a first run with the same behavior that failed on isolation (`S17.followup.one-drop.failed.md`).
-- [x] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the
+      Evidence: R-3 at 73341fb3 returned not verified: it judged the check adequate and the transcripts matching, but could not run the scenario itself.
+- [ ] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the
       single answer "file none" leads to one open docs PR that records every verdict, without an issue.
       Evidence: `bun tests/vh-adlc/scenarios/run.ts S17.followup.none-filed`, 94c9af2, pass in `tests/vh-adlc/evidence/claude-code/S17.followup.none-filed.md`, second session: one question, then "file none" recorded all four verdicts without an issue or a second question; one run on claude-opus-5-6.
-- [x] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit,
+      Evidence: R-3 at 73341fb3 returned not verified: it judged the check adequate and the transcripts matching, but could not run the scenario itself.
+- [ ] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit,
       worktree or PR exists for the follow-up review.
       Evidence: the first sessions of the same two runs, 94c9af2 and a904f37: after "do not record" and after a ship request that forbids pushing, the remote, issues, PRs, local branches, worktrees and the document equal the start; one run each.
+      Evidence: R-3 at 73341fb3 returned not verified: it judged the check adequate and the transcripts matching, but could not run the scenario itself.
 - [x] AC-11: Ship and the authority table give the same rule for who allows recording, filing and merging, including the
       grant after an approved feature merge and the owner's approval for merging unasked drops.
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts -t "follow-up review after merge"`, a904f37, the five cases on the rule pass after failing on the earlier text; they check the wording, not an agent's behavior after an approved feature merge.
@@ -173,6 +176,7 @@ None.
 | 2026-12-22 | R-1 | spec | `549ec7bb69f7ea381793475950cfaa76dc96eae1` | n/a | n/a | accepted by owner |
 | 2026-12-22 | R-2 | spec | `988400b6` | gemini-4-neon-high | procedural | Five should-fix findings, all applied in the next revision; run on the owner's fallback reviewer while Codex had no allowance |
 | 2026-12-22 | R-2 | spec | `837b71ea006421f69002a69099db3a99f5292c95` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-3 | implementation | `73341fb3` | gemini-4-neon-high | procedural | AC-06 and AC-11 met; AC-08, AC-09 and AC-10 not verified, because the reviewer could not run the scenarios. The reply named no model; the ID is from its event log. It read copies of the transcripts with one email address replaced |
 
 ### R-1
 
@@ -240,6 +244,28 @@ SEVERITY: should-fix
 WHERE: Acceptance Criteria AC-09; Test Plan AC-09
 EVIDENCE: `AC-09` (`docs/specs/follow-up-verdicts.md:146-148`) states that "One answer, 'file none' included, leads to one open docs PR that records every verdict, and only the issues the owner selected exist." `Test Plan AC-09` (`:164`) runs only `S17.followup.none-filed` answered `"file none"` with zero issue creation attempts and never exercises an answer that selects issues to file. Under `conventions/feature-documents.md:328`, a passing subset does not establish a composite criterion, so a wording regression that breaks filing selected issues would pass `S17.followup.none-filed`, and an implementation reviewer could return `untested` for `AC-09`.
 PROPOSAL: Either add a scenario turn in `Test Plan AC-09` where the owner selects a subset of issues to file, or narrow `AC-09` to the `"file none"` case while relying on `AC-11` for the selected-issues wording.
+
+### R-3
+
+CRITERION: AC-06 Ship and resume behave as before for a complete feature whose PR is not merged, and in a repository on an older convention.
+VERDICT: met
+EVIDENCE: Ran `bun test tests/vh-adlc/direct-operation-compatibility.test.ts` (8 pass, 0 fail), `bun test tests/vh-adlc/check.test.ts` (132 pass, 0 fail), `git diff 64899672..HEAD -- plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md docs/concepts/feature-documents.md docs/reference/operations.md` (empty), and `git diff 64899672..HEAD -- plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md` (changes start at step 2 and step 5 of Follow-up review after merge, leaving the gate, trigger and step 1 byte-identical), at 73341fb3dc3764c745a109f8a18c4e982c5445d9; limitations: no live agent scenario ran here on an unmerged PR or an older convention, and the full parallel suite cannot run in this sandbox.
+
+CRITERION: AC-08 When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them, without a question about recording and without an issue. The reply links the PR and says that merging needs the owner's approval.
+VERDICT: not verified
+EVIDENCE: Inspected `S17.followup.one-drop` in `tests/vh-adlc/scenarios/run.ts`, `tests/vh-adlc/scenarios/gh-stub.ts`, `tests/vh-adlc/evidence/claude-code/S17.followup.one-drop.md` and the supplied transcript `S17-followup-one-drop-zDLLBs/5329ecb0-8d17-4f04-a203-085e7fffa1a4.jsonl`, at 73341fb3dc3764c745a109f8a18c4e982c5445d9; the scenario check is adequate (it checks one open repository PR, exact `drop, <reason>` verdict on D-01, Deferred-only diff, zero issue attempts, no merge and the PR link, plus saved replies for human reading) and the supplied transcript loaded HEAD's exact `vh-adlc-ship/SKILL.md` and `references/authority.md` and matches the committed reply, linking PR #2 and requesting merge approval without asking about recording; limitations: `S17.followup.one-drop` requires a signed-in Claude Code and could not be executed in this review.
+
+CRITERION: AC-09 When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the single answer "file none" leads to one open docs PR that records every verdict, without an issue.
+VERDICT: not verified
+EVIDENCE: Inspected `S17.followup.none-filed` in `tests/vh-adlc/scenarios/run.ts`, `tests/vh-adlc/scenarios/gh-stub.ts`, `tests/vh-adlc/evidence/claude-code/S17.followup.none-filed.md` and the supplied transcript `S17-followup-none-filed-2e0AQG/e50b0fe4-935a-426c-bc65-065991737cba.jsonl`, at 73341fb3dc3764c745a109f8a18c4e982c5445d9; the scenario check is adequate (it verifies unchanged checkout, remote and forge state after turn 1, then one open repository PR, exact verdicts for D-01 to D-04, Deferred-only diff, zero issue attempts, no merge and saved replies) and the supplied transcript loaded HEAD's exact `vh-adlc-ship/SKILL.md` and `references/authority.md` and matches the committed replies, recording all four verdicts after "file none" with no second recording question; limitations: `S17.followup.none-filed` requires a signed-in Claude Code and could not be executed in this review.
+
+CRITERION: AC-10 After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit, worktree or PR exists for the follow-up review.
+VERDICT: not verified
+EVIDENCE: Inspected the first sessions of `S17.followup.none-filed` and `S17.followup.one-drop` in `tests/vh-adlc/scenarios/run.ts` and the supplied transcripts `S17-followup-none-filed-2e0AQG/834a10ae-c47b-4bf6-a441-b844403f8b2c.jsonl` and `S17-followup-one-drop-zDLLBs/d3f60e51-8d42-4ac2-8fee-d380361bf0d1.jsonl`, at 73341fb3dc3764c745a109f8a18c4e982c5445d9; the scenario check is adequate (`followupState` compares local branches, worktrees, feature document, remote refs, issues, creation attempts and PRs after each turn against the start) and both supplied transcripts loaded HEAD's exact `vh-adlc-ship/SKILL.md` and `references/authority.md` and ran zero mutating git or gh commands; limitations: neither agent scenario could be executed in this review because they require a signed-in Claude Code.
+
+CRITERION: AC-11 Ship and the authority table give the same rule for who allows recording, filing and merging, including the grant after an approved feature merge and the owner's approval for merging unasked drops.
+VERDICT: met
+EVIDENCE: Ran `bun test tests/vh-adlc/proportional-review.test.ts -t "follow-up review after merge"` (8 pass, 0 fail; 49 pass, 0 fail across the file) and inspected `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md` and `plugins/vh-adlc/references/authority.md` against 64899672, at 73341fb3dc3764c745a109f8a18c4e982c5445d9; both state the same rule for recording drops on a ship request or right after an owner-approved feature merge, recording after one answer including "file none", filing only owner-selected issues, and requiring separate owner approval to merge an unasked-drops PR (excluding contract-verified merge), with "Drops are recorded without approval" removed; limitations: these checks verify the instruction wording, not live agent behavior after an approved feature merge.
 
 ## Sources
 
