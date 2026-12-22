@@ -1,6 +1,6 @@
 import { settingsYAML } from "../settings-yaml";
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createLedgerCandidate, validateLedgerCandidate, applyLedgerCandidate, cleanupOwnedLedger, appendFindings, validateHistoricalCandidate, validateFrozenFixCandidate, type Candidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
 import { captureSnapshot, hash, digest } from "../../../plugins/vh-adlc/scripts/audit/snapshot";
@@ -437,11 +437,11 @@ test.each(["historical", "provisional"])("%s reconstruction re-derives history a
 type ReleasedReport = { original: string; note?: string; mode?: "full"; profile?: Record<string, unknown>; new_findings?: Candidate["new_findings"]; report: string };
 const releasedReports: Record<string, Record<string, ReleasedReport>> = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/released-reports.json"), "utf8")).reports;
 /** A fixture project whose candidate holds a report exactly as an earlier plugin version wrote it. */
-function releasedReport(version: string, name: string) {
+function releasedReport(version: string, name: string, adapt = (text: string) => text) {
   const f = fixture(); projects.push(f);
   const { original, note, mode = "reverify", profile, new_findings = [], report } = releasedReports[version][name];
   if (note || profile) f.settings(baseSettings({ profile: { ...baseSettings().profile, ...profile, ...(note ? { section_note_headings: [note] } : {}) } }));
-  f.write("docs/audit.md", original); f.write("seed.txt", "seed\n");
+  f.write("docs/audit.md", adapt(original)); f.write("seed.txt", "seed\n");
   const base = f.commit(), config = loadSettings(f.root);
   const snap = captureSnapshot(config, { mode, ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
   const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
@@ -449,11 +449,11 @@ function releasedReport(version: string, name: string) {
     const body = { schema_version: 1 as const, run_id: "committed-report", at: "2026-11-02", snapshot_digest: snap.digest, assessments_digest: digest(document),
       source_target: base, scope_baseline: base, ids: ["AUD-001", ...new_findings.map(finding => finding.id)], new_findings,
       ...(note ? { section_notes: [{ heading: note, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] } : {}),
-      verdict_eligibility: "checked-proposal" as const, bytes: edit(report.replaceAll("{{commit}}", base).replaceAll("{{snapshot}}", snap.digest)) };
+      verdict_eligibility: "checked-proposal" as const, bytes: edit(adapt(report).replaceAll("{{commit}}", base).replaceAll("{{snapshot}}", snap.digest)) };
     return { ...body, digest: digest(body) };
   };
   const commit = (candidate: Candidate) => { f.write("docs/audit.md", candidate.bytes); return f.commit("docs(audit): committed report"); };
-  return { config, snap, document, candidate, commit };
+  return { f, config, snap, document, candidate, commit };
 }
 const releasedCases = Object.entries(releasedReports).flatMap(([version, reports]) => Object.keys(reports).map(name => [version, name] as const));
 test.each(releasedCases)("a report committed with plugin %s stays valid after an upgrade: %s", (version, name) => {
@@ -476,7 +476,15 @@ test("an earlier rendering is accepted only for the report the named commit hold
   expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, before)).toBe(false);
   expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.commit(candidate))).toBe(true);
 });
-
+test("a committed report is compared by its bytes, so an invalid character cannot pass for the one it decodes to", () => {
+  const c = releasedReport("0.57.2", "changed-status", text => text.replace("This text is not fresh", "This \uFFFD text is not fresh")), candidate = c.candidate();
+  const exact = Buffer.from(candidate.bytes), at = exact.indexOf(Buffer.from("\uFFFD"));
+  const altered = Buffer.concat([exact.subarray(0, at), Buffer.from([0xff]), exact.subarray(at + 3)]);
+  expect(altered.toString()).toBe(candidate.bytes); expect(altered.equals(exact)).toBe(false);
+  writeFileSync(join(c.f.root, "docs/audit.md"), altered);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.f.commit("docs(audit): altered report"))).toBe(false);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.commit(candidate))).toBe(true);
+});
 
 function structuredLedger() {
   const f=fixture();projects.push(f);

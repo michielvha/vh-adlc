@@ -184,7 +184,7 @@ export function validateHistoricalCandidate(config: Settings, snap: Snapshot, ca
       } catch { return false; } // This rendering refuses the ledger; another one may have produced the report.
     };
     if (matches("current")) return true;
-    if (commit === undefined || gitBytes(config.root, "show", `${commit}:${config.ledger_path}`).toString() !== candidate.bytes) return false;
+    if (commit === undefined || !gitBytes(config.root, "show", `${commit}:${config.ledger_path}`).equals(Buffer.from(candidate.bytes))) return false;
     return EARLIER_RENDERINGS.some(matches);
   } catch { return false; }
 }
