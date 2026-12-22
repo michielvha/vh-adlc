@@ -16,7 +16,7 @@ Before dispatching, read the reviewer role's route:
   `AGENTS.md` at X or at the revision routes to. The revision's `AGENTS.md` routes through its relative
   Markdown links too, root pages such as `README.md` included, and a root page it links adds the pages
   that page links, one level deep; a broken link there leaves every review at that revision pending.
-  A page that cannot be cached leaves the review pending
+  A page that cannot be cached and read leaves the review pending
   before the CLI starts, because a command-route reviewer often cannot fetch one itself. Then: a spec review reads a read-only export of X and is launched
   from it; an implementation review runs in a private clone of X. Afterwards the clone, and the owning
   worktree's files, index, HEAD and branch, must be unchanged outside `review_scratch`. The CLI runs
@@ -33,7 +33,9 @@ Before dispatching, read the reviewer role's route:
   `NO FINDINGS` has that line in any case and spacing, allowing list or quote markers, emphasis,
   backticks, a colon, a dash or nothing after the words, code fences, a line of prose before it and
   trailing text after it. A record that quotes the line stays a
-  record. It also returns `pending` for any other reply whose body is neither finding or criterion records
+  record. The route tries to read the named page itself: when the page is readable in the cache, the
+  `reason` says the claim is rejected, and the same review can be run again. It also returns `pending`
+  for any other reply whose body is neither finding or criterion records
   nor the single line `NO FINDINGS`. A host dispatch also stores
   nothing and reports `review pending` with that page.
 
