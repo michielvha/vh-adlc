@@ -44,7 +44,7 @@ Proposed change:
   host that refuses the scan.
 - The route leaves a review pending before the CLI starts when `HOME` is empty or relative.
 - The link check reads the index and `HEAD` after the worktree walk, and a missing one is a retry. The script
-  takes the log of the attested thread or fails.
+  takes the log of the attested thread or fails. Both refuse a session directory they can't search completely.
 
 Known limits: a process that another program in the same terminal or app detached during the run also leaves
 cleanup unconfirmed, because nothing tells the two apart. A process handed to launchd, for example with
@@ -76,13 +76,62 @@ Failing first, with the new tests on the unfixed code:
 With the #186 fix, `triage/owned-process.test.ts` passed ten runs in a row, 15 tests each. With all three
 fixes, the seven files under Required checks other than `check.test.ts` gave 149 pass, 5 skip, 0 fail.
 
+After R-1, failing first: a failed marker scan returned an empty list, and an unreadable session directory
+still gave `ready` in the route and exit 0 in the script. At `c039f7c4903ecef959d18664dfdb4b2e7eddc680`, clean
+tree, outside any sandbox, all required files gave 248 pass, 5 skip, 0 fail, and both typechecks exited 0.
+
+The first version of the refused-scan test denied all of `process-info*`. That crashed Bun three times with
+"BUG IN LIBDISPATCH: Unable to get the unique pid", and each crash left a `curl` upload behind. The same
+profile crashes Bun with the task base's cleanup code too, so the cleanup change is not the cause. The test now
+denies only `process-info-listpids` and turns Bun's crash upload off.
+
 Three boundary tests changed their expectation from `ready` to pending: their late writer is still running when
 the review ends, which cleanup can now see. They still prove that the write is refused. The five skips in
 `loop/owned-process.test.ts` remain on macOS: its probe uses `/bin/sleep`, whose marker is hidden.
 
 ## Reviews
 
-Pending.
+### R-1
+
+Target: `969b0d3ef4c979510ee9f79d7ea5114690061946`, through the `implementation_reviewer` route of `.vh-adlc/loop.yaml` with
+this branch's own boundary code and the maintenance-review instructions.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol` (thread `01a29c00-c76b-7070-881b-47b21db326a2`).
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: plugins/vh-adlc/scripts/triage/macos-processes.ts:28-30, 80-89
+EVIDENCE: Process enumeration and environment inspection can discard failures. The cleanup decision consequently lacks proof that its observations are complete.
+PROPOSAL: Preserve an explicit unknown state for incomplete observations and prevent cleanup confirmation until the required observations succeed.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: blocking
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:328 and tests/vh-adlc/evidence/macos-review-boundary/run-review.sh:55-57
+EVIDENCE: Both session-log discovery paths discard directory traversal errors. A partial search cannot establish that the matching transcript is unique.
+PROPOSAL: Require successful transcript discovery before accepting attestation. Test traversal failures using temporary fixtures.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: blocking
+WHERE: docs/internal/maintenance/macos-review-boundary-fail-closed.md:54-81
+EVIDENCE: Required verification remains incomplete. Independent checks on Bun 1.4.5 passed:
+  - Owned-process tests: 17 passed, 5 skipped, with the sandbox-dependent test excluded.
+  - Transcript-selection tests: 3 passed. All three failed against the task base.
+  - Package checker: 97 passed after restoring the original origin/main reference in a temporary clone.
+  - Selected CLI, lenses and review-scope tests: 33 passed.
+  - Both required typechecks passed.
+  - Two direct protected-metadata checks passed.
+
+  The full review-route suite, sandbox-dependent CLI and integration tests, denied-scan test, and hosted CI including Linux verification remain unverified. The reviewed checkout remains clean.
+PROPOSAL: Obtain the outstanding execution evidence against the exact revised commit before completing maintenance.
+```
+
+Applied in `c039f7c4`: F-01 by making a failed or cut-off process list an explicit `unavailable`; a single
+unreadable environment stays covered by the unattributed scan. F-02 in the route and the script. F-03 by the
+runs under Evidence and hosted CI.
 
 ## State
 
