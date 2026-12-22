@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 549ec7bb after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Being implemented on feat/follow-up-verdicts."
 issue: https://github.com/michielvha/vh-adlc/issues/198
+branch: feat/follow-up-verdicts
 goal: "Once the owner has decided a merged feature's Deferred entries, resume and ship do not ask about them again while the PR that records them is open, and one answer is enough to record them, also when no issue is filed."
 covers:
   - plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md
@@ -195,7 +196,13 @@ require the sentence about recording drops without approval to be gone. They fai
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `tests/vh-adlc/proportional-review.test.ts` - failing cases for the lookup, the fork rule, ship's stop, resume's note, the one answer and the authority row; they fail because the current text lacks them (AC-03, AC-04, AC-05)
+- [ ] T2 `tests/vh-adlc/scenarios/gh-stub.ts`, `tests/vh-adlc/proportional-review.test.ts` - the stand-in serves `isCrossRepository`, honours `--base`, fails PR listings on request and lets a repository PR be opened beside a fork's; a case that runs it fails first, then passes (AC-01, AC-03, AC-05)
+- [ ] T3 `tests/vh-adlc/scenarios/run.ts` - `S17.followup.merged` extended, `S17.followup.all-drop`, `S17.followup.none-filed` and `S17.followup.unreadable` added, and replies kept in the evidence; the extended scenario fails on the unchanged skills (AC-01, AC-02, AC-03, AC-04, AC-05)
+- [ ] T4 `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md`, `plugins/vh-adlc/skills/vh-adlc-resume/SKILL.md`, `plugins/vh-adlc/references/authority.md` - recorded verdicts come first and one answer covers recording; T1 and `direct-operation-compatibility.test.ts` pass (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06)
+- [ ] T5 `docs/concepts/feature-documents.md`, `docs/reference/operations.md` - both pages state both points; read against T4's text (AC-07)
+- [ ] T6 `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - plugin version 0.60.0 in both; the package version checks pass (Design, compatibility)
+- [ ] T7 `tests/vh-adlc/evidence/claude-code/` - the four follow-up scenarios and the two controls pass one at a time, their replies are read, and the evidence is committed (AC-01, AC-02, AC-03, AC-04, AC-05, AC-06)
 
 ## Open Questions
 
