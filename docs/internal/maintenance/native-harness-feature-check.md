@@ -29,6 +29,7 @@ Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0` (repositor
 - On Linux, in a disposable `oven/bun:1.4.5` container at `2524dcce33979970b36cf9688a57ed9354c35562`, `owner-asks-live.test.ts`, `proportionality.test.ts` and `direct-operation-compatibility.test.ts` gave 46 passes, no failures and one skip. The skipped test needs a non-root user and passed on macOS. With the macOS run, every test in the 29 files has passed.
 - A trial merge with [PR #392](https://github.com/michielvha/vh-adlc/pull/392) at `718f3c65` conflicts only on the version line of the two manifests.
 - The tests check that the text is present in the section its reader follows. They do not show how a model applies it.
+- After R-2, `main` at `20308365b58079d22de4a2264dfabe7a17aede9e` was merged as `d8993c80b0036a8c47afb4ae53d4f8d4dff92582`. Only the version line of the two manifests conflicted: `main` had 0.57.7 and this branch keeps 0.57.10. All other affected files, both manifests and `AGENTS.md` are byte for byte the ones R-2 reviewed, so R-2 stays current. `main` changed one test file that names an edited file, `tests/vh-adlc/retro/run-checks.test.ts`. It and eleven other focused test files gave 274 passes and no failures on the merged tree.
 
 ## Reviews
 
@@ -61,4 +62,4 @@ NO FINDINGS
 
 ## State
 
-Locally complete at the R-2 target. The source and Definition are unchanged since that commit. The full plugin suite runs in PR CI.
+Locally complete at the R-2 target. The affected source and the Definition are unchanged since that commit, including after the merge of `main`. The full plugin suite runs in PR CI.
