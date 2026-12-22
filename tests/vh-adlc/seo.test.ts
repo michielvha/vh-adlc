@@ -606,6 +606,20 @@ describe("manifest version bump and documentation agreement (seo-search-ai-disco
     expect(maj > 0 || min > 48 || (min === 48 && pat > 0)).toBe(true);
   });
 
+  test("both manifests ship content discoverability from 0.58.0 (content-discoverability AC-04)", () => {
+    for (const path of ["plugins/vh-adlc/plugin.json", "plugins/vh-adlc/.claude-plugin/plugin.json"]) {
+      const [major, minor] = (JSON.parse(raw(path)).version as string).split(".").map(Number);
+      expect(major > 0 || minor >= 58).toBe(true);
+    }
+  });
+
+  test("the workflows SEO section describes question coverage (content-discoverability AC-04)", () => {
+    const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
+    expect(workflows).toMatch(/reader questions or unbranded category queries/);
+    for (const value of ["answered", "partial", "absent in inspected pages", "unknown"]) expect(workflows).toContain(value);
+    expect(workflows).toMatch(/adds no requests/);
+  });
+
   test("workflows.md and compatibility.md document assessment vs. improvement mode and AI discovery", () => {
     const workflows = flat(section(raw("docs/user-guides/workflows.md"), "## Website SEO assessment"));
     expect(workflows).toContain("vh-adlc-seo improve");

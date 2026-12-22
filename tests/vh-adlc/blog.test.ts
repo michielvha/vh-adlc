@@ -779,6 +779,16 @@ describe("article discoverability (content-discoverability AC-01)", () => {
   });
 });
 
+describe("owner documentation for content discoverability (content-discoverability AC-04)", () => {
+  test("the user guide describes the review and the promotion set", () => {
+    const guide = partOf(GUIDE, "## Articles and promotion");
+    expect(guide).toMatch(/discoverability review/);
+    expect(guide).toMatch(/reader questions/);
+    expect(guide).toMatch(/several drafts from one article/);
+    expect(guide).toMatch(/fewer distinct points/);
+  });
+});
+
 describe("several drafts from one article (content-discoverability AC-02)", () => {
   const PROMOTE = "## Promote mode";
 
