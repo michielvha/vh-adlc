@@ -24,7 +24,8 @@ Verification inputs: the affected paths, `tests/vh-adlc/blog.test.ts` and `tests
 Proposed change:
 
 - F-01: a Setext heading is a heading block, and a treatment needs a paragraph on both sides. List text still counts as
-  body words.
+  body words. The block parser reads the Markdown that articles use and is not a full CommonMark parser. Not handled:
+  list items without text, and an underline whose list nesting is ambiguous.
 - F-02: the citation, whitespace folded, equals the author's name.
 - F-03: a figure has alt text only when every image element in it does.
 - F-04: `visual-rendered` gets a `TMPDIR` outside the project, its file checks cover the whole project, and its
@@ -48,9 +49,11 @@ Not part of this task: the nineteen native scenarios, which #232 also asks for. 
   to the one recorded at `cd769d32`.
 - `920ff4e4` moves the runner's checks into importable helpers with their behaviour unchanged and adds the tests. The
   required test command gives 61 pass, 9 fail, and each finding has at least one failure on its own defect.
-- Repair commit, the child of `920ff4e4`: the same command gives 70 pass, 0 fail. `visual.test.ts` passes ten times in a
-  row (`--rerun-each=10`).
+- Repair commit, the child of `920ff4e4`: the same command gives 70 pass, 0 fail. The review fixes add cases, recorded
+  under each review. `visual.test.ts` passes ten times in a row (`--rerun-each=10`).
 - Typecheck with TypeScript 5.9.3, `strict` and `noUnusedLocals`: no errors.
+- A comparison of the block parser with Bun's Markdown renderer on 20,000 random combinations of paragraph, list, rule and
+  underline lines, run after R-3: 419 differ in the word count or in whether a paragraph exists. The 12 printed examples all fall under the two cases not handled.
 - `codex sandbox` (codex-cli 0.179.0, macOS) with the runner's settings wrote to a `TMPDIR` beside the project. A write to
   another directory beside the project was refused.
 
@@ -119,6 +122,34 @@ PROPOSAL: Parse attribute boundaries with awareness of quoted values and add a r
 Dispositions: both are fixed in the commit that stores this review, each with a test case seen failing at `2968339c`
 (2 tests failed). A list keeps later paragraphs only from the column its item's text starts at, and attributes are read one
 by one with their quoted values. The required test command then gives 71 pass, 0 fail, and the typecheck reports no errors.
+
+### R-3
+
+Target: `55ac3f1a9e7cf0fd089ecf1afc9ec833846deff6`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-06-12-01a29bed-a38c-7f40-85cc-c011da853be1.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:113-117,145,162-164`, R-64 F-01  
+EVIDENCE: Both placement predicates return `true` when the text preceding a figure is `1.\tItem\n\n    List paragraph.`. Bun's Markdown renderer confirms that both paragraphs belong to the ordered list. Replacing tabs with four spaces ignores their actual column position.  
+PROPOSAL: Calculate indentation using Markdown tab stops and add a regression asserting that this placement fails.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:154-164`, R-64 F-01  
+EVIDENCE: `bodyWords("1. Item.\n\n   Second list paragraph.\n   ---")` returns four. Bun renders the three words above the underline as a Setext heading inside the list, leaving only one body prose word.  
+PROPOSAL: Recognize Setext headings within list items and verify their exclusion from the body word count.
+```
+
+Dispositions: both are fixed in the commit that stores this review, each with a test case seen failing at `55ac3f1a`
+(2 tests failed). Tabs expand to four-column stops, and an underline inside a list item makes its paragraph a heading. The
+required test command then gives 72 pass, 0 fail, and the typecheck reports no errors.
 
 ## State
 

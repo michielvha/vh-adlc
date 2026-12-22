@@ -110,11 +110,25 @@ const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
 /** The items that can start a list right under a paragraph line; "2024. was" there is wrapped text. */
 const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])[ \t]/;
 
-const indent = (line: string) => line.replace(/\t/g, "    ").search(/\S|$/);
+/** The line with tabs expanded to Markdown's four-column tab stops. */
+const columns = (line: string) => line.replace(/ *\t/g, (gap, at: number, all: string) => {
+  let width = 0;
+  for (const c of all.slice(0, at)) width = c === "\t" ? width - width % 4 + 4 : width + 1;
+  const start = width + gap.length - 1;
+  return " ".repeat(start - start % 4 + 4 - width);
+});
+const indent = (line: string) => columns(line).search(/\S|$/);
 /** The indentation a list item's later paragraphs need: the column its text starts at. */
 function itemIndent(line: string): number {
-  const [, marker, gap] = line.replace(/\t/g, "    ").match(/^(\s*(?:[-*+]|\d{1,9}[.)]))( *)/) ?? ["", "", ""];
+  const [, marker, gap] = columns(line).match(/^(\s*(?:[-*+]|\d{1,9}[.)]))( *)/) ?? ["", "", ""];
   return marker.length + (gap.length >= 1 && gap.length <= 4 ? gap.length : 1);
+}
+
+/** Where the paragraph that ends `out` starts inside a list item, and the indentation its underline needs. */
+function itemHeading(out: Block[], list: number): { start: number; indent: number } {
+  let start = out.length - 1;
+  while (start > 0 && !LIST_ITEM.test(out[start].lines[0]) && out[start - 1].kind === "prose") start--;
+  return { start, indent: LIST_ITEM.test(out[start].lines[0]) ? itemIndent(out[start].lines[0]) : list };
 }
 
 /** Splits an article into blocks; body prose is paragraph and list text outside every other block. */
@@ -157,6 +171,10 @@ export function blocks(article: string): Block[] {
       const text = out.splice(start).flatMap((b) => b.lines);
       out.push({ kind: "heading", lines: [...text, line] });
       i++;
+    } else if (list && previous?.kind === "prose" && SETEXT_UNDERLINE.test(columns(line).slice(list)) && indent(line) >= itemHeading(out, list).indent) {
+      const text = out.splice(itemHeading(out, list).start).flatMap((b) => b.lines);
+      out.push({ kind: "heading", lines: [...text, line] });
+      i++;
     } else {
       const rule = RULE.test(line);
       if (rule) list = 0;
@@ -178,7 +196,7 @@ export function heading(block: Block): { level: number; text: string } {
 export const bodyProse = (article: string) => blocks(article).filter((b) => b.kind === "prose").flatMap((b) => b.lines).join("\n");
 /** Words of body prose; thematic breaks and list markers such as `-`, `*` and `1.` are formatting, not words. */
 export const bodyWords = (article: string) =>
-  bodyProse(article).split("\n").filter((l) => !RULE.test(l)).map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
+  blocks(article).filter((b) => b.kind === "prose" && !RULE.test(b.lines[0])).map((b) => b.paragraph ? b.lines[0] : b.lines[0].replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
 
 /** True when some treatment block has a body paragraph before it and one after it. */
 export function hasBodyTreatment(article: string): boolean {

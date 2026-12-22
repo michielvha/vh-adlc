@@ -26,8 +26,15 @@ describe("F-01: body words and treatment placement", () => {
     expect(visual.bodyWords("-\n  one two\n")).toBe(2);
   });
 
+  test("a Setext heading inside a list item is not body prose", () => {
+    expect(visual.bodyWords("1. Item.\n\n   Second list paragraph.\n   ---\n")).toBe(1);
+    expect(visual.bodyWords("- One.\n- Item title\n  ===\n\n  Body.\n")).toBe(2);
+    expect(visual.bodyWords("- One.\n  - Nested.\n  ---\n")).toBe(2);
+  });
+
   test("list text still counts, and a rule under a list item is no heading", () => {
     expect(visual.bodyWords("- one two\n1. three")).toBe(3);
+    expect(visual.bodyWords("It was in\n2024. A good year.")).toBe(7);
     expect(visual.blocks("- one two\n---\n").some((b) => b.kind === "heading")).toBe(false);
   });
 
@@ -49,6 +56,7 @@ describe("F-01: body words and treatment placement", () => {
     expect(placed("- Before item.\n\nBefore text.", "After text.")).toEqual([true, true]);
     expect(placed("1. Before item.\n\n  Before text, indented less than the item's.", "After text.")).toEqual([true, true]);
     expect(placed("1. Before item.\n   - Nested item.\n\n   Its second paragraph.", "After text.")).toEqual([false, false]);
+    expect(placed("1.\tBefore item.\n\n    Its second paragraph.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.", "1. After item.")).toEqual([false, false]);
     expect(placed("- Before item\non a second line.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
