@@ -22,12 +22,28 @@ type geometryHelper interface {
 	Configure(context.Context, int, []xclip.Window) error
 	Workarea(context.Context, viewport.Size) error
 }
+
+// The sizing loop tries at most sizingAttempts times to correct browser windows
+// that don't hold the viewer's size, doubling the pause each time. Then it leaves
+// them alone: Chromium or the person using it wants another size. A size that held
+// for sizingSettled, a new browser window or a viewer request starts a new count.
+const (
+	sizingAttempts = 5
+	sizingPause    = 300 * time.Millisecond
+	sizingSettled  = 10 * time.Second
+	sizingMismatch = "browser-size-mismatch"
+)
+
 type geometryController struct {
 	helper            geometryHelper
 	pid               int
 	size              viewport.Size
 	confirmed         bool
 	windows, observed []xclip.Window
+	attempts          int
+	retryAt           time.Time
+	confirmedAt       time.Time
+	reported          string
 	owns              func() bool
 	setClip           func(context.Context, viewport.Size) error
 	readClip          func(context.Context) (viewport.Size, error)
@@ -76,6 +92,7 @@ func (c *geometryController) apply(ctx context.Context, size viewport.Size) (boo
 	}
 	if err == nil && c.eligible(ctx) && exported == size && slices.Equal(current, desired) {
 		c.size, c.confirmed, c.windows, c.observed = size, true, current, current
+		c.confirmedAt = time.Now()
 		return false, nil
 	}
 	// Cancellation/stop prevents further mutation. Other failures get a bounded restore.
@@ -98,6 +115,53 @@ func (c *geometryController) apply(ctx context.Context, size viewport.Size) (boo
 	}
 	c.observed, _ = c.helper.Windows(ctx, c.pid)
 	return false, errViewportUnavailable
+}
+
+func (c *geometryController) restartAttempts() { c.attempts, c.retryAt = 0, time.Time{} }
+
+func normalWindows(windows []xclip.Window) []xclip.Window {
+	return slices.DeleteFunc(slices.Clone(windows), func(w xclip.Window) bool { return !w.Normal })
+}
+
+// reconcile compares the browser's windows with the confirmed size and corrects
+// them. Menus and other transient windows come and go while the normal windows fit;
+// those changes are applied at once and don't count as attempts.
+func (c *geometryController) reconcile(ctx context.Context, windows []xclip.Window) {
+	normal := normalWindows(windows)
+	changed := !slices.Equal(windows, c.observed)
+	if changed {
+		if !slices.EqualFunc(normal, normalWindows(c.observed), func(a, b xclip.Window) bool { return a.ID == b.ID }) {
+			c.restartAttempts()
+		}
+		c.confirmed = false
+		c.observed = windows
+	}
+	now := time.Now()
+	if c.confirmed {
+		if now.Sub(c.confirmedAt) >= sizingSettled {
+			c.restartAttempts()
+		}
+		return
+	}
+	if len(windows) == 0 {
+		return
+	}
+	if !changed || !slices.Equal(normal, xclip.FitWindows(normal, c.size)) {
+		if c.attempts >= sizingAttempts || now.Before(c.retryAt) {
+			return
+		}
+		c.retryAt = now.Add(sizingPause << c.attempts)
+		c.attempts++
+	}
+	_, _ = c.apply(ctx, c.size)
+}
+
+// mismatch is the status code for windows the loop has stopped correcting.
+func (c *geometryController) mismatch() string {
+	if !c.confirmed && c.attempts >= sizingAttempts {
+		return sizingMismatch
+	}
+	return ""
 }
 
 func (r *runtime) viewportOwned() bool {
@@ -169,6 +233,7 @@ func (r *runtime) resize(ctx context.Context, size viewport.Size) (bool, error) 
 		r.geometry.confirmed = false
 		r.geometry.windows = nil
 	}
+	r.geometry.restartAttempts()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if r.geometryCtx != nil {
@@ -201,23 +266,27 @@ func (r *runtime) startGeometry() {
 					r.mobileQuery.Unlock()
 					continue
 				}
+				var report, reported string
 				if !r.stopped && r.modeReady && r.chrome != nil {
 					g := r.geometry
 					g.pid = r.chrome.identity.PID
 					ctx, cancel := context.WithTimeout(r.geometryCtx, 2*time.Second)
 					windows, err := g.helper.Windows(ctx, g.pid)
-					if err == nil && !slices.Equal(windows, g.observed) {
-						g.confirmed = false
-						g.observed = windows
-						_, _ = g.apply(ctx, g.size)
-					}
 					if err == nil {
+						g.reconcile(ctx, windows)
 						r.restoreGeometryFocus(ctx, windows)
 					}
 					cancel()
+					report, reported = g.mismatch(), g.reported
 				}
 				r.mu.Unlock()
 				r.mobileQuery.Unlock()
+				// Saved without the runtime lock, which a stop waits for.
+				if report != reported && r.geometryCtx.Err() == nil && r.save(func(record *state.Record) { record.SizingDiagnostic = report }) == nil {
+					r.mu.Lock()
+					r.geometry.reported = report
+					r.mu.Unlock()
+				}
 			}
 		}
 	}()

@@ -631,6 +631,7 @@ func (r *runtime) launch(ctx context.Context, mode string) (session.BrowserHandl
 			}
 		}
 		r.geometry.confirmed = false
+		r.geometry.restartAttempts()
 	}
 	if err != nil {
 		return empty, err

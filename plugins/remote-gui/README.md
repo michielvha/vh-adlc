@@ -22,6 +22,8 @@ The exported size ranges from 320 by 240 to 4096 by 4096. Larger viewers scale p
 
 If the viewer reports `Automatic sizing unavailable; fitting the shared browser.`, the connection remains available. Resize the viewer or refocus it to retry. Clipboard fields keep their keyboard focus during sizing. Existing supervisors keep their original behavior; updating the plugin changes new sessions only.
 
+If the shared browser's window takes another size on its own or because you resized it, remote-gui sets it back to the viewer's size, up to five times in a few seconds. After that it leaves the window alone and `status` shows `sizing_diagnostic: browser-size-mismatch`. Resize or refocus the viewer to fit the browser again; the field then disappears.
+
 ## Install and activate
 
 Install `remote-gui` independently from the vhco-tools marketplace. For Claude Code:
