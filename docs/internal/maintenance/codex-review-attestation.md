@@ -102,6 +102,12 @@ PROPOSAL: Collect model values from the parsed JSON structure and exclude only t
 F-01 is applied: the parser collects models from the parsed records instead of their text. The new test for spaced
 JSON failed first. It also covers a second model that the text scan would have missed.
 
+At `d49f86969ece4b072fc175042d82a06bff7ee5d9`, which holds that fix, clean tree, outside any sandbox: the required checks,
+255 pass, 0 fail across 4 files; the attestation tests repeated ten times, 200 pass, 0 fail. The two real logs and
+the logs of #318's R-15 and R-16 still attest `gpt-6.2-sol`. The parser broken on purpose now fails 7 of the 20
+attestation tests, the second-model test among them. Main's parser finds the same single model in R-1's own log, so R-1's
+attestation does not rest on the code under review. Only this record changes after that commit.
+
 ## State
 
-Review pending: this version has not been reviewed yet.
+Review pending: the commit that applies R-1 F-01 has not been reviewed yet.
