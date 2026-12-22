@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createLedgerCandidate, validateLedgerCandidate, applyLedgerCandidate, cleanupOwnedLedger, appendFindings, validateHistoricalCandidate, validateFrozenFixCandidate, type Candidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
 import { captureSnapshot, hash, digest } from "../../../plugins/vh-adlc/scripts/audit/snapshot";
-import { inventory, visibleLines } from "../../../plugins/vh-adlc/scripts/audit/inventory";
+import { inventory, markdownSections, visibleLines } from "../../../plugins/vh-adlc/scripts/audit/inventory";
 import { loadSettings } from "../../../plugins/vh-adlc/scripts/audit/settings";
 import { fixture, git, ledger, baseSettings } from "./fixtures";
 import { terminal } from "./evidence";
@@ -190,6 +190,26 @@ test("a checked section update on a finding keeps the current status marker imme
   expect(candidate.bytes).toContain(section_notes[0].text);
   expect(candidate.bytes).toContain("The return value needs a current check.");
   expect(candidate.bytes).toContain("<!-- audit-run:finding-section-note:AUD-001 -->");
+  expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
+});
+
+test.each([
+  ["CRLF Setext section", "Positive", "\r\n---", "\r\n"], ["LF Setext section", "Positive", "\n---", "\n"],
+  ["CRLF Setext finding", "AUD-001 - Incorrect result", "\r\n---", "\r\n"], ["ATX section above a thematic break", "Coverage", "", "\n"],
+] as const)("a section update goes below the whole heading and keeps it: %s", (_, heading, underline, newline) => {
+  const f = fixture(); projects.push(f);
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, finding_level: 2, section_note_headings: [heading] } }));
+  f.write("docs/audit.md", (ledger.replace("## Findings", "# Findings").replace(/^### (AUD-.*)$/gm, "$1\n---") + "\nPositive\n---\n\nEarlier observation.\n\n## Coverage\n---\n\nEarlier coverage.\n").replaceAll("\n", newline));
+  const base = f.commit(), config = loadSettings(f.root);
+  const snap = captureSnapshot(config, { mode: "reverify", ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  const candidate = createLedgerCandidate(config, snap, { document, at: "2026-11-02", run_id: "whole-heading", section_notes: [{ heading, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] });
+
+  const [, below] = candidate.bytes.split(heading + underline + (newline === "\r\n" ? "\r\n" : "\n"));
+  const marker = heading.startsWith("AUD-") ? "\n✅ **FIXED (2026-11-02)** <!-- audit-status:whole-heading:AUD-001 --> Current status; supersedes any historical heading annotation.\n\n" : "";
+  expect(below.startsWith(marker + "\n**Audit update (2026-11-02):**\n\nChecked observation.\n")).toBe(true);
+  const titles = (text: string) => [...markdownSections(text).headings.values()].map(section => section.title);
+  expect(titles(candidate.bytes)).toEqual(titles(readFileSync(join(f.root, "docs/audit.md"), "utf8")));
   expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
 });
 
