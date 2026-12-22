@@ -202,7 +202,9 @@ The reviewer CLI never inherits the controller's environment, which holds the se
 gets `PATH`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `SHELL`, `LANG`, every `LC_*`, `TERM`, `CODEX_HOME` and
 the `XDG_*` base directories, when set, and nothing else. On macOS the profile also refuses reads, writes
 and renames of a fixed list of credential stores under the reviewer's home: `.ssh`, `.aws`, `.kube`,
-`.docker`, `.config/gh`, `.config/gcloud`, `.netrc` and `.git-credentials`. A `review_scratch` entry that
+`.docker`, `.config/gh`, `.config/gcloud`, `.netrc` and `.git-credentials`. On either system the review
+stays pending, and the CLI never starts, when `HOME` is empty or a relative path, because those stores
+can't be found; an unset `HOME` falls back to the account's home. A `review_scratch` entry that
 equals, contains or lies inside one of those stores, or equals a store's parent, leaves the review
 pending. The macOS Keychain stays reachable, because denying it also breaks Codex's network connections,
 so a token kept there can still be read by a reviewer command; other readable files stay readable; and on

@@ -609,10 +609,15 @@ describe("scratch directories that resolve onto protected paths", () => {
       const { root, commit } = repository();
       const ran = recordFile();
       symlinkSync(target(root), join(root, "alias"));
-      // An empty reviewer HOME means no credential stores, so only the protected-path containment can refuse this.
-      pending(await reviewWithHome(root, commit, "", `echo ran > ${ran}`, ["alias"]), "alias");
+      pending(await reviewWithHome(root, commit, fakeHome().home, `echo ran > ${ran}`, ["alias"]), "alias");
       expect(existsSync(ran)).toBe(false);
     });
+
+  test("the filesystem root is refused by the protected paths alone, without any credential store", async () => {
+    // Every home lies under the root, so the route test above can't tell this check from the store check.
+    const { scratchOverlap } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
+    expect(scratchOverlap([{ entry: "alias", declared: "/repo/alias", resolved: "/" }], ["/repo"], ["/repo/.git"])).toEqual({ entry: "alias", resolved: "/" });
+  });
 
   darwin("a real scratch directory and a scratch symlink to a disjoint directory stay writable", async () => {
     const { root, commit } = repository();
@@ -794,6 +799,25 @@ if cat "${home}/.ssh/id_test" >/dev/null 2>&1; then echo "read ssh" >> ${rec}; e
     expect(result.exit_code).not.toBe(0);
     expect(existsSync(out)).toBe(false);
     expect(readFileSync(join(top, "o"), "utf8")).not.toContain("SECRET");
+  });
+
+  for (const home of ["", "relative/home"])
+    routed(`a HOME of ${JSON.stringify(home)} names no credential stores, so the reviewer never starts`, async () => {
+      const { root, commit } = repository();
+      const ran = recordFile();
+      pending(await reviewWithHome(root, commit, home, `echo ran > ${ran}`), "HOME");
+      expect(existsSync(ran)).toBe(false);
+    });
+
+  routed("an empty HOME inherited from the controller is refused too", async () => {
+    const { root, commit } = repository();
+    const ran = recordFile(), saved = process.env.HOME;
+    process.env.HOME = "";
+    let outcome: ReviewOutcome;
+    try { outcome = await review(root, commit, stub(`echo ran > ${ran}`, ok(commit))); }
+    finally { if (saved === undefined) delete process.env.HOME; else process.env.HOME = saved; }
+    pending(outcome, "HOME");
+    expect(existsSync(ran)).toBe(false);
   });
 
   darwin("with HOME unset, the stores of the account's home are still protected", async () => {

@@ -395,7 +395,7 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
  * of one, into a Git directory, or, through a symlink, to anywhere inside a denied path. The snapshot skips
  * a scratch entry by its declared path, not by what it points at.
  */
-function scratchOverlap(allows: { entry: string; declared: string; resolved: string }[], deny: string[], gitDirs: string[],
+export function scratchOverlap(allows: { entry: string; declared: string; resolved: string }[], deny: string[], gitDirs: string[],
   stores: string[] = []): { entry: string; resolved: string } | undefined {
   const inside = (path: string, dir: string) => path === dir || dir === "/" || path.startsWith(`${dir}/`);
   const storeParents = new Set(stores.flatMap(store => {
@@ -436,6 +436,9 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const namespace = request.boundary !== "unavailable" && pidNamespaceAvailable();
     const seatbelt = request.boundary !== "unavailable" && !namespace && seatbeltAvailable();
     if (!namespace && !seatbelt) return { status: "pending", reason: NO_BOUNDARY };
+    // An unset HOME falls back to the account's home. An empty or relative one names no credential stores to protect.
+    const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
+    if (!isAbsolute(reviewerHome)) return { status: "pending", reason: `HOME is ${reviewerHome ? "not an absolute path" : "empty"}, so the reviewer's credential stores can't be found and protected; set HOME and retry the review` };
     // Only Git's output terminator goes: a path may end in a space.
     const gitDir = git(repo, ["rev-parse", "--absolute-git-dir"]).toString().replace(/\n$/, "");
     const commonDir = git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).toString().replace(/\n$/, "");
@@ -457,12 +460,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // profile is built from these resolved paths, after no scratch allow is shown to open a protected one.
     const deny = [repo, gitDir, commonDir, ...(cloneDir ? [cloneDir] : []), ...(exportDir ? [exportDir] : [])].map(resolvedPath);
     // The fixed credential stores under the home the reviewer gets.
-    // An unset HOME falls back to the account's home; an empty one names no home and no stores.
-    const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
-    const credentials = reviewerHome
-      ? { directories: CREDENTIAL_DIRECTORIES.map(path => resolvedPath(join(reviewerHome, path))),
-          files: CREDENTIAL_FILES.map(path => resolvedPath(join(reviewerHome, path))) }
-      : { directories: [], files: [] };
+    const credentials = { directories: CREDENTIAL_DIRECTORIES.map(path => resolvedPath(join(reviewerHome, path))),
+      files: CREDENTIAL_FILES.map(path => resolvedPath(join(reviewerHome, path))) };
     // Each allow is resolved once: the overlap check and the profile see the same path.
     const allows = [...scratch.map(entry => ({ entry, declared: join(repo, entry) })),
       ...(cloneDir ? scratch.map(entry => ({ entry, declared: join(cloneDir!, entry) })) : [])]
@@ -487,7 +486,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;
     const raw = readFileSync(stdout, "utf8");
-    const attestation = request.route.model_attestation === "codex-session" ? codexSession(raw, request.env?.HOME ?? process.env.HOME ?? homedir(), request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
+    const attestation = request.route.model_attestation === "codex-session" ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
     const reply = attestation ? attestation.reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
     if (!cleanup.confirmed) {
