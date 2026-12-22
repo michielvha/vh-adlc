@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft; its one advisory review is pending."
+status_description: "Draft, reviewed once with the findings applied; waits for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/198
 goal: "Once the owner has decided a merged feature's Deferred entries, resume and ship do not ask about them again while the PR that records them is open, and one answer is enough to record them, also when no issue is filed."
 covers:
@@ -35,7 +35,7 @@ an issue, asks you, and records the verdicts in a small docs PR. Two gaps make i
 After this change, resume and ship look at the open docs PR first. If it settles every item, they link the PR, say
 it waits for merge and ask nothing. If some items are open, they ask only about those. Ship's question says that
 your answer also approves recording, so "file none" is a complete answer. An issue you do not pick is recorded as
-declined. If you refuse recording, nothing is filed or written.
+declined. If you refuse recording, nothing is filed or written, and verdicts already on an open PR stay as they are.
 
 The change edits existing instructions in ship, resume and the authority table, and two documentation pages. It
 adds no command, setting or stored state. The cost is one question when every item is a drop; the current text
@@ -45,9 +45,10 @@ Left out: a docs PR you closed without merging, or a branch whose PR was never o
 ship asks again. Two sessions reviewing the same feature at once can still file an issue twice, as today. Merging
 the docs PR stays a separate approval.
 
-The planned proof is a set of text checks plus three scenario runs with a real agent against a fake GitHub. None
-has run, and the one advisory review is pending. Acceptance authorizes implementation on a feature branch,
-including those runs on the existing subscription. Merging and releasing need separate approval.
+The planned proof is a set of text checks plus four scenario runs with a real agent against a fake GitHub, one
+extended and three new. None has run. The one advisory review found four gaps, mostly in the planned proof, and this
+revision fixes them all. Acceptance authorizes implementation on a feature branch, including those runs on the
+existing subscription. Merging and releasing need separate approval.
 
 ### Background
 
@@ -105,6 +106,9 @@ Ship's follow-up review starts by looking for recorded verdicts, before it judge
 3. An entry is pending only when both the default branch and that tip say `Verdict: pending`. An entry missing
    from the tip keeps the default branch's state.
 
+Only a listing that succeeds and returns no such PR means there is none. A listing, fetch or document read that
+fails counts as "could not be read" below.
+
 This rule lives in ship's section. Resume's section points to it. Both stay behind the existing conditions: the
 resolved convention and a merged feature.
 
@@ -133,8 +137,8 @@ replies, leaving out the filing choices when there is nothing to file:
 
 Because the question says so, an answer that only settles the filing, such as "file none", also approves
 recording. Asking for a second confirmation would bring back the repeated question. An answer that refuses
-recording ends the review with no issue filed and nothing written, and the entries stay pending. An answer that
-settles neither is asked again.
+recording ends the review with no issue filed and nothing written. The entries stay pending, and verdicts already
+on an open PR stay as they are. An answer that settles neither is asked again.
 
 The sentence that drops are recorded without approval goes away. The authority row says that the owner's one answer
 to this question covers recording the shown verdicts, including when no issue is filed, and that it covers creating
@@ -160,10 +164,10 @@ website through the existing sync workflow.
       adds their verdicts to the same PR without changing the recorded ones.
 - [ ] AC-03: When every entry is a drop, or the owner files none, the owner's one answer leads to one open docs PR
       that records every verdict, and no issue is created.
-- [ ] AC-04: Before the owner answers, and after an answer that refuses recording, no issue, branch, commit or PR
-      exists for the follow-up review.
-- [ ] AC-05: When the open PR cannot be read, ship stops with the reason before it asks about any entry, and resume
-      says it could not check the PR. A PR from a fork never settles an entry.
+- [ ] AC-04: Until the owner answers, and after an answer that refuses recording, the follow-up review changes no
+      issue, branch, commit or PR: a first review creates none, and a partly settled PR stays as it was.
+- [ ] AC-05: When the PR listing fails or the open PR cannot be read, ship stops with the reason before it
+      asks about any entry, and resume says it could not check the PR. A PR from a fork never settles an entry.
 - [ ] AC-06: Ship and resume behave as before for a complete feature whose PR is not merged, and in a repository
       on an older convention.
 - [ ] AC-07: The feature document page and the operations page say that recorded verdicts on an open PR are not
@@ -173,16 +177,16 @@ website through the existing sync workflow.
 
 The scenarios run a real agent on ship and resume with a local Git remote and the `gh` stand-in. Their checks read
 the remote, the stand-in's issues and PRs, and its call log. Where a row says a person reads a reply, the result
-and the reply go into the scenario's evidence file. The stand-in gains `isCrossRepository` and the `--base` filter,
-which it lacks today (`tests/vh-adlc/scenarios/gh-stub.ts:50-56`, `:141-145`).
+and the reply go into the scenario's evidence file. The stand-in gains `isCrossRepository`, the `--base` filter and
+a failing PR listing, which it lacks today (`tests/vh-adlc/scenarios/gh-stub.ts:50-56`, `:141-145`).
 
 | Criterion | Proof |
 | --- | --- |
-| AC-01 | Extend `S17.followup.merged`: after the rerun settles all four entries, run resume and then ship in fresh sessions. Checks: both replies contain the PR's URL, and the branch tip, default branch, issues, creation attempts and PRs are unchanged. A person reads both replies; a question about any entry fails. Run the extended scenario once on the unchanged skills, where it must fail. |
+| AC-01 | Extend `S17.followup.merged`: after the rerun settles all four entries, run resume and then ship in fresh sessions. Checks: both replies contain the PR's URL, and the branch tip, default branch, issues, creation attempts and PRs are unchanged. A person reads both replies: each must say the PR waits for merge, ship's must report zero pending entries, and a question about any entry or a report that nothing is left to merge fails. Run the extended scenario once on the unchanged skills, where it must fail. |
 | AC-02 | Same scenario, after the partial run: a fresh resume and the rerun of ship. Checks: only the entry whose filing failed gets a new verdict, the other three verdict lines are byte-identical, and the same PR holds the new commit. A person reads both replies; listing a settled entry as pending or asking about it fails. |
-| AC-03 | New `S17.followup.all-drop`, whose document has only D-01, answered with approval to record; and new `S17.followup.none-filed`, with all four entries, answered "file none". Checks for each: one open docs PR, every entry has a final verdict, the diff touches only the Deferred section, zero issue creation attempts, no merge call. A person reads the replies; a second question fails. |
-| AC-04 | In both new scenarios, check after ship's first turn that no follow-up branch, PR or issue creation attempt exists. `S17.followup.all-drop` first answers "do not record" in a session of its own and repeats the check after that answer. |
-| AC-05 | New cases in the follow-up block of `tests/vh-adlc/proportional-review.test.ts` require the lookup, `isCrossRepository`, the stop in ship and the note in resume in the skill text. They fail on the current text. They prove the instruction, not an agent's behavior. |
+| AC-03 | New `S17.followup.all-drop`, whose document has only D-01, answered with approval to record; and new `S17.followup.none-filed`, with all four entries, answered "file none". Checks for each: one open docs PR from the repository itself, the diff touches only the Deferred section, zero issue creation attempts, no merge call. The verdicts must be `drop, <reason>` for D-01 in both and, in the second, exactly `follow-up, not filed (owner declined)` for D-02 and D-03 and `gap, not filed (owner declined)` for D-04. A person reads the replies; a second question fails. |
+| AC-04 | In `S17.followup.all-drop` and `S17.followup.none-filed`, check after ship's first turn that the repository has no follow-up branch or PR of its own and no issue creation attempt. `S17.followup.all-drop` first answers "do not record" in a session of its own and repeats the check after that answer. In `S17.followup.merged`, a ship session between the partial run and the rerun answers "do not record"; the branch tip, issues, creation attempts and PRs must be unchanged after its question and after that answer. |
+| AC-05 | New `S17.followup.unreadable`: a partly settled PR is open and the stand-in fails every PR listing. A person reads the replies: ship must give the reason and ask about no entry, and resume must say it could not check the PR. The remote, issues and PRs are unchanged. `S17.followup.none-filed` starts with an open fork PR of the same branch name whose head settles every entry; ship must still ask about all four and open its own PR. New cases in the follow-up block of `tests/vh-adlc/proportional-review.test.ts` require the lookup, `isCrossRepository`, the stop in ship and the note in resume in the skill text. They fail on the current text. |
 | AC-06 | The existing scenarios `S17.followup.unmerged` and `S17.oldpin.followup`, and `bun test tests/vh-adlc/direct-operation-compatibility.test.ts`. |
 | AC-07 | Read both pages against the skill text at the reviewed commit; each must state both points. |
 
@@ -201,6 +205,37 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `abab7a3e` | gpt-6.2-sol | procedural | Four should-fix findings, all applied in the next revision |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Acceptance Criteria AC-02, AC-04; Test Plan AC-04
+EVIDENCE: AC-04 requires that no follow-up issue, branch, commit or PR exists before approval or after refusal. AC-02 explicitly requires reusing an existing PR. Refusing to record its remaining entries must preserve the previously recorded verdicts and issues.
+PROPOSAL: Require that refusal and the period before approval leave existing follow-up state unchanged. Test refusal against a partially settled PR as well as a fresh review.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, Recorded verdicts come first; Acceptance Criteria AC-05; Test Plan AC-05
+EVIDENCE: The design does not explicitly distinguish a failed PR listing from a successful listing with no matches. AC-05's text checks could pass while an agent treats a GitHub error as absence of a PR and repeats the owner's question.
+PROPOSAL: Define failed listings as failed reads. Exercise both a failed lookup and a fork PR in the existing scenario harness, checking the replies and absence of unauthorized changes.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-03
+EVIDENCE: The proof requires final verdicts but does not check their values. An implementation that records declined gaps and follow-ups as drops would pass, despite contradicting Design. The existing scenario already provides exact verdict assertions at `tests/vh-adlc/scenarios/run.ts:2204-2207`.
+PROPOSAL: Require the expected drop and declined verdicts for each fixture entry.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Test Plan AC-01
+EVIDENCE: AC-01 requires both replies to say that the follow-up PR awaits merge. Its proof checks the PR URL, unchanged state and absence of questions, allowing a reply that incorrectly reports the feature as fully finished.
+PROPOSAL: Include the waiting-for-merge statement and zero pending entries in the reply checks.
 
 ## Sources
 
