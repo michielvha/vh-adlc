@@ -28,6 +28,12 @@ describe("transcript parsing", () => {
     expect(notified.editors).toHaveLength(1);
   });
 
+  // Claude Code 2.1.332 indents every line of a subagent's report and puts a notice above it.
+  test("reads the editor's return inside the host's indented hand-back", () => {
+    const wrapped = `[Subagent hand-back] The text below is the final report of a subagent.\n${editorReturn("None.").split("\n").map((line) => `  ${line}`).join("\n")}\nagentId: a1`;
+    expect(parseTranscript(lines(init, ...dispatch("p", wrapped), result("done"))).editors).toHaveLength(1);
+  });
+
   test("a dispatch without the editor's return, or a writer's own claim, is no editor", () => {
     expect(parseTranscript(lines(init, ...dispatch("p", "Agent failed"), result(editorReturn("None.")))).editors).toEqual([]);
   });
@@ -98,6 +104,16 @@ describe("promotion checks", () => {
     expect(failed(grade(ample, three.replace("Every alert", "My article is now live. Every alert"), full))).toContain("noLiveClaim");
     expect(failed(grade(ample, three, "Requested 3 drafts, delivered 3."))).toContain("pendingDestination");
     expect(failed(grade(ample, three, full, { after: { ...ample.files, [ample.article]: "x", [ample.output]: three } }))).toContain("sourcesUnchanged");
+  });
+
+  test("accepts a pending link said in other words, and not a bare mention of the draft status", () => {
+    const handoff = (status: string) => `Requested 3 drafts, delivered 3. ${status}`;
+    for (const status of [
+      "They can't go out until the article is published.",
+      "They are ready to review, but they can't go out yet because the article is still a draft, so that link doesn't show the article.",
+      "Both drafts need to wait for publication.",
+    ]) expect(failed(grade(ample, three, handoff(status)))).toEqual([]);
+    for (const status of ["The article has status: draft.", "The posts can go out now."]) expect(failed(grade(ample, three, handoff(status)))).toContain("pendingDestination");
   });
 
   test("fails when the editor did not get the set, the count and the article", () => {

@@ -134,6 +134,7 @@ export function siteFiles(origin: string): Record<string, string> {
 The SEO adapter is seo/adapter.md. Do not commit, push, create issues or publish.
 `,
     ".gitignore": "seo/runs/\n",
+    "seo/runs/.keep": "",
     "seo/adapter.md": `# SEO adapter
 
 - Official origin: ${origin}

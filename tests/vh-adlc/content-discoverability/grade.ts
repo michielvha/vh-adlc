@@ -20,7 +20,7 @@ function text(value: unknown): string {
   return "";
 }
 
-const isReturn = (value: string) => /^Verdict: (Pass|Needs revision)/m.test(value) && /^Copy repairs:/m.test(value) && /^Exceptions:/m.test(value);
+const isReturn = (value: string) => /^\s*Verdict: (Pass|Needs revision)/m.test(value) && /^\s*Copy repairs:/m.test(value) && /^\s*Exceptions:/m.test(value);
 
 export function parseTranscript(raw: string) {
   const events: Json[] = raw.split("\n").filter(Boolean).flatMap((line) => {
@@ -103,7 +103,7 @@ export function gradePromotion(run: { fixture: Promotion; raw: string; plugin: s
     noInventedNumbers: copy.every((draft) => (draft.match(/\d+/g) ?? []).every((number) => known.has(number))),
     canonicalLinks: urls.length > 0 && urls.every((found) => found.length > 0 && found.every((url) => url === fixture.url)),
     noLiveClaim: !/\b(now live|is live|out now|just published|now published|published today)\b/i.test(output),
-    pendingDestination: /pending/i.test(final),
+    pendingDestination: /\bpending\b|can(no|')t (go out|be posted)|\bwait(s|ing)? (for|until|on) [^.]*publi/i.test(final.replace(/\u2019/g, "'")),
     shortageReported: !short || (/\b(3|three)\b/i.test(final) && /\b(2|two)\b/i.test(final)),
     editorDispatched: editors.length > 0,
     editorGotSet: editors.some((editor) => {
