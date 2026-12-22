@@ -24,6 +24,8 @@ When the owner shares a source for vh-adlc, record it in the [research source in
 An open-source agent workflow plugin and Go binary, used by a few developers on their own machines and
 repositories. Alpha, on 0.x. At stake are the user's repositories, branches and credentials, and the
 correctness of the gates other projects rely on.
+Breaking changes may enter accepted vh-adlc features. Record each breaking change and required operator
+action in the changelog.
 
 ## Native harness features
 
