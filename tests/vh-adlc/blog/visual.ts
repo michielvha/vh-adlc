@@ -250,17 +250,21 @@ const attrValue = (tag: string, name: string) => {
   const found = [...tag.replace(/^<\w+/, "").matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
   return found ? (found[2] ?? found[3] ?? found[4] ?? "") : null;
 };
-/** A comment or a whole tag, so markup inside a comment or a quoted attribute is not taken for a tag of its own. */
-const MARKUP = /<!--[\s\S]*?-->|<(\/?[a-z][\w-]*)(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
+/**
+ * A comment or a whole tag, so markup inside a comment or a quoted attribute is not taken for a tag of its own.
+ * As in HTML, `--!>` closes a comment too, `<!-->` is an empty one, and an unclosed one runs to the end.
+ */
+const MARKUP = /<!--(?:-?>|[\s\S]*?(?:--!?>|$))|<(\/?[a-z][\w-]*)(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
 /** The opening tags with one of these names. */
 const tags = (text: string, ...names: string[]) => [...text.matchAll(MARKUP)].filter((m) => names.includes(m[1]?.toLowerCase())).map((m) => m[0]);
 /** The text of a figure's caption, or null when it has none. */
 function captionText(text: string): string | null {
   const found = [...text.matchAll(MARKUP)];
   const open = found.findIndex((m) => m[1]?.toLowerCase() === "figcaption");
-  const close = found.find((m, n) => n > open && m[1]?.toLowerCase() === "/figcaption");
-  if (open < 0 || !close) return null;
-  return fold(text.slice(found[open].index + found[open][0].length, close.index).replace(MARKUP, ""));
+  const close = found.findIndex((m, n) => n > open && m[1]?.toLowerCase() === "/figcaption");
+  if (open < 0 || close < 0) return null;
+  // The text between one comment or tag and the next, from the opening tag to the closing one.
+  return fold(found.slice(open, close).map((m, n) => text.slice(m.index + m[0].length, found[open + n + 1].index)).join(""));
 }
 
 /** Every source in declared image markup, with srcset split and descriptors dropped. */

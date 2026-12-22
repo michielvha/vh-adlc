@@ -116,6 +116,16 @@ describe("F-03: alt text of figures with several images", () => {
     expect(added(figure(`<picture>\n<source srcset="asset-1.webp 2x">\n${first}\n</picture>`))).toBe(true);
   });
 
+  test("a comment, nested, unclosed or closed in an unusual way, is no caption", () => {
+    const first = '<img src="asset-1.png" alt="First">';
+    for (const comment of ["<!-- later", "<!-- <!-- later -->", "<!-- a --><!-- later", "<!-- later --!>", "<!-->", "<!--->"]) {
+      expect(`${comment}: ${added(figure(first, comment))}`).toBe(`${comment}: false`);
+    }
+    for (const caption of ["<!-- note -->The screen", "The <!-- a --!>screen", "<!-->The screen", "<!-- <!-- a -->The screen"]) {
+      expect(`${caption}: ${added(figure(first, caption))}`).toBe(`${caption}: true`);
+    }
+  });
+
   test("the judged excerpt shows each image's alt text", () => {
     const article = figure('<img src="asset-1.png" alt="First">\n<img src="asset-2.png" alt="Second">');
     const excerpt = visual.judgedExcerpts({ id: "x", handoff: "", article, editors: [] });
