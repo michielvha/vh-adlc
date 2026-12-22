@@ -92,6 +92,34 @@ PROPOSAL: Match complete HTML attribute names and add a regression for the secon
 Dispositions: all three are fixed in the commit that stores this review, each with a test case seen failing at `c7ec159c`
 (3 tests failed). The required test command then gives 71 pass, 0 fail, and the typecheck reports no errors.
 
+### R-2
+
+Target: `2968339c5dcd6d4eaa825a3e70fce146beb8f166`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-03-19-01a29bea-ff52-7081-8111-2ed6dc92d028.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `tests/vh-adlc/blog/visual.ts:154-157`, R-64 F-01  
+EVIDENCE: An ordered list followed by a blank line and a paragraph indented two spaces renders as a separate paragraph in Bun's Markdown renderer. Both treatment-placement predicates incorrectly reject a figure between that paragraph and another body paragraph.  
+PROPOSAL: Track the indentation required by the actual list marker and add a regression for this valid placement.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:218-223`, R-64 F-03  
+EVIDENCE: A figure with one correctly described image and a second image containing `title='alt="Second"'` passes `addedImagesDescribed`. The attribute matcher mistakes text inside the title for an actual alt attribute.  
+PROPOSAL: Parse attribute boundaries with awareness of quoted values and add a regression for the missing alt attribute.
+```
+
+Dispositions: both are fixed in the commit that stores this review, each with a test case seen failing at `2968339c`
+(2 tests failed). A list keeps later paragraphs only from the column its item's text starts at, and attributes are read one
+by one with their quoted values. The required test command then gives 71 pass, 0 fail, and the typecheck reports no errors.
+
 ## State
 
 Review pending.

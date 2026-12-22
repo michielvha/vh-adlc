@@ -47,6 +47,8 @@ describe("F-01: body words and treatment placement", () => {
     expect(placed("Before text.", "After text.")).toEqual([true, true]);
     expect(placed("Before text\n2024. was the year.", "After text.")).toEqual([true, true]);
     expect(placed("- Before item.\n\nBefore text.", "After text.")).toEqual([true, true]);
+    expect(placed("1. Before item.\n\n  Before text, indented less than the item's.", "After text.")).toEqual([true, true]);
+    expect(placed("1. Before item.\n   - Nested item.\n\n   Its second paragraph.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.", "1. After item.")).toEqual([false, false]);
     expect(placed("- Before item\non a second line.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
@@ -80,6 +82,8 @@ describe("F-03: alt text of figures with several images", () => {
     expect(added(figure(`${first}\n<img src="asset-2.png">`))).toBe(false);
     expect(added(figure(`${first}\n<img src="asset-2.png" alt=" ">`))).toBe(false);
     expect(added(figure(`${first}\n<img src="asset-2.png" data-alt="Second">`))).toBe(false);
+    expect(added(figure(`${first}\n<img src="asset-2.png" title='alt="Second"'>`))).toBe(false);
+    expect(added(figure(`${first}\n<img src="asset-2.png" title='"' alt="Plans > 2">`))).toBe(true);
     expect(added(figure(first, ""))).toBe(false);
     expect(added(figure(`<picture>\n<source srcset="asset-1.webp 2x">\n${first}\n</picture>`))).toBe(true);
   });

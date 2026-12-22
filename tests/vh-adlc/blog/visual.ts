@@ -110,6 +110,13 @@ const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
 /** The items that can start a list right under a paragraph line; "2024. was" there is wrapped text. */
 const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])[ \t]/;
 
+const indent = (line: string) => line.replace(/\t/g, "    ").search(/\S|$/);
+/** The indentation a list item's later paragraphs need: the column its text starts at. */
+function itemIndent(line: string): number {
+  const [, marker, gap] = line.replace(/\t/g, "    ").match(/^(\s*(?:[-*+]|\d{1,9}[.)]))( *)/) ?? ["", "", ""];
+  return marker.length + (gap.length >= 1 && gap.length <= 4 ? gap.length : 1);
+}
+
 /** Splits an article into blocks; body prose is paragraph and list text outside every other block. */
 export function blocks(article: string): Block[] {
   // Lines keep any trailing \r, so a changed line ending changes the compared text.
@@ -117,7 +124,8 @@ export function blocks(article: string): Block[] {
   const bare = (l: string) => l.replace(/\r$/, "");
   const out: Block[] = [];
   let i = 0;
-  let list = false;
+  // The indentation that keeps a new block inside the current list; 0 outside a list.
+  let list = 0;
   if (bare(lines[0] ?? "") === "---") {
     const end = lines.findIndex((l, n) => n > 0 && bare(l) === "---");
     if (end > 0) {
@@ -134,6 +142,7 @@ export function blocks(article: string): Block[] {
   while (i < lines.length) {
     const line = lines[i];
     const previous = out.at(-1);
+    if (line.trim() && previous?.kind !== "prose" && indent(line) < list) list = 0;
     const fence = line.match(/^\s*(```+|~~~+)/);
     if (fence) take("code", (l, n) => n > 0 && l.trim().startsWith(fence[1]));
     else if (FIGURE_OPEN.test(line)) take("figure", (l) => FIGURE_CLOSE.test(l));
@@ -150,10 +159,8 @@ export function blocks(article: string): Block[] {
       i++;
     } else {
       const rule = RULE.test(line);
-      const continues = previous?.kind === "prose" && !RULE.test(previous.lines[0]);
-      if (rule) list = false;
-      else if ((previous?.paragraph ? LIST_AFTER_TEXT : LIST_ITEM).test(line)) list = true;
-      else if (!continues) list = list && /^(?: {2}|\t)/.test(line);
+      if (rule) list = 0;
+      else if ((previous?.paragraph ? LIST_AFTER_TEXT : LIST_ITEM).test(line) && (!list || indent(line) < list)) list = itemIndent(line);
       out.push({ kind: "prose", lines: [line], ...(rule || list ? {} : { paragraph: true as const }) });
       i++;
     }
@@ -215,17 +222,20 @@ export function skeleton(article: string): string {
 
 const TOKEN = /[^\s"'()<>,]+\.(png|jpe?g|gif|webp|avif|svg)(?=[?#\s"'()<>,]|$)/gi;
 
-const attr = (tag: string, name: string) => tag.match(new RegExp(`(?<![\\w:.-])${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
+const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+/** An attribute's value, or null when the tag does not have it. */
 const attrValue = (tag: string, name: string) => {
-  const m = attr(tag, name);
-  return m ? (m[2] ?? m[3] ?? "") : null;
+  const found = [...tag.replace(/^<\w+/, "").matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
+  return found ? (found[2] ?? found[3] ?? found[4] ?? "") : null;
 };
+/** Matches whole tags; a `>` inside a quoted value does not end one. */
+const tags = (text: string, names: string) => text.match(new RegExp(`<(?:${names})\\b(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi")) ?? [];
 
 /** Every source in declared image markup, with srcset split and descriptors dropped. */
 export function declaredSources(article: string): string[] {
   const sources: string[] = [];
   for (const figure of blocks(article).filter((b) => b.kind === "figure")) {
-    for (const tag of figure.lines.join("\n").match(/<(img|source)\b[^>]*>/gi) ?? []) {
+    for (const tag of tags(figure.lines.join("\n"), "img|source")) {
       const src = attrValue(tag, "src");
       if (src !== null) sources.push(src);
       const srcset = attrValue(tag, "srcset");
@@ -289,7 +299,7 @@ export type Figure = { sources: string[]; alt: string | null; caption: string | 
 export function figures(article: string): Figure[] {
   return blocks(article).filter((b) => b.kind === "figure").map((b) => {
     const text = b.lines.join("\n");
-    const alts = (text.match(/<img\b[^>]*>/gi) ?? []).map((img) => attrValue(img, "alt")?.trim() ?? "");
+    const alts = tags(text, "img").map((img) => attrValue(img, "alt")?.trim() ?? "");
     const caption = text.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i)?.[1];
     return { sources: declaredSources(text), alt: alts.length && alts.every(Boolean) ? alts.join(" | ") : null, caption: caption === undefined ? null : fold(caption.replace(/<[^>]+>/g, "")) };
   });
