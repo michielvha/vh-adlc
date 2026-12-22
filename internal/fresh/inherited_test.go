@@ -1,11 +1,18 @@
 package fresh
 
 import (
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/michielvha/vh-adlc/internal/gitcmd"
 	"github.com/michielvha/vh-adlc/internal/report"
+	"github.com/michielvha/vh-adlc/internal/rules"
+	"github.com/michielvha/vh-adlc/internal/testrepo"
 )
 
 // lines returns ten numbered lines with the given ones replaced, so two edits
@@ -229,4 +236,138 @@ func TestReviewedCommitOnDefaultBranch(t *testing.T) {
 	f.repo.Commit("edit on main")
 	f.repo.Git("push", "-q", "origin", "main")
 	wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+}
+
+// Without a usable merge every change counts and the answer still comes.
+func TestMergeUnavailable(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, script := range map[string]string{
+		"git older than 2.38": "for a; do [ \"$a\" = --version ] && echo 'git version 2.37.9' && exit 0; done\n",
+		"merge-tree fails":    "for a; do [ \"$a\" = merge-tree ] && exit 128; done\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := diverged(t)
+			f.merge("main")
+			bin := t.TempDir()
+			if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"exec '"+git+"' \"$@\"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+		})
+	}
+	t.Run("no temporary directory", func(t *testing.T) {
+		f := diverged(t)
+		f.merge("main")
+		t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+		wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+	})
+	t.Run("several merge bases", func(t *testing.T) {
+		f := diverged(t)
+		shared, oldMain := f.repo.Git("rev-parse", "HEAD"), f.repo.Git("rev-parse", "main")
+		f.repo.Write("notes.txt", "uncovered\n")
+		reviewed := f.repo.Commit("later feature work")
+		f.review("R-3", rules.KindImplementation, reviewed[:7])
+		f.repo.Commit("record the later review")
+		f.repo.Git("switch", "-q", "main")
+		f.repo.Git("merge", "-q", "--no-ff", "-m", "merge part of feat", shared)
+		f.repo.Git("push", "-q", "origin", "main")
+		f.repo.Git("switch", "-q", "feat")
+		f.merge(oldMain)
+		if bases := f.repo.Git("merge-base", "--all", "HEAD", "main"); !strings.Contains(bases, "\n") {
+			t.Fatalf("merge bases = %q, want two", bases)
+		}
+		wantPaths(t, f, []string{bothPath, mainPath}, []string{})
+	})
+}
+
+// The comparison writes nothing to the repository, removes its scratch and
+// runs no command the host configured.
+func TestMergeLeavesNoTrace(t *testing.T) {
+	t.Run("read-only objects", func(t *testing.T) {
+		f := diverged(t)
+		f.merge("main")
+		// HEAD also holds the review records and this commit, so the clean merge
+		// is a tree the repository does not have yet.
+		f.repo.Write("src/a.go", "package a // later\n")
+		f.repo.Commit("feature work after the merge")
+		objects := filepath.Join(f.repo.Dir, ".git", "objects")
+		before := tree(t, objects)
+		chmodDirs(t, objects, 0o555)
+		t.Cleanup(func() { chmodDirs(t, objects, 0o755) })
+		scratch := t.TempDir()
+		t.Setenv("TMPDIR", scratch)
+		wantPaths(t, f, []string{"src/a.go"}, []string{bothPath, mainPath})
+		if after := tree(t, objects); !slices.Equal(before, after) {
+			t.Fatalf("objects changed from %q to %q", before, after)
+		}
+		if left := tree(t, scratch); len(left) != 0 {
+			t.Fatalf("scratch left behind: %q", left)
+		}
+	})
+	// Both cases name the path both sides changed, the only one whose content
+	// Git has to merge. The driver's name holds "=", which would split a plain
+	// -c override.
+	for name, c := range map[string]struct {
+		attribute, key string
+		counts         bool
+	}{
+		"host merge driver": {attribute: "merge=a=b", key: "merge.a=b.driver", counts: true},
+		"host clean filter": {attribute: "filter=mark", key: "filter.mark.clean"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := diverged(t)
+			f.merge("main")
+			// Configured after the merge, so only the comparison could run it.
+			marker := filepath.Join(t.TempDir(), "ran")
+			f.repo.Git("config", c.key, "touch '"+marker+"'; cat")
+			f.repo.Git("config", "merge.renormalize", "true")
+			f.repo.Write(".git/info/attributes", bothPath+" "+c.attribute+"\n")
+			// Called directly: git status, which Compute also runs, may use a
+			// clean filter on its own.
+			cmp := &computer{
+				ctx: t.Context(), g: gitcmd.Git{Dir: f.repo.Dir, Env: testrepo.Env(f.repo.Home)},
+				head: f.repo.Git("rev-parse", "HEAD"), branch: f.repo.Git("rev-parse", "main"),
+			}
+			paths, ok := cmp.offCleanMerge(f.repo.Git("rev-parse", "HEAD^1^1"))
+			if !ok || slices.Contains(paths, bothPath) != c.counts {
+				t.Errorf("paths = %q, %v, want %s among them: %v", paths, ok, bothPath, c.counts)
+			}
+			if _, err := os.Stat(marker); err == nil {
+				t.Error("a command configured on the host ran")
+			}
+		})
+	}
+}
+
+// tree lists every file under dir.
+func tree(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(dir, func(p string, _ fs.DirEntry, err error) error {
+		if p != dir {
+			out = append(out, p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func chmodDirs(t *testing.T, dir string, mode fs.FileMode) {
+	t.Helper()
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() {
+			return err
+		}
+		return os.Chmod(p, mode)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
