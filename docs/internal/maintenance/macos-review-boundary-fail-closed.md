@@ -19,7 +19,8 @@ new exception, and nothing more a reviewer can read or write. Linux cleanup is u
 the output are optional fields: `unattributed` on an unconfirmed cleanup result, and `thread_id` on a
 `ready` outcome of a `codex-session` route.
 
-Task base: `a670e7554028fa50d1a1b449dc8fafd3a1d385e1`
+Task base: `a670e7554028fa50d1a1b449dc8fafd3a1d385e1`. Main at `64899672` was merged in later, so
+`git diff 64899672...HEAD` shows this task's changes alone.
 
 Affected paths:
 
@@ -55,7 +56,8 @@ Required checks, on macOS outside any sandbox: `bun test tests/vh-adlc/triage/ow
 tests/vh-adlc/loop/owned-process.test.ts tests/vh-adlc/loop/review-route.test.ts
 tests/vh-adlc/loop/run-review-script.test.ts tests/vh-adlc/loop/cli.test.ts tests/vh-adlc/loop/lenses.test.ts
 tests/vh-adlc/loop/review-scope.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes, the docs-drift
-and docs-impact typechecks pass, and hosted CI passes on the pushed commit, Linux checker included.
+and docs-impact typechecks pass, and hosted CI passes, Linux checker included, on the last commit that changes
+more than this record.
 
 ## Evidence
 
@@ -84,6 +86,16 @@ The first version of the refused-scan test denied all of `process-info*`. That c
 "BUG IN LIBDISPATCH: Unable to get the unique pid", and each crash left a `curl` upload behind. The same
 profile crashes Bun with the task base's cleanup code too, so the cleanup change is not the cause. The test now
 denies only `process-info-listpids` and turns Bun's crash upload off.
+
+Hosted CI at `c039f7c4` failed one new macOS test. GitHub's runner shows the environment of `/bin/sleep`, so
+cleanup found and stopped a process the test expected to survive. `8b91e4c1` makes the test check that cleanup
+is confirmed only when that process is gone; against the task base's cleanup code it still fails.
+
+At `67f0ad14696546e6eb063e1706f40c8af1225bbf`, which merges main, the required local files gave 266 pass, 5 skip,
+0 fail. [Hosted CI](https://github.com/michielvha/vh-adlc/actions/runs/50977355629) passed every job on that
+commit: 1501 pass, 2 skip on macOS and 5168 pass, 34 skip on Linux. The macOS job ran the four macOS cleanup
+tests; the Linux job ran the marker and PID namespace cleanup tests, the `HOME`, index and session-log tests and
+the script tests. The review-route tests that need `sandbox-exec` run only locally, outside any sandbox.
 
 Three boundary tests changed their expectation from `ready` to pending: their late writer is still running when
 the review ends, which cleanup can now see. They still prove that the write is refused. The five skips in
@@ -135,4 +147,4 @@ runs under Evidence and hosted CI.
 
 ## State
 
-Active: independent review pending.
+Active: R-1's findings are applied; the independent re-review is pending.
