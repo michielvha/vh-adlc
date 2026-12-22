@@ -14,6 +14,8 @@
 //                                  --docs-revision <sha> --binary <path> --plugin-pin <pin> [--timeout-ms <n>]
 //   bun scripts/loop/cli.ts review-scope --repo <dir> --document <doc> --commit <sha>
 //
+// --docs-revision takes a conventions source: a bare SHA of vhco-pro/docs, or <owner>/<repo>@<sha>.
+//
 // `route` prints the role and route an operation runs on. `review` runs a reviewer role's command
 // route and prints its outcome; for a host route it prints the route and runs nothing, because the
 // host dispatches its own reviewer. `review-scope` prints the scope of a spec review at the commit: the
@@ -24,7 +26,7 @@ import { join } from "node:path";
 import { loadLoopSettings, loadLoopSettingsAt, routeFor, type LoopOperation } from "./settings";
 import { reviewBoundaryAvailable, runReviewRoute } from "./review-route";
 import { contextReport, loopContext, type LoopContext } from "./procedure";
-import { cacheReviewPages, docsCache } from "./pages";
+import { cacheReviewPages, docsCache, sourceName } from "./pages";
 import { applicableRungs, deferredRungs, featureDelta, mayAdvance, RUNG_STAGES, runRungs, type RungStage } from "./rungs";
 import { ciReport, conventionSupportsSkipPaths, deliveryVerdict, repositoryVisibility, skipMarker } from "./delivery";
 import { claim, isolation } from "./claim";
@@ -63,7 +65,7 @@ export function reviewPrompt(input: { repository: string; document: string; comm
 - Document: ${input.document}
 - Commit: ${input.commit}
 - Review kind: ${input.kind}
-- vhco-pro/docs revision: ${input.docsRevision}
+- Conventions source: ${sourceName(input.docsRevision)}
 - vh-adlc binary: ${input.binary}
 - Plugin pin: ${input.pluginPin}
 ${scopeLines(input.scope)}${input.recheck ? `- Re-check: ${input.recheck.criteria.join(", ")}, changed since ${input.recheck.since}\n` : ""}
@@ -227,8 +229,9 @@ export async function main(argv: string[]): Promise<number> {
     const document = need(options, "document"), commit = need(options, "commit");
     // The reviewer reads every routed page from the cache and may not be able to fetch one itself.
     const pages = cacheReviewPages({ repo, commit, revision: need(options, "docs-revision"), binary: need(options, "binary"), pluginPin: need(options, "plugin-pin") });
-    if (pages.missing.length) {
-      console.log(JSON.stringify({ role: route.role, status: "pending", reason: `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})` }));
+    if (pages.reason) {
+      const reason = pages.missing.length ? `convention pages the reviewer reads could not be cached: ${pages.missing.join(", ")} (${pages.reason})` : `the conventions source could not be confirmed: ${pages.reason}`;
+      console.log(JSON.stringify({ role: route.role, status: "pending", reason }));
       return 3;
     }
     const prompt = reviewPrompt({ repository: kind === "spec" ? "the current directory, a read-only export of the commit" : "the current directory, a private clone of the reviewed commit",

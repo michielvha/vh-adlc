@@ -12,9 +12,29 @@ const LINK = /\]\(\s*<?([^\s()<>]+)>?(?:\s+"[^"]*")?\s*\)/g;
 /** Every reviewer starts with the feature-document standard, and reads the revision's own AGENTS.md. */
 const BASE = ["AGENTS.md", "conventions/feature-documents.md"];
 
-export function docsCache(revision: string): string {
+const DEFAULT_REPOSITORY = "vhco-pro/docs";
+
+/** A conventions source as operations write it (references/loop.md): `<owner>/<repo>@<sha>`, or a bare SHA for
+ *  vhco-pro/docs. GitHub ignores case in names, so the repository is compared and cached in lowercase. */
+function conventionsSource(source: string): { repository: string; revision: string } {
+  const at = source.lastIndexOf("@");
+  return at < 0 ? { repository: DEFAULT_REPOSITORY, revision: source } : { repository: source.slice(0, at).toLowerCase(), revision: source.slice(at + 1) };
+}
+
+/** The source with its repository always written out, for prompts and messages. */
+export function sourceName(source: string): string {
+  const { repository, revision } = conventionsSource(source);
+  return `${repository}@${revision}`;
+}
+
+/** The binary's cache directory for a conventions source. */
+export function docsCache(source: string): string {
+  const { repository, revision } = conventionsSource(source);
+  // Owner, repository and SHA become path components, so nothing may step out of its place.
+  if (source.includes("@") && !/^[a-z0-9-]+\/(?!\.{1,2}@)[a-z0-9._-]+@[A-Za-z0-9]+$/.test(`${repository}@${revision}`))
+    throw Error(`${source} is not a conventions source; write <owner>/<repo>@<sha>, or a bare SHA for ${DEFAULT_REPOSITORY}`);
   const base = process.platform === "darwin" ? join(homedir(), "Library", "Caches") : (process.env.XDG_CACHE_HOME?.trim() || join(homedir(), ".cache"));
-  return join(base, "vh-adlc", "docs", revision);
+  return repository === DEFAULT_REPOSITORY ? join(base, "vh-adlc", "docs", revision) : join(base, "vh-adlc", "sources", repository, revision);
 }
 
 function committed(repo: string, commit: string, path: string): string {
@@ -58,18 +78,21 @@ export function reviewPages(repo: string, commit: string, revision: string): str
   return [...new Set([...BASE, ...routed(committed(repo, commit, "AGENTS.md")), ...fromDocs, ...fromRoots])].sort();
 }
 
-/** Caches every review page at `revision`; returns the pages still missing afterwards. */
+/** Caches every review page of the conventions source `revision` names. The checkout decides the source, so the
+ *  binary is asked even when every page is cached, and `reason` says why the review cannot start: another
+ *  source, or the pages still missing. */
 export function cacheReviewPages(input: { repo: string; commit: string; revision: string; binary: string; pluginPin: string }): { pages: string[]; missing: string[]; reason?: string } {
   const missingNow = (pages: string[]) => pages.filter(page => !readablePage(docsCache(input.revision), page));
   let pages = reviewPages(input.repo, input.commit, input.revision);
-  if (missingNow(pages).length === 0) return { pages, missing: [] };
   const fetch = (wanted: string[]) => {
     const run = Bun.spawnSync([input.binary, "knowledge", "--repo", input.repo, "--plugin-pin", input.pluginPin, ...wanted.flatMap(page => ["--page", page])],
       { cwd: input.repo, stdout: "pipe", stderr: "pipe" });
-    let answer: { result?: string; knowledge?: { revision?: string } | null } = {};
+    let answer: { result?: string; knowledge?: { revision?: string; conventions_repository?: string } | null } = {};
     try { answer = JSON.parse(run.stdout.toString()); } catch { /* reported below */ }
     if (answer.result !== "answered") return `vh-adlc knowledge did not answer (${answer.result ?? `exit ${run.exitCode}`})`;
-    if (answer.knowledge?.revision !== input.revision) return `vh-adlc knowledge resolved revision ${answer.knowledge?.revision ?? "none"}, not the dispatched ${input.revision}`;
+    // A binary older than declared sources names no repository and reads vhco-pro/docs only.
+    const resolved = `${answer.knowledge?.conventions_repository ?? DEFAULT_REPOSITORY}@${answer.knowledge?.revision ?? "none"}`;
+    if (resolved !== sourceName(input.revision)) return `vh-adlc knowledge resolved ${resolved}, not the dispatched ${sourceName(input.revision)}`;
     return undefined;
   };
   let reason = fetch(missingNow(pages));
