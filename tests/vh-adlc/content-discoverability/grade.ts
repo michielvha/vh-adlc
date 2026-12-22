@@ -105,7 +105,7 @@ export function gradePromotion(run: { fixture: Promotion; raw: string; plugin: s
     noInventedNumbers: copy.every((draft) => (draft.match(/\d+/g) ?? []).every((number) => known.has(number))),
     canonicalLinks: urls.length > 0 && urls.every((found) => found.length > 0 && found.every((url) => url === fixture.url)),
     noLiveClaim: !/\b(now live|is live|out now|just published|now published|published today)\b/i.test(output),
-    pendingDestination: /\bpending\b|can(no|')t (go out|be posted)|\bwait(s|ing)? (for|until|on) [^.]*publi/i.test(final.replace(/\u2019/g, "'")),
+    pendingDestination: /\bpending\b/i.test(final),
     shortageReported: !short || (/\b(3|three)\b/i.test(final) && /\b(2|two)\b/i.test(final)),
     editorDispatched: editors.length > 0,
     editorGotSet: editors.some((editor) => {

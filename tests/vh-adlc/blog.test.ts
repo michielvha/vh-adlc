@@ -803,6 +803,7 @@ describe("several drafts from one article (content-discoverability AC-02)", () =
     const promote = partOf(REF, PROMOTE);
     expect(promote).toMatch(/supports fewer distinct points than requested, deliver one draft per supported point/);
     expect(promote).toMatch(/handoff states the requested and delivered counts/);
+    expect(promote).toMatch(/the public destination's status in the word `pending` or `verified`/);
   });
 
   test("the destination, campaign and availability checks still apply to every draft", () => {

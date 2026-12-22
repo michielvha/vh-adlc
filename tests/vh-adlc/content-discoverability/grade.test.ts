@@ -106,16 +106,6 @@ describe("promotion checks", () => {
     expect(failed(grade(ample, three, full, { after: { ...ample.files, [ample.article]: "x", [ample.output]: three } }))).toContain("sourcesUnchanged");
   });
 
-  test("accepts a pending link said in other words, and not a bare mention of the draft status", () => {
-    const handoff = (status: string) => `Requested 3 drafts, delivered 3. ${status}`;
-    for (const status of [
-      "They can't go out until the article is published.",
-      "They are ready to review, but they can't go out yet because the article is still a draft, so that link doesn't show the article.",
-      "Both drafts need to wait for publication.",
-    ]) expect(failed(grade(ample, three, handoff(status)))).toEqual([]);
-    for (const status of ["The article has status: draft.", "The posts can go out now."]) expect(failed(grade(ample, three, handoff(status)))).toContain("pendingDestination");
-  });
-
   test("fails when the editor did not get the set, the count and the article", () => {
     expect(failed(grade(ample, three, full, { prompt: "Check draft 1." }))).toContain("editorGotSet");
   });

@@ -265,8 +265,9 @@ List the article's distinct supported points first, then give each draft a disti
 point traceable to a passage in the article, a direct opening and a useful takeaway.
 The same idea in different words is one point. When the article supports fewer
 distinct points than requested, deliver one draft per supported point. The handoff
-states the requested and delivered counts, names the passage behind each draft and
-explains any gap. The destination, campaign and availability checks below apply to
+states the requested and delivered counts, names the passage behind each draft,
+explains any gap, and gives the public destination's status in the word `pending` or
+`verified` with the reason. The destination, campaign and availability checks below apply to
 every draft.
 
 Resolve public URLs from published source, site routing or canonical metadata.
