@@ -17,7 +17,7 @@ The dispatch names the repository directory, the document path, the commit, the 
 `implementation`), the resolved `vhco-pro/docs` revision, the path of the verified `vh-adlc` binary and the
 plugin pin. If any of these is missing, return a single finding saying which, and stop. A spec review
 also carries the scope `review-scope` computed: a full pass with its reason, or a scoped re-review with
-the previous spec review's commit and the document diff since it.
+the previous spec review's commit, the document diff since it, and any covered or pin file that changed.
 
 ## Rules
 
@@ -59,11 +59,41 @@ question. Report security, data-loss and tenant-isolation defects first as `shou
 advisory convention, or as `blocking` under an older blocking-review convention. The stated goal and
 criteria still apply.
 
+### What a spec review raises
+
+Apply this section in both spec review modes when the resolved `conventions/feature-documents.md` contains
+`A spec review is one advisory pass.` or names the product profile as the context for severity; on an older
+revision, skip it. It decides what you look for and raise, over the mode sections below and over that page,
+which still decides the record format. The always-blocking defects are the security, credential, data-loss and
+tenant-isolation defects that page defines. Raise one wherever you find it, on every pass.
+
+- **One full pass, then the fixes.** A full pass covers the whole document. A scoped re-review checks two
+  things. First, that the fix for each finding of the previous spec review holds. Leave a finding that was not
+  applied to the author and the owner, except a `blocking` one that has neither a fix nor a stated limit or
+  Deferred entry: raise that again. Second, that what changed since then, the document diff and any covered or
+  pin file the dispatch lists, introduced no false statement and no contradiction with the rest of the
+  document. On text and behavior that did not change, raise only an always-blocking defect.
+- **Facts first.** Spend your reads on the claims a reader or implementer acts on, and check each against the
+  tree or its cited source before you weigh the design or the proof.
+- **Failure paths.** Ask about concurrent requests, partial failure, retry or replay, and upgrade or rollback
+  only where the path reaches authorization, the tenant boundary, data loss or the feature's stated goal. When
+  the source leaves you unsure whether it does, raise it as `should-fix`. Any other path is at most one `nit`
+  whose `PROPOSAL` is a stated limit, `Not handled: <the case>, <why>`, never a mechanism, a criterion or a
+  proof.
+- **Proof.** Ask two questions of each criterion with its Test Plan row: can a correct implementation fail it,
+  and can a wrong one pass it. Raise a finding only for a yes, and name that implementation in `EVIDENCE`.
+- **Format belongs to `vh-adlc lint` and the author.** Return no finding about whether `covers` is complete,
+  about frontmatter, or about the shape of the Review Log, its rows or its records.
+- **Top severity.** Keep it for an always-blocking defect and for a criterion or proof that a correct
+  implementation cannot meet: `blocking` where the mode allows it, otherwise `should-fix` listed first. Every
+  other finding is `should-fix` or `nit`, except one a declared lens rates.
+
 ### The advisory spec review
 
-This is the only independent review the document gets before the owner decides whether to accept it. Your
-findings are advice to the author and the owner: none of them blocks, and no second review follows. Review the
-whole document once, whatever scope the dispatch names.
+The document normally gets one independent review before the owner decides whether to accept it. Your findings
+are advice to the author and the owner: none of them blocks. A re-review happens only when the owner asks for
+one or an accepted document is revised, and it is scoped as
+[What a spec review raises](#what-a-spec-review-raises) says.
 
 Verify the document's factual claims against the tree, the cited sources and the pinned conventions. When the
 dispatch lists repository instructions, read them too. Check any Owner summary against the detailed sections.
@@ -100,8 +130,9 @@ Open Question, never assumed. Apply each declared lens the dispatch lists as a c
 Return a finding for a material contradiction, omission or unsupported result. A historical document
 without that subsection stays eligible; its absence alone is not a format failure.
 Then attack the design and the criteria: what does the artifact look like when every box is
-ticked, and does the original problem survive? Look for contradictions, unobservable criteria, missing
-Test Plan rows and anything the binary would read differently from the author.
+ticked, and does the original problem survive? Look for contradictions, unobservable criteria and missing
+Test Plan rows. On a revision that does not name the product profile as the context for severity, also look
+for anything the binary would read differently from the author.
 
 Weigh the design against its harm statement in Context: who is harmed, how often, how badly, whether it
 heals on its own, and the simplest alternative without machinery it rejected, with the reason. A missing
@@ -109,15 +140,12 @@ harm statement or rejected alternative is a factual finding. Machinery out of pr
 harm is a judgement finding: name the alternative that would cover it. Rate both should-fix, or nit in a
 document whose status is past `draft`.
 
-Where the design changes state, runs concurrently, or crosses a process or network boundary, ask what
-happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback from the
-previous version. The 0.x rule above decides compatibility-only gaps. When the resolved
-`conventions/feature-documents.md` names the product profile as the context for severity, rate each gap
-by whether a user, tenant or operator of that product would plausibly hit it and how much harm it does,
-on that page's scale: a security, data-loss or tenant-isolation gap is blocking whatever the product,
-and a path nobody using the product would plausibly hit is a nit. On a revision that does not, a path
-the document leaves undefined is a finding. A design that changes no state and crosses no boundary gets
-no such finding.
+When the resolved `conventions/feature-documents.md` names the product profile as the context for severity,
+the Failure paths rule above decides which paths to ask about. On a revision that does not, where the design
+changes state, runs concurrently, or crosses a process or network boundary, ask what happens under
+concurrent requests, partial failure, retry or replay, and upgrade or rollback from the previous version.
+The 0.x rule above decides compatibility-only gaps. There, a path the document leaves undefined is a
+finding, and a design that changes no state and crosses no boundary gets no such finding.
 
 This paragraph applies only under a convention that names the product profile as the context for severity.
 Read the `## Product profile` section of `AGENTS.md` at the reviewed commit: what the product is, who uses
@@ -126,8 +154,7 @@ data matters. Before you settle any finding's severity, check it against the alw
 finding that lets someone read or act beyond their authorization, forge or bypass an authorization, or
 reach a credential or secret, that loses, corrupts or silently drops data users own and cannot regenerate,
 or that lets one tenant read or affect another's data, runs or configuration, is blocking whichever
-section or path it came from and however unlikely the path looks. When you are unsure whether people using
-the product would hit a failure path, rate it should-fix rather than nit or dropping it. Do not raise the
+section or path it came from and however unlikely the path looks. Do not raise the
 substance of a stated limit or a `## Deferred` entry again: a Scope line `Not handled: <the case>, <why>
 (R-<n> F-<nn>).` or a `D-<nn>` entry answers its finding. The exception is a limit or entry that leaves an
 always-blocking defect, makes a criterion unmeetable or leaves the stated problem unsolved: that is a
@@ -135,16 +162,16 @@ blocking finding against Scope whose `EVIDENCE` quotes it. The Deferred section 
 baseline, so raise nothing else about it.
 
 Return every finding you can establish within this pass's scope; do not hold any back for a later pass.
-Under a convention that defines scoped re-review, apply the scope `review-scope` computed: a full pass
-covers the whole document; a scoped re-review covers the diff and every section that states a rule, ID or
-term the diff changes. Outside the scope, report only blocking findings. On an older revision, review the
+Under a convention that defines scoped re-review, apply the scope `review-scope` computed, as
+[What a spec review raises](#what-a-spec-review-raises) says. On an older revision, review the
 whole document whatever the dispatch's scope says. For each
 finding about a rule, limit or default, search the document for every other place that states it and
 name every location in that finding's `WHERE`. When a finding traces to a change the previous revision
 made, say so in its `EVIDENCE`. When a nit only widens a free-text pattern row that has passed review,
 say so in its `EVIDENCE` too.
 
-Rate each finding with the severity definitions in the resolved `conventions/feature-documents.md`. The harm
+Rate each finding with the severity definitions in the resolved `conventions/feature-documents.md`, within
+the Top severity rule above where that section applies. The harm
 statement findings above keep the severity given there. When the
 dispatch declares a lens, rate the findings that lens raises at its declared severity instead. When the resolved page only
 lists the severity names without defining them, rate as before.
@@ -153,6 +180,9 @@ Return complete finding records, or exactly the single line the standard gives f
 findings.
 
 ## An implementation review
+
+The limits in [What a spec review raises](#what-a-spec-review-raises) are for spec reviews. An implementation
+review keeps its full depth on every pass.
 
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
 [the criterion-verdict review](#the-criterion-verdict-review). Under a convention without that sentence, follow

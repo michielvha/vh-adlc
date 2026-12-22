@@ -44,6 +44,10 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 | `env [--sh]` | Where is this project's temp root? Creates it if needed. |
 | `clean [--dry-run] [--older-than <duration>] [--compose] [--kind] [--siblings]` | What did killed runs leave behind? Removes it unless `--dry-run` is given. |
 
+`lint` also lists, under `data.uncovered_paths`, the repository files that Scope, Design, the criteria, the
+Test Plan and Tasks name but `covers` leaves out. The list never fails the document: add the files whose
+change can affect the feature.
+
 Every command above except `settings read`, `env` and `clean` requires
 `--plugin-pin`, a full 40-character lowercase SHA. Those three read no
 conventions, so they need no pin, ignore one if given and report `knowledge: null`.

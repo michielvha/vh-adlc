@@ -57,6 +57,20 @@ A spec gets one advisory review before you accept it. The reviewer reads the who
 checks its claims against the code and the cited sources, and asks whether the feature, built exactly as
 written, solves the stated problem.
 
+What it raises is limited:
+
+- It asks about concurrency, retries, partial failure and upgrades only where the path reaches
+  authorization, the tenant boundary, data loss or the feature's goal. Any other path is at most a nit that
+  suggests a stated limit.
+- For each criterion and its proof it asks whether a correct implementation could fail it, and whether a
+  wrong one could pass it.
+- It raises nothing about document format. The agent checks that before the review with `vh-adlc lint`, and
+  sweeps the document for every place that states a rule it changed.
+
+If a document is reviewed again, the reviewer checks that the earlier fixes hold and that what changed
+introduced no false statement or contradiction. On unchanged text it raises only a security, credential,
+data-loss or tenant-isolation defect.
+
 It returns complete finding records, or exactly `NO FINDINGS`:
 
 ```text
@@ -74,9 +88,8 @@ what the product is, who uses it, its stage and what is at stake. Without a prof
 production software whose users' data matters.
 
 Three kinds of defect are serious on every product, whatever the profile says: a security defect, a
-data-loss defect and a tenant-isolation defect. Any finding the convention would call blocking,
-including these three, a false fact that changes what gets built and an unmeetable criterion, is rated
-`should-fix` and listed first.
+data-loss defect and a tenant-isolation defect. The reviewer rates these, and a criterion or proof that a
+correct implementation cannot meet, `should-fix` and lists them first.
 
 ### What the author does with the findings
 
@@ -97,7 +110,8 @@ your call.
 
 A repository whose conventions pin predates the advisory review keeps the older loop. The reviewer rates
 each finding blocking, should-fix or nit by its consequence for your product, and a blocking pass is
-cleared only by a new independent pass. The agent applies each pass's findings as one revision, after
+cleared only by a new independent pass. If that pin already names the product profile as the context for
+severity, the limits above apply and only the defects listed first above are blocking. The agent applies each pass's findings as one revision, after
 asking you about any question that remains. A nit never causes a revision on its own: when a pass's
 blocking or should-fix findings change the document, the same commit fixes that pass's nits. An extra the
 agent added on its own, which no criterion, decision of yours or public contract needs, is removed
@@ -115,7 +129,7 @@ Your acceptance authorizes building that scope on a feature branch. It does not 
 branch, opening a pull request or merging; those need their own requests.
 
 A later change to Scope, Design, criteria, Test Plan or `covers` moves the document back to `draft`. It
-gets one more advisory review of the change, and you accept again.
+gets one more advisory review of the fixes and the change, and you accept again.
 
 ### Harm before machinery
 
