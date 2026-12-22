@@ -247,13 +247,17 @@ func (f *sizingBrowser) Configure(ctx context.Context, _ int, windows []xclip.Wi
 	return nil
 }
 
+// The tests act at the moments the loop's timer fires too. Both set and state wait
+// until the loop has finished its check.
 func (f *sizingBrowser) set(windows ...xclip.Window) {
+	synctest.Wait()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.windows = windows
 }
 
 func (f *sizingBrowser) state() (width, asked int) {
+	synctest.Wait()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.windows[0].Width, len(f.asked)
@@ -322,6 +326,7 @@ func TestSizingLoop_StopsAfterASizeThatNeverHolds(t *testing.T) {
 		f.mu.Lock()
 		f.hold = holds
 		f.mu.Unlock()
+		synctest.Wait()
 		if _, err := r.resize(t.Context(), sizingWanted); err != nil {
 			t.Fatal(err)
 		}
@@ -391,8 +396,9 @@ func TestSizingLoop_AFailedViewerRequestDoesNotStartNewRetries(t *testing.T) {
 		f.mu.Lock()
 		f.setClip = func(context.Context) error { return errors.New("clip unavailable") }
 		f.mu.Unlock()
-		if _, err := r.resize(t.Context(), viewport.Size{Width: 800, Height: 600}); err == nil {
-			t.Fatal("the request succeeded without a clip")
+		synctest.Wait()
+		if _, err := r.resize(t.Context(), viewport.Size{Width: 800, Height: 600}); !errors.Is(err, errViewportUnavailable) {
+			t.Fatalf("the request without a clip ended with %v", err)
 		}
 		_, before := f.state()
 		time.Sleep(time.Minute)

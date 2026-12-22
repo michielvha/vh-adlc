@@ -21,8 +21,8 @@ Affected paths:
 
 - `plugins/remote-gui/internal/browser/viewport.go`, `viewport_test.go` and `browser.go`
 - `plugins/remote-gui/README.md`
-- the remote-gui version in both plugin manifests and `tests/remote-gui/package.test.ts`: 0.6.1, set by the
-  orchestrator
+- the remote-gui version in both plugin manifests and `tests/remote-gui/package.test.ts`. It lands as 0.6.2 in one PR
+  with the [focus timeout fix](remote-gui-focus-timeout.md), as the orchestrator decided.
 - this record
 
 Verification inputs: `plugins/remote-gui/`, `tests/remote-gui/` and `.github/workflows/ci.yml`.
@@ -76,47 +76,55 @@ with that version's `viewport.go`, showing only results.
 go version go1.27.5 linux/arm64
 vet 0
 ### branch, ten runs
-ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	6.685s
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	8.042s
 ### the loop at 7986de7d
---- FAIL: TestSizingLoop_StopsAndPausesWhenEveryAttemptTimesOut (0.03s)
-    viewport_test.go:346: 1800 attempts
+--- FAIL: TestSizingLoop_StopsAndPausesWhenEveryAttemptTimesOut (0.08s)
+    viewport_test.go:351: 1800 attempts
 --- FAIL: TestSizingLoop_AFailedViewerRequestDoesNotStartNewRetries (0.01s)
-    viewport_test.go:400: the failed request led to 5 more attempts at the old size
+    viewport_test.go:406: the failed request led to 5 more attempts at the old size
 --- FAIL: TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone (0.02s)
     --- FAIL: TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone/same_menu (0.01s)
-        viewport_test.go:446: the menu caused 6 corrections
+        viewport_test.go:452: the menu caused 6 corrections
     --- FAIL: TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone/recreated_on_every_check (0.01s)
-        viewport_test.go:446: the menu caused 298 corrections
+        viewport_test.go:452: the menu caused 400 corrections
 --- FAIL: TestSizingLoop_MenusDoNotDelayANewCount (0.00s)
-    viewport_test.go:481: width 500
+    viewport_test.go:487: width 500
 FAIL
-FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	0.485s
+FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	0.624s
 FAIL
 ### main's loop
 --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold (0.00s)
     --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/1 (0.00s)
-        viewport_test.go:309: width 500 after 1 attempts
+        viewport_test.go:313: width 500 after 1 attempts
     --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/2 (0.00s)
-        viewport_test.go:309: width 500 after 1 attempts
+        viewport_test.go:313: width 500 after 1 attempts
     --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/3 (0.00s)
-        viewport_test.go:309: width 500 after 1 attempts
+        viewport_test.go:313: width 500 after 1 attempts
     --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/4 (0.00s)
-        viewport_test.go:309: width 500 after 1 attempts
---- FAIL: TestSizingLoop_StopsAfterASizeThatNeverHolds (0.25s)
-    viewport_test.go:320: width 500 after 1 attempts
---- FAIL: TestSizingLoop_StopsAndPausesWhenEveryAttemptTimesOut (0.06s)
-    viewport_test.go:346: 1800 attempts
---- FAIL: TestSizingLoop_LeavesAWindowThePersonKeepsResizing (0.02s)
-    viewport_test.go:371: the window is 390 wide instead of the person's 800 after 200 corrections
+        viewport_test.go:313: width 500 after 1 attempts
+--- FAIL: TestSizingLoop_StopsAfterASizeThatNeverHolds (0.28s)
+    viewport_test.go:324: width 500 after 1 attempts
+--- FAIL: TestSizingLoop_StopsAndPausesWhenEveryAttemptTimesOut (0.05s)
+    viewport_test.go:351: 1800 attempts
+--- FAIL: TestSizingLoop_LeavesAWindowThePersonKeepsResizing (0.01s)
+    viewport_test.go:376: the window is 390 wide instead of the person's 800 after 200 corrections
 --- FAIL: TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone (0.03s)
-    --- FAIL: TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone/recreated_on_every_check (0.02s)
-        viewport_test.go:446: the menu caused 296 corrections
+    --- FAIL: TestSizingLoop_AMenuThatStaysOutOfViewIsLeftAlone/recreated_on_every_check (0.01s)
+        viewport_test.go:452: the menu caused 400 corrections
 --- FAIL: TestSizingLoop_MenusDoNotDelayANewCount (0.00s)
-    viewport_test.go:468: width 500 after 1 attempts
+    viewport_test.go:474: width 500 after 1 attempts
 FAIL
-FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	0.401s
+FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	0.398s
 FAIL
 ```
+
+The first version of these tests had a race. CI run
+[51000601340](https://github.com/michielvha/vh-adlc/actions/runs/51000601340) at
+`edf32f8eeed1e3e45f1ffce4cba84185e480e93b` failed on it: `TestSizingLoop_StopsAfterASizeThatNeverHolds` made its viewer
+request at the moment the loop's timer fired and got `viewport-busy`, the right answer while the loop holds the lock.
+The same could make the failed-request test pass without testing its point. The tests now wait until the loop has
+finished its check, and that test requires the error it means. Over 1,000 rounds of all sizing tests with `-race`,
+21 failed before the change and none after it. The product code is the same.
 
 ## Reviews
 

@@ -14,7 +14,8 @@ eligible field ends typing at once, a temporary failure pauses it, and no key is
 last verified check began.
 
 Task base: `edf32f8eeed1e3e45f1ffce4cba84185e480e93b`, the head of the fix for
-[#414](https://github.com/michielvha/vh-adlc/issues/414), which lands first.
+[#414](https://github.com/michielvha/vh-adlc/issues/414). Both land in one PR, and the orchestrator has them reviewed
+together. That fix has [its own record](remote-gui-sizing-retry.md).
 
 Affected paths:
 
@@ -118,6 +119,10 @@ RUN 5 exit 0 load 3.33
 viewer notices, in ms since the timeouts began: [[352,"Typing paused. Checking connection…"],[981,"Typing resumed. Re-enter missed keys."]]
 (pass) two inline taps edit a URL and a field through stock Chromium and noVNC [20302.73ms]
 ```
+
+CI run [51002530063](https://github.com/michielvha/vh-adlc/actions/runs/51002530063) at
+`bfbe80bb3bac0049fee2dca0ce92ba287c950e20` passed every job, among them the remote-gui job with the phone test. The next
+commit changes only the sizing tests and the two records.
 
 ## Reviews
 
