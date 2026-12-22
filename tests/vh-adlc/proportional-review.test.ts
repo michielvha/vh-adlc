@@ -344,6 +344,8 @@ describe("the signed-in scenario route", () => {
     const projects = "/fixture-home/me/.claude/projects";
     expect(fileLeaves(`${projects}/fixture/s1/tool-results/a.txt`, "s1", "/fixture-home/me")).toBe(false);
     expect(fileLeaves("/fixture/project/README.md", "s1", "/fixture-home/me")).toBe(false);
+    // A tool call without a path must not count as the directory this process runs in.
+    expect(fileLeaves("", "s1", process.cwd())).toBe(false);
     for (const path of ["/fixture-home/me/.claude/settings.json", `${projects}/fixture/s2/tool-results/a.txt`, `${projects}/fixture/s1/memory/a.md`, `${projects}/fixture/s1/tool-results/..`, `${projects}/fixture/memory/MEMORY.md`])
       expect([path, fileLeaves(path, "s1", "/fixture-home/me")]).toEqual([path, true]);
     expect(fileLeaves(`${projects}/fixture//tool-results/a.txt`, "", "/fixture-home/me")).toBe(true);

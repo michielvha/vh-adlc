@@ -141,6 +141,7 @@ export function commandLeaves(command: string, home = homedir()): string | null 
 
 /** Whether a file tool reached the real home. A session may read back its own oversized tool output, which Claude Code keeps there. */
 export function fileLeaves(path: string, sessionId: string, home = homedir()): boolean {
+  if (!path) return false;
   // Compare real locations, so neither a symlink nor ".." can pass for another path.
   const real = (p: string): string => { const full = resolve(p); return existsSync(full) || dirname(full) === full ? resolved(full) : join(real(dirname(full)), full.slice(dirname(full).length)); };
   home = real(home);
