@@ -139,6 +139,18 @@ In the table, "worker ID" is `01a287cb-8a11-7fc0-8142-2eecabe0c526`, "checkout" 
 
 The checkout no longer exists at that path, so the readback cannot be repeated live. The session logs are the evidence.
 
+### R-4
+
+Target: `20a3aa237442c45556a2a8d1d64d8882ee9b60da`
+Model: `gpt-6.2-sol` (from Codex's session log; the reply reported `unknown`)
+Isolation: procedural (private clone without a remote)
+
+```text
+NO FINDINGS
+```
+
+The reviewer confirmed that all three R-3 findings are resolved. It watched the new history tests fail against both defects in disposable copies, and the retained readback matched a fresh extraction from the original logs. The required checks passed (56 checker tests with 284 assertions, 14 owner-asks tests with 43 assertions). An earlier attempt at the same commit ended without running any check or reaching a verdict, so it does not count as a review.
+
 ## State
 
-R-3's findings are applied and wait for an independent review of the resulting commit. R-1 and R-2 stay as history. The branch is published as pull request [#386](https://github.com/michielvha/vh-adlc/pull/386); merging needs separate authorization.
+R-4 returned no findings at `20a3aa23`. The later commit only adds R-4 and this state. The branch is published as pull request [#386](https://github.com/michielvha/vh-adlc/pull/386). The full suite runs in its CI, and merging needs separate authorization.
