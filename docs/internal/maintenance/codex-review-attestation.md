@@ -27,6 +27,8 @@ Affected paths:
 - `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`: version 0.57.12
 - `tests/vh-adlc/loop/review-route.test.ts`
 - this record
+- `docs/internal/maintenance/review-false-cache-stop.md`: review R-3 of
+  [#395](https://github.com/michielvha/vh-adlc/pull/395), stored here to save a CI run
 
 Verification inputs: those files and the test files named under Required checks.
 
