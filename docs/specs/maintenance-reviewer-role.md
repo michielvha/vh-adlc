@@ -183,6 +183,37 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `0c1e58d3` | gpt-6.2-sol | procedural | Advisory pass through the Codex command route: 4 should-fix |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Procedure), Acceptance Criteria (AC-02, AC-05)
+EVIDENCE: `cli.ts:137-144` resolves `route` from working-tree settings, while `cli.ts:217-222` resolves `review` from settings committed at the review target. The procedure can therefore check the owner's requested model against one configuration and launch a reviewer using another.
+PROPOSAL: Bind maintenance route selection and execution to the same committed configuration. Test that an uncommitted settings change cannot alter the reviewer selection.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Role and route, Procedure), Acceptance Criteria (AC-01)
+EVIDENCE: `maintenance-review.md:52-53` requires the owner's explicitly requested model even when no reviewer role is configured. AC-01 promises a host review without a requested model unconditionally.
+PROPOSAL: Preserve explicit owner model requests when the route has no model. Test both a default dispatch and an explicitly requested model.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design (Run and reply), Acceptance Criteria (AC-04), Test Plan (AC-04)
+EVIDENCE: `review-route.ts:253-257` accepts any body beginning with `FINDING:`. Feature reviews have subsequent document validation, while maintenance completion is explicitly outside feature gates (`lifecycle.md:203-207`). Rejecting criterion records alone still allows incomplete finding records to be returned as ready to store.
+PROPOSAL: Require complete maintenance finding records or exactly `NO FINDINGS` before returning `ready`. Include incomplete and mixed-record replies in the tests.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: Owner summary, Test Plan (AC-03, AC-04, AC-06)
+EVIDENCE: This repository configures its implementation reviewer as a command route in `.vh-adlc/loop.yaml`. `loop-settings.md:191-196` explicitly states that a reviewer inside the macOS Seatbelt profile cannot execute tests requiring another Seatbelt boundary. The pinned feature-document convention requires executed evidence for a `met` verdict.
+PROPOSAL: Specify an independent verification procedure outside the enclosing sandbox, with access to both platforms and the exact implementation commit. Include its execution authority in the acceptance scope.
 
 ## Sources
 
