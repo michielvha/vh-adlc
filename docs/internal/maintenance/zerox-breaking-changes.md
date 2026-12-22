@@ -6,9 +6,9 @@
 - Preserved contract: security, data-loss and tenant-isolation defects are still reported at the severity each review mode gives them. The feature's goal and criteria, the review modes, the record formats, the binary's gates and every merge, release and acceptance authority stay as they are. A product without a 0.x declaration keeps the current rules.
 - Eligibility: this changes instruction wording that steers reviews. The owner decided the rule in the issue, and the workstream orchestrator's brief explicitly assigned this repository's part to maintenance. No separate feature document exists.
 - Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`.
-- Affected paths: `AGENTS.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/proportional-review.test.ts`, the two vh-adlc plugin manifests (version 0.57.6) and this record.
+- Affected paths: `AGENTS.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/proportional-review.test.ts`, `tests/vh-adlc/direct-operation-compatibility.test.ts`, the two vh-adlc plugin manifests (version 0.57.6) and this record.
 - Verification inputs: the affected paths, `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/knowledge.md` and `conventions/feature-documents.md` at the pinned revision `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
-- Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, make the older upgrade checks and the author's Open Questions rule yield to it, give the changelog entry an acceptance criterion, have implementation reviews check it, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Seven tests match the required text inside the section where it must stand.
+- Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, make the older upgrade checks and the author's Open Questions rule yield to it, give the changelog entry an acceptance criterion, have implementation reviews check it, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Seven tests match the required text inside the section where it must stand. The pinned-body test accepts exactly the two approved additions to the spec skill.
 - Excluded: the matching edit to `conventions/feature-documents.md` in vhco-pro/docs, its two checks, and any change to how release notes are generated.
 - Stated limit: a feature accepted without a changelog criterion, for example before this rule, can still complete when its breaking change has no entry. The implementation review reports the missing entry as `should-fix`, and the owner sees it before merge. Sending such a feature back through a spec revision would block completion over a changelog entry, and the issue asks for wording and a sentence check only.
 - Required checks: the seven new tests fail on the old wording and pass on the new, each weakened wording listed below is rejected, and the focused checker, the package checker and the orchestration test pass. The full plugin suite runs in PR CI.
@@ -25,6 +25,7 @@
 - The tests check that the required text is present in its section. They do not detect a contradicting sentence added elsewhere, and they cannot show how a model applies the rule.
 - After review R-2, the spec skill test failed on the missing acceptance-criterion clause and passed once the clause was added. The same three files passed 140 tests with no failures.
 - After review R-3, the reviewer and spec tests failed on the missing precedence and criterion text and passed once it was added. The same three files passed 140 tests with no failures, and removing each of the three additions was rejected.
+- PR CI failed on `641f5855`: `direct-operation-compatibility.test.ts` pins the spec skill's approved body, and the focused runs above had not included it. The failure reproduced locally. The test now requires the exact 0.x paragraph and exception, removes them and compares the rest with the unchanged baseline. It passes 8 tests, and it still rejects an edit elsewhere in the skill, a reworded 0.x rule and a dropped exception. The 13 test files that read the edited instruction files pass 257 tests with no failures.
 
 ## Reviews
 
@@ -129,4 +130,4 @@ NO FINDINGS
 
 ## State
 
-Locally complete at the R-5 target. The full plugin suite runs in PR CI. The vhco-pro/docs change and the pin bump that adopts it remain open under issue #225.
+Review pending for the test change made after R-5. It follows the merge of main that brings in PR #386. The vhco-pro/docs change and the pin bump that adopts it remain open under issue #225.
