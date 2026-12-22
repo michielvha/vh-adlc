@@ -50,7 +50,26 @@ Conventions: `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 
 ## Reviews
 
-Pending.
+### R-1
+
+Target: `7f3cbaf0e223902693a51e92ff2338a92851e298`
+Model: gpt-6.2-sol, attested by the Codex session log; the reply said `MODEL: unknown` (thread `01a29c20-8d9d-7f43-b3bf-a8c161f3ef62`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)), so this was
+an operator run of `codex exec -m gpt-6.2-sol -s workspace-write --json` in a private clone that was clean at the target afterwards.
+The prompt was the target's own `maintenance-review.md`, as written, and the dispatch inputs.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: Independent review execution
+EVIDENCE: A repository-wide search inadvertently returned historical session transcript excerpts, contrary to the dispatch limits. The focused regression and required checks subsequently passed. The repository, index and refs remained unchanged.
+PROPOSAL: Repeat the independent review with historical transcript directories excluded. No source correction is indicated by this finding.
+```
+
+The finding is about the run and not the change. The dispatch barred real session transcripts without naming the committed
+evidence folders that hold some, so a search of the whole repository reached them. R-2 names those folders. As a live check of the new
+page, Codex acted as the reviewer: it ran 44 commands and the required checks. That is one observation.
 
 ## State
 
