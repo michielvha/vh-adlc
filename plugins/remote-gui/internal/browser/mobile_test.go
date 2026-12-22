@@ -3,6 +3,9 @@ package browser
 import (
 	"context"
 	"net"
+	"os"
+	"os/exec"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -70,4 +73,80 @@ func TestMobileFocusDiscardsReplyToCanceledRequest(t *testing.T) {
 			t.Fatalf("unexpected current sample %+v", sample)
 		}
 	})
+}
+
+// The helper script imports D-Bus bindings that a build host may lack. This stands
+// in for them and for a browser that gives one answer per argument, each to one check.
+const accessibilityFake = `
+import sys, types
+answers = sys.argv.pop().split()
+class DBusException(Exception):
+    def get_dbus_name(self): return self.args[0]
+class Interface:
+    def __init__(self, target, name): pass
+    def GetChildren(self, **_): return [(":1.1", "")]
+    def GetConnectionUnixProcessID(self, name, **_): return 100
+    def GetMatches(self, *_, **__):
+        answer = answers.pop(0)
+        if answer == "nothing": return []
+        if answer == "field": return [(":1.1", "/org/a11y/atspi/accessible/1")]
+        raise DBusException("org.freedesktop.DBus.Error." + answer)
+    def GetState(self, **_): return [0xffffffff, 0]
+    def GetExtents(self, *_, **__): return 0, 0, 100, 40
+    def GetRoleName(self, **_): return "password text"
+class Bus:
+    def __init__(self, address): pass
+    def name_has_owner(self, name): return True
+    def get_object(self, *_, **__): return None
+class Names:
+    def __getattr__(self, name): return 41 if name == "READ_ONLY" else 1
+dbus = types.ModuleType("dbus")
+dbus.DBusException, dbus.Interface, dbus.UInt32 = DBusException, Interface, int
+dbus.bus = types.SimpleNamespace(BusConnection=Bus)
+gi, repository = types.ModuleType("gi"), types.ModuleType("gi.repository")
+gi.require_version = lambda *_: None
+repository.Atspi = types.SimpleNamespace(StateType=Names(), CollectionMatchType=Names(), CollectionSortOrder=Names())
+sys.modules.update({"dbus": dbus, "gi": gi, "gi.repository": repository})
+`
+
+func TestMobileFocus_OnlyATimeoutIsUnavailable(t *testing.T) {
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_SEQPACKET|syscall.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, peer := os.NewFile(uintptr(pair[0]), "supervisor"), os.NewFile(uintptr(pair[1]), "worker")
+	conn, err := net.FileConn(parent)
+	_ = parent.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	worker := exec.Command("python3", "-I", "-c", accessibilityFake+mobileFocusScript, "address", "field NoReply NoReply field nothing UnknownObject field")
+	worker.ExtraFiles, worker.Stderr = []*os.File{peer}, os.Stderr
+	err = worker.Start()
+	_ = peer.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = worker.Process.Kill(); _ = worker.Wait() }()
+	if err = conn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var ready [1]byte
+	if _, err = conn.Read(ready[:]); err != nil {
+		t.Fatal(err)
+	}
+	focus := mobileFocus{conn: conn}
+	for i, want := range []string{"field", "unavailable", "unavailable", "field", "no field", "no field", "field"} {
+		sample, err := focus.sample(t.Context(), 100, 10, 20)
+		got := "field"
+		if err != nil {
+			got = "unavailable"
+		} else if sample.Field == nil {
+			got = "no field"
+		}
+		if got != want {
+			t.Fatalf("check %d answered %q instead of %q", i+1, got, want)
+		}
+	}
 }
