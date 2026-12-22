@@ -526,6 +526,77 @@ describe("improvement mode repair route and recovery (seo-search-ai-discovery AC
   });
 });
 
+const COVERAGE_ROWS = [
+  "| answered | At least one inspected readable page gives a substantive answer; name the page and the passage. |",
+  "| partial | An inspected readable candidate addresses the question but omits or conflicts with a material part of the reader's task; name the gap and the evidence. |",
+  "| absent in inspected pages | No answer was found in the named inspected pages, and no candidate is unresolved; state the inspected scope and its limits. |",
+  "| unknown | Relevant evidence is unavailable, such as an uninspected, blocked, redirected, truncated or unreadable candidate, or the language or intent is ambiguous; state the reason. |",
+];
+
+describe("question coverage (content-discoverability AC-03)", () => {
+  const coverage = () => section(raw(SEO), "#### Question coverage");
+
+  test("either reader questions or category queries activate coverage, with their source and wording kept", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/Map coverage when the request or adapter supplies reader questions, target unbranded category queries or both/);
+    expect(text).toMatch(/category query[^.]*exact supplied wording/);
+    expect(text).toMatch(/suggested question[^.]*never as a measured query/);
+    expect(flat(section(raw(SEO), "## Adapter"))).toMatch(/Optional adapter keys[^.]*reader questions/);
+  });
+
+  test("without either input the assessment continues and records the gap", () => {
+    expect(flat(coverage())).toMatch(/With neither, continue the assessment, record in `## Coverage` that question coverage was not assessed[^.]*and run no extra query or request/);
+  });
+
+  test("the four coverage values are defined", () => {
+    const lines = coverage().split("\n");
+    for (const row of COVERAGE_ROWS) expect(lines).toContain(row);
+  });
+
+  test("one precedence order combines candidates and keeps each candidate's gap", () => {
+    const text = flat(coverage());
+    const order = [
+      "a substantive answer on a readable inspected page makes the question `answered`",
+      "an unavailable or ambiguous candidate that could answer it makes it `unknown`",
+      "a candidate that answers it incompletely makes it `partial`",
+      "otherwise it is `absent in inspected pages`",
+    ].map((part) => text.indexOf(part));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toMatch(/List every candidate's own gap[^.]*even when the question is answered/);
+  });
+
+  test("the report table records origin, language, candidates, value and evidence", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/`## Findings` of `report\.md`/);
+    expect(text).toContain("| Question | Origin | Language | Candidate URLs | Coverage | Evidence |");
+    expect(text).toMatch(/initial HTML[^.]*URL, request time and status/);
+  });
+
+  test("absence, age, overlap and links are claimed only on evidence", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/never that the site lacks an answer/);
+    expect(text).toMatch(/outdated only on dated source evidence, never on a page's age/);
+    expect(text).toMatch(/overlap[^.]*shared intent/i);
+    expect(text).toMatch(/link opportunity names the observed source page, the target page and why the reader needs the target[^.]*broken link/);
+  });
+
+  test("coverage uses the existing request, output and authority limits", () => {
+    const text = flat(coverage());
+    expect(text).toMatch(/adds no site request/);
+    expect(text).toMatch(/Never request a blocked candidate/);
+    expect(text).toMatch(/existing `findings\.json` fields/);
+    expect(text).toMatch(/`unknown` stays in the table and `## Owner handoff`/);
+    expect(text).toMatch(/intended question and the source evidence[^.]*blog workflow/);
+    expect(text).toMatch(/never edits an article or invokes the writer/);
+  });
+
+  test("the agent and skill entry name question coverage", () => {
+    expect(read(AGENT)).toContain("Question coverage");
+    expect(read(SKILL)).toMatch(/reader questions[^.]*Question coverage in `references\/seo\.md`/);
+  });
+});
+
 describe("manifest version bump and documentation agreement (seo-search-ai-discovery AC-06)", () => {
   test("both plugin manifests carry the same bumped version above 0.48.0", () => {
     const v1 = JSON.parse(raw("plugins/vh-adlc/plugin.json")).version as string;
