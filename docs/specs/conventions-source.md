@@ -1,6 +1,6 @@
 ---
 status: in-progress
-status_description: "Being built on feat/conventions-source; the tasks run from the resolver to the recorded checks."
+status_description: "Built; waits for the Codex review run on 26 December and a re-check of AC-05 and AC-06 (see Handoff under Tasks)."
 issue: https://github.com/michielvha/vh-adlc/issues/361
 branch: feat/conventions-source
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
@@ -232,8 +232,9 @@ team that rolls back should expect them.
 - [x] AC-04: Without a declaration, pins, the plugin default, links to other repositories and existing caches behave as before, and the output differs only by the `conventions_repository` field.
       Evidence: the earlier `internal/knowledge` tests pass unchanged, with the added case of a link without a declaration, and the golden files changed only by the new field; CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`.
 - [ ] AC-05: An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
-- [x] AC-06: The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
-      Evidence: read the four pages in `covers` against Scope, Design and the glossary in the commit that adds this line, which also adds the one limit the guide still lacked, on the skip-CI and delivery checks; the page list and the search are recorded under T8. The version numbers for the release after this one, plugin 0.62.1 and binary 0.71.0, are expected values to confirm before merge.
+      Evidence: R-2 at `f1323e3e` returned not verified: the automated checks pass, and the review through the Codex route has not run yet (T9).
+- [ ] AC-06: The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
+      Evidence: R-2 at `f1323e3e` returned not met, only because the compatibility page named binary 0.71.0, a release without this feature. T11 removes the predicted versions; the re-check decides.
 
 ## Test Plan
 
@@ -272,6 +273,44 @@ Each task writes its test first and watches it fail before the change it names.
       Evidence: CI run https://github.com/michielvha/vh-adlc/actions/runs/51030663047 at `d24dbdfc56b5cc4f0ea2e8ee2a065ca772ba08e4`: all jobs passed. `verify` ran the Go suite on Linux; `checker` ran the full plugin suite with 5311 passed, 30 skipped and 0 failed; `checker-macos` ran its portable subset with 1578 passed, 2 skipped and 0 failed.
 - [x] T11 `tests/vh-adlc/loop/pages.test.ts`, `plugins/vh-adlc/scripts/loop/pages.ts`, `docs/user-guides/configuring-a-repository.md`, `docs/reference/compatibility.md` - the fixes for R-2: a bare revision that is no plain SHA cannot leave the cache's `docs/` directory, the page table names implement and ship, and no page names a predicted version; the new skip-CI case fails first, then the loop and triage tests pass (AC-05, AC-06)
       Evidence: `bun test tests/vh-adlc/loop/pages.test.ts -t skip-CI` failed because `../sources/example-org/conventions/abc` read another source's page. After the fix the pages, CLI, delivery and engineering-inputs tests pass 61 of 61.
+- [x] T12 `tests/vh-adlc/conventions-source/run.ts` - a script that performs the Codex proof of AC-05 and keeps its result; it passes with a stand-in reviewer that reads the declared source and fails with one that does not (AC-05)
+      Evidence: `bun tests/vh-adlc/conventions-source/run.ts <settings file>` with two stand-in reviewers on macOS: exit 0 and `passed` when the reviewer cited the source's own rule from the page the prompt names, exit 1 and `failed` when it answered `NO FINDINGS`. The trial pages were gone from the user cache after both runs. This proves the script; T9 is the run with the real reviewer.
+
+### Handoff
+
+Work stopped on 22 December 2026 because Codex has no allowance until 26 December. T9, AC-05, AC-06 and the
+completion are left. The next session works on `feat/conventions-source` in its worktree
+(`git worktree list`), once the owner or the orchestrator has handed the feature over. Follow this order,
+because a change to a covered page after the last review makes that review stale:
+
+1. Merge `origin/main` into the branch; never rebase it, because the Review Log names its commits. If main has
+   reached plugin 0.62.0 or later, take the next free minor version in both plugin manifests, here and in
+   `docs/reference/compatibility.md`. Push, and wait for green CI.
+2. Decide the version text in `docs/reference/compatibility.md`. It names no release on purpose, because the
+   release that contains this feature exists only after the merge. Name one only if it is certain.
+3. Run `bun tests/vh-adlc/conventions-source/run.ts` from a clean checkout. It builds the binary, starts the
+   configured Codex reviewer on a scratch repository and prints the result. Exit 0 is the proof; on 3 the review
+   stayed pending, so read `reason` and run it again; on 1 the reviewer ignored the source's rule, which is a
+   defect to investigate. Record commit, model and result under T9 and AC-05, tick T9, AC-05 and AC-06, commit
+   and push.
+4. Re-check at that commit X. This is the second and last implementation review the convention allows without
+   the owner's yes:
+
+   ```sh
+   go build -o /tmp/vh-adlc-conventions-source ./cmd/vh-adlc
+   PIN=$(grep -oE '[0-9a-f]{40}' plugins/vh-adlc/knowledge.md | head -1)
+   bun plugins/vh-adlc/scripts/loop/cli.ts review --repo . --document docs/specs/conventions-source.md \
+     --commit X --kind implementation --recheck AC-05,AC-06 --since f1323e3e5129ffc430e848f65b70f518ffccee16 \
+     --docs-revision "$PIN" --binary /tmp/vh-adlc-conventions-source --plugin-pin "$PIN"
+   ```
+
+   It covers AC-05, AC-06 and the fix for F-01 (T11).
+5. Store the records as R-3 and check them with `vh-adlc review check`. With every criterion `met`, run
+   `git fetch origin main` and `vh-adlc gate complete`, set `complete` and commit with the gate's line. If the
+   host refuses the gate in a worktree ([#418](https://github.com/michielvha/vh-adlc/issues/418)), report it.
+6. Remove this subsection in that commit, push, and open the PR with `/vh-adlc-ship`. The PR states two operator
+   actions: every session needs a plugin that supports the line, and a review left pending by a source mismatch
+   needs the revision `vh-adlc knowledge` answers. The owner decides the merge.
 
 ## Open Questions
 
@@ -287,6 +326,7 @@ None.
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `762ff836` | gpt-6.2-sol | procedural | 6 should-fix: 5 applied, 1 answered with a stated limit (F-02). F-01 compares with the checkout, not the reviewed commit, as loop-settings.md already requires |
 | 2026-12-22 | R-1 | spec | `11787f3b1d4982ce284e7005427b4d1406eb3e38` | n/a | n/a | accepted by owner |
+| 2026-12-22 | R-2 | implementation | `f1323e3e` | gemini-4-neon-high | procedural | AC-01 to AC-04 met, AC-05 not verified (the Codex run), AC-06 not met (a predicted version); 1 should-fix and 1 nit, both applied in T11. The orchestrator ran it from its own session in place of the configured Codex route, as the owner chose, and added one paragraph of facts to the prompt: no full suite in that sandbox, public CI runs and no Codex until 26 December. The reply says `MODEL: unknown`; the name comes from the event log |
 
 ### R-1
 
@@ -331,3 +371,43 @@ SEVERITY: should-fix
 WHERE: Design, Resolution and failure; AC-03; Test Plan AC-03
 EVIDENCE: `internal/report/report.go:46-49` assigns `malformed` exit code 3, contradicting the introduction to the failure table. The cited stopping procedure in `plugins/vh-adlc/references/loop.md:114-116` also omits malformed knowledge results. AC-03 has no proof for an unusable rules block.
 PROPOSAL: Specify the correct exit codes, require operations to stop on malformed convention rules, and add an unavailable or unsupported rules-block scenario to the proof.
+
+### R-2
+
+CRITERION: AC-01 In a repository whose `AGENTS.md` declares a public conventions source, every `vh-adlc` command that reads conventions uses the pages and rules of that repository at that commit and reports the repository's name; two sources with the same SHA string stay separate, online and from the cache.
+VERDICT: met
+EVIDENCE: `go test -v -count=1 ./internal/knowledge` (all 18 `TestConventionsSource` subtests passed online and offline on a shared cache with two repositories sharing one SHA), `go test -v -count=1 ./cmd/vh-adlc -run TestConventionsSourceCommands` (passed both repositories across `knowledge`, `find`, `lint`, `fresh`, `gate planned`, `next` and `review check`, with `gate planned` passing under one rules block and failing on `all_met` under the other), `grep -rn "knowledge\.Resolve\|knowledge\.Command" cmd/ internal/` (confirmed every convention-reading command uses `knowledge.Resolve`), and a manual run of the binary built from `f1323e3e` against `Michielvha/VH-ADLC` at `ed4d90a53406fedf89d973b10aa0e2c5d8e09a41` with `--page README.md` and an empty cache (stored `README.md` at `vh-adlc/sources/michielvha/vh-adlc/ed4d90a53406fedf89d973b10aa0e2c5d8e09a41/README.md`, byte for byte equal to `git show ed4d90a53406fedf89d973b10aa0e2c5d8e09a41:README.md`, then returned exit 5 `missing-page` for `conventions/feature-documents.md`). Limitation: no public repository other than `vhco-pro/docs` with a complete conventions page set was fetched live over GitHub; full-set online tests ran against `httptest.Server`.
+
+CRITERION: AC-02 A malformed declaration, or declarations and pins that name different sources, makes those commands answer `invalid-pin` without any network request, with a message that names the problem.
+VERDICT: met
+EVIDENCE: `go test -v -count=1 ./internal/knowledge -run TestConventionsSourceInvalid` at `f1323e3e` passed all 23 subtests (20 malformed declaration forms and 3 conflicting source combinations), asserting result `invalid-pin`, zero HTTP requests, `AGENTS.md:2` and the expected form on malformed lines, and each conflicting source with its files on conflicts; inspection of `internal/knowledge/knowledge.go:104-107` and `internal/doc/command.go:28,105` confirmed every convention-reading command returns `invalid-pin` before creating the fetcher. No limitations.
+
+CRITERION: AC-03 When the declared source or one of its pages cannot be read, those commands answer `missing-page` or `unreachable` naming that repository, and never use pages from the default source; a source whose feature document standard has no usable rules block gives `malformed`, and operations stop on it.
+VERDICT: met
+EVIDENCE: `go test -v -count=1 ./internal/knowledge` at `f1323e3e` passed all 6 `TestConventionsSourceUnavailable` subtests (404, 500, closed server, cold `--offline` cache, missing rules block and schema 2 rules block) with `vhco-pro/docs` populated on both server and cache, verifying `missing-page`, `unreachable` and `malformed` results naming the declared repository and zero requests to `vhco-pro/docs`; inspection of `plugins/vh-adlc/references/loop.md:124-127` confirmed operations stop on `invalid-pin`, `missing-page`, `unreachable` and `malformed`. No limitations.
+
+CRITERION: AC-04 Without a declaration, pins, the plugin default, links to other repositories and existing caches behave as before, and the output differs only by the `conventions_repository` field.
+VERDICT: met
+EVIDENCE: `git diff f1a7631e..HEAD -- internal/knowledge/knowledge_test.go` at `f1323e3e` was empty, and `go test -v -count=1 ./internal/knowledge` passed all existing tests (`TestPins`, `TestPagesAndCache`, `TestUnreachable`, `TestBadPage`, `TestDocsSource`, `TestRepositoryDeclarations`, `TestRulesProblem`, plus the undeclared-link cases in `TestConventionsSource`; `TestUserCacheDir` skips on macOS as Linux-only); `git diff f1a7631e..HEAD -- cmd/vh-adlc/testdata/golden/` showed all 21 changed golden files differ only by adding `"conventions_repository":"vhco-pro/docs"`, and `go test -v -count=1 ./cmd/vh-adlc -run 'TestGolden|TestSchema'` passed all 24 `TestGolden` cases, 3 `TestGoldenSettingsRead` cases and `TestSchema`. Limitation: Linux-only `TestUserCacheDir` and `TestGoldenCleanAndEnv` could not pass locally on macOS; CI run 51030663047 passed `verify` on Linux at `d24dbdfc` (only docs and spec changed between `d24dbdfc` and `f1323e3e`).
+
+CRITERION: AC-05 An independent review in a repository with a declared source applies the conventions of that source, and stays pending when the dispatched source differs from the one the checkout declares, whether or not its pages are cached. The skip-CI check and the confined triage run read their pages from the declared source too.
+VERDICT: not verified
+EVIDENCE: `bun test tests/vh-adlc/loop/pages.test.ts --timeout 60000` (19 of 19 passed), `bun test tests/vh-adlc/loop/cli.test.ts --timeout 60000` (22 of 22 passed), `bun test tests/vh-adlc/loop/delivery.test.ts --timeout 60000` (18 of 18 passed) and `bun test tests/vh-adlc/triage/engineering-inputs.test.ts --timeout 60000` (2 of 2 passed) at `f1323e3e` established source-specific caching, mismatch refusal with empty and warm caches, reviewer prompt paths, `skip_ci_paths` lookup and confined triage page export. The Test Plan's manual `cli.ts review` spec review through the configured Codex route with a custom Scope rule in a declared source is an adequate check for whether a real independent reviewer applies the declared source's conventions (unlike the stub script in `pages.test.ts`), and it could not be run because Codex has no allowance until 26 December 2026.
+
+CRITERION: AC-06 The public documentation shows how to declare a conventions source, which pages it must contain, what happens when it is invalid or unavailable, the limits in Scope, which policies stay with the plugin and the required version, and uses "conventions source" as the glossary defines it.
+VERDICT: not met
+EVIDENCE: Read `docs/user-guides/configuring-a-repository.md`, `docs/concepts/how-the-loop-works.md`, `docs/reference/cli.md` and `docs/reference/compatibility.md` at `f1323e3e`, verified the page list against `grep -rEo '(conventions|guides|knowledge)/[A-Za-z0-9._-]+\.md' plugins/vh-adlc/` and checked `docs/` outside `docs/specs/` and `docs/internal/`. Declaration syntax, required pages, error handling, Scope limits, plugin-owned policies and glossary usage match Design and Scope, but `docs/reference/compatibility.md:261-262` states that a declared conventions source needs `binary 0.71.0 or later`. At `f1323e3e`, tags `v0.71.0` (`ed4d90a5`) and `v0.72.0` (`53ef6cb0`) are already released ancestors and `git show v0.71.0:internal/knowledge/knowledge.go` and `git show v0.72.0:internal/knowledge/knowledge.go` both contain zero matches for `conventions_repository`, so both ignore `Conventions source:`. No limitations.
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/pages.ts:31-38
+EVIDENCE: `docsCache` checks the path-component pattern only when `source.includes("@")`. A bare revision argument without `@` containing `..` or `/` (such as `../sources/example-org/conventions/abc`) skips validation and joins directly onto `<cache>/vh-adlc/docs`, escaping the `docs/` directory in `delivery.ts:44` and `pages.ts:56,85,104` contrary to the comment on line 33.
+PROPOSAL: Validate bare revisions against `^[A-Za-z0-9]+$` in `docsCache` as well, and add a test case in `tests/vh-adlc/loop/pages.test.ts` for a bare traversal string without `@`.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: docs/user-guides/configuring-a-repository.md:89
+EVIDENCE: The required-pages table says `conventions/documentation-impact.md` is read by "Documentation impact and drift checks", while `plugins/vh-adlc/skills/vh-adlc-implement/SKILL.md:28` and `plugins/vh-adlc/skills/vh-adlc-ship/SKILL.md:29` also add `conventions/documentation-impact.md` to every knowledge request when `Documentation impact roots` is declared.
+PROPOSAL: Mention implement and ship (when `Documentation impact roots` is set) in the `conventions/documentation-impact.md` row of the required-pages table.
