@@ -32,7 +32,8 @@ Proposed change: keep collecting every `"model"` value in the session log and re
 out one value: `codex-auto-review` as `payload.guardian.model` of an `event_msg` whose payload type is
 `raw_response_completed`, which is how Codex 0.179.0 records its approval helper. The same name anywhere else,
 or another name in that place, still counts as a model. Also require at least one `turn_context` entry that names a
-model, so a log without a reviewer turn cannot be attested.
+model, so a log without a reviewer turn cannot be attested. A nonblank line that is not a JSON record with a type
+is refused. Each reason names the record at fault, so a Codex update that changes the format fails clearly.
 
 Required checks: the new tests fail against the parser at the task base or against the earlier version of this
 fix, and pass with the change. `bun test tests/vh-adlc/loop/review-route.test.ts tests/vh-adlc/loop/cli.test.ts
@@ -58,7 +59,14 @@ Failing first, with the new tests:
   attested.
 - Against `59b406ca`, 4 of 15 failed: the three cases named above, one of them in two forms.
 
-With this change all 90 tests in `review-route.test.ts` pass, and the parser attests `gpt-6.2-sol` for both real
+- Against the first draft of this version (`5826fdc8`), the 4 tests on an unfamiliar log format failed: its reasons named no
+  record, and it accepted a line that is not a JSON record.
+
+The test for a second model in another turn passed against both older parsers, because both already refuse that
+case. It was checked against a parser broken on purpose to accept the first of several models
+(`models.size < 1` instead of `models.size !== 1`): that test and 5 others of the 19 failed. The change was then undone.
+
+With this change all 94 tests in `review-route.test.ts` pass, and the parser attests `gpt-6.2-sol` for both real
 logs.
 
 ## Reviews

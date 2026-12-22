@@ -258,10 +258,11 @@ printf '%s\\n' '{"type":"turn.completed"}'
   const approval = (model: string) => ({ type: "event_msg", payload: { type: "raw_response_completed", response_id: "r2",
     guardian: { parent_turn_id: "t1", model, incomplete_error: false }, token_usage: {}, usage_metadata: null } });
 
+  /** Attests a log of these records; a string is written as the line it is. */
   function attestLog(events: unknown[]) {
     const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
     mkdirSync(sessions, { recursive: true });
-    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`), events.map(event => JSON.stringify(event)).join("\n"));
+    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`), events.map(event => typeof event === "string" ? event : JSON.stringify(event)).join("\n"));
     return codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
   }
 
@@ -279,6 +280,19 @@ printf '%s\\n' '{"type":"turn.completed"}'
   ] as const)
     test(`${name} cannot be attested`, () => {
       expect(attestLog([...events]).error).toContain("several models");
+    });
+
+  // A Codex update may change the log's format, so the reason names the record that was not understood.
+  for (const [name, events, reason] of [
+    ["a model in a record it does not know", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "helper_answered", helper: { model: "codex-auto-review" } } }], "codex-auto-review in event_msg helper_answered"],
+    ["turns recorded under another name", [{ type: "turn_started", payload: { model: "gpt-6.2-sol" } }], "no turn_context record names a model; models appear only in turn_started"],
+    ["a line that is not JSON", [turn("gpt-6.2-sol"), "model=gpt-6.2-sol"], "line 2 is not a JSON record"],
+    ["a line that is JSON but no record", [turn("gpt-6.2-sol"), "null"], "line 2 is not a JSON record"],
+  ] as const)
+    test(`a log with ${name} cannot be attested, and the reason names it`, () => {
+      const result = attestLog([...events]);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain(reason);
     });
 
   for (const [name, events] of [
