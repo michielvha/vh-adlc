@@ -50,6 +50,15 @@ When the resolved `conventions/feature-documents.md` contains `A spec review is 
 [the advisory spec review](#the-advisory-spec-review). Under a convention without that sentence, follow
 [a spec review under an older convention](#a-spec-review-under-an-older-convention).
 
+Apply this rule in both spec review modes; it takes precedence over the mode sections below. Read the
+`## Product profile` in `AGENTS.md` at the reviewed commit. When it explicitly declares 0.x, check that
+each breaking change has a planned changelog entry, with an acceptance criterion, stating the change and
+required operator action. Raise a missing entry or criterion as `should-fix`. Compatibility with
+existing installations, upgrade paths or migrations for current users alone warrants no finding or owner
+question. Report security, data-loss and tenant-isolation defects first as `should-fix` under the
+advisory convention, or as `blocking` under an older blocking-review convention. The stated goal and
+criteria still apply.
+
 ### The advisory spec review
 
 This is the only independent review the document gets before the owner decides whether to accept it. Your
@@ -74,8 +83,8 @@ restatements of the same point. Apply each declared lens the dispatch lists as a
 The dispatch lists the document's accepted limits under `## Accepted limits for this document`: its Scope
 `Not handled:` lines and its `## Deferred` entries. Do not raise any of them again, in any form, and raise
 nothing else about the Deferred section. The one exception: a listed limit or entry that leaves a security,
-credential or data-loss defect, makes a criterion unmeetable or excludes a case the goal names. Raise that as
-`should-fix` and quote the limit in `EVIDENCE`.
+credential, data-loss or tenant-isolation defect, makes a criterion unmeetable or excludes a case the goal
+names. Raise that as `should-fix` and quote the limit in `EVIDENCE`.
 
 Rate each finding `should-fix` or `nit` by the consequence definitions in the resolved
 `conventions/feature-documents.md`, and never `blocking`: a finding those definitions call blocking is
@@ -102,12 +111,13 @@ document whose status is past `draft`.
 
 Where the design changes state, runs concurrently, or crosses a process or network boundary, ask what
 happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback from the
-previous version. When the resolved `conventions/feature-documents.md` names the product profile as the
-context for severity, rate each gap by whether a user, tenant or operator of that product would plausibly
-hit it and how much harm it does, on that page's scale: a security, data-loss or tenant-isolation gap is
-blocking whatever the product, and a path nobody using the product would plausibly hit is a nit. On a
-revision that does not, a path the document leaves undefined is a finding. A design that changes no state
-and crosses no boundary gets no such finding.
+previous version. The 0.x rule above decides compatibility-only gaps. When the resolved
+`conventions/feature-documents.md` names the product profile as the context for severity, rate each gap
+by whether a user, tenant or operator of that product would plausibly hit it and how much harm it does,
+on that page's scale: a security, data-loss or tenant-isolation gap is blocking whatever the product,
+and a path nobody using the product would plausibly hit is a nit. On a revision that does not, a path
+the document leaves undefined is a finding. A design that changes no state and crosses no boundary gets
+no such finding.
 
 This paragraph applies only under a convention that names the product profile as the context for severity.
 Read the `## Product profile` section of `AGENTS.md` at the reviewed commit: what the product is, who uses
@@ -147,6 +157,12 @@ findings.
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
 [the criterion-verdict review](#the-criterion-verdict-review). Under a convention without that sentence, follow
 [an implementation review under an older convention](#an-implementation-review-under-an-older-convention).
+
+In both modes, when the `## Product profile` in `AGENTS.md` at the reviewed commit explicitly declares 0.x,
+compatibility with existing installations, upgrade paths or migrations for current users alone is no finding.
+Report as `should-fix` a breaking change without a changelog entry stating the required operator action, or
+without that text for the release notes where the project generates its changelog. Every accepted criterion
+still gets its verdict, and security, data-loss and tenant-isolation defects are still reported.
 
 ### The criterion-verdict review
 

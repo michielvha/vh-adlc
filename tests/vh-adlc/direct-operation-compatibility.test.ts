@@ -129,6 +129,15 @@ test.each(["investigate", "spec", "tasks", "implement", "review", "ship", "resum
     expect(current).toContain(fresh);
     current = current.replace(fresh, "only its paths. A fix under `covers` makes the implementation review stale. Obtain a fresh one in this\n   run, as `../vh-adlc-review/SKILL.md` describes, against the commit that holds the fix. Continue only if\n   it returns every current criterion as `met`. Otherwise report the review and stop. A doc fix outside\n   `covers` needs no new review. The same applies to any covered change verification requires.");
   }
+  // The owner's 0.x rule (michielvha/vh-adlc#225, settled 2026-11-28) adds one paragraph to the spec skill's
+  // Start section and one exception to its Open Questions step.
+  if (name === "spec") {
+    const rule = "Apply the 0.x product rule in both author and review mode; it takes precedence over every Open Questions\nrule below. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility\nwith existing installations, upgrade paths and migrations for current users in Design. Record each\nbreaking change and its required operator action in Design, give its changelog entry an acceptance\ncriterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a\nreviewer raises it. Address security, data-loss and tenant-isolation defects under the existing\nexception rules. The stated goal and criteria still apply.\n\n";
+    const exception = ", except\n  a compatibility-only choice the 0.x rule in Start settles.";
+    expect(current).toContain(rule);
+    expect(current).toContain(exception);
+    current = current.replace(rule, "").replace(exception, ".");
+  }
   const prefix = current.slice(current.indexOf("## Generic intake"), current.indexOf("The plugin directory is two levels"));
   expect(prefix).toBe("## Generic intake\n\nFor generic vh-adlc requests without an operation name, follow `references/lifecycle.md`; then continue here.\n\n");
   // A newer baseline can include sections the test checks separately above.

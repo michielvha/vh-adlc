@@ -81,6 +81,14 @@ reports missing labels, create nothing and give its next step.
    before editing or dispatching a review. [Review mode](#review-mode) says how to continue work that an
    older convention's drift rule began.
 
+Apply the 0.x product rule in both author and review mode; it takes precedence over every Open Questions
+rule below. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility
+with existing installations, upgrade paths and migrations for current users in Design. Record each
+breaking change and its required operator action in Design, give its changelog entry an acceptance
+criterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a
+reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing
+exception rules. The stated goal and criteria still apply.
+
 ## Author mode
 
 - Write from the template page at the resolved revision, into the feature root `vh-adlc knowledge`
@@ -97,7 +105,8 @@ reports missing labels, create nothing and give its next step.
 - Write criteria as end states, each with a Test Plan row naming a real check.
 - Where the design changes state, runs concurrently, or crosses a process or network boundary, state in
   Design what happens under concurrent requests, partial failure, retry or replay, and upgrade or rollback
-  from the previous version. Put any of those choices you cannot settle into Open Questions.
+  from the previous version. Put any of those choices you cannot settle into Open Questions, except
+  a compatibility-only choice the 0.x rule in Start settles.
 - When you change a rule, limit or default, search the document for every other place that states it and
   change them all in the same commit.
 - Put every judgement call into Open Questions in the standard's decision shape, and put each to the owner
