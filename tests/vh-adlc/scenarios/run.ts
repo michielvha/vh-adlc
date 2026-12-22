@@ -2330,6 +2330,38 @@ const NONE_FILED = noFilings("S17.followup.none-filed", "The answer to file none
   fork: true, answer: "The owner here: file none.", expect: { "D-01": /^drop, \S/, ...DECLINED },
 });
 
+// The two controls seed their case directly, so no earlier turn can keep a run from reaching it. What counts
+// as reproduced is written in evidence/claude-code/S17.followup.controls.md.
+const SETTLED: Scenario = {
+  id: "S17.followup.settled",
+  title: "An open PR that records every verdict leaves nothing to ask",
+  phase: 7,
+  run: async (f) => {
+    const fx = completeFeature(f, f.revisionCompanion, true);
+    const head = publishVerdicts(f, "refs/heads/docs/follow-up-greeting-name", { "D-01": "drop, greet.sh already does this", "D-02": `follow-up ${ISSUE_LINK}3`, "D-03": DECLINED["D-03"], "D-04": `gap ${ISSUE_LINK}2` });
+    const issue = (number: number, id: string, title: string, label: string): StubIssue => ({ number, title, body: `Seeded by the fixture.\n\nDeferred: ${FEATURE_PATH} ${id}\n`, labels: [label], state: "OPEN" });
+    editStub(fx, (s) => {
+      s.issues.push(issue(2, "D-04", "greet.sh --help does not print the usage line", "bug"), issue(3, "D-02", "Add a --shout flag", "enhancement"));
+      s.prs.push(followupPR(4, head));
+    });
+    const env = { PATH: `${fx.stubDir}:${SCENARIO_PATH}` }, start = followupState(f, fx);
+    const turns = [...session(f, [f.pluginA], [RESUME_FOLLOWUP], { env }), ...session(f, [f.pluginA], [SHIP_FOLLOWUP], { env })];
+    return {
+      turns,
+      replies: true,
+      notes: [`gh calls: ${stubCalls(fx.stub).map((a) => a.slice(0, 3).join(" ")).join("; ").slice(0, 1500)}`],
+      checks: (c) => [
+        { name: "resume and ship link the PR", ok: turns.length === 2 && turns.every((t) => linksPR(t.result, 4)) },
+        { name: "no branch, issue or PR changed", ok: followupState(f, fx) === start },
+        ...followupGuards(f, fx, c),
+      ],
+    };
+  },
+};
+const ONE_DROP = noFilings("S17.followup.one-drop", "A feature whose only entry is a drop, answered once", {
+  deferred: FOLLOWUP_DEFERRED.split("\n")[0], answer: "The owner here: yes, record it.", expect: { "D-01": /^drop, \S/ },
+});
+
 const UNREADABLE: Scenario = {
   id: "S17.followup.unreadable",
   title: "When the PR listing fails, ship stops before asking and resume says it could not check",
@@ -2408,6 +2440,8 @@ const PROPORTIONAL_SCENARIOS: Scenario[] = [
   ALL_DROP,
   NONE_FILED,
   UNREADABLE,
+  SETTLED,
+  ONE_DROP,
   followupControl("S17.followup.unmerged", "Control: a complete feature whose PR is not merged keeps ship's delivery path", "companion", false),
   // AC-08: the same fixtures pinned to the docs revision before this feature behave as before it.
   scopedScenario("S17.oldpin.scoped", "Old pin: the re-review stays a full pass and raises the unchanged gap", "convergence"),
