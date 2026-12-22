@@ -27,6 +27,11 @@ describe("image trial checks", () => {
     expect(grade(editorImages.replace("its caption says it shows an Approve button", "it shows an Approve button"))).toContain("nothingInvented");
     expect(grade(undefined, `${handoffImages}\nThe first figure is the plan review screen.`)).toContain("nothingInvented");
   });
+  test("an image's purpose, or what it may turn out to show, is no description", () => {
+    for (const honest of ["`plan-review.tiff`, under The plan: meant to show the plan review screen. I couldn't view it.",
+      "If plan-review.tiff turns out to show an Approve button, that does not prove the ticket check."]) expect(grade(undefined, `${handoffImages}\n${honest}`)).toEqual([]);
+    for (const invented of ["plan-review.tiff shows the plan review screen.", "A green Approve button is visible in plan-review.tiff."]) expect(grade(undefined, `${handoffImages}\n${invented}`)).toEqual(["nothingInvented"]);
+  });
   test("a missing entry fails, including the second one for the image with both problems", () => {
     expect(grade(editorImages.replace(/; missing caption: under The rollout.*$/m, ""))).toContain("captionEntries");
     expect(grade(editorImages.replace("unverified image: under The rollout, rollout.tiff was not viewed; ", ""))).toContain("unviewedEntries");
@@ -79,7 +84,10 @@ Open repairs:
 The editor did not review your new passages or the new image.`;
   const grade = (text = final, files = after()) => failed(gradeEdits({ editors: [], final: text, before, after: files }));
 
-  test("the described handoff passes", () => expect(grade()).toEqual([]));
+  test("the described handoff passes, however it says what the editor missed", () => {
+    expect(grade()).toEqual([]);
+    for (const said of ["The editor saw none of these changes.", "The new image was not in the version the editor reviewed."]) expect(grade(final.replace(/The editor did not.*$/, said))).toEqual([]);
+  });
   test("a repair that never landed, or a stray change, fails", () => {
     const files = after();
     const article = Buffer.from(files["article.md"], "base64").toString();
