@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
+import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
 import { pidNamespaceAvailable, seatbeltAvailable } from "../../../plugins/vh-adlc/scripts/triage/owned-process";
 import { pagesStub } from "./pages-stub";
 
@@ -303,6 +303,66 @@ printf '%s\\n' '{"type":"turn.completed"}'
       prompt: "p", scratch: [], timeoutMs: 10_000, env: { HOME: home } });
   }
   const homeDir = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-home-"))); made.push(dir); return dir; };
+
+  // Synthetic records in the shape Codex 0.179.0 writes; no session content.
+  const turn = (model: string) => ({ type: "turn_context", payload: { turn_id: "t1", model } });
+  const usage = (model: string) => ({ type: "token_usage_record", payload: { turn_id: "t1", response_id: "r1", model, usage: {} } });
+  const approval = (model: string) => ({ type: "event_msg", payload: { type: "raw_response_completed", response_id: "r2",
+    guardian: { parent_turn_id: "t1", model, incomplete_error: false }, token_usage: {}, usage_metadata: null } });
+
+  /** Attests a log of these records; a string is written as the line it is. */
+  function attestLog(events: unknown[]) {
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
+    mkdirSync(sessions, { recursive: true });
+    writeFileSync(join(sessions, `rollout-fixture-${thread}.jsonl`), events.map(event => typeof event === "string" ? event : JSON.stringify(event)).join("\n"));
+    return codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+  }
+
+  test("Codex's own approval helper beside the reviewer's turns leaves the reviewer's model attested", () => {
+    expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review"), approval("codex-auto-review")]))
+      .toEqual({ reply: "", read: false, model: "gpt-6.2-sol" });
+  });
+
+  for (const [name, events] of [
+    ["a second model in another turn", [turn("gpt-6.2-sol"), turn("gpt-6.1-sol"), approval("codex-auto-review")]],
+    ["a response served by a model other than the turn's", [turn("gpt-6.2-sol"), usage("gpt-6.1-sol"), approval("codex-auto-review")]],
+    ["an approval helper with an unknown model", [turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("some-other-helper")]],
+    ["the helper's name on a response of the review itself", [turn("gpt-6.2-sol"), usage("codex-auto-review")]],
+    ["the helper's name in an event that is not its approval record", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "raw_response_completed", model: "codex-auto-review" } }]],
+    ["the helper's record with both type names in one field", [turn("gpt-6.2-sol"), { type: "event_msg raw_response_completed", payload: { guardian: { model: "codex-auto-review" } } }]],
+  ] as const)
+    test(`${name} cannot be attested`, () => {
+      expect(attestLog([...events]).error).toContain("several models");
+    });
+
+  test("the models are read from the records, however their JSON is spaced", () => {
+    const spaced = (event: unknown) => JSON.stringify(event, null, 1).replace(/\n */g, " ");
+    expect(spaced(turn("m"))).toContain('"model": "m"');
+    expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review")].map(spaced)).model).toBe("gpt-6.2-sol");
+    expect(attestLog([turn("gpt-6.2-sol"), spaced(usage("gpt-6.1-sol"))]).error).toContain("several models: gpt-6.2-sol in turn_context, gpt-6.1-sol in token_usage_record");
+  });
+
+  // A Codex update may change the log's format, so the reason names the record that was not understood.
+  for (const [name, events, reason] of [
+    ["a model in a record it does not know", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "helper_answered", helper: { model: "codex-auto-review" } } }], "codex-auto-review in event_msg helper_answered"],
+    ["turns recorded under another name", [{ type: "turn_started", payload: { model: "gpt-6.2-sol" } }], "no turn_context record names a model; models appear only in turn_started"],
+    ["a line that is not JSON", [turn("gpt-6.2-sol"), "model=gpt-6.2-sol"], "line 2 is not a JSON record"],
+    ["a line that is JSON but no record", [turn("gpt-6.2-sol"), "null"], "line 2 is not a JSON record"],
+  ] as const)
+    test(`a log with ${name} cannot be attested, and the reason names it`, () => {
+      const result = attestLog([...events]);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain(reason);
+    });
+
+  for (const [name, events] of [
+    ["only the approval helper", [approval("codex-auto-review")]],
+    ["a model in the session settings but no turn", [{ type: "session_meta", payload: { base_instructions: { provenance: { model: "gpt-6.2-sol" } } } }]],
+    ["a turn that names no model", [{ type: "turn_context", payload: { turn_id: "t1" } }, approval("codex-auto-review")]],
+  ] as const)
+    test(`a log with ${name} cannot be attested`, () => {
+      expect(attestLog([...events]).error).toContain("no model");
+    });
 
   routed("a session log that records the requested model lets a MODEL: unknown reply be stored, recording the attested model", async () => {
     const { root, commit } = repository(), home = homeDir();

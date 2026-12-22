@@ -339,12 +339,33 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   };
   walk(sessions);
   if (found.length !== 1) return { reply, read, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
-  const models = new Set<string>();
-  for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
-    for (const match of line.matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
+  // Every model the log names must be the same one, and at least one turn must name it. The reasons name the
+  // records involved, so a Codex update that changes the log's format fails clearly.
+  const refuse = (why: string) => ({ reply, read, error: `${why}, so the served model cannot be attested` });
+  const models = new Map<string, string>();
+  let turn = false;
+  for (const [index, line] of readFileSync(found[0]!, "utf8").split("\n").entries()) {
+    if (!line.trim()) continue;
+    let entry: { type?: unknown; payload?: { type?: unknown; model?: unknown; guardian?: { model?: unknown } } } | null = null;
+    try { entry = JSON.parse(line); } catch { /* refused below */ }
+    if (typeof entry?.type !== "string") return refuse(`the Codex session log's line ${index + 1} is not a JSON record with a type`);
+    const payload = entry.payload, record = typeof payload?.type === "string" ? `${entry.type} ${payload.type}` : entry.type;
+    if (entry.type === "turn_context" && typeof payload?.model === "string" && payload.model) turn = true;
+    // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
+    // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
+    const helper = entry.type === "event_msg" && payload?.type === "raw_response_completed" && payload.guardian?.model === "codex-auto-review";
+    const collect = (value: unknown) => {
+      if (!value || typeof value !== "object") return;
+      for (const [key, inner] of Object.entries(value)) {
+        if (key !== "model" || typeof inner !== "string") collect(inner);
+        else if (inner && !(helper && value === payload?.guardian) && !models.has(inner)) models.set(inner, record);
+      }
+    };
+    collect(entry);
   }
-  if (models.size !== 1) return { reply, read, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
-  return { reply, read, model: [...models][0] };
+  if (!turn) return refuse(`the Codex session log records no model for a turn: no turn_context record names a model${models.size ? `; models appear only in ${[...new Set(models.values())].join(", ")}` : ""}`);
+  if (models.size !== 1) return refuse(`the Codex session log records several models: ${[...models].map(([model, record]) => `${model} in ${record}`).join(", ")}`);
+  return { reply, read, model: [...models.keys()][0] };
 }
 
 /** An alias matches any ID of its family; a full ID must match exactly; `unknown` never matches. */
