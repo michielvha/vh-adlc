@@ -155,17 +155,22 @@ darwin("macOS cleanup finds and stops a detached helper whose marker is readable
   });
 });
 
-for (const [name, helper, env] of [
-  ["a system binary, whose environment macOS hides", ["/bin/sleep", "20"], undefined],
-  ["a helper that cleared its marker", idle, {}],
-] as const)
-  darwin(`macOS cleanup stays unconfirmed while a detached process survives: ${name}`, async () => {
-    await withDetachedHelper([...helper], env, (pid, result) => {
-      expect(alive(pid)).toBe(true);
-      expect(result.confirmed).toBe(false);
-      expect(result.unattributed).toContain(pid);
-    });
+darwin("macOS cleanup stays unconfirmed while a detached helper that cleared its marker survives", async () => {
+  await withDetachedHelper(idle, {}, (pid, result) => {
+    expect(alive(pid)).toBe(true);
+    expect(result.confirmed).toBe(false);
+    expect(result.unattributed).toContain(pid);
   });
+});
+
+darwin("macOS cleanup confirms a detached system binary only when it is gone", async () => {
+  await withDetachedHelper(["/bin/sleep", "20"], undefined, (pid, result) => {
+    // Most Macs hide this process's environment, so it survives; GitHub's runner shows it, so it is stopped.
+    const survived = alive(pid);
+    expect(result.confirmed).toBe(!survived);
+    expect(result.unattributed ?? []).toEqual(survived ? expect.arrayContaining([pid]) : []);
+  });
+});
 
 darwin("macOS cleanup stays unconfirmed when the host refuses the process scan", () => {
   const root = mkdtempSync("/tmp/triage-owned-refused-");
