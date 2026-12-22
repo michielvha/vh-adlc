@@ -3,13 +3,13 @@
 ## Definition
 
 - Outcome: combine four finished changes to the Codex review route into one branch, so they share one CI run and one review.
-- Task base: `92779f3a`. Main was merged again before the final checks; `git diff origin/main...HEAD` shows the batch alone.
+- Task base: `92779f3a7703eb48eb5c139cd612f32bbe001b6b`. Main at `734463ae2bb9cc1e431cd0df92a67d661308627f` was merged in later, so `git diff 734463ae2bb9cc1e431cd0df92a67d661308627f HEAD` shows the batch alone.
 - Merged heads, in order, each with a merge commit:
   1. [#402](https://github.com/michielvha/vh-adlc/pull/402) at `0234a88e903e722d2bd68822c597c336c31759b1`: keep advice for a missing reviewer out of the reviewer's pages ([record](maintenance-review-reader.md)).
-  2. [#405](https://github.com/michielvha/vh-adlc/pull/405) at `6c8b10e90dae80dfe86ac67cf00cd7342f875182`: leave a Codex review pending when the reviewer read nothing ([record](review-no-command-guard.md)).
+  2. [#405](https://github.com/michielvha/vh-adlc/pull/405) at `6c8b10e90dae80dfe86ac67cf00cd7342f875182`: leave a Codex review pending when the reviewer read nothing ([record](review-no-command-guard.md)). It was also merged to main on its own while this batch was being built, so its check and the change to `.vh-adlc/loop.yaml` are no longer part of the difference with main.
   3. [#398](https://github.com/michielvha/vh-adlc/issues/398) at `0bdf18dd3133867547ef27377e02517f28fa63e3`: attest a Codex review when Codex's approval helper ran ([record](codex-review-attestation.md)). It also stores the last review of #395.
   4. `fix/macos-review-boundary` at `495cd4fb9d65317779d99120ddcf1ce52646c3bc`: fail closed in the macOS review boundary and process cleanup, for [#186](https://github.com/michielvha/vh-adlc/issues/186), [#194](https://github.com/michielvha/vh-adlc/issues/194) and [#201](https://github.com/michielvha/vh-adlc/issues/201) ([record](macos-review-boundary-fail-closed.md)).
-- Preserved contract: each change keeps the outcome, limits and exclusions in its own record. The batch adds one rule, the order of checks in `runReviewRoute`: the served model, then whether the reviewer read anything, then its reply. Every failed check still leaves the review pending.
+- Preserved contract: each change keeps the outcome, limits and exclusions in its own record. The batch adds three rules, and each one only makes the route stricter or steadier. `runReviewRoute` checks the served model, then whether the reviewer read anything, then its reply. On macOS, cleanup stops a marked process only when it started after the run began and is in the same coalition. A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms.
 - Affected paths: the files the four changes touch and this record. The plugin version is 0.57.16 in both manifests.
 - Verification inputs: the affected paths and the tests that read them.
 - Required checks: every line each change adds or removes is carried over except the edits under Conflicts; the focused tests pass on macOS outside any sandbox; PR CI passes; one independent review of the batch has no open findings at the final source.
@@ -21,6 +21,8 @@ The batch review must cover these fixes, because no stored review does:
 
 - `94963b63` (#398): the exemption for Codex's approval helper compares both type fields. It answers R-2 F-01 in the #398 record.
 - `c039f7c4`, `b998e776` and `6a4a97c8` (macOS): the fixes after that record's R-1. A second run read `c039f7c4` but ended pending, so it is not a review. The points to attack are in the macOS record.
+- `ae25491a`: a session log that cannot be read leaves the review pending. It answers F-02 of R-1 below.
+- `df3e09da`: cleanup stops only processes this run started. It answers F-01 of R-1 below.
 - The merged `codexSession` and `runReviewRoute`, described next.
 
 ## Conflicts
@@ -35,9 +37,52 @@ The batch review must cover these fixes, because no stored review does:
 
 - A per-file comparison of each change's diff with the batch found every added line present and no removed line back, apart from the edits above.
 - New test: three replies that each also fail the later checks. With the model check, the "read nothing" check or the reply check taken out, one at a time, exactly the matching case failed.
+- At `df3e09da769d7ea87651ad629e85ea1c25a682c2`, run on that commit's tree just before it was committed, on macOS outside any sandbox with Bun 1.4.5: `bun test` with `triage/owned-process`, `loop/owned-process`, `loop/review-route`, `loop/run-review-script`, `loop/cli`, `loop/pages`, `loop/lenses`, `loop/review-scope`, `loop/settings`, `loop/plugin-version`, `loop/model-free`, `maintenance/discovery` and `check` (all `tests/vh-adlc/*.test.ts`, `--timeout 60000`) gave 370 pass, 5 skip, 0 fail. The five skips run in Linux CI. The cleanup and attestation tests repeated ten times gave 460 pass, 0 fail.
+- An earlier run of the same files at `6bdd52b1`, with a load of about 27, gave 360 pass, 4 fail, 5 skip. Two failures were pendings that named the process group; the retry above addresses those. One was a pending whose reason was not kept. One was a `ready` where a late writer should have caused a pending, and repeating the late-writer tests gave 5 such failures in 60. The session that wrote the test traced it to a race: the writer could be killed with the group before it detached. In its 120 stress runs cleanup never confirmed while the writer was alive. Nobody checked the writers in the 5 cases. The tests now wait for the detach and report whether the writer is alive.
+- Main has the same early exit when a group probe is refused, so pendings that name the group can happen there too. That is from reading the code. Pendings for "detached processes that may be the reviewer's" are new with this batch.
+
+## Known limits
+
+- A process ID reused between the scan and the signal could reach another process, as before and as on Linux.
+- On macOS, a process that another program in the same terminal or app detaches during a review leaves that review pending.
 
 ## Reviews
 
+### R-1
+
+Target: `dbdb1a814c7b8a79e44c49e38f16f7bcb1ad75f3`. An extra review, before the fixes it led to.
+Model: `gemini-4-neon-high`, named by the event log and the log of the `agy` CLI. It ran 64 tool steps. The event log does not keep the output of its shell commands.
+Isolation: procedural. A private clone in the CLI's sandbox, without API keys, left unchanged.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: plugins/vh-adlc/scripts/triage/macos-processes.ts:101-120 and plugins/vh-adlc/scripts/triage/owned-process.ts:132, 222-230
+EVIDENCE: `environmentOf` splits the `KERN_PROCARGS2` buffer after byte 4 on `\0` and returns `strings.slice(first + reply.readInt32LE(0))` without checking for a negative argument count (`argc < 0`, which makes `first + argc` index before `argv[0]` or from the end of `strings`) and without stopping at the `""` terminator after `envp`. Reproduced live on macOS: an unrelated bystander process started before `runOwnedClient` with `argv = ["scrub", "secret", "VH_ADLC_OWNED_PROCESS=<marker>"]` and `env = { PATH: "/usr/bin:/bin" }` that zeroes `argv[1]` in place (`memset(argv[1], 0, strlen(argv[1]))`, a standard secret-scrubbing idiom) produces 7 consecutive `""` slots for `argv[1]`. `first + argc` lands inside those `""` entries, so `environmentOf` returns `argv[2]` as an environment entry, `processesWithEnvironment` returns the bystander's PID, and `runOwnedClient`'s `stopMarked` killed the unrelated bystander with `SIGTERM` (`bystanderSignalCode: "SIGTERM"`) while returning `confirmed: true`. Even if `environmentOf` stops at the first `""`, a 1-byte NUL overwrite (`argv[1]` = `"x"` zeroed to `\0`) produces a `KERN_PROCARGS2` byte layout identical to `argv = [prog, "", ""]` with `envp[0] = argv[2]`, and `stopMarked` scans every PID on the host without restricting to processes created after `since` in `self`'s coalition.
+PROPOSAL: In `environmentOf`, return `[]` when `argc < 0` and truncate the slice at the first `""` entry so zeroed multi-byte arguments and trailing `apple[]` vectors are excluded. In `owned-process.ts` and `macos-processes.ts`, restrict `runOwnedClient`'s macOS `stopMarked` scan to processes with `unique > since && coalition === self.coalition` (failing closed to `undefined` when the scan fails), using the `since` already recorded before spawn.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:323-324, 349, 520
+EVIDENCE: `codexSession` wraps `walk(sessions)` in `try/catch` (lines 340-342), but `readFileSync(found[0]!, "utf8")` at line 349 is unwrapped. Reproduced directly: when a matching `rollout-*-<thread>.jsonl` entry under `sessions` is a dangling symlink (`lstatSync(path).isDirectory()` is `false`, so `walk` collects it) or unreadable, `codexSession` throws an unhandled `ENOENT`/`EACCES` error instead of returning `{ reply, read, error }`. Likewise, a valid JSON `null` line in `stdout` throws `TypeError: null is not an object (evaluating 'event.type')` at line 324. Because `runReviewRoute` calls `codexSession` at line 520 without `try/catch` before checking `cleanup.confirmed` (line 523) and the before-and-after `snapshot` comparison (lines 528-531), an unhandled throw aborts `runReviewRoute` instead of returning `{ status: "pending", reason }` and skips reporting cleanup or worktree failures.
+PROPOSAL: Wrap `readFileSync(found[0]!, "utf8")` at line 349 in `try/catch` returning `refuse(...)` on error, and guard `if (!event || typeof event !== "object") continue;` after `JSON.parse(line)` at line 323.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/batch-review-route.md:6, 15, 34-37, 43
+EVIDENCE: Line 6 claims `Main was merged again before the final checks`, but `git merge-base HEAD origin/main` is still `92779f3a7703eb48eb5c139cd612f32bbe001b6b`, `origin/main` is at `5c391c1080bf79af15b55bd7fdfb05d4b5b8904a` (PR #407), and `92779f3a..HEAD` has no later merge of `main`. In addition, line 15 requires `the focused tests pass on macOS outside any sandbox`, yet `## Evidence` (lines 34-37) records only the per-file diff check and the mutation test for the new ordering check, with no recorded run of the focused macOS suite on the merged batch commit (`## State` at line 43 still says `the final checks and PR CI come first`).
+PROPOSAL: Either merge `origin/main` or correct line 6 to match the actual git history, and record the unsandboxed macOS focused test run (commit, command, and pass/skip/fail counts) under `## Evidence` once the fixes are applied.
+```
+
+- F-01: fixed in `df3e09da`. The macOS session reproduced it: the bystander got SIGTERM. The reproduction and its one-character variant are now tests, and the bystander survives.
+- F-02: fixed in `ae25491a`; its test failed first.
+- F-03: main is merged, the Definition names it, and the run is recorded above.
+
+This reviewer has not seen the fixes.
+
 ## State
 
-Review pending: the final checks and PR CI come first.
+Review pending: PR CI comes first, then an independent review of the final source.
