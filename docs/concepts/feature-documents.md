@@ -140,9 +140,7 @@ Anything the feature deliberately leaves out gets one line:
 ```
 
 After the pull request merges, ship's follow-up review judges each pending entry as drop, follow-up or
-gap, and you choose which ones become issues. Your one answer also approves recording the verdicts in a
-small docs PR, even when you file no issue. While that PR is open, ship and resume read the verdicts on it
-and ask only about entries it leaves pending. Editing this section never makes a review stale.
+gap, and you choose which ones become issues. Editing this section never makes a review stale.
 
 ## Review log
 

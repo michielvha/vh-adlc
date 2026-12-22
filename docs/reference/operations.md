@@ -132,9 +132,7 @@ Delivers a finished feature as one pull request.
 | It stops | Before merging, tagging, releasing or deploying. CI is reported as observed; a skipped run is never a pass. |
 
 After an authorized merge it checks delivery and runs a follow-up review of the Deferred entries, where
-you choose which become issues. That one answer also approves recording the verdicts in a docs PR, even when
-no issue is filed; merging that PR stays a separate approval. Verdicts recorded on the open PR are not asked
-again. If ship cannot read the open PRs, it stops before asking.
+you choose which become issues.
 
 ### vh-adlc-resume
 

@@ -73,17 +73,8 @@ Edit the report with `guides/humanize-prose.md` at the resolved revision and nam
 
 A merged `complete` document whose `## Deferred` section still has `Verdict: pending` entries is not
 finished when the resolved `conventions/feature-documents.md` names the product profile as the context
-for severity. Before you report its pending Deferred entries, look for verdicts already recorded on an open
-PR, as step 1 of that section in `../vh-adlc-ship/SKILL.md` describes, and report:
-
-- no such PR: the pending entries, one line each;
-- a PR that leaves some entries pending: its link and only those entries, one line each;
-- a PR that leaves none pending: its link, and say that it waits for merge. Name no further step;
-- a lookup that failed: the default branch's pending entries, and say that the PR could not be checked and
-  why.
-
-While entries are pending, name ship's follow-up review after merge as the step that judges them; it runs on
-the owner's ship request.
+for severity. Report its pending Deferred entries, one line each, and name ship's follow-up review after
+merge as the step that judges them; it runs on the owner's ship request.
 
 In every other case this section says nothing. For a document whose PR is not merged yet, do not mention
 the follow-up review, Deferred verdicts or what happens after the merge. On an older revision, do not
