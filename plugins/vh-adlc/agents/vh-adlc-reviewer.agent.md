@@ -69,14 +69,16 @@ tenant-isolation defects that page defines. Raise one wherever you find it, on e
 
 - **One full pass, then the fixes.** A full pass covers the whole document. A scoped re-review checks two
   things. First, that the fix for each finding of the previous spec review holds. Leave a finding that was not
-  applied to the author and the owner, except a `blocking` one that has neither a fix nor a stated limit or
-  Deferred entry: raise that again. Second, that what changed since then, the document diff and any covered or
+  applied to the author and the owner, with two exceptions to raise again: an always-blocking defect that is
+  still there, whatever its rating and even behind a stated limit or Deferred entry, and any other `blocking`
+  finding with neither a fix nor a stated limit or Deferred entry. Second, that what changed since then, the document diff and any covered or
   pin file the dispatch lists, introduced no false statement and no contradiction with the rest of the
   document. On text and behavior that did not change, raise only an always-blocking defect.
 - **Facts first.** Spend your reads on the claims a reader or implementer acts on, and check each against the
   tree or its cited source before you weigh the design or the proof.
 - **Failure paths.** Ask about concurrent requests, partial failure, retry or replay, and upgrade or rollback
-  only where the path reaches authorization, the tenant boundary, data loss or the feature's stated goal. When
+  only where the path reaches authorization, a credential or secret, the tenant boundary, data loss or the
+  feature's stated goal. When
   the source leaves you unsure whether it does, raise it as `should-fix`. Any other path is at most one `nit`
   whose `PROPOSAL` is a stated limit, `Not handled: <the case>, <why>`, never a mechanism, a criterion or a
   proof.
@@ -157,8 +159,8 @@ or that lets one tenant read or affect another's data, runs or configuration, is
 section or path it came from and however unlikely the path looks. Do not raise the
 substance of a stated limit or a `## Deferred` entry again: a Scope line `Not handled: <the case>, <why>
 (R-<n> F-<nn>).` or a `D-<nn>` entry answers its finding. The exception is a limit or entry that leaves an
-always-blocking defect, makes a criterion unmeetable or leaves the stated problem unsolved: that is a
-blocking finding against Scope whose `EVIDENCE` quotes it. The Deferred section is outside the normative
+always-blocking defect, makes a criterion unmeetable or leaves the stated problem unsolved: raise a finding
+against Scope whose `EVIDENCE` quotes it, `blocking` for the first two and `should-fix` for the third. The Deferred section is outside the normative
 baseline, so raise nothing else about it.
 
 Return every finding you can establish within this pass's scope; do not hold any back for a later pass.

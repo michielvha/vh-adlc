@@ -60,8 +60,8 @@ written, solves the stated problem.
 What it raises is limited:
 
 - It asks about concurrency, retries, partial failure and upgrades only where the path reaches
-  authorization, the tenant boundary, data loss or the feature's goal. Any other path is at most a nit that
-  suggests a stated limit.
+  authorization, a credential or secret, the tenant boundary, data loss or the feature's goal. Any other path
+  is at most a nit that suggests a stated limit.
 - For each criterion and its proof it asks whether a correct implementation could fail it, and whether a
   wrong one could pass it.
 - It raises nothing about document format. The agent checks that before the review with `vh-adlc lint`, and

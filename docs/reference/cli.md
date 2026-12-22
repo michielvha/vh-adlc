@@ -46,7 +46,8 @@ VH_ADLC=$(bash plugins/vh-adlc/scripts/ensure-vh-adlc.sh)
 
 `lint` also lists, under `data.uncovered_paths`, the repository files that Scope, Design, the criteria, the
 Test Plan and Tasks name but `covers` leaves out. The list never fails the document: add the files whose
-change can affect the feature.
+change can affect the feature. It skips directories, patterns, files cited with a line number and, outside
+Tasks, new files under a new top-level directory.
 
 Every command above except `settings read`, `env` and `clean` requires
 `--plugin-pin`, a full 40-character lowercase SHA. Those three read no

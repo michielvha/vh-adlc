@@ -127,13 +127,15 @@ Do this before every spec review and before you ask for acceptance. The reviewer
 format, so this is where format gets checked.
 
 1. Sweep every rule you changed. For each rule, limit, default, ID or term that changed since the last
-   review, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
+   review, or while drafting when there has been none, search the whole document for every place that states it, the Owner summary, Tasks and Deferred
    included, and make them agree in the same commit. In your report, name each changed rule and the sections
    you corrected.
 2. Run \`vh-adlc lint <doc>\` and fix what it reports until its result is \`pass\`.
-3. Settle \`covers\`. Lint's \`data.uncovered_paths\` lists the paths the normative sections and Tasks name that
+3. Settle \`covers\`. Lint's \`data.uncovered_paths\` lists files the normative sections and Tasks name that
    \`covers\` leaves out. Add each one whose change can affect the feature and leave out the ones the document
-   only mentions. A lint result without that field comes from an older binary: compare the paths yourself.
+   only mentions. The list skips directories, patterns, files cited with a line number and, outside Tasks, new
+   files under a new top-level directory: compare those yourself. A lint result without that field comes from
+   an older binary: compare every path yourself.
 4. Read the frontmatter once against the document: \`status_description\`, \`issue\` and \`goal\` are current.
 
 `;

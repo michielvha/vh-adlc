@@ -173,7 +173,7 @@ func (d *Doc) strayReviewRows(r *rules.Rules) []report.Finding {
 		if !d.open(i) || !strings.HasPrefix(d.lines[i], "|") {
 			continue
 		}
-		if row := cells(d.lines[i]); len(row) == len(r.ReviewLogColumns) && r.Re.ReviewID.MatchString(row[review]) {
+		if row := cells(d.lines[i]); len(row) >= len(r.ReviewLogColumns) && r.Re.ReviewID.MatchString(row[review]) {
 			out = append(out, d.finding(i+1, report.CodeReviewRowMalformed, "Review Log row for %s is cut off from the table, so it is not read; remove the lines between them", row[review]))
 		}
 	}
@@ -185,7 +185,7 @@ func (d *Doc) strayReviewRows(r *rules.Rules) []report.Finding {
 // Parse already checks the status.
 func (d *Doc) emptyFrontmatter(r *rules.Rules) []report.Finding {
 	var out []report.Finding
-	for _, f := range r.RequiredFrontmatter {
+	for _, f := range d.requiredFrontmatter() {
 		n, ok := d.fields[f]
 		if !ok || f == "issue" || f == "status" {
 			continue

@@ -30,13 +30,14 @@ describe("what a spec review raises", () => {
 
   test("a re-review checks the fixes and what changed, and nothing else below the always-blocking defects", () => {
     expect(rules).toContain("First, that the fix for each finding of the previous spec review holds");
+    expect(rules).toContain("an always-blocking defect that is still there, whatever its rating and even behind a stated limit or Deferred entry");
     expect(rules).toContain("introduced no false statement and no contradiction with the rest of the document");
     expect(rules).toContain("On text and behavior that did not change, raise only an always-blocking defect.");
     expect(section(reviewer, "### The advisory spec review")).not.toContain("whatever scope the dispatch names");
   });
 
   test("failure paths are limited to the four harms, and any other path is one nit with a stated limit", () => {
-    expect(rules).toContain("only where the path reaches authorization, the tenant boundary, data loss or the feature's stated goal");
+    expect(rules).toContain("only where the path reaches authorization, a credential or secret, the tenant boundary, data loss or the feature's stated goal");
     expect(rules).toContain("Any other path is at most one `nit` whose `PROPOSAL` is a stated limit, `Not handled: <the case>, <why>`, never a mechanism, a criterion or a proof.");
   });
 

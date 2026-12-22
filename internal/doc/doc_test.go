@@ -128,6 +128,8 @@ func TestLintCodes(t *testing.T) {
 		{"duplicate review", withReviews(t, c, specRow+specRow, clean), report.CodeIDDuplicate},
 		{"implementation records malformed", withReviews(t, c, "| 2026-01-02 | R-2 | implementation | `0123abc` | fable | procedural | Review. |\n", "### R-2\n\nCRITERION: AC-01 The first end state, wrapped onto a second line.\nEVIDENCE: no verdict\n"), report.CodeReviewRecordsMalformed},
 		{"review row cut off by a blank line", withReviews(t, c, specRow+"\n"+strings.Replace(specRow, "R-1", "R-2", 1), clean), report.CodeReviewRowMalformed},
+		{"cut-off review row with a pipe in its outcome", withReviews(t, c, specRow+"\n"+strings.Replace(strings.Replace(specRow, "R-1", "R-2", 1), "Review.", "Use a | b.", 1), clean), report.CodeReviewRowMalformed},
+		{"in-progress with an empty branch", edit(t, c, "status: draft", "status: in-progress\nbranch: \"\""), report.CodeFrontmatterFieldMissing},
 		{"empty goal", edit(t, c, "goal: \"A fixture feature with an observable outcome.\"", "goal: \"\""), report.CodeFrontmatterFieldMissing},
 		{"empty covers", edit(t, c, "covers:\n  - src/\n  - config.yml\n", "covers:\n"), report.CodeFrontmatterFieldMissing},
 		// Since docs/specs/shared-development-loop.md (AC-06), ** is supported; only a malformed pattern is flagged.
@@ -164,12 +166,12 @@ func TestUncoveredPaths(t *testing.T) {
 	for _, p := range []string{"src/a.go", "lib/read.go", "lib/change.go", "docs/guide.md", "docs/context.md", "config.yml", "Makefile"} {
 		repo.Write(p, "x\n")
 	}
-	c := edit(t, conforming(), "The design. A fenced example", "Changes `lib/change.go`, `src/a.go`, `config.yml`, `Makefile` and `docs/f.md`, and adds `lib/new.go`.\n"+
+	c := edit(t, conforming(), "The design. A fenced example", "Changes `lib/change.go`, `src/a.go`, `config.yml`, `Makefile` and `docs/f.md`, and adds `lib/new.go`, `lib/sub/deep.go` and `other/new.go`.\n"+
 		"Read `lib/read.go:12`, `lib/read.go:3-9`, `application/json`, `lib/`, `lib/*.go`, `../lib/change.go`, `/lib/change.go`, `lib/v1.2.0`, `lib/audit.Recorder`, `.git/HEAD` and `lib/change.go` again. A fenced example")
 	c = edit(t, c, "Why the fixture exists.", "Why the fixture exists, unlike `docs/context.md`.")
-	c = edit(t, c, "- [ ] T1 ", "- [ ] T1 `docs/guide.md` - ")
+	c = edit(t, c, "- [ ] T1 ", "- [ ] T1 `docs/guide.md` and `newpkg/store.go` - ")
 	d := Parse("docs/f.md", []byte(c), r)
-	want := []string{"Makefile", "docs/guide.md", "lib/change.go", "lib/new.go"}
+	want := []string{"Makefile", "docs/guide.md", "lib/change.go", "lib/new.go", "lib/sub/deep.go", "newpkg/store.go"}
 	if got := d.UncoveredPaths(repo.Dir); !slices.Equal(got, want) {
 		t.Fatalf("UncoveredPaths = %q, want %q", got, want)
 	}
