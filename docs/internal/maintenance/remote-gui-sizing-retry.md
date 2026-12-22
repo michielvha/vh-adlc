@@ -86,10 +86,14 @@ FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	0.494s
 FAIL
 ```
 
+CI run [51018286342](https://github.com/michielvha/vh-adlc/actions/runs/51018286342) at
+`095ace0e1eee3d2be394a3573ca8c642b760f5a0` passed every job. Its remote-gui job ran the four new tests, the phone test
+and the real viewport tests with Chromium and with Firefox as the viewer.
+
 ## Reviews
 
-Both reviews below are of larger versions on branches that were not merged. They are kept as history and don't cover
-this version.
+R-1 and R-2 are of larger versions on branches that were not merged. They are kept as history and don't cover this
+version. R-3 does.
 
 ### R-1
 
@@ -200,6 +204,65 @@ Disposition. F-01 and F-02 are valid: two counters and a settling rule could blo
 one count, and every change of the windows restarts it. F-03 is valid; the test it names is replaced by one that closes
 a stubborn menu, opens ordinary ones and then moves the window. F-05 follows with the CI run of the final commit.
 
+### R-3
+
+Target: `095ace0e1eee3d2be394a3573ca8c642b760f5a0`. Dispatched as R-1.
+Model: self-reported `unknown`; the orchestrator reports `gemini-4-neon-high` from the CLI's event log.
+Isolation: procedural. The CLI ran one read-only request outside its sandbox after DNS failed inside it.
+Reply SHA-256: `69913ee0f47a944af40ed0605ee918ad93ef66c3f8b19a9077e7e7e1c03fb1a0`.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: nit
+WHERE: docs/internal/maintenance/remote-gui-sizing-retry.md (Evidence)
+EVIDENCE: `docs/internal/maintenance/remote-gui-sizing-retry.md:48` requires the `remote-gui` CI job on the pushed commit, and `conventions/testing.md:82-83` requires CI evidence to name the exact finished commit. `Evidence` (`docs/internal/maintenance/remote-gui-sizing-retry.md:50-88`) cites only the original failure run `50983564532` and the local Docker Go run, with no CI run for `095ace0e1eee3d2be394a3573ca8c642b760f5a0`. Querying `https://api.github.com/repos/michielvha/vh-adlc/commits/095ace0e1eee3d2be394a3573ca8c642b760f5a0/check-runs` returned run `51018286342` with all 6 jobs `completed` and `success`, including `remote-gui` (`job/157511522507`, completed `2026-12-22T09:23:48Z`), `verify`, `checker`, `checker-macos`, `paseo-hosts`, and `version / version`.
+PROPOSAL: Append run `51018286342` (and `remote-gui` job `157511522507`) for commit `095ace0e1eee3d2be394a3573ca8c642b760f5a0` to the record's Evidence section before marking the task locally complete.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: nit
+WHERE: plugins/remote-gui/internal/browser/viewport.go:237-244, plugins/remote-gui/internal/browser/browser.go:627-634
+EVIDENCE: On browser handoff, `launch` (`browser.go:633`) sets `r.geometry.confirmed = false` without clearing `observed` or `retries`, and `startGeometry` (`viewport.go:238`) assigns `g.pid = r.chrome.identity.PID` without checking whether the PID changed (unlike `resize` at `viewport.go:199-203`). If the previous Chromium process exhausted all five retries (`c.retries == 5`) and the replacement Chromium reuses the freed Xvfb client slot with the same X11 window ID and matching geometry, `reconcile` sees `slices.Equal(windows, c.observed)` and `c.retries == sizingRetries` and skips applying the size to the new browser (`TestProbe3_HandoffReusedWindowIDAfterExhaustion`: `pid=100 width=500 asked_delta=0 confirmed=false retries=5`). Task base `2f712742` also kept `g.observed` across a PID change, so this is no worse than main and requires both prior retry exhaustion and an exact window ID and geometry collision.
+PROPOSAL: In `startGeometry`, check whether `g.pid != r.chrome.identity.PID` and clear `g.observed` and `g.retries` when the browser process changes so a replacement browser starts with a fresh retry count.
+
+## CHECKS RUN
+
+- `/Library/Developer/CommandLineTools/usr/bin/git rev-parse HEAD refs/review/main && git status --short && git log --oneline 2f71274229cf186e9783502020f8bbf422dfbfe7..095ace0e1eee3d2be394a3573ca8c642b760f5a0 && git diff --stat 2f71274229cf186e9783502020f8bbf422dfbfe7 095ace0e1eee3d2be394a3573ca8c642b760f5a0`, plus `git rev-parse 095ace0e1eee3d2be394a3573ca8c642b760f5a0^` and `git grep -n '0\.6\.[012]' plugins/remote-gui tests/remote-gui .claude-plugin`:
+  Confirmed detached HEAD at `095ace0e1eee3d2be394a3573ca8c642b760f5a0`, parent and `refs/review/main` at `2f71274229cf186e9783502020f8bbf422dfbfe7`, clean working tree, 6 changed files (`454 insertions(+), 10 deletions(-)`) matching the Definition's Affected paths, no public-contract or stored-data changes, and version `0.6.2` aligned across both plugin manifests and `tests/remote-gui/package.test.ts`.
+- `cd plugins/remote-gui && GOCACHE=$TMP/gocache GOPROXY=off GOOS=linux GOARCH=amd64 go vet ./...`, `go build -o $TMP/bin/remote-gui ./cmd/remote-gui`, `go test -c -o $TMP/bin/browser.test ./internal/browser`, `go mod tidy -diff`, `golangci-lint config verify`, and `golangci-lint run`:
+  All exited 0; `golangci-lint run` reported `0 issues.` (`go mod tidy -diff` printed a sandbox stat-cache mkdir warning under `$HOME/go/pkg/mod` and exited 0 with no diff).
+- `bun test tests/remote-gui/package.test.ts` (Bun 1.4.5):
+  9 passed (`0.6.2` manifests, catalog paths, CI wiring, docs checks, viewer diagnostic redaction); 3 failed on macOS with `ENOENT: posix_spawn '/usr/bin/bash'` (macOS has `/bin/bash`).
+- `docker info`:
+  Blocked by sandbox (`operation not permitted` reading `~/.docker/config.json`, `permission denied` connecting to `/var/run/docker.sock`).
+- Standalone Go probes under `$TMP/probe` (`go test -v -race -count=1 ./...` and `go test -race -count=100 -run TestBranch_ ./...`), copying `geometryController`, `apply`, `reconcile`, `resize`, `startGeometry`, `FitWindows`, and all four `TestSizingLoop_*` tests verbatim from `095ace0e` alongside task-base `2f712742` mode:
+  - 100 rounds of all four branch tests (`TestBranch_*`) under `-race`: passed (`ok sizingprobe 77.506s`).
+  - `TestMainBaselineFailsNewTests`: confirmed `2f712742` fails `retries_1` (`width=500 attempts=1`), `timeout_every_attempt` (`attempts=1800` in 1h), and `stubborn_menu` (`attempts=1`).
+  - `TestProbe1_TwoAttemptsExactBehavior`: confirmed `"two attempts"` times out twice (`mid=2`, updating `c.observed` to `[390]` on attempt 2) and recovers on retry 1 (`after=3 confirmed=true retries=0`).
+  - `TestProbe2_EarlyAndRestoreTimeouts`: `readClip` hanging stops after `calls=6` (`1+5`); `Workarea` hanging stops after `calls=6`; fast `setClip` error followed by hanging restore `Workarea` (skipping restore `Configure`) stops after `asked=7` (`2+5`).
+  - `TestProbe3_HandoffReusedWindowIDAfterExhaustion`: confirmed F-02 (`pid=100 width=500 asked_delta=0 confirmed=false retries=5`).
+  - `TestProbe4_FailedResizeAfterExhaustionLeavesMixedState` and `TestProbe8_FailedRollbackAfterExhaustionStaysStuckAtNewSize`: confirmed a failed `r.resize` after exhaustion does not restart retries against the old `c.size`; if rollback also fails after moving the window to 800, `c.observed` becomes `[800]` with `retries=5` (matching main's no-retry behavior on failed rollback, while `retries < 5` heals on the next tick).
+  - `TestProbe5_DeliberateResizingPulledBackEveryTime`: confirmed 20 consecutive deliberate resizes are all pulled back (`corrections=20`).
+  - `TestProbe6_FailedResizeMixedStateWhenRetriesZero`: confirmed successful restore after a failed `r.resize(800x600)` leaves `width=390 confirmed=true size={390 812}`.
+  - `TestProbe7_NonTimeoutBackoffSchedule`: confirmed non-timeout retry gaps follow the doubling schedule (`300ms`, `600ms`, `1.2s`, `2.4s`, `4.8s`).
+- `curl -sS https://api.github.com/repos/michielvha/vh-adlc/commits/095ace0e1eee3d2be394a3573ca8c642b760f5a0/check-runs` (failed DNS resolution inside sandbox; single read-only `curl` outside sandbox succeeded):
+  Run `51018286342` on `095ace0e1eee3d2be394a3573ca8c642b760f5a0` returned all 6 check runs `completed` / `success`: `remote-gui` (`job/157511522507`), `verify`, `checker`, `checker-macos`, `paseo-hosts`, and `version / version`.
+- Could not check locally:
+  - Native Linux `go test -race ./...` inside `plugins/remote-gui` (host is darwin/arm64 and Docker is blocked by the sandbox).
+  - Real Linux Chromium/Firefox/noVNC browser suites (`viewport.e2e.test.ts`, `legacy.e2e.test.ts`) and the `/usr/bin/bash` cases of `package.test.ts`; these ran and passed in hosted CI run `51018286342` (`remote-gui` job `157511522507`).
+- Final `/Library/Developer/CommandLineTools/usr/bin/git status --short && git rev-parse HEAD`:
+  Working tree clean, HEAD unchanged at `095ace0e1eee3d2be394a3573ca8c642b760f5a0`.
+```
+
+Disposition.
+
+- F-01: the run is recorded under Evidence.
+- F-02: valid and declined by the workstream orchestrator. It needs a browser that used up every retry and a
+  replacement that gets the same window ID and geometry. The result is what main does today.
+
 ## State
 
-Review pending.
+Locally complete at `095ace0e`: the required checks passed at that commit, and R-3's two nits are answered. Later
+commits change only the two records: they merge the final record of the #419 fix and add this section. The workstream
+orchestrator merges.
