@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft, reviewed once with the findings applied; waits for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at 549ec7bb after advisory review R-1; ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/198
 goal: "Once the owner has decided a merged feature's Deferred entries, resume and ship do not ask about them again while the PR that records them is open, and one answer is enough to record them, also when no issue is filed."
 covers:
@@ -206,6 +206,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `abab7a3e` | gpt-6.2-sol | procedural | Four should-fix findings, all applied in the next revision |
+| 2026-12-22 | R-1 | spec | `549ec7bb69f7ea381793475950cfaa76dc96eae1` | n/a | n/a | accepted by owner |
 
 ### R-1
 

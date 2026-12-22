@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Draft; advisory review R-1 done and both findings applied; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at 78d56ca0 after advisory review R-1; ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/167
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
 covers:
@@ -228,6 +228,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `5acb4501` | gpt-6.2-sol | procedural | 0 blocking, 2 should-fix, 0 nit; both applied |
+| 2026-12-22 | R-1 | spec | `78d56ca0600cdf7ba0894af8f9133a7ddbc398f9` | n/a | n/a | accepted by owner |
 
 ### R-1
 

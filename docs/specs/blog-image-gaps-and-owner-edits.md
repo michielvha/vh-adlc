@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Written; findings of advisory review R-1 applied; waiting for the owner to accept."
+status: planned
+status_description: "Accepted by the owner at 0e7ecfce after advisory review R-1; ready for task planning."
 issue: https://github.com/michielvha/vh-adlc/issues/204
 goal: "The blog workflow says plainly when an image could not be viewed or has no caption, and it keeps edits the owner saves during a run, up to the writer's last check before each save."
 covers:
@@ -193,6 +193,7 @@ None.
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-22 | R-1 | spec | `5f39fba0c2a4af282e73cd8ce07c2c0a5ce117e6` | gpt-6.2-sol | procedural | Six should-fix findings |
+| 2026-12-22 | R-1 | spec | `0e7ecfce16a18d5477c651e4107a7eac99ef99d0` | n/a | n/a | accepted by owner |
 
 ### R-1
 
