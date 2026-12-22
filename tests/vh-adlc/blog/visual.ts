@@ -77,7 +77,7 @@ export type Rendered =
 
 export function parseRenderedChecks(value: string): Rendered {
   const text = value.trim();
-  if (/^unverified, \S/.test(text)) return { kind: "unverified", reason: text.slice("unverified, ".length) };
+  if (/^unverified, [^\s;][^;]*$/.test(text)) return { kind: "unverified", reason: text.slice("unverified, ".length) };
   if (!text) return { kind: "invalid" };
   const entries = [];
   for (const part of text.split(";").map((p) => p.trim())) {
@@ -96,12 +96,19 @@ export function coversPairs(parsed: Rendered, pairs: string[]): boolean {
 
 // ---- Article structure ----
 
-export type Block = { kind: "frontmatter" | "heading" | "code" | "figure" | "quote" | "directive" | "prose" | "blank" | "other"; lines: string[] };
+export type Block = { kind: "frontmatter" | "heading" | "code" | "figure" | "quote" | "directive" | "prose" | "blank" | "other"; lines: string[];
+  /** Set on a prose line of a paragraph; list text and thematic breaks leave it out. */
+  paragraph?: true };
 
 const FIGURE_OPEN = /^\s*<figure\b/i;
 const FIGURE_CLOSE = /<\/figure>/i;
 const QUOTE_OPEN = /^\s*<blockquote\b[^>]*class="[^"]*\bpull-quote\b/i;
 const QUOTE_CLOSE = /<\/blockquote>/i;
+const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/;
+const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
+const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s/;
+/** The items that can start a list right under a paragraph line; "2024. was" there is wrapped text. */
+const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])\s/;
 
 /** Splits an article into blocks; body prose is paragraph and list text outside every other block. */
 export function blocks(article: string): Block[] {
@@ -110,6 +117,7 @@ export function blocks(article: string): Block[] {
   const bare = (l: string) => l.replace(/\r$/, "");
   const out: Block[] = [];
   let i = 0;
+  let list = false;
   if (bare(lines[0] ?? "") === "---") {
     const end = lines.findIndex((l, n) => n > 0 && bare(l) === "---");
     if (end > 0) {
@@ -125,6 +133,7 @@ export function blocks(article: string): Block[] {
   };
   while (i < lines.length) {
     const line = lines[i];
+    const previous = out.at(-1);
     const fence = line.match(/^\s*(```+|~~~+)/);
     if (fence) take("code", (l, n) => n > 0 && l.trim().startsWith(fence[1]));
     else if (FIGURE_OPEN.test(line)) take("figure", (l) => FIGURE_CLOSE.test(l));
@@ -133,9 +142,30 @@ export function blocks(article: string): Block[] {
     else if (/^:::/.test(line)) { out.push({ kind: "directive", lines: [line] }); i++; }
     else if (!line.trim()) { out.push({ kind: "blank", lines: [line] }); i++; }
     else if (/^\s*</.test(line) || /^\s*!\[/.test(line) || /^\s*>/.test(line)) { out.push({ kind: "other", lines: [line] }); i++; }
-    else { out.push({ kind: "prose", lines: [line] }); i++; }
+    else if (SETEXT_UNDERLINE.test(line) && previous?.paragraph) {
+      // The underline turns the whole paragraph above it into one heading.
+      const start = out.findLastIndex((b) => !b.paragraph) + 1;
+      const text = out.splice(start).flatMap((b) => b.lines);
+      out.push({ kind: "heading", lines: [...text, line] });
+      i++;
+    } else {
+      const rule = RULE.test(line);
+      const continues = previous?.kind === "prose" && !RULE.test(previous.lines[0]);
+      if (rule) list = false;
+      else if ((previous?.paragraph ? LIST_AFTER_TEXT : LIST_ITEM).test(line)) list = true;
+      else if (!continues) list = list && /^(?: {2}|\t)/.test(line);
+      out.push({ kind: "prose", lines: [line], ...(rule || list ? {} : { paragraph: true as const }) });
+      i++;
+    }
   }
   return out;
+}
+
+/** A heading block's level and text, in the `#` form or the underlined Setext form. */
+export function heading(block: Block): { level: number; text: string } {
+  const marks = block.lines[0].match(/^(#{1,6})\s+(.*)$/s);
+  if (marks && block.lines.length === 1) return { level: marks[1].length, text: marks[2] };
+  return { level: block.lines.at(-1)?.includes("=") ? 1 : 2, text: block.lines.slice(0, -1).join(" ") };
 }
 
 export const bodyProse = (article: string) => blocks(article).filter((b) => b.kind === "prose").flatMap((b) => b.lines).join("\n");
@@ -145,8 +175,8 @@ export const bodyWords = (article: string) =>
 
 /** True when some treatment block has a body paragraph before it and one after it. */
 export function hasBodyTreatment(article: string): boolean {
-  const kinds = blocks(article).map((b) => b.kind);
-  return kinds.some((k, n) => (k === "figure" || k === "quote") && kinds.slice(0, n).includes("prose") && kinds.slice(n + 1).includes("prose"));
+  const all = blocks(article);
+  return all.some((b, n) => (b.kind === "figure" || b.kind === "quote") && all.slice(0, n).some((x) => x.paragraph) && all.slice(n + 1).some((x) => x.paragraph));
 }
 
 export const treatments = (article: string) => blocks(article).filter((b) => b.kind === "figure" || b.kind === "quote").map((b) => b.lines.join("\n"));
@@ -169,7 +199,7 @@ export function skeleton(article: string): string {
   const all = blocks(article).filter((b) => b.kind !== "frontmatter");
   for (let n = 0; n < all.length; n++) {
     const b = all[n];
-    if (b.kind === "heading") out.push(`<heading ${b.lines[0].match(/^#+/)?.[0].length}>`);
+    if (b.kind === "heading") out.push(`<heading ${heading(b).level}>`);
     else if (b.kind === "prose") {
       if (out.at(-1) !== "<prose>") {
         // A blank line between two prose lines belongs to the same run.
@@ -253,21 +283,22 @@ export function drawingMarkup(article: string): string[] {
   return found;
 }
 
+/** `alt` joins the alt text of every image element, and is null when one of them has none. */
 export type Figure = { sources: string[]; alt: string | null; caption: string | null };
 
 export function figures(article: string): Figure[] {
   return blocks(article).filter((b) => b.kind === "figure").map((b) => {
     const text = b.lines.join("\n");
-    const img = text.match(/<img\b[^>]*>/i)?.[0] ?? "";
+    const alts = (text.match(/<img\b[^>]*>/gi) ?? []).map((img) => attrValue(img, "alt")?.trim() ?? "");
     const caption = text.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i)?.[1];
-    return { sources: declaredSources(text), alt: attrValue(img, "alt"), caption: caption === undefined ? null : fold(caption.replace(/<[^>]+>/g, "")) };
+    return { sources: declaredSources(text), alt: alts.length && alts.every(Boolean) ? alts.join(" | ") : null, caption: caption === undefined ? null : fold(caption.replace(/<[^>]+>/g, "")) };
   });
 }
 
-/** True when the figure has alt text and a caption. */
+/** True when every image in the figure has alt text and the figure has a caption. */
 export const described = (f: Figure) => !!f.alt?.trim() && !!f.caption?.trim();
 
-/** True when every figure the original did not hold has alt text and a caption. */
+/** True when every figure the original did not hold is described. */
 export function addedImagesDescribed(original: string, revised: string): boolean {
   const before = new Set(figures(original).map((f) => JSON.stringify(f)));
   return figures(revised).filter((f) => !before.has(JSON.stringify(f))).every(described);
@@ -296,8 +327,8 @@ export function addedQuotes(before: string, after: string): Quote[] {
 export const quoteFrom = (quote: Quote, sources: string[]) =>
   quote.text.length > 0 && sources.some((s) => new RegExp(`(?<![\\w])${escape(quote.text)}(?![\\w])`).test(fold(s)));
 
-/** True when the quote's citation names the author. */
-export const attributedTo = (quote: Quote, author: string) => quote.cite.includes(author);
+/** True when the quote's citation, whitespace folded, is the author's name. */
+export const attributedTo = (quote: Quote, author: string) => fold(quote.cite) === author;
 
 /** Quote-like markup outside declared pull-quote markup, counted as the AC-03 row describes. */
 export function undeclaredQuotes(article: string): number {
@@ -765,6 +796,6 @@ export function addedTreatmentsBetweenParagraphs(original: string, revised: stri
     let a = n - 1, z = n + 1;
     while (isTreatment(kinds[a])) a--;
     while (isTreatment(kinds[z])) z++;
-    return kinds[a]?.kind === "prose" && kinds[z]?.kind === "prose";
+    return !!kinds[a]?.paragraph && !!kinds[z]?.paragraph;
   });
 }

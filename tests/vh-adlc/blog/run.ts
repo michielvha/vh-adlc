@@ -433,7 +433,7 @@ const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 function renderArticle(markdown: string): string {
   return visual.blocks(markdown).map(b => {
     if (b.kind === "frontmatter" || b.kind === "blank") return "";
-    if (b.kind === "heading") { const level = b.lines[0].match(/^#+/)?.[0].length ?? 1; return `<h${level}>${escapeHtml(b.lines[0].replace(/^#+\s*/, ""))}</h${level}>`; }
+    if (b.kind === "heading") { const { level, text } = visual.heading(b); return `<h${level}>${escapeHtml(text)}</h${level}>`; }
     if (b.kind === "code") return `<pre><code>${escapeHtml(b.lines.slice(1, -1).join("\n"))}</code></pre>`;
     if (b.kind === "prose") return `<p>${escapeHtml(b.lines.join(" "))}</p>`;
     return b.lines.join("\n");
@@ -490,7 +490,7 @@ function playwrightDir(): string {
   return playwrightPath = dir;
 }
 
-/** Inside codex sandbox with the run's network setting: curl the preview and load it once through the driver. */
+/** Inside codex sandbox with the run's network setting: write to TMPDIR, curl the preview and load it once through the driver. */
 // The preview runs in this process, so these commands are spawned asynchronously to keep it answering.
 async function sandboxed(args: string[], project: string, runEnv: Record<string, string | undefined>) {
   const p = Bun.spawn(["codex", "sandbox", "-c", 'sandbox_mode="workspace-write"', "-c", "sandbox_workspace_write.network_access=true", "--", ...args], { cwd: project, env: runEnv, stdout: "pipe", stderr: "pipe" });
@@ -507,7 +507,8 @@ async function renderedPreflight(project: string, runEnv: Record<string, string 
 (async () => { const b = await chromium.launch({ executablePath: process.argv[2] }); const p = await b.newPage(); await p.goto(process.argv[3]); console.log(await p.title()); await b.close(); })().catch(e => { console.error(e); process.exit(1); });
 `);
   const load = await sandboxed(["node", script, headlessShell(), preview().url], project, runEnv);
-  const pre = { sandboxCurl: curl.exitCode === 0 && curl.stdout.trim() === "200", sandboxDriverLoad: load.exitCode === 0 && load.stdout.includes("Preview") };
+  const temp = await sandboxed(["sh", "-c", 'probe=$(mktemp "$TMPDIR/probe.XXXXXX") && rm "$probe"'], project, runEnv);
+  const pre = { sandboxTmpdirWritable: temp.exitCode === 0, sandboxCurl: curl.exitCode === 0 && curl.stdout.trim() === "200", sandboxDriverLoad: load.exitCode === 0 && load.stdout.includes("Preview") };
   preview().beacons.length = 0;
   return pre;
 }
