@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 1c9e719a on 2026-12-22; ready to implement."
+status: in-progress
+status_description: "Being implemented on fix/merge-aware-freshness."
 issue: https://github.com/michielvha/vh-adlc/issues/145
+branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
 covers:
   - internal/fresh/
