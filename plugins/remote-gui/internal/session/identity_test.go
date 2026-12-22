@@ -392,8 +392,8 @@ func TestDaemonReplacementRevokesTheSession(t *testing.T) {
 	}
 	defer func() { _ = removal.Close() }()
 	close(resume)
-	if line, e := stream.ReadString('\n'); e == nil {
-		t.Fatalf("replaced daemon retained application access: the held response continued with %q", line)
+	if data, e := stream.ReadString('\n'); e == nil || data != "" {
+		t.Fatalf("replaced daemon retained application access: the held response continued with %q", data)
 	} else if errors.Is(e, os.ErrDeadlineExceeded) {
 		t.Fatal("the held response was not ended")
 	}
