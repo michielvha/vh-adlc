@@ -58,7 +58,39 @@ Not run: the native scenarios, and `visual-rendered`'s preflight as a whole.
 
 ## Reviews
 
-None yet.
+### R-1
+
+Target: `c7ec159c52969f90165f91b2167a3e0d2336990e`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-00-21-01a29be8-49d6-7c53-80b7-dcf1bcefad93.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:152-174`, AC-01 and AC-02  
+EVIDENCE: At `c7ec159c`, `bodyWords` returns 800 for a 799-word paragraph followed by a blank line and `---`. The parser recognizes the thematic break but still counts it as prose, misclassifying the article.  
+PROPOSAL: Exclude thematic breaks from the word count and add a regression at the 800-word boundary.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:109-111`, R-64 F-01  
+EVIDENCE: A figure between `-\n  Before item.` and `-\n  After item.` passes both placement predicates. Bun's Markdown renderer confirms that both surrounding blocks are lists.  
+PROPOSAL: Recognize list markers followed immediately by a newline and test this placement case.
+
+FINDING: F-03  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:218`, `tests/vh-adlc/blog/visual.ts:292-304`, R-64 F-03  
+EVIDENCE: A figure containing `<img src="asset-1.png" alt="First">` and `<img src="asset-2.png" data-alt="Second">` passes `addedImagesDescribed`. The attribute matcher accepts `data-alt` as `alt`, leaving the second image without accessible alt text.  
+PROPOSAL: Match complete HTML attribute names and add a regression for the second image missing its actual `alt` attribute.
+```
+
+Dispositions: all three are fixed in the commit that stores this review, each with a test case seen failing at `c7ec159c`
+(3 tests failed). The required test command then gives 71 pass, 0 fail, and the typecheck reports no errors.
 
 ## State
 

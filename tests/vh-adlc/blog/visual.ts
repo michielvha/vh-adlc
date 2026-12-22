@@ -106,9 +106,9 @@ const QUOTE_OPEN = /^\s*<blockquote\b[^>]*class="[^"]*\bpull-quote\b/i;
 const QUOTE_CLOSE = /<\/blockquote>/i;
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
-const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])\s/;
+const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
 /** The items that can start a list right under a paragraph line; "2024. was" there is wrapped text. */
-const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])\s/;
+const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])[ \t]/;
 
 /** Splits an article into blocks; body prose is paragraph and list text outside every other block. */
 export function blocks(article: string): Block[] {
@@ -169,9 +169,9 @@ export function heading(block: Block): { level: number; text: string } {
 }
 
 export const bodyProse = (article: string) => blocks(article).filter((b) => b.kind === "prose").flatMap((b) => b.lines).join("\n");
-/** Words of body prose; list markers such as `-`, `*` and `1.` are formatting, not words. */
+/** Words of body prose; thematic breaks and list markers such as `-`, `*` and `1.` are formatting, not words. */
 export const bodyWords = (article: string) =>
-  bodyProse(article).split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")).join(" ").split(/\s+/).filter(Boolean).length;
+  bodyProse(article).split("\n").filter((l) => !RULE.test(l)).map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
 
 /** True when some treatment block has a body paragraph before it and one after it. */
 export function hasBodyTreatment(article: string): boolean {
@@ -215,7 +215,7 @@ export function skeleton(article: string): string {
 
 const TOKEN = /[^\s"'()<>,]+\.(png|jpe?g|gif|webp|avif|svg)(?=[?#\s"'()<>,]|$)/gi;
 
-const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
+const attr = (tag: string, name: string) => tag.match(new RegExp(`(?<![\\w:.-])${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"));
 const attrValue = (tag: string, name: string) => {
   const m = attr(tag, name);
   return m ? (m[2] ?? m[3] ?? "") : null;

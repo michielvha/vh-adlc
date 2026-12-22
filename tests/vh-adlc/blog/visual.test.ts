@@ -21,6 +21,11 @@ describe("F-01: body words and treatment placement", () => {
     expect(visual.bodyWords(`${words(800)}\n`)).toBe(800);
   });
 
+  test("a thematic break and a bare list marker are not words", () => {
+    for (const rule of ["---", "***", "* * *"]) expect(visual.bodyWords(`${words(799)}\n\n${rule}\n`)).toBe(799);
+    expect(visual.bodyWords("-\n  one two\n")).toBe(2);
+  });
+
   test("list text still counts, and a rule under a list item is no heading", () => {
     expect(visual.bodyWords("- one two\n1. three")).toBe(3);
     expect(visual.blocks("- one two\n---\n").some((b) => b.kind === "heading")).toBe(false);
@@ -45,6 +50,7 @@ describe("F-01: body words and treatment placement", () => {
     expect(placed("- Before item.", "1. After item.")).toEqual([false, false]);
     expect(placed("- Before item\non a second line.", "After text.")).toEqual([false, false]);
     expect(placed("- Before item.\n\n  Its second paragraph.", "After text.")).toEqual([false, false]);
+    expect(placed("-\n  Before item.", "-\n  After item.")).toEqual([false, false]);
     expect(placed("Before text.", "Title\n---")).toEqual([false, false]);
     expect(visual.hasBodyTreatment(`Before text.\n\n${image}\n`)).toBe(false);
   });
@@ -73,6 +79,7 @@ describe("F-03: alt text of figures with several images", () => {
     expect(added(figure(`${first}\n<img src="asset-2.png" alt="Second">`))).toBe(true);
     expect(added(figure(`${first}\n<img src="asset-2.png">`))).toBe(false);
     expect(added(figure(`${first}\n<img src="asset-2.png" alt=" ">`))).toBe(false);
+    expect(added(figure(`${first}\n<img src="asset-2.png" data-alt="Second">`))).toBe(false);
     expect(added(figure(first, ""))).toBe(false);
     expect(added(figure(`<picture>\n<source srcset="asset-1.webp 2x">\n${first}\n</picture>`))).toBe(true);
   });
