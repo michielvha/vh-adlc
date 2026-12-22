@@ -30,6 +30,8 @@ describe("F-01: body words and treatment placement", () => {
   test("a Setext heading inside a list item is not body prose", () => {
     expect(visual.bodyWords("1. Item.\n\n   Second list paragraph.\n   ---\n")).toBe(1);
     expect(visual.bodyWords("- One.\n- Item title\n  ===\n\n  Body.\n")).toBe(2);
+    expect(visual.bodyWords(`${words(799)}\n\n- Item.\n  ***\n  Heading words\n  ---\n`)).toBe(800);
+    expect(visual.bodyWords("- Two words\n  ***\n  ---\n")).toBe(2);
     expect(visual.bodyWords("- One.\n  - Nested.\n  ---\n")).toBe(2);
   });
 
@@ -95,6 +97,7 @@ describe("F-03: alt text of figures with several images", () => {
     expect(added(figure(`${first}\n<img src="asset-2.png" data-alt="Second">`))).toBe(false);
     expect(added(figure(`${first}\n<img src="asset-2.png" title='alt="Second"'>`))).toBe(false);
     expect(added(figure(`${first}\n<img src="asset-2.png" title='"' alt="Plans > 2">`))).toBe(true);
+    expect(added(figure(`${first}\n<!-- <img src="asset-2.png"> -->`))).toBe(true);
     expect(added(figure(first, ""))).toBe(false);
     expect(added(figure(`<picture>\n<source srcset="asset-1.webp 2x">\n${first}\n</picture>`))).toBe(true);
   });

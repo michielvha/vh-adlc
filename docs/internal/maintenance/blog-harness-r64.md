@@ -25,7 +25,7 @@ Proposed change:
 
 - F-01: a Setext heading is a heading block, and a treatment needs a paragraph on both sides. List text still counts as
   body words. The block parser reads the Markdown that articles use and is not a full CommonMark parser. Not handled:
-  list items without text, and an underline whose list nesting is ambiguous.
+  list items without text.
 - F-02: the citation, whitespace folded, equals the author's name.
 - F-03: a figure has alt text only when every image element in it does.
 - F-04: `visual-rendered` gets a `TMPDIR` outside the project, its file checks cover the whole project, and its
@@ -54,8 +54,10 @@ Not part of this task: the nineteen native scenarios, which #232 also asks for. 
 - Repair commit, the child of `920ff4e4`: the same command gives 70 pass, 0 fail. The review fixes add cases, recorded
   under each review. `visual.test.ts` passes ten times in a row (`--rerun-each=10`).
 - Typecheck with TypeScript 5.9.3, `strict` and `noUnusedLocals`: no errors.
-- A comparison of the block parser with Bun's Markdown renderer on 20,000 random combinations of paragraph, list, rule and
-  underline lines, rerun after R-4: 399 differ in the word count or in whether a paragraph exists. The 12 printed examples all fall under the two cases not handled.
+- After R-6, the block parser was compared with Bun's Markdown renderer on 200,000 random combinations of 2 to 7 paragraph,
+  list, rule and underline lines, leaving out inputs that render indented code or start with `---`. The word count and
+  whether a paragraph exists agree on every one. With an empty list item among the lines, about 2% differ, which is the case
+  not handled.
 - `codex sandbox` (codex-cli 0.179.0, macOS) with the runner's settings wrote to a `TMPDIR` beside the project. A write to
   another directory beside the project was refused.
 
@@ -202,6 +204,34 @@ Disposition: fixed in the commit that stores this review. The helper drops every
 with a caller's variables also sets the two configuration forms; it was seen failing at `3dbe6f4f`. The required test
 command gives 73 pass, 0 fail, the typecheck reports no errors, and three lifecycle test files that use the helper pass
 (50 tests).
+
+### R-6
+
+Target: `4ad99803e09d69fb27a20b116e257171fd8ace4e`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-17-05-01a29bf7-9a2e-7f30-9075-e0db3178c828.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: blocking  
+WHERE: `tests/vh-adlc/blog/visual.ts:130-133`, `176-178`, R-64 F-01  
+EVIDENCE: `bodyWords("- Item.\n  ***\n  Heading words\n  ---")` returns zero. Bun renders one list item, a thematic break and a Setext heading. Prepending 799 prose words produces a count of 799 instead of 800 because `itemHeading` walks backward across the thematic break.  
+PROPOSAL: Stop the heading search at thematic breaks and add a regression at the 800-word boundary.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:258`, `328-330`, R-64 F-03  
+EVIDENCE: A figure containing a correctly described image, a caption and `<!-- <img src="asset-2.png"> -->` fails `addedImagesDescribed`. The same figure passes at `920ff4e4`. The new check mistakes commented markup for an image element.  
+PROPOSAL: Exclude HTML comments when identifying image elements and add a regression for this valid figure.
+```
+
+Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `4ad99803` (2 tests
+failed). The comparison with Bun's renderer was then widened and showed one more case, an underline directly under a break
+in a list item, which is fixed too. The required test command gives 73 pass, 0 fail, and the typecheck reports no errors.
 
 ## State
 

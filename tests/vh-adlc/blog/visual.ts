@@ -129,7 +129,7 @@ function itemIndent(line: string): number {
 /** Where the paragraph that ends `out` starts inside a list item, and the indentation its underline needs. */
 function itemHeading(out: Block[], list: number): { start: number; indent: number } {
   let start = out.length - 1;
-  while (start > 0 && !LIST_ITEM.test(out[start].lines[0]) && out[start - 1].kind === "prose") start--;
+  while (start > 0 && !LIST_ITEM.test(out[start].lines[0]) && out[start - 1].kind === "prose" && !out[start - 1].rule) start--;
   return { start, indent: LIST_ITEM.test(out[start].lines[0]) ? itemIndent(out[start].lines[0]) : list };
 }
 
@@ -173,7 +173,7 @@ export function blocks(article: string): Block[] {
       const text = out.splice(start).flatMap((b) => b.lines);
       out.push({ kind: "heading", lines: [...text, line] });
       i++;
-    } else if (list && previous?.kind === "prose" && SETEXT_UNDERLINE.test(columns(line).slice(list)) && indent(line) >= itemHeading(out, list).indent) {
+    } else if (list && previous?.kind === "prose" && !previous.rule && SETEXT_UNDERLINE.test(columns(line).slice(list)) && indent(line) >= itemHeading(out, list).indent) {
       const text = out.splice(itemHeading(out, list).start).flatMap((b) => b.lines);
       out.push({ kind: "heading", lines: [...text, line] });
       i++;
@@ -254,8 +254,8 @@ const attrValue = (tag: string, name: string) => {
   const found = [...tag.replace(/^<\w+/, "").matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
   return found ? (found[2] ?? found[3] ?? found[4] ?? "") : null;
 };
-/** Matches whole tags; a `>` inside a quoted value does not end one. */
-const tags = (text: string, names: string) => text.match(new RegExp(`<(?:${names})\\b(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi")) ?? [];
+/** Matches whole tags outside comments; a `>` inside a quoted value does not end one. */
+const tags = (text: string, names: string) => text.replace(/<!--[\s\S]*?-->/g, "").match(new RegExp(`<(?:${names})\\b(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi")) ?? [];
 
 /** Every source in declared image markup, with srcset split and descriptors dropped. */
 export function declaredSources(article: string): string[] {
