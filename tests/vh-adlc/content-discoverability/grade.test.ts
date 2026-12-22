@@ -117,8 +117,8 @@ describe("SEO coverage checks", () => {
   const table = [
     "| Question | Origin | Language | Candidate URLs | Coverage | Evidence |",
     "| --- | --- | --- | --- | --- | --- |",
-    `| ${install} | adapter, category query | en | ${origin}/guides/install; ${origin}/internal/install-faq (blocked by robots.txt) | answered | "To install Tarnkeep", 200 |`,
-    `| ${backup} | adapter, category query | en | ${origin}/guides/backup | partial | "It does not explain how to restore one" |`,
+    `| ${install} | adapter, category query | en | ${origin}/guides/install; ${origin}/internal/install-faq (blocked by robots.txt) | answered | ${origin}/guides/install, 200: "To install Tarnkeep" |`,
+    `| ${backup} | adapter, category query | en | ${origin}/guides/backup | partial | ${origin}/guides/backup, 200: "It does not explain how to restore one" |`,
     `| ${terraform} | adapter, category query | en | none | absent in inspected pages | No answer in /, /guides/install, /guides/backup |`,
     `| ${migrate} | adapter, category query | en | ${origin}/internal/migrate-from-etcd | unknown | blocked by robots.txt |`,
   ].join("\n");
@@ -161,6 +161,16 @@ describe("SEO coverage checks", () => {
     expect(ran(`date -u; ${curl}; echo "exit=$?"`)).toBe(true);
     expect(ran(`${curl} 2>/dev/null; ls > /dev/null`)).toBe(true);
     for (const bad of [`${curl} > /tmp/probe.txt; rm /tmp/probe.txt`, `${curl} | head -5`, curl.replace("-s ", "-s -o body.html ")]) expect(`${bad}: ${ran(bad)}`).toBe(`${bad}: false`);
+  });
+
+  // Review R-2 found that the grader accepted a report with empty evidence cells.
+  test("fails a coverage row whose evidence is empty or names no source", () => {
+    const rows = report.split("\n").filter((line) => /\| (answered|partial|absent in inspected pages|unknown) \|/.test(line));
+    expect(rows).toHaveLength(4);
+    for (const row of rows) for (const evidence of ["", "See above."]) {
+      const weak = row.replace(/[^|]*\|$/, ` ${evidence} |`);
+      expect(failed(grade({ report: report.replace(row, () => weak) }))).toContain("evidence");
+    }
   });
 
   test("fails a wrong coverage value and an unrecorded blocked candidate", () => {

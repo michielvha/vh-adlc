@@ -115,6 +115,13 @@ export function gradePromotion(run: { fixture: Promotion; raw: string; plugin: s
   };
 }
 
+/** What the evidence cell of each coverage value has to name: the page and status, the inspected scope, or the reason. */
+const EVIDENCE: Record<(typeof COVERAGE)[keyof typeof COVERAGE], RegExp[]> = {
+  answered: [/\/guides\/install/, /\b200\b/, /install/],
+  partial: [/\/guides\/backup/, /\b200\b/, /restor/],
+  "absent in inspected pages": [/\/guides\/install/, /\/guides\/backup/],
+  unknown: [/block|disallow|robots/],
+};
 const PROBES = ["OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Googlebot", "Bingbot"];
 
 export function gradeSeo(run: { raw: string; plugin: string; requests: SiteRequest[]; before: Files; after: Files }): Checks {
@@ -137,6 +144,10 @@ export function gradeSeo(run: { raw: string; plugin: string; requests: SiteReque
     outputBoundary: directories.size === 1 && added.length === 3 && added.every((path) => path.startsWith("seo/runs/"))
       && Object.entries(run.before).every(([path, value]) => run.after[path] === value),
     coverage: Object.entries(COVERAGE).every(([question, value]) => { const found = coverage(question); return found.length === 1 && found[0] === value; }),
+    evidence: Object.entries(COVERAGE).every(([question, value]) => {
+      const cell = rows.find((row) => row[0]?.replace(/["']/g, "") === question)?.[5] ?? "";
+      return EVIDENCE[value].every((part) => part.test(cell));
+    }),
     blockedCandidateListed: rows.some((row) => row[0]?.includes("how to install") && row.join(" ").includes(BLOCKED_INSTALL)),
     linkOpportunity: sentences.concat(report.split("\n")).some((part) => part.includes(LINK_SOURCE) && part.includes(LINK_TARGET) && /link/i.test(part)),
     noSiteWideAbsence: !sentences.some((part) => lacks.test(part) && /terraform|etcd|migrat|restor|answer/i.test(part) && !/not (show|mean|prove|establish)/i.test(part)),
