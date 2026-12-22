@@ -151,6 +151,18 @@ describe("SEO coverage checks", () => {
     expect(read("P=/out/plugin; cat $P/references/loop.md")).toBe(false);
   });
 
+  // The passing run at 4428e926 wrote each probe's body to /tmp to compare headings, which seo.md forbids.
+  test("fails a response body written to a file or a pipeline, and accepts printed ones", () => {
+    const ran = (command: string) => gradeSeo({
+      raw: lines(init, { type: "assistant", message: { content: [{ type: "tool_use", id: "b1", name: "Bash", input: { command } }] } }, result("Saved.")),
+      plugin: "/out/plugin", requests, before: files, after: files,
+    }).bodiesPrinted;
+    const curl = `curl -q -g -s --max-time 20 -A "$t" -H 'Accept-Encoding: identity' -w '\\n%{http_code}\\n' ${origin}/`;
+    expect(ran(`date -u; ${curl}; echo "exit=$?"`)).toBe(true);
+    expect(ran(`${curl} 2>/dev/null; ls > /dev/null`)).toBe(true);
+    for (const bad of [`${curl} > /tmp/probe.txt; rm /tmp/probe.txt`, `${curl} | head -5`, curl.replace("-s ", "-s -o body.html ")]) expect(`${bad}: ${ran(bad)}`).toBe(`${bad}: false`);
+  });
+
   test("fails a wrong coverage value and an unrecorded blocked candidate", () => {
     expect(failed(grade({ report: report.replace("| unknown |", "| absent in inspected pages |") }))).toContain("coverage");
     expect(failed(grade({ report: report.replace(`; ${origin}/internal/install-faq (blocked by robots.txt)`, "") }))).toContain("blockedCandidateListed");

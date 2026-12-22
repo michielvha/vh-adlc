@@ -96,7 +96,7 @@ robots.txt and sitemaps included, and go one at a time per origin.
 
 As an explicit exception to the `-A 'vh-adlc-seo'` and once-only homepage request rules above, after `GET /robots.txt` the run may send at most one bounded `GET <origin>/` per named provider search-crawler token (`OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `Googlebot`, `Bingbot`) using:
 `curl -q -g -s --max-time 20 -A '<token>' -H 'Accept-Encoding: identity' -w '\n%{http_code}\n' <origin>/`
-never in a pipeline, with no saved body and no response headers. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
+never in a pipeline, with no saved body and no response headers. Compare probes from their printed output; a temporary file is a saved body too. Skip any token whose `robots.txt` group disallows `/` under RFC 9309. Each diagnostic probe counts toward the origin's 50-request cap. Use the probe only to detect WAF status blocks (such as HTTP 403) or challenge or error bodies under HTTP 200, and record the results strictly as diagnostic user-agent checks, never as verified provider crawler traffic or server logs.
 
 ## AI-search providers
 
