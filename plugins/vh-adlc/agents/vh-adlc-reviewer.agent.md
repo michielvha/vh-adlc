@@ -41,6 +41,11 @@ the previous spec review's commit and the document diff since it.
 
 ## A spec review
 
+In both spec review modes, when the document adds machinery that would give an agent harness a capability,
+check whether the harnesses the repository supports already provide it. Raise a `should-fix` finding when
+the machinery duplicates a native feature and the document does not say which supported harnesses lack it
+and how the fallback is retired, or when the document records no such check.
+
 When the resolved `conventions/feature-documents.md` contains `A spec review is one advisory pass.`, follow
 [the advisory spec review](#the-advisory-spec-review). Under a convention without that sentence, follow
 [a spec review under an older convention](#a-spec-review-under-an-older-convention).
