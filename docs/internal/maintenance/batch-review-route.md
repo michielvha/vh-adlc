@@ -13,8 +13,9 @@
   - `runReviewRoute` judges cleanup and the worktree comparison first, then opens the session log. It checks the served model, then whether the reviewer read anything, then the reply.
   - On macOS, cleanup stops only the client's own process group. Any other process that may belong to the run is named and never stopped, and the review stays pending: one that shows the run's marker, a detached one that started during the run in the same coalition, and one the kernel does not describe. This replaces the rule in the macOS record that cleanup stops processes by their marker.
   - A failed process scan is final. Confirmation needs the group gone and one complete scan that names nothing.
-  - A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms.
-- Affected paths: the files the four changes touch and this record. The plugin version is 0.59.1 in both manifests.
+  - A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms. Linux behaves as before.
+  - An approval helper's record the route does not know, anything else that holds the session log's name, and Git metadata that can't be read each leave the review pending.
+- Affected paths: the files the four changes touch, `plugins/vh-adlc/scripts/loop/cli.ts`, `tests/vh-adlc/loop/cli.test.ts` and this record with its retained check output. The plugin version is 0.59.1 in both manifests.
 - Verification inputs: the affected paths and the tests that read them. `vh-adlc.lock.json` and the version lines in the two manifests are not review inputs, because no code this batch changes reads them. `check` and `loop/plugin-version` do read them, so those two test files run again after any change to the lock or the version.
 - Required checks: every line each change adds or removes is carried over except the edits under Conflicts; the focused tests pass on macOS outside any sandbox; PR CI passes; one independent review of the batch has no open findings at the final source.
 - Landing: with a merge commit, after the owner approves it.
@@ -28,6 +29,8 @@ The batch review must cover these fixes, because no stored review does:
 - `ae25491a`: a session log that cannot be read leaves the review pending. It answers F-02 of R-1 below.
 - `99572b49`: the session log is opened last and only as a regular file, and only text counts as command output. It answers F-05 and F-06 of R-2 below.
 - `c4181b30`: the report-only cleanup on macOS. It answers F-01 to F-04 of R-2, and replaces `df3e09da`, the first answer to F-01 of R-1.
+- `1013568b`: an unknown approval helper, an ambiguous session log and missing Git metadata. It answers F-02 to F-04 of R-3.
+- `ad694360`: the marker is read inside the scan round, and only macOS retries a refused group probe. It answers F-01 and F-05 of R-3.
 - The merged `codexSession` and `runReviewRoute`, described next.
 
 ## Conflicts
@@ -50,11 +53,14 @@ The batch review must cover these fixes, because no stored review does:
 - F-05 and F-06 of R-2, failing first: a non-text output counted as reading, a linked log was read, and a FIFO as log blocked the old code until it was killed after 15 s.
 - At `4567b69cfe0c46c764935a77dcdc44c7d54497c5`, clean tree, the same command as above on macOS outside any sandbox: 371 pass, 5 skip, 0 fail. The cleanup and attestation tests repeated ten times at `c4181b30`: 510 pass, 0 fail.
 - One Codex start through the merged route at `54bdc4e50284b30c5dbb57ec9f20ca511e3a8f0d`, with Codex 0.179.0. Codex refused at its usage limit and exited, and the route returned pending for that exit. A cleanup failure is returned before the exit code, so cleanup had confirmed: starting Codex left no helper behind. Codex ran no command in it.
+- R-3, failing first: 8 tests for F-02 to F-04 failed on the code before `1013568b`; two of the four helper cases in them were refused there already, with another message. The macOS session's test for F-01 fails when the two reads are swapped. Its Linux test for F-05 failed before the change on macOS with the platform reported as Linux; Linux CI runs it for real.
+- Measured by the macOS session for `ad694360`: a quiet scan has a median of 3.7 to 6.4 ms, 0 of 700 scans did not settle, and 1 of 920 quiet runs ended unconfirmed. That run named `/bin/bash` as detached during the run. Which program had detached it was not established.
+- The final run: at `ad694360e8cf389e814177e7c47cbe075f872871`, clean tree, 388 pass, 5 skip, 0 fail; the repeats gave 570 pass, 0 fail ([command and output](batch-review-route/checks-ad694360.txt)). Only this record and that output change after that commit.
 
 ## Known limits
 
 - On macOS a leftover process keeps running until the user stops it. The pending reason gives its program and process ID.
-- A process that another program in the same terminal or app detaches during a review leaves that review pending.
+- A process that another program in the same terminal or app detaches during a review leaves that review pending. In the last measurement that was 1 of 920 quiet runs.
 - No complete Codex review has gone through this cleanup, because the Codex allowance was used up; only the start described above has. The first real review is the full test. If Codex leaves a helper behind that shows the marker, the review will stay pending and name it. Before, such a helper was stopped without a message.
 - On Linux, a process ID reused between the scan and the signal could reach another process, as before.
 
@@ -151,6 +157,62 @@ PROPOSAL: Return cleanup and worktree failures before inspecting the session log
 
 - F-01 to F-04: the design was simplified instead of patched again, in `c4181b30`.
 - F-05 and F-06: fixed in `99572b49`.
+
+This reviewer has not seen the fixes.
+
+### R-3
+
+Target: `4e29e47655003a382c05fb112ba79662e366c9e0`, run by the workstream orchestrator.
+Model: `gpt-6.2-sol` through the Copilot CLI, named in all 13 final model call records of its event log, as reported by the orchestrator. As with R-2, this is not a run through this repository's Codex route.
+Isolation: procedural. A private clone in Copilot's own sandbox, left unchanged. 31 of 33 tool calls returned substantial output. Its reads of this record reached the Reviews heading and the target line of R-1, and none of the earlier findings.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: blocking
+WHERE: plugins/vh-adlc/scripts/triage/macos-processes.ts:59-73,113-120; plugins/vh-adlc/scripts/triage/owned-process.ts:295-306
+EVIDENCE: The process list is accepted before the marker reads begin. If a listed process forks and exits after its facts were read but before its marker is checked, the marker lookup can fail and count as no marker. Its child was not in the original list. Cleanup can then confirm while the child is still running.
+PROPOSAL: Include marker reads in the completeness check. Treat a process lost during that phase as an incomplete round, and add a regression for a process that exits between the facts read and the marker read.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:348-365; plugins/vh-adlc/references/loop-settings.md:40
+EVIDENCE: The session search checks whether an entry is a directory before checking its name. A directory with the matching rollout name is therefore ignored as a candidate. If one regular log also matches, the route accepts it instead of refusing the ambiguous search.
+PROPOSAL: Count matching names before classifying entries, and require exactly one match that opens as a regular file. Test a matching directory alongside a matching regular log.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:372-387; docs/internal/maintenance/codex-review-attestation.md, Definition
+EVIDENCE: An approval record with an unrecognized guardian model only fails when that model adds a second distinct name. If the guardian names the same model as the reviewer turn, the map still has one entry and attestation succeeds. The existing unknown-helper test only uses a different model name.
+PROPOSAL: Validate the guardian identity separately from the distinct-model count. Add a test where an unrecognized guardian reports the reviewer model.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/loop/review-route.ts:42-45,478-495; plugins/vh-adlc/scripts/loop/cli.ts:247-250; plugins/vh-adlc/references/loop-settings.md:190-193
+EVIDENCE: The route runs Git discovery before it reaches protectedLinkCheck. If HEAD is already missing, Git can reject the repository at that point and the CLI returns status error, not the documented retryable pending result. The direct link-check tests cover the index but do not exercise this route path.
+PROPOSAL: Return a retryable pending result when protected metadata prevents Git discovery. Keep the final index and HEAD checks after the worktree walk, and cover a missing HEAD through the route.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: plugins/vh-adlc/scripts/triage/owned-process.ts:288-294; docs/internal/maintenance/batch-review-route.md, Definition
+EVIDENCE: The change from 53ef6cb0 retries denied group probes on Linux as well as macOS. On the base, an unknown probe stopped the loop without confirming. On the reviewed commit, a later ESRCH can confirm the same Linux run. The Definition authorizes this retry on macOS and preserves Linux cleanup behavior.
+PROPOSAL: Restrict the unknown-probe retry to macOS and test that Linux still leaves an unknown group unconfirmed.
+
+FINDING: F-06
+KIND: factual
+SEVERITY: should-fix
+WHERE: docs/internal/maintenance/batch-review-route.md:18-19,51; .github/workflows/ci.yml:112-124
+EVIDENCE: GitHub Actions run 51024269907 passed at the exact target, but its macOS job does not run loop/review-route.test.ts or loop/run-review-script.test.ts. The record's full local macOS result is for 4567b69c, before the final merge changed check.test.ts and both manifests. Here, 24 selected parser and link-check tests passed, but the sandbox cannot nest Seatbelt and denied the cleanup fixtures' writes under /tmp.
+PROPOSAL: Run the required focused macOS suite outside the sandbox at the corrected target and attach the commit-bound result.
+```
+
+- F-01 and F-05: fixed in `ad694360`.
+- F-02, F-03 and F-04: fixed in `1013568b`.
+- F-06: the final run above is bound to the last commit that changes code, and its output is kept.
 
 This reviewer has not seen the fixes.
 
