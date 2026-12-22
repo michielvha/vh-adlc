@@ -73,6 +73,15 @@ case. It was checked against a parser broken on purpose to accept the first of s
 With this change all 94 tests in `review-route.test.ts` pass, and the parser attests `gpt-6.2-sol` for both real
 logs.
 
+With main merged, at `a96bee785d88dbedeaa76e12cfcef5d445096acf`: the required checks, run on that commit's tree just before it
+was committed, 254 pass, 0 fail across 4 files; the attestation tests, repeated ten times with `--rerun-each 10` on the
+commit, 190 pass, 0 fail. Only this record changes after that commit.
+
+The parser was also run read-only over the session logs of reviews R-15 and R-16 of
+[#318](https://github.com/michielvha/vh-adlc/issues/318), which `59b406ca`'s parser had attested. Both attest
+`gpt-6.2-sol`, the only model either log names. They come from Codex 0.167.2, whose logs hold no
+`token_usage_record`, so they carry no evidence for each response.
+
 ## Reviews
 
 ## State
