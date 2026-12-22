@@ -187,8 +187,8 @@ The implementation review still goes stale for a covered file when:
 - the merge commit itself edits it, or drops the default branch's change to it;
 - merging the default branch into the reviewed commit conflicts in it, however you resolve the conflict;
 - its change comes from another branch that is not on the default branch;
-- the default branch deleted or moved it, and the feature's side changed any other file after the review, even one
-  `covers` does not name. The feature document itself does not count.
+- the default branch deleted or moved it, and any other file differs from the clean merge, even one `covers` does
+  not name. The feature document itself does not count.
 
 When that merge has a conflict in any file, a covered file that the default branch deleted or moved also counts,
 because Git does not always say which old file a conflict belongs to. These two rules can ask for a review that
@@ -196,6 +196,10 @@ turns out unnecessary; they never skip one.
 
 The comparison looks at the final content. If you edit a file after the review and then resolve a conflict by
 taking the default branch's version, nothing of your edit is left, so the file is inherited.
+
+`covers` works by path. If the default branch moves a covered file and puts a different file at its old path,
+`fresh` sees only the new file there and misses your later edits to the moved one. Add the new path to `covers`
+when that happens.
 
 Every change to a covered file counts when the reviewed commit is already on the default branch, when the two
 branches have more than one merge base, when the clone is shallow, when Git is older than 2.38, or when Git

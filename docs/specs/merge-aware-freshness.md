@@ -67,6 +67,11 @@ aside. Git cannot always say where a moved file went, and guessing wrong would c
 cost is an occasional review that turns out unnecessary. This difference was put to you for confirmation after the
 second diff review.
 
+One gap remains, which 0.70.0 does not have. If main moves a covered file and then puts a different file at its old
+path, and the feature later edits the moved file outside `covers`, the review stays current. Closing it would mean
+either guessing where content moved or counting every file main changed, which undoes this feature. The public page
+names the case and says to add the new path to `covers`.
+
 ### Background
 
 **Harm.** A feature with a clean review pays for another review with no change of its own, on work about to
