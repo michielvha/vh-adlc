@@ -114,5 +114,5 @@ that matches:
 `vh-adlc-resume` uses this answer to pick up a feature where it stopped.
 
 The rules come from the `vh-adlc-rules` block in the pinned
-[feature document convention](https://github.com/vhco-pro/docs/blob/bde4301e1da4e73f3fb564a1323dcaa6310819f0/conventions/feature-documents.md#rules).
+[feature document convention](https://github.com/vhco-pro/docs/blob/6be2e0614b4d69c778986319dc45a211855e3800/conventions/feature-documents.md#rules).
 The [CLI reference](../reference/cli.md) lists every command and exit code.

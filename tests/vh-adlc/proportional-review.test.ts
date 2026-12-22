@@ -68,12 +68,13 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
   });
 
   test("defines blocking, should-fix and nit by consequence", () => {
-    expect(reviewLog).toContain("- blocking: a stated fact is false and that changes what is built");
-    expect(reviewLog).toContain("a concrete failure that a user, tenant or operator of the profiled product would plausibly hit, with serious harm; or an always-blocking defect");
-    expect(reviewLog).toContain("- should-fix: a concrete failure that the profiled product's users would plausibly hit, with limited harm");
+    // The bounded spec review (vhco-pro/docs#151) keeps blocking for two cases and moves the rest to should-fix.
+    expect(reviewLog).toContain("- blocking: an always-blocking defect, a criterion that a correct implementation cannot meet, or a proof that a correct implementation fails or that cannot be executed. - should-fix:");
+    expect(reviewLog).toContain("- should-fix: a stated fact is false and that changes what is built or what a proof checks");
+    expect(reviewLog).toContain("a concrete failure that the profiled product's users would plausibly hit, on a path the limits above cover");
     expect(reviewLog).toContain("two careful implementers would build things whose difference a user or operator would notice");
     expect(reviewLog).toContain("a proof could pass on a wrong implementation");
-    expect(reviewLog).toContain("an undefined path that nobody using the profiled product would plausibly hit");
+    expect(reviewLog).toContain("an undefined path outside the limits above, or one that nobody using the profiled product would plausibly hit");
     expect(reviewLog).not.toContain("- should-fix: two careful implementers would build different things");
   });
 
@@ -93,10 +94,9 @@ describe("companion convention (AC-01, AC-02, AC-03, AC-14)", () => {
 
   test("defines scoped re-review and when a pass is full", () => {
     expect(reviewLog).toContain("A spec review after the first is a scoped re-review");
-    expect(reviewLog).toContain("every section that states a rule, ID or term the diff changes");
-    // The advisory convention (docs/specs/criterion-verdict-review.md) rewords the scope limit without blocking spec findings.
-    expect(reviewLog).toContain("outside that scope it reports only findings the definitions above call blocking");
-    expect(reviewLog).toContain("The pass is full when there is no previous spec review, or when a `covers` path outside the document or a docs pin bridge file changed");
+    expect(reviewLog).toContain("It checks that the fix for each finding of the previous spec review holds, and that what changed since then introduced no false statement and no contradiction with the rest of the document");
+    expect(reviewLog).toContain("On text and behavior that did not change, it raises only an always-blocking defect");
+    expect(reviewLog).toContain("The pass is full only when there is no previous spec review.");
   });
 
   test("allows owner-list triage of unapplied nits with the full list in the same reply", () => {

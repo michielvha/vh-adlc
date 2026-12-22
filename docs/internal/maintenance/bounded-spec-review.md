@@ -7,8 +7,8 @@
 - Eligibility: this changes instruction wording that steers reviews, adds checks to `lint` and changes what `review-scope` reports for a drifted document. The owner decided the behavior, and the orchestrator's brief assigned it as one PR. No feature document exists for it.
 - Preserved contract: the record formats, the gates, `fresh` and `next`, the review modes, the acceptance steps, the 0.x rule, the native harness feature check, declared lenses and the implementation review's depth. A conventions revision that neither holds the advisory sentence nor names the product profile keeps its earlier brief.
 - Task base: `5c391c10`, rebased onto `main` at `ea59cc98`.
-- Affected paths: `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/scripts/loop/review-scope.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `internal/doc/` (`uncovered.go`, `doc.go`, `lint.go`, `command.go`, `doc_test.go`), the three `lint` golden files, `docs/concepts/reviews-and-acceptance.md`, `docs/reference/cli.md`, five test files under `tests/vh-adlc/`, the two plugin manifests (version 0.60.0) and this record.
-- Verification inputs: the affected paths and `conventions/feature-documents.md` at the pinned revision `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
+- Affected paths: `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/references/review-protocol.md`, `plugins/vh-adlc/scripts/loop/review-scope.ts`, `plugins/vh-adlc/scripts/loop/cli.ts`, `internal/doc/` (`uncovered.go`, `doc.go`, `lint.go`, `command.go`, `doc_test.go`), the three `lint` golden files, `docs/concepts/reviews-and-acceptance.md`, `docs/reference/cli.md`, six test files under `tests/vh-adlc/`, `AGENTS.md`, `plugins/vh-adlc/knowledge.md`, `docs/concepts/feature-documents.md` and `docs/concepts/statuses-and-gates.md` for the pin, the two plugin manifests (version 0.60.0) and this record.
+- Verification inputs: the affected paths and `conventions/feature-documents.md` at `6be2e0614b4d69c778986319dc45a211855e3800`.
 
 ### Proposed change
 
@@ -17,13 +17,14 @@
 3. Format leaves the reviewer's brief. `lint` gains two failures: a Review Log row cut off from its table, and a required frontmatter field with no value (`issue: null` and an explicit empty `covers` list stay valid). It also lists, without failing, the files the document names and `covers` leaves out.
 4. The proof check is two questions: can a correct implementation fail the criterion, and can a wrong one pass it.
 5. Top severity is kept for the always-blocking defects and for a criterion or proof a correct implementation cannot meet. The reviewer spends its reads on facts first.
-6. The author sweeps every location of a changed rule and runs the format checks before each review and before asking for acceptance.
+6. The repository and plugin conventions pins move from `bde4301e` to vhco-pro/docs `6be2e0614b4d69c778986319dc45a211855e3800`, the merge of [vhco-pro/docs#151](https://github.com/vhco-pro/docs/pull/151), whose feature-document page states the same rules. Its `vh-adlc-rules` block is unchanged. The move also brings in the Go readability, property testing, source security scanning and Rust guidance added since the last pin.
+7. The author sweeps every location of a changed rule and runs the format checks before each review and before asking for acceptance.
 
 ### Limits
 
 - `lint` cannot decide whether a named file belongs in `covers`: a document also names files it only mentions. The list is a prompt, so it never fails a document. It skips directories, patterns, files cited with a line number, new files at the repository root or without a lowercase extension, and, outside Tasks, new files under a new top-level directory. The skill tells the author to compare those by hand.
 - The plugin runs the locked binary, so the new `lint` output arrives with the first lock bump after this change is released. Until then the spec skill tells the author to compare the paths by hand.
-- The pinned shared page still says that a covered or pin change makes a pass full, and defines `blocking` more widely. The plugin wording takes precedence. The page needs a matching change in vhco-pro/docs.
+- A repository with its own older conventions pin reads a page that still says a covered or pin change makes a pass full, and that defines `blocking` more widely. The plugin wording takes precedence there.
 - The tests check that the wording stands in the section its reader follows. They do not show how a model applies it.
 
 ### Required checks
