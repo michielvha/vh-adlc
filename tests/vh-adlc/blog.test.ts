@@ -840,3 +840,28 @@ describe("unviewed and uncaptioned images (blog-image-gaps-and-owner-edits AC-01
     expect(handoff).toContain("Mark an `unverified image` entry `open` unless the run removed that image.");
   });
 });
+
+describe("edits made during the run (blog-image-gaps-and-owner-edits AC-02)", () => {
+  const rule = () => fold((raw(REF).split(/^### Keep edits made during the run\s*$/m)[1] ?? "").split(/^##+ /m)[0]);
+
+  test("the rule closes Write and check", () => {
+    expect(raw(REF).split(/^## Write and check\s*$/m)[1].split(/^## /m)[0]).toMatch(/^### Keep edits made during the run$/m);
+  });
+
+  test("every save is compared with the version the pending changes are based on", () => {
+    expect(rule()).toContain("For each article, social draft and asset, keep the version your pending changes are based on, in context or under the system temporary directory.");
+    expect(rule()).toContain("Rereading the file does not replace that version;");
+    expect(rule()).toContain("Right before every save, compare the file on disk with it. A file that appeared or disappeared has changed too.");
+    expect(rule()).toContain("Change an existing text file with small in-place edits, never by writing back a whole kept copy.");
+  });
+
+  test("a changed file is reread, its new passages stay, and a second change stops the saves", () => {
+    expect(rule()).toContain("When the file changed, do not save. Reread it and base your pending changes on that version;");
+    expect(rule()).toContain("Leave every passage and asset the other edit touched as it is, apply only the repairs that still fit elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again before saving.");
+    expect(rule()).toContain("If the file changed a second time, stop saving to it and leave its repairs `open`.");
+  });
+
+  test("the handoff names the changed files, the open repairs and what the editor did not review", () => {
+    expect(rule()).toContain("The handoff names each file that changed, lists the repairs left open and says which of the changed passages and assets were not in the version the editor reviewed.");
+  });
+});

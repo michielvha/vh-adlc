@@ -69,6 +69,26 @@ Read a new editing setup against a small representative sample before a batch.
 One unchanged keep-example does not establish that every article can be rewritten
 without review.
 
+### Keep edits made during the run
+
+The owner may edit a file while you work. For each article, social draft and asset,
+keep the version your pending changes are based on, in context or under the system
+temporary directory. Rereading the file does not replace that version; only a
+successful save, or working an outside change in as described below, does. Right
+before every save, compare the file on disk with it. A file that appeared or
+disappeared has changed too. Change an existing text file with small in-place edits,
+never by writing back a whole kept copy.
+
+When the file changed, do not save. Reread it and base your pending changes on that
+version; the rules on what a revision keeps now apply to it. Leave every passage and
+asset the other edit touched as it is, apply only the repairs that still fit
+elsewhere, and leave the rest `open`. Never recreate a deleted file. Compare again
+before saving. If the file changed a second time, stop saving to it and leave its
+repairs `open`.
+
+The handoff names each file that changed, lists the repairs left open and says which
+of the changed passages and assets were not in the version the editor reviewed.
+
 ## Compose the reading experience
 
 A long-form article is one whose body prose is 800 words or more. Body prose is
