@@ -82,10 +82,10 @@ review logs whose first commit is an ancestor of the second.
 
 | Measure | Value |
 | --- | --- |
-| Review pairs | 51 |
+| Review pairs | 52 |
 | Pairs where the branch took in main in between | 26 |
 | Covered paths reported in those 26 pairs | 1,142 |
-| Of those, paths the feature branch changed itself | 551 |
+| Paths that count under the recommended rule | 552 |
 | Pairs with only inherited changes | 2 |
 
 The two are check mode R-4 to R-5 and hosted job pod resources R-47 to R-50. The second also had a spec
@@ -132,8 +132,13 @@ With R the reviewed commit, D the default branch and M the merge base of `HEAD` 
 
 1. List the covered paths that differ between R and `HEAD`, as today.
 2. Compute the merge of R and M with `git merge-tree --write-tree`.
-3. Leave a path out when the merge has no conflict in it and its mode and content at `HEAD` equal the merge's.
-4. Report every other path as `covered-changed`.
+3. Report a covered path as `covered-changed` when that merge has a conflict in it, or when its mode or content at
+   `HEAD` differs from the merge's.
+4. Leave out the remaining paths from step 1.
+
+Step 3 looks at every covered path, not only those from step 1. A merge commit that drops main's change to a file
+leaves it equal to R, so step 1 alone would miss it. The spec review found this; one review pair in the replay has
+such a path.
 
 Results in a scratch repository where the feature changed `f`, main changed `f` and `g`, and the review sits on
 the feature commit:
@@ -141,6 +146,7 @@ the feature commit:
 | Case | Paths that still count |
 | --- | --- |
 | Clean merge of main | none |
+| Merge that drops main's change to `g` | `g` |
 | An extra edit to `f` made inside the merge commit | `f` |
 | A feature commit to `g` after the merge | `g` |
 | Merge of a sibling branch that edited `g` and is not on main | `g` |
