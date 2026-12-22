@@ -124,3 +124,17 @@ PROPOSAL: Reject spans that contain `://` or start with `~`, and add both to the
 ```
 
 Disposition: both applied.
+
+### R-3
+
+Target: `43b67de6d29cc73bf1af1a5de4cbf3686123a004`
+Model: `claude-opus-5-6[1m]`, as the reviewer reported.
+Isolation: as R-1. The same reviewer checked the two R-2 fixes and the diff since R-2.
+
+```text
+NO FINDINGS
+```
+
+## State
+
+Review complete at the R-3 target. The full plugin suite in branch CI is the remaining required check.
