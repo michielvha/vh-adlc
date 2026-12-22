@@ -97,10 +97,8 @@ export function coversPairs(parsed: Rendered, pairs: string[]): boolean {
 // ---- Article structure ----
 
 export type Block = { kind: "frontmatter" | "heading" | "code" | "figure" | "quote" | "directive" | "prose" | "blank" | "other"; lines: string[];
-  /** Set on a prose line of a paragraph; list text and thematic breaks leave it out. */
-  paragraph?: true;
-  /** Set on a thematic break. */
-  rule?: true };
+  /** What a prose line is: body paragraph text, a list item's first line, other text in a list, or a thematic break. */
+  text?: "paragraph" | "item" | "list" | "rule" };
 
 const FIGURE_OPEN = /^\s*<figure\b/i;
 const FIGURE_CLOSE = /<\/figure>/i;
@@ -109,7 +107,7 @@ const QUOTE_CLOSE = /<\/blockquote>/i;
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$/;
 const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
-/** The items that can start a list right under a paragraph line; "2024. was" there is wrapped text. */
+/** The items that can start right under text of the same container; "2024. was" there is wrapped text. */
 const LIST_AFTER_TEXT = /^\s*(?:[-*+]|1[.)])[ \t]/;
 
 /** The line with tabs expanded to Markdown's four-column tab stops. */
@@ -126,13 +124,6 @@ function itemIndent(line: string): number {
   return marker.length + (gap.length >= 1 && gap.length <= 4 ? gap.length : 1);
 }
 
-/** Where the paragraph that ends `out` starts inside a list item, and the indentation its underline needs. */
-function itemHeading(out: Block[], list: number): { start: number; indent: number } {
-  let start = out.length - 1;
-  while (start > 0 && !LIST_ITEM.test(out[start].lines[0]) && out[start - 1].kind === "prose" && !out[start - 1].rule) start--;
-  return { start, indent: LIST_ITEM.test(out[start].lines[0]) ? itemIndent(out[start].lines[0]) : list };
-}
-
 /** Splits an article into blocks; body prose is paragraph and list text outside every other block. */
 export function blocks(article: string): Block[] {
   // Lines keep any trailing \r, so a changed line ending changes the compared text.
@@ -140,8 +131,9 @@ export function blocks(article: string): Block[] {
   const bare = (l: string) => l.replace(/\r$/, "");
   const out: Block[] = [];
   let i = 0;
-  // The indentation that keeps a new block inside the current list; 0 outside a list.
-  let list = 0;
+  // The indentation that keeps a new block inside each open list item, outermost first.
+  const items: number[] = [];
+  const leaveItems = (width: number) => { while (width < (items.at(-1) ?? 0)) items.pop(); };
   if (bare(lines[0] ?? "") === "---") {
     const end = lines.findIndex((l, n) => n > 0 && bare(l) === "---");
     if (end > 0) {
@@ -158,7 +150,8 @@ export function blocks(article: string): Block[] {
   while (i < lines.length) {
     const line = lines[i];
     const previous = out.at(-1);
-    if (line.trim() && (previous?.kind !== "prose" || previous.rule) && indent(line) < list) list = 0;
+    const continues = previous?.kind === "prose" && previous.text !== "rule";
+    if (line.trim() && !continues) leaveItems(indent(line));
     const fence = line.match(/^\s*(```+|~~~+)/);
     if (fence) take("code", (l, n) => n > 0 && l.trim().startsWith(fence[1]));
     else if (FIGURE_OPEN.test(line)) take("figure", (l) => FIGURE_CLOSE.test(l));
@@ -167,27 +160,27 @@ export function blocks(article: string): Block[] {
     else if (/^:::/.test(line)) { out.push({ kind: "directive", lines: [line] }); i++; }
     else if (!line.trim()) { out.push({ kind: "blank", lines: [line] }); i++; }
     else if (/^\s*</.test(line) || /^\s*!\[/.test(line) || /^\s*>/.test(line)) { out.push({ kind: "other", lines: [line] }); i++; }
-    else if (SETEXT_UNDERLINE.test(line) && previous?.paragraph) {
-      // The underline turns the whole paragraph above it into one heading.
-      const start = out.findLastIndex((b) => !b.paragraph) + 1;
-      const text = out.splice(start).flatMap((b) => b.lines);
-      out.push({ kind: "heading", lines: [...text, line] });
-      i++;
-    } else if (list && previous?.kind === "prose" && !previous.rule && SETEXT_UNDERLINE.test(columns(line).slice(list)) && indent(line) >= itemHeading(out, list).indent) {
-      const text = out.splice(itemHeading(out, list).start).flatMap((b) => b.lines);
-      out.push({ kind: "heading", lines: [...text, line] });
-      i++;
-    } else {
-      // Inside a list item the break is indented to the item's text; one further left ends the list.
-      const rule = RULE.test(columns(line).slice(Math.min(list, indent(line))));
-      if (rule) {
-        if (indent(line) < list) list = 0;
-        out.push({ kind: "prose", lines: [line], rule: true });
-        i++;
-        continue;
+    else {
+      const width = indent(line), inner = items.at(-1) ?? 0;
+      // The line's own indentation inside the innermost item that holds it.
+      const local = columns(line).slice(items.findLast((n) => n <= width) ?? 0);
+      if (continues && width >= inner && SETEXT_UNDERLINE.test(local)) {
+        // The underline turns the paragraph above it into a heading, from the item's first line when it is in a list.
+        let start = out.length - 1;
+        while (start > 0 && out[start].text !== "item" && out[start - 1].kind === "prose" && out[start - 1].text !== "rule") start--;
+        const text = out.splice(start).flatMap((b) => b.lines);
+        out.push({ kind: "heading", lines: [...text, line] });
+      } else if (RULE.test(local)) {
+        leaveItems(width);
+        out.push({ kind: "prose", lines: [line], text: "rule" });
+      } else {
+        const item = (continues && width >= inner ? LIST_AFTER_TEXT : LIST_ITEM).test(line) && /^ {0,3}\S/.test(local);
+        if (item) {
+          leaveItems(width);
+          items.push(itemIndent(line));
+        }
+        out.push({ kind: "prose", lines: [line], text: item ? "item" : items.length ? "list" : "paragraph" });
       }
-      if ((previous?.paragraph ? LIST_AFTER_TEXT : LIST_ITEM).test(line) && (!list || indent(line) < list)) list = itemIndent(line);
-      out.push({ kind: "prose", lines: [line], ...(list ? {} : { paragraph: true as const }) });
       i++;
     }
   }
@@ -204,12 +197,12 @@ export function heading(block: Block): { level: number; text: string } {
 export const bodyProse = (article: string) => blocks(article).filter((b) => b.kind === "prose").flatMap((b) => b.lines).join("\n");
 /** Words of body prose; thematic breaks and list markers such as `-`, `*` and `1.` are formatting, not words. */
 export const bodyWords = (article: string) =>
-  blocks(article).filter((b) => b.kind === "prose" && !b.rule).map((b) => b.paragraph ? b.lines[0] : b.lines[0].replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
+  blocks(article).filter((b) => b.kind === "prose" && b.text !== "rule").map((b) => b.text !== "item" ? b.lines[0] : b.lines[0].replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "")).join(" ").split(/\s+/).filter(Boolean).length;
 
 /** True when some treatment block has a body paragraph before it and one after it. */
 export function hasBodyTreatment(article: string): boolean {
   const all = blocks(article);
-  return all.some((b, n) => (b.kind === "figure" || b.kind === "quote") && all.slice(0, n).some((x) => x.paragraph) && all.slice(n + 1).some((x) => x.paragraph));
+  return all.some((b, n) => (b.kind === "figure" || b.kind === "quote") && all.slice(0, n).some((x) => x.text === "paragraph") && all.slice(n + 1).some((x) => x.text === "paragraph"));
 }
 
 export const treatments = (article: string) => blocks(article).filter((b) => b.kind === "figure" || b.kind === "quote").map((b) => b.lines.join("\n"));
@@ -254,14 +247,17 @@ const attrValue = (tag: string, name: string) => {
   const found = [...tag.replace(/^<\w+/, "").matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
   return found ? (found[2] ?? found[3] ?? found[4] ?? "") : null;
 };
-/** Matches whole tags outside comments; a `>` inside a quoted value does not end one. */
-const tags = (text: string, names: string) => text.replace(/<!--[\s\S]*?-->/g, "").match(new RegExp(`<(?:${names})\\b(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi")) ?? [];
+/** The rest of a tag after its name; a `>` inside a quoted value does not end it. */
+const TAG_REST = `(?:"[^"]*"|'[^']*'|[^>"'])*>`;
+/** The tags with one of these names, outside comments and outside the attributes of other tags. */
+const tags = (text: string, ...names: string[]) =>
+  [...text.matchAll(new RegExp(`<!--[\\s\\S]*?-->|</?([a-z][\\w-]*)${TAG_REST}`, "gi"))].filter((m) => !m[0].startsWith("</") && names.includes(m[1]?.toLowerCase())).map((m) => m[0]);
 
 /** Every source in declared image markup, with srcset split and descriptors dropped. */
 export function declaredSources(article: string): string[] {
   const sources: string[] = [];
   for (const figure of blocks(article).filter((b) => b.kind === "figure")) {
-    for (const tag of tags(figure.lines.join("\n"), "img|source")) {
+    for (const tag of tags(figure.lines.join("\n"), "img", "source")) {
       const src = attrValue(tag, "src");
       if (src !== null) sources.push(src);
       const srcset = attrValue(tag, "srcset");
@@ -326,7 +322,7 @@ export function figures(article: string): Figure[] {
   return blocks(article).filter((b) => b.kind === "figure").map((b) => {
     const text = b.lines.join("\n");
     const alts = tags(text, "img").map((img) => attrValue(img, "alt")?.trim() ?? "");
-    const caption = text.match(/<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i)?.[1];
+    const caption = text.match(new RegExp(`<figcaption\\b${TAG_REST}([\\s\\S]*?)</figcaption>`, "i"))?.[1];
     return { sources: declaredSources(text), alt: alts.length && alts.every(Boolean) ? alts.join(" | ") : null, caption: caption === undefined ? null : fold(caption.replace(/<[^>]+>/g, "")) };
   });
 }
@@ -832,6 +828,6 @@ export function addedTreatmentsBetweenParagraphs(original: string, revised: stri
     let a = n - 1, z = n + 1;
     while (isTreatment(kinds[a])) a--;
     while (isTreatment(kinds[z])) z++;
-    return !!kinds[a]?.paragraph && !!kinds[z]?.paragraph;
+    return kinds[a]?.text === "paragraph" && kinds[z]?.text === "paragraph";
   });
 }

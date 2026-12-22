@@ -54,10 +54,10 @@ Not part of this task: the nineteen native scenarios, which #232 also asks for. 
 - Repair commit, the child of `920ff4e4`: the same command gives 70 pass, 0 fail. The review fixes add cases, recorded
   under each review. `visual.test.ts` passes ten times in a row (`--rerun-each=10`).
 - Typecheck with TypeScript 5.9.3, `strict` and `noUnusedLocals`: no errors.
-- After R-6, the block parser was compared with Bun's Markdown renderer on 200,000 random combinations of 2 to 7 paragraph,
-  list, rule and underline lines, leaving out inputs that render indented code or start with `---`. The word count and
-  whether a paragraph exists agree on every one. With an empty list item among the lines, about 2% differ, which is the case
-  not handled.
+- After R-7, the block parser was compared with Bun's Markdown renderer on 200,000 random combinations of 2 to 8 paragraph,
+  list, rule and underline lines with nested items, leaving out inputs that render indented code or start with `---`. The word count and
+  whether a paragraph exists agree on every one. Before the nested lines were added, an empty list
+  item among the lines made about 2% differ, which is the case not handled.
 - `codex sandbox` (codex-cli 0.179.0, macOS) with the runner's settings wrote to a `TMPDIR` beside the project. A write to
   another directory beside the project was refused.
 
@@ -232,6 +232,34 @@ PROPOSAL: Exclude HTML comments when identifying image elements and add a regres
 Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `4ad99803` (2 tests
 failed). The comparison with Bun's renderer was then widened and showed one more case, an underline directly under a break
 in a list item, which is fixed too. The required test command gives 73 pass, 0 fail, and the typecheck reports no errors.
+
+### R-7
+
+Target: `b6f8ffbf594731b81ecccea29421f6b672cf4515`
+Model: gpt-6.2-sol, attested from Codex session log `rollout-2026-12-22T05-20-40-01a29bfa-e39e-7590-94df-431e6f16d2c5.jsonl` (the reply's own header said `MODEL: unknown`).
+Isolation: procedural. The command route has no maintenance kind ([#205](https://github.com/michielvha/vh-adlc/issues/205)),
+so this was a separate `codex exec` run with the model from `.vh-adlc/loop.yaml`, `-s workspace-write`, in a private clone
+that was unchanged afterwards.
+
+```text
+FINDING: F-01  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:176-178`, R-64 F-01  
+EVIDENCE: `bodyWords("- Outer.\n  - Middle.\n    - Nested heading\n      ---\n")` returns 5 instead of 2. Bun renders the nested heading as `<h2>`. Prepending 795 prose words incorrectly reaches the 800-word threshold.  
+PROPOSAL: Recognize Setext underlines relative to their enclosing list item and add a regression at the threshold.
+
+FINDING: F-02  
+KIND: factual  
+SEVERITY: should-fix  
+WHERE: `tests/vh-adlc/blog/visual.ts:258,328-330`, R-64 F-03  
+EVIDENCE: A figure with a correctly described image and `<figcaption title="Example: <img>">The plan screen</figcaption>` passes `addedImagesDescribed` at `920ff4e4` but fails at the reviewed commit. The matcher mistakes text inside the caption's attribute for a second image element.  
+PROPOSAL: Respect quoted attribute boundaries when identifying image elements and add a regression for this valid figure.
+```
+
+Dispositions: both are fixed in the commit that stores this review, with test cases seen failing at `b6f8ffbf` (2 tests
+failed). The parser now tracks each open list item, and tags are found by scanning every tag with its quoted attributes, the
+caption's included. The required test command gives 73 pass, 0 fail, and the typecheck reports no errors.
 
 ## State
 
