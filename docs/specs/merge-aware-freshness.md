@@ -1,6 +1,6 @@
 ---
 status: complete
-status_description: "Fixes from two diff reviews of the pull request are in; a third implementation review, which the owner approved, is next. AC-05 is a residual the owner accepted (#420)."
+status_description: "Fixes from three diff reviews of the pull request are in; the third implementation review, which the owner approved, is next. AC-05 is a residual the owner accepted (#420)."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
@@ -60,6 +60,12 @@ approval, and the release follows the merge.
 One limit remains, which you accepted on 2026-12-22 ([#420](https://github.com/michielvha/vh-adlc/issues/420)). The
 new comparison runs no command configured on the host, but the `git status` call `fresh` already made can still run a
 clean filter, as in 0.70.0.
+
+The built rule is stricter than Design step 4 in one case. When main deleted or moved a covered file, that file is
+inherited only while the merge has no conflict and the feature changed no other file after its review, this document
+aside. Git cannot always say where a moved file went, and guessing wrong would call an outdated review current. The
+cost is an occasional review that turns out unnecessary. This difference was put to you for confirmation after the
+second diff review.
 
 ### Background
 
@@ -237,6 +243,8 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
       Evidence: read against Scope and Design at `f30dba0c`.
 - [x] T9 `internal/fresh/inherited.go`, `internal/fresh/fresh.go`, `internal/fresh/inherited_test.go`, `docs/concepts/reviews-and-acceptance.md` - a covered path that is gone at `HEAD` counts next to any conflict, and otherwise unless the file at its new path is what the clean merge gives; all of `fresh` ignores replacement objects and grafts (AC-02, AC-03, AC-08)
       Evidence: the cases the follow-up diff review at `0b6da580` described, and an edit to a file main had moved out of `covers`, failed on that code and pass at `cf1a7a54`; removing any guard fails its test. Both Stackweaver replays give the same answer as before.
+- [x] T10 `internal/fresh/inherited.go`, `internal/fresh/inherited_test.go`, `docs/concepts/reviews-and-acceptance.md` - a covered path that is gone at `HEAD` is inherited only when the merge is clean and the feature changed no other file after the review, the feature document aside; this replaces T9's rename pairing (AC-02, AC-08)
+      Evidence: two cases from the diff review at `9bdb81eb` and one a fuzz run found failed on the earlier rules and pass at `df261d1a`; removing any guard fails its test. The fuzz test, not committed, built 1,800 random histories with tracked edits, moves, deletions and merges: 498 ended current, none of them wrongly. It does catch the defects in the code at `0b6da580`. Both Stackweaver replays give the same answer as before.
 
 ## Open Questions
 
