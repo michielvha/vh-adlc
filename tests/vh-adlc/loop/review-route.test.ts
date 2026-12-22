@@ -1,7 +1,7 @@
 // The external command route for reviews: which replies may be stored, and how the
 // owning worktree is protected from a reviewer that can run commands.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
@@ -257,6 +257,10 @@ printf '%s\\n' '{"type":"turn.completed"}'
     const outcome = await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home);
     // Since T55 records keep their exact bytes; this stub's reply has no final newline.
     expect(outcome).toMatchObject({ status: "ready", model: "gpt-6.1-sol", records: "NO FINDINGS" });
+    // The attested thread names the one session log that belongs to this review (#194).
+    const [log] = [...new Bun.Glob("**/rollout-*.jsonl").scanSync(join(home, ".codex/sessions"))];
+    expect(outcome.status === "ready" && outcome.thread_id).toBeTruthy();
+    expect(log).toEndWith(`-${outcome.status === "ready" && outcome.thread_id}.jsonl`);
   });
   routed("a session log under CODEX_HOME attests the model when HOME holds no .codex", async () => {
     const { root, commit } = repository(), codexParent = homeDir(), emptyHome = homeDir();
@@ -652,10 +656,13 @@ describe("the link check over the owning worktree", () => {
     } finally { chmodSync(join(locked, "git"), 0o700); }
   });
 
-  test("a missing HEAD or index of a fresh repository is not a change", async () => {
+  // Nothing tells an index that was moved away from one that never existed, so both are a retry (#194).
+  test("an index that is missing, or moved away during the check, gives a retryable result", async () => {
     const { protectedLinkCheck } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
-    const { root } = repository();
-    expect(protectedLinkCheck(root, [], [join(root, ".git/no-such-index")])).toEqual({});
+    const { root } = repository(), index = join(root, ".git/index");
+    expect(protectedLinkCheck(root, [], [index])).toEqual({});
+    expect(protectedLinkCheck(root, [], [index], { afterList: dir => { if (dir === "src") renameSync(index, `${index}.away`); } })).toEqual({ changed: index });
+    expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
   });
 
   test("a file with a second hard link is reported by path", async () => {

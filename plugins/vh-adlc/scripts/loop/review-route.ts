@@ -14,7 +14,8 @@ import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git
 
 export type ReviewKind = "spec" | "implementation";
 export type ReviewOutcome =
-  | { status: "ready"; model: string; target: string; records: string; isolation: "procedural"; reply: string }
+  /** `thread_id` is the Codex thread whose session log attested the model, on a `codex-session` route. */
+  | { status: "ready"; model: string; thread_id?: string; target: string; records: string; isolation: "procedural"; reply: string }
   | { status: "pending"; reason: string; reply?: string; exit_code?: number };
 export type Cleanup = (result: { survivors: number[]; confirmed: boolean }) => Promise<{ confirmed: boolean; survivors: number[] }>;
 
@@ -310,7 +311,7 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
  * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
  * model that served it. Returns the reply text (the final agent message) and the attested model.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; model?: string; error?: string } {
+export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; model?: string; thread?: string; error?: string } {
   let thread: string | undefined, reply = "";
   for (const line of stdout.split("\n")) {
     let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string } };
@@ -338,7 +339,7 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     for (const match of line.matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
   }
   if (models.size !== 1) return { reply, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
-  return { reply, model: [...models][0] };
+  return { reply, model: [...models][0], thread };
 }
 
 /** An alias matches any ID of its family; a full ID must match exactly; `unknown` never matches. */
@@ -363,15 +364,6 @@ export function reviewBoundaryAvailable(): boolean {
  */
 export function protectedLinkCheck(root: string, scratch: string[], extra: string[],
   hooks: { afterList?: (dir: string) => void } = {}): { linked?: string; changed?: string } {
-  for (const path of extra) {
-    let info;
-    // A fresh repository may have no index yet; any other failure means the metadata changed under the check.
-    try { info = lstatSync(path); } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      return { changed: path };
-    }
-    if (info.isFile() && info.nlink > 1) return { linked: path };
-  }
   // Another session may remove or lock a file between the listing and its lstat: that is a retry, not an error.
   const walk = (path: string): { linked?: string; changed?: string } | undefined => {
     let names: string[];
@@ -387,7 +379,16 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
     }
     return undefined;
   };
-  return walk("") ?? {};
+  const found = walk("");
+  if (found) return found;
+  // The Git metadata comes last, so a file moved away during the walk is seen. A missing one is never taken for
+  // a repository that has none yet: nothing tells the two apart.
+  for (const path of extra) {
+    let info;
+    try { info = lstatSync(path); } catch { return { changed: path }; }
+    if (info.isFile() && info.nlink > 1) return { linked: path };
+  }
+  return {};
 }
 
 /**
@@ -514,7 +515,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // reviewer error with nothing to store; under an older convention it is a record like any other.
     if (request.kind === "spec" && request.convention?.includes(ADVISORY_SENTENCE) && /^SEVERITY: blocking[ \t]*\r?$/m.test(parsed.records))
       return { status: "pending", reason: "an advisory spec review returned a blocking record", reply };
-    return { status: "ready", model, target: commit, records: parsed.records, isolation: "procedural", reply };
+    return { status: "ready", model, ...(attestation ? { thread_id: attestation.thread } : {}), target: commit, records: parsed.records, isolation: "procedural", reply };
   } finally {
     if (exportDir) removeExport(exportDir);
     rmSync(work, { recursive: true, force: true });
