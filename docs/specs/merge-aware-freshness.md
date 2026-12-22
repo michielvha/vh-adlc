@@ -64,13 +64,14 @@ clean filter, as in 0.70.0.
 The built rule is stricter than Design step 4 in one case. When main deleted or moved a covered file, that file is
 inherited only while the merge has no conflict and the feature changed no other file after its review, this document
 aside. Git cannot always say where a moved file went, and guessing wrong would call an outdated review current. The
-cost is an occasional review that turns out unnecessary. This difference was put to you for confirmation after the
-second diff review.
+cost is an occasional review that turns out unnecessary.
 
 One gap remains, which 0.70.0 does not have. If main moves a covered file and then puts a different file at its old
 path, and the feature later edits the moved file outside `covers`, the review stays current. Closing it would mean
 either guessing where content moved or counting every file main changed, which undoes this feature. The public page
 names the case and says to add the new path to `covers`.
+
+Asked about both, the stricter rule and this gap, you answered "merge-aware freshness: edges ok" on 2026-12-22.
 
 ### Background
 
