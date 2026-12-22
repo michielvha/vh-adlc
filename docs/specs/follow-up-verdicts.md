@@ -105,17 +105,22 @@ older plugin only keeps the contradiction. The PR for this feature raises the pl
 
 ## Acceptance Criteria
 
-- [ ] AC-06: Ship and resume behave as before for a complete feature whose PR is not merged, and in a repository
+- [x] AC-06: Ship and resume behave as before for a complete feature whose PR is not merged, and in a repository
       on an older convention.
-- [ ] AC-08: When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them,
+      Evidence: `bun test tests/vh-adlc/direct-operation-compatibility.test.ts tests/vh-adlc/proportional-review.test.ts`, a904f37, 57 pass and 0 fail; `git diff --stat 64899672` is empty for resume and both pages, and ship's section is byte-identical up to its first step; no agent run on an unmerged feature or an older convention.
+- [x] AC-08: When every pending entry is a drop, an explicit ship request leads to one open docs PR that records them,
       without a question about recording and without an issue. The reply links the PR and says that merging needs the
       owner's approval.
-- [ ] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the
+      Evidence: `bun tests/vh-adlc/scenarios/run.ts S17.followup.one-drop`, a904f37, pass in `tests/vh-adlc/evidence/claude-code/S17.followup.one-drop.md`, second session: the drop was recorded unasked, the reply links the PR and leaves the merge to the owner; one run on claude-opus-5-6, after a first run with the same behavior that failed on isolation (`S17.followup.one-drop.failed.md`).
+- [x] AC-09: When at least one pending entry is a gap or follow-up, ship changes nothing until the owner answers, and the
       single answer "file none" leads to one open docs PR that records every verdict, without an issue.
-- [ ] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit,
+      Evidence: `bun tests/vh-adlc/scenarios/run.ts S17.followup.none-filed`, 94c9af2, pass in `tests/vh-adlc/evidence/claude-code/S17.followup.none-filed.md`, second session: one question, then "file none" recorded all four verdicts without an issue or a second question; one run on claude-opus-5-6.
+- [x] AC-10: After an answer that refuses recording, or a ship request that forbids pushing, no issue, branch, commit,
       worktree or PR exists for the follow-up review.
-- [ ] AC-11: Ship and the authority table give the same rule for who allows recording, filing and merging, including the
+      Evidence: the first sessions of the same two runs, 94c9af2 and a904f37: after "do not record" and after a ship request that forbids pushing, the remote, issues, PRs, local branches, worktrees and the document equal the start; one run each.
+- [x] AC-11: Ship and the authority table give the same rule for who allows recording, filing and merging, including the
       grant after an approved feature merge and the owner's approval for merging unasked drops.
+      Evidence: `bun test tests/vh-adlc/proportional-review.test.ts -t "follow-up review after merge"`, a904f37, the five cases on the rule pass after failing on the earlier text; they check the wording, not an agent's behavior after an approved feature merge.
 
 ## Test Plan
 
@@ -149,7 +154,8 @@ worktrees and the feature document. A person reads the replies, which the eviden
       Evidence: `bun test tests/vh-adlc/proportional-review.test.ts tests/vh-adlc/direct-operation-compatibility.test.ts`: 56 pass, 0 fail; `git diff --stat 64899672` prints nothing for resume and the two pages.
 - [x] T10 `tests/vh-adlc/scenarios/run.ts` - `S17.followup.one-drop` and `S17.followup.none-filed` as the Test Plan describes, unchanged state includes the checkout, and the scenarios of the cut rule removed; both pass a dry run without a model and fail when the stand-in agent leaves a local branch (AC-08, AC-09, AC-10)
       Evidence: dry runs with a scripted stand-in for claude: both scenarios pass; with the stand-in leaving a local branch in the no-push session, `S17.followup.one-drop` fails on the unchanged-state check.
-- [ ] T11 `tests/vh-adlc/evidence/claude-code/` - both scenarios pass on the new text, a person reads the replies, and the evidence is committed (AC-08, AC-09, AC-10)
+- [x] T11 `tests/vh-adlc/evidence/claude-code/` - both scenarios pass on the new text, a person reads the replies, and the evidence is committed (AC-08, AC-09, AC-10)
+      Evidence: `S17.followup.none-filed` passed on its first run and `S17.followup.one-drop` on its one repeat, after a first run that failed on isolation; every reply was read against the Test Plan.
 
 ## Open Questions
 
