@@ -63,9 +63,36 @@ fake browser.
 
 The branch passed all of them, and the existing viewport tests, 10 of 10. `go vet` found nothing.
 
+Raw output of the repeat on the branch with main and 0.6.0 merged in, Go 1.27.5. `### branch` is ten runs of every
+sizing and viewport test; `### main's loop` is one run of the new tests with main's `viewport.go`.
+
+```text
+go: downloading go1.27.5 (linux/arm64)
+vet 0
+### branch
+ok  	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	4.376s
+### main's loop
+--- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold (0.16s)
+    --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/1 (0.01s)
+        viewport_test.go:290: width 500 after 1 attempts, diagnostic ""
+    --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/2 (0.01s)
+        viewport_test.go:290: width 500 after 1 attempts, diagnostic ""
+    --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/3 (0.01s)
+        viewport_test.go:290: width 500 after 1 attempts, diagnostic ""
+    --- FAIL: TestSizingLoop_RetriesASizeTheBrowserDidNotHold/4 (0.00s)
+        viewport_test.go:290: width 500 after 1 attempts, diagnostic ""
+--- FAIL: TestSizingLoop_StopsAndReportsASizeThatNeverHolds (0.30s)
+    viewport_test.go:302: width 500 after 1 attempts, diagnostic ""
+--- FAIL: TestSizingLoop_LeavesAWindowThePersonKeepsResizing (0.01s)
+    viewport_test.go:337: the window is 390 wide instead of the person's 800 after 200 corrections, diagnostic ""
+FAIL
+FAIL	github.com/michielvha/vh-adlc/plugins/remote-gui/internal/browser	0.507s
+FAIL
+```
+
 CI run [50991563597](https://github.com/michielvha/vh-adlc/actions/runs/50991563597) at
-`a950f0a8a9f8562ffcf423be345a4c1bcffd4faf` passed every job, before the version change and before main was merged
-in again. The remote-gui job ran the module checks, golangci-lint (0 issues), the phone test and `adaptive real noVNC
+`a950f0a8a9f8562ffcf423be345a4c1bcffd4faf` passed every job, before the version change and the merge of
+main. The remote-gui job ran the module checks, golangci-lint (0 issues), the phone test and `adaptive real noVNC
 viewport` with Chromium and with Firefox as the viewer.
 
 ## Reviews
