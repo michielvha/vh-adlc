@@ -71,6 +71,15 @@ describe("review", () => {
   });
 });
 
+test("a review of a repository whose HEAD is missing is pending for a retry, not an error", () => {
+  const { root, commit } = repo({});
+  rmSync(join(root, ".git/HEAD"));
+  const run = cliWith(STUB.env, "review", "--repo", root, "--document", "docs/specs/f.md", "--commit", commit, "--kind", "spec",
+    "--docs-revision", "abc", "--binary", STUB.binary, "--plugin-pin", "def");
+  expect([run.code, run.json.status]).toEqual([3, "pending"]);
+  expect(run.json.reason).toContain("Git metadata can't be read");
+});
+
 describe("review pages", () => {
   function reviewer() {
     const stubDir = realpathSync(mkdtempSync(join(tmpdir(), "vh-loop-cli-pages-")));

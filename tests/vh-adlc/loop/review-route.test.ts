@@ -184,6 +184,20 @@ describe("a missing-page claim is checked against the cache", () => {
   });
 });
 
+describe("Git metadata that is missing before the route starts", () => {
+  for (const [name, checkout] of [["the repository's", (root: string) => root], ["a linked worktree's", (root: string) => {
+    const linked = join(realpathSync(mkdtempSync(join(tmpdir(), "vh-review-linked-"))), "wt");
+    made.push(dirname(linked));
+    git(root, "worktree", "add", "-q", "--detach", linked);
+    return linked;
+  }]] as const)
+    routed(`${name} missing HEAD leaves the review pending for a retry`, async () => {
+      const { root, commit } = repository(), repo = checkout(root);
+      rmSync(join(git(repo, "rev-parse", "--absolute-git-dir"), "HEAD"));
+      pending(await review(repo, commit, stub("", ok(commit))), "Git metadata can't be read");
+    });
+});
+
 describe("the owning worktree is preserved", () => {
   const changes: [string, (root: string) => void, string][] = [
     ["a touched clean file", () => {}, "echo changed > src/app.txt"],
@@ -312,6 +326,15 @@ printf '%s\\n' '{"type":"turn.completed"}'
     expect(result).toMatchObject({ reply: "", read: false, error: expect.stringContaining("the Codex session log could not be read") });
   });
 
+  test("a directory with a matching log name makes the search ambiguous", () => {
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions"), name = `rollout-fixture-${thread}.jsonl`;
+    mkdirSync(join(sessions, "other", name), { recursive: true });
+    writeFileSync(join(sessions, name), JSON.stringify(turn("gpt-6.2-sol")));
+    const result = codexSession(JSON.stringify({ type: "thread.started", thread_id: thread }), home);
+    expect(result.model).toBeUndefined();
+    expect(result.error).toContain("no single Codex session log");
+  });
+
   test("only text a completed command returned counts as reading", () => {
     const read = (output: unknown) => codexSession(JSON.stringify({ type: "item.completed", item: { type: "command_execution", aggregated_output: output } }), homeDir()).read;
     for (const output of [undefined, null, "", 1, true, {}, ["text"]]) expect([output, read(output)]).toEqual([output, false]);
@@ -364,13 +387,23 @@ printf '%s\\n' '{"type":"turn.completed"}'
   for (const [name, events] of [
     ["a second model in another turn", [turn("gpt-6.2-sol"), turn("gpt-6.1-sol"), approval("codex-auto-review")]],
     ["a response served by a model other than the turn's", [turn("gpt-6.2-sol"), usage("gpt-6.1-sol"), approval("codex-auto-review")]],
-    ["an approval helper with an unknown model", [turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("some-other-helper")]],
     ["the helper's name on a response of the review itself", [turn("gpt-6.2-sol"), usage("codex-auto-review")]],
     ["the helper's name in an event that is not its approval record", [turn("gpt-6.2-sol"), { type: "event_msg", payload: { type: "raw_response_completed", model: "codex-auto-review" } }]],
-    ["the helper's record with both type names in one field", [turn("gpt-6.2-sol"), { type: "event_msg raw_response_completed", payload: { guardian: { model: "codex-auto-review" } } }]],
   ] as const)
     test(`${name} cannot be attested`, () => {
       expect(attestLog([...events]).error).toContain("several models");
+    });
+
+  for (const [name, event] of [
+    ["another model", approval("some-other-helper")],
+    ["the reviewer's own model", approval("gpt-6.2-sol")],
+    ["no model", { type: "event_msg", payload: { type: "raw_response_completed", guardian: { parent_turn_id: "t1" } } }],
+    ["both type names in one field", { type: "event_msg raw_response_completed", payload: { guardian: { model: "codex-auto-review" } } }],
+  ] as const)
+    test(`an approval helper's record with ${name} is not one the route knows, so nothing is attested`, () => {
+      const result = attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), event]);
+      expect(result.model).toBeUndefined();
+      expect(result.error).toContain("holds an approval helper's record the route does not know, in event_msg raw_response_completed");
     });
 
   test("the models are read from the records, however their JSON is spaced", () => {

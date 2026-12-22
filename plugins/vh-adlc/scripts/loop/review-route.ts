@@ -44,6 +44,16 @@ function git(root: string, args: string[], input?: Uint8Array): Buffer {
   if (run.exitCode !== 0) throw Error(`git ${args[0]} failed`);
   return run.stdout as Buffer;
 }
+/** The Git directory and common directory of `root`, or undefined when Git can't use its metadata, such as a missing HEAD. */
+function gitDirectories(root: string): { gitDir: string; commonDir: string } | undefined {
+  // Only Git's output terminator goes: a path may end in a space.
+  const path = (...args: string[]) => git(root, ["rev-parse", ...args]).toString().replace(/\n$/, "");
+  try { return { gitDir: path("--absolute-git-dir"), commonDir: path("--path-format=absolute", "--git-common-dir") }; } catch { return undefined; }
+}
+/** Why a review of `root` can't start yet, or undefined. The metadata may be back at the next try. */
+export function unreadableRepository(root: string): string | undefined {
+  return gitDirectories(root) ? undefined : "the repository's Git metadata can't be read, for example because HEAD is missing; retry the review";
+}
 const digest = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
 
 function underScratch(path: string | Buffer, scratch: string[]) {
@@ -348,8 +358,9 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
-      if (lstatSync(path).isDirectory()) walk(path);
-      else if (name.startsWith("rollout-") && name.endsWith(`-${thread}.jsonl`)) found.push(path);
+      // Whatever holds the name counts, so a directory or link beside the log makes the search ambiguous.
+      if (name.startsWith("rollout-") && name.endsWith(`-${thread}.jsonl`)) found.push(path);
+      else if (lstatSync(path).isDirectory()) walk(path);
     }
   };
   // A partial search can't show that the log is the only one.
@@ -373,6 +384,7 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     // Codex asks its own helper to approve some commands and logs that answer in the reviewer's session (#398).
     // Only the name in that exact record is left out; anywhere else it counts as a model like any other.
     const helper = entry.type === "event_msg" && payload?.type === "raw_response_completed" && payload.guardian?.model === "codex-auto-review";
+    if (payload?.guardian && !helper) return refuse(`the Codex session log holds an approval helper's record the route does not know, in ${record}`);
     const collect = (value: unknown) => {
       if (!value || typeof value !== "object") return;
       for (const [key, inner] of Object.entries(value)) {
@@ -477,6 +489,9 @@ function reviewerEnvironment(extra: Record<string, string> | undefined): Record<
 
 export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutcome> {
   const repo = realpathSync(request.repo), scratch = (request.scratch ?? []).map(dir => dir.replace(/\/+$/, ""));
+  const directories = gitDirectories(repo);
+  if (!directories) return { status: "pending", reason: unreadableRepository(repo) ?? "the repository's Git metadata changed; retry the review" };
+  const { gitDir, commonDir } = directories;
   const commit = git(repo, ["rev-parse", "--verify", `${request.commit}^{commit}`]).toString().trim();
   const work = realpathSync(mkdtempSync(join(tmpdir(), "vh-adlc-review-run-")));
   let exportDir: string | undefined, cloneDir: string | undefined;
@@ -487,9 +502,6 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // An unset HOME falls back to the account's home. An empty or relative one names no credential stores to protect.
     const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
     if (!isAbsolute(reviewerHome)) return { status: "pending", reason: `HOME is ${reviewerHome ? "not an absolute path" : "empty"}, so the reviewer's credential stores can't be found and protected; set HOME and retry the review` };
-    // Only Git's output terminator goes: a path may end in a space.
-    const gitDir = git(repo, ["rev-parse", "--absolute-git-dir"]).toString().replace(/\n$/, "");
-    const commonDir = git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).toString().replace(/\n$/, "");
     if (seatbelt) {
       const links = protectedLinkCheck(repo, scratch, [join(gitDir, "index"), join(gitDir, "HEAD")]);
       if (links.changed) return { status: "pending", reason: `a protected file changed while the link check read it (${links.changed}); retry the review` };
