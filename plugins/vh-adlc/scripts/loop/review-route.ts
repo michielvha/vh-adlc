@@ -15,7 +15,8 @@ import { gitEnvironment, gitReadArguments, readGitWithEnvironment } from "../git
 
 export type ReviewKind = "spec" | "implementation";
 export type ReviewOutcome =
-  | { status: "ready"; model: string; target: string; records: string; isolation: "procedural"; reply: string }
+  /** `thread_id` is the Codex thread whose session log attested the model, on a `codex-session` route. */
+  | { status: "ready"; model: string; thread_id?: string; target: string; records: string; isolation: "procedural"; reply: string }
   | { status: "pending"; reason: string; reply?: string; exit_code?: number };
 export type Cleanup = (result: { survivors: number[]; confirmed: boolean }) => Promise<{ confirmed: boolean; survivors: number[] }>;
 
@@ -315,7 +316,7 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
  * model that served it. Returns the reply text (the final agent message), the attested model and whether any
  * of the reviewer's commands returned output.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; error?: string } {
+export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
   let thread: string | undefined, reply = "", read = false;
   for (const line of stdout.split("\n")) {
     let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: string } };
@@ -329,15 +330,16 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
   const found: string[] = [];
   const walk = (dir: string) => {
-    let names: string[];
-    try { names = readdirSync(dir); } catch { return; }
-    for (const name of names) {
+    for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (lstatSync(path).isDirectory()) walk(path);
       else if (name.startsWith("rollout-") && name.endsWith(`-${thread}.jsonl`)) found.push(path);
     }
   };
-  walk(sessions);
+  // A partial search can't show that the log is the only one.
+  try { walk(sessions); } catch (error) {
+    return { reply, read, error: `the Codex session logs could not be searched (${(error as Error).message}), so the served model cannot be attested` };
+  }
   if (found.length !== 1) return { reply, read, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
   // Every model the log names must be the same one, and at least one turn must name it. The reasons name the
   // records involved, so a Codex update that changes the log's format fails clearly.
@@ -365,7 +367,7 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   }
   if (!turn) return refuse(`the Codex session log records no model for a turn: no turn_context record names a model${models.size ? `; models appear only in ${[...new Set(models.values())].join(", ")}` : ""}`);
   if (models.size !== 1) return refuse(`the Codex session log records several models: ${[...models].map(([model, record]) => `${model} in ${record}`).join(", ")}`);
-  return { reply, read, model: [...models.keys()][0] };
+  return { reply, read, model: [...models.keys()][0], thread };
 }
 
 /** An alias matches any ID of its family; a full ID must match exactly; `unknown` never matches. */
@@ -390,15 +392,6 @@ export function reviewBoundaryAvailable(): boolean {
  */
 export function protectedLinkCheck(root: string, scratch: string[], extra: string[],
   hooks: { afterList?: (dir: string) => void } = {}): { linked?: string; changed?: string } {
-  for (const path of extra) {
-    let info;
-    // A fresh repository may have no index yet; any other failure means the metadata changed under the check.
-    try { info = lstatSync(path); } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      return { changed: path };
-    }
-    if (info.isFile() && info.nlink > 1) return { linked: path };
-  }
   // Another session may remove or lock a file between the listing and its lstat: that is a retry, not an error.
   const walk = (path: string): { linked?: string; changed?: string } | undefined => {
     let names: string[];
@@ -414,7 +407,18 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
     }
     return undefined;
   };
-  return walk("") ?? {};
+  const found = walk("");
+  if (found) return found;
+  // The Git metadata comes last, so a file moved away during the walk is seen. A missing one is never taken for
+  // a repository that has none yet: nothing tells the two apart. Anything but a regular file is refused too,
+  // because a symlink's target may lie outside the protected paths.
+  for (const path of extra) {
+    let info;
+    try { info = lstatSync(path); } catch { return { changed: path }; }
+    if (!info.isFile()) return { changed: path };
+    if (info.nlink > 1) return { linked: path };
+  }
+  return {};
 }
 
 /**
@@ -422,7 +426,7 @@ export function protectedLinkCheck(root: string, scratch: string[], extra: strin
  * of one, into a Git directory, or, through a symlink, to anywhere inside a denied path. The snapshot skips
  * a scratch entry by its declared path, not by what it points at.
  */
-function scratchOverlap(allows: { entry: string; declared: string; resolved: string }[], deny: string[], gitDirs: string[],
+export function scratchOverlap(allows: { entry: string; declared: string; resolved: string }[], deny: string[], gitDirs: string[],
   stores: string[] = []): { entry: string; resolved: string } | undefined {
   const inside = (path: string, dir: string) => path === dir || dir === "/" || path.startsWith(`${dir}/`);
   const storeParents = new Set(stores.flatMap(store => {
@@ -463,6 +467,9 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const namespace = request.boundary !== "unavailable" && pidNamespaceAvailable();
     const seatbelt = request.boundary !== "unavailable" && !namespace && seatbeltAvailable();
     if (!namespace && !seatbelt) return { status: "pending", reason: NO_BOUNDARY };
+    // An unset HOME falls back to the account's home. An empty or relative one names no credential stores to protect.
+    const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
+    if (!isAbsolute(reviewerHome)) return { status: "pending", reason: `HOME is ${reviewerHome ? "not an absolute path" : "empty"}, so the reviewer's credential stores can't be found and protected; set HOME and retry the review` };
     // Only Git's output terminator goes: a path may end in a space.
     const gitDir = git(repo, ["rev-parse", "--absolute-git-dir"]).toString().replace(/\n$/, "");
     const commonDir = git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).toString().replace(/\n$/, "");
@@ -484,12 +491,8 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // profile is built from these resolved paths, after no scratch allow is shown to open a protected one.
     const deny = [repo, gitDir, commonDir, ...(cloneDir ? [cloneDir] : []), ...(exportDir ? [exportDir] : [])].map(resolvedPath);
     // The fixed credential stores under the home the reviewer gets.
-    // An unset HOME falls back to the account's home; an empty one names no home and no stores.
-    const reviewerHome = request.env?.HOME ?? process.env.HOME ?? homedir();
-    const credentials = reviewerHome
-      ? { directories: CREDENTIAL_DIRECTORIES.map(path => resolvedPath(join(reviewerHome, path))),
-          files: CREDENTIAL_FILES.map(path => resolvedPath(join(reviewerHome, path))) }
-      : { directories: [], files: [] };
+    const credentials = { directories: CREDENTIAL_DIRECTORIES.map(path => resolvedPath(join(reviewerHome, path))),
+      files: CREDENTIAL_FILES.map(path => resolvedPath(join(reviewerHome, path))) };
     // Each allow is resolved once: the overlap check and the profile see the same path.
     const allows = [...scratch.map(entry => ({ entry, declared: join(repo, entry) })),
       ...(cloneDir ? scratch.map(entry => ({ entry, declared: join(cloneDir!, entry) })) : [])]
@@ -514,16 +517,25 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     } catch (error) { return { status: "pending", reason: `the reviewer command could not start: ${(error as Error).message}` }; }
     const cleanup = request.cleanup ? await request.cleanup(result) : result;
     const raw = readFileSync(stdout, "utf8");
-    const attestation = request.route.model_attestation === "codex-session" ? codexSession(raw, request.env?.HOME ?? process.env.HOME ?? homedir(), request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
+    const attestation = request.route.model_attestation === "codex-session" ? codexSession(raw, reviewerHome, request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
     const reply = attestation ? attestation.reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
-    if (!cleanup.confirmed) return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || "group"})`, reply };
+    if (!cleanup.confirmed) {
+      const unattributed = result.unattributed === "unavailable" ? "this host can't be scanned for detached processes"
+        : result.unattributed && `detached processes that may be the reviewer's: ${result.unattributed.join(", ")}`;
+      return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || unattributed || "group"})`, reply };
+    }
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];
     if (changed.length) return { status: "pending", reason: `the reviewer changed the owning worktree: ${changed.join(", ")}`, reply };
     if (result.timed_out) return { status: "pending", reason: "the reviewer command timed out", reply };
     if (result.exit_code !== 0) return { status: "pending", reason: `the reviewer command failed with exit ${result.exit_code}`, reply, exit_code: result.exit_code };
+    // The served model comes first, then whether the reviewer read anything, and only then what it replied.
+    if (attestation) {
+      if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };
+      if (!modelMatches(request.route.model, attestation.model)) return { status: "pending", reason: `model attestation found ${attestation.model}, not the requested ${request.route.model}`, reply };
+    }
     // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
     // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
     if (attestation && !attestation.read)
@@ -535,9 +547,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
       return { status: "pending", reason: readable ? `the reviewer stopped without a review: it reported a page as not cached, but the route can read ${readable}; claim rejected, run the review again` : parsed.error, reply };
     }
     let model = parsed.model;
-    if (attestation) {
-      if (attestation.error || !attestation.model) return { status: "pending", reason: `model attestation failed: ${attestation.error ?? "no model"}`, reply };
-      if (!modelMatches(request.route.model, attestation.model)) return { status: "pending", reason: `model attestation found ${attestation.model}, not the requested ${request.route.model}`, reply };
+    if (attestation?.model) {
       if (parsed.model !== "unknown" && !modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, which differs from the attested ${attestation.model}`, reply };
       model = attestation.model;
     } else if (!modelMatches(request.route.model, parsed.model)) return { status: "pending", reason: `the reviewer reported model ${parsed.model}, not the requested ${request.route.model}`, reply };
@@ -546,7 +556,7 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     // reviewer error with nothing to store; under an older convention it is a record like any other.
     if (request.kind === "spec" && request.convention?.includes(ADVISORY_SENTENCE) && /^SEVERITY: blocking[ \t]*\r?$/m.test(parsed.records))
       return { status: "pending", reason: "an advisory spec review returned a blocking record", reply };
-    return { status: "ready", model, target: commit, records: parsed.records, isolation: "procedural", reply };
+    return { status: "ready", model, ...(attestation ? { thread_id: attestation.thread } : {}), target: commit, records: parsed.records, isolation: "procedural", reply };
   } finally {
     if (exportDir) removeExport(exportDir);
     rmSync(work, { recursive: true, force: true });

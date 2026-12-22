@@ -1,7 +1,7 @@
 // The external command route for reviews: which replies may be stored, and how the
 // owning worktree is protected from a reviewer that can run commands.
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { codexSession, runReviewRoute, snapshot, type ReviewOutcome } from "../../../plugins/vh-adlc/scripts/loop/review-route";
@@ -304,6 +304,17 @@ printf '%s\\n' '{"type":"turn.completed"}'
   }
   const homeDir = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-home-"))); made.push(dir); return dir; };
 
+  // Each reply below also fails every later check, so losing or reordering a check changes the reason.
+  for (const [name, model, commands, body, expected] of [
+    ["the served model, before anything else", "gpt-5.3-codex", [], "PAGE NOT CACHED: README.md", "model attestation found gpt-5.3-codex"],
+    ["whether the reviewer read anything, before its reply", "gpt-6.1-sol", [], "PAGE NOT CACHED: README.md", "read nothing"],
+    ["the reply, once the model and the reading are settled", "gpt-6.1-sol", READ, "PAGE NOT CACHED: README.md", "page not cached: README.md"],
+  ] as const)
+    routed(`the route checks ${name}`, async () => {
+      const { root, commit } = repository(), home = homeDir();
+      pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\n${body}`, model, home, true, [...commands]), home), expected);
+    });
+
   // Synthetic records in the shape Codex 0.179.0 writes; no session content.
   const turn = (model: string) => ({ type: "turn_context", payload: { turn_id: "t1", model } });
   const usage = (model: string) => ({ type: "token_usage_record", payload: { turn_id: "t1", response_id: "r1", model, usage: {} } });
@@ -320,7 +331,7 @@ printf '%s\\n' '{"type":"turn.completed"}'
 
   test("Codex's own approval helper beside the reviewer's turns leaves the reviewer's model attested", () => {
     expect(attestLog([turn("gpt-6.2-sol"), usage("gpt-6.2-sol"), approval("codex-auto-review"), approval("codex-auto-review")]))
-      .toEqual({ reply: "", read: false, model: "gpt-6.2-sol" });
+      .toMatchObject({ reply: "", read: false, model: "gpt-6.2-sol" });
   });
 
   for (const [name, events] of [
@@ -369,6 +380,10 @@ printf '%s\\n' '{"type":"turn.completed"}'
     const outcome = await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home);
     // Since T55 records keep their exact bytes; this stub's reply has no final newline.
     expect(outcome).toMatchObject({ status: "ready", model: "gpt-6.1-sol", records: "NO FINDINGS" });
+    // The attested thread names the one session log that belongs to this review (#194).
+    const [log] = [...new Bun.Glob("**/rollout-*.jsonl").scanSync(join(home, ".codex/sessions"))];
+    expect(outcome.status === "ready" && outcome.thread_id).toBeTruthy();
+    expect(log).toEndWith(`-${outcome.status === "ready" && outcome.thread_id}.jsonl`);
   });
   routed("a session log under CODEX_HOME attests the model when HOME holds no .codex", async () => {
     const { root, commit } = repository(), codexParent = homeDir(), emptyHome = homeDir();
@@ -389,6 +404,14 @@ printf '%s\\n' '{"type":"turn.completed"}'
   routed("a missing session log leaves the review pending", async () => {
     const { root, commit } = repository(), home = homeDir();
     pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home, false), home), "attest");
+  });
+  routed("a session directory that can't be searched leaves the review pending, because it may hold a second log", async () => {
+    const { root, commit } = repository(), home = homeDir(), locked = join(home, ".codex/sessions/locked");
+    mkdirSync(locked, { recursive: true });
+    chmodSync(locked, 0o000);
+    try {
+      pending(await attested(root, commit, codex(`MODEL: unknown\nTARGET: ${commit}\n\nNO FINDINGS`, "gpt-6.1-sol", home), home), "could not be searched");
+    } finally { chmodSync(locked, 0o700); }
   });
   routed("a self-report naming a different model leaves the review pending even when the log attests the requested one", async () => {
     const { root, commit } = repository(), home = homeDir();
@@ -623,7 +646,8 @@ describe("the macOS write boundary", () => {
   darwin("a detached writer that cleared its environment cannot write into the owning worktree after the review", async () => {
     const { wt, commit } = linkedWorktree();
     const late = join(wt, "src/late.txt"), done = recordFile(), release = recordFile();
-    expect((await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit)))).status).toBe("ready");
+    // The writer outlives the review, so its cleanup can't be confirmed (#186); the profile still refuses the write.
+    pending(await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit))), "detached processes that may be the reviewer's");
     writeFileSync(release, "go\n");
     await finished(done);
     expect(existsSync(late)).toBe(false);
@@ -633,7 +657,7 @@ describe("the macOS write boundary", () => {
     const { top, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), late = join(wt, "src/late.txt"), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${top}/a ${top}/ax 2>/dev/null; then echo renamed > ${rec}; echo late > ${top}/ax/b/wt/src/late.txt; mv ${top}/ax ${top}/a; else echo refused > ${rec}; fi`, release, done);
-    expect((await review(wt, commit, stub(body, ok(commit)))).status).toBe("ready");
+    pending(await review(wt, commit, stub(body, ok(commit))), "cleanup");
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
@@ -644,7 +668,7 @@ describe("the macOS write boundary", () => {
     const { top, main, gitDir, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), index = join(gitDir, "index"), before = contentDigest(index), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${main} ${main}x 2>/dev/null; then echo renamed > ${rec}; echo junk >> ${main}x/.git/worktrees/wt/index; mv ${main}x ${main}; else echo refused > ${rec}; fi`, release, done);
-    expect((await review(wt, commit, stub(body, ok(commit)))).status).toBe("ready");
+    pending(await review(wt, commit, stub(body, ok(commit))), "cleanup");
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
@@ -731,10 +755,15 @@ describe("scratch directories that resolve onto protected paths", () => {
       const { root, commit } = repository();
       const ran = recordFile();
       symlinkSync(target(root), join(root, "alias"));
-      // An empty reviewer HOME means no credential stores, so only the protected-path containment can refuse this.
-      pending(await reviewWithHome(root, commit, "", `echo ran > ${ran}`, ["alias"]), "alias");
+      pending(await reviewWithHome(root, commit, fakeHome().home, `echo ran > ${ran}`, ["alias"]), "alias");
       expect(existsSync(ran)).toBe(false);
     });
+
+  test("the filesystem root is refused by the protected paths alone, without any credential store", async () => {
+    // Every home lies under the root, so the route test above can't tell this check from the store check.
+    const { scratchOverlap } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
+    expect(scratchOverlap([{ entry: "alias", declared: "/repo/alias", resolved: "/" }], ["/repo"], ["/repo/.git"])).toEqual({ entry: "alias", resolved: "/" });
+  });
 
   darwin("a real scratch directory and a scratch symlink to a disjoint directory stay writable", async () => {
     const { root, commit } = repository();
@@ -769,10 +798,15 @@ describe("the link check over the owning worktree", () => {
     } finally { chmodSync(join(locked, "git"), 0o700); }
   });
 
-  test("a missing HEAD or index of a fresh repository is not a change", async () => {
+  // Nothing tells an index that was moved away from one that never existed, so both are a retry (#194).
+  test("an index that is missing, or moved away during the check, gives a retryable result", async () => {
     const { protectedLinkCheck } = await import("../../../plugins/vh-adlc/scripts/loop/review-route");
-    const { root } = repository();
-    expect(protectedLinkCheck(root, [], [join(root, ".git/no-such-index")])).toEqual({});
+    const { root } = repository(), index = join(root, ".git/index");
+    expect(protectedLinkCheck(root, [], [index])).toEqual({});
+    expect(protectedLinkCheck(root, [], [index], { afterList: dir => { if (dir === "src") renameSync(index, `${index}.away`); } })).toEqual({ changed: index });
+    expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
+    symlinkSync(`${index}.away`, index);
+    expect(protectedLinkCheck(root, [], [index])).toEqual({ changed: index });
   });
 
   test("a file with a second hard link is reported by path", async () => {
@@ -916,6 +950,25 @@ if cat "${home}/.ssh/id_test" >/dev/null 2>&1; then echo "read ssh" >> ${rec}; e
     expect(result.exit_code).not.toBe(0);
     expect(existsSync(out)).toBe(false);
     expect(readFileSync(join(top, "o"), "utf8")).not.toContain("SECRET");
+  });
+
+  for (const home of ["", "relative/home"])
+    routed(`a HOME of ${JSON.stringify(home)} names no credential stores, so the reviewer never starts`, async () => {
+      const { root, commit } = repository();
+      const ran = recordFile();
+      pending(await reviewWithHome(root, commit, home, `echo ran > ${ran}`), "HOME");
+      expect(existsSync(ran)).toBe(false);
+    });
+
+  routed("an empty HOME inherited from the controller is refused too", async () => {
+    const { root, commit } = repository();
+    const ran = recordFile(), saved = process.env.HOME;
+    process.env.HOME = "";
+    let outcome: ReviewOutcome;
+    try { outcome = await review(root, commit, stub(`echo ran > ${ran}`, ok(commit))); }
+    finally { if (saved === undefined) delete process.env.HOME; else process.env.HOME = saved; }
+    pending(outcome, "HOME");
+    expect(existsSync(ran)).toBe(false);
   });
 
   darwin("with HOME unset, the stores of the account's home are still protected", async () => {
