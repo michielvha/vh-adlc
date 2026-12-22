@@ -1,6 +1,6 @@
 ---
-status: in-progress
-status_description: "Built and reviewed (R-2): 7 of 8 criteria met; the owner accepted AC-05 as a residual."
+status: complete
+status_description: "Implementation review R-2 met 7 of 8 criteria; AC-05 is a residual the owner accepted (#420)."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 branch: fix/merge-aware-freshness
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
