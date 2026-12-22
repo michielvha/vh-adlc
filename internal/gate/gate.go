@@ -167,6 +167,9 @@ func (e *Evaluator) accepted() (bool, string, error) {
 	if rv == nil || rv.Kind != rules.KindSpec || !e.specClean(rv) {
 		return false, fmt.Sprintf("the acceptance names %s, which is not a clean spec review", a.ID), nil
 	}
+	if rv.Dirty {
+		return false, fmt.Sprintf("the acceptance names %s, which reviewed uncommitted work (%s); review and accept a commit", rv.ID, rv.RawCommit), nil
+	}
 	if a.Dirty {
 		return false, fmt.Sprintf("the acceptance names uncommitted work (%s), and only a commit can be accepted", a.RawCommit), nil
 	}

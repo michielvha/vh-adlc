@@ -312,17 +312,19 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
 
 /**
  * Codex's `--json` stream names the thread; its session log under `$HOME/.codex/sessions` records the
- * model that served it. Returns the reply text (the final agent message) and the attested model.
+ * model that served it. Returns the reply text (the final agent message), the attested model and whether any
+ * of the reviewer's commands returned output.
  */
-export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; model?: string; error?: string } {
-  let thread: string | undefined, reply = "";
+export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; error?: string } {
+  let thread: string | undefined, reply = "", read = false;
   for (const line of stdout.split("\n")) {
-    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string } };
+    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: string } };
     try { event = JSON.parse(line); } catch { continue; }
     if (event.type === "thread.started" && event.thread_id) thread = event.thread_id;
     if (event.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") reply = event.item.text;
+    if (event.type === "item.completed" && event.item?.type === "command_execution" && event.item.aggregated_output) read = true;
   }
-  if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, error: "the Codex stream named no thread id, so the served model cannot be attested" };
+  if (!thread || !/^[0-9a-f-]{16,}$/i.test(thread)) return { reply, read, error: "the Codex stream named no thread id, so the served model cannot be attested" };
   // Codex keeps its sessions under CODEX_HOME when that is set, else under ~/.codex.
   const sessions = codexHome ? join(codexHome, "sessions") : join(home, ".codex", "sessions");
   const found: string[] = [];
@@ -336,13 +338,13 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
     }
   };
   walk(sessions);
-  if (found.length !== 1) return { reply, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
+  if (found.length !== 1) return { reply, read, error: `no single Codex session log for thread ${thread}, so the served model cannot be attested` };
   const models = new Set<string>();
   for (const line of readFileSync(found[0]!, "utf8").split("\n")) {
     for (const match of line.matchAll(/"model":"([^"]+)"/g)) models.add(match[1]!);
   }
-  if (models.size !== 1) return { reply, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
-  return { reply, model: [...models][0] };
+  if (models.size !== 1) return { reply, read, error: `the Codex session log records ${models.size === 0 ? "no model" : "several models"}, so the served model cannot be attested` };
+  return { reply, read, model: [...models][0] };
 }
 
 /** An alias matches any ID of its family; a full ID must match exactly; `unknown` never matches. */
@@ -501,6 +503,10 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     if (changed.length) return { status: "pending", reason: `the reviewer changed the owning worktree: ${changed.join(", ")}`, reply };
     if (result.timed_out) return { status: "pending", reason: "the reviewer command timed out", reply };
     if (result.exit_code !== 0) return { status: "pending", reason: `the reviewer command failed with exit ${result.exit_code}`, reply, exit_code: result.exit_code };
+    // Codex can end its turn on a first message that no command backs, or get no output from any command (#378).
+    // Such a reply is not a review, whatever it says: not even NO FINDINGS or a missing page.
+    if (attestation && !attestation.read)
+      return { status: "pending", reason: "the reviewer read nothing: no command it ran returned output; run the review again", reply };
     const parsed = parseReply(reply, request.pagesDir);
     if ("error" in parsed) {
       // A model can stop on a page it never tried to read (#378), so the claim holds only when the route cannot read it either.

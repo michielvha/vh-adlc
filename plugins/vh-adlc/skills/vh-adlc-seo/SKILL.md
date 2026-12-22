@@ -21,6 +21,9 @@ report, not a software feature, and changes no feature state.
 Every action follows `references/authority.md`. Ordinary assessment writes only its run
 directory, and edits the report's prose with `guides/humanize-prose.md`.
 
+When the request or adapter supplies reader questions or unbranded category queries,
+the report maps them to the inspected pages under Question coverage in `references/seo.md`.
+
 ## Assessment versus improvement mode
 
 `vh-adlc-seo <site or brief>` runs a report-only assessment.

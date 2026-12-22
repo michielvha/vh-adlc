@@ -97,7 +97,59 @@ Isolation: procedural
 NO FINDINGS
 ```
 
+R-1 is history. It covered an earlier commit with a different locked binary.
+
+### R-2
+
+Target: `212fadf7f95d42e05a7200e3a0e04fc04c96d40e`
+Model: `gpt-6.2-sol` (from Codex's session log; the reply reported `unknown`)
+Isolation: procedural (private clone without a remote)
+
+This review ran after the merge. The wording is unchanged; only trailing spaces at line ends were removed.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/layout.ts:21`
+EVIDENCE: A CRLF ledger containing the declared Setext heading `Positive\r\n---\r\n` produces a candidate that inserts the section note between the title and underline. Candidate validation returns `true` despite the heading disappearing from the rendered document. Using a finding heading instead causes `audit ledger: finding heading changed`. Both failures were reproduced on the reviewed commit and `refs/review/main`.
+PROPOSAL: Use the parsed `head.afterHeading` for section-note insertion. Add regressions covering CRLF Setext finding headings and ordinary section headings.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/ledger.ts:108-124`
+EVIDENCE: On a dated ledger declaring `Fully fixed` as a section-note target, candidate generation accepts the note even when the original heading is missing. The generated pass summary supplies the missing heading. When the original ledger contains one `Fully fixed` heading, the same operation incorrectly reports a duplicate. Both cases were reproduced on the reviewed commit and `refs/review/main`.
+PROPOSAL: Resolve declared section headings against the original ledger and retain their identities through candidate rendering.
+
+FINDING: F-03
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/ledger.ts:165-171`
+EVIDENCE: A committed report produced by the base implementation passes historical candidate validation on the base. The identical report and evidence fail historical candidate validation on the reviewed commit and `refs/review/main`, although committed assessment validation passes on all three revisions. Consequently, `batch.ts:140` rejects an otherwise valid carried report after upgrading. Regenerating candidate bytes cannot reproduce its existing committed ledger.
+PROPOSAL: Preserve deterministic verification of candidates produced by the previous renderer, or define an explicit recovery procedure for previously committed reports.
+
+FINDING: F-04
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/ledger.ts:95-98`
+EVIDENCE: A dated-layout provisional fix assessing an `OPEN` finding as `STILL_PRESENT` adds a current status marker while leaving its index status unchanged. `audit-settings.md:208-214` explicitly treats this transition as unchanged and requires changed-only markers. Reproduced on the reviewed commit and `refs/review/main`.
+PROPOSAL: Apply the existing `unchangedState` rule consistently to marker insertion in the dated layout.
+
+FINDING: F-05
+KIND: factual
+SEVERITY: should-fix
+WHERE: `docs/internal/maintenance/audit-ledger-markdown-143.md:92-103`
+EVIDENCE: The record declares local completion against current verification inputs. R-1 targeted `0efe519a907f8e9e9043236e096ea8e0db162eae`, whose locked binary was 0.67.1. The reviewed commit uses 0.70.0. The Definition explicitly includes the lock as a verification input. The completion claim and stale review record remain identical on `refs/review/main`.
+PROPOSAL: Preserve R-1 as history and record the fresh independent review and verification results before declaring completion.
+```
+
+The reviewer watched the ten regression tests fail on the base and pass on the target (73 assertions). The
+Definition command passed 177 tests with 556 assertions on the target. The locked binary there was 0.70.0.
+
 ## State
 
-Locally complete. The required checks passed and R-1 returned no findings on the current source,
-verification inputs and Definition. The repair stays local.
+Merged in [#384](https://github.com/michielvha/vh-adlc/pull/384) and released in v0.70.3. R-2 is the current
+review and returned five findings. F-01 to F-04 are repaired under
+[#408](https://github.com/michielvha/vh-adlc/issues/408), recorded in
+[audit-old-reports-408.md](audit-old-reports-408.md). This section and R-2 apply F-05.

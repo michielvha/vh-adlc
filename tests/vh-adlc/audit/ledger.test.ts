@@ -1,10 +1,10 @@
 import { settingsYAML } from "../settings-yaml";
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createLedgerCandidate, validateLedgerCandidate, applyLedgerCandidate, cleanupOwnedLedger, appendFindings, validateHistoricalCandidate, validateFrozenFixCandidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
+import { createLedgerCandidate, validateLedgerCandidate, applyLedgerCandidate, cleanupOwnedLedger, appendFindings, validateHistoricalCandidate, validateFrozenFixCandidate, type Candidate } from "../../../plugins/vh-adlc/scripts/audit/ledger";
 import { captureSnapshot, hash, digest } from "../../../plugins/vh-adlc/scripts/audit/snapshot";
-import { inventory, visibleLines } from "../../../plugins/vh-adlc/scripts/audit/inventory";
+import { inventory, markdownSections, visibleLines } from "../../../plugins/vh-adlc/scripts/audit/inventory";
 import { loadSettings } from "../../../plugins/vh-adlc/scripts/audit/settings";
 import { fixture, git, ledger, baseSettings } from "./fixtures";
 import { terminal } from "./evidence";
@@ -191,6 +191,49 @@ test("a checked section update on a finding keeps the current status marker imme
   expect(candidate.bytes).toContain("The return value needs a current check.");
   expect(candidate.bytes).toContain("<!-- audit-run:finding-section-note:AUD-001 -->");
   expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
+});
+
+test.each([
+  ["CRLF Setext section", "Positive", "\r\n---", "\r\n"], ["LF Setext section", "Positive", "\n---", "\n"],
+  ["CRLF Setext finding", "AUD-001 - Incorrect result", "\r\n---", "\r\n"], ["ATX section above a thematic break", "Coverage", "", "\n"],
+] as const)("a section update goes below the whole heading and keeps it: %s", (_, heading, underline, newline) => {
+  const f = fixture(); projects.push(f);
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, finding_level: 2, section_note_headings: [heading] } }));
+  f.write("docs/audit.md", (ledger.replace("## Findings", "# Findings").replace(/^### (AUD-.*)$/gm, "$1\n---") + "\nPositive\n---\n\nEarlier observation.\n\n## Coverage\n---\n\nEarlier coverage.\n").replaceAll("\n", newline));
+  const base = f.commit(), config = loadSettings(f.root);
+  const snap = captureSnapshot(config, { mode: "reverify", ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  const candidate = createLedgerCandidate(config, snap, { document, at: "2026-11-02", run_id: "whole-heading", section_notes: [{ heading, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] });
+
+  const [, below] = candidate.bytes.split(heading + underline + (newline === "\r\n" ? "\r\n" : "\n"));
+  const marker = heading.startsWith("AUD-") ? "\n✅ **FIXED (2026-11-02)** <!-- audit-status:whole-heading:AUD-001 --> Current status; supersedes any historical heading annotation.\n\n" : "";
+  expect(below.startsWith(marker + "\n**Audit update (2026-11-02):**\n\nChecked observation.\n")).toBe(true);
+  const titles = (text: string) => [...markdownSections(text).headings.values()].map(section => section.title);
+  expect(titles(candidate.bytes)).toEqual(titles(readFileSync(join(f.root, "docs/audit.md"), "utf8")));
+  expect(validateLedgerCandidate(config, snap, candidate, document).valid).toBe(true);
+});
+
+test.each([
+  ["missing", "", 'missing declared Markdown heading "Fully fixed"'],
+  ["single", "\n## Fully fixed\n\nEarlier observation.\n", null],
+  ["duplicate", "\n## Fully fixed\n\nEarlier observation.\n\n## Fully fixed\n\nAnother one.\n", 'duplicate declared Markdown heading "Fully fixed"'],
+] as const)("a section update is matched against the ledger's own headings, not the generated text: %s", (_, sections, refusal) => {
+  const f = fixture(); projects.push(f); const heading = "Fully fixed";
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, section_note_headings: [heading] } }));
+  f.write("docs/audit.md", ledger.replace("## Severity index", "## How this audit was performed\n\nEarlier pass.\n\n## Severity index") + sections);
+  f.commit();
+  const config = loadSettings(f.root), snap = captureSnapshot(config, { mode: "full", ids: ["AUD-001"], artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  // The new finding goes before the ledger's own section and the pass summary after it; both repeat its title.
+  const candidate = () => createLedgerCandidate(config, snap, { document, at: "2026-11-02", run_id: "own-heading",
+    new_findings: [{ id: "AUD-003", severity: "High", title: "New cause", body: "Observed scenario.\n\n#### Fully fixed\n\nNothing yet." }],
+    section_notes: [{ heading, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] });
+
+  if (refusal) { expect(candidate).toThrow(refusal); return; }
+  const { bytes } = candidate();
+  expect(bytes).toContain("\n## Fully fixed\n\n**Audit update (2026-11-02):**\n\nChecked observation.\n");
+  expect(bytes.match(/\*\*Audit update/g)).toHaveLength(1);
+  expect(bytes).toContain("#### Fully fixed\n\nNothing yet."); expect(bytes).toContain("### Fully fixed\n\n| ID |");
 });
 
 test.each(["missing", "older"])("a %s comparison remains honest while the next scope baseline permits isolated default application", kind => {
@@ -391,6 +434,58 @@ test.each(["historical", "provisional"])("%s reconstruction re-derives history a
 });
 
 
+type ReleasedReport = { original: string; note?: string; mode?: "full"; profile?: Record<string, unknown>; new_findings?: Candidate["new_findings"]; report: string };
+const releasedReports: Record<string, Record<string, ReleasedReport>> = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/released-reports.json"), "utf8")).reports;
+/** A fixture project whose candidate holds a report exactly as an earlier plugin version wrote it. */
+function releasedReport(version: string, name: string, adapt = (text: string) => text) {
+  const f = fixture(); projects.push(f);
+  const { original, note, mode = "reverify", profile, new_findings = [], report } = releasedReports[version][name];
+  if (note || profile) f.settings(baseSettings({ profile: { ...baseSettings().profile, ...profile, ...(note ? { section_note_headings: [note] } : {}) } }));
+  f.write("docs/audit.md", adapt(original)); f.write("seed.txt", "seed\n");
+  const base = f.commit(), config = loadSettings(f.root);
+  const snap = captureSnapshot(config, { mode, ids: ["AUD-001"], baseline: base, artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const document = { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] };
+  const candidate = (edit = (bytes: string) => bytes): Candidate => {
+    const body = { schema_version: 1 as const, run_id: "committed-report", at: "2026-11-02", snapshot_digest: snap.digest, assessments_digest: digest(document),
+      source_target: base, scope_baseline: base, ids: ["AUD-001", ...new_findings.map(finding => finding.id)], new_findings,
+      ...(note ? { section_notes: [{ heading: note, ids: ["AUD-001"], text: "Checked observation.", evidence: [f.artifact("section.txt")] }] } : {}),
+      verdict_eligibility: "checked-proposal" as const, bytes: edit(adapt(report).replaceAll("{{commit}}", base).replaceAll("{{snapshot}}", snap.digest)) };
+    return { ...body, digest: digest(body) };
+  };
+  const commit = (candidate: Candidate) => { f.write("docs/audit.md", candidate.bytes); return f.commit("docs(audit): committed report"); };
+  return { f, config, snap, document, candidate, commit };
+}
+const releasedCases = Object.entries(releasedReports).flatMap(([version, reports]) => Object.keys(reports).map(name => [version, name] as const));
+test.each(releasedCases)("a report committed with plugin %s stays valid after an upgrade: %s", (version, name) => {
+  const c = releasedReport(version, name), candidate = c.candidate(), commit = c.commit(candidate);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, commit)).toBe(true);
+});
+test.each(releasedCases)("an altered plugin %s report is refused even when it is committed: %s", (version, name) => {
+  const c = releasedReport(version, name);
+  for (const edit of [(bytes: string) => bytes + "\n", (bytes: string) => bytes.replace("Checks: unit exit 0", "Checks: unit exit 1"), (bytes: string) => bytes.replace("Historical observation", "Rewritten observation")]) {
+    const altered = c.candidate(edit);
+    expect(altered.bytes).not.toBe(c.candidate().bytes);
+    expect(validateHistoricalCandidate(c.config, c.snap, altered, c.document, c.commit(altered))).toBe(false);
+  }
+});
+test("an earlier rendering is accepted only for the report the named commit holds, never for a new candidate", () => {
+  const c = releasedReport("0.57.2", "changed-status"), candidate = c.candidate(), before = c.snap.source.commit;
+  expect(validateLedgerCandidate(c.config, c.snap, candidate, c.document).valid).toBe(false);
+  expect(createLedgerCandidate(c.config, c.snap, { document: c.document, at: candidate.at, run_id: candidate.run_id }).bytes).not.toBe(candidate.bytes);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document)).toBe(false);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, before)).toBe(false);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.commit(candidate))).toBe(true);
+});
+test("a committed report is compared by its bytes, so an invalid character cannot pass for the one it decodes to", () => {
+  const c = releasedReport("0.57.2", "changed-status", text => text.replace("This text is not fresh", "This \uFFFD text is not fresh")), candidate = c.candidate();
+  const exact = Buffer.from(candidate.bytes), at = exact.indexOf(Buffer.from("\uFFFD"));
+  const altered = Buffer.concat([exact.subarray(0, at), Buffer.from([0xff]), exact.subarray(at + 3)]);
+  expect(altered.toString()).toBe(candidate.bytes); expect(altered.equals(exact)).toBe(false);
+  writeFileSync(join(c.f.root, "docs/audit.md"), altered);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.f.commit("docs(audit): altered report"))).toBe(false);
+  expect(validateHistoricalCandidate(c.config, c.snap, candidate, c.document, c.commit(candidate))).toBe(true);
+});
+
 function structuredLedger() {
   const f=fixture();projects.push(f);
   f.write("docs/audit.md",ledger.replace("| ID | Sev | Finding | Status |","| ID | Sev | Area | Finding | Status |").replace("| --- | --- | --- | --- |","| --- | --- | --- | --- | --- |").replace("| AUD-001 | High |","| AUD-001 | High | runtime |").replace("| AUD-002 | Low |","| AUD-002 | Low | history |").replace("### AUD-001","## High findings\n\n### AUD-001").replace("### AUD-002","## Low findings\n\n### AUD-002")+"\n## Workstreams\n\n**A. Runtime:** AUD-001.\n\n## Positive\n\nEarlier positive claim.\n\n## Coverage\n\nEarlier coverage limitation.\n");
@@ -415,6 +510,29 @@ test("checked section updates preserve prior positive and coverage history with 
   expect(candidate.bytes).toContain("Earlier positive claim.");expect(candidate.bytes).toContain("Earlier coverage limitation.");
   expect(validateLedgerCandidate(c.config,c.snap,candidate,document).valid).toBe(true);
   const tampered=structuredClone(candidate);tampered.bytes=tampered.bytes.replace(section_notes[0].text,"An unsupported changed claim.");expect(validateLedgerCandidate(c.config,c.snap,tampered,document).valid).toBe(false);
+});
+test.each([
+  ["a multi-line finding", "First line.\n\nSecond line.\n\nThird line."],
+  ["a finding that repeats the heading", "Observed scenario.\n\n#### Workstreams\n\nAffects one team."],
+])("a new finding's workstream entry goes below the ledger's own workstream heading: %s", (_, body) => {
+  const c = structuredLedger(), { bytes } = appendFindings(c.config, c.snap, [{ ...c.finding, body }]);
+  expect(bytes).toContain("\n## Workstreams\n\n**A (audit additions):** AUD-003 - New current cause.\n\n\n**A. Runtime:** AUD-001.\n");
+  expect(bytes).toContain("\n## Positive\n\nEarlier positive claim.\n\n## Coverage\n\nEarlier coverage limitation.\n");
+  expect(bytes).toContain(body);
+});
+test.each([
+  ["repeated by the summary, before another section", "Unknown", "##", "\n## Appendix\n\nEarlier text.\n"],
+  ["repeated by the summary, last in the ledger", "Unknown", "#", ""],
+  ["not repeated, last in the ledger", "Open items", "#", ""],
+])("a new finding stays inside the ledger's own severity section: %s", (_, title, level, tail) => {
+  const f = fixture(); projects.push(f);
+  f.write("docs/audit.md", ledger.replace("## Severity index", "## How this audit was performed\n\nEarlier pass.\n\n## Severity index").replace("### AUD-001", `${level} ${title}\n\n### AUD-001`) + tail);
+  f.settings(baseSettings({ profile: { ...baseSettings().profile, severity_sections: { Low: title } } })); f.commit();
+  const config = loadSettings(f.root), snap = captureSnapshot(config, { mode: "full", ids: ["AUD-001"], artifact_root: f.artifacts, required_checks: { "AUD-001": ["unit"] } });
+  const { bytes } = createLedgerCandidate(config, snap, { document: { schema_version: 1, snapshot_digest: snap.digest, assessments: [terminal(f, snap)] }, at: "2026-11-02", run_id: "severity-heading",
+    new_findings: [{ id: "AUD-003", severity: "Low", title: "New cause", body: "Observed scenario." }] });
+  const order = ["### AUD-002", "### AUD-003", ...(tail ? ["## Appendix"] : []), "## Re-verification summary (2026-11-02)"].map(heading => bytes.indexOf("\n" + heading));
+  expect(order).not.toContain(-1); expect(order).toEqual([...order].sort((a, b) => a - b));
 });
 test.each(["missing-area","reserved-cell","missing-workstream","wrong-severity"])("new-entry metadata cannot omit or escape declared adopter structure: %s", kind => {
   const c=structuredLedger(),finding:any=structuredClone(c.finding);
@@ -507,6 +625,18 @@ test("dated-layout fix proposals retain per-finding history without a permanent 
  expect(candidate.bytes).toContain("Re-verify (2026-11-03)");expect(candidate.bytes).not.toContain("Provisional verdicts require");expect(candidate.bytes).not.toContain("Re-verification summary (2026-11-03)");expect(candidate.bytes).not.toContain("Audit pass (2026-11-03)");
 });
 
+
+test("a dated fix that finds an OPEN finding still present keeps its evidence note without a status marker",()=>{
+ const f=fixture();projects.push(f);f.write("docs/audit.md","## How this audit was performed\nHistorical pass.\n\n"+ledger);const base=f.commit(),config=loadSettings(f.root);
+ const snap=captureSnapshot(config,{mode:"fix",ids:["AUD-001"],baseline:base,scope_baseline:base,artifact_root:f.artifacts,required_checks:{"AUD-001":["unit"]}});
+ const row=terminal(f,snap);row.verdict="STILL_PRESENT";row.reason="Original scenario still reproduces.";row.checks[0].exit_code=1;
+ const document={schema_version:1,snapshot_digest:snap.digest,assessments:[row]};
+ const candidate=createLedgerCandidate(config,snap,{document,at:"2026-11-03",run_id:"still-open",provisional:true});
+ expect(candidate.bytes).toContain("| AUD-001 | High | Incorrect result | OPEN |");
+ expect(candidate.bytes).toContain("<!-- audit-run:still-open:AUD-001 -->");expect(candidate.bytes).toContain("⚠️ **STILL_PRESENT** (previous recorded state: OPEN).");
+ expect(candidate.bytes).not.toContain("audit-status:still-open");
+ expect(validateFrozenFixCandidate(config,snap,candidate,document)).toBe(true);
+});
 
 test.each(["assessment-only","authored-repair"] as const)("a dated %s fix recorded FIXED retains its new provenance",disposition=>{
  const f=fixture();projects.push(f);

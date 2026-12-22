@@ -268,12 +268,23 @@ An unavailable write-like-me retrieval integration remains unverified even when
 drafting from supplied voice references works. The operation can use the pinned
 prose guide when the humanizer skill is unavailable.
 
+The discoverability review and several drafts from one article were observed on Claude Code 2.1.332 for
+macOS on 22 December 2026 with plugin 0.58.0, on synthetic articles through
+`tests/vh-adlc/content-discoverability/run.ts`. The independent editor ran in each trial. Other hosts are
+unverified for both.
+
 Continue with [your first feature](../get-started/first-feature.md) or
 [review requirements](../concepts/reviews-and-acceptance.md).
 
 ## SEO assessment
 
-`vh-adlc-seo` is written for Claude Code and has not yet been observed in a forward run.
+`vh-adlc-seo` was observed on Claude Code 2.1.332 for macOS on 22 December 2026. The run assessed a
+synthetic loopback site with plugin 0.58.0 and mapped four category queries from the adapter to the
+pages it read, without requesting the pages `robots.txt` blocks. Run it again with
+`tests/vh-adlc/content-discoverability/run.ts`, which keeps the transcript, the report and the request
+record in a new temporary directory. No public website and no other host has been observed, and neither
+have improvement mode, reader questions given in a request or a run with no questions.
+
 It is a written procedure with no packaged helper: the session fetches the site's own
 pages with `curl` and reads the dated exports the adopter's adapter lists. Its
 instructions forbid calling a paid API. The host's own permission settings are the
