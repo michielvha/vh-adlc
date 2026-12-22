@@ -2,12 +2,12 @@
 
 ## Definition
 
-- Outcome: `batch-check` accepts a carried audit report that an earlier plugin version committed, and related ledger rendering defects are repaired: the three that review R-2 of [#143's record](audit-ledger-markdown-143.md) reported and the misplaced or refused new-finding entries that R-1 below reported. [Issue #408](https://github.com/michielvha/vh-adlc/issues/408)
+- Outcome: `batch-check` accepts a carried audit report that an earlier plugin version committed, and related ledger rendering defects are repaired: the three that review R-2 of [#143's record](audit-ledger-markdown-143.md) reported and the misplaced or refused new-finding entries that R-1 and R-2 below reported. [Issue #408](https://github.com/michielvha/vh-adlc/issues/408)
 - Preserved contract: [Audit](../../../plugins/vh-adlc/references/audit.md) and [audit settings](../../../plugins/vh-adlc/references/audit-settings.md) require deterministic candidate bytes, existing headings kept, declared sections that exist, and markers only for changed statuses in the dated layout. New candidates and provisional fix proposals still match only the current rendering. Evidence, authority and publication rules stay the same.
 - Task base: `4791ece9b071bbb96849443c4664dfe471306be0`
 - Affected paths: `plugins/vh-adlc/scripts/audit/ledger.ts`, `plugins/vh-adlc/scripts/audit/layout.ts`, `plugins/vh-adlc/scripts/audit/batch.ts`, `plugins/vh-adlc/references/audit-settings.md`, the version field in `plugins/vh-adlc/plugin.json` and `plugins/vh-adlc/.claude-plugin/plugin.json`, `tests/vh-adlc/audit/ledger.test.ts`, `tests/vh-adlc/audit/batch.test.ts`, `tests/vh-adlc/audit/fixtures/released-reports.json`, `docs/internal/maintenance/audit-ledger-markdown-143.md` and this record.
 - Verification inputs: the audit scripts and their imported helpers, `plugins/vh-adlc/vh-adlc.lock.json`, the audit test fixtures and support files, the Bun 1.4.5 pin in `.github/workflows/ci.yml`, and the renderers released in v0.70.2 (plugin 0.57.2) and v0.70.3 (plugin 0.57.3).
-- Proposed change: keep the two released renderings and try them only for a report whose named commit holds exactly those bytes. Put section updates below the whole parsed heading. Look declared sections, the workstream section and severity sections up among the original ledger's headings, and place a workstream entry by its line after multi-line findings are inserted. Leave out the status marker in the dated layout when the documented rule calls the status unchanged. Set the version in both manifests to 0.57.15.
+- Proposed change: keep the two released renderings and try them only for a report whose named commit holds exactly those bytes. Put section updates below the whole parsed heading. Look declared sections, the workstream section and severity sections up among the original ledger's headings, and place a workstream entry by its line after multi-line findings are inserted. End a section where the generated text begins. Leave out the status marker in the dated layout when the documented rule calls the status unchanged. Set the version in both manifests to 0.57.15.
 - Required checks: each new regression test fails before its repair and passes after it. Reports written by the released 0.57.2 and 0.57.3 renderers pass, and altered copies fail. Run `bun test tests/vh-adlc/audit/ledger.test.ts tests/vh-adlc/audit/inventory.test.ts tests/vh-adlc/audit/cli.test.ts tests/vh-adlc/audit/batch.test.ts tests/vh-adlc/audit/report.test.ts --parallel --timeout 60000` and `git diff --check`. Obtain an independent maintenance review of the exact commit. The full suite runs in CI.
 
 ## Evidence
@@ -21,7 +21,8 @@ Conventions resolve to `vhco-pro/docs@bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
 - Repairing the section placement without keeping the 0.57.3 rendering made two released reports fail. This is why the second earlier rendering exists.
 - With all repairs, a fixture batch passes `checkBatch` when its carried report comes from the real 0.57.2 renderer, the real 0.57.3 renderer or the current one.
 - After R-1, three more tests failed before their repair: a multi-line finding, a finding that repeats the workstream heading, and a severity section whose title the pass summary repeats. The third was found while repairing the second.
-- The required command passed 206 tests across the five files, with 652 assertions and no failures (105.17 seconds). `git diff --check` passed.
+- After R-2, two tests failed before the repair: a new finding in a level-one severity section that ends the ledger, with and without a title that the pass summary repeats.
+- The required command passed 208 tests across the five files, with 656 assertions and no failures (113.56 seconds). `git diff --check` passed.
 - Limit: a fix batch that is still in progress across an upgrade must generate its provisional ledger candidate again. Only committed carried reports may match an earlier rendering.
 
 ## Reviews
@@ -56,6 +57,28 @@ committed one passed and every altered one failed.
 Disposition: F-01 and F-02 applied. Both defects are older than this task. They are repaired here because they change
 the same rendering, so one earlier rendering covers them all.
 
+### R-2
+
+Target: `4eacf7a0f5461dd89416de59b1cb66cc6bebe05e`
+Model: `gpt-6.2-sol` (from Codex's session log; the reply reported `unknown`)
+Isolation: procedural (private clone without a remote)
+
+The wording is unchanged; only trailing spaces at line ends were removed.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/scripts/audit/layout.ts:37,59`
+EVIDENCE: A dated ledger ending with `# Unknown`, configured with `finding_level: 3` and `severity_sections: { Unknown: "Unknown" }`, places a new finding inside the generated re-verification summary. I reproduced this at `4eacf7a0`. The finding appears after the summary's `### Unknown` category, and candidate validation returns `true`. At `52317432`, the same input was refused as a duplicate heading. The repaired lookup identifies the original heading but calculates its insertion boundary using generated sections.
+PROPOSAL: Bound severity-group insertion to the original ledger's extent. Add a regression covering a final level-one severity section whose title the generated summary repeats.
+```
+
+The reviewer found both R-1 findings and all five R-2 findings of #143 resolved.
+
+Disposition: F-01 applied. The repair for R-1 had turned a refusal into a wrong placement when the summary repeats the
+title. With any other title the same misplacement is older than this task. Both cases are covered.
+
 ## State
 
-review pending
+review pending. R-2's repair needs a review of the resulting commit.
