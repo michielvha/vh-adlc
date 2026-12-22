@@ -11,7 +11,7 @@
   4. `fix/macos-review-boundary` at `495cd4fb9d65317779d99120ddcf1ce52646c3bc`: fail closed in the macOS review boundary and process cleanup, for [#186](https://github.com/michielvha/vh-adlc/issues/186), [#194](https://github.com/michielvha/vh-adlc/issues/194) and [#201](https://github.com/michielvha/vh-adlc/issues/201) ([record](macos-review-boundary-fail-closed.md)).
 - Preserved contract: each change keeps the outcome, limits and exclusions in its own record. The batch adds three rules, and each one only makes the route stricter or steadier. `runReviewRoute` checks the served model, then whether the reviewer read anything, then its reply. On macOS, cleanup stops a marked process only when it started after the run began and is in the same coalition. A process group that macOS briefly refuses to probe is probed again within the reap window, and only "no such process" confirms.
 - Affected paths: the files the four changes touch and this record. The plugin version is 0.57.16 in both manifests.
-- Verification inputs: the affected paths and the tests that read them.
+- Verification inputs: the affected paths and the tests that read them. `vh-adlc.lock.json` and the version lines in the two manifests are not review inputs, because no code this batch changes reads them. `check` and `loop/plugin-version` do read them, so those two test files run again after any change to the lock or the version.
 - Required checks: every line each change adds or removes is carried over except the edits under Conflicts; the focused tests pass on macOS outside any sandbox; PR CI passes; one independent review of the batch has no open findings at the final source.
 - Landing: with a merge commit, after the owner approves it.
 
