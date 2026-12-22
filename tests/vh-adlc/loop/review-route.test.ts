@@ -304,6 +304,14 @@ printf '%s\\n' '{"type":"turn.completed"}'
   }
   const homeDir = () => { const dir = realpathSync(mkdtempSync(join(tmpdir(), "vh-review-home-"))); made.push(dir); return dir; };
 
+  test("a session log that cannot be read is refused, and a stream line that is not an event is skipped", () => {
+    const home = homeDir(), thread = crypto.randomUUID(), sessions = join(home, ".codex", "sessions");
+    mkdirSync(sessions, { recursive: true });
+    symlinkSync(join(home, "gone"), join(sessions, `rollout-fixture-${thread}.jsonl`));
+    const result = codexSession(`null\n${JSON.stringify({ type: "thread.started", thread_id: thread })}`, home);
+    expect(result).toMatchObject({ reply: "", read: false, error: expect.stringContaining("the Codex session log could not be read") });
+  });
+
   // Each reply below also fails every later check, so losing or reordering a check changes the reason.
   for (const [name, model, commands, body, expected] of [
     ["the served model, before anything else", "gpt-5.3-codex", [], "PAGE NOT CACHED: README.md", "model attestation found gpt-5.3-codex"],

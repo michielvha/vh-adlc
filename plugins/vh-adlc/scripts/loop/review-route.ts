@@ -319,8 +319,9 @@ function substitute(argv: string[], values: Record<string, string>): string[] {
 export function codexSession(stdout: string, home: string, codexHome?: string): { reply: string; read: boolean; model?: string; thread?: string; error?: string } {
   let thread: string | undefined, reply = "", read = false;
   for (const line of stdout.split("\n")) {
-    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: string } };
+    let event: { type?: string; thread_id?: string; item?: { type?: string; text?: string; aggregated_output?: string } } | null;
     try { event = JSON.parse(line); } catch { continue; }
+    if (!event) continue;
     if (event.type === "thread.started" && event.thread_id) thread = event.thread_id;
     if (event.type === "item.completed" && event.item?.type === "agent_message" && typeof event.item.text === "string") reply = event.item.text;
     if (event.type === "item.completed" && event.item?.type === "command_execution" && event.item.aggregated_output) read = true;
@@ -345,8 +346,9 @@ export function codexSession(stdout: string, home: string, codexHome?: string): 
   // records involved, so a Codex update that changes the log's format fails clearly.
   const refuse = (why: string) => ({ reply, read, error: `${why}, so the served model cannot be attested` });
   const models = new Map<string, string>();
-  let turn = false;
-  for (const [index, line] of readFileSync(found[0]!, "utf8").split("\n").entries()) {
+  let turn = false, log: string;
+  try { log = readFileSync(found[0]!, "utf8"); } catch (error) { return refuse(`the Codex session log could not be read (${(error as Error).message})`); }
+  for (const [index, line] of log.split("\n").entries()) {
     if (!line.trim()) continue;
     let entry: { type?: unknown; payload?: { type?: unknown; model?: unknown; guardian?: { model?: unknown } } } | null = null;
     try { entry = JSON.parse(line); } catch { /* refused below */ }
