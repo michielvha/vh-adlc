@@ -490,7 +490,11 @@ export async function runReviewRoute(request: ReviewRequest): Promise<ReviewOutc
     const attestation = request.route.model_attestation === "codex-session" ? codexSession(raw, request.env?.HOME ?? process.env.HOME ?? homedir(), request.env?.CODEX_HOME ?? process.env.CODEX_HOME) : undefined;
     const reply = attestation ? attestation.reply : raw;
     if (result.boundary === "marker") return { status: "pending", reason: NO_BOUNDARY, reply: readFileSync(stdout, "utf8") };
-    if (!cleanup.confirmed) return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || "group"})`, reply };
+    if (!cleanup.confirmed) {
+      const unattributed = result.unattributed === "unavailable" ? "this host can't be scanned for detached processes"
+        : result.unattributed && `detached processes that may be the reviewer's: ${result.unattributed.join(", ")}`;
+      return { status: "pending", reason: `process cleanup could not confirm every reviewer process stopped (${cleanup.survivors.join(", ") || unattributed || "group"})`, reply };
+    }
     const after = snapshot(repo, scratch, "owning"), cloneAfter = cloneDir ? snapshot(cloneDir, scratch, "full") : undefined;
     const changed = [...Object.keys(before).filter(key => before[key] !== after[key]),
       ...(cloneBefore && cloneAfter ? Object.keys(cloneBefore).filter(key => cloneBefore[key] !== cloneAfter[key]).map(key => `private clone ${key}`) : [])];

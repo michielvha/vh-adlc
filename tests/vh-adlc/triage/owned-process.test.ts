@@ -123,3 +123,73 @@ test.each(["gone", "unknown"] as const)("cleanup uses the final group observatio
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// macOS hides the environment of its own binaries, so the marker alone cannot show that nothing survived (#186).
+const darwin = process.platform === "darwin" ? test : test.skip;
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+/** Runs a client that starts `helper` in a session of its own, records its pid and exits. */
+async function withDetachedHelper(helper: string[], env: Record<string, string> | undefined,
+  check: (pid: number, result: Awaited<ReturnType<typeof runOwnedClient>>) => void) {
+  const root = mkdtempSync("/tmp/triage-owned-detached-"), record = join(root, "pid");
+  const client = `const child = require("node:child_process").spawn(${JSON.stringify(helper[0])}, ${JSON.stringify(helper.slice(1))},
+    { detached: true, stdio: "ignore"${env ? `, env: ${JSON.stringify(env)}` : ""} });
+    child.unref(); require("node:fs").writeFileSync(${JSON.stringify(record)}, String(child.pid)); process.exit(0);`;
+  let pid = 0;
+  try {
+    const result = await runOwnedClient([process.execPath, "-e", client], { cwd: root, env: { PATH: "/usr/bin:/bin" },
+      stdout: join(root, "stdout"), stderr: join(root, "stderr") }, { timeout_ms: 4000, grace_ms: 50, reap_ms: 500 });
+    pid = Number(readFileSync(record, "utf8"));
+    expect(result).toMatchObject({ exit_code: 0, reaped: true, group_absent: true });
+    check(pid, result);
+  } finally {
+    if (pid > 0 && alive(pid)) process.kill(pid, "SIGKILL");
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+const idle = [process.execPath, "-e", "setTimeout(() => {}, 20_000)"];
+
+darwin("macOS cleanup finds and stops a detached helper whose marker is readable", async () => {
+  await withDetachedHelper(idle, undefined, (pid, result) => {
+    expect(alive(pid)).toBe(false);
+    expect(result).toMatchObject({ survivors: [], confirmed: true });
+  });
+});
+
+for (const [name, helper, env] of [
+  ["a system binary, whose environment macOS hides", ["/bin/sleep", "20"], undefined],
+  ["a helper that cleared its marker", idle, {}],
+] as const)
+  darwin(`macOS cleanup stays unconfirmed while a detached process survives: ${name}`, async () => {
+    await withDetachedHelper([...helper], env, (pid, result) => {
+      expect(alive(pid)).toBe(true);
+      expect(result.confirmed).toBe(false);
+      expect(result.unattributed).toContain(pid);
+    });
+  });
+
+darwin("macOS cleanup stays unconfirmed when the host refuses the process scan", () => {
+  const root = mkdtempSync("/tmp/triage-owned-refused-");
+  try {
+    const module = join(import.meta.dir, "../../../plugins/vh-adlc/scripts/triage/owned-process.ts");
+    const script = `const { runOwnedClient } = await import(${JSON.stringify(module)});
+      const result = await runOwnedClient(["/usr/bin/true"], { cwd: ${JSON.stringify(root)}, env: {}, stdout: ${JSON.stringify(join(root, "o"))},
+        stderr: ${JSON.stringify(join(root, "e"))} }, { timeout_ms: 2000, grace_ms: 50, reap_ms: 200 });
+      console.log(JSON.stringify(result));`;
+    const run = Bun.spawnSync(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny process-info-listpids)", process.execPath, "-e", script]);
+    expect(JSON.parse(run.stdout.toString())).toMatchObject({ exit_code: 0, group_absent: true, unattributed: "unavailable", confirmed: false });
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a process counts as unattributed only when it is new, detached and from this coalition, or unreadable", async () => {
+  const { unattributedAmong } = await import("../../../plugins/vh-adlc/scripts/triage/macos-processes");
+  const self = { pid: 10, ppid: 5, unique: 100n, coalition: 7n };
+  const scan = (...others: Parameters<typeof unattributedAmong>[0]) => unattributedAmong([self, ...others], self, 200n);
+  const stray = { pid: 20, ppid: 1, unique: 201n, coalition: 7n };
+  expect(scan(stray)).toEqual([20]);
+  expect(scan({ ...stray, unique: 200n })).toEqual([]);
+  expect(scan({ ...stray, coalition: 8n })).toEqual([]);
+  expect(scan({ ...stray, ppid: 10 })).toEqual([]);
+  // Its parent exited while the scan ran.
+  expect(scan({ ...stray, ppid: 19 })).toEqual([20]);
+  expect(scan({ pid: 21, unreadable: true })).toEqual([21]);
+});

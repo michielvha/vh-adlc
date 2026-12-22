@@ -181,8 +181,11 @@ On Linux it runs the CLI in its own PID namespace (`unshare --user --pid`), so a
 CLI exits. On macOS it runs the CLI under a `sandbox-exec` profile that denies every process it starts
 writes to the owning worktree, its Git directory and common Git directory, the private clone or export,
 and each of their parent directories, outside `review_scratch`. Everything else stays writable, such as
-the temporary directory, `~/.codex` and build caches, and a process that outlives the review is not
-stopped there. On macOS a review also stays pending when a protected file already has a second hard
+the temporary directory, `~/.codex` and build caches. After the CLI exits, the route stops every process
+that still shows its owner marker. macOS hides the environment of its own binaries, such as `/bin/sh`, so
+a detached process that started during the review from the same terminal or app, and that the route can't
+identify, leaves the review pending with its process ID. The route never stops such a process, because
+another program may own it. On macOS a review also stays pending when a protected file already has a second hard
 link, when a `review_scratch` entry resolves onto a protected path, and when a protected file disappears
 or can't be read while the route checks for hard links, which is worth a retry. On a host with neither
 boundary, including a process already inside another Seatbelt sandbox, a command-route review stays

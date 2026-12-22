@@ -500,7 +500,8 @@ describe("the macOS write boundary", () => {
   darwin("a detached writer that cleared its environment cannot write into the owning worktree after the review", async () => {
     const { wt, commit } = linkedWorktree();
     const late = join(wt, "src/late.txt"), done = recordFile(), release = recordFile();
-    expect((await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit)))).status).toBe("ready");
+    // The writer outlives the review, so its cleanup can't be confirmed (#186); the profile still refuses the write.
+    pending(await review(wt, commit, stub(lateWriter(`echo late > ${late}`, release, done), ok(commit))), "detached processes that may be the reviewer's");
     writeFileSync(release, "go\n");
     await finished(done);
     expect(existsSync(late)).toBe(false);
@@ -510,7 +511,7 @@ describe("the macOS write boundary", () => {
     const { top, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), late = join(wt, "src/late.txt"), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${top}/a ${top}/ax 2>/dev/null; then echo renamed > ${rec}; echo late > ${top}/ax/b/wt/src/late.txt; mv ${top}/ax ${top}/a; else echo refused > ${rec}; fi`, release, done);
-    expect((await review(wt, commit, stub(body, ok(commit)))).status).toBe("ready");
+    pending(await review(wt, commit, stub(body, ok(commit))), "cleanup");
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
@@ -521,7 +522,7 @@ describe("the macOS write boundary", () => {
     const { top, main, gitDir, wt, commit } = linkedWorktree();
     const rec = join(top, "rename-record"), index = join(gitDir, "index"), before = contentDigest(index), done = join(top, "done"), release = join(top, "release");
     const body = lateWriter(`if mv ${main} ${main}x 2>/dev/null; then echo renamed > ${rec}; echo junk >> ${main}x/.git/worktrees/wt/index; mv ${main}x ${main}; else echo refused > ${rec}; fi`, release, done);
-    expect((await review(wt, commit, stub(body, ok(commit)))).status).toBe("ready");
+    pending(await review(wt, commit, stub(body, ok(commit))), "cleanup");
     writeFileSync(release, "go\n");
     await finished(done);
     expect(readFileSync(rec, "utf8")).toBe("refused\n");
