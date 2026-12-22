@@ -131,6 +131,46 @@ func TestPlannedGate(t *testing.T) {
 	})
 }
 
+// TestDirtyAcceptance covers an acceptance recorded against uncommitted work.
+// Its baseline still equals the one at the named commit, so only the +dirty
+// marker separates it from a valid acceptance.
+func TestDirtyAcceptance(t *testing.T) {
+	f := planned(t)
+	accepted := "`" + f.X + "` | n/a | n/a | accepted by owner |"
+	f.Edit(accepted, strings.Replace(accepted, f.X, f.X+"+dirty", 1))
+	expect(t, f, "planned", "accepted")
+	_, findings, _ := f.gate("planned")
+	if !slices.ContainsFunc(findings, func(x report.Finding) bool {
+		return x.Code == "accepted" && strings.Contains(x.Message, "uncommitted work") && strings.Contains(x.Message, f.X+"+dirty")
+	}) {
+		t.Fatalf("no finding names the uncommitted target: %+v", findings)
+	}
+	t.Run("a later acceptance of the commit passes", func(t *testing.T) {
+		f.Row("R-1", rules.KindSpec, f.X, "n/a", "n/a", "accepted by owner", "")
+		expect(t, f, "planned")
+	})
+}
+
+// TestAcceptanceOfDirtyReview covers an acceptance of a commit whose named
+// review read uncommitted work. A later clean review keeps the freshness and
+// cleanliness conditions satisfied, so only accepted can refuse it.
+func TestAcceptanceOfDirtyReview(t *testing.T) {
+	f := planned(t)
+	reviewed := "`" + f.X + "` | fable |"
+	f.Edit(reviewed, strings.Replace(reviewed, f.X, f.X+"+dirty", 1))
+	f.Row("R-2", rules.KindSpec, f.X, "fable", "procedural", "Review.", "NO FINDINGS")
+	expect(t, f, "planned", "accepted")
+	_, findings, _ := f.gate("planned")
+	want := "the acceptance names R-1, which reviewed uncommitted work (`" + f.X + "+dirty`); review and accept a commit"
+	if !slices.ContainsFunc(findings, func(x report.Finding) bool { return x.Code == "accepted" && x.Message == want }) {
+		t.Fatalf("no finding reads %q: %+v", want, findings)
+	}
+	t.Run("a later acceptance of the clean review passes", func(t *testing.T) {
+		f.Row("R-2", rules.KindSpec, f.X, "n/a", "n/a", "accepted by owner", "")
+		expect(t, f, "planned")
+	})
+}
+
 func TestInProgressGate(t *testing.T) {
 	f := planned(t)
 	f.Edit("status: draft", "status: planned")
