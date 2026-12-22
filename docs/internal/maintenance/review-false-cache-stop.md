@@ -98,6 +98,31 @@ PROPOSAL: Preserve valid relative path prefixes when parsing the claim and add a
 F-01 is applied in the commit that stores this record: the new test for a path that starts with `./` failed
 first, then passed with the fix.
 
+### R-2
+
+Target: `7e5a2001d0af2345a44db7e7871813e88ce1cc55`, through this repository's Codex command route.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Evidence, Required checks
+EVIDENCE: The last complete required test run targets `1729e91c`. The reviewed commit changes the parser and adds a regression test. I independently observed 164 passing tests and confirmed the corrected `./` path handling. The sandbox prevented execution of the command-route tests.
+PROPOSAL: Run and record the complete required checks against the reviewed commit outside the sandbox, including ten repetitions of the new route regression test.
+```
+
+F-01 asks for evidence only and is answered on the reviewed commit itself. At
+`7e5a2001d0af2345a44db7e7871813e88ce1cc55`, clean tree, outside any sandbox: the required checks, 268 pass, 0
+fail, 0 skipped, across 8 files in 124 s. The missing-page and review-page test groups, repeated ten times with
+`--rerun-each 10`: 120 pass, 0 fail.
+
 ## State
 
-Review pending: the independent review has not run yet.
+Locally complete: R-2's only finding asked for the evidence above. Only this record changes after the reviewed
+commit. The full plugin checker runs in CI on the pushed commit.
+
+Issue #378 stays open for one question: whether the new prompt lowers the rate of premature stops. In the five
+review attempts for this task no reviewer claimed a missing page, but the first stopped without a tool call. A
+rejected claim still leaves the review pending until someone runs it again.
