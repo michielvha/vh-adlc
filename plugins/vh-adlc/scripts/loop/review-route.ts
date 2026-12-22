@@ -270,7 +270,7 @@ function cacheStop(text: string, pagesDir?: string): { error: string; page?: str
   for (const line of text.split(/\r?\n/).map(part => part.trim()).filter(Boolean)) {
     const stop = /^PAGE\s+NOT\s+CACHED\b[*_`'"]*\s*[:\-\u2013\u2014]?[*_`'"\s]*(.*)$/i.exec(line.replace(/^[\s>*+\-\d.)`'"_]*/, ""));
     if (!stop) continue;
-    const page = /[A-Za-z0-9_\/-][A-Za-z0-9._\/-]*/.exec(pagesDir ? stop[1]!.replace(`${pagesDir}/`, "") : stop[1]!)?.[0]?.replace(/\.+$/, "");
+    const page = /(?:\.\/)?[A-Za-z0-9_\/-][A-Za-z0-9._\/-]*/.exec(pagesDir ? stop[1]!.replace(`${pagesDir}/`, "") : stop[1]!)?.[0]?.replace(/\.+$/, "");
     return { error: `the reviewer stopped: page not cached: ${page || "unnamed"}`, ...(page ? { page } : {}) };
   }
   return undefined;

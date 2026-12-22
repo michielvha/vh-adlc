@@ -155,7 +155,7 @@ describe("a missing-page claim is checked against the cache", () => {
   }
   const headers = (commit: string) => `MODEL: gpt-6.1-sol\nTARGET: ${commit}\n\n`;
 
-  for (const [name, claim] of [["its page path", () => PAGE], ["its absolute path", (dir: string) => join(dir, PAGE)]] as const)
+  for (const [name, claim] of [["its page path", () => PAGE], ["a path that starts with ./", () => `./${PAGE}`], ["its absolute path", (dir: string) => join(dir, PAGE)]] as const)
     routed(`a readable page named by ${name} rejects the claim, and nothing is stored`, async () => {
       const { root, commit } = repository(), pagesDir = cache("readable");
       const outcome = await review(root, commit, stub("", `${headers(commit)}PAGE NOT CACHED: ${claim(pagesDir)}`), { pagesDir });

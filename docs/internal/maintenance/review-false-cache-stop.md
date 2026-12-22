@@ -76,7 +76,27 @@ A third attempt, at `f0c4c6f12832fc60ce3fa914bf7627c9e0b3efd9`, returned `NO FIN
 the same attestation reason, so it is not stored either. The approval helper ran because the reviewer removed
 its scratch copy with `rm -rf`. The next dispatch asks the reviewer to leave scratch files in place.
 
+At `1729e91c79266b30c6d51ddae7302cf3d1b41aaa`, with main merged: the required checks, 267 pass, 0 fail.
+
 ## Reviews
+
+### R-1
+
+Target: `1729e91c79266b30c6d51ddae7302cf3d1b41aaa`, through this repository's Codex command route.
+Model: self-reported `unknown`; Codex's session log attests `gpt-6.2-sol`.
+Isolation: procedural.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Definition, Outcome and Proposed change
+EVIDENCE: `review-route.ts:273` strips the leading dot from a relative page path. An independent probe of `PAGE NOT CACHED: ./conventions/feature-documents.md` returned `/conventions/feature-documents.md`. The original page was readable, but the route would repeat the missing-page claim.
+PROPOSAL: Preserve valid relative path prefixes when parsing the claim and add a regression test for a page path beginning with `./`.
+```
+
+F-01 is applied in the commit that stores this record: the new test for a path that starts with `./` failed
+first, then passed with the fix.
 
 ## State
 
