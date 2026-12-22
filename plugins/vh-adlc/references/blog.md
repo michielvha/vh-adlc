@@ -184,6 +184,37 @@ destination or elsewhere in the project. When rendering is unavailable, the
 `Rendered checks:` line says `unverified` with the reason, and the handoff names
 the missing assets. A Markdown-only inspection is never called a rendered review.
 
+## Article discoverability
+
+Run this pass only when the request asks for discoverability or content SEO on an
+article, or the adopter's instructions opt that article in. Every other request
+keeps the ordinary writing contract and its handoff.
+
+1. Record the intended reader questions and where each came from: the brief, the
+   adopter's instructions or an SEO finding supplied to this task. When none is
+   supplied, identify one from the brief and call it a proposed reader question,
+   which is no evidence of search demand.
+2. For each question, find the passage that answers it. Review the title and section
+   headings, the location and clarity of the direct answer, the definitions the
+   reader needs, and whether the examples, data or comparisons are supported and
+   useful for the subject. A good declarative heading or narrative opening can pass.
+   Suggest a short summary or comparison only where it helps the reader.
+3. Give each question one verdict with its location: `already answered`, naming the
+   passage; `minimal repair`, naming the smallest change; or `unresolved evidence`,
+   naming the missing fact. Every recorded question gets a verdict.
+
+The writing modes still decide what may change. A review-only or exact-wording
+request reports locations and proposed repairs without changing the protected copy.
+In every mode keep the protected spans, working copy, technical detail, the author's
+voice and the treatment rules. Missing evidence stays an unresolved question or an
+exception. Never invent examples, product features, testimonials, statistics or a
+ranking benefit, and judge the answer itself, never a keyword count or score.
+
+Always dispatch the independent editor for this pass, review-only runs included.
+Beside the ordinary inputs, give it the line `Discoverability review: requested` and
+every reader question with its source. The opt-in lives in the brief; add no article
+metadata for it.
+
 ## Write a task guide
 
 Put the audience's starting state, required checks, steps and visible end result
@@ -229,6 +260,16 @@ unless requested. Preserve protected exact wording through the editor pass.
 For named channels, verify current limits and adapt only as authorized; otherwise
 provide channel-neutral copy and make no claim that it fits every platform.
 
+When the request asks for several drafts from one article, follow the requested count and channels.
+List the article's distinct supported points first, then give each draft a distinct
+point traceable to a passage in the article, a direct opening and a useful takeaway.
+The same idea in different words is one point. When the article supports fewer
+distinct points than requested, deliver one draft per supported point. The handoff
+states the requested and delivered counts, names the passage behind each draft,
+explains any gap, and gives the public destination's status in the word `pending` or
+`verified` with the reason. The destination, campaign and availability checks below apply to
+every draft.
+
 Resolve public URLs from published source, site routing or canonical metadata.
 Check that they serve the intended content. When a destination is missing,
 unpublished or outdated, keep the affected copy pending until it is resolved.
@@ -272,9 +313,11 @@ cached convention page it needs, built from that revision as `references/loop.md
 describes rather than by listing the cache, so neither of you searches outside the
 project, the package and those pages. Supply the original and candidate, source-position
 inventory, edit reasons, source evidence, voice references, protected spans and
-the Presentation inputs. For task guides, also supply the actual screenshots,
+the Presentation inputs. When a discoverability review was requested, add the
+discoverability opt-in and the reader questions. For task guides, also supply the actual screenshots,
 their provenance and placements, and observed rehearsal results. For a new article, supply the brief and notes instead of
-an original. Include social copy in a promotion run. Reuse a site-specific critic
+an original. Include social copy in a promotion run; for several drafts, supply the
+whole set, the requested count and the article. Reuse a site-specific critic
 if the adopter explicitly requires it, but run one editorial procedure rather than
 two competing rewrites. Keep the shared editor as the default when the adopter has
 no additional critic contract.
@@ -348,6 +391,10 @@ line or after a `- ` or `* ` list marker:
   problem found, without a semicolon. When nothing was rendered, the line is
   `Rendered checks: unverified, <reason>`. Every new article and presentation
   revision handoff has this line, and rendered checks are recorded only there.
+
+When a discoverability review was requested, give each reader question its own line
+with its source, its verdict and the location, plus the minimal repair or the missing
+evidence. Say which of these the editor raised.
 
 For new work, identify remaining placeholders. A handoff with no such exceptions
 may say so without manufacturing findings.
