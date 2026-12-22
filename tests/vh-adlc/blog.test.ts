@@ -822,3 +822,21 @@ describe("several drafts from one article (content-discoverability AC-02)", () =
     expect(fold(raw(SKILL))).toMatch(/several drafts from one article/);
   });
 });
+
+describe("unviewed and uncaptioned images (blog-image-gaps-and-owner-edits AC-01)", () => {
+  test("the editor names what it saw and never fills a gap", () => {
+    const editor = fold(raw(EDITOR));
+    expect(editor).toContain("An image entry names what you saw in the image and what its caption claims.");
+    expect(editor).toContain("For an image you could not view, name the file, say it was not viewed and say nothing about its content.");
+    expect(editor).toContain("For an image without a caption, say it has none, and suggest one only from what you saw in the image.");
+    expect(editor).toContain("An image with both problems gets both entries.");
+    expect(editor).not.toContain("An image entry names what the image shows");
+  });
+
+  test("the handoff says which images were not viewed or have no caption", () => {
+    const handoff = partOf(REF, "## Handoff");
+    expect(handoff).toContain("Say which images were not viewed and which have no caption.");
+    expect(handoff).toContain("Never describe an unviewed image from its file name, caption or supplied description.");
+    expect(handoff).toContain("Mark an `unverified image` entry `open` unless the run removed that image.");
+  });
+});

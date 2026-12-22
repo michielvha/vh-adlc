@@ -60,8 +60,11 @@ that image one diagnosis.
 
 Each `Presentation repairs` entry starts with one of these labels and a colon,
 followed by the location and the smallest repair, and entries are separated by
-`; ` before the next label. An image entry names what the image shows and what
-its caption claims. For example:
+`; ` before the next label. An image entry names what you saw in the image and what
+its caption claims. For an image you could not view, name the file, say it was not
+viewed and say nothing about its content. For an image without a caption, say it has
+none, and suggest one only from what you saw in the image. An image with both
+problems gets both entries. For example:
 `Presentation repairs: irrelevant image: the photo shows a parked car, but the caption calls it the login screen; replace it with the screen the notes describe; no body treatment: the only image follows the last paragraph`.
 Keep useful existing visuals, request the smallest presentation repair and avoid
 a fixed image quota or a replacement article. A missing rendered check or an

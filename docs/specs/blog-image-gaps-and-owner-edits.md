@@ -181,7 +181,8 @@ agent does.
 
 Each task writes its test first and watches it fail before the change it names.
 
-- [ ] T1 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/references/blog.md` - the image-entry rule for the editor and the handoff; the new contract tests fail before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-01)
+- [x] T1 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/agents/vh-adlc-blog-editor.agent.md`, `plugins/vh-adlc/references/blog.md` - the image-entry rule for the editor and the handoff; the new contract tests fail before the text changes, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-01)
+      Evidence: `bun test tests/vh-adlc/blog.test.ts -t "unviewed and uncaptioned"` failed both new tests because the sentences were missing; `bun test tests/vh-adlc/blog.test.ts` then passed 72 of 72. No documentation-impact roots are declared; the user guide follows in T3.
 - [ ] T2 `tests/vh-adlc/blog.test.ts`, `plugins/vh-adlc/references/blog.md` - the `Keep edits made during the run` subsection; the new contract tests fail because it does not exist, then `bun test tests/vh-adlc/blog.test.ts` passes (AC-02)
 - [ ] T3 `tests/vh-adlc/blog.test.ts`, `docs/user-guides/workflows.md`, `plugins/vh-adlc/plugin.json`, `plugins/vh-adlc/.claude-plugin/plugin.json` - both behaviors and both unprotected cases in the user guide, and version 0.61.0 in both manifests; the guide test and the version check fail first, then `bun test tests/vh-adlc/blog.test.ts tests/vh-adlc/check.test.ts --timeout 60000` passes (AC-03)
 - [ ] T4 `tests/vh-adlc/blog-gaps/` - a script that runs the two trial procedures on Claude Code, with their fixtures, the watcher and the checks; tests of the checks fail before the checks exist and reject the failures the Test Plan names, then `bun test tests/vh-adlc/blog-gaps` passes (AC-01, AC-02)

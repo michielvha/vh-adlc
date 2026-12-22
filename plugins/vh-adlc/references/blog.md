@@ -392,6 +392,10 @@ line or after a `- ` or `* ` list marker:
   `Rendered checks: unverified, <reason>`. Every new article and presentation
   revision handoff has this line, and rendered checks are recorded only there.
 
+Say which images were not viewed and which have no caption. Never describe an
+unviewed image from its file name, caption or supplied description. Mark an
+`unverified image` entry `open` unless the run removed that image.
+
 When a discoverability review was requested, give each reader question its own line
 with its source, its verdict and the location, plus the minimal repair or the missing
 evidence. Say which of these the editor raised.
