@@ -1,6 +1,6 @@
 ---
 status: draft
-status_description: "Draft; waiting for its advisory spec review."
+status_description: "Draft; advisory review R-1 done and both findings applied; waiting for the owner's acceptance."
 issue: https://github.com/michielvha/vh-adlc/issues/167
 goal: "An orchestrator archives exactly the session its rules or the owner's pick allow, on work state read at that moment and without losing files open work needs, and a stale or workerless session no longer blocks new starts."
 covers:
@@ -42,7 +42,7 @@ What changes:
   copy's predecessor always follows the taken-over rule
   ([#212](https://github.com/michielvha/vh-adlc/issues/212)).
 - That same check covers a git-ignored file open work still needs: the worker copies it to a private
-  directory you approved, and the session stays open until the copy is verified
+  directory you approved, and the session stays open until the copy matches the file as it is now
   ([#245](https://github.com/michielvha/vh-adlc/issues/245)).
 - A clean-up list shows work state read from the forge in that turn, including "closed unmerged" and
   "unknown" ([#217](https://github.com/michielvha/vh-adlc/issues/217)).
@@ -56,6 +56,9 @@ Left out: any tool that enforces these rules, a search for ignored files nobody 
 against the host's own sweep before a copy is made. The rules have not been tried on a live host. The
 planned proof is the existing text checker, which shows that the rules are present, not that a model
 follows them.
+
+One advisory Codex review ran on the first draft, and both findings are applied: a copy must match the file
+at archive time, and a failed member still disqualifies its batch whenever it failed.
 
 Accepting this document authorizes building it on a feature branch with one PR. Merging and releasing
 stay separate.
@@ -125,12 +128,12 @@ S-50, S-52, S-56, S-57 and S-59 replace the sentences with those IDs. S-87 to S-
 
 **Admission** (`## Admission`):
 
-- S-52: A batch counts toward the ramp only when every member reported its first step, none was recorded as pending, failed or stale before its first step, and the capacity check after the wait passed the first time; after any other batch, the next batch has at most three sessions.
-- S-10: Start the next batch only after every session in the current batch has reported its first step or been recorded in the workstream ledger as pending, failed or stale before its first step, at least 10 minutes after the last start, and a new capacity check passes; record a session as stale before its first step only once the ledger holds its state report and the release it waits for, and never count that report as a first step.
+- S-52: A batch counts toward the ramp only when every member reported its first step, none was recorded as pending or failed, or as stale before its first step, and the capacity check after the wait passed the first time; after any other batch, the next batch has at most three sessions.
+- S-10: Start the next batch only after every session in the current batch has reported its first step or been recorded in the workstream ledger as pending or failed, or as stale before its first step, at least 10 minutes after the last start, and a new capacity check passes; record a session as stale before its first step only once the ledger holds its state report and the release it waits for, and never count that report as a first step.
 
 **The brief** (`## The brief`):
 
-- S-87: When open work will need a git-ignored file whose only copy is in a host-managed worktree, the sub-session names it to the orchestrator, which records it in the workstream ledger; the sub-session then copies that one regular file, without overwriting anything, to a private local directory the owner or the project procedure has approved, outside every host-managed worktree and clean-up path, compares the bytes and reports where the copy is. Without an approved directory the orchestrator asks the owner, and a stale sub-session only reports. This rule permits no copy of a credential or of any other ignored file, and no commit, push or upload of an ignored file.
+- S-87: When open work will need a git-ignored file whose only copy is in a host-managed worktree, the sub-session names it to the orchestrator, which records it in the workstream ledger; the sub-session then copies that one regular file, without overwriting anything, to a private local directory the owner or the project procedure has approved, outside every host-managed worktree and clean-up path, compares the bytes and reports where the copy is, and when the file changes later it makes a new copy beside the earlier one in the same way. Without an approved directory the orchestrator asks the owner, and a stale sub-session only reports. This rule permits no copy of a credential or of any other ignored file, and no commit, push or upload of an ignored file.
 
 **Watchers and tools** (`## Watchers and tools`):
 
@@ -140,7 +143,7 @@ S-50, S-52, S-56, S-57 and S-59 replace the sentences with those IDs. S-87 to S-
 
 - S-36: A sub-session ends in one of three ways, and each has its own archive rule: work finished, taken over, or suspended; a session that fits the glossary's Taken over row follows the taken-over rule, whether a resumed copy carries its work on or the owner approved recreating it, and only a pending or failed session that nobody takes over is archived under the owner's approval to end it.
 - S-56: Taken over: a sub-session that is taken over may be archived before its work is finished, but only once its handoff or state report, naming its worktree or recording that it has none, is in the workstream ledger, and only in a way that keeps its worktree, branch and uncommitted changes for the session taking over. When the owner approved recreating a pending or failed session and the host shows its worker never started, the orchestrator's own dated ledger record for that exact session ID, that it looked for a worktree, branch and uncommitted changes and found none, takes the place of that report; repeat those checks right before the archive, and leave the session unarchived when any answer is unknown or has changed.
-- S-57: Before archiving any session, a replaced orchestrator and a session picked from outside the workstream included, confirm that the host's archive action keeps its worktree, branch and uncommitted changes, and that every git-ignored file the workstream ledger names as needed by open work and held in its host-managed worktree has a verified copy outside that worktree; when either is not so or cannot be told, leave the session unarchived whatever another rule says, keep everything in place and ask the owner how to proceed. For a finished session whose cleanup report retains nothing, the cleanup it confirmed answers for the worktree, branch and uncommitted changes, but not for a named file; the owner's recorded answer that a named file is no longer needed clears it.
+- S-57: Before archiving any session, a replaced orchestrator and a session picked from outside the workstream included, confirm that the host's archive action keeps its worktree, branch and uncommitted changes, and that every git-ignored file the workstream ledger names as needed by open work and held in its host-managed worktree has a copy outside that worktree whose bytes match the file, compared again now while the file still exists; when either is not so or cannot be told, leave the session unarchived whatever another rule says, keep everything in place and ask the owner how to proceed. For a finished session whose cleanup report retains nothing, the cleanup it confirmed answers for the worktree, branch and uncommitted changes, but not for a named file; the owner's recorded answer that a named file is no longer needed clears it.
 - S-59: When the owner asks to clean up sessions in general, list every candidate before asking for picks, each with its host, exact session ID, work item link and work state read with the forge CLI in that turn: PR merged, PR open, PR closed unmerged, or for work without a PR its issue open or closed and whether it has a branch; say nothing to merge only for work with no branch or PR that the ledger shows has nothing to merge, say unknown for an ID, link or state that cannot be established, and show waiting on the owner beside the state, never instead of it.
 - S-88: An owner's pick covers only the host and session ID it was listed with, and a pick that fits no single listed session archives nothing. A picked workstream sub-session is still archived only when its work is finished, it is taken over or suspended, or it is a pending or failed session the owner approves ending that nobody takes over; a PR closed unmerged is open work, and the pick is not a statement that work is abandoned, so for any other picked sub-session ask the owner whether its work is abandoned, record the dated answer, and archive it only on that answer.
 - S-89: Right before any archive, read the session again by its host and session ID, read the forge again when the archive rests on it, and send the archive to that same ID; leave the session unarchived when it is gone, ambiguous or unreadable, when the forge read is unknown, or when the archive would also end another session that does not meet these rules itself. After an unclear result, read that ID again: record it when the host shows it archived, and repeat the request only while it is live and every Close-out rule still holds.
@@ -168,6 +171,8 @@ old S-59 left it out by mistake (session hygiene D-05).
 | Predecessor of a resumed copy, owner approved ending it, no handoff in the ledger | Stays open |
 | Replaced orchestrator, archive approved, effect on its worktree unknown | Stays open, owner asked |
 | Merged work, cleanup confirmed, named ignored file not copied | Stays open, owner asked |
+| The same, file copied but changed since | Stays open until the new contents are copied, or the owner answers |
+| A member reported its first step and was later recorded as failed | Batch does not count, as today |
 | Picked session shows PR merged in the list, forge read fails before the archive | Stays open, read again on the next pass |
 | Picked session gone, a copy with the same title is live | Nothing archived |
 
@@ -222,6 +227,23 @@ None.
 
 | Date | Review | Kind | Commit | Model | Isolation | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-22 | R-1 | spec | `5acb4501` | gpt-6.2-sol | procedural | 0 blocking, 2 should-fix, 0 nit; both applied |
+
+### R-1
+
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, S-87 and S-57.
+EVIDENCE: S-87 verifies the copy when it is created. S-57 accepts a verified copy before archiving without requiring it to contain subsequent changes to the original. An updated fixture or evidence file could therefore be lost despite both rules being followed.
+PROPOSAL: Require the verified copy to contain the latest needed contents before cleanup and archive. Preserve subsequent versions without overwriting earlier copies.
+
+FINDING: F-02
+KIND: factual
+SEVERITY: should-fix
+WHERE: Design, S-52.
+EVIDENCE: The existing rule in `plugins/vh-adlc/references/orchestrate.md:69` disqualifies batches with any member recorded as pending or failed. The new wording attaches "before its first step" to all three states, potentially allowing a batch containing a failed worker to count toward the ramp.
+PROPOSAL: Retain the existing pending and failed conditions without qualification, and add staleness before the first step as a separate condition.
 
 ## Sources
 
