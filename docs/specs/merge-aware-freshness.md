@@ -1,6 +1,6 @@
 ---
-status: draft
-status_description: "Reviewed once (R-1) and revised; waiting for the owner's acceptance."
+status: planned
+status_description: "Accepted by the owner at 1c9e719a on 2026-12-22; ready to implement."
 issue: https://github.com/michielvha/vh-adlc/issues/145
 goal: "Changes a feature branch only took in by merging the default branch never make its implementation review stale, and whatever the feature's side adds to, removes from or decides in that merge still does."
 covers:
@@ -206,7 +206,12 @@ next answer. The change ships in the `vh-adlc` binary by the normal release and 
 
 ## Tasks
 
-None yet; written once the document is planned.
+- [ ] T1 `internal/fresh/fresh.go`, `cmd/vh-adlc/testdata/golden/fresh.json` - every review state carries `inherited`, `[]` when empty; the golden `fresh` case passes after failing on the missing field, and the existing `internal/fresh` tests pass unchanged (AC-06)
+- [ ] T2 `internal/fresh/inherited.go`, `internal/fresh/fresh.go`, `internal/fresh/inherited_test.go` - the clean-merge comparison with its guard for a reviewed commit already on the default branch; `TestInheritedChanges`, `TestFeatureSideChanges` and `TestReviewedCommitOnDefaultBranch` pass after the first two fail on today's comparison (AC-01, AC-02, AC-03)
+- [ ] T3 `internal/fresh/inherited.go`, `internal/fresh/inherited_test.go` - temporary object storage, no host commands and the fallback to today's comparison; `TestMergeLeavesNoTrace` and `TestMergeUnavailable` pass, each guard seen failing when it is removed (AC-04, AC-05)
+- [ ] T4 `cmd/vh-adlc/fresh_inherited_test.go` - `TestFreshInherited` runs the built command's `fresh` and `gate complete` on a merged history and passes (AC-01)
+- [ ] T5 `docs/concepts/`, `docs/reference/`, `docs/get-started/installation.md` - the six pages in `covers` state the rule and Git 2.38, and a search of the public docs finds no contradicting statement (AC-08)
+- [ ] T6 `docs/specs/merge-aware-freshness.md` - the two Stackweaver merges replayed with the built binary, with the results recorded as evidence (AC-07)
 
 ## Open Questions
 
