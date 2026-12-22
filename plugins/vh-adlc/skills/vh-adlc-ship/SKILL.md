@@ -161,40 +161,61 @@ default branch. Ship runs it right after an authorized merge it performed. Invok
 the normal delivery path above and says nothing about this step. The feature's writing is over: this step edits only the document's `## Deferred`
 section, on its own branch, and needs no feature writer entry or handoff.
 
-1. **Verdicts.** For each entry whose `Verdict:` is `pending`, inspect the tree at the merge commit and
+1. **Recorded verdicts first.** The document on the default branch says `pending` until the PR that records
+   the verdicts merges, so look for that PR before anything else:
+   `gh pr list --state open --base <default branch> --head docs/follow-up-<slug> --json number,url,isCrossRepository`.
+   `--head` also matches a fork's branch, so ignore a PR whose `isCrossRepository` is true. When one remains,
+   fetch its branch from the remote and read the document at its tip. An entry is pending only when both the
+   default branch and that tip say `Verdict: pending`; an entry missing from the tip keeps the default
+   branch's state. Only a listing that succeeds and returns no such PR means there is none.
+   - The listing, the fetch or the read fails: stop before judging or asking anything. Report the reason and
+     change nothing.
+   - The PR leaves no entry pending: link it, say that it waits for merge, ask nothing and change nothing.
+   - Otherwise continue with the pending entries only.
+
+   A verdict on that PR shows what was decided. It approves no new issue, push or merge.
+2. **Verdicts.** For each entry that is still pending, inspect the tree at the merge commit and
    give one of drop, follow-up or gap, with one line of reason:
    - drop: no user of the merged feature needs it now or later, or the merged feature already covers it;
    - follow-up: a user would benefit from it later, and the merged feature works without it;
    - gap: a user of the merged feature hits its absence now.
-2. **Ask once.** Show the gaps first, then the follow-ups, each with an issue preview (title, body and
-   labels), then the drops, one line each. Drops are recorded without approval. Ask the owner, in one
-   answer, which follow-ups and gaps to file. That approval covers creating those issues, the
-   `docs/follow-up-<slug>` branch, its push and its PR, as `references/authority.md` says.
-3. **No duplicates.** Before filing an entry, list the repository's issues with
+3. **Ask once.** Show the gaps first, then the follow-ups, each with an issue preview (title, body and
+   labels), then the drops, one line each. Ask also when every entry is a drop. Tell the owner that
+   their answer approves recording these verdicts in a docs PR, and that a gap or follow-up they do not
+   select is recorded as not filed (owner declined). Offer these replies, without the filing choices when
+   there is nothing to file: record and file the named entries; record and file none; do not record.
+
+   That one answer covers the `docs/follow-up-<slug>` branch, its push and its PR, and creating only the
+   issues the owner selected, as `references/authority.md` says. An answer that settles only the filing,
+   such as "file none", therefore also approves recording; do not ask a second time. An answer that
+   refuses recording ends the step: file nothing and write nothing, and leave verdicts on an open PR as
+   they are. Ask again only when the answer settles neither.
+4. **No duplicates.** Before filing an entry, list the repository's issues with
    `gh issue list --state all`, not the search index, and record an existing issue whose body ends with
    that entry's `Deferred:` line instead of filing again.
-4. **File.** File each approved item with
+5. **File.** File each approved item with
    `bun scripts/labels/cli.ts file --operation follow-up --repo <checkout> --type <type label>`: the
    feature type for a follow-up and the bug type for a gap, as `references/issues.md` describes. Each
    body ends with `Deferred: <document path> D-<nn>`.
-5. **Record.** Make one temporary worktree on a new branch `docs/follow-up-<slug>` from the remote
-   default branch, or on that branch when a rerun finds it. Write every verdict into the document's
-   Deferred section there, and each issue link right after that issue is created. A `Verdict:` reads
+6. **Record.** Make one temporary worktree on a new branch `docs/follow-up-<slug>` from the remote
+   default branch, or at the remote tip of that branch when it already exists. Write every verdict into the
+   document's Deferred section there, and each issue link right after that issue is created. A `Verdict:` reads
    `drop, <reason>`, `follow-up <issue link>`, `gap <issue link>`, `follow-up, not filed (owner declined)`
    or `gap, not filed (owner declined)`. Make one documentation-only commit, push the branch, open its PR
    or update the existing one, and remove the temporary worktree. Never push to the default branch. This
    step never merges the PR itself; it merges later only under the Merge row of `references/authority.md`,
    which in an opted-in repository includes a contract-verified merge through a class that covers the
    document's path.
-6. **Partial runs.** If an issue creation fails, still commit and push what was recorded, report the step
+7. **Partial runs.** If an issue creation fails, still commit and push what was recorded, report the step
    as partial, and stop. A rerun asks the owner again for the entries still pending and adds its commit to
    the same branch and PR; matching through the issue list files only what is missing.
+   A refused push also makes the step partial: another session added a commit, and a rerun reads it.
 
 Two sessions running this step on one feature at the same time can file an issue twice; that limit is
 accepted.
 
-The report on a merged feature ends with the number of pending Deferred entries, and names this step
-while any remain, including when the merge happened elsewhere.
+The report on a merged feature ends with the number of pending Deferred entries, counted as in step 1, and
+names this step while any remain, including when the merge happened elsewhere.
 
 ## Report
 
