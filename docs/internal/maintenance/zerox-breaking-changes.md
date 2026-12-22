@@ -8,7 +8,7 @@
 - Task base: `d58aacff82ddb7812a92256cc3aaf4e626b6db92`.
 - Affected paths: `AGENTS.md`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md`, `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md`, `plugins/vh-adlc/references/orchestrate.md`, `tests/vh-adlc/proportional-review.test.ts`, the two vh-adlc plugin manifests (version 0.57.6) and this record.
 - Verification inputs: the affected paths, `tests/vh-adlc/check.test.ts`, `plugins/vh-adlc/knowledge.md` and `conventions/feature-documents.md` at the pinned revision `bde4301e1da4e73f3fb564a1323dcaa6310819f0`.
-- Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, make the older upgrade checks and the author's Open Questions rule yield to it, have implementation reviews check the changelog entry, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Seven tests match the required text inside the section where it must stand.
+- Proposed change: state the rule once in each place that reviews, writes specs or classifies owner questions, make the older upgrade checks and the author's Open Questions rule yield to it, give the changelog entry an acceptance criterion, have implementation reviews check it, add tenant isolation to the advisory review's accepted-limit exception, and state the changelog duty in this repository's profile. Seven tests match the required text inside the section where it must stand.
 - Excluded: the matching edit to `conventions/feature-documents.md` in vhco-pro/docs, its two checks, and any change to how release notes are generated.
 - Required checks: the seven new tests fail on the old wording and pass on the new, each weakened wording listed below is rejected, and the focused checker, the package checker and the orchestration test pass. The full plugin suite runs in PR CI.
 
@@ -20,9 +20,9 @@
 - The draft for this change listed seven checks and fourteen mutations. Two checks and two mutations cover the shared convention page. They would fail at the current pin, so they belong with the vhco-pro/docs change and the pin bump that adopts it.
 - Until then the pinned shared page does not state the 0.x rule. The plugin wording carries it.
 - This repository has no changelog file. GoReleaser builds the release notes from commit subjects, which leaves little room for an operator action. The first breaking change under the rule must add that text to the release notes.
-
 - After review R-1, the extended tests were run before the fix: 33 passes and 3 failures, all in the new group. With the fix, the same three test files passed 140 tests with no failures. Fifteen mutations were rejected: the twelve above plus the older upgrade check, the author's Open Questions exception and the implementation reviewer's changelog check, each removed.
 - The tests check that the required text is present in its section. They do not detect a contradicting sentence added elsewhere, and they cannot show how a model applies the rule.
+- After review R-2, the spec skill test failed on the missing acceptance-criterion clause and passed once the clause was added. The same three files passed 140 tests with no failures.
 
 ## Reviews
 
@@ -56,6 +56,23 @@ PROPOSAL: Record the changelog obligation in the accepted Design and require ver
 ```
 
 Disposition: all three applied. F-01 binds the older upgrade check and the author's Open Questions rule to the 0.x rule. F-02 adds the rule to both implementation review modes. F-03 records the breaking change and operator action in Design, and implementation reviews report a missing entry.
+
+### R-2
+
+Target: `eba6be4466e25c4882361e5a7bcde45cb73c103d`
+Model: reported unknown; requested `gpt-6.2-sol`, which the Codex session log confirms.
+Isolation: as R-1. Trailing spaces in the returned text are removed.
+
+```text
+FINDING: F-01
+KIND: factual
+SEVERITY: should-fix
+WHERE: `plugins/vh-adlc/skills/vh-adlc-spec/SKILL.md:84-89`, `plugins/vh-adlc/agents/vh-adlc-reviewer.agent.md:154-177`, `plugins/vh-adlc/skills/vh-adlc-review/SKILL.md:93-94`
+EVIDENCE: R-1 F-03 remains partially unresolved. The changelog obligation is now recorded in Design, but an absent entry produces an advisory finding that cannot prevent completion. A breaking change can therefore ship without documenting the required operator action even when every accepted criterion passes. All 140 targeted tests passed despite this gap.
+PROPOSAL: Require an acceptance criterion covering the changelog entry and operator action for breaking changes. Extend the regression tests to enforce that requirement through the existing criterion-verdict process.
+```
+
+Disposition: applied. The spec skill now gives the changelog entry an acceptance criterion, so the existing criterion verdict stops completion when the entry is missing.
 
 ## State
 

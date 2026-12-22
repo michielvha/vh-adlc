@@ -290,7 +290,7 @@ describe("0.x products plan a changelog entry for a breaking change (#225)", () 
 
   test("the spec skill settles compatibility in Design in both modes", () => {
     const start = flat(section(raw("skills/vh-adlc-spec/SKILL.md"), "Start"));
-    expect(start).toContain("Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Record each breaking change and its required operator action in Design, and plan its changelog entry in Tasks. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
+    expect(start).toContain("Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile` explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations for current users in Design. Record each breaking change and its required operator action in Design, give its changelog entry an acceptance criterion, and plan the entry in Tasks. Compatibility alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing exception rules. The stated goal and criteria still apply.");
   });
 
   test("the older upgrade checks and the author's Open Questions rule yield to the 0.x rule", () => {

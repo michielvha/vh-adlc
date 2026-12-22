@@ -83,9 +83,9 @@ reports missing labels, create nothing and give its next step.
 
 Apply the 0.x product rule in both author and review mode. When the repository's `## Product profile`
 explicitly declares 0.x, settle compatibility with existing installations, upgrade paths and migrations
-for current users in Design. Record each breaking change and its required operator action in Design, and
-plan its changelog entry in Tasks. Compatibility alone warrants no Open Question, including when a
-reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing
+for current users in Design. Record each breaking change and its required operator action in Design, give
+its changelog entry an acceptance criterion, and plan the entry in Tasks. Compatibility
+alone warrants no Open Question, including when a reviewer raises it. Address security, data-loss and tenant-isolation defects under the existing
 exception rules. The stated goal and criteria still apply.
 
 ## Author mode
