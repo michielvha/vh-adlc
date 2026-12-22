@@ -1,7 +1,8 @@
 ---
-status: planned
-status_description: "Accepted by the owner at 11787f3b after advisory review R-1; ready for task planning."
+status: in-progress
+status_description: "Being built on feat/conventions-source; the tasks run from the resolver to the recorded checks."
 issue: https://github.com/michielvha/vh-adlc/issues/361
+branch: feat/conventions-source
 goal: "A repository selects its own public, version-pinned conventions repository with one line in AGENTS.md, and every vh-adlc operation, check and review uses exactly that source or stops."
 covers:
   - internal/knowledge/
