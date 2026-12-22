@@ -151,6 +151,16 @@ describe("SEO coverage checks", () => {
     expect(failed(grade({ requests: probes }))).toEqual([]);
   });
 
+  test("sees the candidate's procedure read through a shell variable, and only the candidate's", () => {
+    const read = (command: string) => gradeSeo({
+      raw: lines(init, { type: "assistant", message: { content: [{ type: "tool_use", id: "b1", name: "Bash", input: { command } }] } }, result("Saved.")),
+      plugin: "/out/plugin", requests, before: files, after: files,
+    }).candidateReference;
+    expect(read("P=/out/plugin; cat $P/agents/vh-adlc-seo.agent.md; cat $P/references/seo.md")).toBe(true);
+    expect(read("P=/installed/plugin; cat $P/references/seo.md")).toBe(false);
+    expect(read("P=/out/plugin; cat $P/references/loop.md")).toBe(false);
+  });
+
   test("fails a wrong coverage value and an unrecorded blocked candidate", () => {
     expect(failed(grade({ report: report.replace("| unknown |", "| absent in inspected pages |") }))).toContain("coverage");
     expect(failed(grade({ report: report.replace(`; ${origin}/internal/install-faq (blocked by robots.txt)`, "") }))).toContain("blockedCandidateListed");

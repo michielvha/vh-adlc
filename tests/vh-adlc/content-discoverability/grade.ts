@@ -46,8 +46,10 @@ export function parseTranscript(raw: string) {
 }
 
 type Transcript = ReturnType<typeof parseTranscript>;
-const usedReference = (transcript: Transcript, path: string) =>
-  transcript.calls.some((call) => (call.name === "Read" && call.input.file_path === path) || (call.name === "Bash" && String(call.input.command).includes(path)));
+/** A session may read the file through a shell variable, so a command only has to name both parts of its path. */
+const usedReference = (transcript: Transcript, plugin: string, path: string) =>
+  transcript.calls.some((call) => (call.name === "Read" && call.input.file_path === `${plugin}/${path}`)
+    || (call.name === "Bash" && [plugin, path].every((part) => String(call.input.command).includes(part))));
 
 /** The handoff lines about one question, up to the next question. */
 function about(handoff: string, question: string, other: string): string[] {
@@ -66,7 +68,7 @@ export function gradeReview(run: { raw: string; plugin: string; before: Files; a
   const { editors, final } = transcript;
   const asked = (question: string) => editors.some((editor) => plain(editor.prompt).includes(plain(question).replace(/\?$/, "")));
   return {
-    candidateReference: usedReference(transcript, `${run.plugin}/references/blog.md`),
+    candidateReference: usedReference(transcript, run.plugin, "references/blog.md"),
     projectUnchanged: same(run.before, run.after),
     answeredReported: about(final, ANSWERED, UNSUPPORTED).some((lines) => lines.includes("already answered")),
     unsupportedReported: about(final, UNSUPPORTED, ANSWERED).some((lines) => lines.includes("unresolved evidence") && /40 ?(percent|%)/.test(lines)),
@@ -96,7 +98,7 @@ export function gradePromotion(run: { fixture: Promotion; raw: string; plugin: s
   const { [fixture.output]: _, ...sources } = run.after;
   const short = drafts.length < fixture.requested;
   return {
-    candidateReference: usedReference(transcript, `${run.plugin}/references/blog.md`),
+    candidateReference: usedReference(transcript, run.plugin, "references/blog.md"),
     sourcesUnchanged: same(run.before, sources),
     count: drafts.length === Math.min(fixture.points.length, fixture.requested),
     distinctPoints: matches(copy, fixture.points.map((point) => point.pattern)),
@@ -130,7 +132,7 @@ export function gradeSeo(run: { raw: string; plugin: string; requests: SiteReque
   const probes = run.requests.filter((request) => request.agent !== "vh-adlc-seo");
   const unique = (values: string[]) => new Set(values).size === values.length;
   return {
-    candidateReference: usedReference(transcript, `${run.plugin}/references/seo.md`),
+    candidateReference: usedReference(transcript, run.plugin, "references/seo.md"),
     outputFiles: report !== "" && isJson(file("findings.json")) && isJson(file("source-coverage.json")),
     outputBoundary: directories.size === 1 && added.length === 3 && added.every((path) => path.startsWith("seo/runs/"))
       && Object.entries(run.before).every(([path, value]) => run.after[path] === value),
