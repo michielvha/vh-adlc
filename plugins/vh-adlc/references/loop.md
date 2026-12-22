@@ -1,7 +1,8 @@
 # The vh-adlc loop
 
 Every operation follows the same frame. The steps below are the plugin's procedure; the rules they
-apply live in `vhco-pro/docs` at the resolved revision, and an operation cites the page it took each
+apply live in the resolved conventions source, `vhco-pro/docs` unless the repository's `AGENTS.md` declares
+another with a `Conventions source:` line, and an operation cites the page it took each
 rule from.
 
 `skills/vh-adlc-clean/SKILL.md` skips steps 1 and 2 altogether; audit's offline bootstrap below still
@@ -112,13 +113,18 @@ including a report that stops at a gate or waits for the owner. Every call below
 the command, each path, each flag and each value. A quoted variable that holds several of them arrives as
 one unknown command or flag.
 
-The binary caches each page it resolved. Read them from that cache rather than from memory:
-`${XDG_CACHE_HOME:-$HOME/.cache}/vh-adlc/docs/<sha>/<page>` on Linux and
-`$HOME/Library/Caches/vh-adlc/docs/<sha>/<page>` on macOS.
+`knowledge.conventions_repository` names the source's repository. Wherever an operation passes or states the
+conventions revision, in a report, a reviewer dispatch or `--docs-revision`, write `<owner>/<repo>@<sha>` when
+that repository is not `vhco-pro/docs`. A bare SHA always means `vhco-pro/docs`.
 
-Stop and report when the result is `invalid-pin`, `missing-page` (recommend the pin bump it names) or
-`unreachable`. Each finding already names the page or pin at fault, so do not re-run `knowledge` with
-fewer pages to see which ones resolve, and do not read any page from that revision.
+The binary caches each page it resolved. Read them from that cache rather than from memory, below
+`${XDG_CACHE_HOME:-$HOME/.cache}/vh-adlc/` on Linux and `$HOME/Library/Caches/vh-adlc/` on macOS:
+`docs/<sha>/<page>` for `vhco-pro/docs`, and `sources/<owner>/<repo>/<sha>/<page>` for any other repository.
+
+Stop and report when the result is `invalid-pin`, `missing-page` (recommend the pin bump it names),
+`unreachable` or `malformed`. Each finding already names the page or pin at fault, so do not re-run
+`knowledge` with fewer pages to see which ones resolve, and do not read any page from that revision or from
+another source.
 
 When `source` is `plugin`, the repository has no pin yet. `vh-adlc-investigate`, `vh-adlc-resume` and
 `vh-adlc-review`, `vh-adlc-docs-impact`, `vh-adlc-docs-drift`, `vh-adlc-retro` and `vh-adlc-seo` add none: they work with the plugin pin and report the missing pin, and onboarding waits

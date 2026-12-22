@@ -8,9 +8,11 @@ Before dispatching, read the reviewer role's route:
 
 - A `host` route uses the procedure below. A model the route names counts as a requested model.
 - A `command` route runs `bun scripts/loop/cli.ts review --repo <dir> --document <doc> --commit <X>
-  --kind <spec|implementation> --docs-revision <sha> --binary <path> --plugin-pin <pin>`. It runs the
+  --kind <spec|implementation> --docs-revision <source> --binary <path> --plugin-pin <pin>`. It runs the
   configured CLI with the canonical reviewer instructions and the dispatch identity, as
-  `references/loop-settings.md` describes. First it caches, at the dispatched docs revision, every
+  `references/loop-settings.md` describes. `<source>` is written as
+  `references/loop.md` (Resolve knowledge) says, and a source other than the checkout's leaves the review
+  pending. First it caches, at that source, every
   convention page the reviewer will read: the revision's own `AGENTS.md`, `conventions/feature-documents.md`
   and each page that
   `AGENTS.md` at X or at the revision routes to. The revision's `AGENTS.md` routes through its relative

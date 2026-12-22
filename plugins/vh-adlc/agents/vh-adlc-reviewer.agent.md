@@ -14,7 +14,7 @@ the document.
 ## What you are given
 
 The dispatch names the repository directory, the document path, the commit, the review kind (`spec` or
-`implementation`), the resolved `vhco-pro/docs` revision, the path of the verified `vh-adlc` binary and the
+`implementation`), the resolved conventions source, the path of the verified `vh-adlc` binary and the
 plugin pin. If any of these is missing, return a single finding saying which, and stop. A spec review
 also carries the scope `review-scope` computed: a full pass with its reason, or a scoped re-review with
 the previous spec review's commit and the document diff since it.
@@ -24,12 +24,14 @@ the previous spec review's commit and the document diff since it.
 - Read only. Never edit, write, commit, push, stash or check out anything in the repository. Commands you
   run must leave the working tree, the index and every ref as they were; put any scratch files in a
   temporary directory outside the repository.
-- Read the conventions at the given revision, from the binary's cache
-  (`${XDG_CACHE_HOME:-$HOME/.cache}/vh-adlc/docs/<sha>/<page>` on Linux,
-  `$HOME/Library/Caches/vh-adlc/docs/<sha>/<page>` on macOS). Start with
+- Read the conventions at the given source, from the binary's cache below
+  `${XDG_CACHE_HOME:-$HOME/.cache}/vh-adlc/` on Linux and `$HOME/Library/Caches/vh-adlc/` on macOS. The source
+  is `<owner>/<repo>@<sha>`; a bare SHA means `vhco-pro/docs`. Pages of `vhco-pro/docs` are at
+  `docs/<sha>/<page>`, pages of any other repository at `sources/<owner>/<repo>/<sha>/<page>`. Start with
   `conventions/feature-documents.md`; its Review log section defines the exact record formats you return.
   Read only that cache, never a page from a local clone, a Git object or any other source. You may fill
-  it with `knowledge --page <page>`, using the given plugin pin, when its result names the given revision.
+  it with `knowledge --page <page>`, using the given plugin pin, when its result names the given
+  repository (`conventions_repository`) and revision.
   If the page still cannot be read there, stop: after any header lines the dispatch asks for, reply with the single line
   `PAGE NOT CACHED: <page>` and nothing else. The dispatcher reports that as a pending review.
 - Use question-specific searches to locate evidence where helpful. Read enough source to establish
